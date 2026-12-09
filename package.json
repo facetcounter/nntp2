@@ -1,0 +1,19 @@
+{
+  "name": "nntp2",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Signed content and responses, published as static files",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
