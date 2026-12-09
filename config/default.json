@@ -1,0 +1,5 @@
+{
+  "me": { "dir": "me" },
+  "friends": { "dir": "my-friends" },
+  "identity": { "keyFile": "identity.key" }
+}

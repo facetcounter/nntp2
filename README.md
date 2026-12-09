@@ -121,15 +121,52 @@ index is derived from the items and is not signed. A reader verifies each
 item it fetches. An index can leave items out or point at files that are
 gone, but it cannot forge an item.
 
-A repository can hold one user's tree or many. A copy of a tree is as good as
-the original because it verifies the same way.
+### Content repositories
+
+Each user publishes from one git repository of their own. It holds that
+user's tree and nothing else: one `<userid>/` directory, containing only
+items that user signed. A reader ignores any file in a repository that was
+not signed by the repository's user.
+
+By convention the repository is named `<handle>-nntp2`, where the handle is
+whatever the user calls themselves. For example, `facetcounter-nntp2`. The
+handle is a convenience for people. It proves nothing, and two users can
+pick the same one. Identity is always the userid.
+
+Content repositories are separate from this code repository.
+
+### Workspace
+
+To read and write, you check out content repositories inside your copy of
+this code repository:
+
+```
+nntp2/                      this repository: code only
+  config/default.json       where things are (see Configuration)
+  identity.key              your private key
+  me/                       a clone of your own content repository
+    <your userid>/...
+  my-friends/
+    alice/                  a clone of alice-nntp2
+    bob/                    a clone of bob-nntp2
+```
+
+1. `me/` and `my-friends/` are ordinary clones, each with its own history.
+   This repository ignores everything inside them, so content changes never
+   show up as code changes. Only a `.gitkeep` in each is tracked.
+2. The people you follow are the clones in `my-friends/`. There is no other
+   list. Each clone's git remote records where that friend publishes.
+3. The directory name under `my-friends/` is the friend's handle, taken from
+   the repository name.
+4. `identity.key` is ignored by git. It must never be committed here, and it
+   must never be put in `me/`, which is public.
 
 ### The reader
 
-The reader holds a list of users and where each one publishes. It fetches
-their indexes, verifies the items it shows, and builds threads by matching
-`ref` headers against the keys it has seen. A response shows up for a reader
-only if that reader knows about the responder.
+The reader works from your own tree and your friends' trees. It verifies the
+items it shows and builds threads by matching `ref` headers against the keys
+it has seen. A response shows up for a reader only if that reader follows
+the responder.
 
 Readers must expect gaps. None of these is an error, and none of them may
 stop the rest of a page or thread from showing:
@@ -160,7 +197,9 @@ the browser reader share one implementation of the format.
 
 ```
 src/item.ts      parse, sign, verify (no Node or DOM dependencies)
+src/ref.ts       parse and format references
 src/store.ts     read and write a user's tree, build index.json
+src/config.ts    configuration (command-line tool only)
 src/cli.ts       the nntp2 command
 web/             static reader: fetches trees, verifies items, shows threads
 test/
@@ -170,12 +209,16 @@ Planned commands:
 
 ```
 nntp2 keygen                                  create an identity
+nntp2 init <git-url>                          clone your content repository into me/
+nntp2 friend add <git-url>                    clone a friend into my-friends/<handle>
+nntp2 friend remove <handle>                  stop following a friend
+nntp2 pull                                    fetch new content from every friend
 nntp2 post -title "Hello" -m "First post"     prints <userid>/<contentid>/1
 nntp2 edit <contentid> -m "Fixed post"        publishes the next version
 nntp2 remove <contentid>[/<version>]          deletes content, or one version
 nntp2 reply <ref> -m "Nice"                   respond to an item
-nntp2 verify                                  check every file in the tree
-nntp2 publish                                 verify, rebuild index.json, git commit, git push
+nntp2 verify                                  check every file in every tree
+nntp2 publish                                 verify, rebuild index.json, commit and push me/
 ```
 
 Order of work:
@@ -198,13 +241,33 @@ npm run check        # type check, then tests
 Node runs the TypeScript directly, so there is no build step. `tsc` only
 checks types. Tests use Node's built-in test runner.
 
+### Configuration
+
+Configuration uses the [`config`](https://www.npmjs.com/package/config)
+module and lives in `config/`. Relative paths start at the root of this
+repository, wherever the tool is run from. A leading `~` means your home
+directory.
+
+| Setting            | Default        | Environment variable |
+|--------------------|----------------|----------------------|
+| `me.dir`           | `me`           | `NNTP2_ME_DIR`       |
+| `friends.dir`      | `my-friends`   | `NNTP2_FRIENDS_DIR`  |
+| `identity.keyFile` | `identity.key` | `NNTP2_KEY_FILE`     |
+
+To change a setting on your machine, create `config/local.json` with just the
+values that differ. Git ignores it.
+
+Only the command-line tool reads configuration, through `src/config.ts`. The
+rest of the code takes paths as arguments, so it can also run in a browser.
+
 ## Open questions
 
-1. **How a reader learns where a user publishes.** A userid alone does not
-   say which repository to fetch. The reader's list could be typed in by
-   hand, shared as a file, or grown from hints carried in `ref` headers.
-2. **Display names and profiles.** A userid is 64 hex characters. A profile
-   could be an item with its own `type`.
+1. **Handle collisions.** Anyone can pick any handle, so two friends can
+   have the same one, and a stranger can take a friend's. This needs an
+   answer for directory names under `my-friends/` and for what the reader
+   shows.
+2. **Finding people you do not follow.** A `ref` names a userid, which does
+   not say which repository to fetch. A reference could carry a hint.
 3. **Pinning exact content.** A version number does not prove the content is
    unchanged. A reference could also carry a hash of the version it was
    written against, so a reader can tell when the original was rewritten.

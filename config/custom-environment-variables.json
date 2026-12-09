@@ -1,0 +1,5 @@
+{
+  "me": { "dir": "NNTP2_ME_DIR" },
+  "friends": { "dir": "NNTP2_FRIENDS_DIR" },
+  "identity": { "keyFile": "NNTP2_KEY_FILE" }
+}

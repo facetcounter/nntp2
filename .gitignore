@@ -1,2 +1,14 @@
 node_modules/
+
+# Your private key. Never commit it.
+/identity.key
 *.key
+
+# Content lives in its own repositories, cloned here. Not part of the code.
+/me/*
+!/me/.gitkeep
+/my-friends/*
+!/my-friends/.gitkeep
+
+# This machine's configuration overrides.
+/config/local*
