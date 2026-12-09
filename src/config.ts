@@ -26,12 +26,16 @@ export interface Config {
   readonly meDir: string;
   /** Holds one clone per friend, each in a directory named by their handle. */
   readonly friendsDir: string;
-  /** Your private signing key. */
+  /** Your private signing key. Kept in `meDir`, and ignored by git there. */
   readonly keyFile: string;
 }
 
+const meDir = resolvePath(root, raw.get<string>("me.dir"));
+
 export const config: Config = {
-  meDir: resolvePath(root, raw.get<string>("me.dir")),
+  meDir,
   friendsDir: resolvePath(root, raw.get<string>("friends.dir")),
-  keyFile: resolvePath(root, raw.get<string>("identity.keyFile")),
+  // The key is part of your identity, so it stays with your content
+  // repository: a relative path starts there, not at the code repository.
+  keyFile: resolvePath(meDir, raw.get<string>("identity.keyFile")),
 };

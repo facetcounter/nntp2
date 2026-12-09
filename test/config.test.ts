@@ -39,7 +39,7 @@ test("defaults are found when run from another directory", () => {
   assert.deepEqual(load({ NODE_CONFIG_DIR: defaults }, os.tmpdir()), {
     meDir: path.join(root, "me"),
     friendsDir: path.join(root, "my-friends"),
-    keyFile: path.join(root, "identity.key"),
+    keyFile: path.join(root, "me", "identity.key"),
   });
 });
 
@@ -54,5 +54,11 @@ test("environment variables override the files", () => {
   const config = load({ NNTP2_ME_DIR: "/tmp/elsewhere", NNTP2_KEY_FILE: "~/id.key" }, os.tmpdir());
   assert.equal(config["meDir"], "/tmp/elsewhere");
   assert.equal(config["keyFile"], path.join(os.homedir(), "id.key"));
+  assert.equal(config["friendsDir"], path.join(root, "my-friends"));
+});
+
+test("the key file follows your content repository", () => {
+  const config = load({ NNTP2_ME_DIR: "/tmp/elsewhere" }, os.tmpdir());
+  assert.equal(config["keyFile"], "/tmp/elsewhere/identity.key");
   assert.equal(config["friendsDir"], path.join(root, "my-friends"));
 });
