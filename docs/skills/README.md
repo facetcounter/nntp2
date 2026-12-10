@@ -2,7 +2,8 @@
 
 A skill is a short guide to one subject in this codebase. Skills are written
 for coding agents and are meant to be just as readable by people. The main
-README says what nntp2 is. A skill says how to work on one part of it.
+README says what nntp2 is. [format.md](../format.md) defines the file format.
+A skill says how to work on one part of the code.
 
 Read the skill for a subject before changing code in that subject.
 
@@ -34,7 +35,7 @@ Read the skill for a subject before changing code in that subject.
    put it under a heading that says "Not built yet", and nowhere else.
 4. Point at real files by path. Prefer a short example from this codebase to
    an invented one.
-5. Do not repeat the README. Link to the section instead.
+5. Do not repeat the README or the format. Link to the section instead.
 
 ### No history
 

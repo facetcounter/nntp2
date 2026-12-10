@@ -38,8 +38,9 @@ belongs, or when you change the file format.
 A user can upgrade the code repository, switch to another version, or use a
 different tool altogether, and their content repository keeps working.
 
-1. The file format is the contract. It is described under "Design" in the
-   [README](../../README.md). Code follows the format, never the reverse.
+1. The file format is the contract. It is defined in
+   [docs/format.md](../format.md). Code follows the format, never the
+   reverse.
 2. A content repository must be complete by itself. Do not make it depend on
    a file, a setting or a version of the code repository.
 3. Keep no state about content outside content repositories. Anything the
@@ -50,7 +51,7 @@ different tool altogether, and their content repository keeps working.
    stale rebuilds it.
 5. Do not write tool-specific files into a content repository. If a tool
    needs to remember something about a person, it is either part of the
-   format, and goes in the README, or it is a cache.
+   format, and goes in `docs/format.md`, or it is a cache.
 
 ## Changing the format
 
@@ -63,5 +64,5 @@ different tool altogether, and their content repository keeps working.
 4. A change that makes old readers misread new files needs a new value in
    the `nntp2` header. Readers reject a version they do not know, and treat
    the file as missing.
-5. Change the README's "Design" section in the same commit as any change to
-   the format.
+5. Change `docs/format.md` in the same commit as any change to what the
+   code reads or writes.

@@ -8,7 +8,7 @@ repository, or write code that reads someone else's content.
 1. A user's content is everything they publish: posts, responses, reactions,
    their profile and their friends list.
 2. All of a user's content lives in that user's content repository, and
-   nowhere else. See "Content repositories" in the [README](../../README.md).
+   nowhere else. See "Content repositories" in the [format](../format.md).
 3. A response or a reaction belongs to the person who made it, not to the
    author of the item it refers to. Store it in the responder's repository,
    as an item with a `ref` header.
@@ -53,8 +53,8 @@ repository, or write code that reads someone else's content.
 
 1. Missing content is normal, not an error. A missing user, repository,
    item, version, profile or friends list must never stop the rest of a page
-   or thread from showing. The cases are listed under "The reader" in the
-   README.
+   or thread from showing. The cases are listed under "What a reader must
+   tolerate" in the format.
 2. Show a placeholder where something is missing, and keep everything that
    depends on it. A response to a removed post still shows.
 3. Never throw past the code that reads one file. Read each file on its own,
