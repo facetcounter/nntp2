@@ -1,5 +1,5 @@
 /** Calls the local app's server. Every call returns parsed JSON or throws. */
-import type { ApiError, Connections, Status } from "../types.ts";
+import type { ApiError, Connections, PublishState, Status } from "../types.ts";
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/${path}`, {
@@ -18,4 +18,6 @@ export const api = {
   profile: (change: { handle?: string; bio?: string }) => call<Status>("POST", "profile", change),
   connections: () => call<Connections>("GET", "connections"),
   refresh: () => call<Connections>("POST", "connections/refresh"),
+  publishState: () => call<PublishState>("GET", "publish"),
+  publish: () => call<PublishState>("POST", "publish", { confirm: true }),
 };

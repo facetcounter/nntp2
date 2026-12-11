@@ -37,3 +37,13 @@ export interface Connections {
    */
   readonly strays: readonly string[];
 }
+
+/** What is saved in your content repository and not published yet. */
+export interface PublishState {
+  /** Paths, relative to the content repository, changed and not committed. */
+  readonly changes: readonly string[];
+  /** Commits not pushed yet. */
+  readonly unpushed: number;
+  /** What would stop a publish. A publish needs this to be empty. */
+  readonly problems: readonly string[];
+}

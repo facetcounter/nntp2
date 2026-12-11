@@ -1,6 +1,6 @@
 ---
 name: commands
-description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connections.ts` or `src/git.ts`, or add a command to the `nntp2` tool.
+description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connections.ts`, `src/tree.ts` or `src/git.ts`, or add a command to the `nntp2` tool.
 ---
 
 # Commands
@@ -12,21 +12,22 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
    reused without a process. The local app calls the same functions.
 2. `src/store.ts` sets up and reads and writes the user's own content
    repository: cloning it with `initRepository`, the key file, `ownStatus`,
-   and the profile. `src/connections.ts` reads
+   the profile, and `publish`. `src/tree.ts` reads and verifies every file
+   in one user's tree. `src/connections.ts` reads
    and fetches the copies in the connections directory. Both take every path as an
    argument and never import `src/config.ts`. Tests then point them
    anywhere, and simulated users need nothing more than different paths.
 3. `src/git.ts` is the only file that runs git. Pass it paths relative to
    the repository. Git resolves symlinks, and on macOS the temp directory is
    one, so absolute paths can look like they are outside the repository.
-4. Git must never wait for input. `clone` and `update` set
+4. Git must never wait for input. `clone`, `update` and `push` set
    `GIT_TERMINAL_PROMPT=0` and SSH batch mode, so an unreachable connection
    fails at once with a message instead of hanging the server.
 5. Put any shape that the local app's front end also needs in
    `src/views.ts`, as types only. The front end cannot load a file that
    imports Node modules, even for its types.
-6. Only `src/cli.ts`, `src/store.ts`, `src/connections.ts` and `src/git.ts` use
-   Node modules. The format code must still run in a browser. See the
+6. Only `src/cli.ts`, `src/store.ts`, `src/connections.ts`, `src/tree.ts` and
+   `src/git.ts` use Node modules. The format code must still run in a browser. See the
    [structure skill](../structure/SKILL.md).
 
 ## Connections
@@ -65,14 +66,33 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
 2. Set a new `updated` time on every write. Readers keep the newest profile
    they have seen, so an old time would hide the change.
 
+## Publishing
+
+1. Stage only `<public key>/` and `.gitignore`, by path. Never `git add -A`
+   on the whole content repository: a stray file there, such as notes or a
+   copied key, would be published, and publishing is permanent.
+2. Call `checkKeyIgnored` and verify the whole tree with `readTree` before
+   any commit. One problem in the tree stops the publish, and nothing is
+   committed, so a broken or foreign file is never published.
+3. Commit as the handle with the address `<public key>@nntp2.invalid`, set
+   in git's author and committer variables. The user's own git name and
+   email may be private, and the content repository is public. Identity is
+   the public key.
+4. Never pull, merge or force in a publish. A push that fails leaves the
+   commit in place, and the message says to run `nntp2 publish` again.
+
 ## Messages and exit codes
 
 1. Exit with `2` for a usage error and `1` for a failed command. Print the
    error to stderr as `nntp2 <command>: <message>`.
 2. Say in the message what to do next, such as which command to run first.
 3. A command that writes into the content repository and does not publish
-   says that nothing is published until it is committed and pushed.
-4. Never print the secret. `keygen` prints the public key and the key file's
+   says that nothing is published until you run `nntp2 publish`.
+4. `publish` shows the files it will publish and the warning from
+   "Published is permanent" in the [content skill](../content/SKILL.md),
+   then asks. Without `--yes` and with no terminal it exits with `2` and
+   publishes nothing.
+5. Never print the secret. `keygen` prints the public key and the key file's
    path, and nothing else about the key.
 
 ## Tests

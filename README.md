@@ -5,8 +5,8 @@ and responses are static files, signed by their authors, published to GitHub
 at first and to any static host later.
 
 Status: the file format is implemented and tested. The command-line tool has
-`init`, `keygen` and `profile`, and the local app (`npm start`) sets up your identity
-and pulls from your connections. The rest of the tool and the reader are not
+`init`, `keygen`, `profile` and `publish`, and the local app (`npm start`) sets
+up your identity, publishes it and pulls from your connections. The rest of the tool and the reader are not
 written yet.
 
 | Document                                 | What it covers                              |
@@ -86,7 +86,7 @@ nntp2/                      this repository: code only
 4. `me/identity.key` is your private key. It stays with your content
    repository because it is part of your identity, but it must never be
    committed: the repository is public. Its `.gitignore` lists the key file,
-   and the tool refuses to publish if git is not ignoring it.
+   and `publish` refuses if git is not ignoring it or is tracking it.
 
 ### Trust
 
@@ -140,11 +140,12 @@ src/item.ts      items
 src/profile.ts   profiles and connections
 src/ref.ts       references
 src/config.ts    configuration (command-line tool only)
-src/git.ts       git: is the key file ignored, clone, fetch         (Node only)
-src/store.ts     cloning me/, the key file, your status, your profile (Node only; index.json not written)
+src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
+src/store.ts     cloning me/, the key file, your status, your profile, publishing (Node only; index.json not written)
+src/tree.ts      reads and verifies every file in one user's tree   (Node only)
 src/connections.ts copies of your connections: list, clone, fetch, verify (Node only)
 src/views.ts     shapes of what the tool reports, shared with app/web
-src/cli.ts       the nntp2 command                                 (init, keygen and profile only)
+src/cli.ts       the nntp2 command                                 (init, keygen, profile and publish only)
 app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API
 app/web/         the local app's React front end
@@ -156,8 +157,8 @@ test/
 The format code (`keys`, `signed`, `item`, `profile`, `ref`) runs in Node
 and in a browser.
 
-Commands. Run them with `node src/cli.ts <command>`. Only `init`, `keygen`
-and `profile` are written.
+Commands. Run them with `node src/cli.ts <command>`. Only `init`, `keygen`,
+`profile` and `publish` are written.
 
 ```
 nntp2 keygen                                  create an identity
@@ -171,7 +172,7 @@ nntp2 edit <contentid> -m "Fixed post"        publishes the next version
 nntp2 remove <contentid>[/<version>]          deletes content, or one version
 nntp2 reply <ref> -m "Nice"                   respond to an item
 nntp2 verify                                  check every file in every tree
-nntp2 publish                                 verify, rebuild index.json, commit and push me/
+nntp2 publish [--yes]                         verify, commit and push me/
 ```
 
 1. `init` clones your content repository into `me/`, then adds the key file
@@ -188,7 +189,16 @@ nntp2 publish                                 verify, rebuild index.json, commit
 3. `profile` with no options prints your profile. With options it writes
    `<public key>/profile.txt` again with a new `updated` time, keeping the
    connections, the bio and any headers it does not know. It does not commit or
-   push.
+   push: run `publish` for that.
+4. `publish` checks that git ignores the key file and does not track it,
+   then verifies every file in `<public key>/` and refuses if any has a
+   problem. It commits `<public key>/` and `.gitignore`, and nothing else in
+   `me/`, then pushes to `origin`. The commit is by your handle, with the
+   address `<public key>@nntp2.invalid`, so your own git name and email are
+   never published. It shows the files and a warning that publishing is
+   permanent, and asks before it does anything; `--yes` skips the question.
+   A push that fails leaves the commit, and the next `publish` pushes it. It
+   never pulls, merges or forces. It does not write `index.json` yet.
 
 ### The local app
 
@@ -221,7 +231,9 @@ is not done yet:
    passes through the browser.
 3. **No profile.** The app shows your public key and asks for a handle and an
    optional bio, then signs and writes the profile.
-4. **Ready.** The app shows your profile and your connections.
+4. **Ready.** The app shows your profile and your connections, and a bar
+   that says whether everything is published. "Publish" shows the files
+   and the warning, and publishes only when you confirm.
 
 Pulling from your connections:
 

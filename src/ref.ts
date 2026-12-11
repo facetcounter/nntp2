@@ -11,8 +11,10 @@ export interface Ref {
   readonly version?: number;
 }
 
-const ID = /^[0-9a-f]{32}$/;
-const VERSION = /^[1-9][0-9]*$/;
+/** A content id: 32 lowercase hex characters. */
+export const ID = /^[0-9a-f]{32}$/;
+/** A version: a whole number from 1, with no leading zero. */
+export const VERSION = /^[1-9][0-9]*$/;
 
 /** Parses a reference. Returns undefined if it is not well formed. */
 export function parseRef(text: string): Ref | undefined {

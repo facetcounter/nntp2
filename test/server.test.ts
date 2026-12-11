@@ -8,7 +8,7 @@ import { after, before, test } from "node:test";
 import { handleApi, isOwnOrigin, type Paths } from "../app/api.ts";
 import { root } from "../src/config.ts";
 import { loadKeyFile, writeOwnProfile } from "../src/store.ts";
-import { emptyRepo, git, publishedUser, tempDir } from "./helpers.ts";
+import { emptyRepo, git, newUser, publishedUser, remoteFiles, tempDir } from "./helpers.ts";
 
 /** Runs the API, without the front end, for the content repository at `paths`. */
 async function serve(paths: Paths): Promise<{ url: string; close: () => void }> {
@@ -109,6 +109,29 @@ test("connections are fetched for a ready user, and strays are only named", asyn
       [["brianKantor", "brianKantor"]],
     );
     assert.deepEqual(list.strays, ["someone"]);
+  } finally {
+    app.close();
+  }
+});
+
+test("publish lists what is not published, needs confirm, then commits and pushes", async () => {
+  const user = await newUser("brianKantor");
+  const pk = user.identity.publicKey;
+  const app = await serve({ meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") });
+  try {
+    const state = await call(app.url, "GET", "/api/publish");
+    assert.equal(state.code, 200, state.text);
+    assert.deepEqual((state.json["changes"] as string[]).sort(), [".gitignore", `${pk}/profile.txt`]);
+    assert.deepEqual(state.json["problems"], []);
+
+    assert.equal((await call(app.url, "POST", "/api/publish", {})).code, 400);
+    assert.equal((await call(app.url, "POST", "/api/publish", { confirm: "yes" })).code, 400);
+    assert.deepEqual(remoteFiles(user.url, user.me), []);
+
+    const done = await call(app.url, "POST", "/api/publish", { confirm: true });
+    assert.equal(done.code, 200, done.text);
+    assert.deepEqual(done.json, { changes: [], unpushed: 0, problems: [] });
+    assert.deepEqual(remoteFiles(user.url, user.me).sort(), [".gitignore", `${pk}/profile.txt`]);
   } finally {
     app.close();
   }

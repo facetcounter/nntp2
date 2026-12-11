@@ -265,3 +265,83 @@ test("profile needs a key file", () => {
   assert.equal(run.status, 1);
   assert.match(run.err, /keygen/);
 });
+
+/** The number of commits in `me`, or 0 before the first. */
+function commits(me: string): number {
+  const run = git(me, "rev-list", "--count", "HEAD");
+  return run.status === 0 ? Number(run.stdout.trim()) : 0;
+}
+
+test("publish --yes commits the profile and .gitignore as the handle, and pushes them", async () => {
+  const user = await helpers.newUser("brianKantor");
+  const pk = user.identity.publicKey;
+  const run = nntp2(user.me, "publish", "--yes");
+  assert.equal(run.status, 0, run.err);
+  assert.match(run.out, /Publishing is permanent/);
+  assert.match(run.out, /Pushed/);
+  assert.deepEqual(helpers.remoteFiles(user.url, user.me).sort(), [".gitignore", `${pk}/profile.txt`]);
+  assert.equal(git(user.me, "log", "-1", "--format=%an <%ae>|%cn <%ce>|%s").stdout.trim().split("|").slice(0, 2).join("|"),
+    `brianKantor <${pk}@nntp2.invalid>|brianKantor <${pk}@nntp2.invalid>`);
+  assert.match(git(user.me, "log", "-1", "--format=%s").stdout, /^Publish \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/m);
+});
+
+test("publish again says there is nothing to publish", async () => {
+  const user = await helpers.newUser("brianKantor");
+  assert.equal(nntp2(user.me, "publish", "--yes").status, 0);
+  const again = nntp2(user.me, "publish", "--yes");
+  assert.equal(again.status, 0, again.err);
+  assert.match(again.out, /Nothing to publish/);
+  assert.equal(commits(user.me), 1);
+});
+
+test("publish leaves files outside the user's tree alone", async () => {
+  const user = await helpers.newUser("brianKantor");
+  fs.writeFileSync(path.join(user.me, "notes.txt"), "mine\n");
+  assert.equal(nntp2(user.me, "publish", "--yes").status, 0);
+  assert.ok(!helpers.remoteFiles(user.url, user.me).includes("notes.txt"));
+  assert.match(git(user.me, "status", "--porcelain").stdout, /\?\? notes\.txt/);
+});
+
+test("publish refuses a tree with a tampered file, names it, and commits nothing", async () => {
+  const user = await helpers.newUser("brianKantor");
+  const file = path.join(user.me, user.identity.publicKey, "profile.txt");
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("brianKantor", "brianKantoR"));
+  const run = nntp2(user.me, "publish", "--yes");
+  assert.equal(run.status, 1);
+  assert.match(run.err, new RegExp(`${user.identity.publicKey}/profile\\.txt`));
+  assert.equal(commits(user.me), 0);
+});
+
+test("publish refuses while git tracks the key file", async () => {
+  const user = await helpers.newUser("brianKantor");
+  git(user.me, "add", "-f", "identity.key");
+  const run = nntp2(user.me, "publish", "--yes");
+  assert.equal(run.status, 1);
+  assert.match(run.err, /git tracks/);
+  assert.equal(commits(user.me), 0);
+});
+
+test("a failed push keeps the commit, and the next publish pushes it", async () => {
+  const user = await helpers.newUser("brianKantor");
+  git(user.me, "remote", "set-url", "origin", path.join(os.tmpdir(), "nntp2-no-such-repository"));
+  const run = nntp2(user.me, "publish", "--yes");
+  assert.equal(run.status, 1);
+  assert.match(run.err, /push failed/);
+  assert.equal(commits(user.me), 1);
+  assert.deepEqual(helpers.remoteFiles(user.url, user.me), []);
+
+  git(user.me, "remote", "set-url", "origin", user.url);
+  const again = nntp2(user.me, "publish", "--yes");
+  assert.equal(again.status, 0, again.err);
+  assert.match(again.out, /1 commit not pushed/);
+  assert.equal(commits(user.me), 1);
+  assert.equal(helpers.remoteFiles(user.url, user.me).length, 2);
+});
+
+test("publish without --yes and with no terminal asks nothing and publishes nothing", async () => {
+  const user = await helpers.newUser("brianKantor");
+  const run = nntp2(user.me, "publish");
+  assert.equal(run.status, 2);
+  assert.match(run.err, /--yes/);
+  assert.equal(commits(user.me), 0);
+});

@@ -1,6 +1,6 @@
 /**
  * Everything this tool asks of git: questions about a content repository,
- * and cloning and fetching connections. Node only: a browser has no git.
+ * committing and pushing your own, and cloning and fetching connections. Node only: a browser has no git.
  */
 import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -90,4 +90,72 @@ export function committedTopLevel(dir: string): string[] {
 export function remoteUrl(dir: string): string | undefined {
   const { status, stdout } = git(dir, ["remote", "get-url", "origin"]);
   return status === 0 ? stdout.trim() : undefined;
+}
+
+/**
+ * The paths under `paths` that differ from what is committed: changed,
+ * added, deleted or untracked, each relative to the repository. Ignored
+ * files are left out. No network.
+ */
+export function changes(dir: string, paths: readonly string[]): string[] {
+  const { status, stdout } = git(dir, ["status", "--porcelain", "-z", "--untracked-files=all", "--", ...paths]);
+  if (status !== 0) throw new Error(`could not read the status of ${dir}`);
+  const out: string[] = [];
+  const parts = stdout.split("\0");
+  for (let i = 0; i < parts.length; i++) {
+    const entry = parts[i]!;
+    if (entry.length < 4) continue;
+    out.push(entry.slice(3));
+    // A rename or copy is followed by the path it came from.
+    if (entry[0] === "R" || entry[0] === "C") {
+      const from = parts[++i];
+      if (from !== undefined && from !== "") out.push(from);
+    }
+  }
+  return out;
+}
+
+/** Who a commit is by. */
+export interface Author {
+  readonly name: string;
+  readonly email: string;
+}
+
+/**
+ * Commits exactly `paths`, as they are in the working tree, and nothing else
+ * that may be staged. The author and committer are `author`, whatever the
+ * user's own git configuration says.
+ */
+export function commit(dir: string, paths: readonly string[], message: string, author: Author): void {
+  const env = {
+    ...process.env,
+    GIT_AUTHOR_NAME: author.name,
+    GIT_AUTHOR_EMAIL: author.email,
+    GIT_COMMITTER_NAME: author.name,
+    GIT_COMMITTER_EMAIL: author.email,
+  };
+  const run = (args: readonly string[]) => {
+    const result = spawnSync("git", ["-C", dir, "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", env });
+    if (result.error !== undefined) throw new Error(`could not run git: ${result.error.message}`);
+    if (result.status !== 0) throw new Error(`git ${args[0]} failed: ${result.stderr.trim()}`);
+  };
+  run(["add", "-A", "--", ...paths]);
+  run(["commit", "--quiet", "--no-verify", "-m", message, "--", ...paths]);
+}
+
+/**
+ * How many commits the upstream branch does not have. With no upstream yet,
+ * every commit counts. No network: the upstream is as last fetched or pushed.
+ */
+export function unpushed(dir: string): number {
+  if (git(dir, ["rev-parse", "--verify", "--quiet", "HEAD"]).status !== 0) return 0;
+  const hasUpstream = git(dir, ["rev-parse", "--verify", "--quiet", "@{upstream}"]).status === 0;
+  const { status, stdout } = git(dir, ["rev-list", "--count", hasUpstream ? "@{upstream}..HEAD" : "HEAD"]);
+  if (status !== 0) throw new Error(`could not count the commits in ${dir}`);
+  return Number(stdout.trim());
+}
+
+/** Pushes the current branch to `origin`, and makes it the upstream. */
+export async function push(dir: string): Promise<void> {
+  await gitAsync(["push", "--quiet", "-u", "origin", "HEAD"], dir);
 }
