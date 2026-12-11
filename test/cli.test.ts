@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { root } from "../src/config.ts";
+import { readItem } from "../src/item.ts";
 import { loadIdentity } from "../src/keys.ts";
 import { readProfile, writeProfile } from "../src/profile.ts";
 import * as helpers from "./helpers.ts";
@@ -25,9 +26,15 @@ function nntp2(me: string, ...args: string[]) {
 }
 
 function nntp2With(me: string, connections: string, ...args: string[]) {
+  return nntp2Input(me, connections, "", ...args);
+}
+
+/** Runs the nntp2 command with `input` on standard input. */
+function nntp2Input(me: string, connections: string, input: string, ...args: string[]) {
   const result = spawnSync(process.execPath, [path.join(root, "src/cli.ts"), ...args], {
     env: { PATH: process.env["PATH"] ?? "", NNTP2_ME_DIR: me, NNTP2_CONNECTIONS_DIR: connections },
     encoding: "utf8",
+    input,
   });
   return { status: result.status, out: result.stdout, err: result.stderr };
 }
@@ -381,4 +388,48 @@ test("connect needs exactly one location", async () => {
   const user = await helpers.newUser("brianKantor");
   assert.equal(nntp2(user.me, "connect").status, 2);
   assert.equal(nntp2(user.me, "connect", "a", "b").status, 2);
+});
+
+/** Reads and verifies the item a `post` printed the key of. */
+async function posted(me: string, out: string) {
+  const key = out.split("\n")[0]!;
+  const [author, id, version] = key.split("/");
+  const raw = new Uint8Array(fs.readFileSync(path.join(me, `${key}.txt`)));
+  return readItem(raw, { author: author!, id: id!, version: Number(version) });
+}
+
+test("post prints the key of a signed item with the title and body given", async () => {
+  const user = await helpers.newUser("brianKantor");
+  const run = nntp2(user.me, "post", "--title", "Hello", "-m", "First post");
+  assert.equal(run.status, 0, run.err);
+  assert.match(run.out, new RegExp(`^${user.identity.publicKey}/[0-9a-f]{32}/1\n`));
+  assert.match(run.out, /nntp2 publish/);
+  const item = await posted(user.me, run.out);
+  assert.equal(item.title, "Hello");
+  assert.equal(item.type, "text/markdown");
+  assert.equal(new TextDecoder().decode(item.body), "First post");
+});
+
+test("post reads the body from standard input without -m", async () => {
+  const user = await helpers.newUser("brianKantor");
+  const run = nntp2Input(user.me, helpers.tempDir("connections"), "Line one\nLine two\n", "post");
+  assert.equal(run.status, 0, run.err);
+  const item = await posted(user.me, run.out);
+  assert.equal(item.title, undefined);
+  assert.equal(new TextDecoder().decode(item.body), "Line one\nLine two\n");
+});
+
+test("post with an empty body exits 2 and writes nothing", async () => {
+  const user = await helpers.newUser("brianKantor");
+  assert.equal(nntp2(user.me, "post", "-m", "  ").status, 2);
+  assert.equal(nntp2(user.me, "post").status, 2, "empty standard input");
+  assert.deepEqual(fs.readdirSync(path.join(user.me, user.identity.publicKey)), ["profile.txt"]);
+});
+
+test("post with no profile exits 1 and names the command to run", () => {
+  const me = repo();
+  assert.equal(nntp2(me, "keygen").status, 0);
+  const run = nntp2(me, "post", "-m", "Hello");
+  assert.equal(run.status, 1);
+  assert.match(run.err, /nntp2 profile --handle/);
 });

@@ -7,8 +7,8 @@ top of the local app's feed, signs a new item into the user's tree. The
 feed shows the user's own posts and the posts in every connection's copy,
 newest first.
 
-Build this after [connect](../done/connect.md). It uses `src/tree.ts` from
-[publish](../done/publish.md).
+Build this after [connect](connect.md). It uses `src/tree.ts` from
+[publish](publish.md).
 
 ## Design
 
@@ -81,7 +81,7 @@ interface Feed {
 
 1. For each author and content id, show the highest version there is.
 2. In this plan a post is an item with no `ref`. Items with a `ref` are
-   left out until [reply](reply.md).
+   left out until [reply](../ready/reply.md).
 3. Posts are ordered by `created`, newest first. `created` is the
    author's claim, and the feed takes it as given.
 4. `name` is the user's own handle for their own items. For a connection
@@ -165,3 +165,43 @@ The "Ready" screen gets a "Feed" section above "Connections":
    philLapsley, connected to brianKantor, press "Fetch all": the post
    shows in the feed under the name brianKantor.
 2. `npm run check` passes.
+
+## Result
+
+`nntp2 post` and the app's feed are built as planned.
+
+1. `src/store.ts`: `writeOwnItem` signs an item and writes it with the `wx`
+   flag, so it never writes over a file. It refuses when there is no
+   profile, so the CLI and the API share the check.
+2. `src/tree.ts`: `readTrees` reads your tree and each connection's own
+   tree in its copy, skipping a second claim on the same folder.
+3. `src/feed.ts`: `buildFeed`, and `feedNames`, which makes the names map
+   from your profile by rule 4. `ItemView` and `Feed` are in
+   `src/views.ts`.
+4. `src/cli.ts`: `post`. A title with a line break is a usage error, and an
+   empty title counts as none. With no `-m` and a terminal, it says to end
+   the text with Ctrl-D.
+5. `app/api.ts`: `GET /api/feed` and `POST /api/posts`. `app/web/Feed.tsx`
+   holds the box and the list, and `app/web/App.tsx` puts it above
+   "Connections".
+6. Tests: `test/feed.test.ts` (new), and new cases in `test/tree.test.ts`,
+   `test/cli.test.ts` and `test/server.test.ts`.
+7. Docs: the README's file list, command list and "The local app"; the
+   commands and app skills.
+
+Differences from the plan:
+
+1. `dirName` moved from `src/connections.ts` to `src/profile.ts`, and
+   `src/connections.ts` exports it from there. `readTrees` needs it, and
+   importing it from `src/connections.ts` would have made a cycle through
+   `src/store.ts` back to `src/tree.ts`.
+2. The feed also reads the trees again when the profile changes, such as
+   after "Add connection", which makes a copy and adds a name. The plan
+   named only "Fetch all".
+3. "Done when" step 1 was run against local bare repositories standing in
+   for brianKantor's and philLapsley's GitHub repositories, through the
+   real CLI and a running app server. It was not run against the simulated
+   users' GitHub repositories, because publishing there is permanent.
+
+Left for later: `plans/todo/render-markdown.md` and
+`plans/todo/feed-index.md`.

@@ -17,6 +17,7 @@ import {
   remoteUrl,
   unpushed,
 } from "./git.ts";
+import { type ItemKey, type NewItem, writeItem } from "./item.ts";
 import { type Identity, loadIdentity, newIdentity, PUBLIC_KEY } from "./keys.ts";
 import { type Connection, HANDLE, type NewProfile, type Profile, readProfile, writeProfile } from "./profile.ts";
 import { now } from "./signed.ts";
@@ -255,6 +256,23 @@ export async function addOwnConnection(meDir: string, identity: Identity, connec
     others: current.others,
   });
   return (await readOwnProfile(meDir, identity.publicKey))!;
+}
+
+/**
+ * Signs a new item and writes it into the user's tree, at its key with
+ * `.txt` added. Never writes over a file that is already there. Throws if
+ * the user has no profile, so that readers have a name to show.
+ */
+export async function writeOwnItem(meDir: string, identity: Identity, item: NewItem): Promise<ItemKey> {
+  if ((await readOwnProfile(meDir, identity.publicKey)) === undefined) {
+    throw new Error(`you have no profile yet. Run "nntp2 profile --handle <h>" first.`);
+  }
+  const { raw, key } = await writeItem(identity, item);
+  const file = path.join(meDir, key.author, key.id, `${key.version}.txt`);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  // "wx" fails if the file is there: an item is never rewritten.
+  await fs.writeFile(file, raw, { flag: "wx" });
+  return key;
 }
 
 /**

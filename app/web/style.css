@@ -67,3 +67,10 @@ form .row { margin-top: 16px; }
 .add-connection .choices { gap: 12px; margin-top: 0; }
 .added { margin-top: 12px; border: 1px solid var(--accent); border-radius: 8px; padding: 12px; }
 .added pre { white-space: pre-wrap; word-break: break-all; }
+.compose { margin-top: 8px; }
+.compose textarea { margin-top: 8px; }
+.compose .row { margin-top: 8px; }
+.posts { list-style: none; padding: 0; margin: 12px 0 0; }
+.posts li { border-top: 1px solid var(--line); padding: 10px 0; }
+.posts h3 { margin: 4px 0 0; }
+.posts .text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; }

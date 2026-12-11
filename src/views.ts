@@ -47,3 +47,28 @@ export interface PublishState {
   /** What would stop a publish. A publish needs this to be empty. */
   readonly problems: readonly string[];
 }
+
+/** One item as the reader shows it. */
+export interface ItemView {
+  /** `<public key>/<contentid>/<version>` of the version shown. */
+  readonly key: string;
+  /** The author's public key. */
+  readonly author: string;
+  /** What you call the author. See "Trust" in the README. */
+  readonly name?: string;
+  /** Whether you are the author. */
+  readonly mine: boolean;
+  /** When the earliest version you have was made, as the author claims. */
+  readonly created: string;
+  /** Whether the version shown is not the first. */
+  readonly edited: boolean;
+  readonly type: string;
+  readonly title?: string;
+  /** The body, when it can be shown as text. */
+  readonly text?: string;
+}
+
+export interface Feed {
+  /** Items with no `ref`, newest first. */
+  readonly posts: readonly ItemView[];
+}

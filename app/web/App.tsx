@@ -3,6 +3,7 @@ import type { Status } from "../types.ts";
 import { api } from "./api.ts";
 import { PublicKey, when } from "./common.tsx";
 import { ConnectionsList } from "./Connections.tsx";
+import { Feed } from "./Feed.tsx";
 import { PublishBar } from "./Publish.tsx";
 import { useAction } from "./useAction.ts";
 
@@ -172,6 +173,8 @@ function ProfileForm(props: {
 function Ready({ status, onChange }: { status: Status; onChange: (s: Status) => void }) {
   const profile = status.profile!;
   const [editing, setEditing] = useState(false);
+  const [posted, setPosted] = useState(0);
+  const [fetched, setFetched] = useState(0);
   const { busy, error, run } = useAction();
 
   if (editing) {
@@ -198,7 +201,7 @@ function Ready({ status, onChange }: { status: Status; onChange: (s: Status) => 
   }
   return (
     <>
-      <PublishBar revision={profile.updated} />
+      <PublishBar revision={`${profile.updated} ${posted}`} />
       <section className="card">
         <div className="row spread">
           <h2>{profile.handle ?? "(no handle)"}</h2>
@@ -211,7 +214,11 @@ function Ready({ status, onChange }: { status: Status; onChange: (s: Status) => 
           Profile signed {when(profile.updated)} · {status.meDir}
         </p>
       </section>
-      <ConnectionsList onProfileChange={() => void api.status().then(onChange, () => undefined)} />
+      <Feed revision={`${profile.updated} ${fetched}`} onPosted={() => setPosted((n) => n + 1)} />
+      <ConnectionsList
+        onProfileChange={() => void api.status().then(onChange, () => undefined)}
+        onFetched={() => setFetched((n) => n + 1)}
+      />
     </>
   );
 }

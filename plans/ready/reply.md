@@ -10,7 +10,7 @@ reactions counted beside it.
 Replies and reactions are one plan because both are items with a `ref`,
 and both need the feed to become threads.
 
-Build this after [post](post.md).
+Build this after [post](../done/post.md).
 
 ## Design
 

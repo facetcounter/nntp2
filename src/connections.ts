@@ -8,19 +8,12 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { clone, isRepository, remoteUrl, update } from "./git.ts";
 import { type Identity, PUBLIC_KEY } from "./keys.ts";
-import { type Connection, HANDLE, type Profile, readProfile } from "./profile.ts";
+import { type Connection, dirName, HANDLE, type Profile, readProfile } from "./profile.ts";
 import { addOwnConnection, profilePath, readOwnProfile } from "./store.ts";
 import type { ConnectionView, Connections } from "./views.ts";
 
 export type { ConnectionView, Connections };
-
-/**
- * The directory a connection's copy lives in: the alias, else the handle,
- * else the start of the public key.
- */
-export function dirName(c: Connection): string {
-  return c.alias ?? c.handle ?? c.publicKey.slice(0, 16);
-}
+export { dirName };
 
 /** Every connection, and every stray, as they are on disk. No network. */
 export async function listConnections(dir: string, connections: readonly Connection[]): Promise<Connections> {

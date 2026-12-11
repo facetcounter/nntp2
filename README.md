@@ -142,11 +142,12 @@ src/profile.ts   profiles and connections
 src/ref.ts       references
 src/config.ts    configuration (command-line tool only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
-src/store.ts     cloning me/, the key file, your status, your profile, publishing (Node only; index.json not written)
-src/tree.ts      reads and verifies every file in one user's tree   (Node only)
+src/store.ts     cloning me/, the key file, your status, your profile, new items, publishing (Node only; index.json not written)
+src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
+src/feed.ts      builds the feed from verified items: latest versions, names, newest first
 src/connections.ts copies of your connections: connect, list, clone, fetch, verify (Node only)
 src/views.ts     shapes of what the tool reports, shared with app/web
-src/cli.ts       the nntp2 command                                 (init, keygen, profile, connect and publish only)
+src/cli.ts       the nntp2 command                    (init, keygen, profile, connect, post and publish only)
 app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API
 app/web/         the local app's React front end
@@ -155,11 +156,11 @@ scripts/worktree.sh  makes a worktree for a branch, set up to act as a user
 test/
 ```
 
-The format code (`keys`, `signed`, `item`, `profile`, `ref`) runs in Node
-and in a browser.
+The format code (`keys`, `signed`, `item`, `profile`, `ref`) and `feed`
+run in Node and in a browser.
 
 Commands. Run them with `node src/cli.ts <command>`. Only `init`, `keygen`,
-`profile`, `connect` and `publish` are written.
+`profile`, `connect`, `post` and `publish` are written.
 
 ```
 nntp2 keygen                                  create an identity
@@ -169,7 +170,7 @@ nntp2 connect <location> [--alias <a>] [--key <public key>]
                                               add a pull connection and copy their repository
 nntp2 disconnect <name>                       remove a connection and its copy
 nntp2 pull                                    fetch new content from every connection
-nntp2 post --title "Hello" -m "First post"    prints <public key>/<contentid>/1
+nntp2 post [--title <t>] [-m <text>]          prints <public key>/<contentid>/1
 nntp2 edit <contentid> -m "Fixed post"        publishes the next version
 nntp2 remove <contentid>[/<version>]          deletes content, or one version
 nntp2 reply <ref> -m "Nice"                   respond to an item
@@ -209,6 +210,11 @@ nntp2 publish [--yes]                         verify, commit and push me/
    to, a `--key` that does not match, and a name that another connection
    or a stray already uses: pass `--alias` then. It prints the public key
    for you to check against the one they gave you. It does not publish.
+6. `post` signs a new `text/markdown` item with the text after `-m`, or
+   with standard input when there is no `-m`, and an optional title. It
+   writes it to `<public key>/<contentid>/1.txt` and never over a file
+   that is there. It refuses an empty post, and needs a profile first. It
+   prints the key. It does not publish.
 
 ### The local app
 
@@ -241,9 +247,24 @@ is not done yet:
    passes through the browser.
 3. **No profile.** The app shows your public key and asks for a handle and an
    optional bio, then signs and writes the profile.
-4. **Ready.** The app shows your profile and your connections, and a bar
-   that says whether everything is published. "Publish" shows the files
-   and the warning, and publishes only when you confirm.
+4. **Ready.** The app shows your profile, the feed and your connections,
+   and a bar that says whether everything is published. "Publish" shows
+   the files and the warning, and publishes only when you confirm.
+
+The feed:
+
+1. A box at the top takes an optional title and the text. "Post" runs the
+   same code as `nntp2 post`, and the publish bar then shows the post as
+   not published.
+2. The feed shows the posts in your tree and in each connection's copy,
+   newest first by the time their authors claim. Each content shows its
+   latest version, with "edited" when that is not the first. Responses are
+   not shown yet.
+3. Each post shows the author's name by the rules under "Trust", or the
+   start of their public key when you have no name for them. Markdown is
+   shown as plain text, with its line breaks.
+4. The server reads the trees from disk for every request, with no cache.
+   The feed reads them again after "Fetch all".
 
 Pulling from your connections:
 

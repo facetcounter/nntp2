@@ -7,6 +7,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { handleApi, isOwnOrigin, type Paths } from "../app/api.ts";
 import { root } from "../src/config.ts";
+import { writeItem } from "../src/item.ts";
 import { loadKeyFile, writeOwnProfile } from "../src/store.ts";
 import { emptyRepo, git, newUser, publishedUser, remoteFiles, tempDir } from "./helpers.ts";
 
@@ -158,6 +159,56 @@ test("publish lists what is not published, needs confirm, then commits and pushe
     assert.equal(done.code, 200, done.text);
     assert.deepEqual(done.json, { changes: [], unpushed: 0, problems: [] });
     assert.deepEqual(remoteFiles(user.url, user.me).sort(), [".gitignore", `${pk}/profile.txt`]);
+  } finally {
+    app.close();
+  }
+});
+
+interface FeedJson {
+  posts: { key: string; name?: string; mine: boolean; title?: string; text?: string }[];
+}
+
+test("posting returns a feed led by the new post, and a fetched connection's posts show too", async () => {
+  const user = await newUser("philLapsley");
+  const brian = await publishedUser("brianKantor");
+  const paths = { meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") };
+  const app = await serve(paths);
+  try {
+    assert.equal((await call(app.url, "POST", "/api/posts", { text: " " })).code, 400, "empty text");
+    assert.equal((await call(app.url, "POST", "/api/posts", { title: "a\nb", text: "x" })).code, 400);
+
+    const first = await call(app.url, "POST", "/api/posts", { title: "Hi", text: "From phil." });
+    assert.equal(first.code, 200, first.text);
+    const feed = first.json as unknown as FeedJson;
+    assert.equal(feed.posts.length, 1);
+    assert.deepEqual(
+      [feed.posts[0]!.mine, feed.posts[0]!.name, feed.posts[0]!.title, feed.posts[0]!.text],
+      [true, "philLapsley", "Hi", "From phil."],
+    );
+    const unpublished = await call(app.url, "GET", "/api/publish");
+    assert.ok((unpublished.json["changes"] as string[]).includes(`${feed.posts[0]!.key}.txt`));
+
+    // brian publishes a post, and phil connects to him and fetches.
+    const { raw, key } = await writeItem(brian.identity, {
+      created: "2020-01-01T00:00:00Z",
+      body: new TextEncoder().encode("From brian."),
+    });
+    fs.mkdirSync(path.join(brian.work, key.author, key.id), { recursive: true });
+    fs.writeFileSync(path.join(brian.work, key.author, key.id, "1.txt"), raw);
+    git(brian.work, "add", "-A");
+    git(brian.work, "commit", "-qm", "post");
+    git(brian.work, "push", "-q", "origin", "main");
+    assert.equal((await call(app.url, "POST", "/api/connections", { location: brian.url })).code, 200);
+    await call(app.url, "POST", "/api/connections/refresh");
+
+    const both = (await call(app.url, "GET", "/api/feed")).json as unknown as FeedJson;
+    assert.deepEqual(
+      both.posts.map((p) => [p.name, p.mine, p.text]),
+      [
+        ["philLapsley", true, "From phil."],
+        ["brianKantor", false, "From brian."],
+      ],
+    );
   } finally {
     app.close();
   }
