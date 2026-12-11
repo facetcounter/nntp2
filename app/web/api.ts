@@ -13,6 +13,7 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
 
 export const api = {
   status: () => call<Status>("GET", "status"),
+  init: (location: string) => call<Status>("POST", "init", { location }),
   keygen: () => call<Status>("POST", "keygen"),
   profile: (change: { handle?: string; bio?: string }) => call<Status>("POST", "profile", change),
   connections: () => call<Connections>("GET", "connections"),

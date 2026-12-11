@@ -5,7 +5,7 @@ and responses are static files, signed by their authors, published to GitHub
 at first and to any static host later.
 
 Status: the file format is implemented and tested. The command-line tool has
-`keygen` and `profile`, and the local app (`npm start`) sets up your identity
+`init`, `keygen` and `profile`, and the local app (`npm start`) sets up your identity
 and pulls from your connections. The rest of the tool and the reader are not
 written yet.
 
@@ -141,10 +141,10 @@ src/profile.ts   profiles and connections
 src/ref.ts       references
 src/config.ts    configuration (command-line tool only)
 src/git.ts       git: is the key file ignored, clone, fetch         (Node only)
-src/store.ts     the key file, your status, your profile            (Node only; index.json not written)
+src/store.ts     cloning me/, the key file, your status, your profile (Node only; index.json not written)
 src/connections.ts copies of your connections: list, clone, fetch, verify (Node only)
 src/views.ts     shapes of what the tool reports, shared with app/web
-src/cli.ts       the nntp2 command                                 (keygen and profile only)
+src/cli.ts       the nntp2 command                                 (init, keygen and profile only)
 app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API
 app/web/         the local app's React front end
@@ -156,8 +156,8 @@ test/
 The format code (`keys`, `signed`, `item`, `profile`, `ref`) runs in Node
 and in a browser.
 
-Commands. Run them with `node src/cli.ts <command>`. Only `keygen` and
-`profile` are written.
+Commands. Run them with `node src/cli.ts <command>`. Only `init`, `keygen`
+and `profile` are written.
 
 ```
 nntp2 keygen                                  create an identity
@@ -174,10 +174,18 @@ nntp2 verify                                  check every file in every tree
 nntp2 publish                                 verify, rebuild index.json, commit and push me/
 ```
 
-1. `keygen` makes the key file. It never overwrites one. Before it writes
+1. `init` clones your content repository into `me/`, then adds the key file
+   to its `.gitignore` if git does not already ignore it. Create the
+   repository on GitHub first, with nothing in it. `init` refuses a
+   repository whose commits hold anything but `.gitignore` and one
+   `<public key>/` tree, so pasting the URL of some other repository fails
+   and leaves nothing behind. It also refuses when `me/` already holds
+   anything but a clone of the same URL, and running it again with the same
+   URL is safe. It does not commit the `.gitignore` change.
+2. `keygen` makes the key file. It never overwrites one. Before it writes
    the key, it adds the key file to the content repository's `.gitignore`
    if git does not already ignore it, then checks that git ignores it.
-2. `profile` with no options prints your profile. With options it writes
+3. `profile` with no options prints your profile. With options it writes
    `<public key>/profile.txt` again with a new `updated` time, keeping the
    connections, the bio and any headers it does not know. It does not commit or
    push.
@@ -202,8 +210,10 @@ When it opens, the app works out who you are and shows the first step that
 is not done yet:
 
 1. **No content repository.** `me/` is missing or is not a git repository.
-   The app says to create a `<handle>-nntp2` repository on GitHub and clone
-   it into `me/`, and shows the command.
+   The app says to create a `<handle>-nntp2` repository on GitHub and paste
+   its git URL. "Clone" runs the same code as `nntp2 init`. The app also
+   shows the `git clone` command, with "Check again", for a user who would
+   rather clone by hand.
 2. **No key.** `me/` exists but `identity.key` does not. The app offers two
    ways forward. "Create a new identity" runs the same code as
    `nntp2 keygen`. "I already have a key" says to copy your backed-up key

@@ -59,6 +59,27 @@ test("status walks from no repository to ready, and never returns the secret", a
   }
 });
 
+test("init clones the content repository and moves on to the key", async () => {
+  const meDir = path.join(tempDir("ws"), "me");
+  const paths = { meDir, keyFile: path.join(meDir, "identity.key"), connectionsDir: tempDir("connections") };
+  const url = tempDir("remote");
+  git(url, "init", "-q", "--bare");
+  const app = await serve(paths);
+  try {
+    assert.equal((await call(app.url, "POST", "/api/init", {})).code, 400, "a location is needed");
+    assert.equal((await call(app.url, "POST", "/api/init", { location: path.join(url, "nope") })).code, 400);
+    assert.ok(!fs.existsSync(meDir), "a failed clone leaves nothing behind");
+
+    const cloned = await call(app.url, "POST", "/api/init", { location: url });
+    assert.equal(cloned.code, 200, cloned.text);
+    assert.equal(cloned.json["stage"], "no-key");
+
+    assert.equal((await call(app.url, "POST", "/api/init", { location: url })).code, 400, "only at no-repo");
+  } finally {
+    app.close();
+  }
+});
+
 test("connections are fetched for a ready user, and strays are only named", async () => {
   const brian = await publishedUser("brianKantor");
   const meDir = emptyRepo();
