@@ -12,3 +12,5 @@ each subject. `plans/` holds the work that is not done yet.
    follow the `plans` skill.
 5. Run `npm run check` before calling a change done. Tool versions come from
    `mise.toml`.
+6. Never commit to `main`. Work on a branch, in a worktree when other work
+   runs at the same time, and follow the `branches-and-worktrees` skill.

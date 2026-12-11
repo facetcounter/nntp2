@@ -11,6 +11,7 @@ task matches its `description`. People can read them here.
 | Skill                                              | Read it when you touch                              |
 |----------------------------------------------------|-----------------------------------------------------|
 | [app](app/SKILL.md)                                | The local app in `app/`: server, API, React front end |
+| [branches-and-worktrees](branches-and-worktrees/SKILL.md) | Starting work, branches, commits, pull requests, worktrees |
 | [commands](commands/SKILL.md)                      | `src/cli.ts`, `src/store.ts`, `src/connections.ts`, `src/git.ts`, adding or changing a command |
 | [content](content/SKILL.md)                        | Kinds of content, what a content repository holds, reading other people's content |
 | [keys-and-encryption](keys-and-encryption/SKILL.md) | Keys, signing, verifying, encryption, key files    |

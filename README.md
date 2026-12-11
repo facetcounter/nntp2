@@ -149,6 +149,7 @@ app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API
 app/web/         the local app's React front end
 web/             static reader: verifies items, shows threads     (not written)
+scripts/worktree.sh  makes a worktree for a branch, set up to act as a user
 test/
 ```
 
@@ -189,7 +190,7 @@ the user whose content repository is at `me.dir`, and does all its work
 through `src/store.ts` and `src/git.ts`, the same code as the commands.
 
 ```
-cd ~/work/nntp2
+cd nntp2
 npm install
 npm start                   opens http://localhost:4000
 ```
@@ -259,14 +260,37 @@ checks types. Tests use Node's built-in test runner.
 Read the [skill](.claude/skills/README.md) for a subject before changing code
 in it.
 
+### Branches and worktrees
+
+Every change reaches `main` through a pull request from a branch of its own.
+To work on several branches at once, give each one a worktree:
+
+```
+cd nntp2
+scripts/worktree.sh connect
+scripts/worktree.sh profile-bio ../nntp2-sim/brianKantor
+```
+
+1. The first worktree acts as you; the second acts as the simulated user
+   brianKantor.
+2. Each worktree goes in `../nntp2-worktrees/<branch>`, on a new branch from
+   `origin/main`.
+3. A worktree has no `me/` or `connections/` of its own. Its
+   `config/local.json` points at the user's, so the key file stays where it
+   is and is never copied or linked.
+
+The [branches-and-worktrees](.claude/skills/branches-and-worktrees/SKILL.md)
+skill has the rules.
+
 ### Simulating several users
 
 To try nntp2 with more than one user on one machine, give each simulated
-user a workspace of their own outside this repository, and point the tool at
-it with environment variables:
+user a workspace of their own beside this repository, and point the tool at
+it with environment variables. Relative paths start at the root of this
+repository, so `../nntp2-sim` works from any directory:
 
 ```
-~/work/nntp2-sim/
+nntp2-sim/                  beside your checkout of nntp2
   brianKantor/
     me/                     a clone of brianKantor-nntp2, with its own identity.key
     connections/            copies of brianKantor's connections
@@ -276,9 +300,9 @@ it with environment variables:
 ```
 
 ```
-cd ~/work/nntp2
-NNTP2_ME_DIR=~/work/nntp2-sim/brianKantor/me \
-NNTP2_CONNECTIONS_DIR=~/work/nntp2-sim/brianKantor/connections \
+cd nntp2
+NNTP2_ME_DIR=../nntp2-sim/brianKantor/me \
+NNTP2_CONNECTIONS_DIR=../nntp2-sim/brianKantor/connections \
   node src/cli.ts profile
 ```
 
