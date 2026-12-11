@@ -124,3 +124,39 @@ Use `publishedUser` from `test/helpers.ts` for the other person.
    "Add connection" shows philLapsley in the list with his profile and
    public key, and brianKantor's profile file has the new line.
 2. `npm run check` passes.
+
+## Result
+
+`nntp2 connect` and the app's "Add connection" form are built as planned.
+
+1. `src/store.ts`: `addOwnConnection`, which refuses when there is no
+   profile or the public key is already connected.
+2. `src/connections.ts`: `connect` and `ConnectError`. Every refusal is a
+   `ConnectError`, which `app/api.ts` turns into a 400.
+3. `src/cli.ts`: `connect`, in `USAGE`.
+4. `app/api.ts`: `POST /api/connections`. Empty `alias` and `key` fields
+   count as absent, since the form always sends them.
+5. `app/web/Connections.tsx`: the connections list, moved out of
+   `App.tsx`, with the form and a panel that shows the new connection's
+   public key in full and the two notes. `PublicKey` and `when` moved to
+   `app/web/common.tsx`, since both screens use them. After adding, the
+   app reloads the status, so the publish bar shows the new profile.
+6. Tests in `test/connections.test.ts`, `test/cli.test.ts` and
+   `test/server.test.ts`. The command-line tests now set
+   `NNTP2_CONNECTIONS_DIR` to a temp directory, so no test can write in
+   the real `connections/`.
+7. README: the command list, the `connect` rule, the status line and
+   "Pulling from your connections". The commands skill: `connect` under
+   "Connections", and "Acting as a user" now says what a command may do
+   in the connections directory.
+
+Differences from the plan:
+
+1. `connect` also refuses a location that is empty or holds whitespace,
+   before cloning, since a `connection` value cannot hold a space.
+2. A name taken by another connection is compared without case, so two
+   copies cannot collide on a case-insensitive file system such as macOS.
+3. "Done when" 1 was checked with two throwaway users on local bare
+   repositories, through the real server, instead of brianKantor and
+   philLapsley: philLapsley had not published yet, so there was no
+   profile to connect to.

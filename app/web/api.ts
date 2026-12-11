@@ -17,6 +17,8 @@ export const api = {
   keygen: () => call<Status>("POST", "keygen"),
   profile: (change: { handle?: string; bio?: string }) => call<Status>("POST", "profile", change),
   connections: () => call<Connections>("GET", "connections"),
+  connect: (request: { location: string; alias?: string; key?: string }) =>
+    call<Connections>("POST", "connections", request),
   refresh: () => call<Connections>("POST", "connections/refresh"),
   publishState: () => call<PublishState>("GET", "publish"),
   publish: () => call<PublishState>("POST", "publish", { confirm: true }),

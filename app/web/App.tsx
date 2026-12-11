@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Connections, ConnectionView, Status } from "../types.ts";
+import type { Status } from "../types.ts";
 import { api } from "./api.ts";
+import { PublicKey, when } from "./common.tsx";
+import { ConnectionsList } from "./Connections.tsx";
 import { PublishBar } from "./Publish.tsx";
 import { useAction } from "./useAction.ts";
 
@@ -209,95 +211,9 @@ function Ready({ status, onChange }: { status: Status; onChange: (s: Status) => 
           Profile signed {when(profile.updated)} · {status.meDir}
         </p>
       </section>
-      <ConnectionsList />
+      <ConnectionsList onProfileChange={() => void api.status().then(onChange, () => undefined)} />
     </>
   );
-}
-
-function ConnectionsList() {
-  const [list, setList] = useState<Connections>();
-  const { busy, error, run } = useAction();
-  useEffect(() => {
-    void run(api.connections).then((c) => c && setList(c));
-  }, [run]);
-  const refresh = () => run(api.refresh).then((c) => c && setList(c));
-
-  return (
-    <section className="card">
-      <div className="row spread">
-        <h2>Connections</h2>
-        <button onClick={refresh} disabled={busy}>
-          {busy ? "Fetching…" : "Fetch all"}
-        </button>
-      </div>
-      {error && <p className="error">{error}</p>}
-      {list === undefined ? null : list.connections.length === 0 ? (
-        <p className="muted">No connections in your profile yet.</p>
-      ) : (
-        <ul className="connections">
-          {list.connections.map((c) => (
-            <ConnectionRow key={c.connection.publicKey} c={c} />
-          ))}
-        </ul>
-      )}
-      {list !== undefined && list.strays.length > 0 && (
-        <>
-          <h3>Not in your profile</h3>
-          <p className="muted small">
-            These are in your connections folder, but no connection in your profile accounts for them. Nothing is read
-            from them.
-          </p>
-          <ul className="strays">
-            {list.strays.map((s) => (
-              <li key={s}>
-                <code>{s}</code>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
-  );
-}
-
-function ConnectionRow({ c }: { c: ConnectionView }) {
-  const { connection, profile } = c;
-  const handle = profile?.handle ?? connection.handle;
-  return (
-    <li>
-      <div className="row spread">
-        <strong>
-          {connection.alias ?? handle ?? <PublicKey id={connection.publicKey} />}
-          {connection.alias !== undefined && handle !== undefined && (
-            <span className="muted"> · calls themselves {handle}</span>
-          )}
-        </strong>
-        <span className="muted small">{c.fetchedAt ? `fetched ${when(c.fetchedAt)}` : "never fetched"}</span>
-      </div>
-      <div className="small">
-        <span className="type">{connection.type}</span> <PublicKey id={connection.publicKey} />
-        <span className="muted"> · {connection.location}</span>
-      </div>
-      {profile?.bio && <p className="small">{profile.bio}</p>}
-      {c.warnings.map((w) => (
-        <p key={w} className="warning small">
-          {w}
-        </p>
-      ))}
-    </li>
-  );
-}
-
-function PublicKey({ id }: { id: string }) {
-  return (
-    <code className="public-key" title={id}>
-      {id.slice(0, 8)}…{id.slice(-4)}
-    </code>
-  );
-}
-
-function when(iso: string): string {
-  return new Date(iso).toLocaleString();
 }
 
 function parent(p: string): string {

@@ -5,8 +5,9 @@ and responses are static files, signed by their authors, published to GitHub
 at first and to any static host later.
 
 Status: the file format is implemented and tested. The command-line tool has
-`init`, `keygen`, `profile` and `publish`, and the local app (`npm start`) sets
-up your identity, publishes it and pulls from your connections. The rest of the tool and the reader are not
+`init`, `keygen`, `profile`, `connect` and `publish`, and the local app
+(`npm start`) sets up your identity, publishes it, adds connections and pulls
+from them. The rest of the tool and the reader are not
 written yet.
 
 | Document                                 | What it covers                              |
@@ -143,9 +144,9 @@ src/config.ts    configuration (command-line tool only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
 src/store.ts     cloning me/, the key file, your status, your profile, publishing (Node only; index.json not written)
 src/tree.ts      reads and verifies every file in one user's tree   (Node only)
-src/connections.ts copies of your connections: list, clone, fetch, verify (Node only)
+src/connections.ts copies of your connections: connect, list, clone, fetch, verify (Node only)
 src/views.ts     shapes of what the tool reports, shared with app/web
-src/cli.ts       the nntp2 command                                 (init, keygen, profile and publish only)
+src/cli.ts       the nntp2 command                                 (init, keygen, profile, connect and publish only)
 app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API
 app/web/         the local app's React front end
@@ -158,13 +159,14 @@ The format code (`keys`, `signed`, `item`, `profile`, `ref`) runs in Node
 and in a browser.
 
 Commands. Run them with `node src/cli.ts <command>`. Only `init`, `keygen`,
-`profile` and `publish` are written.
+`profile`, `connect` and `publish` are written.
 
 ```
 nntp2 keygen                                  create an identity
 nntp2 profile [--handle <h>] [--bio <text>]   show your profile, or change and sign it
 nntp2 init <git-url>                          clone your content repository into me/
-nntp2 connect <location> [--alias <a>]        add a pull connection and copy their repository
+nntp2 connect <location> [--alias <a>] [--key <public key>]
+                                              add a pull connection and copy their repository
 nntp2 disconnect <name>                       remove a connection and its copy
 nntp2 pull                                    fetch new content from every connection
 nntp2 post --title "Hello" -m "First post"    prints <public key>/<contentid>/1
@@ -199,6 +201,14 @@ nntp2 publish [--yes]                         verify, commit and push me/
    permanent, and asks before it does anything; `--yes` skips the question.
    A push that fails leaves the commit, and the next `publish` pushes it. It
    never pulls, merges or forces. It does not write `index.json` yet.
+5. `connect` copies the repository at `<location>` into `connections/`,
+   reads the one profile in it, and adds a `connection` line for that
+   public key to your profile, with the handle it found and your alias if
+   you gave one. It refuses a repository with no profile or with more than
+   one, your own repository, a public key you already have a connection
+   to, a `--key` that does not match, and a name that another connection
+   or a stray already uses: pass `--alias` then. It prints the public key
+   for you to check against the one they gave you. It does not publish.
 
 ### The local app
 
@@ -237,16 +247,20 @@ is not done yet:
 
 Pulling from your connections:
 
-1. For each connection in your profile, "Fetch all" copies their
+1. "Add connection" takes a location, and optionally an alias and their
+   public key, and runs the same code as `nntp2 connect`. It then shows
+   the new connection's public key in full, to check against the one they
+   gave you, and says the connection is public once published.
+2. For each connection in your profile, "Fetch all" copies their
    repository into `connections/` if there is no copy, and fetches it if
    there is.
-2. For each connection the app shows their verified profile, when the copy
+3. For each connection the app shows their verified profile, when the copy
    was last fetched, and a warning if the profile is missing, fails
    verification, or is signed by a different public key than your
    connection names.
-3. Anything else in `connections/` is listed by name under "Not in your
+4. Anything else in `connections/` is listed by name under "Not in your
    profile". The app reads nothing from it.
-4. A connection whose repository cannot be reached keeps showing the last
+5. A connection whose repository cannot be reached keeps showing the last
    copy, with the time it was fetched. See "The reader".
 
 Rules for the app:

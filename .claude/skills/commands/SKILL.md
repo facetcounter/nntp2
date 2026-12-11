@@ -12,11 +12,12 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
    reused without a process. The local app calls the same functions.
 2. `src/store.ts` sets up and reads and writes the user's own content
    repository: cloning it with `initRepository`, the key file, `ownStatus`,
-   the profile, and `publish`. `src/tree.ts` reads and verifies every file
-   in one user's tree. `src/connections.ts` reads
-   and fetches the copies in the connections directory. Both take every path as an
-   argument and never import `src/config.ts`. Tests then point them
-   anywhere, and simulated users need nothing more than different paths.
+   the profile and its `connection` lines, and `publish`. `src/tree.ts`
+   reads and verifies every file in one user's tree. `src/connections.ts`
+   adds, reads and fetches the copies in the connections directory. All
+   three take every path as an argument and never import `src/config.ts`.
+   Tests then point them anywhere, and simulated users need nothing more
+   than different paths.
 3. `src/git.ts` is the only file that runs git. Pass it paths relative to
    the repository. Git resolves symlinks, and on macOS the temp directory is
    one, so absolute paths can look like they are outside the repository.
@@ -44,7 +45,16 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
    fetch or show content from a stray: nothing says whose it is.
 4. Never delete a stray without the user asking. It may be something they
    put there by hand.
-5. Take the time of the last fetch from git's own files, `.git/FETCH_HEAD`
+5. `connect` is the one place that adds a copy for a new connection. It
+   clones into a directory whose name starts with `.incoming-`, writes the
+   profile, and only then renames the copy to its real name. A dot name is
+   never listed as a stray, so a half-made copy is never shown, and a copy
+   always has a line in the profile before it has its name. On any failure
+   it deletes the incoming copy and leaves the profile as it was.
+6. `connect` never picks a name for the user. When the name `dirName` gives
+   is taken by another connection or a stray, it fails and says to pass an
+   alias. A name the tool made up would be shown as theirs in the reader.
+7. Take the time of the last fetch from git's own files, `.git/FETCH_HEAD`
    or `.git`. Do not keep a record of fetches anywhere else. See "Content
    repositories outlive the tools" in the [structure skill](../structure/SKILL.md).
 
@@ -54,9 +64,10 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
    and the key file at `config.keyFile`. Do not add a "user" option. To act
    as someone else, set `NNTP2_ME_DIR`, as described under "Simulating
    several users" in the [README](../../../README.md).
-2. A command writes only under `config.meDir`. It never writes in
-   `config.connectionsDir`. See "The owner controls it" in
-   the [content skill](../content/SKILL.md).
+2. A command writes content only under `config.meDir`. In
+   `config.connectionsDir` it only clones, fetches and renames copies, and
+   never creates, edits or commits a file inside one. See "The owner
+   controls it" in the [content skill](../content/SKILL.md).
 
 ## Writing the profile
 

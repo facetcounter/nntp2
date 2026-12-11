@@ -7,8 +7,8 @@ top of the local app's feed, signs a new item into the user's tree. The
 feed shows the user's own posts and the posts in every connection's copy,
 newest first.
 
-Build this after [connect](connect.md). It uses `src/tree.ts` from
-[publish](publish.md).
+Build this after [connect](../done/connect.md). It uses `src/tree.ts` from
+[publish](../done/publish.md).
 
 ## Design
 

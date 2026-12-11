@@ -18,7 +18,7 @@ import {
   unpushed,
 } from "./git.ts";
 import { type Identity, loadIdentity, newIdentity, PUBLIC_KEY } from "./keys.ts";
-import { HANDLE, type NewProfile, type Profile, readProfile, writeProfile } from "./profile.ts";
+import { type Connection, HANDLE, type NewProfile, type Profile, readProfile, writeProfile } from "./profile.ts";
 import { now } from "./signed.ts";
 import { readTree } from "./tree.ts";
 import type { PublishState, Status } from "./views.ts";
@@ -235,6 +235,26 @@ export async function updateOwnProfile(meDir: string, identity: Identity, change
     bio: change.bio ?? current?.bio ?? "",
     others: current?.others ?? [],
   });
+}
+
+/**
+ * Adds a `connection` line to the user's profile, keeping everything else in
+ * it, and signs it with a new `updated` time. Throws if there is no profile,
+ * or if the profile already has a connection to that public key.
+ */
+export async function addOwnConnection(meDir: string, identity: Identity, connection: Connection): Promise<Profile> {
+  const current = await readOwnProfile(meDir, identity.publicKey);
+  if (current === undefined) throw new Error(`you have no profile yet. Run "nntp2 profile --handle <h>" first.`);
+  if (current.connections.some((c) => c.publicKey === connection.publicKey)) {
+    throw new Error(`you already have a connection to ${connection.publicKey}`);
+  }
+  await writeOwnProfile(meDir, identity, {
+    ...(current.handle === undefined ? {} : { handle: current.handle }),
+    connections: [...current.connections, connection],
+    bio: current.bio,
+    others: current.others,
+  });
+  return (await readOwnProfile(meDir, identity.publicKey))!;
 }
 
 /**

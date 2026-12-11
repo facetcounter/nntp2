@@ -16,10 +16,17 @@ function repo(): string {
   return dir;
 }
 
-/** Runs the nntp2 command as the user whose content repository is `me`. */
+/**
+ * Runs the nntp2 command as the user whose content repository is `me`. The
+ * connections directory is a fresh temp directory unless `connections` is given.
+ */
 function nntp2(me: string, ...args: string[]) {
+  return nntp2With(me, helpers.tempDir("connections"), ...args);
+}
+
+function nntp2With(me: string, connections: string, ...args: string[]) {
   const result = spawnSync(process.execPath, [path.join(root, "src/cli.ts"), ...args], {
-    env: { PATH: process.env["PATH"] ?? "", NNTP2_ME_DIR: me },
+    env: { PATH: process.env["PATH"] ?? "", NNTP2_ME_DIR: me, NNTP2_CONNECTIONS_DIR: connections },
     encoding: "utf8",
   });
   return { status: result.status, out: result.stdout, err: result.stderr };
@@ -344,4 +351,34 @@ test("publish without --yes and with no terminal asks nothing and publishes noth
   assert.equal(run.status, 2);
   assert.match(run.err, /--yes/);
   assert.equal(commits(user.me), 0);
+});
+
+test("connect prints the public key, makes the copy, and says nothing is published", async () => {
+  const user = await helpers.newUser("brianKantor");
+  const phil = await helpers.publishedUser("philLapsley");
+  const connections = helpers.tempDir("connections");
+  const run = nntp2With(user.me, connections, "connect", phil.url, "--alias", "phil");
+  assert.equal(run.status, 0, run.err);
+  assert.ok(run.out.includes(phil.identity.publicKey));
+  assert.match(run.out, /Check that this is the public key they gave you/);
+  assert.match(run.out, /nntp2 publish/);
+  assert.deepEqual(fs.readdirSync(connections), ["phil"]);
+  assert.match(nntp2(user.me, "profile").out, /connection: pull phil /);
+});
+
+test("connect with no profile exits 1 and names the command to run", async () => {
+  const me = repo();
+  assert.equal(nntp2(me, "keygen").status, 0);
+  const phil = await helpers.publishedUser("philLapsley");
+  const connections = helpers.tempDir("connections");
+  const run = nntp2With(me, connections, "connect", phil.url);
+  assert.equal(run.status, 1);
+  assert.match(run.err, /nntp2 profile --handle/);
+  assert.deepEqual(fs.readdirSync(connections), []);
+});
+
+test("connect needs exactly one location", async () => {
+  const user = await helpers.newUser("brianKantor");
+  assert.equal(nntp2(user.me, "connect").status, 2);
+  assert.equal(nntp2(user.me, "connect", "a", "b").status, 2);
 });

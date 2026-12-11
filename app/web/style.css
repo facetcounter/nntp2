@@ -63,3 +63,7 @@ form .row { margin-top: 16px; }
 .publish.pending { border-color: var(--accent); }
 .publish ul { margin: 4px 0 8px; padding-left: 20px; }
 .publish .panel { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+.add-connection { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
+.add-connection .choices { gap: 12px; margin-top: 0; }
+.added { margin-top: 12px; border: 1px solid var(--accent); border-radius: 8px; padding: 12px; }
+.added pre { white-space: pre-wrap; word-break: break-all; }
