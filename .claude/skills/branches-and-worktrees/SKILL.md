@@ -30,9 +30,10 @@ worktree.
 2. Keep each commit message to one line that says what the change does.
 3. Run `npm run check` before giving the user the commands. A pull request
    whose check fails wastes the reviewer's time.
-4. Use `gh pr create` in the block. Give the pull request a title that says
-   what the change does. In the body, link the plan, list what changed, and
-   say how it was tested.
+4. End the block with `git push`. The user opens the pull request on GitHub,
+   so do not put `gh pr create` in the block. Give a title that says what the
+   change does, and a body to paste that links the plan, lists what changed,
+   and says how it was tested.
 5. Never merge a pull request. The user merges.
 6. Push fixes from review as new commits on the same branch. Do not force
    push a branch someone is reviewing, because it hides what changed since
@@ -50,7 +51,7 @@ work that runs at the same time as other work.
    trusts its `mise.toml` and runs `npm ci`.
 2. A user directory holds `me/` and `connections/`. The default is the main
    checkout, so the worktree acts as you. Pass a simulated user's directory,
-   such as `~/work/nntp2-sim/brianKantor`, to act as them.
+   such as `../nntp2-sim/brianKantor`, to act as them.
 3. A worktree has no `me/` or `connections/` of its own. Its
    `config/local.json` points at the user directory, and the key file follows
    `me.dir` as the [README](../../../README.md#configuration) says. Git
