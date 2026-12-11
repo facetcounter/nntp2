@@ -1,7 +1,9 @@
-# Structure
+---
+name: structure
+description: Read this when you decide where a file, a setting or a piece of state belongs, or when you change the file format.
+---
 
-Read this when you decide where a file, a setting or a piece of state
-belongs, or when you change the file format.
+# Structure
 
 ## Two kinds of repository
 
@@ -22,7 +24,7 @@ belongs, or when you change the file format.
 2. These belong in the content repository: the profile, the handle, the
    friends list, every item, and the private key file. The key file is in
    the working directory and is ignored by git. See
-   [keys-and-encryption.md](keys-and-encryption.md).
+   the [keys-and-encryption skill](../keys-and-encryption/SKILL.md).
 3. These belong in the code repository: source, tests, default
    configuration and documentation.
 4. `config/default.json` holds only values that suit everyone, such as the
@@ -39,7 +41,7 @@ A user can upgrade the code repository, switch to another version, or use a
 different tool altogether, and their content repository keeps working.
 
 1. The file format is the contract. It is defined in
-   [docs/format.md](../format.md). Code follows the format, never the
+   [docs/format.md](../../../docs/format.md). Code follows the format, never the
    reverse.
 2. A content repository must be complete by itself. Do not make it depend on
    a file, a setting or a version of the code repository.

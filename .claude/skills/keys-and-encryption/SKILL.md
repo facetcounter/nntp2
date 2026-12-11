@@ -1,7 +1,9 @@
-# Keys and encryption
+---
+name: keys-and-encryption
+description: Read this when you change `src/keys.ts`, add anything that signs, verifies, encrypts or decrypts, or touch how the key file is read or written.
+---
 
-Read this when you change `src/keys.ts`, add anything that signs, verifies,
-encrypts or decrypts, or touch how the key file is read or written.
+# Keys and encryption
 
 ## Identity
 
@@ -23,13 +25,15 @@ encrypts or decrypts, or touch how the key file is read or written.
 2. The key file must never be committed. The content repository is public,
    and its history cannot be taken back. The content repository's
    `.gitignore` must list `identity.key`.
-3. Before any command commits or pushes a content repository, it must check
-   that git ignores the key file and does not track it, and stop if either
-   check fails. Create the `.gitignore` entry before creating the key file.
+3. Before any command commits or pushes a content repository, it must call
+   `checkKeyIgnored` in `src/store.ts`, which stops unless git ignores the key
+   file and does not track it. `createKeyFile` adds the `.gitignore` entry
+   and runs the same check before it writes the key.
 4. Never write the secret anywhere else. Not in logs, error messages, test
    output, the profile, an item, or any other file.
 5. Never overwrite an existing key file. A lost secret is a lost identity,
-   and nothing can recover it.
+   and nothing can recover it. `createKeyFile` checks first and then writes
+   with the `wx` flag, so a file that appears in between is not replaced.
 6. Create the key file readable by its owner only (mode `0600`).
 7. Tests make their own identities with `newIdentity`. Never read the real
    key file in a test.

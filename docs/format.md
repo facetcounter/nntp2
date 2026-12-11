@@ -237,7 +237,7 @@ everything it does have, including responses to a missing item.
    Publishing without one is not supported.
 3. **Private content.** Content readable by chosen friends only. Each
    profile would publish a separate encryption key. The planned approach and
-   its limits are in [skills/keys-and-encryption.md](skills/keys-and-encryption.md).
+   its limits are in the [keys-and-encryption skill](../.claude/skills/keys-and-encryption/SKILL.md).
 4. **Pinning exact content.** A version number does not prove the content is
    unchanged. A reference could also carry a hash of the version it was
    written against, so a reader can tell when the original was rewritten.

@@ -40,6 +40,11 @@ export interface Profile {
   readonly friends: readonly Friend[];
   /** Free text about the user. */
   readonly bio: string;
+  /**
+   * Headers this code does not know, in file order. A newer tool may have
+   * written them. Pass them back to `writeProfile` to keep them.
+   */
+  readonly others: readonly Header[];
 }
 
 export interface NewProfile {
@@ -48,7 +53,12 @@ export interface NewProfile {
   readonly updated?: string;
   readonly friends?: readonly Friend[];
   readonly bio?: string;
+  /** Headers this code does not know, written after the known ones. */
+  readonly others?: readonly Header[];
 }
+
+/** Headers a profile is read and written with, or must not have. */
+const KNOWN = new Set(["nntp2", "author", "handle", "updated", "friend", "id"]);
 
 /** Signs a profile. Returns the file's bytes. */
 export async function writeProfile(identity: Identity, profile: NewProfile): Promise<Bytes> {
@@ -65,6 +75,10 @@ export async function writeProfile(identity: Identity, profile: NewProfile): Pro
     if (seen.has(friend.user)) throw new Error(`friend listed twice: ${friend.user}`);
     seen.add(friend.user);
     headers.push({ key: "friend", value });
+  }
+  for (const header of profile.others ?? []) {
+    if (KNOWN.has(header.key)) throw new Error(`"${header.key}" is not an unknown header`);
+    headers.push(header);
   }
   return writeSigned(identity, headers, new TextEncoder().encode(profile.bio ?? ""));
 }
@@ -113,5 +127,6 @@ export async function readProfile(raw: Bytes, expectedUser?: string): Promise<Pr
     updated: time(one(file, "updated"), "updated"),
     friends,
     bio,
+    others: file.headers.filter((h) => !KNOWN.has(h.key)),
   };
 }

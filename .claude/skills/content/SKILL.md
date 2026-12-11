@@ -1,14 +1,16 @@
-# Content
+---
+name: content
+description: Read this when you add a kind of content, change what is stored in a content repository, or write code that reads someone else's content.
+---
 
-Read this when you add a kind of content, change what is stored in a content
-repository, or write code that reads someone else's content.
+# Content
 
 ## What content is
 
 1. A user's content is everything they publish: posts, responses, reactions,
    their profile and their friends list.
 2. All of a user's content lives in that user's content repository, and
-   nowhere else. See "Content repositories" in the [format](../format.md).
+   nowhere else. See "Content repositories" in the [format](../../../docs/format.md).
 3. A response or a reaction belongs to the person who made it, not to the
    author of the item it refers to. Store it in the responder's repository,
    as an item with a `ref` header.
