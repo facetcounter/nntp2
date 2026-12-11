@@ -31,12 +31,18 @@ function load(env: Record<string, string>, cwd: string): Record<string, string> 
   return JSON.parse(result.stdout) as Record<string, string>;
 }
 
+// A copy of the committed config files alone, so a config/local.json on this
+// machine, such as the one in every worktree, cannot change the result.
+function committed(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-config-"));
+  for (const file of ["default.json", "custom-environment-variables.json"]) {
+    fs.copyFileSync(path.join(root, "config", file), path.join(dir, file));
+  }
+  return dir;
+}
+
 test("defaults are found when run from another directory", () => {
-  // A copy of the committed defaults alone, so a local override on this
-  // machine cannot change the result.
-  const defaults = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-config-"));
-  fs.copyFileSync(path.join(root, "config", "default.json"), path.join(defaults, "default.json"));
-  assert.deepEqual(load({ NODE_CONFIG_DIR: defaults }, os.tmpdir()), {
+  assert.deepEqual(load({ NODE_CONFIG_DIR: committed() }, os.tmpdir()), {
     meDir: path.join(root, "me"),
     connectionsDir: path.join(root, "connections"),
     keyFile: path.join(root, "me", "identity.key"),
@@ -51,14 +57,14 @@ test("the repository's config directory is used by default", () => {
 });
 
 test("environment variables override the files", () => {
-  const config = load({ NNTP2_ME_DIR: "/tmp/elsewhere", NNTP2_KEY_FILE: "~/id.key" }, os.tmpdir());
+  const config = load({ NODE_CONFIG_DIR: committed(), NNTP2_ME_DIR: "/tmp/elsewhere", NNTP2_KEY_FILE: "~/id.key" }, os.tmpdir());
   assert.equal(config["meDir"], "/tmp/elsewhere");
   assert.equal(config["keyFile"], path.join(os.homedir(), "id.key"));
   assert.equal(config["connectionsDir"], path.join(root, "connections"));
 });
 
 test("the key file follows your content repository", () => {
-  const config = load({ NNTP2_ME_DIR: "/tmp/elsewhere" }, os.tmpdir());
+  const config = load({ NODE_CONFIG_DIR: committed(), NNTP2_ME_DIR: "/tmp/elsewhere" }, os.tmpdir());
   assert.equal(config["keyFile"], "/tmp/elsewhere/identity.key");
   assert.equal(config["connectionsDir"], path.join(root, "connections"));
 });

@@ -149,6 +149,7 @@ app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API
 app/web/         the local app's React front end
 web/             static reader: verifies items, shows threads     (not written)
+scripts/worktree.sh  makes a worktree for a branch, set up to act as a user
 test/
 ```
 
@@ -258,6 +259,28 @@ checks types. Tests use Node's built-in test runner.
 
 Read the [skill](.claude/skills/README.md) for a subject before changing code
 in it.
+
+### Branches and worktrees
+
+Every change reaches `main` through a pull request from a branch of its own.
+To work on several branches at once, give each one a worktree:
+
+```
+cd ~/work/nntp2
+scripts/worktree.sh connect
+scripts/worktree.sh profile-bio ~/work/nntp2-sim/brianKantor
+```
+
+1. The first worktree acts as you; the second acts as the simulated user
+   brianKantor.
+2. Each worktree goes in `../nntp2-worktrees/<branch>`, on a new branch from
+   `origin/main`.
+3. A worktree has no `me/` or `connections/` of its own. Its
+   `config/local.json` points at the user's, so the key file stays where it
+   is and is never copied or linked.
+
+The [branches-and-worktrees](.claude/skills/branches-and-worktrees/SKILL.md)
+skill has the rules.
 
 ### Simulating several users
 
