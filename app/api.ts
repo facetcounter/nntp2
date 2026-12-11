@@ -3,7 +3,7 @@
  * run it against a temp content repository without touching configuration.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { listConnections, refreshConnections } from "../src/connections.ts";
+import { connect, ConnectError, listConnections, refreshConnections } from "../src/connections.ts";
 import {
   createKeyFile,
   initRepository,
@@ -102,6 +102,26 @@ async function route_(route: string, req: IncomingMessage, paths: Paths): Promis
 
     case "GET /api/connections":
       return listConnections(connectionsDir, await connectionLines(paths));
+
+    case "POST /api/connections": {
+      const body = await readJson(req);
+      const location = field(body, "location")?.trim();
+      const alias = field(body, "alias")?.trim() || undefined;
+      const key = field(body, "key")?.trim() || undefined;
+      if (!location) throw new BadRequest("give the location of their content repository");
+      await readyStatus(paths);
+      try {
+        await connect(meDir, await loadKeyFile(keyFile), connectionsDir, {
+          location,
+          ...(alias === undefined ? {} : { alias }),
+          ...(key === undefined ? {} : { key }),
+        });
+      } catch (e) {
+        if (e instanceof ConnectError) throw new BadRequest(e.message);
+        throw e;
+      }
+      return listConnections(connectionsDir, await connectionLines(paths));
+    }
 
     case "POST /api/connections/refresh":
       return refreshConnections(connectionsDir, await connectionLines(paths));

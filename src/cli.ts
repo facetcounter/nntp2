@@ -3,6 +3,7 @@
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { config } from "./config.ts";
+import { connect as addConnection } from "./connections.ts";
 import type { Profile } from "./profile.ts";
 import {
   createKeyFile,
@@ -18,6 +19,8 @@ const USAGE = `usage:
   nntp2 init <git-url>                          clone your content repository into me/
   nntp2 keygen                                  create an identity
   nntp2 profile [--handle <h>] [--bio <text>]   show your profile, or change and sign it
+  nntp2 connect <location> [--alias <a>] [--key <public key>]
+                                                add a pull connection and copy their repository
   nntp2 publish [--yes]                         verify, commit and push your content repository`;
 
 /** Shown before every publish. See "Published is permanent" in the content skill. */
@@ -71,6 +74,33 @@ async function profile(args: string[]): Promise<void> {
   console.log(`Wrote ${file}. Run "nntp2 publish" to publish it.`);
 }
 
+async function connect(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args,
+    options: { alias: { type: "string" }, key: { type: "string" } },
+    allowPositionals: true,
+  });
+  const [location] = positionals;
+  if (location === undefined || positionals.length !== 1) throw new UsageError("give exactly one location");
+  const identity = await loadKeyFile(config.keyFile);
+  const view = await addConnection(config.meDir, identity, config.connectionsDir, {
+    location,
+    ...(values.alias === undefined ? {} : { alias: values.alias }),
+    ...(values.key === undefined ? {} : { key: values.key }),
+  });
+  const c = view.connection;
+  console.log(`Connected to ${c.alias ?? c.handle ?? c.publicKey.slice(0, 16)}.`);
+  console.log(`public key: ${c.publicKey}`);
+  console.log(`handle:     ${c.handle ?? "(none)"}`);
+  console.log(`copy:       ${config.connectionsDir}/${view.dir}`);
+  console.log(`\n${CONNECT_NOTES}`);
+}
+
+/** Shown after every new connection. See "Trust" in the README. */
+const CONNECT_NOTES = `Check that this is the public key they gave you.
+A connection is public once published: anyone who reads your profile can
+see whom you pull from. Nothing is published until you run "nntp2 publish".`;
+
 async function publish(args: string[]): Promise<void> {
   const { values } = parseArgs({ args, options: { yes: { type: "boolean" } }, allowPositionals: false });
   const state = await publishState(config.meDir, config.keyFile);
@@ -110,7 +140,7 @@ function show(p: Profile): void {
   if (p.bio !== "") console.log(`\n${p.bio}`);
 }
 
-const commands: Record<string, (args: string[]) => Promise<void>> = { init, keygen, profile, publish };
+const commands: Record<string, (args: string[]) => Promise<void>> = { init, keygen, profile, connect, publish };
 
 const [name, ...rest] = process.argv.slice(2);
 const command = name === undefined ? undefined : commands[name];

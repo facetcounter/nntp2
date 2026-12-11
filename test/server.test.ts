@@ -91,7 +91,7 @@ test("connections are fetched for a ready user, and strays are only named", asyn
     await call(app.url, "POST", "/api/keygen");
     await call(app.url, "POST", "/api/profile", { handle: "facetcounter" });
 
-    // Add brian as a connection by writing the profile directly: there is no command for it yet.
+    // Add brian as a connection by writing the profile directly, so that no copy is made yet.
     const identity = await loadKeyFile(paths.keyFile);
     const connection = {
       publicKey: brian.identity.publicKey,
@@ -109,6 +109,32 @@ test("connections are fetched for a ready user, and strays are only named", asyn
       [["brianKantor", "brianKantor"]],
     );
     assert.deepEqual(list.strays, ["someone"]);
+  } finally {
+    app.close();
+  }
+});
+
+test("adding a connection returns it in the list, and a bad request is a 400", async () => {
+  const user = await newUser("brianKantor");
+  const phil = await publishedUser("philLapsley");
+  const paths = { meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") };
+  const app = await serve(paths);
+  try {
+    assert.equal((await call(app.url, "POST", "/api/connections", {})).code, 400, "a location is needed");
+    const gone = await call(app.url, "POST", "/api/connections", { location: path.join(tempDir("x"), "missing.git") });
+    assert.equal(gone.code, 400, gone.text);
+    assert.match(gone.json["error"] as string, /could not copy/);
+
+    const added = await call(app.url, "POST", "/api/connections", { location: phil.url, alias: "", key: "" });
+    assert.equal(added.code, 200, added.text);
+    const list = added.json as unknown as { connections: { dir: string; connection: { publicKey: string } }[] };
+    assert.deepEqual(
+      list.connections.map((c) => [c.dir, c.connection.publicKey]),
+      [["philLapsley", phil.identity.publicKey]],
+    );
+    const status = await call(app.url, "GET", "/api/status");
+    const profile = status.json["profile"] as { connections: unknown[] };
+    assert.equal(profile.connections.length, 1);
   } finally {
     app.close();
   }

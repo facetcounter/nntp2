@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { dirName, listConnections, refreshConnections } from "../src/connections.ts";
+import { connect, dirName, listConnections, refreshConnections } from "../src/connections.ts";
 import { newIdentity } from "../src/keys.ts";
-import type { Connection } from "../src/profile.ts";
-import { git, publishedUser, publishProfile, type RemoteUser, tempDir } from "./helpers.ts";
+import { type Connection, writeProfile } from "../src/profile.ts";
+import { profilePath, readOwnProfile, writeOwnProfile } from "../src/store.ts";
+import { git, newUser, type NewUser, publishedUser, publishProfile, type RemoteUser, tempDir } from "./helpers.ts";
 
 const pull = (user: RemoteUser, more: Partial<Connection> = {}): Connection => ({
   publicKey: user.identity.publicKey,
@@ -124,4 +125,129 @@ test("an empty repository with nothing pushed fetches without error", async () =
   const { connections: [view] } = await refreshConnections(dir, [c]);
   assert.equal(view?.cloned, true);
   assert.deepEqual(view?.warnings, ["no valid profile published"]);
+});
+
+/** Connects `me` to the repository at `location`, with the connections directory `dir`. */
+function connectTo(me: NewUser, dir: string, location: string, more: { alias?: string; key?: string } = {}) {
+  return connect(me.me, me.identity, dir, { location, ...more });
+}
+
+test("connect adds one connection line and makes the copy, named by their handle", async () => {
+  const me = await newUser("brianKantor");
+  const phil = await publishedUser("philLapsley");
+  const dir = tempDir("connections");
+
+  const view = await connectTo(me, dir, phil.url);
+  assert.equal(view.dir, "philLapsley");
+  assert.deepEqual(view.warnings, []);
+  assert.equal(view.profile?.handle, "philLapsley");
+
+  const profile = await readOwnProfile(me.me, me.identity.publicKey);
+  assert.deepEqual(profile?.connections, [
+    { publicKey: phil.identity.publicKey, type: "pull", location: phil.url, handle: "philLapsley", others: [] },
+  ]);
+  assert.deepEqual(fs.readdirSync(dir), ["philLapsley"]);
+  const list = await listConnections(dir, profile!.connections);
+  assert.deepEqual(list.strays, []);
+  assert.deepEqual(list.connections[0]?.warnings, []);
+});
+
+test("connect with an alias names the copy and the line by it", async () => {
+  const me = await newUser("brianKantor");
+  const phil = await publishedUser("philLapsley");
+  const dir = tempDir("connections");
+
+  const view = await connectTo(me, dir, phil.url, { alias: "phil", key: phil.identity.publicKey });
+  assert.equal(view.dir, "phil");
+  assert.equal(view.connection.alias, "phil");
+  assert.equal(view.connection.handle, "philLapsley");
+  assert.deepEqual(fs.readdirSync(dir), ["phil"]);
+});
+
+test("connect keeps unknown headers and the connections already there", async () => {
+  const me = await newUser("brianKantor");
+  const sam = await publishedUser("sam");
+  const phil = await publishedUser("philLapsley");
+  const dir = tempDir("connections");
+  await connectTo(me, dir, sam.url);
+  const before = (await readOwnProfile(me.me, me.identity.publicKey))!;
+  await writeOwnProfile(me.me, me.identity, {
+    handle: "brianKantor",
+    connections: before.connections,
+    bio: "Hello.",
+    others: [{ key: "from-the-future", value: "x" }],
+  });
+
+  await connectTo(me, dir, phil.url);
+  const after = (await readOwnProfile(me.me, me.identity.publicKey))!;
+  assert.deepEqual(after.connections.map((c) => c.handle), ["sam", "philLapsley"]);
+  assert.equal(after.bio, "Hello.");
+  assert.deepEqual(after.others, [{ key: "from-the-future", value: "x" }]);
+  assert.ok(after.updated >= before.updated);
+});
+
+/** A bare repository holding the given users' profiles, all in one commit. */
+async function repositoryWith(handles: string[]): Promise<string> {
+  const url = tempDir("remote");
+  git(url, "init", "-q", "--bare", "-b", "main");
+  const work = tempDir("work");
+  git(work, "init", "-q", "-b", "main");
+  fs.writeFileSync(path.join(work, ".gitignore"), "");
+  for (const handle of handles) {
+    const identity = await newIdentity();
+    fs.mkdirSync(path.join(work, identity.publicKey));
+    fs.writeFileSync(profilePath(work, identity.publicKey), await writeProfile(identity, { handle }));
+  }
+  git(work, "add", "-A");
+  git(work, "commit", "-qm", "files");
+  git(work, "push", "-q", url, "main");
+  return url;
+}
+
+test("connect refuses, and changes nothing, in every case it must", async (t) => {
+  const me = await newUser("brianKantor");
+  const phil = await publishedUser("philLapsley");
+  const sam = await publishedUser("sam");
+  const otherSam = await publishedUser("sam");
+  const dir = tempDir("connections");
+  await connectTo(me, dir, sam.url);
+  fs.mkdirSync(path.join(dir, "stray"));
+  const strayUser = await publishedUser("stray");
+  const ownUrl = tempDir("own-remote");
+  git(ownUrl, "init", "-q", "--bare", "-b", "main");
+  git(me.me, "add", "-A");
+  git(me.me, "commit", "-qm", "own");
+  git(me.me, "push", "-q", ownUrl, "HEAD:main");
+
+  const cases: [string, string, { alias?: string; key?: string }, RegExp][] = [
+    ["no profile", await repositoryWith([]), {}, /no profile yet/],
+    ["two profiles", await repositoryWith(["a", "b"]), {}, /one user/],
+    ["a key that does not match", phil.url, { key: sam.identity.publicKey }, /not the public key you gave/],
+    ["the user's own repository", ownUrl, {}, /your own repository/],
+    ["a key already connected", sam.url, { alias: "sam2" }, /already have a connection .* called sam/],
+    ["a name taken by a connection", otherSam.url, {}, /another connection is already called sam.*alias/],
+    ["a name taken by a stray", strayUser.url, {}, /connections folder is already called stray.*alias/],
+    ["a bad alias", phil.url, { alias: ".hidden" }, /an alias is/],
+    ["a bad key", phil.url, { key: "nope" }, /a public key is/],
+    ["a location that cannot be reached", path.join(tempDir("nothing"), "missing.git"), {}, /could not copy/],
+  ];
+  for (const [name, location, more, message] of cases) {
+    await t.test(name, async () => {
+      const file = profilePath(me.me, me.identity.publicKey);
+      const before = fs.readFileSync(file);
+      const entries = fs.readdirSync(dir).sort();
+      await assert.rejects(connectTo(me, dir, location, more), message);
+      assert.deepEqual(fs.readFileSync(file), before, "the profile is unchanged");
+      assert.deepEqual(fs.readdirSync(dir).sort(), entries, "nothing is left in the connections folder");
+    });
+  }
+});
+
+test("connect needs a profile", async () => {
+  const me = await newUser("brianKantor");
+  fs.rmSync(profilePath(me.me, me.identity.publicKey));
+  const phil = await publishedUser("philLapsley");
+  const dir = tempDir("connections");
+  await assert.rejects(connectTo(me, dir, phil.url), /nntp2 profile --handle/);
+  assert.deepEqual(fs.readdirSync(dir), []);
 });
