@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { config } from "./config.ts";
 import { connect as addConnection } from "./connections.ts";
 import type { Profile } from "./profile.ts";
+import { formatRef } from "./ref.ts";
 import {
   createKeyFile,
   initRepository,
@@ -13,6 +14,7 @@ import {
   publishState,
   readOwnProfile,
   updateOwnProfile,
+  writeOwnItem,
 } from "./store.ts";
 
 const USAGE = `usage:
@@ -21,6 +23,7 @@ const USAGE = `usage:
   nntp2 profile [--handle <h>] [--bio <text>]   show your profile, or change and sign it
   nntp2 connect <location> [--alias <a>] [--key <public key>]
                                                 add a pull connection and copy their repository
+  nntp2 post [--title <t>] [-m <text>]          sign a new post; the text is read from stdin without -m
   nntp2 publish [--yes]                         verify, commit and push your content repository`;
 
 /** Shown before every publish. See "Published is permanent" in the content skill. */
@@ -96,6 +99,31 @@ async function connect(args: string[]): Promise<void> {
   console.log(`\n${CONNECT_NOTES}`);
 }
 
+async function post(args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: { title: { type: "string" }, message: { type: "string", short: "m" } },
+    allowPositionals: false,
+  });
+  const title = values.title?.trim() || undefined;
+  if (title !== undefined && /[\r\n]/.test(title)) throw new UsageError("a title is one line");
+  let text = values.message;
+  if (text === undefined) {
+    if (process.stdin.isTTY) console.error("Type your post, then press Ctrl-D on a line of its own.");
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+    text = Buffer.concat(chunks).toString("utf8");
+  }
+  if (text.trim() === "") throw new UsageError("the post is empty. Give its text after -m, or on standard input.");
+  const identity = await loadKeyFile(config.keyFile);
+  const key = await writeOwnItem(config.meDir, identity, {
+    ...(title === undefined ? {} : { title }),
+    body: new TextEncoder().encode(text),
+  });
+  console.log(formatRef(key));
+  console.log(`Signed and saved. Nothing is published until you run "nntp2 publish".`);
+}
+
 /** Shown after every new connection. See "Trust" in the README. */
 const CONNECT_NOTES = `Check that this is the public key they gave you.
 A connection is public once published: anyone who reads your profile can
@@ -140,7 +168,7 @@ function show(p: Profile): void {
   if (p.bio !== "") console.log(`\n${p.bio}`);
 }
 
-const commands: Record<string, (args: string[]) => Promise<void>> = { init, keygen, profile, connect, publish };
+const commands: Record<string, (args: string[]) => Promise<void>> = { init, keygen, profile, connect, post, publish };
 
 const [name, ...rest] = process.argv.slice(2);
 const command = name === undefined ? undefined : commands[name];

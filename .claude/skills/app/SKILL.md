@@ -13,8 +13,8 @@ does is in "The local app" in the [README](../../../README.md).
 1. `app/api.ts` holds the routes. It takes the paths as an argument, so
    tests run it against a temp content repository. `app/server.ts` only
    reads `config`, checks the origin, and hands everything else to Vite.
-2. A route does its work by calling `src/store.ts`, `src/connections.ts` or
-   `src/git.ts`. Do not write files or run git in `app/`. A feature built
+2. A route does its work by calling `src/store.ts`, `src/connections.ts`,
+   `src/tree.ts`, `src/feed.ts` or `src/git.ts`. Do not write files or run git in `app/`. A feature built
    that way is one the command-line tool cannot reach, and it is tested
    only through HTTP.
 3. `app/web/` is the React front end. It talks to the server only through
@@ -66,6 +66,12 @@ does is in "The local app" in the [README](../../../README.md).
 5. Show strays by name only, under "Not in your profile". Never show a
    profile or content from a stray: nothing in your profile says whose it
    is.
+6. Name an author in the feed only by the rules under "Trust" in the
+   [README](../../../README.md): `name` from `src/feed.ts`, else the start
+   of the public key. Never show the handle a stranger's profile claims.
+7. Show other people's text only as text, in a React text node. Never put
+   it in HTML with `dangerouslySetInnerHTML`, and never render Markdown
+   from it without a plan that says how it is made safe.
 
 ## Tests
 

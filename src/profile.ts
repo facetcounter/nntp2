@@ -48,6 +48,14 @@ export interface Connection {
   readonly others: readonly (readonly [string, string])[];
 }
 
+/**
+ * The directory a connection's copy lives in, inside the connections
+ * directory: the alias, else the handle, else the start of the public key.
+ */
+export function dirName(c: Connection): string {
+  return c.alias ?? c.handle ?? c.publicKey.slice(0, 16);
+}
+
 export interface Profile {
   readonly publicKey: string;
   /** What the user calls themselves. Anyone can claim any handle. */

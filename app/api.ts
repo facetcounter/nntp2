@@ -4,6 +4,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { connect, ConnectError, listConnections, refreshConnections } from "../src/connections.ts";
+import { buildFeed, type Feed, feedNames } from "../src/feed.ts";
 import {
   createKeyFile,
   initRepository,
@@ -13,7 +14,9 @@ import {
   PublishError,
   publishState,
   updateOwnProfile,
+  writeOwnItem,
 } from "../src/store.ts";
+import { readTrees } from "../src/tree.ts";
 
 export interface Paths {
   readonly meDir: string;
@@ -126,6 +129,23 @@ async function route_(route: string, req: IncomingMessage, paths: Paths): Promis
     case "POST /api/connections/refresh":
       return refreshConnections(connectionsDir, await connectionLines(paths));
 
+    case "GET /api/feed":
+      return feed(paths);
+
+    case "POST /api/posts": {
+      const body = await readJson(req);
+      const title = field(body, "title")?.trim() || undefined;
+      const text = field(body, "text");
+      if (text === undefined || text.trim() === "") throw new BadRequest("write something to post");
+      if (title !== undefined && /[\r\n]/.test(title)) throw new BadRequest("a title is one line");
+      await readyStatus(paths);
+      await writeOwnItem(meDir, await loadKeyFile(keyFile), {
+        ...(title === undefined ? {} : { title }),
+        body: new TextEncoder().encode(text),
+      });
+      return feed(paths);
+    }
+
     case "GET /api/publish":
       await readyStatus(paths);
       return publishState(meDir, keyFile);
@@ -154,6 +174,14 @@ async function readyStatus(paths: Paths) {
   const status = await ownStatus(paths.meDir, paths.keyFile);
   if (status.profile === undefined) throw new BadRequest("make your profile first");
   return status;
+}
+
+/** The feed, read from the trees on disk. No network, and no cache. */
+async function feed(paths: Paths): Promise<Feed> {
+  const status = await readyStatus(paths);
+  const profile = status.profile!;
+  const items = await readTrees(paths.meDir, profile.publicKey, paths.connectionsDir, profile.connections);
+  return buildFeed(items, profile.publicKey, feedNames(profile));
 }
 
 async function connectionLines(paths: Paths) {

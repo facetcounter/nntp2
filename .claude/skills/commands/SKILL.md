@@ -12,8 +12,10 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
    reused without a process. The local app calls the same functions.
 2. `src/store.ts` sets up and reads and writes the user's own content
    repository: cloning it with `initRepository`, the key file, `ownStatus`,
-   the profile and its `connection` lines, and `publish`. `src/tree.ts`
-   reads and verifies every file in one user's tree. `src/connections.ts`
+   the profile and its `connection` lines, new items with `writeOwnItem`,
+   and `publish`. `src/tree.ts` reads and verifies every file in one user's
+   tree with `readTree`, and with `readTrees` the items in your tree and in
+   each connection's tree, for the reader. `src/connections.ts`
    adds, reads and fetches the copies in the connections directory. All
    three take every path as an argument and never import `src/config.ts`.
    Tests then point them anywhere, and simulated users need nothing more
@@ -28,7 +30,8 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
    `src/views.ts`, as types only. The front end cannot load a file that
    imports Node modules, even for its types.
 6. Only `src/cli.ts`, `src/store.ts`, `src/connections.ts`, `src/tree.ts` and
-   `src/git.ts` use Node modules. The format code must still run in a browser. See the
+   `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
+   builds the feed from items already read, must still run in a browser. See the
    [structure skill](../structure/SKILL.md).
 
 ## Connections
@@ -68,6 +71,22 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
    `config.connectionsDir` it only clones, fetches and renames copies, and
    never creates, edits or commits a file inside one. See "The owner
    controls it" in the [content skill](../content/SKILL.md).
+
+## Writing items
+
+1. Never write over an item file. Write it with the `wx` flag. An edit is
+   a new version, as "Changing the format" in the
+   [structure skill](../structure/SKILL.md) says.
+2. A user needs a profile before they write an item, so readers have a name
+   to show.
+
+## Reading for the reader
+
+1. `readTrees` reads a connection's items only from `<their public key>/`
+   inside the copy named by `dirName`. Another tree in the same copy is
+   not theirs to publish, and a stray is never read.
+2. It drops problems without a word: a file that fails is missing. Listing
+   problems is for `readTree`, which `publish` uses on your own tree.
 
 ## Writing the profile
 

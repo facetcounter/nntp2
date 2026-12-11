@@ -1,11 +1,12 @@
 /**
- * Reading one user's tree, `<public key>/`, inside a repository: every file
- * verified, and every problem listed. Node only: it walks directories.
+ * Reading trees: one user's tree, `<public key>/`, inside a repository, with
+ * every file verified and every problem listed; and the user's own tree with
+ * their connections' trees, for the reader. Node only: it walks directories.
  */
 import fs from "node:fs/promises";
 import path from "node:path";
 import { type Item, readItem } from "./item.ts";
-import { type Profile, readProfile } from "./profile.ts";
+import { type Connection, dirName, type Profile, readProfile } from "./profile.ts";
 import { ID, VERSION } from "./ref.ts";
 
 /** A file in a tree that is not what the format allows. */
@@ -67,6 +68,40 @@ export async function readTree(repo: string, publicKey: string): Promise<Tree> {
     }
   }
   return { ...(profile === undefined ? {} : { profile }), items, problems };
+}
+
+/**
+ * Every item that verifies in the user's own tree and in each connection's
+ * tree. A connection's items come only from its own tree inside its copy, so
+ * another tree in the same copy is never read, and nor is a stray. A
+ * connection with no copy, or one whose directory an earlier connection
+ * already has, adds nothing. Problems are dropped: a file that fails is
+ * treated as missing.
+ */
+export async function readTrees(
+  meDir: string,
+  publicKey: string,
+  connectionsDir: string,
+  connections: readonly Connection[],
+): Promise<Item[]> {
+  const sources: [repo: string, publicKey: string][] = [[meDir, publicKey]];
+  const claimed = new Set<string>();
+  for (const c of connections) {
+    const name = dirName(c);
+    if (claimed.has(name)) continue;
+    claimed.add(name);
+    sources.push([path.join(connectionsDir, name), c.publicKey]);
+  }
+  const trees = await Promise.all(
+    sources.map(async ([repo, key]) => {
+      try {
+        return (await readTree(repo, key)).items;
+      } catch {
+        return [];
+      }
+    }),
+  );
+  return trees.flat();
 }
 
 /** The entries of a directory, sorted by name, or undefined if it does not exist. */

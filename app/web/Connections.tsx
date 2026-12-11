@@ -7,15 +7,22 @@ import { useAction } from "./useAction.ts";
 /**
  * Your connections, the form that adds one, and the strays. `onProfileChange`
  * is called after a connection is added, since that signs a new profile.
+ * `onFetched` is called after "Fetch all", since the copies have changed.
  */
-export function ConnectionsList({ onProfileChange }: { onProfileChange: () => void }) {
+export function ConnectionsList(props: { onProfileChange: () => void; onFetched: () => void }) {
+  const { onProfileChange, onFetched } = props;
   const [list, setList] = useState<Connections>();
   const [added, setAdded] = useState<ConnectionView>();
   const { busy, error, run } = useAction();
   useEffect(() => {
     void run(api.connections).then((c) => c && setList(c));
   }, [run]);
-  const refresh = () => run(api.refresh).then((c) => c && setList(c));
+  const refresh = () =>
+    run(api.refresh).then((c) => {
+      if (!c) return;
+      setList(c);
+      onFetched();
+    });
 
   return (
     <section className="card">
