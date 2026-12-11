@@ -493,3 +493,110 @@ test("react with a bad ref, or a body that is not one emoji, exits 2 and writes 
   assert.equal(nntp2(user.me, "react", someone).status, 2);
   assert.deepEqual(contentIds(user.me, user.identity.publicKey), []);
 });
+
+/** A user connected to philLapsley, whose copy is already made. */
+async function connected() {
+  const user = await helpers.newUser("brianKantor");
+  const phil = await helpers.publishedUser("philLapsley");
+  const connections = helpers.tempDir("connections");
+  assert.equal(nntp2With(user.me, connections, "connect", phil.url).status, 0);
+  return { user, phil, connections };
+}
+
+test("pull copies a connection with no copy, warns about one it cannot reach, and exits 0", async () => {
+  const { user, phil, connections } = await connected();
+  fs.rmSync(path.join(connections, "philLapsley"), { recursive: true });
+  const run = nntp2With(user.me, connections, "pull");
+  assert.equal(run.status, 0, run.err);
+  assert.match(run.out, /^philLapsley: fetched /m);
+  assert.ok(fs.existsSync(path.join(connections, "philLapsley", phil.identity.publicKey, "profile.txt")));
+
+  fs.rmSync(phil.url, { recursive: true });
+  const unreachable = nntp2With(user.me, connections, "pull");
+  assert.equal(unreachable.status, 0, unreachable.err);
+  assert.match(unreachable.out, /warning: could not fetch/);
+});
+
+test("disconnect removes the line and the copy, and says the line was public", async () => {
+  const { user, connections } = await connected();
+  const run = nntp2With(user.me, connections, "disconnect", "phillapsley");
+  assert.equal(run.status, 0, run.err);
+  assert.match(run.out, /Removed philLapsley from your profile and deleted its copy\./);
+  assert.match(run.out, /listed this connection publicly/);
+  assert.match(run.out, /nntp2 publish/);
+  assert.deepEqual(fs.readdirSync(connections), []);
+  assert.doesNotMatch(nntp2(user.me, "profile").out, /connection:/);
+
+  const again = nntp2With(user.me, connections, "disconnect", "philLapsley");
+  assert.equal(again.status, 1);
+  assert.match(again.err, /no connection called philLapsley/);
+  assert.equal(nntp2(user.me, "disconnect").status, 2);
+});
+
+test("verify exits 0 when every file verifies, and 1 naming a tampered file in either tree", async () => {
+  const { user, phil, connections } = await connected();
+  const ok = nntp2With(user.me, connections, "verify");
+  assert.equal(ok.status, 0, ok.err + ok.out);
+  assert.match(ok.out, /^you: 0 items verify/m);
+  assert.match(ok.out, /^philLapsley: 0 items verify/m);
+
+  const theirs = path.join(connections, "philLapsley", phil.identity.publicKey, "profile.txt");
+  fs.writeFileSync(theirs, fs.readFileSync(theirs, "utf8").replace("philLapsley", "philLapsleY"));
+  const bad = nntp2With(user.me, connections, "verify");
+  assert.equal(bad.status, 1);
+  assert.ok(bad.out.includes(`philLapsley/${phil.identity.publicKey}/profile.txt: `), bad.out);
+
+  const post = nntp2(user.me, "post", "-m", "Hello").out.split("\n")[0]!;
+  const mine = path.join(user.me, `${post}.txt`);
+  fs.writeFileSync(mine, fs.readFileSync(mine, "utf8").replace("Hello", "Jello"));
+  const both = nntp2With(user.me, connections, "verify");
+  assert.equal(both.status, 1);
+  assert.ok(both.out.includes(`${post}.txt: `), both.out);
+});
+
+test("edit signs the next version, keeps the earlier one, and keeps or removes the title", async () => {
+  const user = await helpers.newUser("brianKantor");
+  const key = nntp2(user.me, "post", "--title", "Hi", "-m", "First").out.split("\n")[0]!;
+  const id = key.split("/")[1]!;
+  const run = nntp2(user.me, "edit", id, "-m", "Fixed");
+  assert.equal(run.status, 0, run.err);
+  assert.match(run.out, /version 2\. Earlier versions stay in your repository/);
+  const v2 = await posted(user.me, run.out);
+  assert.equal(v2.key.version, 2);
+  assert.equal(v2.title, "Hi");
+  assert.equal(new TextDecoder().decode(v2.body), "Fixed");
+  assert.ok(fs.existsSync(path.join(user.me, `${key}.txt`)), "version 1 stays");
+
+  const untitled = nntp2(user.me, "edit", `${user.identity.publicKey}/${id}/1`, "--title", "", "-m", "Again");
+  assert.equal(untitled.status, 0, untitled.err);
+  assert.equal((await posted(user.me, untitled.out)).title, undefined);
+});
+
+test("edit refuses someone else's content, unknown content, a reaction and a bad argument", async () => {
+  const user = await helpers.newUser("brianKantor");
+  assert.equal(nntp2(user.me, "edit", `${"a".repeat(64)}/${"b".repeat(32)}`, "-m", "x").status, 1);
+  assert.equal(nntp2(user.me, "edit", "b".repeat(32), "-m", "x").status, 1);
+  const like = nntp2(user.me, "react", `${"a".repeat(64)}/${"b".repeat(32)}`, "👍").out.split("\n")[0]!;
+  const refused = nntp2(user.me, "edit", like.split("/")[1]!, "-m", "x");
+  assert.equal(refused.status, 1);
+  assert.match(refused.err, /cannot be edited/);
+  assert.equal(nntp2(user.me, "edit", "nope", "-m", "x").status, 2);
+});
+
+test("remove deletes one version or all of them, and says copies may remain", async () => {
+  const user = await helpers.newUser("brianKantor");
+  const key = nntp2(user.me, "post", "-m", "First").out.split("\n")[0]!;
+  const id = key.split("/")[1]!;
+  assert.equal(nntp2(user.me, "edit", id, "-m", "Second").status, 0);
+
+  const one = nntp2(user.me, "remove", `${id}/2`);
+  assert.equal(one.status, 0, one.err);
+  assert.match(one.out, /copies may remain/);
+  assert.deepEqual(fs.readdirSync(path.join(user.me, user.identity.publicKey, id)), ["1.txt"]);
+
+  const all = nntp2(user.me, "remove", `${user.identity.publicKey}/${id}`);
+  assert.equal(all.status, 0, all.err);
+  assert.equal(fs.existsSync(path.join(user.me, user.identity.publicKey, id)), false);
+  assert.equal(nntp2(user.me, "remove", id).status, 1, "nothing left to remove");
+  assert.equal(nntp2(user.me, "remove", "nope").status, 2);
+});

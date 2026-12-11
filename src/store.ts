@@ -260,6 +260,26 @@ export async function addOwnConnection(meDir: string, identity: Identity, connec
 }
 
 /**
+ * Takes the `connection` line for `publicKey` out of the user's profile,
+ * keeping everything else in it, and signs it with a new `updated` time.
+ * Throws if there is no profile or no such line. Returns the new profile.
+ */
+export async function removeOwnConnection(meDir: string, identity: Identity, publicKey: string): Promise<Profile> {
+  const current = await readOwnProfile(meDir, identity.publicKey);
+  if (current === undefined) throw new Error(`you have no profile yet. Run "nntp2 profile --handle <h>" first.`);
+  if (!current.connections.some((c) => c.publicKey === publicKey)) {
+    throw new Error(`you have no connection to ${publicKey}`);
+  }
+  await writeOwnProfile(meDir, identity, {
+    ...(current.handle === undefined ? {} : { handle: current.handle }),
+    connections: current.connections.filter((c) => c.publicKey !== publicKey),
+    bio: current.bio,
+    others: current.others,
+  });
+  return (await readOwnProfile(meDir, identity.publicKey))!;
+}
+
+/**
  * Signs a new item and writes it into the user's tree, at its key with
  * `.txt` added. Never writes over a file that is already there. Throws if
  * the user has no profile, so that readers have a name to show.
@@ -280,10 +300,63 @@ export async function writeOwnItem(meDir: string, identity: Identity, item: NewI
  * Deletes one piece of content, every version of it, from the user's own
  * tree. Deletes nothing outside `<meDir>/<public key>/<id>/`. Copies other
  * people fetched, and the repository's git history, are not touched.
+ * Returns whether there was anything to delete.
  */
-export async function removeOwnItem(meDir: string, publicKey: string, id: string): Promise<void> {
+export async function removeOwnItem(meDir: string, publicKey: string, id: string): Promise<boolean> {
   if (!ID.test(id)) throw new Error(`bad content id ${JSON.stringify(id)}`);
-  await fs.rm(path.join(meDir, publicKey, id), { recursive: true, force: true });
+  const dir = path.join(meDir, publicKey, id);
+  if (!(await exists(dir))) return false;
+  await fs.rm(dir, { recursive: true, force: true });
+  return true;
+}
+
+/**
+ * Deletes one version of one piece of content from the user's own tree, and
+ * the content id's directory when no file is left in it. Returns whether the
+ * version was there.
+ */
+export async function removeOwnVersion(meDir: string, publicKey: string, id: string, version: number): Promise<boolean> {
+  if (!ID.test(id)) throw new Error(`bad content id ${JSON.stringify(id)}`);
+  if (!Number.isSafeInteger(version) || version < 1) throw new Error(`bad version ${version}`);
+  const dir = path.join(meDir, publicKey, id);
+  const file = path.join(dir, `${version}.txt`);
+  if (!(await exists(file))) return false;
+  await fs.rm(file);
+  if ((await fs.readdir(dir)).length === 0) await fs.rmdir(dir);
+  return true;
+}
+
+export interface ItemChange {
+  /** The new title. Omit to keep the title; `null` removes it. */
+  readonly title?: string | null;
+  readonly body: Uint8Array<ArrayBuffer>;
+}
+
+/**
+ * Signs the next version of one piece of the user's own content, keeping its
+ * `type` and every `ref`, and keeping earlier versions. Throws if the user
+ * has no content with that id, or if it is a reaction.
+ */
+export async function editOwnItem(meDir: string, identity: Identity, id: string, change: ItemChange): Promise<ItemKey> {
+  if (!ID.test(id)) throw new Error(`bad content id ${JSON.stringify(id)}`);
+  const versions = (await readTree(meDir, identity.publicKey)).items.filter((item) => item.key.id === id);
+  if (versions.length === 0) throw new Error(`you have no content ${id}`);
+  const latest = versions.reduce((a, b) => (b.key.version > a.key.version ? b : a));
+  if (isReaction(latest)) throw new Error("a reaction cannot be edited. Remove it and react again.");
+  const title = change.title === undefined ? latest.title : (change.title ?? undefined);
+  return writeOwnItem(meDir, identity, {
+    id,
+    version: latest.key.version + 1,
+    type: latest.type,
+    refs: latest.refs,
+    ...(title === undefined ? {} : { title }),
+    body: change.body,
+  });
+}
+
+/** What to say after an edit. See "Published is permanent" in the content skill. */
+export function edited(version: number): string {
+  return `Signed and saved as version ${version}. Earlier versions stay in your repository, and anyone who fetched them may keep them.`;
 }
 
 /** The user's reactions with `emoji` to the content `ref` names, whichever version. */

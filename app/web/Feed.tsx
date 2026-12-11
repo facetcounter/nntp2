@@ -10,6 +10,9 @@ const OFFERED = ["👍", "❤️", "😂", "🎉", "😮", "😢"];
 /** Shown after a reaction is taken back. See "Published is permanent" in the content skill. */
 const REMOVED = "Removed from your repository. If you had published it, copies may remain.";
 
+/** Shown before an edit is saved. Matches `edited` in src/store.ts. */
+const EDIT_NOTE = "Earlier versions stay in your repository, and anyone who fetched them may keep them.";
+
 /** Replies indent under their parent up to this depth, and no further. */
 const MAX_INDENT = 4;
 
@@ -18,6 +21,8 @@ interface Actions {
   readonly busy: boolean;
   readonly reply: (ref: string, text: string) => Promise<boolean>;
   readonly react: (ref: string, emoji: string, remove: boolean) => Promise<boolean>;
+  readonly edit: (ref: string, change: { title?: string; text: string }) => Promise<boolean>;
+  readonly remove: (ref: string) => Promise<boolean>;
 }
 
 /**
@@ -49,6 +54,8 @@ export function Feed({ revision, onSaved }: { revision: string; onSaved: () => v
     reply: (ref, text) => save(() => api.reply({ ref, text })),
     react: (ref, emoji, remove) =>
       remove ? save(() => api.unreact({ ref, emoji }), REMOVED) : save(() => api.react({ ref, emoji })),
+    edit: (ref, change) => save(() => api.edit({ ref, ...change })),
+    remove: (ref) => save(() => api.remove(ref), REMOVED),
   };
 
   return (
@@ -109,7 +116,9 @@ function Thread({ thread, depth, actions }: { thread: ThreadView; depth: number;
   return (
     <li>
       {thread.item !== undefined ? (
-        <Item item={thread.item} toVersion={thread.toVersion} />
+        <Own item={thread.item} isPost={depth === 0} actions={actions}>
+          <Item item={thread.item} toVersion={thread.toVersion} />
+        </Own>
       ) : (
         <Missing missing={thread.missing!} />
       )}
@@ -143,6 +152,79 @@ function Item({ item, toVersion }: { item: ItemView; toVersion: number | undefin
         <p className="text">{item.text}</p>
       ) : (
         <p className="muted small">This item is {item.type}, which the app cannot show.</p>
+      )}
+    </>
+  );
+}
+
+/**
+ * An item, and for your own, "Edit" and "Remove". Editing replaces the item
+ * with a box holding its text, and for a post its title, until it is saved.
+ */
+function Own(props: { item: ItemView; isPost: boolean; actions: Actions; children: React.ReactNode }) {
+  const { item, isPost, actions } = props;
+  const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
+  const [title, setTitle] = useState("");
+  const [text, setText] = useState("");
+  if (!item.mine) return <>{props.children}</>;
+  if (mode === "edit") {
+    return (
+      <form
+        className="compose"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void actions
+            .edit(item.key, { ...(isPost ? { title } : {}), text })
+            .then((ok) => ok && setMode("view"));
+        }}
+      >
+        {isPost && <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (optional)" />}
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} required />
+        <div className="row">
+          <button type="submit" disabled={actions.busy || text.trim() === ""}>
+            Save
+          </button>
+          <button type="button" className="secondary" onClick={() => setMode("view")}>
+            Cancel
+          </button>
+          <span className="muted small">{EDIT_NOTE}</span>
+        </div>
+      </form>
+    );
+  }
+  return (
+    <>
+      {props.children}
+      {mode === "remove" ? (
+        <div className="panel small">
+          <p>Remove this from your repository, every version of it? If you had published it, copies may remain.</p>
+          <div className="row">
+            <button disabled={actions.busy} onClick={() => void actions.remove(item.key)}>
+              Remove
+            </button>
+            <button className="secondary" onClick={() => setMode("view")}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="row own">
+          {item.text !== undefined && (
+            <button
+              className="link small"
+              onClick={() => {
+                setTitle(item.title ?? "");
+                setText(item.text ?? "");
+                setMode("edit");
+              }}
+            >
+              Edit
+            </button>
+          )}
+          <button className="link small" onClick={() => setMode("remove")}>
+            Remove
+          </button>
+        </div>
       )}
     </>
   );

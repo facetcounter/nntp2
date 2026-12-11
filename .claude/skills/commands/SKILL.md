@@ -1,6 +1,6 @@
 ---
 name: commands
-description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connections.ts`, `src/tree.ts` or `src/git.ts`, or add a command to the `nntp2` tool.
+description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/tree.ts` or `src/git.ts`, or add a command to the `nntp2` tool.
 ---
 
 # Commands
@@ -34,33 +34,6 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
    builds the feed from items already read, must still run in a browser. See the
    [structure skill](../structure/SKILL.md).
 
-## Connections
-
-1. One connection's problem is a warning on that connection, never an
-   exception. `refreshConnections` and `listConnections` always return
-   every connection. See "Reading other people's content" in the
-   [content skill](../content/SKILL.md).
-2. Look up a connection's profile by the public key in your `connection`
-   line. A copy with a valid profile for a different public key gets a
-   warning, and its profile is not shown as your connection's.
-3. The connections directory holds only what your profile lists. Name each
-   copy with `dirName`. Report anything else as a stray, and never read,
-   fetch or show content from a stray: nothing says whose it is.
-4. Never delete a stray without the user asking. It may be something they
-   put there by hand.
-5. `connect` is the one place that adds a copy for a new connection. It
-   clones into a directory whose name starts with `.incoming-`, writes the
-   profile, and only then renames the copy to its real name. A dot name is
-   never listed as a stray, so a half-made copy is never shown, and a copy
-   always has a line in the profile before it has its name. On any failure
-   it deletes the incoming copy and leaves the profile as it was.
-6. `connect` never picks a name for the user. When the name `dirName` gives
-   is taken by another connection or a stray, it fails and says to pass an
-   alias. A name the tool made up would be shown as theirs in the reader.
-7. Take the time of the last fetch from git's own files, `.git/FETCH_HEAD`
-   or `.git`. Do not keep a record of fetches anywhere else. See "Content
-   repositories outlive the tools" in the [structure skill](../structure/SKILL.md).
-
 ## Acting as a user
 
 1. A command acts as whoever owns the content repository at `config.meDir`
@@ -68,9 +41,11 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
    as someone else, set `NNTP2_ME_DIR`, as described under "Simulating
    several users" in the [README](../../../README.md).
 2. A command writes content only under `config.meDir`. In
-   `config.connectionsDir` it only clones, fetches and renames copies, and
-   never creates, edits or commits a file inside one. See "The owner
-   controls it" in the [content skill](../content/SKILL.md).
+   `config.connectionsDir` it only clones, fetches, resets, renames and,
+   for `disconnect`, deletes whole copies. It never creates, edits or
+   commits a file inside one. See "The owner controls it" in the
+   [content skill](../content/SKILL.md) and the
+   [connections skill](../connections/SKILL.md).
 
 ## Writing items
 
@@ -85,15 +60,16 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
 
 ## Removing items
 
-1. `react --remove` is the only command that deletes content. It goes
-   through `removeOwnItem` in `src/store.ts`, which deletes one content
-   id's directory inside the user's own tree and nothing outside it. Add
-   any other removal the same way, never with a path built in `src/cli.ts`
-   or `app/`.
+1. `remove` and `react --remove` delete content. They go through
+   `removeOwnItem` and `removeOwnVersion` in `src/store.ts`, which delete
+   inside the user's own tree and nothing outside it. Add any other removal
+   the same way, never with a path built in `src/cli.ts` or `app/`.
 2. After a removal, say: "Removed from your repository. If you had
    published it, copies may remain." That is `REMOVED` in `src/store.ts`.
    Never say the content is gone. See "Published is permanent" in the
    [content skill](../content/SKILL.md).
+3. `edit` writes the next version with `editOwnItem` and keeps the earlier
+   ones. It says that anyone who fetched them may keep them.
 
 ## Reading for the reader
 

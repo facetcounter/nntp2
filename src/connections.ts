@@ -9,7 +9,8 @@ import path from "node:path";
 import { clone, isRepository, remoteUrl, update } from "./git.ts";
 import { type Identity, PUBLIC_KEY } from "./keys.ts";
 import { type Connection, dirName, HANDLE, type Profile, readProfile } from "./profile.ts";
-import { addOwnConnection, profilePath, readOwnProfile } from "./store.ts";
+import { addOwnConnection, profilePath, readOwnProfile, removeOwnConnection } from "./store.ts";
+import { type Problem, readTree } from "./tree.ts";
 import type { ConnectionView, Connections } from "./views.ts";
 
 export type { ConnectionView, Connections };
@@ -163,6 +164,91 @@ export async function connect(
   }
 }
 
+/** A disconnect that was refused. The message says why, and what to do. */
+export class DisconnectError extends Error {}
+
+/** What to say after a disconnect. See "Published is permanent" in the content skill. */
+export const DISCONNECTED =
+  "Your profile listed this connection publicly while the line was there, and copies of that profile may remain.";
+
+export interface Disconnected {
+  readonly connection: Connection;
+  /** Whether its copy was deleted. False when there was none, or another connection uses its folder. */
+  readonly copyRemoved: boolean;
+  /** Set when deleting the copy failed. The copy is then a stray. */
+  readonly copyProblem?: string;
+}
+
+/**
+ * Removes a connection: takes its line out of the user's profile, then
+ * deletes its copy, unless a connection still in the profile uses the same
+ * folder. `name` is the connection's public key, or its folder's name,
+ * compared without case.
+ */
+export async function disconnect(meDir: string, identity: Identity, dir: string, name: string): Promise<Disconnected> {
+  const own = await readOwnProfile(meDir, identity.publicKey);
+  if (own === undefined) throw new DisconnectError(`you have no profile yet. Run "nntp2 profile --handle <h>" first.`);
+  const byKey = own.connections.filter((c) => c.publicKey === name);
+  const matches = byKey.length > 0 ? byKey : own.connections.filter((c) => dirName(c).toLowerCase() === name.toLowerCase());
+  if (matches.length === 0) throw new DisconnectError(`you have no connection called ${name}`);
+  if (matches.length > 1) {
+    throw new DisconnectError(`${matches.length} connections are called ${name}. Give the public key of the one to remove.`);
+  }
+  const connection = matches[0]!;
+  const updated = await removeOwnConnection(meDir, identity, connection.publicKey);
+  const folder = dirName(connection);
+  const shared = updated.connections.some((c) => dirName(c).toLowerCase() === folder.toLowerCase());
+  const copy = path.join(dir, folder);
+  if (shared || !(await exists(copy))) return { connection, copyRemoved: false };
+  try {
+    await fs.rm(copy, { recursive: true, force: true });
+    return { connection, copyRemoved: true };
+  } catch (e) {
+    return { connection, copyRemoved: false, copyProblem: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export interface VerifiedConnection {
+  readonly view: ConnectionView;
+  /** Items in their tree that verify. */
+  readonly items: number;
+  /** Files in their tree that fail, with paths relative to the connections directory. */
+  readonly problems: readonly Problem[];
+}
+
+/**
+ * Verifies every file in each connection's tree in its copy. Reads only from
+ * disk. Never throws for one connection's problem.
+ */
+export async function verifyConnections(
+  dir: string,
+  connections: readonly Connection[],
+): Promise<{ connections: VerifiedConnection[]; strays: readonly string[] }> {
+  const listed = await listConnections(dir, connections);
+  const verified = await Promise.all(
+    listed.connections.map(async (view): Promise<VerifiedConnection> => {
+      if (!view.cloned) return { view, items: 0, problems: [] };
+      const tree = await readTreeSafely(path.join(dir, view.dir), view.connection.publicKey);
+      return {
+        view,
+        items: tree.items,
+        problems: tree.problems.map((p) => ({ path: `${view.dir}/${p.path}`, reason: p.reason })),
+      };
+    }),
+  );
+  return { connections: verified, strays: listed.strays };
+}
+
+/** The number of items that verify in one tree, and its problems. Never throws. */
+async function readTreeSafely(repo: string, publicKey: string): Promise<{ items: number; problems: Problem[] }> {
+  try {
+    const tree = await readTree(repo, publicKey);
+    return { items: tree.items.length, problems: tree.problems };
+  } catch (e) {
+    return { items: 0, problems: [{ path: publicKey, reason: e instanceof Error ? e.message : String(e) }] };
+  }
+}
+
 /** The names in the connections directory, leaving out dotfiles such as `.gitkeep`. */
 async function entries(dir: string): Promise<string[]> {
   try {
@@ -193,6 +279,11 @@ async function view(copy: string, name: string, c: Connection): Promise<Connecti
     );
   } else if (others.length > 0) {
     warnings.push(`the repository also has profiles for ${others.join(", ")}`);
+  }
+  const { problems } = await readTreeSafely(copy, c.publicKey);
+  if (problems.length > 0) {
+    const n = problems.length;
+    warnings.push(`${n} file${n === 1 ? "" : "s"} in their tree fail${n === 1 ? "s" : ""} verification. Run "nntp2 verify" to see them.`);
   }
   const fetchedAt = await lastFetch(copy);
   return {

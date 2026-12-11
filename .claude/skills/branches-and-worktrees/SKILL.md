@@ -16,10 +16,17 @@ worktree.
 2. Name the branch after the plan it builds: the plan `plans/ready/connect.md`
    is built on the branch `connect`. Then the branch, the plan and the pull
    request are easy to match up. Use lowercase and hyphens.
-3. Build one plan on each branch. When a plan is finished, move it to `done/`
-   on the same branch, as the [plans](../plans/SKILL.md) skill says. A change
-   too small for a plan still gets a branch of its own.
-4. Start a branch from `origin/main`, freshly fetched, so the pull request
+3. Build one plan on each branch, or a few small plans together when each is
+   small and they change the same files. Separate branches for such plans
+   would conflict with each other in every shared file, and one pull request
+   is easier to review than several that each depend on the last. Name a
+   branch of several plans after what they share, such as
+   `content-management`, and list the plans in the pull request. Split work
+   into its own branch when it is large enough to review on its own.
+4. When a plan is finished, move it to `done/` on the same branch, as the
+   [plans](../plans/SKILL.md) skill says. A change too small for a plan still
+   gets a branch of its own.
+5. Start a branch from `origin/main`, freshly fetched, so the pull request
    shows only this work.
 
 ## Pull requests

@@ -20,11 +20,14 @@ export const api = {
   connect: (request: { location: string; alias?: string; key?: string }) =>
     call<Connections>("POST", "connections", request),
   refresh: () => call<Connections>("POST", "connections/refresh"),
+  disconnect: (key: string) => call<Connections>("POST", "connections/remove", { key }),
   feed: () => call<Feed>("GET", "feed"),
   post: (request: { title?: string; text: string }) => call<Feed>("POST", "posts", request),
   reply: (request: { ref: string; text: string }) => call<Feed>("POST", "replies", request),
   react: (request: { ref: string; emoji: string }) => call<Feed>("POST", "reactions", request),
   unreact: (request: { ref: string; emoji: string }) => call<Feed>("POST", "reactions/remove", request),
+  edit: (request: { ref: string; title?: string; text: string }) => call<Feed>("POST", "items/edit", request),
+  remove: (ref: string) => call<Feed>("POST", "items/remove", { ref }),
   publishState: () => call<PublishState>("GET", "publish"),
   publish: () => call<PublishState>("POST", "publish", { confirm: true }),
 };

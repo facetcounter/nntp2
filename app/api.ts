@@ -3,12 +3,20 @@
  * run it against a temp content repository without touching configuration.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { connect, ConnectError, listConnections, refreshConnections } from "../src/connections.ts";
+import {
+  connect,
+  ConnectError,
+  disconnect,
+  DisconnectError,
+  listConnections,
+  refreshConnections,
+} from "../src/connections.ts";
 import { buildFeed, type Feed, feedNames } from "../src/feed.ts";
 import { isEmoji } from "../src/item.ts";
 import { parseRef, type Ref } from "../src/ref.ts";
 import {
   createKeyFile,
+  editOwnItem,
   initRepository,
   loadKeyFile,
   ownStatus,
@@ -16,6 +24,7 @@ import {
   PublishError,
   publishState,
   react,
+  removeOwnItem,
   unreact,
   updateOwnProfile,
   writeOwnItem,
@@ -130,6 +139,19 @@ async function route_(route: string, req: IncomingMessage, paths: Paths): Promis
       return listConnections(connectionsDir, await connectionLines(paths));
     }
 
+    case "POST /api/connections/remove": {
+      const key = field(await readJson(req), "key")?.trim();
+      if (!key) throw new BadRequest("give the public key of the connection to remove");
+      await readyStatus(paths);
+      try {
+        await disconnect(meDir, await loadKeyFile(keyFile), connectionsDir, key);
+      } catch (e) {
+        if (e instanceof DisconnectError) throw new BadRequest(e.message);
+        throw e;
+      }
+      return listConnections(connectionsDir, await connectionLines(paths));
+    }
+
     case "POST /api/connections/refresh":
       return refreshConnections(connectionsDir, await connectionLines(paths));
 
@@ -170,6 +192,30 @@ async function route_(route: string, req: IncomingMessage, paths: Paths): Promis
       const identity = await loadKeyFile(keyFile);
       if (route.endsWith("/remove")) await unreact(meDir, identity, ref, emoji);
       else await react(meDir, identity, ref, emoji);
+      return feed(paths);
+    }
+
+    case "POST /api/items/edit": {
+      const body = await readJson(req);
+      const ref = await ownRef(body, paths);
+      const title = field(body, "title")?.trim();
+      const text = field(body, "text");
+      if (text === undefined || text.trim() === "") throw new BadRequest("write something");
+      if (title !== undefined && /[\r\n]/.test(title)) throw new BadRequest("a title is one line");
+      try {
+        await editOwnItem(meDir, await loadKeyFile(keyFile), ref.id, {
+          ...(title === undefined ? {} : { title: title === "" ? null : title }),
+          body: new TextEncoder().encode(text),
+        });
+      } catch (e) {
+        throw new BadRequest(e instanceof Error ? e.message : String(e));
+      }
+      return feed(paths);
+    }
+
+    case "POST /api/items/remove": {
+      const ref = await ownRef(await readJson(req), paths);
+      if (!(await removeOwnItem(meDir, ref.author, ref.id))) throw new BadRequest("there is nothing there to remove");
       return feed(paths);
     }
 
@@ -235,6 +281,14 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   } catch {
     throw new BadRequest("request body is not JSON");
   }
+}
+
+/** The `ref` field, which must name the user's own content. Anything else is a 400. */
+async function ownRef(body: unknown, paths: Paths): Promise<Ref> {
+  const ref = refField(body);
+  const { profile } = await readyStatus(paths);
+  if (ref.author !== profile!.publicKey) throw new BadRequest("you can change only your own content");
+  return ref;
 }
 
 /** The `ref` field of a JSON object, parsed. A missing or bad one is a 400. */

@@ -3,12 +3,23 @@
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { config } from "./config.ts";
-import { connect as addConnection } from "./connections.ts";
+import {
+  connect as addConnection,
+  type Connections,
+  disconnect as removeConnection,
+  DISCONNECTED,
+  dirName,
+  refreshConnections,
+  verifyConnections,
+} from "./connections.ts";
 import type { Profile } from "./profile.ts";
 import { isEmoji } from "./item.ts";
-import { formatRef, parseRef, type Ref } from "./ref.ts";
+import { formatRef, ID, parseRef, type Ref, VERSION } from "./ref.ts";
+import { readTree } from "./tree.ts";
 import {
   createKeyFile,
+  edited,
+  editOwnItem,
   initRepository,
   loadKeyFile,
   publish as publishRepository,
@@ -16,6 +27,8 @@ import {
   react as addReaction,
   readOwnProfile,
   REMOVED,
+  removeOwnItem,
+  removeOwnVersion,
   unreact,
   updateOwnProfile,
   writeOwnItem,
@@ -27,9 +40,15 @@ const USAGE = `usage:
   nntp2 profile [--handle <h>] [--bio <text>]   show your profile, or change and sign it
   nntp2 connect <location> [--alias <a>] [--key <public key>]
                                                 add a pull connection and copy their repository
+  nntp2 disconnect <name>                       remove a connection and its copy
+  nntp2 pull                                    fetch every connection, resetting each copy to theirs
   nntp2 post [--title <t>] [-m <text>]          sign a new post; the text is read from stdin without -m
   nntp2 reply <ref> [-m <text>]                 sign a reply to <public key>/<contentid>[/<version>]
   nntp2 react [--remove] <ref> <emoji>          add a reaction, or remove yours
+  nntp2 edit <content> [--title <t>] [-m <text>]
+                                                sign the next version of your own content
+  nntp2 remove <content>[/<version>]            delete your own content, or one version of it
+  nntp2 verify                                  check every file in your tree and your connections' copies
   nntp2 publish [--yes]                         verify, commit and push your content repository`;
 
 /** Shown before every publish. See "Published is permanent" in the content skill. */
@@ -168,6 +187,129 @@ async function react(args: string[]): Promise<void> {
   console.log(`Signed and saved. Nothing is published until you run "nntp2 publish".`);
 }
 
+async function disconnect(args: string[]): Promise<void> {
+  const { positionals } = parseArgs({ args, options: {}, allowPositionals: true });
+  if (positionals.length !== 1) throw new UsageError("give exactly one connection: its name or public key");
+  const identity = await loadKeyFile(config.keyFile);
+  const done = await removeConnection(config.meDir, identity, config.connectionsDir, positionals[0]!);
+  const name = dirName(done.connection);
+  if (done.copyRemoved) console.log(`Removed ${name} from your profile and deleted its copy.`);
+  else if (done.copyProblem !== undefined) {
+    console.log(`Removed ${name} from your profile. Its copy could not be deleted, and now shows as a stray: ${done.copyProblem}`);
+  } else console.log(`Removed ${name} from your profile.`);
+  console.log(DISCONNECTED);
+  console.log(`Nothing is published until you run "nntp2 publish".`);
+}
+
+async function pull(args: string[]): Promise<void> {
+  parseArgs({ args, options: {}, allowPositionals: false });
+  const profile = await ownProfile();
+  if (profile.connections.length === 0) {
+    console.log(`You have no connections. Add one with "nntp2 connect <location>".`);
+    return;
+  }
+  const listed = await refreshConnections(config.connectionsDir, profile.connections);
+  showConnections(listed, (v) => (v.fetchedAt === undefined ? "not fetched" : `fetched ${v.fetchedAt}`));
+}
+
+async function verify(args: string[]): Promise<void> {
+  parseArgs({ args, options: {}, allowPositionals: false });
+  const profile = await ownProfile();
+  let failed = false;
+
+  const own = await publishState(config.meDir, config.keyFile);
+  const tree = await readTree(config.meDir, profile.publicKey);
+  console.log(`you: ${tree.items.length} item${tree.items.length === 1 ? "" : "s"} verify`);
+  for (const p of own.problems) console.log(`  ${p}`);
+  if (own.problems.length > 0) failed = true;
+
+  const checked = await verifyConnections(config.connectionsDir, profile.connections);
+  const byKey = new Map(checked.connections.map((c) => [c.view.connection.publicKey, c]));
+  showConnections({ connections: checked.connections.map((c) => c.view), strays: checked.strays }, (v) => {
+    const c = byKey.get(v.connection.publicKey)!;
+    return v.cloned ? `${c.items} item${c.items === 1 ? "" : "s"} verify` : "no copy";
+  }, (v) => byKey.get(v.connection.publicKey)!.problems.map((p) => `${p.path}: ${p.reason}`));
+  if (checked.connections.some((c) => c.problems.length > 0)) failed = true;
+
+  if (failed) throw new Error("some files fail verification. A reader treats them as missing.");
+  console.log("\nEvery file verifies.");
+}
+
+/** Prints each connection with a summary, its problems and its warnings, then the strays. */
+function showConnections(
+  listed: Connections,
+  summary: (v: Connections["connections"][number]) => string,
+  problems: (v: Connections["connections"][number]) => string[] = () => [],
+): void {
+  for (const v of listed.connections) {
+    console.log(`${v.dir}: ${summary(v)}`);
+    for (const p of problems(v)) console.log(`  ${p}`);
+    for (const w of v.warnings) console.log(`  warning: ${w}`);
+  }
+  if (listed.strays.length > 0) {
+    console.log(`Not in your profile, and not read: ${listed.strays.join(", ")}`);
+  }
+}
+
+async function edit(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args,
+    options: { title: { type: "string" }, message: { type: "string", short: "m" } },
+    allowPositionals: true,
+  });
+  if (positionals.length !== 1) throw new UsageError("give exactly one content id");
+  const identity = await loadKeyFile(config.keyFile);
+  const { id } = ownContent(positionals[0]!, identity.publicKey);
+  const title = values.title?.trim();
+  if (title !== undefined && /[\r\n]/.test(title)) throw new UsageError("a title is one line");
+  const text = await bodyText(values.message, "edit");
+  const key = await editOwnItem(config.meDir, identity, id, {
+    ...(title === undefined ? {} : { title: title === "" ? null : title }),
+    body: new TextEncoder().encode(text),
+  });
+  console.log(formatRef(key));
+  console.log(edited(key.version));
+  console.log(`Nothing is published until you run "nntp2 publish".`);
+}
+
+async function remove(args: string[]): Promise<void> {
+  const { positionals } = parseArgs({ args, options: {}, allowPositionals: true });
+  if (positionals.length !== 1) throw new UsageError("give exactly one content id, with a version or without");
+  const identity = await loadKeyFile(config.keyFile);
+  const { id, version } = ownContent(positionals[0]!, identity.publicKey);
+  const found =
+    version === undefined
+      ? await removeOwnItem(config.meDir, identity.publicKey, id)
+      : await removeOwnVersion(config.meDir, identity.publicKey, id, version);
+  if (!found) throw new Error(`you have no content ${version === undefined ? id : `${id}/${version}`}`);
+  console.log(REMOVED);
+  console.log(`Run "nntp2 publish" to publish the change.`);
+}
+
+/**
+ * Parses content of the user's own: `<contentid>[/<version>]`, or a
+ * reference whose public key is theirs. Someone else's is an error, not a
+ * usage error: the argument was well formed.
+ */
+function ownContent(text: string, publicKey: string): { id: string; version?: number } {
+  const [first, second, ...rest] = text.split("/");
+  if (first !== undefined && ID.test(first) && rest.length === 0) {
+    if (second === undefined) return { id: first };
+    if (VERSION.test(second)) return { id: first, version: Number(second) };
+  }
+  const ref = reference(text);
+  if (ref.author !== publicKey) throw new Error(`that is ${ref.author}'s content. You can change only your own.`);
+  return { id: ref.id, ...(ref.version === undefined ? {} : { version: ref.version }) };
+}
+
+/** The user's own profile, or an error that says to make one. */
+async function ownProfile(): Promise<Profile> {
+  const identity = await loadKeyFile(config.keyFile);
+  const profile = await readOwnProfile(config.meDir, identity.publicKey);
+  if (profile === undefined) throw new Error(`you have no profile yet. Run "nntp2 profile --handle <h>" first.`);
+  return profile;
+}
+
 /** Parses a reference given on the command line. */
 function reference(text: string): Ref {
   const ref = parseRef(text);
@@ -239,9 +381,14 @@ const commands: Record<string, (args: string[]) => Promise<void>> = {
   keygen,
   profile,
   connect,
+  disconnect,
+  pull,
   post,
   reply,
   react,
+  edit,
+  remove,
+  verify,
   publish,
 };
 

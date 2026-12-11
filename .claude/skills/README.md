@@ -12,7 +12,8 @@ task matches its `description`. People can read them here.
 |----------------------------------------------------|-----------------------------------------------------|
 | [app](app/SKILL.md)                                | The local app in `app/`: server, API, React front end |
 | [branches-and-worktrees](branches-and-worktrees/SKILL.md) | Starting work, branches, commits, pull requests, worktrees |
-| [commands](commands/SKILL.md)                      | `src/cli.ts`, `src/store.ts`, `src/connections.ts`, `src/git.ts`, adding or changing a command |
+| [commands](commands/SKILL.md)                      | `src/cli.ts`, `src/store.ts`, `src/tree.ts`, `src/git.ts`, adding or changing a command |
+| [connections](connections/SKILL.md)                | `src/connections.ts`: copies of connections, fetching, verifying, disconnecting |
 | [content](content/SKILL.md)                        | Kinds of content, what a content repository holds, reading other people's content |
 | [keys-and-encryption](keys-and-encryption/SKILL.md) | Keys, signing, verifying, encryption, key files    |
 | [plans](plans/SKILL.md)                            | Anything in `plans/`: adding work, planning it, finishing it |

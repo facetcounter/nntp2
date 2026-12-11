@@ -173,7 +173,8 @@ interface ItemJson {
 }
 
 interface ThreadJson {
-  item?: ItemJson;
+  item?: ItemJson & { edited: boolean };
+  missing?: { ref: string };
   replies: ThreadJson[];
   reactions: { emoji: string; count: number; mine: boolean; names: string[] }[];
 }
@@ -284,6 +285,63 @@ test("a reply and a reaction to a connection's post show under it, and the react
     assert.deepEqual(after!.reactions, []);
     assert.equal(after!.replies.length, 1, "the reply stays");
     assert.deepEqual(snapshot(connectionsDir), before, "nothing under the connections directory changed");
+  } finally {
+    app.close();
+  }
+});
+
+test("edit and remove change only your own content, and a removed post's reply stays under a placeholder", async () => {
+  const user = await newUser("philLapsley");
+  const app = await serve({ meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") });
+  try {
+    const posted = (await call(app.url, "POST", "/api/posts", { title: "Hi", text: "Frist" })).json as unknown as FeedJson;
+    const ref = posted.threads[0]!.item!.key;
+    const someone = `${"a".repeat(64)}/${"b".repeat(32)}`;
+    assert.equal((await call(app.url, "POST", "/api/items/edit", { ref: someone, text: "x" })).code, 400, "not mine");
+    assert.equal((await call(app.url, "POST", "/api/items/edit", { ref, text: " " })).code, 400, "empty");
+
+    const edited = await call(app.url, "POST", "/api/items/edit", { ref, title: "Hi", text: "First" });
+    assert.equal(edited.code, 200, edited.text);
+    const [thread] = (edited.json as unknown as FeedJson).threads;
+    assert.deepEqual([thread!.item!.text, thread!.item!.title, thread!.item!.edited], ["First", "Hi", true]);
+
+    const replyTo = thread!.item!.key;
+    await call(app.url, "POST", "/api/replies", { ref: replyTo, text: "A reply." });
+    assert.equal((await call(app.url, "POST", "/api/items/remove", { ref: someone })).code, 400, "not mine");
+    const removed = await call(app.url, "POST", "/api/items/remove", { ref: replyTo });
+    assert.equal(removed.code, 200, removed.text);
+    const [left] = (removed.json as unknown as FeedJson).threads;
+    assert.equal(left!.item, undefined);
+    assert.equal(left!.missing!.ref, ref.split("/").slice(0, 2).join("/"));
+    assert.deepEqual(left!.replies.map((r) => r.item!.text), ["A reply."]);
+    assert.equal((await call(app.url, "POST", "/api/items/remove", { ref: replyTo })).code, 400, "already gone");
+  } finally {
+    app.close();
+  }
+});
+
+test("disconnecting removes the connection and its posts from the feed", async () => {
+  const user = await newUser("philLapsley");
+  const brian = await publishedUser("brianKantor");
+  const connectionsDir = tempDir("connections");
+  const app = await serve({ meDir: user.me, keyFile: user.keyFile, connectionsDir });
+  try {
+    const { raw, key } = await writeItem(brian.identity, { body: new TextEncoder().encode("From brian.") });
+    fs.mkdirSync(path.join(brian.work, key.author, key.id), { recursive: true });
+    fs.writeFileSync(path.join(brian.work, key.author, key.id, "1.txt"), raw);
+    git(brian.work, "add", "-A");
+    git(brian.work, "commit", "-qm", "post");
+    git(brian.work, "push", "-q", "origin", "main");
+    await call(app.url, "POST", "/api/connections", { location: brian.url });
+    assert.equal(((await call(app.url, "GET", "/api/feed")).json as unknown as FeedJson).threads.length, 1);
+
+    assert.equal((await call(app.url, "POST", "/api/connections/remove", {})).code, 400, "no key");
+    assert.equal((await call(app.url, "POST", "/api/connections/remove", { key: "nobody" })).code, 400);
+    const done = await call(app.url, "POST", "/api/connections/remove", { key: brian.identity.publicKey });
+    assert.equal(done.code, 200, done.text);
+    assert.deepEqual(done.json, { connections: [], strays: [] });
+    assert.deepEqual(fs.readdirSync(connectionsDir), []);
+    assert.equal(((await call(app.url, "GET", "/api/feed")).json as unknown as FeedJson).threads.length, 0);
   } finally {
     app.close();
   }

@@ -61,17 +61,20 @@ export async function clone(url: string, dir: string): Promise<void> {
 }
 
 /**
- * Fetches the clone at `dir` and fast-forwards it. A repository with nothing
- * pushed yet has no upstream branch, and is left as it is.
+ * Fetches the clone at `dir` and resets it to what its upstream branch
+ * holds now, even when the owner rewrote their history. Untracked files are
+ * left alone: the tool never writes them, so a person put them there. A
+ * repository with nothing pushed yet has no upstream branch, and is left as
+ * it is.
  */
 export async function update(dir: string): Promise<void> {
-  await gitAsync(["fetch", "--quiet"], dir);
+  await gitAsync(["fetch", "--quiet", "--force"], dir);
   try {
     await gitAsync(["rev-parse", "--verify", "--quiet", "@{upstream}"], dir);
   } catch {
     return;
   }
-  await gitAsync(["merge", "--ff-only", "--quiet", "@{upstream}"], dir);
+  await gitAsync(["reset", "--hard", "--quiet", "@{upstream}"], dir);
 }
 
 /**

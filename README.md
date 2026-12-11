@@ -144,12 +144,12 @@ src/profile.ts   profiles and connections
 src/ref.ts       references
 src/config.ts    configuration (command-line tool only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
-src/store.ts     cloning me/, the key file, your status, your profile, new items, reactions, publishing (Node only; index.json not written)
+src/store.ts     cloning me/, the key file, your status, your profile, new items, edits, removals, reactions, publishing (Node only; index.json not written)
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
 src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, names
-src/connections.ts copies of your connections: connect, list, clone, fetch, verify (Node only)
+src/connections.ts copies of your connections: connect, disconnect, list, clone, fetch, verify (Node only)
 src/views.ts     shapes of what the tool reports, shared with app/web
-src/cli.ts       the nntp2 command                    (init, keygen, profile, connect, post, reply, react and publish only)
+src/cli.ts       the nntp2 command
 app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API
 app/web/         the local app's React front end
@@ -161,8 +161,8 @@ test/
 The format code (`keys`, `signed`, `item`, `profile`, `ref`) and `feed`
 run in Node and in a browser.
 
-Commands. Run them with `node src/cli.ts <command>`. Only `init`, `keygen`,
-`profile`, `connect`, `post`, `reply`, `react` and `publish` are written.
+Commands. Run them with `node src/cli.ts <command>`. All of them are
+written.
 
 ```
 nntp2 keygen                                  create an identity
@@ -171,13 +171,13 @@ nntp2 init <git-url>                          clone your content repository into
 nntp2 connect <location> [--alias <a>] [--key <public key>]
                                               add a pull connection and copy their repository
 nntp2 disconnect <name>                       remove a connection and its copy
-nntp2 pull                                    fetch new content from every connection
+nntp2 pull                                    fetch every connection, resetting each copy to theirs
 nntp2 post [--title <t>] [-m <text>]          prints <public key>/<contentid>/1
-nntp2 edit <contentid> -m "Fixed post"        publishes the next version
-nntp2 remove <contentid>[/<version>]          deletes content, or one version
+nntp2 edit <content> [--title <t>] [-m <text>]  signs the next version
+nntp2 remove <content>[/<version>]            deletes content, or one version
 nntp2 reply <ref> [-m <text>]                 respond to an item
 nntp2 react [--remove] <ref> <emoji>          add a reaction, or take yours back
-nntp2 verify                                  check every file in every tree
+nntp2 verify                                  check every file in your tree and every copy
 nntp2 publish [--yes]                         verify, commit and push me/
 ```
 
@@ -227,6 +227,26 @@ nntp2 publish [--yes]                         verify, commit and push me/
    `react --remove` deletes every reaction of yours with that emoji on that
    content, from your own tree, and says that copies may remain. Neither
    publishes.
+9. `edit` signs the next version of your own content. `<content>` is a
+   content id, or a reference with your public key. It keeps the earlier
+   versions, the `type` and every `ref`, and the title unless you give
+   `--title`; `--title ""` removes it. The text comes from `-m` or standard
+   input. A reaction cannot be edited. It says that anyone who fetched an
+   earlier version may keep it.
+10. `remove` deletes every version of your own content, or only the one
+    version given, from your tree, and says that copies may remain.
+11. `disconnect` takes a connection's line out of your profile and deletes
+    its copy. `<name>` is its public key or the name of its copy. It says
+    that the line was public while it was there.
+12. `pull` does what "Fetch all" does: it copies each connection that has
+    no copy and fetches the rest, then lists them with their warnings. Each
+    copy is reset to what the connection publishes now, so a connection
+    who rewrote their history is shown as they are now. Files you put in a
+    copy by hand are left alone. A connection it cannot reach is a warning,
+    and `pull` still succeeds.
+13. `verify` checks every file in your tree and in each connection's copy,
+    without fetching, and lists each one that fails and why. It exits 1 if
+    any file fails or anything would stop a publish.
 
 ### The local app
 
@@ -282,10 +302,14 @@ The feed:
    same code as `nntp2 reply` and `nntp2 react`, and the publish bar then
    shows there is something to publish. Taking a reaction back says that
    copies may remain.
-5. Each item shows the author's name by the rules under "Trust", or the
+5. Your own posts and replies have "Edit", which opens the text, and for a
+   post the title, in place, and "Remove", which asks first and removes
+   every version. They run the same code as `nntp2 edit` and
+   `nntp2 remove`. A removed post's replies stay, under a placeholder.
+6. Each item shows the author's name by the rules under "Trust", or the
    start of their public key when you have no name for them. Markdown is
    shown as plain text, with its line breaks.
-6. The server reads the trees from disk for every request, with no cache.
+7. The server reads the trees from disk for every request, with no cache.
    The feed reads them again after "Fetch all".
 
 Pulling from your connections:
@@ -295,15 +319,17 @@ Pulling from your connections:
    the new connection's public key in full, to check against the one they
    gave you, and says the connection is public once published.
 2. For each connection in your profile, "Fetch all" copies their
-   repository into `connections/` if there is no copy, and fetches it if
-   there is.
+   repository into `connections/` if there is no copy, and fetches it and
+   resets it to theirs if there is, as `nntp2 pull` does.
 3. For each connection the app shows their verified profile, when the copy
    was last fetched, and a warning if the profile is missing, fails
    verification, or is signed by a different public key than your
-   connection names.
-4. Anything else in `connections/` is listed by name under "Not in your
+   connection names, or if any file in their tree fails verification.
+4. "Disconnect" asks first, then runs the same code as `nntp2 disconnect`.
+   It says the line was public while it was there.
+5. Anything else in `connections/` is listed by name under "Not in your
    profile". The app reads nothing from it.
-5. A connection whose repository cannot be reached keeps showing the last
+6. A connection whose repository cannot be reached keeps showing the last
    copy, with the time it was fetched. See "The reader".
 
 Rules for the app:
