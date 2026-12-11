@@ -69,7 +69,14 @@ does is in "The local app" in the [README](../../../README.md).
 6. Name an author in the feed only by the rules under "Trust" in the
    [README](../../../README.md): `name` from `src/feed.ts`, else the start
    of the public key. Never show the handle a stranger's profile claims.
-7. Show other people's text only as text, in a React text node. Never put
+7. Show a placeholder where content that something refers to is missing,
+   and keep its replies and reactions under it. Name its author by the
+   same rule as any author. A missing post is normal, not an error. See
+   "Reading other people's content" in the [content skill](../content/SKILL.md).
+8. Respond to the version the user was looking at: send `item.key`, which
+   is versioned, as the `ref`. A placeholder has only the unversioned
+   `missing.ref`.
+9. Show other people's text only as text, in a React text node. Never put
    it in HTML with `dangerouslySetInnerHTML`, and never render Markdown
    from it without a plan that says how it is made safe.
 

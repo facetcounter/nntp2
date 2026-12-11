@@ -68,7 +68,45 @@ export interface ItemView {
   readonly text?: string;
 }
 
+/** One emoji and who added it to one piece of content. */
+export interface ReactionView {
+  readonly emoji: string;
+  /** How many people added it. Each person counts once. */
+  readonly count: number;
+  /** Whether you are one of them. */
+  readonly mine: boolean;
+  /** Who added it, by what you call them. Anyone with no name counts and is not listed. */
+  readonly names: readonly string[];
+}
+
+/** Content that something here responds to, and that is not here. */
+export interface MissingView {
+  /** `<public key>/<contentid>` of the missing content. */
+  readonly ref: string;
+  /** The author's public key. */
+  readonly author: string;
+  /** What you call the author, if you have a name for them. */
+  readonly name?: string;
+}
+
+/** One piece of content, or a placeholder for it, with what responds to it. */
+export interface ThreadView {
+  /** The content. Absent when it is missing. */
+  readonly item?: ItemView;
+  /** Set instead of `item` when the content is missing. */
+  readonly missing?: MissingView;
+  /**
+   * When this is a reply whose `ref` names a version of its parent other
+   * than the one shown, that version.
+   */
+  readonly toVersion?: number;
+  /** Replies, oldest first. */
+  readonly replies: readonly ThreadView[];
+  /** Reactions, most added first. */
+  readonly reactions: readonly ReactionView[];
+}
+
 export interface Feed {
-  /** Items with no `ref`, newest first. */
-  readonly posts: readonly ItemView[];
+  /** Each post, or placeholder, with its replies under it, newest first. */
+  readonly threads: readonly ThreadView[];
 }

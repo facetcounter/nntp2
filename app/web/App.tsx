@@ -214,7 +214,7 @@ function Ready({ status, onChange }: { status: Status; onChange: (s: Status) => 
           Profile signed {when(profile.updated)} · {status.meDir}
         </p>
       </section>
-      <Feed revision={`${profile.updated} ${fetched}`} onPosted={() => setPosted((n) => n + 1)} />
+      <Feed revision={`${profile.updated} ${fetched}`} onSaved={() => setPosted((n) => n + 1)} />
       <ConnectionsList
         onProfileChange={() => void api.status().then(onChange, () => undefined)}
         onFetched={() => setFetched((n) => n + 1)}

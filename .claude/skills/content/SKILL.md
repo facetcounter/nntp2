@@ -13,11 +13,17 @@ description: Read this when you add a kind of content, change what is stored in 
    nowhere else. See "Content repositories" in the [format](../../../docs/format.md).
 3. A response or a reaction belongs to the person who made it, not to the
    author of the item it refers to. Store it in the responder's repository,
-   as an item with a `ref` header.
+   as an item with a `ref` header. A reaction is an item of type
+   `application/x-nntp2-reaction`, defined under "Reactions" in the format.
+   `REACTION_TYPE` and `isEmoji` in `src/item.ts` hold its rules, so the
+   writer and the reader share them.
 4. Do not add a feature that stores one user's content in another user's
    repository. That includes reply lists, reaction counts and mentions. The
    reader works these out from the repositories it has.
-5. A new kind of content is an item with its own `type`, or a new header in
+5. A reader counts reactions when it builds the feed and never stores the
+   count, not even in the reader's own tree. A stored count would be wrong
+   the moment anyone adds or removes one.
+6. A new kind of content is an item with its own `type`, or a new header in
    the profile. Do not add a second file format or a second place to keep
    things.
 

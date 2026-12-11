@@ -48,6 +48,53 @@ export interface NewItem {
   readonly body: Bytes;
 }
 
+/** The `type` of a reaction. See "Reactions" in docs/format.md. */
+export const REACTION_TYPE = "application/x-nntp2-reaction";
+
+/** The most bytes a reaction's emoji may take. */
+const MAX_EMOJI_BYTES = 64;
+
+/**
+ * Whether `text` is one emoji as the format allows in a reaction: at most
+ * 64 bytes of UTF-8, no whitespace or control characters, and a single
+ * grapheme cluster.
+ */
+export function isEmoji(text: string): boolean {
+  if (text === "" || new TextEncoder().encode(text).length > MAX_EMOJI_BYTES) return false;
+  if (/[\s\p{Cc}]/u.test(text)) return false;
+  const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text);
+  let count = 0;
+  for (const _ of segments) if (++count > 1) return false;
+  return count === 1;
+}
+
+/** Whether an item's type is the reaction type, ignoring case and parameters. */
+export function isReaction(item: { readonly type: string }): boolean {
+  return item.type.split(";")[0]!.trim().toLowerCase() === REACTION_TYPE;
+}
+
+/** The emoji a reaction holds. Only for an item `readItem` accepted. */
+export function reactionEmoji(item: Item): string {
+  return new TextDecoder().decode(item.body);
+}
+
+/**
+ * Throws `InvalidFile` unless a reaction has exactly one `ref`, no title, and
+ * a body that is one emoji. Items of other types pass.
+ */
+function checkReaction(item: { readonly type: string; readonly title?: string | undefined; readonly refs: readonly Ref[]; readonly body: Bytes }): void {
+  if (!isReaction(item)) return;
+  if (item.refs.length !== 1) throw new InvalidFile("a reaction has exactly one ref");
+  if (item.title !== undefined) throw new InvalidFile("a reaction has no title");
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(item.body);
+  } catch {
+    throw new InvalidFile("a reaction's body is not UTF-8");
+  }
+  if (!isEmoji(text)) throw new InvalidFile("a reaction's body is not one emoji");
+}
+
 /** A new random content id. */
 export function newContentId(): string {
   return toHex(crypto.getRandomValues(new Uint8Array(16)));
@@ -60,6 +107,8 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
     id: item.id ?? newContentId(),
     version: item.version ?? 1,
   };
+  // Signing a reaction that readers would reject would publish nothing they can show.
+  checkReaction({ type: item.type ?? "text/markdown", title: item.title, refs: item.refs ?? [], body: item.body });
   // Parsing the key back catches a bad id or version before anything is signed.
   if (parseRef(formatRef(key))?.version !== key.version) {
     throw new Error(`bad content id or version: ${key.id}/${key.version}`);
@@ -97,10 +146,12 @@ export async function readItem(raw: Bytes, expected?: ItemKey): Promise<Item> {
     return ref;
   });
   const title = optional(file, "title");
+  const type = one(file, "type");
+  checkReaction({ type, title, refs, body: file.body });
   return {
     key,
     created: time(one(file, "created"), "created"),
-    type: one(file, "type"),
+    type,
     ...(title === undefined ? {} : { title }),
     refs,
     body: file.body,

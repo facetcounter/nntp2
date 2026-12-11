@@ -17,9 +17,10 @@ import {
   remoteUrl,
   unpushed,
 } from "./git.ts";
-import { type ItemKey, type NewItem, writeItem } from "./item.ts";
+import { isEmoji, isReaction, type Item, type ItemKey, type NewItem, REACTION_TYPE, reactionEmoji, writeItem } from "./item.ts";
 import { type Identity, loadIdentity, newIdentity, PUBLIC_KEY } from "./keys.ts";
 import { type Connection, HANDLE, type NewProfile, type Profile, readProfile, writeProfile } from "./profile.ts";
+import { ID, type Ref } from "./ref.ts";
 import { now } from "./signed.ts";
 import { readTree } from "./tree.ts";
 import type { PublishState, Status } from "./views.ts";
@@ -274,6 +275,54 @@ export async function writeOwnItem(meDir: string, identity: Identity, item: NewI
   await fs.writeFile(file, raw, { flag: "wx" });
   return key;
 }
+
+/**
+ * Deletes one piece of content, every version of it, from the user's own
+ * tree. Deletes nothing outside `<meDir>/<public key>/<id>/`. Copies other
+ * people fetched, and the repository's git history, are not touched.
+ */
+export async function removeOwnItem(meDir: string, publicKey: string, id: string): Promise<void> {
+  if (!ID.test(id)) throw new Error(`bad content id ${JSON.stringify(id)}`);
+  await fs.rm(path.join(meDir, publicKey, id), { recursive: true, force: true });
+}
+
+/** The user's reactions with `emoji` to the content `ref` names, whichever version. */
+async function ownReactions(meDir: string, publicKey: string, ref: Ref, emoji: string): Promise<Item[]> {
+  const { items } = await readTree(meDir, publicKey);
+  return items.filter(
+    (item) =>
+      isReaction(item) &&
+      item.refs[0]!.author === ref.author &&
+      item.refs[0]!.id === ref.id &&
+      reactionEmoji(item) === emoji,
+  );
+}
+
+/**
+ * Adds the user's reaction `emoji` to the content `ref` names. If they already
+ * have that emoji on that content, in any version, writes nothing and returns
+ * undefined. See "Reactions" in docs/format.md.
+ */
+export async function react(meDir: string, identity: Identity, ref: Ref, emoji: string): Promise<ItemKey | undefined> {
+  if (!isEmoji(emoji)) throw new Error(`${JSON.stringify(emoji)} is not one emoji`);
+  if ((await ownReactions(meDir, identity.publicKey, ref, emoji)).length > 0) return undefined;
+  return writeOwnItem(meDir, identity, { type: REACTION_TYPE, refs: [ref], body: new TextEncoder().encode(emoji) });
+}
+
+/**
+ * Removes every one of the user's reactions `emoji` to the content `ref`
+ * names, from their own tree. Returns how many it removed. Copies may remain.
+ */
+export async function unreact(meDir: string, identity: Identity, ref: Ref, emoji: string): Promise<number> {
+  if (!isEmoji(emoji)) throw new Error(`${JSON.stringify(emoji)} is not one emoji`);
+  const found = await ownReactions(meDir, identity.publicKey, ref, emoji);
+  const ids = new Set(found.map((item) => item.key.id));
+  for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
+  return ids.size;
+}
+
+/** What to say after a reaction is taken back. See "Published is permanent" in the content skill. */
+export const REMOVED = "Removed from your repository. If you had published it, copies may remain.";
 
 /**
  * The paths a publish commits: the user's tree and `.gitignore`. Nothing else

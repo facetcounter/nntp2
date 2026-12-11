@@ -22,6 +22,9 @@ export const api = {
   refresh: () => call<Connections>("POST", "connections/refresh"),
   feed: () => call<Feed>("GET", "feed"),
   post: (request: { title?: string; text: string }) => call<Feed>("POST", "posts", request),
+  reply: (request: { ref: string; text: string }) => call<Feed>("POST", "replies", request),
+  react: (request: { ref: string; emoji: string }) => call<Feed>("POST", "reactions", request),
+  unreact: (request: { ref: string; emoji: string }) => call<Feed>("POST", "reactions/remove", request),
   publishState: () => call<PublishState>("GET", "publish"),
   publish: () => call<PublishState>("POST", "publish", { confirm: true }),
 };

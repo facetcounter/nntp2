@@ -5,14 +5,18 @@ import { parseArgs } from "node:util";
 import { config } from "./config.ts";
 import { connect as addConnection } from "./connections.ts";
 import type { Profile } from "./profile.ts";
-import { formatRef } from "./ref.ts";
+import { isEmoji } from "./item.ts";
+import { formatRef, parseRef, type Ref } from "./ref.ts";
 import {
   createKeyFile,
   initRepository,
   loadKeyFile,
   publish as publishRepository,
   publishState,
+  react as addReaction,
   readOwnProfile,
+  REMOVED,
+  unreact,
   updateOwnProfile,
   writeOwnItem,
 } from "./store.ts";
@@ -24,6 +28,8 @@ const USAGE = `usage:
   nntp2 connect <location> [--alias <a>] [--key <public key>]
                                                 add a pull connection and copy their repository
   nntp2 post [--title <t>] [-m <text>]          sign a new post; the text is read from stdin without -m
+  nntp2 reply <ref> [-m <text>]                 sign a reply to <public key>/<contentid>[/<version>]
+  nntp2 react [--remove] <ref> <emoji>          add a reaction, or remove yours
   nntp2 publish [--yes]                         verify, commit and push your content repository`;
 
 /** Shown before every publish. See "Published is permanent" in the content skill. */
@@ -107,14 +113,7 @@ async function post(args: string[]): Promise<void> {
   });
   const title = values.title?.trim() || undefined;
   if (title !== undefined && /[\r\n]/.test(title)) throw new UsageError("a title is one line");
-  let text = values.message;
-  if (text === undefined) {
-    if (process.stdin.isTTY) console.error("Type your post, then press Ctrl-D on a line of its own.");
-    const chunks: Buffer[] = [];
-    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
-    text = Buffer.concat(chunks).toString("utf8");
-  }
-  if (text.trim() === "") throw new UsageError("the post is empty. Give its text after -m, or on standard input.");
+  const text = await bodyText(values.message, "post");
   const identity = await loadKeyFile(config.keyFile);
   const key = await writeOwnItem(config.meDir, identity, {
     ...(title === undefined ? {} : { title }),
@@ -122,6 +121,73 @@ async function post(args: string[]): Promise<void> {
   });
   console.log(formatRef(key));
   console.log(`Signed and saved. Nothing is published until you run "nntp2 publish".`);
+}
+
+async function reply(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args,
+    options: { message: { type: "string", short: "m" } },
+    allowPositionals: true,
+  });
+  if (positionals.length !== 1) throw new UsageError("give exactly one reference");
+  const ref = reference(positionals[0]!);
+  const text = await bodyText(values.message, "reply");
+  const identity = await loadKeyFile(config.keyFile);
+  const key = await writeOwnItem(config.meDir, identity, { refs: [ref], body: new TextEncoder().encode(text) });
+  console.log(formatRef(key));
+  console.log(`Signed and saved. Nothing is published until you run "nntp2 publish".`);
+}
+
+async function react(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args,
+    options: { remove: { type: "boolean" } },
+    allowPositionals: true,
+  });
+  if (positionals.length !== 2) throw new UsageError("give a reference and one emoji");
+  const ref = reference(positionals[0]!);
+  const emoji = positionals[1]!;
+  if (!isEmoji(emoji)) throw new UsageError(`${JSON.stringify(emoji)} is not one emoji`);
+  const identity = await loadKeyFile(config.keyFile);
+  if (values.remove === true) {
+    const removed = await unreact(config.meDir, identity, ref, emoji);
+    if (removed === 0) {
+      console.log(`You have no ${emoji} on that. Nothing was removed.`);
+      return;
+    }
+    console.log(REMOVED);
+    console.log(`Run "nntp2 publish" to publish the change.`);
+    return;
+  }
+  const key = await addReaction(config.meDir, identity, ref, emoji);
+  if (key === undefined) {
+    console.log(`You already have ${emoji} on that. Nothing was written.`);
+    return;
+  }
+  console.log(formatRef(key));
+  console.log(`Signed and saved. Nothing is published until you run "nntp2 publish".`);
+}
+
+/** Parses a reference given on the command line. */
+function reference(text: string): Ref {
+  const ref = parseRef(text);
+  if (ref === undefined) {
+    throw new UsageError(`${JSON.stringify(text)} is not a reference: <public key>/<contentid>[/<version>]`);
+  }
+  return ref;
+}
+
+/** The text after -m, else standard input. Refuses empty text. */
+async function bodyText(message: string | undefined, what: string): Promise<string> {
+  let text = message;
+  if (text === undefined) {
+    if (process.stdin.isTTY) console.error(`Type your ${what}, then press Ctrl-D on a line of its own.`);
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+    text = Buffer.concat(chunks).toString("utf8");
+  }
+  if (text.trim() === "") throw new UsageError(`the ${what} is empty. Give its text after -m, or on standard input.`);
+  return text;
 }
 
 /** Shown after every new connection. See "Trust" in the README. */
@@ -168,7 +234,16 @@ function show(p: Profile): void {
   if (p.bio !== "") console.log(`\n${p.bio}`);
 }
 
-const commands: Record<string, (args: string[]) => Promise<void>> = { init, keygen, profile, connect, post, publish };
+const commands: Record<string, (args: string[]) => Promise<void>> = {
+  init,
+  keygen,
+  profile,
+  connect,
+  post,
+  reply,
+  react,
+  publish,
+};
 
 const [name, ...rest] = process.argv.slice(2);
 const command = name === undefined ? undefined : commands[name];
