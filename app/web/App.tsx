@@ -37,7 +37,12 @@ export function App() {
       {status === undefined ? (
         <p className="muted">{busy ? "Working out who you are…" : ""}</p>
       ) : status.stage === "no-repo" ? (
-        <NoRepo status={status} onCheck={check} busy={busy} />
+        <NoRepo
+          status={status}
+          onCheck={check}
+          onClone={(location) => run(() => api.init(location)).then((s) => s && setStatus(s))}
+          busy={busy}
+        />
       ) : status.stage === "no-key" ? (
         <NoKey status={status} onCheck={check} busy={busy} onCreate={() => run(api.keygen).then((s) => s && setStatus(s))} />
       ) : status.stage === "no-profile" ? (
@@ -62,17 +67,41 @@ function Steps({ at }: { at: number }) {
   );
 }
 
-function NoRepo({ status, onCheck, busy }: { status: Status; onCheck: () => void; busy: boolean }) {
+function NoRepo(props: { status: Status; onCheck: () => void; onClone: (location: string) => void; busy: boolean }) {
+  const { status, onCheck, onClone, busy } = props;
+  const [location, setLocation] = useState("");
   return (
     <section className="card">
       <Steps at={0} />
       <h2>Clone your content repository</h2>
       <p>
         Your content lives in a git repository of your own, separate from this code. Create an empty public
-        repository on GitHub named <code>&lt;handle&gt;-nntp2</code>, then clone it here:
+        repository on GitHub named <code>&lt;handle&gt;-nntp2</code>, then paste its git URL here:
       </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onClone(location);
+        }}
+      >
+        <label>
+          Git URL
+          <input
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            placeholder="git@github.com:<you>/<handle>-nntp2.git"
+            required
+          />
+        </label>
+        <div className="row">
+          <button type="submit" disabled={busy}>
+            {busy ? "Cloning…" : "Clone"}
+          </button>
+        </div>
+      </form>
+      <h3>Or clone it yourself</h3>
       <pre>{`cd ${parent(status.meDir)}\ngit clone git@github.com:<you>/<handle>-nntp2.git ${base(status.meDir)}`}</pre>
-      <button onClick={onCheck} disabled={busy}>
+      <button className="secondary" onClick={onCheck} disabled={busy}>
         Check again
       </button>
     </section>

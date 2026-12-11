@@ -4,7 +4,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { listConnections, refreshConnections } from "../src/connections.ts";
-import { createKeyFile, loadKeyFile, ownStatus, updateOwnProfile } from "../src/store.ts";
+import { createKeyFile, initRepository, loadKeyFile, ownStatus, updateOwnProfile } from "../src/store.ts";
 
 export interface Paths {
   readonly meDir: string;
@@ -54,6 +54,18 @@ async function route_(route: string, req: IncomingMessage, paths: Paths): Promis
   switch (route) {
     case "GET /api/status":
       return ownStatus(meDir, keyFile);
+
+    case "POST /api/init": {
+      const location = field(await readJson(req), "location")?.trim();
+      if (!location) throw new BadRequest("give the git URL of your content repository");
+      const status = await ownStatus(meDir, keyFile);
+      if (status.stage !== "no-repo") throw new BadRequest(`cannot clone at stage ${status.stage}`);
+      try {
+        return await initRepository(meDir, keyFile, location);
+      } catch (e) {
+        throw new BadRequest(e instanceof Error ? e.message : String(e));
+      }
+    }
 
     case "POST /api/keygen": {
       const status = await ownStatus(meDir, keyFile);

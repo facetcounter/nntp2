@@ -26,6 +26,83 @@ function nntp2(me: string, ...args: string[]) {
 
 const git = (dir: string, ...args: string[]) => spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
 
+/** An empty bare repository, standing in for a new repository on GitHub. */
+function bare(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-remote-"));
+  assert.equal(spawnSync("git", ["init", "-q", "--bare", dir]).status, 0);
+  return dir;
+}
+
+/** Where `me` will be: a path in a fresh temp directory that does not exist yet. */
+function newMe(): string {
+  return path.join(fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-ws-")), "me");
+}
+
+test("init clones the content repository and makes git ignore the key file", () => {
+  const url = bare();
+  const me = newMe();
+  const run = nntp2(me, "init", url);
+  assert.equal(run.status, 0, run.err);
+  assert.equal(git(me, "remote", "get-url", "origin").stdout.trim(), url);
+  assert.equal(git(me, "check-ignore", "-q", "identity.key").status, 0);
+  assert.match(run.out, /nntp2 keygen/);
+});
+
+test("init again with the same URL succeeds and changes nothing", () => {
+  const url = bare();
+  const me = newMe();
+  assert.equal(nntp2(me, "init", url).status, 0);
+  const before = fs.readFileSync(path.join(me, ".gitignore"), "utf8");
+  const again = nntp2(me, "init", url);
+  assert.equal(again.status, 0, again.err);
+  assert.equal(fs.readFileSync(path.join(me, ".gitignore"), "utf8"), before);
+  assert.deepEqual(fs.readdirSync(me).sort(), [".git", ".gitignore"]);
+});
+
+test("init refuses a repository cloned from a different URL", () => {
+  const me = newMe();
+  assert.equal(nntp2(me, "init", bare()).status, 0);
+  const origin = git(me, "remote", "get-url", "origin").stdout;
+  const before = fs.readFileSync(path.join(me, ".gitignore"), "utf8");
+  const run = nntp2(me, "init", bare());
+  assert.equal(run.status, 1);
+  assert.match(run.err, /already a git repository/);
+  assert.equal(git(me, "remote", "get-url", "origin").stdout, origin);
+  assert.equal(fs.readFileSync(path.join(me, ".gitignore"), "utf8"), before);
+});
+
+test("init refuses a directory that holds files and is not a repository", () => {
+  const me = newMe();
+  fs.mkdirSync(me);
+  fs.writeFileSync(path.join(me, "notes.txt"), "mine\n");
+  const run = nntp2(me, "init", bare());
+  assert.equal(run.status, 1);
+  assert.match(run.err, /not empty/);
+  assert.deepEqual(fs.readdirSync(me), ["notes.txt"]);
+  assert.equal(fs.readFileSync(path.join(me, "notes.txt"), "utf8"), "mine\n");
+});
+
+test("init clones into an empty directory that is already there", () => {
+  const me = newMe();
+  fs.mkdirSync(me);
+  assert.equal(nntp2(me, "init", bare()).status, 0);
+  assert.equal(git(me, "check-ignore", "-q", "identity.key").status, 0);
+});
+
+test("init with a URL that cannot be cloned leaves nothing behind", () => {
+  const me = newMe();
+  const run = nntp2(me, "init", path.join(os.tmpdir(), "nntp2-no-such-repository"));
+  assert.equal(run.status, 1);
+  assert.ok(!fs.existsSync(me));
+});
+
+test("init needs exactly one URL", () => {
+  const me = newMe();
+  assert.equal(nntp2(me, "init").status, 2);
+  assert.equal(nntp2(me, "init", bare(), bare()).status, 2);
+  assert.ok(!fs.existsSync(me));
+});
+
 test("keygen ignores the key file in git, then writes it for its owner only", () => {
   const me = repo();
   const run = nntp2(me, "keygen");

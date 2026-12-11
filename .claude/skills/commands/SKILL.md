@@ -10,8 +10,9 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
 1. `src/cli.ts` parses arguments, reads `config`, calls `src/store.ts`, and
    prints. Keep the work out of it, so the same steps can be tested and
    reused without a process. The local app calls the same functions.
-2. `src/store.ts` reads and writes the user's own content repository:
-   the key file, `ownStatus`, and the profile. `src/connections.ts` reads
+2. `src/store.ts` sets up and reads and writes the user's own content
+   repository: cloning it with `initRepository`, the key file, `ownStatus`,
+   and the profile. `src/connections.ts` reads
    and fetches the copies in the connections directory. Both take every path as an
    argument and never import `src/config.ts`. Tests then point them
    anywhere, and simulated users need nothing more than different paths.

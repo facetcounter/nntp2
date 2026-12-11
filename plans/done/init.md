@@ -85,3 +85,32 @@ and the setup steps under "The local app".
    to the "Key" step.
 2. `node src/cli.ts init <url>` does the same from the command line.
 3. `npm run check` passes.
+
+## Result
+
+Built as planned, on the branch `init`.
+
+1. `src/store.ts`: `ignoreKeyFile`, now also used by `createKeyFile`, and
+   `initRepository`.
+2. `src/cli.ts`: the `init` command. A wrong number of arguments is a
+   `UsageError`, which prints the usage and exits 2. The other commands
+   still exit 1 for a bad option, as before.
+3. `app/api.ts`: `POST /api/init`. `app/web/api.ts` and `app/web/App.tsx`:
+   the URL field and "Clone" button in `NoRepo`, with the manual command
+   and "Check again" kept below them.
+4. Tests in `test/cli.test.ts` and `test/server.test.ts`, as listed under
+   Tests, plus one for cloning into an empty directory that already exists.
+5. README: the status line, the file list, the commands list and step 1
+   under "The local app". The commands skill: `src/store.ts` also clones.
+
+Differences from the plan:
+
+1. An empty `me.dir` that already exists is cloned into, and is emptied
+   again, not removed, if the clone fails. Design 4 counts only a non-empty
+   directory as "holding something", and Design 5 removes `me.dir` only if
+   `init` created it.
+2. `initRepository` does not run `checkKeyIgnored`. A clone that already
+   tracks a key file is caught by `keygen` and, later, by `publish`.
+3. The URL must match `origin` exactly for a second `init` to count as the
+   same repository. `git@github.com:a/b.git` and `https://github.com/a/b`
+   are treated as different.
