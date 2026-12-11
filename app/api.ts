@@ -5,6 +5,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { connect, ConnectError, listConnections, refreshConnections } from "../src/connections.ts";
 import { buildFeed, type Feed, feedNames } from "../src/feed.ts";
+import { isEmoji } from "../src/item.ts";
+import { parseRef, type Ref } from "../src/ref.ts";
 import {
   createKeyFile,
   initRepository,
@@ -13,6 +15,8 @@ import {
   publish,
   PublishError,
   publishState,
+  react,
+  unreact,
   updateOwnProfile,
   writeOwnItem,
 } from "../src/store.ts";
@@ -146,6 +150,29 @@ async function route_(route: string, req: IncomingMessage, paths: Paths): Promis
       return feed(paths);
     }
 
+    case "POST /api/replies": {
+      const body = await readJson(req);
+      const ref = refField(body);
+      const text = field(body, "text");
+      if (text === undefined || text.trim() === "") throw new BadRequest("write something to reply");
+      await readyStatus(paths);
+      await writeOwnItem(meDir, await loadKeyFile(keyFile), { refs: [ref], body: new TextEncoder().encode(text) });
+      return feed(paths);
+    }
+
+    case "POST /api/reactions":
+    case "POST /api/reactions/remove": {
+      const body = await readJson(req);
+      const ref = refField(body);
+      const emoji = field(body, "emoji");
+      if (emoji === undefined || !isEmoji(emoji)) throw new BadRequest('"emoji" must be one emoji');
+      await readyStatus(paths);
+      const identity = await loadKeyFile(keyFile);
+      if (route.endsWith("/remove")) await unreact(meDir, identity, ref, emoji);
+      else await react(meDir, identity, ref, emoji);
+      return feed(paths);
+    }
+
     case "GET /api/publish":
       await readyStatus(paths);
       return publishState(meDir, keyFile);
@@ -208,6 +235,14 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   } catch {
     throw new BadRequest("request body is not JSON");
   }
+}
+
+/** The `ref` field of a JSON object, parsed. A missing or bad one is a 400. */
+function refField(body: unknown): Ref {
+  const text = field(body, "ref");
+  const ref = text === undefined ? undefined : parseRef(text);
+  if (ref === undefined) throw new BadRequest('"ref" must be <public key>/<contentid>[/<version>]');
+  return ref;
 }
 
 /** A string field of a JSON object, or undefined if it is absent. */

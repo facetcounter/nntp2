@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readItem, writeItem } from "../src/item.ts";
+import { isEmoji, newContentId, REACTION_TYPE, readItem, writeItem } from "../src/item.ts";
 import { type Bytes, loadIdentity, newIdentity, verify } from "../src/keys.ts";
 import { parseConnection, readProfile, writeProfile } from "../src/profile.ts";
-import { InvalidFile } from "../src/signed.ts";
+import { InvalidFile, writeSigned } from "../src/signed.ts";
 
 const text = (s: string): Bytes => new TextEncoder().encode(s);
 const str = (b: Uint8Array): string => new TextDecoder().decode(b);
@@ -133,6 +133,61 @@ test("writeItem refuses values that would not read back", async () => {
   await assert.rejects(writeItem(me, { id: "short", body: text("") }));
   await assert.rejects(writeItem(me, { version: 0, body: text("") }));
   await assert.rejects(writeItem(me, { version: 1.5, body: text("") }));
+});
+
+test("a reaction survives a round trip", async () => {
+  const me = await newIdentity();
+  const to = { author: "a".repeat(64), id: "b".repeat(32), version: 2 };
+  for (const emoji of ["👍", "❤️", "👨‍👩‍👧", "🇳🇿", "1️⃣", "👍🏽"]) {
+    const { raw, key } = await writeItem(me, { type: REACTION_TYPE, refs: [to], body: text(emoji) });
+    const item = await readItem(raw, key);
+    assert.equal(item.type, REACTION_TYPE);
+    assert.deepEqual(item.refs, [to]);
+    assert.equal(str(item.body), emoji);
+  }
+});
+
+test("one emoji is one grapheme cluster with no space or control character", () => {
+  for (const ok of ["👍", "❤️", "👨‍👩‍👧", "🇳🇿", "🎉"]) assert.equal(isEmoji(ok), true, ok);
+  for (const bad of ["", "👍👍", "hi", "👍 ", " ", "\n", "\u0007", "🇳🇿🇳🇿"]) assert.equal(isEmoji(bad), false, JSON.stringify(bad));
+  assert.equal(isEmoji("👍" + "\u{1F3FD}".repeat(20)), false, "over 64 bytes");
+});
+
+test("a reaction that breaks the rules is rejected, and writeItem will not sign one", async () => {
+  const me = await newIdentity();
+  const to = `${"a".repeat(64)}/${"b".repeat(32)}`;
+  /** Signs a reaction with these extra headers and body, bypassing writeItem's check. */
+  const signed = (extra: [string, string][], body: string) =>
+    writeSigned(
+      me,
+      [
+        { key: "id", value: newContentId() },
+        { key: "version", value: "1" },
+        { key: "created", value: "2026-12-01T00:00:00Z" },
+        { key: "type", value: REACTION_TYPE },
+        ...extra.map(([key, value]) => ({ key, value })),
+      ],
+      text(body),
+    );
+  await readItem(await signed([["ref", to]], "👍"));
+  await invalid(readItem(await signed([], "👍")), "no ref");
+  await invalid(readItem(await signed([["ref", to], ["ref", to]], "👍")), "two refs");
+  await invalid(readItem(await signed([["title", "Nice"], ["ref", to]], "👍")), "a title");
+  await invalid(readItem(await signed([["ref", to]], "👍🎉")), "two emoji");
+  await invalid(readItem(await signed([["ref", to]], "nice")), "a word");
+  await invalid(readItem(await signed([["ref", to]], "")), "an empty body");
+
+  const ref = { author: "a".repeat(64), id: "b".repeat(32) };
+  await assert.rejects(writeItem(me, { type: REACTION_TYPE, refs: [ref], body: text("nice") }));
+  await assert.rejects(writeItem(me, { type: REACTION_TYPE, body: text("👍") }));
+});
+
+test("items of other types are read as before", async () => {
+  const me = await newIdentity();
+  const ref = { author: "a".repeat(64), id: "b".repeat(32) };
+  // A reply with a title and two refs, and a body that is a word, was valid before reactions and still is.
+  const { raw } = await writeItem(me, { title: "Re", refs: [ref, ref], body: text("nice") });
+  assert.equal(str((await readItem(raw)).body), "nice");
 });
 
 test("a profile survives a round trip", async () => {

@@ -13,7 +13,7 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
 2. `src/store.ts` sets up and reads and writes the user's own content
    repository: cloning it with `initRepository`, the key file, `ownStatus`,
    the profile and its `connection` lines, new items with `writeOwnItem`,
-   and `publish`. `src/tree.ts` reads and verifies every file in one user's
+   reactions with `react` and `unreact`, and `publish`. `src/tree.ts` reads and verifies every file in one user's
    tree with `readTree`, and with `readTrees` the items in your tree and in
    each connection's tree, for the reader. `src/connections.ts`
    adds, reads and fetches the copies in the connections directory. All
@@ -79,6 +79,21 @@ description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connec
    [structure skill](../structure/SKILL.md) says.
 2. A user needs a profile before they write an item, so readers have a name
    to show.
+3. Read the user's tree with `readTree` before writing anything that
+   depends on what is there, as `react` does to skip an emoji the user
+   already has on that content.
+
+## Removing items
+
+1. `react --remove` is the only command that deletes content. It goes
+   through `removeOwnItem` in `src/store.ts`, which deletes one content
+   id's directory inside the user's own tree and nothing outside it. Add
+   any other removal the same way, never with a path built in `src/cli.ts`
+   or `app/`.
+2. After a removal, say: "Removed from your repository. If you had
+   published it, copies may remain." That is `REMOVED` in `src/store.ts`.
+   Never say the content is gone. See "Published is permanent" in the
+   [content skill](../content/SKILL.md).
 
 ## Reading for the reader
 

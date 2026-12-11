@@ -103,7 +103,7 @@ The body.
 | `id`      | 1     | Content id.                                              |
 | `version` | 1     | Version of this content, starting at 1.                  |
 | `created` | 1     | RFC 3339 time this version was made, as claimed by the author. |
-| `type`    | 1     | Media type of the body.                                  |
+| `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction. |
 | `title`   | 0–1   | Display title.                                           |
 | `ref`     | 0+    | An item this one responds to.                            |
 
@@ -123,6 +123,29 @@ A response is an ordinary item with one or more `ref` headers. It belongs to
 the responder, is signed by the responder, and lives in the responder's own
 tree. The author of the original has no say over it and does not need to
 know about it.
+
+### Reactions
+
+A reaction is an emoji added to a piece of content. It is an item with:
+
+1. `type: application/x-nntp2-reaction`.
+2. Exactly one `ref`.
+3. No `title`.
+4. A body that is one emoji: UTF-8 text of at most 64 bytes, with no
+   whitespace and no control characters, that is a single grapheme
+   cluster.
+
+Rules for readers:
+
+1. An item of this type that breaks any of those rules is treated as
+   missing. It is not shown as a reply.
+2. A user reacts to a piece of content at most once with each emoji. If a
+   tree holds the same emoji for the same content more than once, the
+   reader counts it once.
+3. A reaction belongs to the content its `ref` names, whichever version
+   the `ref` gives.
+4. To take a reaction back, the user removes the item. As with any
+   removal, copies may remain.
 
 ### Editing and removing
 
@@ -253,23 +276,21 @@ everything it does have, including responses to a missing item.
 
 ## Open questions
 
-1. **Reactions.** A reaction is an item that refers to another item. Its
-   `type` and what its body holds are not defined yet.
-2. **Anonymous content.** All content is signed, so all of it has an author.
+1. **Anonymous content.** All content is signed, so all of it has an author.
    Publishing without one is not supported.
-3. **Private content.** Content readable by chosen connections only. Each
+2. **Private content.** Content readable by chosen connections only. Each
    profile would publish a separate encryption key. The planned approach and
    its limits are in the [keys-and-encryption skill](../.claude/skills/keys-and-encryption/SKILL.md).
-4. **Pinning exact content.** A version number does not prove the content is
+3. **Pinning exact content.** A version number does not prove the content is
    unchanged. A reference could also carry a hash of the version it was
    written against, so a reader can tell when the original was rewritten.
-5. **Lost or stolen keys.** There is no rotation or revocation. The key is
+4. **Lost or stolen keys.** There is no rotation or revocation. The key is
    the account.
-6. **Finding strangers.** Your connections' profiles say where their
+5. **Finding strangers.** Your connections' profiles say where their
    connections publish. A `ref` to anyone further away names a public key
    with no location.
-7. **Connection types.** Only `pull` exists. Types for a connection both
+6. **Connection types.** Only `pull` exists. Types for a connection both
    sides have made, or for the quality of a relationship, are not defined
    yet. They can be added as new `type` values or new fields.
-8. **Binary content.** Images and other files could sit in the user's tree
+7. **Binary content.** Images and other files could sit in the user's tree
    and be linked from a body, without being items themselves.

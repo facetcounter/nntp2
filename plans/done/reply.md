@@ -195,3 +195,54 @@ After taking back a reaction the app shows the message from "Writing" 5.
 2. As philLapsley, take the 👍 back and publish. After brianKantor
    fetches, it is gone.
 3. `npm run check` passes.
+
+## Result
+
+`nntp2 reply`, `nntp2 react` and the app's threaded feed are built as
+planned.
+
+1. `docs/format.md`: "Reactions", after "References and responses", and
+   the reaction type beside `type` in the headers table. The open question
+   is gone and the rest are renumbered.
+2. `src/item.ts`: `REACTION_TYPE`, `isEmoji`, `isReaction` and
+   `reactionEmoji`. `readItem` rejects a reaction that breaks the rules,
+   and `writeItem` refuses to sign one.
+3. `src/store.ts`: `removeOwnItem`, `react`, `unreact`, and `REMOVED`, the
+   message after a removal.
+4. `src/feed.ts` and `src/views.ts`: `buildFeed` returns `threads`, with
+   `ThreadView`, `ReactionView` and `MissingView`.
+5. `src/cli.ts`: `reply` and `react`. `post` and `reply` share the code
+   that reads the text.
+6. `app/api.ts`: `POST /api/replies`, `POST /api/reactions` and
+   `POST /api/reactions/remove`. `app/web/Feed.tsx` shows threads,
+   reactions, the emoji to add and the reply box, and `app/web/App.tsx`
+   passes `onSaved` in place of `onPosted`.
+7. Tests: new cases in `test/signing.test.ts`, `test/feed.test.ts`,
+   `test/cli.test.ts` and `test/server.test.ts`.
+8. Docs: the README's file list, "The reader", the command list and notes,
+   and the feed under "The local app"; the content, commands and app
+   skills.
+
+Differences from the plan:
+
+1. `ThreadView` has `toVersion`, the version a reply's `ref` names, set
+   only when it differs from the version shown. The app says "to an
+   earlier version" when it is lower, and "to version N" when it is
+   higher, which happens when the reader has not fetched that version yet.
+2. `MissingView` also has `author`, the public key, so the app can show
+   the start of it when there is no name.
+3. A reaction is not shown as a node of a thread, so a reply or reaction
+   whose `ref` names a reaction shows under a placeholder. The app offers
+   neither, so only another tool could write one.
+4. `react` when the user already has that emoji, and `react --remove` when
+   they have none, both succeed and say that nothing changed.
+5. The front end keeps its own copy of the removal message. It cannot
+   import `REMOVED` from `src/store.ts`, which uses Node modules.
+6. "Done when" was run against local bare repositories standing in for
+   brianKantor's and philLapsley's GitHub repositories, through the real
+   CLI and brianKantor's running app server, using the API for "Fetch
+   all" and the feed. It was not run against the simulated users' GitHub
+   repositories, because publishing there is permanent. The front end was
+   not clicked through in a browser.
+
+Left for later: `plans/todo/multiple-refs.md`.

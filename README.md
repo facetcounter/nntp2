@@ -118,7 +118,9 @@ connections, so the reader has no name to show for them.
 The reader works from your own tree and your connections' trees. It
 verifies the items it shows and builds threads by matching `ref` headers
 against the keys it has seen. A response shows up for a reader only if
-that reader pulls from the responder.
+that reader pulls from the responder. Reactions are counted from the
+reactions in those trees, each person once for each emoji. The count is
+worked out when the feed is built and is stored nowhere.
 
 Content can be missing at any time. The reader shows a placeholder for what
 is missing and keeps everything else. The cases are listed under "What a
@@ -142,12 +144,12 @@ src/profile.ts   profiles and connections
 src/ref.ts       references
 src/config.ts    configuration (command-line tool only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
-src/store.ts     cloning me/, the key file, your status, your profile, new items, publishing (Node only; index.json not written)
+src/store.ts     cloning me/, the key file, your status, your profile, new items, reactions, publishing (Node only; index.json not written)
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
-src/feed.ts      builds the feed from verified items: latest versions, names, newest first
+src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, names
 src/connections.ts copies of your connections: connect, list, clone, fetch, verify (Node only)
 src/views.ts     shapes of what the tool reports, shared with app/web
-src/cli.ts       the nntp2 command                    (init, keygen, profile, connect, post and publish only)
+src/cli.ts       the nntp2 command                    (init, keygen, profile, connect, post, reply, react and publish only)
 app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API
 app/web/         the local app's React front end
@@ -160,7 +162,7 @@ The format code (`keys`, `signed`, `item`, `profile`, `ref`) and `feed`
 run in Node and in a browser.
 
 Commands. Run them with `node src/cli.ts <command>`. Only `init`, `keygen`,
-`profile`, `connect`, `post` and `publish` are written.
+`profile`, `connect`, `post`, `reply`, `react` and `publish` are written.
 
 ```
 nntp2 keygen                                  create an identity
@@ -173,7 +175,8 @@ nntp2 pull                                    fetch new content from every conne
 nntp2 post [--title <t>] [-m <text>]          prints <public key>/<contentid>/1
 nntp2 edit <contentid> -m "Fixed post"        publishes the next version
 nntp2 remove <contentid>[/<version>]          deletes content, or one version
-nntp2 reply <ref> -m "Nice"                   respond to an item
+nntp2 reply <ref> [-m <text>]                 respond to an item
+nntp2 react [--remove] <ref> <emoji>          add a reaction, or take yours back
 nntp2 verify                                  check every file in every tree
 nntp2 publish [--yes]                         verify, commit and push me/
 ```
@@ -215,6 +218,15 @@ nntp2 publish [--yes]                         verify, commit and push me/
    writes it to `<public key>/<contentid>/1.txt` and never over a file
    that is there. It refuses an empty post, and needs a profile first. It
    prints the key. It does not publish.
+7. `reply` works as `post` does, with one `ref` header for `<ref>` and no
+   title. `<ref>` is `<public key>/<contentid>`, or with `/<version>` for
+   one version. The item it names does not have to be on this machine.
+8. `react` signs a reaction, an item whose body is one emoji, as
+   "Reactions" in the [format](docs/format.md) defines it. If you already
+   have that emoji on that content, in any version, it writes nothing.
+   `react --remove` deletes every reaction of yours with that emoji on that
+   content, from your own tree, and says that copies may remain. Neither
+   publishes.
 
 ### The local app
 
@@ -256,14 +268,24 @@ The feed:
 1. A box at the top takes an optional title and the text. "Post" runs the
    same code as `nntp2 post`, and the publish bar then shows the post as
    not published.
-2. The feed shows the posts in your tree and in each connection's copy,
-   newest first by the time their authors claim. Each content shows its
-   latest version, with "edited" when that is not the first. Responses are
-   not shown yet.
-3. Each post shows the author's name by the rules under "Trust", or the
+2. The feed shows the posts in your tree and in each connection's copy as
+   threads, newest first by the time their authors claim. Each content
+   shows its latest version, with "edited" when that is not the first.
+   Replies sit under what they reply to, oldest first, indented up to four
+   levels. A reply to a version other than the one shown says so.
+3. When a reply or a reaction refers to content that is not here, a
+   placeholder stands where it would be, says whose it is, and keeps the
+   responses under it. It is ordered by its earliest response.
+4. Under every item and placeholder are its reactions, each an emoji and a
+   count, with yours marked. Pressing one adds or takes back yours. "+"
+   offers 👍 ❤️ 😂 🎉 😮 😢, and "Reply" opens a box in place. These run the
+   same code as `nntp2 reply` and `nntp2 react`, and the publish bar then
+   shows there is something to publish. Taking a reaction back says that
+   copies may remain.
+5. Each item shows the author's name by the rules under "Trust", or the
    start of their public key when you have no name for them. Markdown is
    shown as plain text, with its line breaks.
-4. The server reads the trees from disk for every request, with no cache.
+6. The server reads the trees from disk for every request, with no cache.
    The feed reads them again after "Fetch all".
 
 Pulling from your connections:

@@ -71,6 +71,16 @@ form .row { margin-top: 16px; }
 .compose textarea { margin-top: 8px; }
 .compose .row { margin-top: 8px; }
 .posts { list-style: none; padding: 0; margin: 12px 0 0; }
-.posts li { border-top: 1px solid var(--line); padding: 10px 0; }
+.posts > li { border-top: 1px solid var(--line); padding: 10px 0; }
+.replies > li { padding: 6px 0; }
 .posts h3 { margin: 4px 0 0; }
 .posts .text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; }
+.replies { list-style: none; padding: 0 0 0 16px; margin: 8px 0 0; border-left: 2px solid var(--line); }
+.replies.flat { padding-left: 0; border-left: none; }
+.respond { margin-top: 6px; }
+.respond .row { flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+button.reaction { padding: 1px 8px; font-size: 13px; background: transparent; color: var(--ink); border-color: var(--line); border-radius: 12px; }
+button.reaction.mine { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+button.link { background: none; border: none; color: var(--accent); padding: 0 4px; }
+.missing { font-style: italic; margin: 0; }
+.notice { color: var(--ink); background: var(--warn-bg); border-radius: 6px; padding: 8px 12px; }

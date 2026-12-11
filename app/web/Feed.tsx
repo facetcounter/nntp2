@@ -1,48 +1,77 @@
 import { useEffect, useState } from "react";
-import type { Feed as FeedData, ItemView } from "../types.ts";
+import type { Feed as FeedData, ItemView, MissingView, ReactionView, ThreadView } from "../types.ts";
 import { api } from "./api.ts";
 import { PublicKey, when } from "./common.tsx";
 import { useAction } from "./useAction.ts";
 
+/** The emoji offered to add. Any other emoji someone used shows too. */
+const OFFERED = ["👍", "❤️", "😂", "🎉", "😮", "😢"];
+
+/** Shown after a reaction is taken back. See "Published is permanent" in the content skill. */
+const REMOVED = "Removed from your repository. If you had published it, copies may remain.";
+
+/** Replies indent under their parent up to this depth, and no further. */
+const MAX_INDENT = 4;
+
+/** What a thread can do to your content, each returning whether it worked. */
+interface Actions {
+  readonly busy: boolean;
+  readonly reply: (ref: string, text: string) => Promise<boolean>;
+  readonly react: (ref: string, emoji: string, remove: boolean) => Promise<boolean>;
+}
+
 /**
- * The box that writes a post, and the posts from your tree and your
- * X
- * the feed reads the trees again. `onPosted` is called after a post is
- * saved, so the publish bar can catch up.
+ * The box that writes a post, and the threads from your tree and your
+ * connections' trees. When `revision` changes, such as after a fetch, the
+ * feed reads the trees again. `onSaved` is called after anything is saved,
+ * so the publish bar can catch up.
  */
-export function Feed({ revision, onPosted }: { revision: string; onPosted: () => void }) {
+export function Feed({ revision, onSaved }: { revision: string; onSaved: () => void }) {
   const [feed, setFeed] = useState<FeedData>();
+  const [notice, setNotice] = useState<string>();
   const { busy, error, run } = useAction();
   useEffect(() => {
     void run(api.feed).then((f) => f && setFeed(f));
   }, [run, revision]);
 
+  /** Runs a change, shows the feed it returns, and tells the publish bar. */
+  const save = (call: () => Promise<FeedData>, after?: string) =>
+    run(call).then((f) => {
+      setNotice(f && after);
+      if (!f) return false;
+      setFeed(f);
+      onSaved();
+      return true;
+    });
+
+  const actions: Actions = {
+    busy,
+    reply: (ref, text) => save(() => api.reply({ ref, text })),
+    react: (ref, emoji, remove) =>
+      remove ? save(() => api.unreact({ ref, emoji }), REMOVED) : save(() => api.react({ ref, emoji })),
+  };
+
   return (
     <section className="card">
       <h2>Feed</h2>
       {error && <p className="error">{error}</p>}
-      <Compose
-        busy={busy}
-        onPost={(request) =>
-          run(() => api.post(request)).then((f) => {
-            if (!f) return false;
-            setFeed(f);
-            onPosted();
-            return true;
-          })
-        }
-      />
-      {feed === undefined ? null : feed.posts.length === 0 ? (
+      {notice && <p className="notice small">{notice}</p>}
+      <Compose busy={busy} onPost={(request) => save(() => api.post(request))} />
+      {feed === undefined ? null : feed.threads.length === 0 ? (
         <p className="muted">No posts yet.</p>
       ) : (
         <ul className="posts">
-          {feed.posts.map((p) => (
-            <Post key={p.key} post={p} />
+          {feed.threads.map((t) => (
+            <Thread key={threadKey(t)} thread={t} depth={0} actions={actions} />
           ))}
         </ul>
       )}
     </section>
   );
+}
+
+function threadKey(t: ThreadView): string {
+  return t.item?.key ?? t.missing!.ref;
 }
 
 function Compose(props: { busy: boolean; onPost: (r: { title?: string; text: string }) => Promise<boolean> }) {
@@ -73,23 +102,131 @@ function Compose(props: { busy: boolean; onPost: (r: { title?: string; text: str
   );
 }
 
-/** One post. Other people's text is shown only as text, never as HTML. */
-function Post({ post }: { post: ItemView }) {
+/** One item or placeholder, what it can do, and its replies under it. */
+function Thread({ thread, depth, actions }: { thread: ThreadView; depth: number; actions: Actions }) {
+  // Respond to the version shown. A placeholder has no version to give.
+  const ref = thread.item?.key ?? thread.missing!.ref;
   return (
     <li>
-      <div className="small">
-        {post.name !== undefined ? <strong>{post.name}</strong> : <PublicKey id={post.author} />}{" "}
-        <span className="muted">
-          · {when(post.created)}
-          {post.edited && " · edited"}
-        </span>
-      </div>
-      {post.title !== undefined && <h3>{post.title}</h3>}
-      {post.text !== undefined ? (
-        <p className="text">{post.text}</p>
+      {thread.item !== undefined ? (
+        <Item item={thread.item} toVersion={thread.toVersion} />
       ) : (
-        <p className="muted small">This post is {post.type}, which the app cannot show.</p>
+        <Missing missing={thread.missing!} />
+      )}
+      <Respond reactions={thread.reactions} refKey={ref} actions={actions} />
+      {thread.replies.length > 0 && (
+        <ul className={depth < MAX_INDENT ? "replies" : "replies flat"}>
+          {thread.replies.map((r) => (
+            <Thread key={threadKey(r)} thread={r} depth={depth + 1} actions={actions} />
+          ))}
+        </ul>
       )}
     </li>
+  );
+}
+
+/** One item. Other people's text is shown only as text, never as HTML. */
+function Item({ item, toVersion }: { item: ItemView; toVersion: number | undefined }) {
+  const shown = Number(item.key.slice(item.key.lastIndexOf("/") + 1));
+  return (
+    <>
+      <div className="small">
+        <Author name={item.name} publicKey={item.author} />{" "}
+        <span className="muted">
+          · {when(item.created)}
+          {item.edited && " · edited"}
+          {toVersion !== undefined && (toVersion < shown ? " · to an earlier version" : ` · to version ${toVersion}`)}
+        </span>
+      </div>
+      {item.title !== undefined && <h3>{item.title}</h3>}
+      {item.text !== undefined ? (
+        <p className="text">{item.text}</p>
+      ) : (
+        <p className="muted small">This item is {item.type}, which the app cannot show.</p>
+      )}
+    </>
+  );
+}
+
+/** Where content that something here responds to would be. */
+function Missing({ missing }: { missing: MissingView }) {
+  return (
+    <p className="missing small muted">
+      Something by <Author name={missing.name} publicKey={missing.author} /> that is not here. It may be removed,
+      not fetched yet, or from someone you have no connection to.
+    </p>
+  );
+}
+
+function Author({ name, publicKey }: { name: string | undefined; publicKey: string }) {
+  return name !== undefined ? <strong>{name}</strong> : <PublicKey id={publicKey} />;
+}
+
+/** The reactions on one item, the emoji to add, and the reply box. */
+function Respond({ reactions, refKey, actions }: { reactions: readonly ReactionView[]; refKey: string; actions: Actions }) {
+  const [picking, setPicking] = useState(false);
+  const [replying, setReplying] = useState(false);
+  const [text, setText] = useState("");
+  const used = new Set(reactions.map((r) => r.emoji));
+  return (
+    <div className="respond">
+      <div className="row reactions">
+        {reactions.map((r) => (
+          <button
+            key={r.emoji}
+            className={r.mine ? "reaction mine" : "reaction"}
+            title={r.names.length > 0 ? r.names.join(", ") : undefined}
+            disabled={actions.busy}
+            onClick={() => void actions.react(refKey, r.emoji, r.mine)}
+          >
+            {r.emoji} {r.count}
+          </button>
+        ))}
+        <button className="reaction" disabled={actions.busy} onClick={() => setPicking(!picking)} title="Add a reaction">
+          +
+        </button>
+        <button className="link small" onClick={() => setReplying(!replying)}>
+          Reply
+        </button>
+      </div>
+      {picking && (
+        <div className="row reactions">
+          {OFFERED.filter((e) => !used.has(e)).map((e) => (
+            <button
+              key={e}
+              className="reaction"
+              disabled={actions.busy}
+              onClick={() => void actions.react(refKey, e, false).then((ok) => ok && setPicking(false))}
+            >
+              {e}
+            </button>
+          ))}
+        </div>
+      )}
+      {replying && (
+        <form
+          className="compose"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void actions.reply(refKey, text).then((ok) => {
+              if (ok) {
+                setText("");
+                setReplying(false);
+              }
+            });
+          }}
+        >
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="Write a reply" required />
+          <div className="row">
+            <button type="submit" disabled={actions.busy || text.trim() === ""}>
+              Reply
+            </button>
+            <button type="button" className="secondary" onClick={() => setReplying(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }

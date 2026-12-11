@@ -164,9 +164,26 @@ test("publish lists what is not published, needs confirm, then commits and pushe
   }
 });
 
-interface FeedJson {
-  posts: { key: string; name?: string; mine: boolean; title?: string; text?: string }[];
+interface ItemJson {
+  key: string;
+  name?: string;
+  mine: boolean;
+  title?: string;
+  text?: string;
 }
+
+interface ThreadJson {
+  item?: ItemJson;
+  replies: ThreadJson[];
+  reactions: { emoji: string; count: number; mine: boolean; names: string[] }[];
+}
+
+interface FeedJson {
+  threads: ThreadJson[];
+}
+
+/** The items that start threads, in order. */
+const posts = (feed: FeedJson) => feed.threads.flatMap((t) => (t.item === undefined ? [] : [t.item]));
 
 test("posting returns a feed led by the new post, and a fetched connection's posts show too", async () => {
   const user = await newUser("philLapsley");
@@ -179,14 +196,14 @@ test("posting returns a feed led by the new post, and a fetched connection's pos
 
     const first = await call(app.url, "POST", "/api/posts", { title: "Hi", text: "From phil." });
     assert.equal(first.code, 200, first.text);
-    const feed = first.json as unknown as FeedJson;
-    assert.equal(feed.posts.length, 1);
+    const feed = posts(first.json as unknown as FeedJson);
+    assert.equal(feed.length, 1);
     assert.deepEqual(
-      [feed.posts[0]!.mine, feed.posts[0]!.name, feed.posts[0]!.title, feed.posts[0]!.text],
+      [feed[0]!.mine, feed[0]!.name, feed[0]!.title, feed[0]!.text],
       [true, "philLapsley", "Hi", "From phil."],
     );
     const unpublished = await call(app.url, "GET", "/api/publish");
-    assert.ok((unpublished.json["changes"] as string[]).includes(`${feed.posts[0]!.key}.txt`));
+    assert.ok((unpublished.json["changes"] as string[]).includes(`${feed[0]!.key}.txt`));
 
     // brian publishes a post, and phil connects to him and fetches.
     const { raw, key } = await writeItem(brian.identity, {
@@ -201,14 +218,72 @@ test("posting returns a feed led by the new post, and a fetched connection's pos
     assert.equal((await call(app.url, "POST", "/api/connections", { location: brian.url })).code, 200);
     await call(app.url, "POST", "/api/connections/refresh");
 
-    const both = (await call(app.url, "GET", "/api/feed")).json as unknown as FeedJson;
+    const both = posts((await call(app.url, "GET", "/api/feed")).json as unknown as FeedJson);
     assert.deepEqual(
-      both.posts.map((p) => [p.name, p.mine, p.text]),
+      both.map((p) => [p.name, p.mine, p.text]),
       [
         ["philLapsley", true, "From phil."],
         ["brianKantor", false, "From brian."],
       ],
     );
+  } finally {
+    app.close();
+  }
+});
+
+/** Every file under `dir`, with its bytes, so a test can tell nothing changed. */
+function snapshot(dir: string): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    files.set(path.relative(dir, file), fs.readFileSync(file, "base64"));
+  }
+  return files;
+}
+
+test("a reply and a reaction to a connection's post show under it, and the reaction can be taken back", async () => {
+  const user = await newUser("philLapsley");
+  const brian = await publishedUser("brianKantor");
+  const connectionsDir = tempDir("connections");
+  const app = await serve({ meDir: user.me, keyFile: user.keyFile, connectionsDir });
+  try {
+    const { raw, key } = await writeItem(brian.identity, { body: new TextEncoder().encode("From brian.") });
+    fs.mkdirSync(path.join(brian.work, key.author, key.id), { recursive: true });
+    fs.writeFileSync(path.join(brian.work, key.author, key.id, "1.txt"), raw);
+    git(brian.work, "add", "-A");
+    git(brian.work, "commit", "-qm", "post");
+    git(brian.work, "push", "-q", "origin", "main");
+    assert.equal((await call(app.url, "POST", "/api/connections", { location: brian.url })).code, 200);
+    const before = snapshot(connectionsDir);
+    const ref = `${key.author}/${key.id}/1`;
+
+    assert.equal((await call(app.url, "POST", "/api/replies", { ref: "nope", text: "x" })).code, 400, "bad ref");
+    assert.equal((await call(app.url, "POST", "/api/replies", { ref, text: " " })).code, 400, "empty text");
+    assert.equal((await call(app.url, "POST", "/api/reactions", { ref, emoji: "👍🎉" })).code, 400, "two emoji");
+    assert.equal((await call(app.url, "POST", "/api/reactions", { ref })).code, 400, "no emoji");
+
+    const replied = await call(app.url, "POST", "/api/replies", { ref, text: "Nice." });
+    assert.equal(replied.code, 200, replied.text);
+    const reacted = await call(app.url, "POST", "/api/reactions", { ref, emoji: "👍" });
+    assert.equal(reacted.code, 200, reacted.text);
+    const [thread] = (reacted.json as unknown as FeedJson).threads;
+    assert.equal(thread!.item!.text, "From brian.");
+    assert.deepEqual(
+      thread!.replies.map((r) => [r.item!.name, r.item!.mine, r.item!.text]),
+      [["philLapsley", true, "Nice."]],
+    );
+    assert.deepEqual(thread!.reactions, [{ emoji: "👍", count: 1, mine: true, names: ["philLapsley"] }]);
+    const unpublished = (await call(app.url, "GET", "/api/publish")).json["changes"] as string[];
+    const items = unpublished.filter((p) => !p.endsWith("profile.txt") && p !== ".gitignore");
+    assert.equal(items.length, 2, `the reply and the reaction: ${unpublished.join(", ")}`);
+
+    const removed = await call(app.url, "POST", "/api/reactions/remove", { ref, emoji: "👍" });
+    assert.equal(removed.code, 200, removed.text);
+    const [after] = (removed.json as unknown as FeedJson).threads;
+    assert.deepEqual(after!.reactions, []);
+    assert.equal(after!.replies.length, 1, "the reply stays");
+    assert.deepEqual(snapshot(connectionsDir), before, "nothing under the connections directory changed");
   } finally {
     app.close();
   }
