@@ -18,7 +18,7 @@ plans/
 ## Files
 
 1. Name a plan after the work, in lowercase with hyphens, such as
-   `friend-add.md`. Keep the name when the file moves between folders, so
+   `connect.md`. Keep the name when the file moves between folders, so
    `git log --follow` shows its whole life.
 2. Move a plan with `git mv`. Do not copy it.
 3. One piece of work for each file. If a plan grows two independent parts,

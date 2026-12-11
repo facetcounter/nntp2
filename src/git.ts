@@ -1,8 +1,8 @@
 /**
- * Questions this tool asks git about a content repository. Command-line tool
- * only: a browser has no git.
+ * Everything this tool asks of git: questions about a content repository,
+ * and cloning and fetching connections. Node only: a browser has no git.
  */
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -27,4 +27,55 @@ export function isIgnored(dir: string, file: string): boolean {
 /** Reports whether git tracks `file`, a path relative to the repository at `dir`. */
 export function isTracked(dir: string, file: string): boolean {
   return git(dir, ["ls-files", "--error-unmatch", "--", file]).status === 0;
+}
+
+/**
+ * Git must never stop to ask for a password or a host key: there may be no
+ * terminal, and a connection's repository that needs one is simply unreachable.
+ */
+function quietEnv(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_SSH_COMMAND: process.env["GIT_SSH_COMMAND"] ?? "ssh -o BatchMode=yes",
+  };
+}
+
+/** Runs git without blocking. Throws an Error holding git's message on failure. */
+function gitAsync(args: readonly string[], cwd?: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile("git", args, { cwd, env: quietEnv(), timeout: 60_000 }, (error, stdout, stderr) => {
+      if (error === null) {
+        resolve(stdout);
+        return;
+      }
+      const message = stderr.trim().split("\n").filter((l) => !l.startsWith("warning:")).join(" ");
+      reject(new Error(message || error.message));
+    });
+  });
+}
+
+/** Clones `url` into `dir`, which must not exist yet. */
+export async function clone(url: string, dir: string): Promise<void> {
+  await gitAsync(["clone", "--quiet", "--", url, dir]);
+}
+
+/**
+ * Fetches the clone at `dir` and fast-forwards it. A repository with nothing
+ * pushed yet has no upstream branch, and is left as it is.
+ */
+export async function update(dir: string): Promise<void> {
+  await gitAsync(["fetch", "--quiet"], dir);
+  try {
+    await gitAsync(["rev-parse", "--verify", "--quiet", "@{upstream}"], dir);
+  } catch {
+    return;
+  }
+  await gitAsync(["merge", "--ff-only", "--quiet", "@{upstream}"], dir);
+}
+
+/** The URL of the clone's `origin` remote, or undefined if it has none. */
+export function remoteUrl(dir: string): string | undefined {
+  const { status, stdout } = git(dir, ["remote", "get-url", "origin"]);
+  return status === 0 ? stdout.trim() : undefined;
 }

@@ -42,7 +42,7 @@ A skill says what is true now and why. It does not say how we got here.
    or "it turned out".
 3. A rejected option belongs in a skill only as a rule against it, with the
    reason: "Do not use the signing key for encryption. An encryption key has
-   to be replaceable, and the userid cannot change."
+   to be replaceable, and the public key cannot change."
 4. When a rule changes, rewrite it in place. Do not leave the old rule beside
    it with a note.
 
@@ -50,7 +50,8 @@ A skill says what is true now and why. It does not say how we got here.
 
 1. Use numbered lists, not bullets, so a rule can be cited by number.
 2. Use the same word for the same thing every time, and use the README's
-   words: userid, item, profile, friend, content repository.
+   words: public key, handle, alias, item, profile, connection, content
+   repository.
 3. Write full sentences. Put names of files, headers, commands and values in
    backticks.
 4. Use "must" and "never" only for rules whose breach is a security or data

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readItem, writeItem } from "../src/item.ts";
 import { type Bytes, loadIdentity, newIdentity, verify } from "../src/keys.ts";
-import { readProfile, writeProfile } from "../src/profile.ts";
+import { parseConnection, readProfile, writeProfile } from "../src/profile.ts";
 import { InvalidFile } from "../src/signed.ts";
 
 const text = (s: string): Bytes => new TextEncoder().encode(s);
@@ -19,21 +19,21 @@ const invalid = (promise: Promise<unknown>, why: string) => assert.rejects(promi
 
 test("keys and signatures match the Ed25519 standard (RFC 8032, test 1)", async () => {
   const id = await loadIdentity("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60");
-  assert.equal(id.userid, "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a");
+  assert.equal(id.publicKey, "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a");
   const sig = await id.sign(new Uint8Array(0));
   assert.equal(
     sig,
     "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b",
   );
-  assert.equal(await verify(id.userid, new Uint8Array(0), sig), true);
-  assert.equal(await verify(id.userid, text("x"), sig), false);
+  assert.equal(await verify(id.publicKey, new Uint8Array(0), sig), true);
+  assert.equal(await verify(id.publicKey, text("x"), sig), false);
 });
 
 test("verify returns false for garbage instead of throwing", async () => {
   const id = await newIdentity();
   const sig = await id.sign(text("hi"));
   assert.equal(await verify("not a key", text("hi"), sig), false);
-  assert.equal(await verify(id.userid, text("hi"), "not a signature"), false);
+  assert.equal(await verify(id.publicKey, text("hi"), "not a signature"), false);
   assert.equal(await verify("0".repeat(64), text("hi"), sig), false);
 });
 
@@ -45,12 +45,12 @@ test("a private key must be 64 hex characters", async () => {
 
 test("an item survives a round trip", async () => {
   const me = await newIdentity();
-  const parent = { user: "a".repeat(64), id: "b".repeat(32), version: 3 };
-  const latest = { user: "c".repeat(64), id: "d".repeat(32) };
+  const parent = { author: "a".repeat(64), id: "b".repeat(32), version: 3 };
+  const latest = { author: "c".repeat(64), id: "d".repeat(32) };
   const body = text("hello\n\nworld: with a colon\n");
   const { raw, key } = await writeItem(me, { title: "A title", refs: [parent, latest], body });
 
-  assert.equal(key.user, me.userid);
+  assert.equal(key.author, me.publicKey);
   assert.equal(key.version, 1);
   const item = await readItem(raw, key);
   assert.deepEqual(item.key, key);
@@ -91,7 +91,7 @@ test("any change to an item is detected", async () => {
   await invalid(readItem(swap(raw, "version: 1", "version: 2")), "version changed");
   await invalid(readItem(swap(raw, `id: ${"e".repeat(32)}`, `id: ${"f".repeat(32)}`)), "id changed");
   await invalid(readItem(swap(raw, "title: T", "title: T\nref: " + "a".repeat(64) + "/" + "b".repeat(32))), "header added");
-  await invalid(readItem(swap(raw, me.userid, other.userid)), "author swapped");
+  await invalid(readItem(swap(raw, me.publicKey, other.publicKey)), "author swapped");
   await invalid(readItem(swap(raw, sigLine(raw), sigLine(theirs.raw))), "signature swapped");
 });
 
@@ -100,7 +100,7 @@ test("a valid item is rejected at the wrong key", async () => {
   const other = await newIdentity();
   const { raw, key } = await writeItem(me, { body: text("hi") });
   await readItem(raw, key);
-  await invalid(readItem(raw, { ...key, user: other.userid }), "another user's tree");
+  await invalid(readItem(raw, { ...key, author: other.publicKey }), "another user's tree");
   await invalid(readItem(raw, { ...key, id: "0".repeat(32) }), "another content id");
   await invalid(readItem(raw, { ...key, version: 2 }), "another version");
 });
@@ -138,12 +138,24 @@ test("writeItem refuses values that would not read back", async () => {
 test("a profile survives a round trip", async () => {
   const me = await newIdentity();
   const alice = await newIdentity();
-  const friends = [{ user: alice.userid, name: "alice", url: "git@github.com:alice/alice-nntp2.git" }];
-  const raw = await writeProfile(me, { handle: "facetcounter", friends, bio: "Hello.\n" });
-  const profile = await readProfile(raw, me.userid);
-  assert.equal(profile.user, me.userid);
+  const bob = await newIdentity();
+  const connections = [
+    {
+      publicKey: alice.publicKey,
+      type: "pull",
+      location: "git@github.com:alice/alice-nntp2.git",
+      handle: "alice",
+      alias: "al",
+      others: [],
+    },
+    { publicKey: bob.publicKey, type: "pull", location: "https://example.com/b.git?x=1", others: [["since", "2026"]] as const },
+  ];
+  const raw = await writeProfile(me, { handle: "facetcounter", connections, bio: "Hello.\n" });
+  const profile = await readProfile(raw, me.publicKey);
+  assert.equal(profile.publicKey, me.publicKey);
   assert.equal(profile.handle, "facetcounter");
-  assert.deepEqual(profile.friends, friends);
+  assert.deepEqual(profile.connections, connections);
+  assert.match(new TextDecoder().decode(raw), /^connection: key=[0-9a-f]{64} type=pull location=git@github.com:alice\/alice-nntp2.git handle=alice alias=al$/m);
   assert.equal(profile.bio, "Hello.\n");
 });
 
@@ -151,7 +163,7 @@ test("a profile needs nothing but a signature", async () => {
   const me = await newIdentity();
   const profile = await readProfile(await writeProfile(me, {}));
   assert.equal(profile.handle, undefined);
-  assert.deepEqual(profile.friends, []);
+  assert.deepEqual(profile.connections, []);
   assert.equal(profile.bio, "");
 });
 
@@ -159,13 +171,15 @@ test("a changed or misplaced profile is rejected", async () => {
   const me = await newIdentity();
   const alice = await newIdentity();
   const mallory = await newIdentity();
-  const friends = [{ user: alice.userid, name: "alice", url: "https://example.com/alice-nntp2.git" }];
-  const raw = await writeProfile(me, { handle: "me", friends });
+  const connections = [
+    { publicKey: alice.publicKey, type: "pull", location: "https://example.com/alice-nntp2.git", others: [] },
+  ];
+  const raw = await writeProfile(me, { handle: "me", connections });
 
-  await invalid(readProfile(swap(raw, alice.userid, mallory.userid)), "friend's key swapped");
+  await invalid(readProfile(swap(raw, alice.publicKey, mallory.publicKey)), "connection's key swapped");
   await invalid(readProfile(swap(raw, "handle: me", "handle: you")), "handle changed");
-  await invalid(readProfile(swap(raw, `friend: ${alice.userid}`, `friend: ${alice.userid}\nfriend: ${mallory.userid}`)), "friend added");
-  await invalid(readProfile(raw, alice.userid), "found in another user's tree");
+  await invalid(readProfile(swap(raw, "type=pull", "type=mutual")), "type changed");
+  await invalid(readProfile(raw, alice.publicKey), "found in another user's tree");
 });
 
 test("an item is not a profile, and a profile is not an item", async () => {
@@ -178,12 +192,35 @@ test("an item is not a profile, and a profile is not an item", async () => {
 
 test("writeProfile refuses names that are unsafe as directory names", async () => {
   const me = await newIdentity();
-  const friend = { user: "a".repeat(64), name: "alice", url: "https://example.com/a.git" };
+  const c = { publicKey: "a".repeat(64), type: "pull", location: "https://example.com/a.git", others: [] };
   for (const name of ["", ".", "..", "../x", "a/b", "a b", ".hidden", "x".repeat(65)]) {
     await assert.rejects(writeProfile(me, { handle: name }), name);
-    await assert.rejects(writeProfile(me, { friends: [{ ...friend, name }] }), name);
+    await assert.rejects(writeProfile(me, { connections: [{ ...c, handle: name }] }), name);
+    await assert.rejects(writeProfile(me, { connections: [{ ...c, alias: name }] }), name);
   }
-  await assert.rejects(writeProfile(me, { friends: [{ ...friend, user: "nope" }] }));
-  await assert.rejects(writeProfile(me, { friends: [{ ...friend, url: "has space" }] }));
-  await assert.rejects(writeProfile(me, { friends: [friend, { ...friend, name: "again" }] }));
+});
+
+test("writeProfile refuses a malformed or repeated connection", async () => {
+  const me = await newIdentity();
+  const c = { publicKey: "a".repeat(64), type: "pull", location: "https://example.com/a.git", others: [] };
+  await assert.rejects(writeProfile(me, { connections: [{ ...c, publicKey: "nope" }] }), "bad key");
+  await assert.rejects(writeProfile(me, { connections: [{ ...c, location: "has space" }] }), "space");
+  await assert.rejects(writeProfile(me, { connections: [{ ...c, location: "" }] }), "empty location");
+  await assert.rejects(writeProfile(me, { connections: [{ ...c, type: "Pull!" }] }), "bad type");
+  await assert.rejects(writeProfile(me, { connections: [{ ...c, others: [["alias", "x"]] }] }), "known field as unknown");
+  await assert.rejects(writeProfile(me, { connections: [c, { ...c, alias: "again" }] }), "listed twice");
+});
+
+test("a connection line must have key, type and location, each once", () => {
+  const key = "a".repeat(64);
+  assert.ok(parseConnection(`key=${key} type=pull location=x`));
+  assert.ok(parseConnection(`location=x type=pull key=${key}`), "any order");
+  assert.equal(parseConnection(`type=pull location=x`), undefined);
+  assert.equal(parseConnection(`key=${key} location=x`), undefined);
+  assert.equal(parseConnection(`key=${key} type=pull`), undefined);
+  assert.equal(parseConnection(`key=${key} type=pull location=x type=pull`), undefined);
+  assert.equal(parseConnection(`key=${key}  type=pull location=x`), undefined, "double space");
+  assert.equal(parseConnection(`key=${key} type=pull location=`), undefined, "empty value");
+  assert.equal(parseConnection(`key=${key} type=pull location=x stray`), undefined, "no =");
+  assert.equal(parseConnection(`key=${key} type=newkind location=x`)?.type, "newkind", "unknown types are kept");
 });

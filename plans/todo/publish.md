@@ -1,6 +1,6 @@
 # nntp2 publish
 
-`nntp2 publish` verifies every file in `me/`, rebuilds `index.json`, checks that git ignores the key file, then commits and pushes `me/`. Nothing reaches anyone else until this exists.
+`nntp2 publish` verifies every file in `me/`, rebuilds `index.json`, checks that git ignores the key file, then commits and pushes `me/`. Nothing reaches anyone else until this exists. Build it into the local app as well as the command.
 
 ## Open questions
 

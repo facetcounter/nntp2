@@ -38,14 +38,14 @@ test("defaults are found when run from another directory", () => {
   fs.copyFileSync(path.join(root, "config", "default.json"), path.join(defaults, "default.json"));
   assert.deepEqual(load({ NODE_CONFIG_DIR: defaults }, os.tmpdir()), {
     meDir: path.join(root, "me"),
-    friendsDir: path.join(root, "my-friends"),
+    connectionsDir: path.join(root, "connections"),
     keyFile: path.join(root, "me", "identity.key"),
   });
 });
 
 test("the repository's config directory is used by default", () => {
   const config = load({}, os.tmpdir());
-  for (const key of ["meDir", "friendsDir", "keyFile"]) {
+  for (const key of ["meDir", "connectionsDir", "keyFile"]) {
     assert.ok(path.isAbsolute(config[key] ?? ""), key);
   }
 });
@@ -54,11 +54,11 @@ test("environment variables override the files", () => {
   const config = load({ NNTP2_ME_DIR: "/tmp/elsewhere", NNTP2_KEY_FILE: "~/id.key" }, os.tmpdir());
   assert.equal(config["meDir"], "/tmp/elsewhere");
   assert.equal(config["keyFile"], path.join(os.homedir(), "id.key"));
-  assert.equal(config["friendsDir"], path.join(root, "my-friends"));
+  assert.equal(config["connectionsDir"], path.join(root, "connections"));
 });
 
 test("the key file follows your content repository", () => {
   const config = load({ NNTP2_ME_DIR: "/tmp/elsewhere" }, os.tmpdir());
   assert.equal(config["keyFile"], "/tmp/elsewhere/identity.key");
-  assert.equal(config["friendsDir"], path.join(root, "my-friends"));
+  assert.equal(config["connectionsDir"], path.join(root, "connections"));
 });

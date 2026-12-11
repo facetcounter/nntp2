@@ -95,7 +95,7 @@ export function optional(file: SignedFile, key: string): string | undefined {
   return found[0];
 }
 
-/** Checks the format version and the signature. Returns the author's userid. */
+/** Checks the format version and the signature. Returns the author's public key. */
 export async function verifySigned(file: SignedFile): Promise<string> {
   const format = one(file, "nntp2");
   if (format !== FORMAT) throw new InvalidFile(`unsupported format version ${JSON.stringify(format)}`);
@@ -115,7 +115,7 @@ export async function writeSigned(
   headers: readonly Header[],
   body: Bytes,
 ): Promise<Bytes> {
-  const all = [{ key: "nntp2", value: FORMAT }, { key: "author", value: identity.userid }, ...headers];
+  const all = [{ key: "nntp2", value: FORMAT }, { key: "author", value: identity.publicKey }, ...headers];
   let head = "";
   for (const { key, value } of all) {
     if (!HEADER_KEY.test(key)) throw new Error(`bad header name ${JSON.stringify(key)}`);

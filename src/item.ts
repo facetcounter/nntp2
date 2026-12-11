@@ -16,7 +16,8 @@ import {
 
 /** The full key of one version of an item. */
 export interface ItemKey {
-  readonly user: string;
+  /** The author's public key. */
+  readonly author: string;
   readonly id: string;
   readonly version: number;
 }
@@ -55,7 +56,7 @@ export function newContentId(): string {
 /** Signs one version of an item. Returns the file's bytes and its key. */
 export async function writeItem(identity: Identity, item: NewItem): Promise<{ raw: Bytes; key: ItemKey }> {
   const key: ItemKey = {
-    user: identity.userid,
+    author: identity.publicKey,
     id: item.id ?? newContentId(),
     version: item.version ?? 1,
   };
@@ -81,11 +82,11 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
  */
 export async function readItem(raw: Bytes, expected?: ItemKey): Promise<Item> {
   const file = parseSigned(raw);
-  const user = await verifySigned(file);
+  const author = await verifySigned(file);
 
-  const self = parseRef(`${user}/${one(file, "id")}/${one(file, "version")}`);
+  const self = parseRef(`${author}/${one(file, "id")}/${one(file, "version")}`);
   if (self?.version === undefined) throw new InvalidFile("bad id or version header");
-  const key: ItemKey = { user, id: self.id, version: self.version };
+  const key: ItemKey = { author, id: self.id, version: self.version };
   if (expected !== undefined && formatRef(expected) !== formatRef(key)) {
     throw new InvalidFile(`file is ${formatRef(key)}, not ${formatRef(expected)}`);
   }

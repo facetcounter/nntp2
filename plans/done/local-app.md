@@ -91,3 +91,28 @@ plan adds only how it is built.
 2. With a `friend` line in a profile, "Refresh" clones that friend and
    shows their profile.
 3. `npm run check` passes.
+
+## Result
+
+1. `npm start` runs `app/server.ts`: the API from `app/api.ts` and the
+   React front end from `app/web/`, through Vite in middleware mode, on one
+   port. It was tried as facetcounter on port 4000 and as brianKantor on
+   port 4001 at the same time.
+2. `src/friends.ts` lists, clones and fetches friends. `src/git.ts` gained
+   `clone`, `update` and `remoteUrl`. `src/store.ts` gained `ownStatus` and
+   `updateOwnProfile`, which `nntp2 profile` now uses too.
+3. Different from the plan: `Status` and `FriendView` live in a new
+   `src/views.ts`, as types only. The front end's type check loads every
+   file a type comes from, and `src/store.ts` and `src/friends.ts` import
+   Node modules.
+4. Different from the plan: fetching fast-forwards only when the clone has
+   an upstream branch. A repository with nothing pushed yet has none, and
+   fetching it is not an error.
+5. Tests: `test/friends.test.ts`, `test/server.test.ts`, and shared helpers
+   in `test/helpers.ts`. The last server test starts `app/server.ts` itself.
+6. Skills: a new `app` skill, and the commands skill covers
+   `src/friends.ts`, git never waiting for input, and `src/views.ts`.
+7. Left for later: there is still no way to add a friend or to publish, so
+   every friends list is empty and each clone in `my-friends/` shows as
+   followed with "no valid profile published". See `plans/todo/friend-add.md`
+   and `plans/todo/publish.md`.

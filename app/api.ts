@@ -1,0 +1,128 @@
+/**
+ * The local app's JSON API. Takes every path as an argument, so tests can
+ * run it against a temp content repository without touching configuration.
+ */
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { listConnections, refreshConnections } from "../src/connections.ts";
+import { createKeyFile, loadKeyFile, ownStatus, updateOwnProfile } from "../src/store.ts";
+
+export interface Paths {
+  readonly meDir: string;
+  readonly keyFile: string;
+  readonly connectionsDir: string;
+}
+
+/** An error the user caused, answered with status 400. */
+class BadRequest extends Error {}
+
+/**
+ * Reports whether a request comes from this app's own page. A page on another
+ * site can make the browser send requests to 127.0.0.1, so checking where
+ * the server listens is not enough. A foreign `Host` also stops DNS
+ * rebinding, where another site's name is pointed at 127.0.0.1.
+ */
+export function isOwnOrigin(req: IncomingMessage, port: number): boolean {
+  const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+  if (req.headers.host === undefined || !hosts.includes(req.headers.host)) return false;
+  const origin = req.headers.origin;
+  return origin === undefined || hosts.some((h) => origin === `http://${h}`);
+}
+
+/**
+ * Answers a request under `/api/`. Returns false for any other path, so the
+ * caller can serve the front end.
+ */
+export async function handleApi(req: IncomingMessage, res: ServerResponse, paths: Paths): Promise<boolean> {
+  const url = new URL(req.url ?? "/", "http://localhost");
+  if (!url.pathname.startsWith("/api/")) return false;
+  const route = `${req.method ?? "GET"} ${url.pathname}`;
+  try {
+    const body = await route_(route, req, paths);
+    send(res, 200, body);
+  } catch (e) {
+    if (e instanceof NotFound) send(res, 404, { error: `no route ${route}` });
+    else if (e instanceof BadRequest) send(res, 400, { error: e.message });
+    else send(res, 500, { error: e instanceof Error ? e.message : String(e) });
+  }
+  return true;
+}
+
+class NotFound extends Error {}
+
+async function route_(route: string, req: IncomingMessage, paths: Paths): Promise<unknown> {
+  const { meDir, keyFile, connectionsDir } = paths;
+  switch (route) {
+    case "GET /api/status":
+      return ownStatus(meDir, keyFile);
+
+    case "POST /api/keygen": {
+      const status = await ownStatus(meDir, keyFile);
+      if (status.stage !== "no-key") throw new BadRequest(`cannot create a key at stage ${status.stage}`);
+      await createKeyFile(meDir, keyFile);
+      return ownStatus(meDir, keyFile);
+    }
+
+    case "POST /api/profile": {
+      const body = await readJson(req);
+      const handle = field(body, "handle");
+      const bio = field(body, "bio");
+      if (handle === undefined && bio === undefined) throw new BadRequest("give a handle or a bio");
+      const identity = await loadKeyFile(keyFile);
+      try {
+        await updateOwnProfile(meDir, identity, {
+          ...(handle === undefined ? {} : { handle }),
+          ...(bio === undefined ? {} : { bio }),
+        });
+      } catch (e) {
+        throw new BadRequest(e instanceof Error ? e.message : String(e));
+      }
+      return ownStatus(meDir, keyFile);
+    }
+
+    case "GET /api/connections":
+      return listConnections(connectionsDir, await connectionLines(paths));
+
+    case "POST /api/connections/refresh":
+      return refreshConnections(connectionsDir, await connectionLines(paths));
+
+    default:
+      throw new NotFound();
+  }
+}
+
+async function connectionLines(paths: Paths) {
+  const status = await ownStatus(paths.meDir, paths.keyFile);
+  if (status.profile === undefined) throw new BadRequest("make your profile first");
+  return status.profile.connections;
+}
+
+function send(res: ServerResponse, code: number, body: unknown): void {
+  res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+}
+
+const MAX_BODY = 64 * 1024;
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new BadRequest("request body too large");
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+  } catch {
+    throw new BadRequest("request body is not JSON");
+  }
+}
+
+/** A string field of a JSON object, or undefined if it is absent. */
+function field(body: unknown, key: string): string | undefined {
+  if (typeof body !== "object" || body === null) throw new BadRequest("request body must be an object");
+  const value = (body as Record<string, unknown>)[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") throw new BadRequest(`"${key}" must be a string`);
+  return value;
+}

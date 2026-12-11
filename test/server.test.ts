@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { type ChildProcess, spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { handleApi, isOwnOrigin, type Paths } from "../app/api.ts";
+import { root } from "../src/config.ts";
+import { loadKeyFile, writeOwnProfile } from "../src/store.ts";
+import { emptyRepo, git, publishedUser, tempDir } from "./helpers.ts";
+
+/** Runs the API, without the front end, for the content repository at `paths`. */
+async function serve(paths: Paths): Promise<{ url: string; close: () => void }> {
+  const server = http.createServer((req, res) => {
+    void handleApi(req, res, paths).then((handled) => {
+      if (!handled) res.writeHead(404).end();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return { url: `http://127.0.0.1:${port}`, close: () => server.close() };
+}
+
+async function call(base: string, method: string, route: string, body?: unknown) {
+  const res = await fetch(base + route, {
+    method,
+    ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+  });
+  const text = await res.text();
+  return { code: res.status, text, json: JSON.parse(text) as Record<string, unknown> };
+}
+
+test("status walks from no repository to ready, and never returns the secret", async () => {
+  const meDir = path.join(tempDir("ws"), "me");
+  const paths = { meDir, keyFile: path.join(meDir, "identity.key"), connectionsDir: tempDir("connections") };
+  const app = await serve(paths);
+  try {
+    assert.equal((await call(app.url, "GET", "/api/status")).json["stage"], "no-repo");
+
+    fs.mkdirSync(meDir);
+    git(meDir, "init", "-q");
+    assert.equal((await call(app.url, "GET", "/api/status")).json["stage"], "no-key");
+
+    const made = await call(app.url, "POST", "/api/keygen");
+    assert.equal(made.json["stage"], "no-profile");
+    const secret = fs.readFileSync(paths.keyFile, "utf8").trim();
+    assert.ok(!made.text.includes(secret));
+
+    assert.equal((await call(app.url, "POST", "/api/keygen")).code, 400, "a second keygen is refused");
+    assert.equal((await call(app.url, "POST", "/api/profile", { handle: ".bad" })).code, 400);
+
+    const ready = await call(app.url, "POST", "/api/profile", { handle: "facetcounter", bio: "Hi." });
+    assert.equal(ready.json["stage"], "ready");
+    assert.ok(!ready.text.includes(secret));
+    assert.equal((ready.json["profile"] as { handle: string }).handle, "facetcounter");
+  } finally {
+    app.close();
+  }
+});
+
+test("connections are fetched for a ready user, and strays are only named", async () => {
+  const brian = await publishedUser("brianKantor");
+  const meDir = emptyRepo();
+  const paths = { meDir, keyFile: path.join(meDir, "identity.key"), connectionsDir: tempDir("connections") };
+  git(paths.connectionsDir, "clone", "-q", brian.url, "someone");
+  const app = await serve(paths);
+  try {
+    assert.equal((await call(app.url, "GET", "/api/connections")).code, 400, "no profile yet");
+    await call(app.url, "POST", "/api/keygen");
+    await call(app.url, "POST", "/api/profile", { handle: "facetcounter" });
+
+    // Add brian as a connection by writing the profile directly: there is no command for it yet.
+    const identity = await loadKeyFile(paths.keyFile);
+    const connection = {
+      publicKey: brian.identity.publicKey,
+      type: "pull",
+      location: brian.url,
+      handle: "brianKantor",
+      others: [],
+    };
+    await writeOwnProfile(meDir, identity, { handle: "facetcounter", connections: [connection] });
+
+    const { json } = await call(app.url, "POST", "/api/connections/refresh");
+    const list = json as unknown as { connections: { dir: string; profile?: { handle: string } }[]; strays: string[] };
+    assert.deepEqual(
+      list.connections.map((c) => [c.dir, c.profile?.handle]),
+      [["brianKantor", "brianKantor"]],
+    );
+    assert.deepEqual(list.strays, ["someone"]);
+  } finally {
+    app.close();
+  }
+});
+
+test("a bad request body is a 400, not a crash", async () => {
+  const meDir = emptyRepo();
+  const app = await serve({ meDir, keyFile: path.join(meDir, "identity.key"), connectionsDir: tempDir("connections") });
+  try {
+    const res = await fetch(app.url + "/api/profile", { method: "POST", body: "not json" });
+    assert.equal(res.status, 400);
+    assert.equal((await call(app.url, "GET", "/api/nothing")).code, 404);
+  } finally {
+    app.close();
+  }
+});
+
+test("only this app's own page may call it", () => {
+  const req = (headers: Record<string, string>) => ({ headers }) as unknown as http.IncomingMessage;
+  assert.equal(isOwnOrigin(req({ host: "localhost:4000" }), 4000), true);
+  assert.equal(isOwnOrigin(req({ host: "127.0.0.1:4000", origin: "http://127.0.0.1:4000" }), 4000), true);
+  assert.equal(isOwnOrigin(req({ host: "localhost:4000", origin: "https://evil.example" }), 4000), false);
+  assert.equal(isOwnOrigin(req({ host: "evil.example:4000" }), 4000), false, "DNS rebinding");
+  assert.equal(isOwnOrigin(req({ host: "localhost:4001" }), 4000), false);
+  assert.equal(isOwnOrigin(req({}), 4000), false);
+});
+
+// The real server, with the front end, started the way `npm start` does.
+let child: ChildProcess | undefined;
+let base = "";
+
+before(async () => {
+  const meDir = emptyRepo();
+  const port = 40000 + Math.floor(Math.random() * 20000);
+  base = `http://127.0.0.1:${port}`;
+  child = spawn(process.execPath, [path.join(root, "app/server.ts")], {
+    env: { ...process.env, PORT: String(port), NNTP2_ME_DIR: meDir, NNTP2_CONNECTIONS_DIR: tempDir("connections") },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  await new Promise<void>((resolve, reject) => {
+    let out = "";
+    child!.stdout!.on("data", (d: Buffer) => {
+      out += d.toString();
+      if (out.includes("open http")) resolve();
+    });
+    child!.stderr!.on("data", (d: Buffer) => (out += d.toString()));
+    child!.on("exit", (code) => reject(new Error(`server exited ${code}: ${out}`)));
+  });
+});
+
+after(() => child?.kill());
+
+test("npm start serves the API and the front end on one port", async () => {
+  const status = await fetch(`${base}/api/status`);
+  assert.equal(((await status.json()) as { stage: string }).stage, "no-key");
+  const page = await fetch(`${base}/`);
+  assert.match(await page.text(), /<div id="root">/);
+  const foreign = await fetch(`${base}/api/status`, { headers: { origin: "https://evil.example" } });
+  assert.equal(foreign.status, 403);
+});

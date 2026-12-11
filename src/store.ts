@@ -6,11 +6,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { isIgnored, isRepository, isTracked } from "./git.ts";
 import { type Identity, loadIdentity, newIdentity } from "./keys.ts";
-import { type NewProfile, type Profile, readProfile, writeProfile } from "./profile.ts";
+import { HANDLE, type NewProfile, type Profile, readProfile, writeProfile } from "./profile.ts";
+import type { Status } from "./views.ts";
+
+export type { Stage, Status } from "./views.ts";
 
 /** Where a user's profile is, inside their content repository. */
-export function profilePath(meDir: string, userid: string): string {
-  return path.join(meDir, userid, "profile.txt");
+export function profilePath(repo: string, publicKey: string): string {
+  return path.join(repo, publicKey, "profile.txt");
 }
 
 /** Whether `file` is `dir` or somewhere under it. */
@@ -76,23 +79,61 @@ export async function loadKeyFile(keyFile: string): Promise<Identity> {
 }
 
 /** Reads and verifies a user's own profile. Returns undefined if there is none. */
-export async function readOwnProfile(meDir: string, userid: string): Promise<Profile | undefined> {
+export async function readOwnProfile(meDir: string, publicKey: string): Promise<Profile | undefined> {
   let raw: Uint8Array<ArrayBuffer>;
   try {
-    raw = new Uint8Array(await fs.readFile(profilePath(meDir, userid)));
+    raw = new Uint8Array(await fs.readFile(profilePath(meDir, publicKey)));
   } catch (e) {
     if (isMissing(e)) return undefined;
     throw e;
   }
-  return readProfile(raw, userid);
+  return readProfile(raw, publicKey);
 }
 
 /** Signs a profile and writes it into the content repository. Returns its path. */
 export async function writeOwnProfile(meDir: string, identity: Identity, profile: NewProfile): Promise<string> {
-  const file = profilePath(meDir, identity.userid);
+  const file = profilePath(meDir, identity.publicKey);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, await writeProfile(identity, profile));
   return file;
+}
+
+/**
+ * Works out who the user is, and the first setup step not done yet. Throws
+ * if the key file or the profile is there but cannot be used: that needs a
+ * person to look at it, not a fresh start.
+ */
+export async function ownStatus(meDir: string, keyFile: string): Promise<Status> {
+  const base = { meDir, keyFile };
+  if (!(await exists(meDir)) || !isRepository(meDir)) return { stage: "no-repo", ...base };
+  if (!(await exists(keyFile))) return { stage: "no-key", ...base };
+  const { publicKey } = await loadKeyFile(keyFile);
+  const profile = await readOwnProfile(meDir, publicKey);
+  if (profile === undefined) return { stage: "no-profile", ...base, publicKey };
+  return { stage: "ready", ...base, publicKey, profile };
+}
+
+export interface ProfileChange {
+  readonly handle?: string;
+  readonly bio?: string;
+}
+
+/**
+ * Changes the handle or the bio, keeping everything else in the profile, and
+ * signs it with a new `updated` time. Creates the profile if there is none.
+ */
+export async function updateOwnProfile(meDir: string, identity: Identity, change: ProfileChange): Promise<string> {
+  if (change.handle !== undefined && !HANDLE.test(change.handle)) {
+    throw new Error("a handle is 1 to 64 letters, digits, '.', '_' or '-', and does not start with a dot");
+  }
+  const current = await readOwnProfile(meDir, identity.publicKey);
+  const handle = change.handle ?? current?.handle;
+  return writeOwnProfile(meDir, identity, {
+    ...(handle === undefined ? {} : { handle }),
+    connections: current?.connections ?? [],
+    bio: change.bio ?? current?.bio ?? "",
+    others: current?.others ?? [],
+  });
 }
 
 async function exists(file: string): Promise<boolean> {

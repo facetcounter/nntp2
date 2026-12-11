@@ -2,19 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatRef, parseRef } from "../src/ref.ts";
 
-const user = "a".repeat(64);
+const author = "a".repeat(64);
 const id = "b".repeat(32);
 
 test("a ref without a version means the latest", () => {
-  assert.deepEqual(parseRef(`${user}/${id}`), { user, id });
+  assert.deepEqual(parseRef(`${author}/${id}`), { author, id });
 });
 
 test("a ref can point at one version", () => {
-  assert.deepEqual(parseRef(`${user}/${id}/12`), { user, id, version: 12 });
+  assert.deepEqual(parseRef(`${author}/${id}/12`), { author, id, version: 12 });
 });
 
 test("formatRef is the inverse of parseRef", () => {
-  for (const text of [`${user}/${id}`, `${user}/${id}/1`, `${user}/${id}/12`]) {
+  for (const text of [`${author}/${id}`, `${author}/${id}/1`, `${author}/${id}/12`]) {
     const ref = parseRef(text);
     assert.ok(ref);
     assert.equal(formatRef(ref), text);
@@ -24,18 +24,18 @@ test("formatRef is the inverse of parseRef", () => {
 test("malformed refs are rejected", () => {
   const bad = [
     "",
-    user,
-    `${user}/`,
-    `${user}/${id}/`,
-    `${user}/${id}/0`,
-    `${user}/${id}/01`,
-    `${user}/${id}/-1`,
-    `${user}/${id}/1.5`,
-    `${user}/${id}/1/2`,
-    `${user}/${id}/99999999999999999999`,
-    `${user.toUpperCase()}/${id}`,
-    `${user.slice(1)}/${id}`,
-    `${user}/${id}0`,
+    author,
+    `${author}/`,
+    `${author}/${id}/`,
+    `${author}/${id}/0`,
+    `${author}/${id}/01`,
+    `${author}/${id}/-1`,
+    `${author}/${id}/1.5`,
+    `${author}/${id}/1/2`,
+    `${author}/${id}/99999999999999999999`,
+    `${author.toUpperCase()}/${id}`,
+    `${author.slice(1)}/${id}`,
+    `${author}/${id}0`,
   ];
   for (const text of bad) {
     assert.equal(parseRef(text), undefined, JSON.stringify(text));

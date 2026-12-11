@@ -7,9 +7,9 @@ description: Read this when you change `src/keys.ts`, add anything that signs, v
 
 ## Identity
 
-1. A user is an Ed25519 key pair. The userid is the public key as 64
-   lowercase hex characters. See `USERID` in `src/keys.ts`.
-2. The userid is the user's identity and cannot change. There is no rotation
+1. A user is an Ed25519 key pair, known by their public key: 64 lowercase
+   hex characters. See `PUBLIC_KEY` in `src/keys.ts`.
+2. The public key is the user's identity and cannot change. There is no rotation
    and no revocation. Do not design a feature that assumes either.
 3. The secret is 32 random bytes, written as 64 lowercase hex characters.
    `loadIdentity` turns it into an `Identity`, and `newIdentity` makes a
@@ -54,11 +54,11 @@ description: Read this when you change `src/keys.ts`, add anything that signs, v
 
 ## Signing and encryption use separate keys
 
-1. Do not use the userid for encryption, and do not convert it to an
+1. Do not use the public key for encryption, and do not convert it to an
    encryption key. The conversion from Ed25519 to X25519 exists and is
    believed safe, but it gives the two keys one lifetime, and they need
    different ones.
-2. An encryption key has to be replaceable. The userid cannot change. With a
+2. An encryption key has to be replaceable. The public key cannot change. With a
    separate key, a user replaces the encryption key by publishing a new one
    in their profile, and keeps their identity.
 3. A leaked key should do limited damage. With one key, a thief can both
@@ -81,7 +81,7 @@ Nothing below exists in the code. Follow it when you build it.
    protects against a leaked encryption key. It does not protect against a
    leaked secret, which gives away every key derived from it.
 3. Publish the encryption public key in the profile, in an `encrypt` header.
-   The profile's signature is what ties the encryption key to the userid.
+   The profile's signature is what ties the encryption key to the public key.
    Never accept an encryption key from anywhere else.
 4. Encrypt content once with a random key, then encrypt that key separately
    to each reader. Include the author as a reader, or they cannot read their

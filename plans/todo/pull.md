@@ -1,7 +1,7 @@
 # nntp2 pull
 
-`nntp2 pull` fetches every repository in `my-friends/`, and warns when a friend's profile is signed by a different userid than your `friend` line says.
+`nntp2 pull` fetches every connection's copy in `connections/`, and warns when a profile is signed by a different public key than your `connection` line says. The local app's "Fetch all" does the same through `refreshConnections`; this is the command for it.
 
 ## Open questions
 
-1. Fetch and fast-forward only, or reset to the remote when a friend rewrote their history?
+1. Fetch and fast-forward only, or reset to the remote when a connection rewrote their history?

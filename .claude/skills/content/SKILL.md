@@ -8,7 +8,7 @@ description: Read this when you add a kind of content, change what is stored in 
 ## What content is
 
 1. A user's content is everything they publish: posts, responses, reactions,
-   their profile and their friends list.
+   and their profile with its connections.
 2. All of a user's content lives in that user's content repository, and
    nowhere else. See "Content repositories" in the [format](../../../docs/format.md).
 3. A response or a reaction belongs to the person who made it, not to the
@@ -27,7 +27,7 @@ description: Read this when you add a kind of content, change what is stored in 
    They may edit, remove single items, remove everything, or take the
    repository off the internet.
 2. Only the owner writes to a content repository. The tool writes to `me/`
-   when the user asks it to. In `my-friends/`, the tool fetches and reads,
+   when the user asks it to. In `connections/`, the tool fetches and reads,
    and never creates, edits or commits anything.
 3. Do not build anything that depends on content staying put. There is no
    permanent link, no guarantee that a version stays unchanged, and no
@@ -48,13 +48,13 @@ description: Read this when you add a kind of content, change what is stored in 
    publish until they have seen it.
 5. Do not build a feature whose safety depends on recalling content: no
    "unsend", no expiring posts, no delete-for-everyone.
-6. The same applies to the profile and the friends list. A removed friend
+6. The same applies to the profile and its connections. A removed connection
    was still publicly listed for as long as the line was there.
 
 ## Reading other people's content
 
 1. Missing content is normal, not an error. A missing user, repository,
-   item, version, profile or friends list must never stop the rest of a page
+   item, version, profile or connection must never stop the rest of a page
    or thread from showing. The cases are listed under "What a reader must
    tolerate" in the format.
 2. Show a placeholder where something is missing, and keep everything that
@@ -63,13 +63,13 @@ description: Read this when you add a kind of content, change what is stored in 
    and turn a failure into "missing" there.
 4. Treat a file that fails verification as missing. Do not show any part of
    it, and do not show it with a warning.
-5. Show a friend's content as it is in the newest copy of their repository
+5. Show a connection's content as it is in the newest copy of their repository
    that the reader has fetched. Content they edited shows as edited, and
    content they removed stops showing. This is a courtesy the reader extends
    by default. It is not a promise the format can make, and other readers
    may behave differently.
 6. Do not dig removed content out of a clone's git history to show it.
-7. When a friend's repository cannot be reached, keep showing the last copy
+7. When a connection's repository cannot be reached, keep showing the last copy
    fetched, and say when it was fetched.
 
 ## Signed

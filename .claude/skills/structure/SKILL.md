@@ -10,7 +10,7 @@ description: Read this when you decide where a file, a setting or a piece of sta
 1. The code repository, `nntp2`, holds tools: the authoring commands and the
    reader. It holds nothing about any particular person.
 2. A content repository holds one person's identity and content. Everything
-   that is specific to you goes in yours. Everything specific to a friend is
+   that is specific to you goes in yours. Everything specific to a connection is
    in theirs.
 3. Most users never change the code repository. They install it, and work
    only in their content repository. Write the tools and their messages for
@@ -22,17 +22,17 @@ description: Read this when you decide where a file, a setting or a piece of sta
    different person?" If yes, it belongs in a content repository. If it
    would be the same for everyone, it belongs in the code repository.
 2. These belong in the content repository: the profile, the handle, the
-   friends list, every item, and the private key file. The key file is in
+   connections, every item, and the private key file. The key file is in
    the working directory and is ignored by git. See
    the [keys-and-encryption skill](../keys-and-encryption/SKILL.md).
 3. These belong in the code repository: source, tests, default
    configuration and documentation.
 4. `config/default.json` holds only values that suit everyone, such as the
-   directory names `me` and `my-friends`. Never put a userid, a handle, a
-   repository URL or a friend in the code repository's configuration.
+   directory names `me` and `connections`. Never put a public key, a handle,
+   a repository URL or a connection in the code repository's configuration.
 5. `config/local.json` is for facts about one machine, such as a different
    path. It is ignored by git. It is not a place for identity either.
-6. `me/` and `my-friends/` sit inside the code repository's directory only
+6. `me/` and `connections/` sit inside the code repository's directory only
    as a convenient place for checkouts. The code repository ignores them.
 
 ## Content repositories outlive the tools

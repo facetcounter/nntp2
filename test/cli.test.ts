@@ -85,34 +85,40 @@ test("profile writes a signed profile and shows it", async () => {
   const run = nntp2(me, "profile", "--handle", "brianKantor", "--bio", "Hello.");
   assert.equal(run.status, 0, run.err);
 
-  const file = path.join(me, id.userid, "profile.txt");
-  const profile = await readProfile(new Uint8Array(fs.readFileSync(file)), id.userid);
+  const file = path.join(me, id.publicKey, "profile.txt");
+  const profile = await readProfile(new Uint8Array(fs.readFileSync(file)), id.publicKey);
   assert.equal(profile.handle, "brianKantor");
   assert.equal(profile.bio, "Hello.");
   assert.match(nntp2(me, "profile").out, /handle: +brianKantor/);
 });
 
-test("profile keeps friends, the bio and unknown headers when changing the handle", async () => {
+test("profile keeps connections, the bio and unknown headers when changing the handle", async () => {
   const me = repo();
   assert.equal(nntp2(me, "keygen").status, 0);
   const id = await loadIdentity(fs.readFileSync(path.join(me, "identity.key"), "utf8").trim());
-  const friend = { user: "a".repeat(64), name: "phil", url: "git@example.com:phil/phil-nntp2.git" };
-  const file = path.join(me, id.userid, "profile.txt");
+  const connection = {
+    publicKey: "a".repeat(64),
+    type: "pull",
+    location: "git@example.com:phil/phil-nntp2.git",
+    handle: "philLapsley",
+    others: [],
+  };
+  const file = path.join(me, id.publicKey, "profile.txt");
   fs.mkdirSync(path.dirname(file));
   fs.writeFileSync(
     file,
     await writeProfile(id, {
       handle: "old",
-      friends: [friend],
+      connections: [connection],
       bio: "Bio.",
       others: [{ key: "from-the-future", value: "x" }],
     }),
   );
 
   assert.equal(nntp2(me, "profile", "--handle", "new").status, 0);
-  const profile = await readProfile(new Uint8Array(fs.readFileSync(file)), id.userid);
+  const profile = await readProfile(new Uint8Array(fs.readFileSync(file)), id.publicKey);
   assert.equal(profile.handle, "new");
-  assert.deepEqual(profile.friends, [friend]);
+  assert.deepEqual(profile.connections, [connection]);
   assert.equal(profile.bio, "Bio.");
   assert.deepEqual(profile.others, [{ key: "from-the-future", value: "x" }]);
 });

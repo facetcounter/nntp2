@@ -6,26 +6,27 @@ repository. The tools in this repository are one implementation.
 
 ## Identities
 
-A user is an Ed25519 key pair. The **userid** is the 32-byte public key as
-64 lowercase hex characters. There is no registration and no username.
+A user is an Ed25519 key pair, known by their **public key**: the 32-byte
+Ed25519 public key as 64 lowercase hex characters. There is no registration
+and no username.
 
 ## Content repositories
 
 Each user publishes from one git repository of their own. It holds that
-user's tree and nothing else: one `<userid>/` directory, containing only
+user's tree and nothing else: one `<public key>/` directory, containing only
 files that user signed. A reader ignores any file in a repository that was
 not signed by the repository's user.
 
 ```
-<userid>/profile.txt                      who this user is, and their friends
-<userid>/index.json                       what this user has published
-<userid>/<contentid>/<version>.txt        one file for each version of an item
+<public key>/profile.txt                  who this user is, and their connections
+<public key>/index.json                   what this user has published
+<public key>/<contentid>/<version>.txt    one file for each version of an item
 ```
 
 By convention the repository is named `<handle>-nntp2`, where the handle is
 whatever the user calls themselves. For example, `facetcounter-nntp2`. The
 handle is a convenience for people. It proves nothing, and two users can
-pick the same one. Identity is always the userid.
+pick the same one. Identity is always the public key.
 
 ## Signed files
 
@@ -55,7 +56,7 @@ Every signed file has these two headers:
 | Header   | Count | Meaning                         |
 |----------|-------|---------------------------------|
 | `nntp2`  | 1     | Format version. Must be `1`.    |
-| `author` | 1     | Userid of the owner and signer. |
+| `author` | 1     | Public key of the owner and signer. |
 
 ## Items
 
@@ -67,10 +68,10 @@ version of an item is one signed file.
 Every version of an item has a key with three parts:
 
 ```
-<userid>/<contentid>/<version>
+<public key>/<contentid>/<version>
 ```
 
-1. `userid` is the author's public key.
+1. The public key is the author's.
 2. `contentid` names one piece of content. The author's tool picks it when
    the content is first created: 32 lowercase hex characters, random. It is
    unique only within that user, and it never changes across edits.
@@ -86,13 +87,13 @@ same place.
 ```
 sig: <signature>
 nntp2: 1
-author: <userid>
+author: <public key>
 id: <contentid>
 version: 2
 created: 2026-12-09T03:57:46Z
 type: text/markdown
 title: Hello
-ref: <userid>/<contentid>
+ref: <public key>/<contentid>
 
 The body.
 ```
@@ -114,8 +115,8 @@ a different item, a different version, or another user's work.
 A reference takes one of two forms:
 
 ```
-<userid>/<contentid>              the content, whatever its latest version is
-<userid>/<contentid>/<version>    one version of it
+<public key>/<contentid>              the content, whatever its latest version is
+<public key>/<contentid>/<version>    one version of it
 ```
 
 A response is an ordinary item with one or more `ref` headers. It belongs to
@@ -137,36 +138,57 @@ A user's tree is theirs. They may change or remove anything in it at any time.
 
 ## Profiles
 
-`profile.txt` is what a user says about themselves, and who their friends
-are. It is a signed file with no `id` or `version` header, which is what
-tells it apart from an item.
+`profile.txt` is what a user says about themselves, and their connections:
+the public keys whose content they pull. It is a signed file with no `id`
+or `version` header, which is what tells it apart from an item.
 
 ```
 sig: <signature>
 nntp2: 1
-author: <userid>
+author: <public key>
 handle: facetcounter
 updated: 2026-12-09T18:00:00Z
-friend: <userid> alice git@github.com:alice/alice-nntp2.git
+connection: key=<public key> type=pull location=git@github.com:facetcounter/philLapsley-nntp2.git handle=philLapsley alias=phil
 
 Free text about the user goes in the body.
 ```
 
-| Header    | Count | Meaning                                                    |
-|-----------|-------|------------------------------------------------------------|
-| `handle`  | 0–1   | What the user calls themselves.                            |
-| `updated` | 1     | RFC 3339 time. A reader prefers the newest profile it has seen. |
-| `friend`  | 0+    | A friend: their userid, the owner's name for them, and the git URL where they publish, separated by single spaces. |
+| Header       | Count | Meaning                                                    |
+|--------------|-------|------------------------------------------------------------|
+| `handle`     | 0–1   | What the user calls themselves.                            |
+| `updated`    | 1     | RFC 3339 time. A reader prefers the newest profile it has seen. |
+| `connection` | 0+    | A connection. See below.                                   |
 
-1. Handles and friends' names are 1 to 64 letters, digits, `.`, `_` or `-`,
-   and do not start with a dot, so they are safe as directory names.
-2. A userid appears in at most one `friend` header.
-3. The body is UTF-8 text.
+1. A handle is 1 to 64 letters, digits, `.`, `_` or `-`, and does not start
+   with a dot, so it is safe as a directory name.
+2. The body is UTF-8 text.
 
-A `friend` header is a signed statement: "this key is my friend, and I call
-them this". It lives in the repository of the person making it, so they can
-withdraw it by deleting the line. Nobody hands out signed certificates. Two
-users are mutual friends when each lists the other.
+### Connections
+
+A `connection` header says "I pull content from this public key, from this
+location". It is signed, it lives in the repository of the person making
+it, and they withdraw it by deleting the line.
+
+Its value is fields of the form `name=value`, separated by single spaces.
+A value is not empty and holds no spaces. A field splits at its first `=`,
+so a value may contain `=`.
+
+| Field      | Count | Meaning                                                     |
+|------------|-------|-------------------------------------------------------------|
+| `key`      | 1     | Their public key.                                           |
+| `type`     | 1     | The kind of connection, matching `[a-z0-9-]+`.              |
+| `location` | 1     | Where they publish: a git URL.                              |
+| `handle`   | 0–1   | What their profile called them when the connection was made. |
+| `alias`    | 0–1   | A name the profile's owner gives them.                      |
+
+1. A field name matches `[a-z0-9-]+` and appears at most once.
+2. `handle` and `alias` follow the rules for a handle.
+3. A public key appears in at most one `connection` header.
+4. The one type so far is `pull`: the owner added the connection, and the
+   other user did nothing. A reader treats a type it does not know as
+   `pull`.
+5. A reader ignores fields it does not know. A tool that rewrites the
+   profile keeps them.
 
 ## The index
 
@@ -197,7 +219,7 @@ Reject a profile unless all of these hold:
 3. `sig` is a valid signature of the signed bytes under the `author` key.
 4. It is stored at `<author>/profile.txt`.
 5. It has no `id` header.
-6. `updated` is an RFC 3339 time, and the handle and every `friend` header
+6. `updated` is an RFC 3339 time, and the handle and every `connection` header
    are well formed.
 
 A reader treats a rejected file as missing.
@@ -214,7 +236,7 @@ page or thread from showing:
 3. A referenced version is gone, though other versions exist. The reader may
    offer the latest version and must say that it is a different one.
 4. An index lists a file that is missing.
-5. A profile is missing, or lists a friend whose repository is gone.
+5. A profile is missing, or lists a connection whose repository is gone.
 6. A file fails verification.
 
 In each case the reader shows a placeholder for what is missing and keeps
@@ -235,7 +257,7 @@ everything it does have, including responses to a missing item.
    `type` and what its body holds are not defined yet.
 2. **Anonymous content.** All content is signed, so all of it has an author.
    Publishing without one is not supported.
-3. **Private content.** Content readable by chosen friends only. Each
+3. **Private content.** Content readable by chosen connections only. Each
    profile would publish a separate encryption key. The planned approach and
    its limits are in the [keys-and-encryption skill](../.claude/skills/keys-and-encryption/SKILL.md).
 4. **Pinning exact content.** A version number does not prove the content is
@@ -243,7 +265,11 @@ everything it does have, including responses to a missing item.
    written against, so a reader can tell when the original was rewritten.
 5. **Lost or stolen keys.** There is no rotation or revocation. The key is
    the account.
-6. **Finding strangers.** Friends' profiles say where friends of friends
-   publish. A `ref` to anyone further away names a userid with no location.
-7. **Binary content.** Images and other files could sit in the user's tree
+6. **Finding strangers.** Your connections' profiles say where their
+   connections publish. A `ref` to anyone further away names a public key
+   with no location.
+7. **Connection types.** Only `pull` exists. Types for a connection both
+   sides have made, or for the quality of a relationship, are not defined
+   yet. They can be added as new `type` values or new fields.
+8. **Binary content.** Images and other files could sit in the user's tree
    and be linked from a body, without being items themselves.

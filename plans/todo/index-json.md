@@ -1,6 +1,6 @@
 # index.json
 
-Build `<userid>/index.json` from the signed files, as described under "The index" in `docs/format.md`. Static hosts need it to list a user's items.
+Build `<public key>/index.json` from the signed files, as described under "The index" in `docs/format.md`. Static hosts need it to list a user's items.
 
 ## Open questions
 

@@ -1,0 +1,20 @@
+/** Calls the local app's server. Every call returns parsed JSON or throws. */
+import type { ApiError, Connections, Status } from "../types.ts";
+
+async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api/${path}`, {
+    method,
+    ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+  });
+  const json = (await res.json()) as T | ApiError;
+  if (!res.ok) throw new Error((json as ApiError).error ?? res.statusText);
+  return json as T;
+}
+
+export const api = {
+  status: () => call<Status>("GET", "status"),
+  keygen: () => call<Status>("POST", "keygen"),
+  profile: (change: { handle?: string; bio?: string }) => call<Status>("POST", "profile", change),
+  connections: () => call<Connections>("GET", "connections"),
+  refresh: () => call<Connections>("POST", "connections/refresh"),
+};

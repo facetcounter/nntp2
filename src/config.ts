@@ -24,8 +24,8 @@ export function resolvePath(base: string, p: string): string {
 export interface Config {
   /** Your own content repository. */
   readonly meDir: string;
-  /** Holds one clone per friend, each in a directory named by their handle. */
-  readonly friendsDir: string;
+  /** Holds a copy of each connection's repository, and nothing else. */
+  readonly connectionsDir: string;
   /** Your private signing key. Kept in `meDir`, and ignored by git there. */
   readonly keyFile: string;
 }
@@ -34,7 +34,7 @@ const meDir = resolvePath(root, raw.get<string>("me.dir"));
 
 export const config: Config = {
   meDir,
-  friendsDir: resolvePath(root, raw.get<string>("friends.dir")),
+  connectionsDir: resolvePath(root, raw.get<string>("connections.dir")),
   // The key is part of your identity, so it stays with your content
   // repository: a relative path starts there, not at the code repository.
   keyFile: resolvePath(meDir, raw.get<string>("identity.keyFile")),

@@ -2,8 +2,8 @@
 /** The nntp2 command. */
 import { parseArgs } from "node:util";
 import { config } from "./config.ts";
-import { HANDLE, type Profile } from "./profile.ts";
-import { createKeyFile, loadKeyFile, readOwnProfile, writeOwnProfile } from "./store.ts";
+import type { Profile } from "./profile.ts";
+import { createKeyFile, loadKeyFile, readOwnProfile, updateOwnProfile } from "./store.ts";
 
 const USAGE = `usage:
   nntp2 keygen                                  create an identity
@@ -13,7 +13,7 @@ async function keygen(args: string[]): Promise<void> {
   parseArgs({ args, options: {}, allowPositionals: false });
   const identity = await createKeyFile(config.meDir, config.keyFile);
   console.log(`Created ${config.keyFile}. Keep it safe: it is your identity, and nothing can recover it.`);
-  console.log(`Your userid: ${identity.userid}`);
+  console.log(`Your public key: ${identity.publicKey}`);
 }
 
 async function profile(args: string[]): Promise<void> {
@@ -23,35 +23,32 @@ async function profile(args: string[]): Promise<void> {
     allowPositionals: false,
   });
   const identity = await loadKeyFile(config.keyFile);
-  const current = await readOwnProfile(config.meDir, identity.userid);
+  const current = await readOwnProfile(config.meDir, identity.publicKey);
 
   if (values.handle === undefined && values.bio === undefined) {
     if (current === undefined) {
-      console.log(`userid: ${identity.userid}\nNo profile yet. Make one with "nntp2 profile --handle <h>".`);
+      console.log(`public key: ${identity.publicKey}\nNo profile yet. Make one with "nntp2 profile --handle <h>".`);
     } else {
       show(current);
     }
     return;
   }
 
-  if (values.handle !== undefined && !HANDLE.test(values.handle)) {
-    throw new Error("a handle is 1 to 64 letters, digits, '.', '_' or '-', and does not start with a dot");
-  }
-  const handle = values.handle ?? current?.handle;
-  const file = await writeOwnProfile(config.meDir, identity, {
-    ...(handle === undefined ? {} : { handle }),
-    friends: current?.friends ?? [],
-    bio: values.bio ?? current?.bio ?? "",
-    others: current?.others ?? [],
+  const file = await updateOwnProfile(config.meDir, identity, {
+    ...(values.handle === undefined ? {} : { handle: values.handle }),
+    ...(values.bio === undefined ? {} : { bio: values.bio }),
   });
   console.log(`Wrote ${file}. It is not published until you commit and push it.`);
 }
 
 function show(p: Profile): void {
-  console.log(`userid:  ${p.user}`);
-  console.log(`handle:  ${p.handle ?? "(none)"}`);
-  console.log(`updated: ${p.updated}`);
-  for (const f of p.friends) console.log(`friend:  ${f.name} ${f.user} ${f.url}`);
+  console.log(`public key: ${p.publicKey}`);
+  console.log(`handle:     ${p.handle ?? "(none)"}`);
+  console.log(`updated:    ${p.updated}`);
+  for (const c of p.connections) {
+    const name = c.alias ?? c.handle ?? "";
+    console.log(`connection: ${c.type} ${name} ${c.publicKey} ${c.location}`);
+  }
   if (p.bio !== "") console.log(`\n${p.bio}`);
 }
 

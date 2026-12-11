@@ -1,6 +1,6 @@
 ---
 name: commands
-description: Read this when you change `src/cli.ts`, `src/store.ts` or `src/git.ts`, or add a command to the `nntp2` tool.
+description: Read this when you change `src/cli.ts`, `src/store.ts`, `src/connections.ts` or `src/git.ts`, or add a command to the `nntp2` tool.
 ---
 
 # Commands
@@ -9,16 +9,42 @@ description: Read this when you change `src/cli.ts`, `src/store.ts` or `src/git.
 
 1. `src/cli.ts` parses arguments, reads `config`, calls `src/store.ts`, and
    prints. Keep the work out of it, so the same steps can be tested and
-   reused without a process.
-2. `src/store.ts` reads and writes the user's own content repository. It
-   takes every path as an argument and never imports `src/config.ts`. Tests
-   then point it anywhere, and simulated users need nothing more than
-   different paths.
+   reused without a process. The local app calls the same functions.
+2. `src/store.ts` reads and writes the user's own content repository:
+   the key file, `ownStatus`, and the profile. `src/connections.ts` reads
+   and fetches the copies in the connections directory. Both take every path as an
+   argument and never import `src/config.ts`. Tests then point them
+   anywhere, and simulated users need nothing more than different paths.
 3. `src/git.ts` is the only file that runs git. Pass it paths relative to
    the repository. Git resolves symlinks, and on macOS the temp directory is
    one, so absolute paths can look like they are outside the repository.
-4. Only `src/cli.ts`, `src/store.ts` and `src/git.ts` use Node modules. The
-   format code must still run in a browser. See the [structure skill](../structure/SKILL.md).
+4. Git must never wait for input. `clone` and `update` set
+   `GIT_TERMINAL_PROMPT=0` and SSH batch mode, so an unreachable connection
+   fails at once with a message instead of hanging the server.
+5. Put any shape that the local app's front end also needs in
+   `src/views.ts`, as types only. The front end cannot load a file that
+   imports Node modules, even for its types.
+6. Only `src/cli.ts`, `src/store.ts`, `src/connections.ts` and `src/git.ts` use
+   Node modules. The format code must still run in a browser. See the
+   [structure skill](../structure/SKILL.md).
+
+## Connections
+
+1. One connection's problem is a warning on that connection, never an
+   exception. `refreshConnections` and `listConnections` always return
+   every connection. See "Reading other people's content" in the
+   [content skill](../content/SKILL.md).
+2. Look up a connection's profile by the public key in your `connection`
+   line. A copy with a valid profile for a different public key gets a
+   warning, and its profile is not shown as your connection's.
+3. The connections directory holds only what your profile lists. Name each
+   copy with `dirName`. Report anything else as a stray, and never read,
+   fetch or show content from a stray: nothing says whose it is.
+4. Never delete a stray without the user asking. It may be something they
+   put there by hand.
+5. Take the time of the last fetch from git's own files, `.git/FETCH_HEAD`
+   or `.git`. Do not keep a record of fetches anywhere else. See "Content
+   repositories outlive the tools" in the [structure skill](../structure/SKILL.md).
 
 ## Acting as a user
 
@@ -27,7 +53,7 @@ description: Read this when you change `src/cli.ts`, `src/store.ts` or `src/git.
    as someone else, set `NNTP2_ME_DIR`, as described under "Simulating
    several users" in the [README](../../../README.md).
 2. A command writes only under `config.meDir`. It never writes in
-   `config.friendsDir`. See "The owner controls it" in
+   `config.connectionsDir`. See "The owner controls it" in
    the [content skill](../content/SKILL.md).
 
 ## Writing the profile
@@ -45,7 +71,7 @@ description: Read this when you change `src/cli.ts`, `src/store.ts` or `src/git.
 2. Say in the message what to do next, such as which command to run first.
 3. A command that writes into the content repository and does not publish
    says that nothing is published until it is committed and pushed.
-4. Never print the secret. `keygen` prints the userid and the key file's
+4. Never print the secret. `keygen` prints the public key and the key file's
    path, and nothing else about the key.
 
 ## Tests
@@ -53,3 +79,6 @@ description: Read this when you change `src/cli.ts`, `src/store.ts` or `src/git.
 1. Test commands in `test/cli.test.ts` by running `src/cli.ts` in a new
    process against a fresh git repository in a temp directory, with
    `NNTP2_ME_DIR` set. Never point a test at the real `me/`.
+2. Stand in for a connection's GitHub repository with a bare repository in a
+   temp directory. `publishedUser` in `test/helpers.ts` makes one with a
+   signed profile already pushed.

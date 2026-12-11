@@ -5,8 +5,8 @@ node_modules/
 
 # Content lives in its own repositories, cloned here. Not part of the code.
 /me/
-/my-friends/*
-!/my-friends/.gitkeep
+/connections/*
+!/connections/.gitkeep
 
 # This machine's configuration overrides.
 /config/local*
