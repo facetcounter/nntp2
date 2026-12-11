@@ -1,25 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Connections, ConnectionView, Status } from "../types.ts";
 import { api } from "./api.ts";
-
-/** Runs an API call, tracking whether it is running and any error it throws. */
-function useAction() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const run = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      return await fn();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      return undefined;
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-  return { busy, error, run };
-}
+import { PublishBar } from "./Publish.tsx";
+import { useAction } from "./useAction.ts";
 
 export function App() {
   const [status, setStatus] = useState<Status>();
@@ -178,7 +161,7 @@ function ProfileForm(props: {
             </button>
           )}
         </div>
-        <p className="muted small">Saved to your content repository. Nothing is published until it is pushed.</p>
+        <p className="muted small">Saved to your content repository. Nothing is published until you press "Publish".</p>
       </form>
     </section>
   );
@@ -213,6 +196,7 @@ function Ready({ status, onChange }: { status: Status; onChange: (s: Status) => 
   }
   return (
     <>
+      <PublishBar revision={profile.updated} />
       <section className="card">
         <div className="row spread">
           <h2>{profile.handle ?? "(no handle)"}</h2>

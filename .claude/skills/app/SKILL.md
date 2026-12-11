@@ -48,6 +48,9 @@ does is in "The local app" in the [README](../../../README.md).
 3. `GET` routes read only from disk and never use the network. Fetching
    from connections happens only on an explicit `POST`, such as
    `/api/connections/refresh`.
+4. A route that publishes refuses unless the body has `"confirm": true`.
+   Publishing is permanent, so a stray or repeated request must never
+   publish without the user pressing the button that confirms.
 
 ## The front end
 
@@ -55,8 +58,9 @@ does is in "The local app" in the [README](../../../README.md).
    Do not let the user skip ahead.
 2. Commands shown to the user start with a `cd` to the directory they run
    in, using the real paths from `Status`.
-3. Say when something is saved but not published. Nothing in the app
-   commits or pushes yet.
+3. Say when something is saved but not published. The publish bar does
+   this. Commit and push only from "Publish", after showing the files and
+   the warning, never as a side effect of saving.
 4. Show warnings about a connection beside that connection, never as an
    error for the whole page.
 5. Show strays by name only, under "Not in your profile". Never show a

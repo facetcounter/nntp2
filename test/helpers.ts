@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { type Identity, newIdentity } from "../src/keys.ts";
 import { writeProfile } from "../src/profile.ts";
+import { createKeyFile, updateOwnProfile } from "../src/store.ts";
 
 export function tempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), `nntp2-${prefix}-`));
@@ -54,4 +55,36 @@ export async function publishProfile(user: RemoteUser, handle: string, bio = "")
   git(user.work, "add", "-A");
   git(user.work, "commit", "-qm", "profile");
   git(user.work, "push", "-q", "origin", "main");
+}
+
+export interface NewUser {
+  readonly identity: Identity;
+  /** A bare repository standing in for their new, empty GitHub repository. */
+  readonly url: string;
+  /** Their `me/`: a clone of `url`. */
+  readonly me: string;
+  readonly keyFile: string;
+}
+
+/**
+ * A user who has just set up: `me/` is a clone of an empty bare repository,
+ * with a key and a profile written and nothing committed yet.
+ */
+export async function newUser(handle: string): Promise<NewUser> {
+  const url = tempDir(`${handle}-remote`);
+  git(url, "init", "-q", "--bare", "-b", "main");
+  const me = path.join(tempDir(`${handle}-ws`), "me");
+  const result = spawnSync("git", ["clone", "-q", url, me], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  const keyFile = path.join(me, "identity.key");
+  const identity = await createKeyFile(me, keyFile);
+  await updateOwnProfile(me, identity, { handle });
+  return { identity, url, me, keyFile };
+}
+
+/** The files committed on the branch `me` is on, as the bare repository at `url` has them. */
+export function remoteFiles(url: string, me: string): string[] {
+  const branch = git(me, "symbolic-ref", "--short", "HEAD").trim();
+  const result = spawnSync("git", ["-C", url, "ls-tree", "-r", "--name-only", branch], { encoding: "utf8" });
+  return result.status === 0 ? result.stdout.split("\n").filter((l) => l !== "") : [];
 }

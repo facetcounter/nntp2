@@ -177,3 +177,36 @@ empty bare repository, with a key and a profile not yet committed.
    app, press "Publish" and confirm. A fresh clone of the bare repository
    holds the signed profile and no key file.
 2. `npm run check` passes.
+
+## Result
+
+Built as planned. `nntp2 publish [--yes]` and the app's publish bar verify
+the tree, commit `<public key>/` and `.gitignore`, and push.
+
+Files: `src/tree.ts` (new), `src/git.ts` (`changes`, `commit`, `unpushed`,
+`push`), `src/store.ts` (`publishState`, `publish`, `PublishError`),
+`src/views.ts` (`PublishState`), `src/ref.ts`, `src/cli.ts`, `app/api.ts`,
+`app/types.ts`, `app/web/Publish.tsx` (new), `app/web/useAction.ts` (new),
+`app/web/App.tsx`, `app/web/api.ts`, `app/web/style.css`,
+`test/tree.test.ts` (new), `test/cli.test.ts`, `test/server.test.ts`,
+`test/helpers.ts` (`newUser`, `remoteFiles`), the README, the commands, app
+and content skills, and `plans/todo/index-json.md`.
+
+Differences from the plan:
+
+1. The author is set with `GIT_AUTHOR_*` and `GIT_COMMITTER_*` in git's
+   environment, not with `-c user.name` and `-c user.email`. Those
+   variables override `-c`, so a user who sets them would otherwise
+   publish their own name and email. The commit also passes
+   `-c commit.gpgsign=false` and `--no-verify`, so a global signing setting
+   or hook cannot attach the user's own identity or block the commit.
+2. `changes` also lists deleted files, and the commit includes the
+   deletions, so removing a file from the tree publishes its removal.
+3. A profile with no handle commits under the start of the public key.
+4. `ID` and `VERSION` are exported from `src/ref.ts` for `readTree`.
+5. `useAction` moved out of `App.tsx` into `app/web/useAction.ts`, so
+   `Publish.tsx` can use it.
+6. `nntp2 init` and the app's profile form also now name "Publish" as the
+   way to publish, not "commit and push".
+7. The "Publish" button is disabled while there are problems, which are
+   listed in the bar.

@@ -1,16 +1,29 @@
 /**
- * A user's own content repository on disk: cloning it, the key file, and the
- * profile.
+ * A user's own content repository on disk: cloning it, the key file, the
+ * profile, and publishing.
  * Takes every path as an argument. See `src/config.ts` for where they are.
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { clone, committedTopLevel, isIgnored, isRepository, isTracked, remoteUrl } from "./git.ts";
+import {
+  changes,
+  clone,
+  commit,
+  committedTopLevel,
+  isIgnored,
+  isRepository,
+  isTracked,
+  push,
+  remoteUrl,
+  unpushed,
+} from "./git.ts";
 import { type Identity, loadIdentity, newIdentity, PUBLIC_KEY } from "./keys.ts";
 import { HANDLE, type NewProfile, type Profile, readProfile, writeProfile } from "./profile.ts";
-import type { Status } from "./views.ts";
+import { now } from "./signed.ts";
+import { readTree } from "./tree.ts";
+import type { PublishState, Status } from "./views.ts";
 
-export type { Stage, Status } from "./views.ts";
+export type { PublishState, Stage, Status } from "./views.ts";
 
 /** Where a user's profile is, inside their content repository. */
 export function profilePath(repo: string, publicKey: string): string {
@@ -222,6 +235,81 @@ export async function updateOwnProfile(meDir: string, identity: Identity, change
     bio: change.bio ?? current?.bio ?? "",
     others: current?.others ?? [],
   });
+}
+
+/**
+ * The paths a publish commits: the user's tree and `.gitignore`. Nothing else
+ * in the content repository is ever staged, so a stray file is never
+ * published by accident.
+ */
+function publishPaths(publicKey: string): string[] {
+  return [publicKey, ".gitignore"];
+}
+
+/**
+ * What is saved and not published yet, and what would stop a publish. Reads
+ * only from disk: the count of unpushed commits is as of the last push or
+ * fetch.
+ */
+export async function publishState(meDir: string, keyFile: string): Promise<PublishState> {
+  const { publicKey } = await loadKeyFile(keyFile);
+  const problems: string[] = [];
+  try {
+    checkKeyIgnored(meDir, keyFile);
+  } catch (e) {
+    problems.push(e instanceof Error ? e.message : String(e));
+  }
+  const tree = await readTree(meDir, publicKey);
+  for (const p of tree.problems) problems.push(`${p.path}: ${p.reason}`);
+  if (tree.profile === undefined && !tree.problems.some((p) => p.path === `${publicKey}/profile.txt`)) {
+    problems.push(`you have no profile yet. Make one with "nntp2 profile --handle <h>".`);
+  }
+  return { changes: changes(meDir, publishPaths(publicKey)), unpushed: unpushed(meDir), problems };
+}
+
+/** A publish that was refused or failed part way. The message says what to do. */
+export class PublishError extends Error {}
+
+export interface Published {
+  /** The paths committed by this publish. Empty when there was nothing new. */
+  readonly committed: readonly string[];
+  /** Whether this publish pushed. */
+  readonly pushed: boolean;
+  readonly state: PublishState;
+}
+
+/**
+ * Verifies the user's tree, commits it and `.gitignore` as the user's handle
+ * and public key, and pushes. Commits nothing if any file has a problem. A
+ * failed push leaves the commit, and the next publish pushes it. Never
+ * pulls, merges or forces.
+ */
+export async function publish(meDir: string, keyFile: string): Promise<Published> {
+  const before = await publishState(meDir, keyFile);
+  if (before.problems.length > 0) {
+    throw new PublishError(`nothing was published:\n  ${before.problems.join("\n  ")}`);
+  }
+  const { publicKey } = await loadKeyFile(keyFile);
+  if (before.changes.length > 0) {
+    const profile = await readOwnProfile(meDir, publicKey);
+    commit(meDir, before.changes, `Publish ${now()}`, {
+      name: profile?.handle ?? publicKey.slice(0, 16),
+      email: `${publicKey}@nntp2.invalid`,
+    });
+  }
+  let pushed = false;
+  if (unpushed(meDir) > 0) {
+    try {
+      await push(meDir);
+    } catch (e) {
+      throw new PublishError(
+        `the push failed: ${e instanceof Error ? e.message : String(e)}\n` +
+          `Your changes are committed. Run "nntp2 publish" again to push them.`,
+      );
+    }
+    pushed = true;
+  }
+  return { committed: before.changes, pushed, state: await publishState(meDir, keyFile) };
 }
 
 async function exists(file: string): Promise<boolean> {

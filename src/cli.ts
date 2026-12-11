@@ -1,14 +1,29 @@
 #!/usr/bin/env node
 /** The nntp2 command. */
+import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { config } from "./config.ts";
 import type { Profile } from "./profile.ts";
-import { createKeyFile, initRepository, loadKeyFile, readOwnProfile, updateOwnProfile } from "./store.ts";
+import {
+  createKeyFile,
+  initRepository,
+  loadKeyFile,
+  publish as publishRepository,
+  publishState,
+  readOwnProfile,
+  updateOwnProfile,
+} from "./store.ts";
 
 const USAGE = `usage:
   nntp2 init <git-url>                          clone your content repository into me/
   nntp2 keygen                                  create an identity
-  nntp2 profile [--handle <h>] [--bio <text>]   show your profile, or change and sign it`;
+  nntp2 profile [--handle <h>] [--bio <text>]   show your profile, or change and sign it
+  nntp2 publish [--yes]                         verify, commit and push your content repository`;
+
+/** Shown before every publish. See "Published is permanent" in the content skill. */
+const WARNING = `Publishing is permanent. Anyone can copy what you publish, and you
+cannot take those copies back. Removing something later only changes
+what your own repository serves from then on.`;
 
 /** A mistake in how the command was called. Exits with 2 and prints the usage. */
 class UsageError extends Error {}
@@ -19,7 +34,7 @@ async function init(args: string[]): Promise<void> {
   if (url === undefined || positionals.length !== 1) throw new UsageError("give exactly one git URL");
   const status = await initRepository(config.meDir, config.keyFile, url);
   console.log(`${config.meDir} is a clone of ${url}, and git ignores ${config.keyFile} there.`);
-  console.log("Nothing is published until you commit and push it.");
+  console.log(`Nothing is published until you run "nntp2 publish".`);
   if (status.stage === "no-key") console.log(`Next, run "nntp2 keygen" to create your identity.`);
   else if (status.stage === "no-profile") console.log(`Next, run "nntp2 profile --handle <h>" to make your profile.`);
 }
@@ -53,7 +68,35 @@ async function profile(args: string[]): Promise<void> {
     ...(values.handle === undefined ? {} : { handle: values.handle }),
     ...(values.bio === undefined ? {} : { bio: values.bio }),
   });
-  console.log(`Wrote ${file}. It is not published until you commit and push it.`);
+  console.log(`Wrote ${file}. Run "nntp2 publish" to publish it.`);
+}
+
+async function publish(args: string[]): Promise<void> {
+  const { values } = parseArgs({ args, options: { yes: { type: "boolean" } }, allowPositionals: false });
+  const state = await publishState(config.meDir, config.keyFile);
+  if (state.problems.length > 0) {
+    throw new Error(`nothing was published:\n  ${state.problems.join("\n  ")}`);
+  }
+  if (state.changes.length === 0 && state.unpushed === 0) {
+    console.log("Nothing to publish.");
+    return;
+  }
+  if (state.changes.length > 0) console.log(`To publish, from ${config.meDir}:\n  ${state.changes.join("\n  ")}`);
+  if (state.unpushed > 0) console.log(`${state.unpushed} commit${state.unpushed === 1 ? "" : "s"} not pushed yet.`);
+  console.log(`\n${WARNING}\n`);
+  if (values.yes !== true) {
+    if (!process.stdin.isTTY) throw new UsageError("not asking without a terminal. Pass --yes to publish.");
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await rl.question("Publish? [y/N] ");
+    rl.close();
+    if (!/^y(es)?$/i.test(answer.trim())) {
+      console.log("Nothing was published.");
+      return;
+    }
+  }
+  const done = await publishRepository(config.meDir, config.keyFile);
+  if (done.committed.length > 0) console.log(`Committed ${done.committed.length} file${done.committed.length === 1 ? "" : "s"}.`);
+  console.log(done.pushed ? "Pushed. It is published." : "Nothing to push.");
 }
 
 function show(p: Profile): void {
@@ -67,7 +110,7 @@ function show(p: Profile): void {
   if (p.bio !== "") console.log(`\n${p.bio}`);
 }
 
-const commands: Record<string, (args: string[]) => Promise<void>> = { init, keygen, profile };
+const commands: Record<string, (args: string[]) => Promise<void>> = { init, keygen, profile, publish };
 
 const [name, ...rest] = process.argv.slice(2);
 const command = name === undefined ? undefined : commands[name];

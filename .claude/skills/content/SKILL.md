@@ -44,8 +44,9 @@ description: Read this when you add a kind of content, change what is stored in 
 3. A command that removes or edits content must say that copies may remain.
    That includes the content repository's own git history, which still
    holds every version ever pushed.
-4. Tell the user this before their first publish, in plain words, and do not
-   publish until they have seen it.
+4. Tell the user this in plain words before every publish, and do not
+   publish until they have seen it. The tools keep no record of what a user
+   has seen, so the warning is shown each time.
 5. Do not build a feature whose safety depends on recalling content: no
    "unsend", no expiring posts, no delete-for-everyone.
 6. The same applies to the profile and its connections. A removed connection

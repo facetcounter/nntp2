@@ -4,7 +4,16 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { listConnections, refreshConnections } from "../src/connections.ts";
-import { createKeyFile, initRepository, loadKeyFile, ownStatus, updateOwnProfile } from "../src/store.ts";
+import {
+  createKeyFile,
+  initRepository,
+  loadKeyFile,
+  ownStatus,
+  publish,
+  PublishError,
+  publishState,
+  updateOwnProfile,
+} from "../src/store.ts";
 
 export interface Paths {
   readonly meDir: string;
@@ -97,15 +106,38 @@ async function route_(route: string, req: IncomingMessage, paths: Paths): Promis
     case "POST /api/connections/refresh":
       return refreshConnections(connectionsDir, await connectionLines(paths));
 
+    case "GET /api/publish":
+      await readyStatus(paths);
+      return publishState(meDir, keyFile);
+
+    case "POST /api/publish": {
+      const body = await readJson(req);
+      if (typeof body !== "object" || body === null || (body as Record<string, unknown>)["confirm"] !== true) {
+        throw new BadRequest('publishing is permanent. Send "confirm": true to publish.');
+      }
+      await readyStatus(paths);
+      try {
+        return (await publish(meDir, keyFile)).state;
+      } catch (e) {
+        if (e instanceof PublishError) throw new BadRequest(e.message);
+        throw e;
+      }
+    }
+
     default:
       throw new NotFound();
   }
 }
 
-async function connectionLines(paths: Paths) {
+/** The user's status, or a 400 if they have no profile yet. */
+async function readyStatus(paths: Paths) {
   const status = await ownStatus(paths.meDir, paths.keyFile);
   if (status.profile === undefined) throw new BadRequest("make your profile first");
-  return status.profile.connections;
+  return status;
+}
+
+async function connectionLines(paths: Paths) {
+  return (await readyStatus(paths)).profile!.connections;
 }
 
 function send(res: ServerResponse, code: number, body: unknown): void {

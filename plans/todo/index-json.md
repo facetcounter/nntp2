@@ -1,6 +1,6 @@
 # index.json
 
-Build `<public key>/index.json` from the signed files, as described under "The index" in `docs/format.md`. Static hosts need it to list a user's items.
+Build `<public key>/index.json` from the signed files, as described under "The index" in `docs/format.md`. Static hosts need it to list a user's items. `nntp2 publish` must rebuild it before it commits, once it exists.
 
 ## Open questions
 
