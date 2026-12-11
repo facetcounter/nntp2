@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { root } from "../src/config.ts";
 import { loadIdentity } from "../src/keys.ts";
 import { readProfile, writeProfile } from "../src/profile.ts";
+import * as helpers from "./helpers.ts";
 
 /** A fresh content repository: an empty git repository in a temp directory. */
 function repo(): string {
@@ -87,6 +88,57 @@ test("init clones into an empty directory that is already there", () => {
   fs.mkdirSync(me);
   assert.equal(nntp2(me, "init", bare()).status, 0);
   assert.equal(git(me, "check-ignore", "-q", "identity.key").status, 0);
+});
+
+/** A bare repository with `files` committed and pushed to it. */
+function bareWith(files: Record<string, string>): string {
+  const url = bare();
+  const work = helpers.tempDir("work");
+  helpers.git(work, "init", "-q");
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(work, name)), { recursive: true });
+    fs.writeFileSync(path.join(work, name), text);
+  }
+  helpers.git(work, "add", "-A");
+  helpers.git(work, "commit", "-qm", "files");
+  helpers.git(work, "push", "-q", url, "HEAD:main");
+  return url;
+}
+
+test("init refuses a repository that is not a content repository, and leaves nothing behind", () => {
+  const me = newMe();
+  const run = nntp2(me, "init", bareWith({ "README.md": "# code\n", "src/cli.ts": "" }));
+  assert.equal(run.status, 1);
+  assert.match(run.err, /not a content repository: it holds README\.md, src/);
+  assert.ok(!fs.existsSync(me));
+});
+
+test("init refuses a repository with two users' trees", () => {
+  const me = newMe();
+  fs.mkdirSync(me);
+  const run = nntp2(me, "init", bareWith({ [`${"a".repeat(64)}/x`]: "", [`${"b".repeat(64)}/x`]: "" }));
+  assert.equal(run.status, 1);
+  assert.match(run.err, /2 users' trees/);
+  assert.deepEqual(fs.readdirSync(me), [], "an empty directory that was there stays, empty");
+});
+
+test("init accepts a content repository that already has a profile", async () => {
+  const user = await helpers.publishedUser("returning");
+  const me = newMe();
+  const run = nntp2(me, "init", user.url);
+  assert.equal(run.status, 0, run.err);
+  assert.ok(fs.existsSync(path.join(me, user.identity.publicKey, "profile.txt")));
+  assert.equal(git(me, "check-ignore", "-q", "identity.key").status, 0);
+});
+
+test("init again on a clone that is not a content repository fails and leaves it alone", () => {
+  const url = bareWith({ "README.md": "# code\n" });
+  const me = newMe();
+  assert.equal(spawnSync("git", ["clone", "-q", url, me]).status, 0);
+  const run = nntp2(me, "init", url);
+  assert.equal(run.status, 1);
+  assert.match(run.err, /not a content repository/);
+  assert.deepEqual(fs.readdirSync(me).sort(), [".git", "README.md"]);
 });
 
 test("init with a URL that cannot be cloned leaves nothing behind", () => {

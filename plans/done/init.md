@@ -111,6 +111,17 @@ Differences from the plan:
    `init` created it.
 2. `initRepository` does not run `checkKeyIgnored`. A clone that already
    tracks a key file is caught by `keygen` and, later, by `publish`.
-3. The URL must match `origin` exactly for a second `init` to count as the
+3. Added after trying it: `init` refuses a repository that is not a
+   content repository. The plan let any repository through, and the code
+   repository was cloned into `me/` by mistake. After cloning, `init`
+   lists what is committed at the top of the tree, and allows only
+   `.gitignore` and at most one `<public key>/` directory, as "Content
+   repositories" in the format says. Anything else fails, and the clone is
+   removed as for a failed clone. An existing clone of the same URL is
+   checked too, but never removed. A README or license added on GitHub
+   when creating the repository counts as something else, so the app and
+   the message say to create it empty. `committedTopLevel` in `src/git.ts`
+   does the listing.
+4. The URL must match `origin` exactly for a second `init` to count as the
    same repository. `git@github.com:a/b.git` and `https://github.com/a/b`
    are treated as different.

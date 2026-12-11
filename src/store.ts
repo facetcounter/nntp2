@@ -5,8 +5,8 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { clone, isIgnored, isRepository, isTracked, remoteUrl } from "./git.ts";
-import { type Identity, loadIdentity, newIdentity } from "./keys.ts";
+import { clone, committedTopLevel, isIgnored, isRepository, isTracked, remoteUrl } from "./git.ts";
+import { type Identity, loadIdentity, newIdentity, PUBLIC_KEY } from "./keys.ts";
 import { HANDLE, type NewProfile, type Profile, readProfile, writeProfile } from "./profile.ts";
 import type { Status } from "./views.ts";
 
@@ -59,13 +59,18 @@ export async function ignoreKeyFile(meDir: string, keyFile: string): Promise<voi
  * Clones the user's content repository from `url` into `meDir`, then makes
  * git ignore the key file. Running it again with the same URL only does the
  * second part. Refuses when `meDir` holds anything else, and never deletes
- * or overwrites it. A failed clone leaves nothing behind that it made.
+ * or overwrites it. Refuses a repository that is not a content repository,
+ * such as this code repository pasted by mistake. A failed clone leaves
+ * nothing behind that it made.
  */
 export async function initRepository(meDir: string, keyFile: string, url: string): Promise<Status> {
   const made = await claimDir(meDir, url);
-  if (made !== "cloned already") {
+  if (made === "cloned already") {
+    checkContentRepository(meDir, url);
+  } else {
     try {
       await clone(url, meDir);
+      checkContentRepository(meDir, url);
     } catch (e) {
       if (made === "created") await fs.rm(meDir, { recursive: true, force: true });
       else await emptyDir(meDir);
@@ -74,6 +79,26 @@ export async function initRepository(meDir: string, keyFile: string, url: string
   }
   await ignoreKeyFile(meDir, keyFile);
   return ownStatus(meDir, keyFile);
+}
+
+/**
+ * Throws unless what is committed in the clone at `meDir` could be a content
+ * repository: nothing yet, or at most one `<public key>/` directory and a
+ * `.gitignore`. See "Content repositories" in docs/format.md.
+ */
+function checkContentRepository(meDir: string, url: string): void {
+  const names = committedTopLevel(meDir);
+  const others = names.filter((n) => n !== ".gitignore" && !PUBLIC_KEY.test(n));
+  const trees = names.filter((n) => PUBLIC_KEY.test(n));
+  if (others.length === 0 && trees.length <= 1) return;
+  const what =
+    others.length > 0
+      ? `it holds ${others.slice(0, 5).join(", ")}${others.length > 5 ? ", …" : ""}`
+      : `it holds ${trees.length} users' trees`;
+  throw new Error(
+    `${url} is not a content repository: ${what}. Give the URL of your own <handle>-nntp2 repository, ` +
+      "created empty on GitHub with no README, license or .gitignore.",
+  );
 }
 
 /**

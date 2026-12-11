@@ -74,6 +74,18 @@ export async function update(dir: string): Promise<void> {
   await gitAsync(["merge", "--ff-only", "--quiet", "@{upstream}"], dir);
 }
 
+/**
+ * The names at the top of the tree committed at `HEAD`, or none when the
+ * repository has no commits yet. Only what is committed counts, so ignored
+ * and untracked files, such as a key file, are not listed.
+ */
+export function committedTopLevel(dir: string): string[] {
+  if (git(dir, ["rev-parse", "--verify", "--quiet", "HEAD"]).status !== 0) return [];
+  const { status, stdout } = git(dir, ["ls-tree", "--name-only", "-z", "HEAD"]);
+  if (status !== 0) throw new Error(`could not list the files in ${dir}`);
+  return stdout.split("\0").filter((n) => n !== "");
+}
+
 /** The URL of the clone's `origin` remote, or undefined if it has none. */
 export function remoteUrl(dir: string): string | undefined {
   const { status, stdout } = git(dir, ["remote", "get-url", "origin"]);

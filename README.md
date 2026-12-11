@@ -176,9 +176,12 @@ nntp2 publish                                 verify, rebuild index.json, commit
 
 1. `init` clones your content repository into `me/`, then adds the key file
    to its `.gitignore` if git does not already ignore it. Create the
-   repository on GitHub first; it may be empty. `init` refuses when `me/`
-   already holds anything but a clone of the same URL, and running it again
-   with the same URL is safe. It does not commit the `.gitignore` change.
+   repository on GitHub first, with nothing in it. `init` refuses a
+   repository whose commits hold anything but `.gitignore` and one
+   `<public key>/` tree, so pasting the URL of some other repository fails
+   and leaves nothing behind. It also refuses when `me/` already holds
+   anything but a clone of the same URL, and running it again with the same
+   URL is safe. It does not commit the `.gitignore` change.
 2. `keygen` makes the key file. It never overwrites one. Before it writes
    the key, it adds the key file to the content repository's `.gitignore`
    if git does not already ignore it, then checks that git ignores it.
