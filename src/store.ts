@@ -23,7 +23,7 @@ import { type Connection, HANDLE, type NewProfile, type Profile, readProfile, wr
 import { ID, type Ref } from "./ref.ts";
 import { now } from "./signed.ts";
 import { readTree } from "./tree.ts";
-import type { PublishState, Status } from "./views.ts";
+import type { Change, PublishState, Status } from "./views.ts";
 
 export type { PublishState, Stage, Status } from "./views.ts";
 
@@ -425,7 +425,26 @@ export async function publishState(meDir: string, keyFile: string): Promise<Publ
   if (tree.profile === undefined && !tree.problems.some((p) => p.path === `${publicKey}/profile.txt`)) {
     problems.push(`you have no profile yet. Make one with "nntp2 profile --handle <h>".`);
   }
-  return { changes: changes(meDir, publishPaths(publicKey)), unpushed: unpushed(meDir), problems };
+  const items = new Map(tree.items.map((i) => [`${i.key.author}/${i.key.id}/${i.key.version}.txt`, i]));
+  return {
+    changes: changes(meDir, publishPaths(publicKey)).map((c): Change => ({ ...c, what: describe(c.path, items) })),
+    unpushed: unpushed(meDir),
+    problems,
+  };
+}
+
+/** What a file in the user's content repository is, in a few words. */
+function describe(file: string, items: ReadonlyMap<string, Item>): string {
+  if (file === ".gitignore") return "keeps your private key out of git";
+  if (file.endsWith("/profile.txt")) return "your profile";
+  const item = items.get(file);
+  // Removed, or it fails verification and is listed as a problem.
+  if (item === undefined) return "a post, reply or reaction";
+  if (isReaction(item)) return `your reaction ${reactionEmoji(item)}`;
+  const text = (item.title ?? new TextDecoder().decode(item.body)).trim().replace(/\s+/g, " ");
+  const start = [...text];
+  const what = `your ${item.refs.length > 0 ? "reply" : "post"} "${start.length > 60 ? start.slice(0, 60).join("") + "…" : text}"`;
+  return item.key.version > 1 ? `an edit of ${what}` : what;
 }
 
 /** A publish that was refused or failed part way. The message says what to do. */
@@ -453,7 +472,7 @@ export async function publish(meDir: string, keyFile: string): Promise<Published
   const { publicKey } = await loadKeyFile(keyFile);
   if (before.changes.length > 0) {
     const profile = await readOwnProfile(meDir, publicKey);
-    commit(meDir, before.changes, `Publish ${now()}`, {
+    commit(meDir, before.changes.map((c) => c.path), `Publish ${now()}`, {
       name: profile?.handle ?? publicKey.slice(0, 16),
       email: `${publicKey}@nntp2.invalid`,
     });
@@ -470,7 +489,7 @@ export async function publish(meDir: string, keyFile: string): Promise<Published
     }
     pushed = true;
   }
-  return { committed: before.changes, pushed, state: await publishState(meDir, keyFile) };
+  return { committed: before.changes.map((c) => c.path), pushed, state: await publishState(meDir, keyFile) };
 }
 
 async function exists(file: string): Promise<boolean> {

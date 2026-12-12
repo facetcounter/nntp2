@@ -10,6 +10,7 @@ import { root } from "../src/config.ts";
 import { writeItem } from "../src/item.ts";
 import { loadKeyFile, writeOwnProfile } from "../src/store.ts";
 import { emptyRepo, git, newUser, publishedUser, remoteFiles, tempDir } from "./helpers.ts";
+import type { Change } from "../src/views.ts";
 
 /** Runs the API, without the front end, for the content repository at `paths`. */
 async function serve(paths: Paths): Promise<{ url: string; close: () => void }> {
@@ -145,6 +146,30 @@ test("adding a connection returns it in the list, and a bad request is a 400", a
   }
 });
 
+test("what is not published says whether each file is new, changed or removed", async () => {
+  const user = await newUser("brianKantor");
+  const app = await serve({ meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") });
+  const unpublished = async () =>
+    ((await call(app.url, "GET", "/api/publish")).json["changes"] as Change[]).map((c) => `${c.kind}: ${c.what}`).sort();
+  try {
+    const posted = await call(app.url, "POST", "/api/posts", { text: "x".repeat(80) });
+    const ref = (posted.json as unknown as FeedJson).threads[0]!.item!.key;
+    assert.ok((await unpublished()).includes(`new: your post "${"x".repeat(60)}…"`));
+    await call(app.url, "POST", "/api/publish", { confirm: true });
+    assert.deepEqual(await unpublished(), []);
+
+    await call(app.url, "POST", "/api/profile", { bio: "Hello" });
+    await call(app.url, "POST", "/api/items/edit", { ref, text: "shorter" });
+    assert.deepEqual(await unpublished(), ["changed: your profile", 'new: an edit of your post "shorter"']);
+    await call(app.url, "POST", "/api/publish", { confirm: true });
+
+    await call(app.url, "POST", "/api/items/remove", { ref });
+    assert.deepEqual(await unpublished(), Array(2).fill("removed: a post, reply or reaction"), "both versions");
+  } finally {
+    app.close();
+  }
+});
+
 test("publish lists what is not published, needs confirm, then commits and pushes", async () => {
   const user = await newUser("brianKantor");
   const pk = user.identity.publicKey;
@@ -152,7 +177,10 @@ test("publish lists what is not published, needs confirm, then commits and pushe
   try {
     const state = await call(app.url, "GET", "/api/publish");
     assert.equal(state.code, 200, state.text);
-    assert.deepEqual((state.json["changes"] as string[]).sort(), [".gitignore", `${pk}/profile.txt`]);
+    assert.deepEqual(state.json["changes"], [
+      { path: ".gitignore", kind: "new", what: "keeps your private key out of git" },
+      { path: `${pk}/profile.txt`, kind: "new", what: "your profile" },
+    ]);
     assert.deepEqual(state.json["problems"], []);
 
     assert.equal((await call(app.url, "POST", "/api/publish", {})).code, 400);
@@ -208,7 +236,7 @@ test("posting returns a feed led by the new post, and a fetched connection's pos
       [true, "philLapsley", "Hi", "From phil."],
     );
     const unpublished = await call(app.url, "GET", "/api/publish");
-    assert.ok((unpublished.json["changes"] as string[]).includes(`${feed[0]!.key}.txt`));
+    assert.ok((unpublished.json["changes"] as Change[]).some((c) => c.path === `${feed[0]!.key}.txt` && c.what === 'your post "Hi"'));
 
     // brian publishes a post, and phil connects to him and fetches.
     const { raw, key } = await writeItem(brian.identity, {
@@ -279,9 +307,9 @@ test("a reply and a reaction to a connection's post show under it, and the react
       [["philLapsley", true, "Nice."]],
     );
     assert.deepEqual(thread!.reactions, [{ emoji: "👍", count: 1, mine: true, names: ["philLapsley"] }]);
-    const unpublished = (await call(app.url, "GET", "/api/publish")).json["changes"] as string[];
-    const items = unpublished.filter((p) => !p.endsWith("profile.txt") && p !== ".gitignore");
-    assert.equal(items.length, 2, `the reply and the reaction: ${unpublished.join(", ")}`);
+    const unpublished = (await call(app.url, "GET", "/api/publish")).json["changes"] as Change[];
+    const items = unpublished.filter((c) => !c.path.endsWith("profile.txt") && c.path !== ".gitignore");
+    assert.deepEqual(items.map((c) => c.what).sort(), ["your reaction 👍", 'your reply "Nice."']);
 
     const removed = await call(app.url, "POST", "/api/reactions/remove", { ref, emoji: "👍" });
     assert.equal(removed.code, 200, removed.text);

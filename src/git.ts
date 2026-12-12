@@ -5,6 +5,7 @@
 import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import type { Change } from "./views.ts";
 
 function git(dir: string, args: readonly string[]): { status: number | null; stdout: string } {
   const result = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
@@ -101,19 +102,22 @@ export function remoteUrl(dir: string): string | undefined {
  * added, deleted or untracked, each relative to the repository. Ignored
  * files are left out. No network.
  */
-export function changes(dir: string, paths: readonly string[]): string[] {
+export function changes(dir: string, paths: readonly string[]): Pick<Change, "path" | "kind">[] {
   const { status, stdout } = git(dir, ["status", "--porcelain", "-z", "--untracked-files=all", "--", ...paths]);
   if (status !== 0) throw new Error(`could not read the status of ${dir}`);
-  const out: string[] = [];
+  const out: Pick<Change, "path" | "kind">[] = [];
   const parts = stdout.split("\0");
   for (let i = 0; i < parts.length; i++) {
     const entry = parts[i]!;
     if (entry.length < 4) continue;
-    out.push(entry.slice(3));
+    // Two letters: the index, then the working tree, which is what gets committed.
+    const status = entry.slice(0, 2);
+    const kind = status[1] === "D" || status === "D " ? "removed" : /[?ARC]/.test(status) ? "new" : "changed";
+    out.push({ path: entry.slice(3), kind });
     // A rename or copy is followed by the path it came from.
     if (entry[0] === "R" || entry[0] === "C") {
       const from = parts[++i];
-      if (from !== undefined && from !== "") out.push(from);
+      if (entry[0] === "R" && from !== undefined && from !== "") out.push({ path: from, kind: "removed" });
     }
   }
   return out;

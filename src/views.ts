@@ -40,10 +40,19 @@ export interface Connections {
   readonly strays: readonly string[];
 }
 
+/** One file that differs from what is committed. */
+export interface Change {
+  /** Relative to the content repository. */
+  readonly path: string;
+  readonly kind: "new" | "changed" | "removed";
+  /** What the file is, in words, such as `your profile`. */
+  readonly what: string;
+}
+
 /** What is saved in your content repository and not published yet. */
 export interface PublishState {
-  /** Paths, relative to the content repository, changed and not committed. */
-  readonly changes: readonly string[];
+  /** Files that differ from what is committed. */
+  readonly changes: readonly Change[];
   /** Commits not pushed yet. */
   readonly unpushed: number;
   /** What would stop a publish. A publish needs this to be empty. */

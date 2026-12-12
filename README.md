@@ -206,7 +206,8 @@ nntp2 publish [--yes]                         verify, commit and push me/
    problem. It commits `<public key>/` and `.gitignore`, and nothing else in
    `me/`, then pushes to `origin`. The commit is by your handle, with the
    address `<public key>@nntp2.invalid`, so your own git name and email are
-   never published. It shows the files and a warning that publishing is
+   never published. It shows each file, what it is and whether it is new,
+   changed or removed, and a warning that publishing is
    permanent, and asks before it does anything; `--yes` skips the question.
    A push that fails leaves the commit, and the next `publish` pushes it. It
    never pulls, merges or forces. It does not write `index.json` yet.
@@ -285,11 +286,12 @@ is not done yet:
 3. **No profile.** The app shows your public key and asks for a handle and an
    optional bio, then signs and writes the profile.
 4. **Ready.** The app shows your profile, the feed and your connections,
-   and a bar that says whether everything is published. Under your name is
+   and a bar that lists what is not published: each file, what it is, and
+   whether it is new, changed or removed. Under your name is
    the `connection` line for you, exactly as it will stand in the profile of
    someone who adds you, and a button that copies it. They paste it into
    "Add connection". It works once your profile is published. "Publish" shows
-   the files and the warning, and publishes only when you confirm.
+   the warning, and publishes only when you confirm.
 
 The feed:
 

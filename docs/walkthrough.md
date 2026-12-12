@@ -25,7 +25,8 @@ The [README](../README.md) explains the ideas and the exact rules.
 Two actions come up in every scenario:
 
 1. **Publish** makes what you did visible to others. In the bar at the top,
-   press "Publish", read the files and the warning, then press "Publish now".
+   read the list of what is not published, press "Publish", read the warning,
+   then press "Publish now".
    The bar then says "Everything is published".
 2. **Fetch** gets what others published. Under "Connections", press "Fetch
    all". The app does not fetch by itself.
@@ -54,7 +55,10 @@ The scenarios publish to each person's real repository on GitHub.
 
 ## 1. Everyone publishes their profile
 
-1. **Phil**, **Brian** and **facetcounter** each publish.
+1. **Phil**, **Brian** and **facetcounter** each look at the bar at the top.
+   It lists two new files: their profile, and a `.gitignore` that the app
+   made to keep their private key out of git.
+2. **Phil**, **Brian** and **facetcounter** each publish.
 
 **Each sees** "Everything is published", "No posts yet", and "No connections
 in your profile yet".

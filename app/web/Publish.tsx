@@ -4,8 +4,8 @@ import { api } from "./api.ts";
 import { useAction } from "./useAction.ts";
 
 /**
- * Says whether everything is published, and publishes after the user has
- * seen the list of files and the warning. `revision` changes whenever
+ * Lists what is not published, and publishes after the user has seen the
+ * warning. `revision` changes whenever
  * something is saved, so the bar reads the state from disk again.
  */
 export function PublishBar({ revision }: { revision: string }) {
@@ -47,20 +47,19 @@ export function PublishBar({ revision }: { revision: string }) {
           </ul>
         </>
       )}
+      {state.changes.length > 0 && (
+        <ul className="changes small">
+          {state.changes.map((c) => (
+            <li key={c.path}>
+              <span className="type">{c.kind}</span> {c.what}
+              <br />
+              <code className="muted">{c.path}</code>
+            </li>
+          ))}
+        </ul>
+      )}
       {open && (
         <div className="panel">
-          {state.changes.length > 0 && (
-            <>
-              <p className="small">These files will be published:</p>
-              <ul className="small">
-                {state.changes.map((c) => (
-                  <li key={c}>
-                    <code>{c}</code>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
           {state.unpushed > 0 && (
             <p className="small">
               {state.unpushed} commit{state.unpushed === 1 ? "" : "s"} not pushed yet.

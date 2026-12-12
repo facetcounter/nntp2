@@ -346,7 +346,10 @@ async function publish(args: string[]): Promise<void> {
     console.log("Nothing to publish.");
     return;
   }
-  if (state.changes.length > 0) console.log(`To publish, from ${config.meDir}:\n  ${state.changes.join("\n  ")}`);
+  if (state.changes.length > 0) {
+    console.log(`To publish, from ${config.meDir}:`);
+    for (const c of state.changes) console.log(`  ${c.kind.padEnd(7)}  ${c.path}  (${c.what})`);
+  }
   if (state.unpushed > 0) console.log(`${state.unpushed} commit${state.unpushed === 1 ? "" : "s"} not pushed yet.`);
   console.log(`\n${WARNING}\n`);
   if (values.yes !== true) {
