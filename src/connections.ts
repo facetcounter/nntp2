@@ -1,7 +1,8 @@
 /**
  * Your connections, as local copies of their repositories in the connections
- * directory. This reads the copies and fetches them, and never writes in
- * them any other way. Every problem with one connection becomes a warning on
+ * directory. The directory is a cache of your profile's connections: anything
+ * else in it is deleted. This reads the copies and fetches them, and never
+ * writes in them any other way. Every problem with one connection becomes a warning on
  * that connection, so one bad repository never stops the rest from showing.
  */
 import fs from "node:fs/promises";
@@ -42,10 +43,16 @@ export async function listConnections(dir: string, connections: readonly Connect
 /**
  * Copies each connection that has no copy yet and fetches every other one,
  * then lists them. A connection that cannot be reached keeps its last copy
- * and gets a warning. Strays are left alone.
+ * and gets a warning. Deletes every stray.
  */
 export async function refreshConnections(dir: string, connections: readonly Connection[]): Promise<Connections> {
   await fs.mkdir(dir, { recursive: true });
+  // Without case, because on some disks `Phil` and `phil` are one folder.
+  const names = new Set(connections.map((c) => dirName(c).toLowerCase()));
+  for (const stray of (await entries(dir)).filter((e) => !names.has(e.toLowerCase()))) {
+    // One that cannot be deleted is still listed as a stray.
+    await fs.rm(path.join(dir, stray), { recursive: true, force: true }).catch(() => undefined);
+  }
   const problems = new Map<string, string>();
   const seen = new Set<string>();
   await Promise.all(
@@ -55,8 +62,11 @@ export async function refreshConnections(dir: string, connections: readonly Conn
       seen.add(name);
       const copy = path.join(dir, name);
       try {
-        if (await exists(copy)) await update(copy);
-        else await clone(c.location, copy);
+        if (isRepository(copy)) await update(copy);
+        else {
+          await fs.rm(copy, { recursive: true, force: true });
+          await clone(c.location, copy);
+        }
       } catch (e) {
         problems.set(c.publicKey, `could not fetch: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -89,7 +99,7 @@ export interface ConnectRequest {
  * profile in it, adds a `connection` line for that public key to the user's
  * profile, and gives the copy its name. The copy is made under a dot name,
  * which is never listed as a stray, and renamed only after the profile is
- * written. On any failure the copy is deleted and the profile is unchanged.
+ * written, replacing any stray of that name. On any failure the copy is deleted and the profile is unchanged.
  */
 export async function connect(
   meDir: string,
@@ -144,15 +154,13 @@ export async function connect(
     };
     const name = dirName(connection);
     const taken = own.connections.some((c) => dirName(c).toLowerCase() === name.toLowerCase());
-    if (taken || (await exists(path.join(dir, name)))) {
-      throw new ConnectError(
-        `${taken ? "another connection" : "something in your connections folder"} is already called ${name}. ` +
-          "Pass an alias to call this one something else.",
-      );
+    if (taken) {
+      throw new ConnectError(`another connection is already called ${name}. Give this one an alias to call it something else.`);
     }
 
     const updated = await addOwnConnection(meDir, identity, connection);
     try {
+      await fs.rm(path.join(dir, name), { recursive: true, force: true });
       await fs.rename(incoming, path.join(dir, name));
     } catch {
       // The connection is in the profile; it shows as not fetched, and "Fetch all" copies it.

@@ -48,9 +48,10 @@ done
 node=(node)
 command -v mise >/dev/null && node=(mise exec -C "$here" -- node)
 
-# The public key a content repository holds: the name of its one tree.
+# The public key a content repository holds: the name of its one tree. Prints
+# nothing, and still succeeds, for a user who has not made an identity yet.
 key_of() {
-  ls "$1" 2>/dev/null | grep -E '^[0-9a-f]{64}$' | head -1
+  ls "$1" 2>/dev/null | grep -E '^[0-9a-f]{64}$' | head -1 || true
 }
 
 if [ ${#wanted[@]} -eq 0 ]; then

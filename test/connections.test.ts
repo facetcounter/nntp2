@@ -124,7 +124,7 @@ test("a tampered profile is treated as missing", async () => {
   assert.match(view?.warnings.join(" ") ?? "", /no valid profile/);
 });
 
-test("anything in the folder that no connection accounts for is a stray, and nothing is read from it", async () => {
+test("anything in the folder that no connection accounts for is a stray, is not read, and is deleted by a fetch", async () => {
   const brian = await publishedUser("brianKantor");
   const dir = tempDir("connections");
   git(dir, "clone", "-q", brian.url, "brian");
@@ -135,8 +135,31 @@ test("anything in the folder that no connection accounts for is a stray, and not
   assert.deepEqual(list.connections, []);
   assert.deepEqual(list.strays, ["brian", "notes.txt"]);
 
-  await refreshConnections(dir, []);
-  assert.deepEqual((await listConnections(dir, [])).strays, ["brian", "notes.txt"], "fetching leaves strays alone");
+  assert.deepEqual((await refreshConnections(dir, [])).strays, []);
+  assert.deepEqual(fs.readdirSync(dir), [".gitkeep"], "dot names are kept");
+});
+
+test("a fetch replaces something that is not a clone, and keeps a copy whose name differs only in case", async () => {
+  const phil = await publishedUser("philLapsley");
+  const dir = tempDir("connections");
+  const connection = { publicKey: phil.identity.publicKey, type: "pull", location: phil.url, handle: "philLapsley", others: [] };
+  fs.mkdirSync(path.join(dir, "philLapsley"));
+  const first = await refreshConnections(dir, [connection]);
+  assert.equal(first.connections[0]?.profile?.handle, "philLapsley");
+  fs.writeFileSync(path.join(dir, "philLapsley", "mark"), "");
+  await refreshConnections(dir, [{ ...connection, alias: "PHILLAPSLEY" }]);
+  assert.ok(fs.existsSync(path.join(dir, "philLapsley", "mark")), "the copy was not deleted");
+});
+
+test("connect replaces a stray that has the name it needs", async () => {
+  const me = await newUser("brianKantor");
+  const phil = await publishedUser("philLapsley");
+  const dir = tempDir("connections");
+  fs.mkdirSync(path.join(dir, "philLapsley"));
+  fs.writeFileSync(path.join(dir, "philLapsley", "old"), "");
+  const view = await connectTo(me, dir, phil.url);
+  assert.equal(view.profile?.handle, "philLapsley");
+  assert.equal(fs.existsSync(path.join(dir, "philLapsley", "old")), false);
 });
 
 test("two connections that would share a folder get a warning, and only the first is read", async () => {
@@ -245,8 +268,6 @@ test("connect refuses, and changes nothing, in every case it must", async (t) =>
   const otherSam = await publishedUser("sam");
   const dir = tempDir("connections");
   await connectTo(me, dir, sam.url);
-  fs.mkdirSync(path.join(dir, "stray"));
-  const strayUser = await publishedUser("stray");
   const ownUrl = tempDir("own-remote");
   git(ownUrl, "init", "-q", "--bare", "-b", "main");
   git(me.me, "add", "-A");
@@ -260,7 +281,6 @@ test("connect refuses, and changes nothing, in every case it must", async (t) =>
     ["the user's own repository", ownUrl, {}, /your own repository/],
     ["a key already connected", sam.url, { alias: "sam2" }, /already have a connection .* called sam/],
     ["a name taken by a connection", otherSam.url, {}, /another connection is already called sam.*alias/],
-    ["a name taken by a stray", strayUser.url, {}, /connections folder is already called stray.*alias/],
     ["a bad alias", phil.url, { alias: ".hidden" }, /an alias is/],
     ["a bad key", phil.url, { key: "nope" }, /a public key is/],
     ["a location that cannot be reached", path.join(tempDir("nothing"), "missing.git"), {}, /could not copy/],

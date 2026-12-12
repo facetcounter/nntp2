@@ -21,7 +21,12 @@ const vite = await createVite({
   configFile: false,
   plugins: [react()],
   appType: "spa",
-  server: { middlewareMode: true, hmr: { server } },
+  server: {
+    middlewareMode: true,
+    hmr: { server },
+    // Without this, Vite serves every file under the repository, and me/ is there.
+    fs: { allow: ["app/web", "src", "node_modules"].map((d) => path.join(root, d)) },
+  },
   logLevel: "warn",
 });
 

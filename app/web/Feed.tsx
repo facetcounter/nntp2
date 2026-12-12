@@ -81,6 +81,11 @@ function threadKey(t: ThreadView): string {
   return t.item?.key ?? t.missing!.ref;
 }
 
+/** The version in an item's key, `<public key>/<contentid>/<version>`. */
+function versionOf(item: ItemView): number {
+  return Number(item.key.slice(item.key.lastIndexOf("/") + 1));
+}
+
 function Compose(props: { busy: boolean; onPost: (r: { title?: string; text: string }) => Promise<boolean> }) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -109,15 +114,20 @@ function Compose(props: { busy: boolean; onPost: (r: { title?: string; text: str
   );
 }
 
-/** One item or placeholder, what it can do, and its replies under it. */
-function Thread({ thread, depth, actions }: { thread: ThreadView; depth: number; actions: Actions }) {
+/**
+ * One item or placeholder, what it can do, and its replies under it.
+ * `parentVersion` is the version shown of the item this replies to.
+ */
+function Thread(props: { thread: ThreadView; depth: number; actions: Actions; parentVersion?: number }) {
+  const { thread, depth, actions, parentVersion } = props;
   // Respond to the version shown. A placeholder has no version to give.
   const ref = thread.item?.key ?? thread.missing!.ref;
+  const shown = thread.item === undefined ? undefined : versionOf(thread.item);
   return (
     <li>
       {thread.item !== undefined ? (
         <Own item={thread.item} isPost={depth === 0} actions={actions}>
-          <Item item={thread.item} toVersion={thread.toVersion} />
+          <Item item={thread.item} toVersion={thread.toVersion} parentVersion={parentVersion} />
         </Own>
       ) : (
         <Missing missing={thread.missing!} />
@@ -126,7 +136,13 @@ function Thread({ thread, depth, actions }: { thread: ThreadView; depth: number;
       {thread.replies.length > 0 && (
         <ul className={depth < MAX_INDENT ? "replies" : "replies flat"}>
           {thread.replies.map((r) => (
-            <Thread key={threadKey(r)} thread={r} depth={depth + 1} actions={actions} />
+            <Thread
+              key={threadKey(r)}
+              thread={r}
+              depth={depth + 1}
+              actions={actions}
+              {...(shown === undefined ? {} : { parentVersion: shown })}
+            />
           ))}
         </ul>
       )}
@@ -135,8 +151,9 @@ function Thread({ thread, depth, actions }: { thread: ThreadView; depth: number;
 }
 
 /** One item. Other people's text is shown only as text, never as HTML. */
-function Item({ item, toVersion }: { item: ItemView; toVersion: number | undefined }) {
-  const shown = Number(item.key.slice(item.key.lastIndexOf("/") + 1));
+function Item(props: { item: ItemView; toVersion: number | undefined; parentVersion: number | undefined }) {
+  const { item, toVersion, parentVersion } = props;
+  const toEarlier = toVersion !== undefined && parentVersion !== undefined && toVersion < parentVersion;
   return (
     <>
       <div className="small">
@@ -144,7 +161,7 @@ function Item({ item, toVersion }: { item: ItemView; toVersion: number | undefin
         <span className="muted">
           · {when(item.created)}
           {item.edited && " · edited"}
-          {toVersion !== undefined && (toVersion < shown ? " · to an earlier version" : ` · to version ${toVersion}`)}
+          {toVersion !== undefined && (toEarlier ? " · to an earlier version" : ` · to version ${toVersion}`)}
         </span>
       </div>
       {item.title !== undefined && <h3>{item.title}</h3>}

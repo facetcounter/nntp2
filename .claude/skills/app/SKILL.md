@@ -20,10 +20,14 @@ does is in "The local app" in the [README](../../../README.md).
 3. `app/web/` is the React front end. It talks to the server only through
    `app/web/api.ts`, and keeps no state besides what the server last
    returned. Reload must always show the truth on disk.
-4. The front end imports types only, from `app/types.ts`, which takes them
-   from `src/views.ts`. It never imports a file that uses Node modules.
+4. The front end takes the API's types from `app/types.ts`, which takes them
+   from `src/views.ts`. The only code it imports from `src/` is the format
+   code, such as `src/connectionline.ts`, for display and checks, so the app
+   and the files agree on what a line looks like. It never imports a file
+   that uses Node modules.
    `app/web/tsconfig.json` has no Node types, so `npm run typecheck`
    catches a mistake.
+5. Write all code in TypeScript, in the front end and in tests.
 
 ## Security
 
@@ -37,6 +41,10 @@ does is in "The local app" in the [README](../../../README.md).
    in a request. A user with an existing key copies the file into place,
    and the app tells them how. `test/server.test.ts` checks every status
    response for the secret.
+4. Vite serves only the directories in `server.fs.allow` in
+   `app/server.ts`. Never add the repository's root: `me/`, with the key
+   file, is under it. Vite's own list of refused names covers `*.key`, but
+   the key file's name is a setting.
 
 ## The API
 
@@ -76,7 +84,12 @@ does is in "The local app" in the [README](../../../README.md).
 8. Respond to the version the user was looking at: send `item.key`, which
    is versioned, as the `ref`. A placeholder has only the unversioned
    `missing.ref`.
-9. Show other people's text only as text, in a React text node. Never put
+9. Show a connection to copy or paste as the `connection` line in the
+   [format](../../../docs/format.md), not as a command. In "Add connection"
+   the line is the only state, and the boxes read and write its fields
+   through `src/connectionline.ts`. A second copy of a field could disagree
+   with the line.
+10. Show other people's text only as text, in a React text node. Never put
    it in HTML with `dangerouslySetInnerHTML`, and never render Markdown
    from it without a plan that says how it is made safe.
 

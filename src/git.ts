@@ -15,7 +15,8 @@ function git(dir: string, args: readonly string[]): { status: number | null; std
 /** Reports whether `dir` is the top of a git working tree. */
 export function isRepository(dir: string): boolean {
   const { status, stdout } = git(dir, ["rev-parse", "--show-toplevel"]);
-  return status === 0 && fs.realpathSync(stdout.trim()) === fs.realpathSync(dir);
+  // `native` gives the name as the disk has it, where case does not tell two names apart.
+  return status === 0 && fs.realpathSync.native(stdout.trim()) === fs.realpathSync.native(dir);
 }
 
 /** Reports whether git ignores `file`, a path relative to the repository at `dir`. */

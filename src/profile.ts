@@ -86,8 +86,8 @@ export interface NewProfile {
 const KNOWN = new Set(["nntp2", "author", "handle", "updated", "connection", "id"]);
 
 /** Fields of a `connection` header, in the order they are written. */
-const FIELDS = ["key", "type", "location", "handle", "alias"];
-const FIELD_NAME = /^[a-z0-9-]+$/;
+export const FIELDS: readonly string[] = ["key", "type", "location", "handle", "alias"];
+export const FIELD_NAME = /^[a-z0-9-]+$/;
 
 /** Signs a profile. Returns the file's bytes. */
 export async function writeProfile(identity: Identity, profile: NewProfile): Promise<Bytes> {
@@ -112,7 +112,8 @@ export async function writeProfile(identity: Identity, profile: NewProfile): Pro
   return writeSigned(identity, headers, new TextEncoder().encode(profile.bio ?? ""));
 }
 
-function formatConnection(c: Connection): string {
+/** The value of a `connection` header. */
+export function formatConnection(c: Connection): string {
   const fields: [string, string][] = [
     ["key", c.publicKey],
     ["type", c.type],

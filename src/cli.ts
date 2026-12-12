@@ -204,11 +204,10 @@ async function disconnect(args: string[]): Promise<void> {
 async function pull(args: string[]): Promise<void> {
   parseArgs({ args, options: {}, allowPositionals: false });
   const profile = await ownProfile();
+  const listed = await refreshConnections(config.connectionsDir, profile.connections);
   if (profile.connections.length === 0) {
     console.log(`You have no connections. Add one with "nntp2 connect <location>".`);
-    return;
   }
-  const listed = await refreshConnections(config.connectionsDir, profile.connections);
   showConnections(listed, (v) => (v.fetchedAt === undefined ? "not fetched" : `fetched ${v.fetchedAt}`));
 }
 
@@ -247,7 +246,7 @@ function showConnections(
     for (const w of v.warnings) console.log(`  warning: ${w}`);
   }
   if (listed.strays.length > 0) {
-    console.log(`Not in your profile, and not read: ${listed.strays.join(", ")}`);
+    console.log(`Not in your profile, not read, and deleted by the next "nntp2 pull": ${listed.strays.join(", ")}`);
   }
 }
 

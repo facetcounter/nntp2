@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { formatConnectionLine } from "../../src/connectionline.ts";
 import type { Status } from "../types.ts";
 import { api } from "./api.ts";
 import { PublicKey, when } from "./common.tsx";
@@ -209,7 +210,7 @@ function Ready({ status, onChange }: { status: Status; onChange: (s: Status) => 
             Edit
           </button>
         </div>
-        <AddMe location={status.location} publicKey={profile.publicKey} />
+        <AddMe location={status.location} publicKey={profile.publicKey} handle={profile.handle} />
         {profile.bio && <p>{profile.bio}</p>}
         <p className="muted small">
           Profile signed {when(profile.updated)} · {status.meDir}
@@ -225,10 +226,11 @@ function Ready({ status, onChange }: { status: Status; onChange: (s: Status) => 
 }
 
 /**
- * The command someone else runs to add you as a connection, with a button
- * that copies it. Their copy is checked against your public key.
+ * The `connection` line for you, as it will stand in the profile of someone
+ * who adds you, with a button that copies it.
  */
-function AddMe({ location, publicKey }: { location: string | undefined; publicKey: string }) {
+function AddMe(props: { location: string | undefined; publicKey: string; handle: string | undefined }) {
+  const { location, publicKey, handle } = props;
   const [copied, setCopied] = useState(false);
   if (location === undefined) {
     return (
@@ -237,7 +239,13 @@ function AddMe({ location, publicKey }: { location: string | undefined; publicKe
       </p>
     );
   }
-  const line = `nntp2 connect ${location} --key ${publicKey}`;
+  const line = formatConnectionLine({
+    publicKey,
+    type: "pull",
+    location,
+    ...(handle === undefined ? {} : { handle }),
+    others: [],
+  });
   return (
     <div className="add-me small">
       <div className="row">
@@ -256,8 +264,8 @@ function AddMe({ location, publicKey }: { location: string | undefined; publicKe
       </div>
       <pre>{line}</pre>
       <p className="muted">
-        Send this to someone who wants to read you. It works once your profile is published. In the app, they paste the
-        location and public key into "Add connection".
+        Send this to someone who wants to read you. They paste it into "Add connection" in their app. It works once your
+        profile is published.
       </p>
     </div>
   );

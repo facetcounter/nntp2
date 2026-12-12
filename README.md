@@ -13,6 +13,7 @@ written yet.
 | Document                                 | What it covers                              |
 |------------------------------------------|---------------------------------------------|
 | This README                              | What nntp2 is, how it is arranged, how to work on it |
+| [docs/walkthrough.md](docs/walkthrough.md) | What people can do in the app, as scenarios between several users |
 | [docs/format.md](docs/format.md)         | The file format: what is in a content repository |
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
 | [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, finished work in `done/` |
@@ -83,7 +84,10 @@ nntp2/                      this repository: code only
    nothing else. It is derived from your profile, and can be deleted and
    pulled again. Each copy is in a directory named by the connection's
    alias, else its handle, else the start of its public key. Anything else
-   in `connections/` is stray, and the tools read nothing from it.
+   in `connections/` is stray: the tools read nothing from it, `connect`
+   replaces it when it needs the name, and `pull` deletes it. Keep nothing
+   of your own there, and point `connections.dir` only at a directory
+   that holds nothing else.
 4. `me/identity.key` is your private key. It stays with your content
    repository because it is part of your identity, but it must never be
    committed: the repository is public. Its `.gitignore` lists the key file,
@@ -141,6 +145,7 @@ src/keys.ts      identities, signing and verifying (WebCrypto)
 src/signed.ts    the signed file layout shared by items and profiles
 src/item.ts      items
 src/profile.ts   profiles and connections
+src/connectionline.ts a connection line as text to copy, paste and edit
 src/ref.ts       references
 src/config.ts    configuration (command-line tool only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
@@ -158,7 +163,7 @@ scripts/worktree.sh  makes a worktree for a branch, set up to act as a user
 test/
 ```
 
-The format code (`keys`, `signed`, `item`, `profile`, `ref`) and `feed`
+The format code (`keys`, `signed`, `item`, `profile`, `connectionline`, `ref`) and `feed`
 run in Node and in a browser.
 
 Commands. Run them with `node src/cli.ts <command>`. All of them are
@@ -211,7 +216,7 @@ nntp2 publish [--yes]                         verify, commit and push me/
    you gave one. It refuses a repository with no profile or with more than
    one, your own repository, a public key you already have a connection
    to, a `--key` that does not match, and a name that another connection
-   or a stray already uses: pass `--alias` then. It prints the public key
+   already uses: pass `--alias` then. It prints the public key
    for you to check against the one they gave you. It does not publish.
 6. `post` signs a new `text/markdown` item with the text after `-m`, or
    with standard input when there is no `-m`, and an optional title. It
@@ -241,8 +246,8 @@ nntp2 publish [--yes]                         verify, commit and push me/
 12. `pull` does what "Fetch all" does: it copies each connection that has
     no copy and fetches the rest, then lists them with their warnings. Each
     copy is reset to what the connection publishes now, so a connection
-    who rewrote their history is shown as they are now. Files you put in a
-    copy by hand are left alone. A connection it cannot reach is a warning,
+    who rewrote their history is shown as they are now. It deletes anything
+    in `connections/` that is not a copy of a connection. A connection it cannot reach is a warning,
     and `pull` still succeeds.
 13. `verify` checks every file in your tree and in each connection's copy,
     without fetching, and lists each one that fails and why. It exits 1 if
@@ -281,9 +286,9 @@ is not done yet:
    optional bio, then signs and writes the profile.
 4. **Ready.** The app shows your profile, the feed and your connections,
    and a bar that says whether everything is published. Under your name is
-   the `nntp2 connect` line, with your repository's location and your
-   public key, that someone else runs to add you, and a button that copies
-   it. It works once your profile is published. "Publish" shows
+   the `connection` line for you, exactly as it will stand in the profile of
+   someone who adds you, and a button that copies it. They paste it into
+   "Add connection". It works once your profile is published. "Publish" shows
    the files and the warning, and publishes only when you confirm.
 
 The feed:
@@ -317,8 +322,10 @@ The feed:
 
 Pulling from your connections:
 
-1. "Add connection" takes a location, and optionally an alias and their
-   public key, and runs the same code as `nntp2 connect`. It then shows
+1. "Add connection" takes the `connection` line they sent you. It also has
+   boxes for the location, the alias and their public key. Changing the
+   line changes the boxes, and changing a box changes the line. The alias
+   and the key are optional. It runs the same code as `nntp2 connect`. It then shows
    the new connection's public key in full, to check against the one they
    gave you, and says the connection is public once published.
 2. For each connection in your profile, "Fetch all" copies their
@@ -331,7 +338,7 @@ Pulling from your connections:
 4. "Disconnect" asks first, then runs the same code as `nntp2 disconnect`.
    It says the line was public while it was there.
 5. Anything else in `connections/` is listed by name under "Not in your
-   profile". The app reads nothing from it.
+   profile". The app reads nothing from it, and "Fetch all" deletes it.
 6. A connection whose repository cannot be reached keeps showing the last
    copy, with the time it was fetched. See "The reader".
 

@@ -83,7 +83,7 @@ test("init clones the content repository and moves on to the key", async () => {
   }
 });
 
-test("connections are fetched for a ready user, and strays are only named", async () => {
+test("connections are fetched for a ready user, and strays are named, then deleted", async () => {
   const brian = await publishedUser("brianKantor");
   const meDir = emptyRepo();
   const paths = { meDir, keyFile: path.join(meDir, "identity.key"), connectionsDir: tempDir("connections") };
@@ -105,13 +105,15 @@ test("connections are fetched for a ready user, and strays are only named", asyn
     };
     await writeOwnProfile(meDir, identity, { handle: "facetcounter", connections: [connection] });
 
+    const before = await call(app.url, "GET", "/api/connections");
+    assert.deepEqual(before.json["strays"], ["someone"]);
     const { json } = await call(app.url, "POST", "/api/connections/refresh");
     const list = json as unknown as { connections: { dir: string; profile?: { handle: string } }[]; strays: string[] };
     assert.deepEqual(
       list.connections.map((c) => [c.dir, c.profile?.handle]),
       [["brianKantor", "brianKantor"]],
     );
-    assert.deepEqual(list.strays, ["someone"]);
+    assert.deepEqual(list.strays, []);
   } finally {
     app.close();
   }
@@ -403,4 +405,16 @@ test("npm start serves the API and the front end on one port", async () => {
   assert.match(await page.text(), /<div id="root">/);
   const foreign = await fetch(`${base}/api/status`, { headers: { origin: "https://evil.example" } });
   assert.equal(foreign.status, 403);
+});
+
+test("the front end's imports are served, and other files in the repository are not", async () => {
+  const app = await (await fetch(`${base}/App.tsx`)).text();
+  const imported = /from "(\/@fs\/[^"]*\/src\/connectionline\.ts[^"]*)"/.exec(app)?.[1];
+  assert.ok(imported, "App.tsx imports the format code");
+  assert.equal((await fetch(base + imported)).status, 200);
+  // A file beside me/, so what holds for it holds for me/identity.key.
+  for (const query of ["", "?raw", "?url", "?import&raw"]) {
+    const res = await fetch(`${base}/@fs${path.join(root, "config/default.json")}${query}`);
+    assert.equal(res.status, 403, `config/default.json${query}`);
+  }
 });

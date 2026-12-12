@@ -35,7 +35,7 @@ export interface Connections {
   readonly connections: readonly ConnectionView[];
   /**
    * Names in the connections directory that no connection in your profile
-   * accounts for. Nothing is read from them.
+   * accounts for. Nothing is read from them, and the next fetch deletes them.
    */
   readonly strays: readonly string[];
 }
