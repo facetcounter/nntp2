@@ -72,7 +72,9 @@ work that runs at the same time as other work.
    a branch writes content, such as a profile change or a publish, run it as
    a simulated user, so a half-built branch cannot change your real content.
 6. Run the app in a worktree on a port no other checkout uses:
-   `PORT=4002 npm start`.
+   `PORT=4002 npm start`, or for every user at once `PORT=4100 npm run sim`.
+   Two servers on one port fail, and one checkout's page would otherwise
+   talk to the other's server.
 7. When the pull request is merged or closed, remove the worktree with
    `git worktree remove ../nntp2-worktrees/<branch>` from the main checkout,
    then delete the branch with `git branch -d <branch>`. Nothing in the

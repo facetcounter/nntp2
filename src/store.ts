@@ -207,8 +207,9 @@ export async function writeOwnProfile(meDir: string, identity: Identity, profile
  * person to look at it, not a fresh start.
  */
 export async function ownStatus(meDir: string, keyFile: string): Promise<Status> {
-  const base = { meDir, keyFile };
-  if (!(await exists(meDir)) || !isRepository(meDir)) return { stage: "no-repo", ...base };
+  if (!(await exists(meDir)) || !isRepository(meDir)) return { stage: "no-repo", meDir, keyFile };
+  const location = remoteUrl(meDir);
+  const base = { meDir, keyFile, ...(location === undefined ? {} : { location }) };
   if (!(await exists(keyFile))) return { stage: "no-key", ...base };
   const { publicKey } = await loadKeyFile(keyFile);
   const profile = await readOwnProfile(meDir, publicKey);

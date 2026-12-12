@@ -13,6 +13,8 @@ export interface Status {
   readonly keyFile: string;
   readonly publicKey?: string;
   readonly profile?: Profile;
+  /** Where the content repository publishes: its `origin` URL, if it has one. */
+  readonly location?: string;
 }
 
 export interface ConnectionView {

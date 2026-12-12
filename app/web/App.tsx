@@ -209,6 +209,7 @@ function Ready({ status, onChange }: { status: Status; onChange: (s: Status) => 
             Edit
           </button>
         </div>
+        <AddMe location={status.location} publicKey={profile.publicKey} />
         {profile.bio && <p>{profile.bio}</p>}
         <p className="muted small">
           Profile signed {when(profile.updated)} · {status.meDir}
@@ -220,6 +221,45 @@ function Ready({ status, onChange }: { status: Status; onChange: (s: Status) => 
         onFetched={() => setFetched((n) => n + 1)}
       />
     </>
+  );
+}
+
+/**
+ * The command someone else runs to add you as a connection, with a button
+ * that copies it. Their copy is checked against your public key.
+ */
+function AddMe({ location, publicKey }: { location: string | undefined; publicKey: string }) {
+  const [copied, setCopied] = useState(false);
+  if (location === undefined) {
+    return (
+      <p className="muted small">
+        Your content repository has no <code>origin</code>, so no one can add you as a connection yet.
+      </p>
+    );
+  }
+  const line = `nntp2 connect ${location} --key ${publicKey}`;
+  return (
+    <div className="add-me small">
+      <div className="row">
+        <span>Add me as a connection:</span>
+        <button
+          className="secondary small"
+          onClick={() =>
+            void navigator.clipboard.writeText(line).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            })
+          }
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <pre>{line}</pre>
+      <p className="muted">
+        Send this to someone who wants to read you. It works once your profile is published. In the app, they paste the
+        location and public key into "Add connection".
+      </p>
+    </div>
   );
 }
 

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node app/server.ts",
+    "sim": "scripts/sim.sh",
     "test": "node --test",
     "typecheck": "tsc && tsc -p app/web",
     "check": "npm run typecheck && npm test"

@@ -53,6 +53,7 @@ test("status walks from no repository to ready, and never returns the secret", a
 
     const ready = await call(app.url, "POST", "/api/profile", { handle: "facetcounter", bio: "Hi." });
     assert.equal(ready.json["stage"], "ready");
+    assert.equal(ready.json["location"], undefined, "a repository with no origin has no location");
     assert.ok(!ready.text.includes(secret));
     assert.equal((ready.json["profile"] as { handle: string }).handle, "facetcounter");
   } finally {
@@ -74,6 +75,7 @@ test("init clones the content repository and moves on to the key", async () => {
     const cloned = await call(app.url, "POST", "/api/init", { location: url });
     assert.equal(cloned.code, 200, cloned.text);
     assert.equal(cloned.json["stage"], "no-key");
+    assert.equal(cloned.json["location"], url, "the status says where the repository publishes, for \"Add me\"");
 
     assert.equal((await call(app.url, "POST", "/api/init", { location: url })).code, 400, "only at no-repo");
   } finally {

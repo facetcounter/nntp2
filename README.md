@@ -280,7 +280,10 @@ is not done yet:
 3. **No profile.** The app shows your public key and asks for a handle and an
    optional bio, then signs and writes the profile.
 4. **Ready.** The app shows your profile, the feed and your connections,
-   and a bar that says whether everything is published. "Publish" shows
+   and a bar that says whether everything is published. Under your name is
+   the `nntp2 connect` line, with your repository's location and your
+   public key, that someone else runs to add you, and a button that copies
+   it. It works once your profile is published. "Publish" shows
    the files and the warning, and publishes only when you confirm.
 
 The feed:
@@ -410,6 +413,22 @@ NNTP2_ME_DIR=../nntp2-sim/brianKantor/me \
 NNTP2_CONNECTIONS_DIR=../nntp2-sim/brianKantor/connections \
   node src/cli.ts profile
 ```
+
+`npm run sim` runs the local app for you and for every simulated user at
+once, each on its own port, with each line of output marked with whose
+server it came from. It opens each page in your browser once its server
+answers; `--no-open` skips that. Ctrl-C stops them all.
+
+```
+npm run sim                          you on 4000, then each user in nntp2-sim/ in name order
+npm run sim -- philLapsley me        only those named; "me" is you
+PORT=4100 npm run sim                start at 4100, such as in a worktree
+npm run sim -- --no-open             start the servers without opening pages
+```
+
+A simulated user's port is set by their place in `nntp2-sim/`, so it is the
+same whether or not the others are running. The script finds `nntp2-sim/`
+beside the main checkout, so it works the same from a worktree.
 
 1. Each simulated user is a separate identity with a separate content
    repository, so the tool cannot tell them from real users.
