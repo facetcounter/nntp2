@@ -15,6 +15,9 @@ if (!Number.isInteger(port) || port <= 0 || port > 65535) throw new Error(`bad P
 const server = http.createServer();
 const vite = await createVite({
   root: path.join(root, "app/web"),
+  // A cache for each port: servers for several users started at once would
+  // otherwise rebuild one shared cache at the same moment and break it.
+  cacheDir: path.join(root, "node_modules", ".vite", `port-${port}`),
   configFile: false,
   plugins: [react()],
   appType: "spa",

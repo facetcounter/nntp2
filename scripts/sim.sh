@@ -45,14 +45,46 @@ for arg in "$@"; do
     *) wanted+=("$arg") ;;
   esac
 done
-[ ${#wanted[@]} -eq 0 ] && wanted=(me ${all[@]+"${all[@]}"})
+node=(node)
+command -v mise >/dev/null && node=(mise exec -C "$here" -- node)
+
+# The public key a content repository holds: the name of its one tree.
+key_of() {
+  ls "$1" 2>/dev/null | grep -E '^[0-9a-f]{64}$' | head -1
+}
+
+if [ ${#wanted[@]} -eq 0 ]; then
+  # Everyone, but each identity once: a simulated user who is a copy of you,
+  # or of someone already started, would open the same person twice.
+  me_dir=$("${node[@]}" --input-type=module -e "import { config } from '$here/src/config.ts'; console.log(config.meDir)")
+  seen=" $(key_of "$me_dir") "
+  wanted=(me)
+  for name in ${all[@]+"${all[@]}"}; do
+    key=$(key_of "$sim/$name/me")
+    if [ -n "$key" ] && [[ "$seen" == *" $key "* ]]; then
+      echo "skipping $name: the same public key as a user already started. Name it to run it anyway."
+      continue
+    fi
+    seen="$seen$key "
+    wanted+=("$name")
+  done
+fi
 for name in "${wanted[@]}"; do
   [ "$name" = me ] && continue
   port_of "$name" >/dev/null || { echo "no simulated user $name in $sim" >&2; exit 2; }
 done
 
-node=(node)
-command -v mise >/dev/null && node=(mise exec -C "$here" -- node)
+# Refuse ports already in use, such as by another run of this script, before
+# starting anything. curl exits 7 when nothing is listening.
+for name in "${wanted[@]}"; do
+  if [ "$name" = me ]; then port=$base; else port=$(port_of "$name"); fi
+  status=0
+  curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/" || status=$?
+  if [ "$status" != 7 ]; then
+    echo "port $port, for $name, is already in use. Is the app already running? Stop it, or set PORT to start elsewhere." >&2
+    exit 1
+  fi
+done
 
 # Stop every server when the script ends, however it ends.
 trap 'trap - INT TERM EXIT; kill 0 2>/dev/null' INT TERM EXIT

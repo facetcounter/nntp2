@@ -427,7 +427,10 @@ npm run sim -- --no-open             start the servers without opening pages
 ```
 
 A simulated user's port is set by their place in `nntp2-sim/`, so it is the
-same whether or not the others are running. The script finds `nntp2-sim/`
+same whether or not the others are running. Started with no names, it skips
+a simulated user whose public key it is already running, such as a copy of
+your own identity; name the user to run them anyway. It refuses to start if
+any of its ports is in use. The script finds `nntp2-sim/`
 beside the main checkout, so it works the same from a worktree.
 
 1. Each simulated user is a separate identity with a separate content
