@@ -12,7 +12,7 @@ the same result. [Secret ballots](secret-ballots.md) and
 1. A motion is a choice among options, not only yes or no.
 2. The proposer chooses who can read the motion and its votes: everyone, or
    the members only. Members only needs
-   [private posts](../ready/private-posts.md).
+   [private posts](../done/private-posts.md).
 3. Members do not have to be connections of each other. The motion says
    where each member publishes, and the tool fetches those copies for the
    vote alone.

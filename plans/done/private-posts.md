@@ -91,7 +91,7 @@ it that way.
 
 ### When the format changes
 
-The [upgrade](../done/format-upgrades.md) applies to the inner post too. Only
+The [upgrade](format-upgrades.md) applies to the inner post too. Only
 the author can bring it forward, as only they can sign it.
 
 1. A reader brings an old private post forward in memory, as it does any
@@ -191,7 +191,7 @@ about each on its own.
 7. `useAskBeforePublishing` takes which question it is about. The public one
    keeps the key it has in `localStorage`, so a choice already made holds.
    Both can be turned back on where "Ask before publishing" is, on the
-   [Preferences page](../done/preferences.md).
+   [Preferences page](preferences.md).
 8. `nntp2 repository publish` prints the same two lists, each with its
    warning, and asks once. `--yes` answers for both.
 
@@ -206,7 +206,7 @@ about each on its own.
    reaction, carries 1,168 bytes for each reader: about 60 KB for one to 50
    people. [Group keys](../todo/group-keys.md) is for that, with types of
    its own, so nothing here has to change for it.
-5. It has no images. [Media](../done/media.md) are public files. When private
+5. It has no images. [Media](media.md) are public files. When private
    posts get them, each is encrypted with a random key of its own, and that
    key and the file's name go inside the sealed post, as "Decided" in
    [blob-storage](../todo/blob-storage.md) says.
@@ -281,3 +281,24 @@ wait for it: the rule for now is to accept it and say so.
 `npm run walkthrough` passes with the new scenarios: Phil writes to Brian,
 Brian reads and replies, and facetcounter-test, connected to both, sees
 neither. `npm run check` passes.
+
+## Result
+
+Built as planned and merged in #58, with no change to the number of the
+format. Nobody has reviewed the cryptography.
+
+| Part | Files |
+|------|-------|
+| Sealing | `src/seal.ts`, `src/private.ts`, `src/keys.ts` |
+| Reading | `src/item.ts`, `src/profile.ts`, `src/signed.ts`, `src/tree.ts`, `src/connections.ts`, `src/feed.ts`, `src/views.ts` |
+| Writing and upgrading | `src/own/items.ts`, `src/own/profile.ts`, `src/own/upgrade.ts`, `src/verbs/readers.ts` and the verbs for posts, replies, reactions and items |
+| Publishing | `src/own/publish.ts`, `src/privacy.ts`, `src/git.ts` |
+| The app | `Readers.tsx`, `useReaders.ts`, `Encryption.tsx`, `Publish.tsx` and `useAskBeforePublishing.ts` in `app/web/` |
+| Tests | `test/private.test.ts`, `test/privateposts.test.ts`, `test/formats/1/`, cases in `test/upgrade.test.ts`, and scenarios 24 to 26 of the walkthrough |
+
+What differs from the plan:
+
+1. Steps 1 and 10, the two reviews by someone who knows cryptography, were
+   not done, and it was merged without them. They are still to do, as
+   [private-posts-review](../ready/private-posts-review.md). No other plan
+   waits for them.

@@ -1,7 +1,5 @@
 # Group messages
 
-After: private-posts
-
 A user can send a message to a fixed list of people: one other person, which
 makes it a chat, or many, which makes it a group. The reader shows every
 message sent among exactly those people in one list, in the order of their

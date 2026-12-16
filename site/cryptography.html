@@ -128,11 +128,11 @@
             text in place of an old one.
           </li>
           <li>
-            <strong>It hides nothing yet.</strong>
-            Everything published today is public, and so is the list of whom you pull from.
+            <strong>It hides only what a private post says.</strong>
+            Everything else you publish is public, and so is the list of whom you pull from.
             <a data-plan="private-posts" href="https://github.com/facetcounter/nntp2/tree/main/plans">Private posts</a>
-            will hide what a post says. They will not hide that you wrote one, when, about how large it is, or how many
-            people can read it. What an onlooker can still learn is the subject of
+            hide what a post says and who can read it. They do not hide that you wrote one, when, about how large it is,
+            or how many people can read it. What an onlooker can still learn is the subject of
             <a data-plan="signal" href="https://github.com/facetcounter/nntp2/tree/main/plans">its own plan</a>.
           </li>
         </ul>
@@ -142,13 +142,13 @@
         <h2 id="two-keys">Why private posts get a second key</h2>
         <div class="prose-wide">
           <p>
-            Signing and encryption will use separate keys, both derived from the one secret, so there is still one file
-            to back up. The reasons are about what happens when something goes wrong.
+            Signing and encryption use separate keys, both derived from the one secret, so there is still one file to
+            back up. The reasons are about what happens when something goes wrong.
           </p>
           <ol>
             <li>
-              An encryption key has to be replaceable, and your public key cannot change. With a separate key, you
-              publish a new one in your profile and keep your identity.
+              An encryption key has to be replaceable, and your public key cannot change. With a separate key, you will
+              be able to publish a new one in your profile and keep your identity. The app cannot do that yet.
             </li>
             <li>
               A leaked key should do limited damage. With one key, a thief could sign as you and also read everything

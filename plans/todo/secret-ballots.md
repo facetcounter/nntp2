@@ -1,11 +1,11 @@
 # Secret ballots
 
-After: group-votes, private-posts
+After: group-votes
 
 A [group vote](group-votes.md) can be anonymous. Nobody, member or not,
 learns how any one member voted: only the totals are opened. Members see who
-voted, and people outside the group do not. It needs
-[private posts](../ready/private-posts.md) first.
+voted, and people outside the group do not. It builds on
+[private posts](../done/private-posts.md).
 
 ## Decided
 

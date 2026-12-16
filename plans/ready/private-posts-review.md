@@ -4,7 +4,7 @@
 
 Before people rely on private posts, someone who did not write them shows that
 their cryptography does what the [format](../../docs/format.md) and the
-[private-posts](private-posts.md) plan promise, or shows where it does not.
+[private-posts](../done/private-posts.md) plan promise, or shows where it does not.
 Each question below ends with an answer and its reason. Each fault is fixed,
 or the format is changed, while as little as possible has been published
 under it.
@@ -19,8 +19,9 @@ the private-posts plan ask for. This plan is how it is done.
 The bytes that `src/seal.ts` writes cannot change once people publish them: a
 file in `test/formats/` has to open for ever, and another way of sealing needs
 a new `type`. Every private post published before the review ends makes a
-change to the format cost more. So the review comes before other work, and
-the README says that private posts are not reviewed yet until it ends.
+change to the format cost more, so the sooner the review is done the better.
+No other plan waits for it, and those that build on private posts can be built
+first. Until it ends, the README says that private posts are not reviewed yet.
 
 ### What is reviewed
 

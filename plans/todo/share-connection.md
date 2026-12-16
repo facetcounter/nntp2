@@ -14,7 +14,7 @@ missing is a way to point at one of them, for someone, with a reason.
    as a card with an "Add" button, or a new kind of item?
 2. Is it for one person or for everyone who reads the user? A post is public,
    so an introduction to one person can be read by all, unless it is a
-   [private post](../ready/private-posts.md). Naming who it is for is a
+   [private post](../done/private-posts.md). Naming who it is for is a
    [mention](mentions.md).
 3. How does the reader know that it is the right person? The public key has to
    be in what is shared, and the app has to check it against the profile at

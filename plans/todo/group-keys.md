@@ -1,12 +1,10 @@
 # Group keys
 
-After: private-posts
-
 An author can write privately to many people, often, while who those people
 are changes. A message is encrypted once, with a key of the author's that the
 readers already have, in place of once for each reader.
 
-[Private posts](../ready/private-posts.md) gives every item a slot of 1,168
+[Private posts](../done/private-posts.md) gives every item a slot of 1,168
 bytes for each reader. That is right for a post to a few people. In a group
 of 50, every message and every reaction is about 60 KB, a thousand of them
 are about 60 MB, every member fetches all of it, and git keeps it for good.
@@ -45,7 +43,7 @@ about 1 KB.
 ## Open questions
 
 1. Who a reply is for, when the author of the post and the one who replies
-   have different readers. A [private post](../ready/private-posts.md) sends
+   have different readers. A [private post](../done/private-posts.md) sends
    it to the readers of the post.
 2. Whether a new reader can read what came before.
 3. What a reader shows for a message whose key it has not fetched.

@@ -65,7 +65,7 @@ Images are JPEG, PNG, GIF and WebP. Video, audio and other files stay links.
 
 ### Left out
 
-1. Images in [private posts](../ready/private-posts.md). A file in the tree is public,
+1. Images in [private posts](private-posts.md). A file in the tree is public,
    so the app does not offer "Add image" for one.
 2. Copying a connection's text without their images. Git can do it with a
    partial clone, if copies get too large.
