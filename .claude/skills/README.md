@@ -15,6 +15,7 @@ task matches its `description`. People can read them here.
 | [app](app/SKILL.md)                                | The local app in `app/`: server, API, React front end |
 | [branches-and-worktrees](branches-and-worktrees/SKILL.md) | Starting work, branches, commits, pull requests, worktrees |
 | [changing-the-format](changing-the-format/SKILL.md) | `docs/format.md`, `src/changesets/`, `src/own/upgrade.ts`: changing the file format, and migrating older files |
+| [cleanup](cleanup/SKILL.md)                        | Nothing: `/cleanup` reports which worktrees and branches can be removed, and asks first |
 | [commands](commands/SKILL.md)                      | `src/cli.ts`, `src/own/`, `src/tree.ts`, `src/git.ts`: writing, publishing and removing content |
 | [connections](connections/SKILL.md)                | `src/connections.ts`: copies of connections, fetching, verifying, disconnecting |
 | [content](content/SKILL.md)                        | Kinds of content, what a content repository holds, reading other people's content |
