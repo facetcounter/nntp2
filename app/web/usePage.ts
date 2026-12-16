@@ -5,14 +5,23 @@
 import { useSyncExternalStore } from "react";
 
 /** The page of ghosts is one for each connection. */
-export type Page = "feed" | "profile" | "preferences" | "ghosts";
+export type Page = "feed" | "profile" | "preferences" | "connections" | "ghosts";
 
 /** The address of each page that there is one of, for `href`. */
 export const PAGES: Readonly<Record<Exclude<Page, "ghosts">, string>> = {
   feed: "#/",
   profile: "#/profile",
   preferences: "#/preferences",
+  connections: "#/connections",
 };
+
+/** The address that opens the page of connections at the form that adds one. */
+export const ADD_CONNECTION = `${PAGES.connections}/add`;
+
+/** The address that opens the page of connections and tests one of them, by its public key. */
+export const testConnection = (publicKey: string): string => `${PAGES.connections}/${publicKey}`;
+
+const ASKED = /^#\/connections\/(add|[0-9a-f]{64})$/;
 
 /** The address of the page of one connection's ghosts, or of one ghost on it. Each is a public key. */
 export const ghostsPage = (connection: string, ghost?: string): string =>
@@ -33,6 +42,7 @@ function useHash(): string {
 export function usePage(): Page {
   const hash = useHash();
   if (GHOSTS.test(hash)) return "ghosts";
+  if (ASKED.test(hash)) return "connections";
   // Anything else is the feed.
   return (Object.keys(PAGES) as (keyof typeof PAGES)[]).find((page) => PAGES[page] === hash) ?? "feed";
 }
@@ -41,4 +51,18 @@ export function usePage(): Page {
 export function useGhostsPage(): { readonly connection: string; readonly ghost?: string } | undefined {
   const [, connection, ghost] = GHOSTS.exec(useHash()) ?? [];
   return connection === undefined ? undefined : { connection, ...(ghost === undefined ? {} : { ghost }) };
+}
+
+/** What the link to the page of connections asked of it: "add", or the public key of the one to test. */
+export const useAskedOfConnections = (): string | undefined => ASKED.exec(useHash())?.[1];
+
+/**
+ * Takes what was asked of the page of connections out of the address, so that a
+ * reload or the back button does not ask again and the same link does. Returns
+ * whether it was still there: React can run an effect twice.
+ */
+export function takeAsked(asked: string): boolean {
+  if (ASKED.exec(location.hash)?.[1] !== asked) return false;
+  location.replace(PAGES.connections);
+  return true;
 }

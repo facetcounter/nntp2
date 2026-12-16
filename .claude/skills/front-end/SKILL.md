@@ -68,8 +68,11 @@ There are three places for state. Choose by where the state comes from.
    `useTheme`.
 9. Keep the open page in the address, after the `#`, with `usePage` and
    `PAGES` in `app/web/usePage.ts`. A page is then a plain link, and the
-   back button and reload work. Hide the feed's page and do not take it out
-   when another opens, or a post being written is lost.
+   back button and reload work. Hide a page that the user can type in, and do
+   not take it out when another opens, or a post being written is lost:
+   `useVisited` says which were open. An address that asks for something to
+   happen, such as `testConnection`, is taken out of the address once it has,
+   with `takeAsked`. A reload would otherwise do it again.
 10. Text that the user typed must stay until they send it or remove it. While a
    form that empties or closes after its save is being saved, freeze that form
    alone, as `Compose`, `Respond` and `Own` do with `saving`. Make its text
@@ -77,7 +80,8 @@ There are three places for state. Choose by where the state comes from.
    disable its other controls. For a change that can run while the user types,
    read the text when it ends with `useLatest` in `app/web/useLatest.ts`: the
    function that started it still has the old values.
-11. Do not fetch in `useEffect`. Use it for things outside React, such as
+11. Do not fetch in `useEffect`, except for what the address asks for, as in
+   rule 9. Use it for things outside React, such as
    the object URL of a chosen image in `app/web/Images.tsx`.
 
 ## Words and looks

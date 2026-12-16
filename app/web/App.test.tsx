@@ -99,6 +99,41 @@ describe("once you are", () => {
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Post" }).value).toBe("Half a thou");
   });
 
+  test("the page of connections opens from the top, and what is typed there outlives a look at the feed", async () => {
+    const { user } = await open({ connections: connections([connection(BRIAN, "brian")]) });
+    const link = screen.getByRole("link", { name: "Connections" });
+    expect(link.getAttribute("aria-current")).toBeNull();
+    await user.click(link);
+    const box = await screen.findByRole("textbox", { name: "Location" });
+    expect(link.getAttribute("aria-current")).toBe("page");
+    await user.type(box, "https://example.com/a");
+    location.hash = "#/";
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Location" })).toBeNull());
+    await user.click(link);
+    expect((await screen.findByRole<HTMLInputElement>("textbox", { name: "Location" })).value).toBe(
+      "https://example.com/a",
+    );
+  });
+
+  test("the links at the side open the form, and test the connection they are beside", async () => {
+    const { user } = await open({ connections: connections([connection(BRIAN, "brian", { unreachable: true })]) });
+    await user.click(screen.getByRole("link", { name: "Add connection" }));
+    const box = await screen.findByRole("textbox", { name: "GitHub address or username" });
+    expect(document.activeElement).toBe(box);
+    expect(location.hash).toBe("#/connections");
+    expect(api.troubleshoot, "opening the page tests nobody").not.toHaveBeenCalled();
+
+    vi.mocked(api.troubleshoot).mockResolvedValue({ location: "https://github.com/brian/nntp2.git", checks: [] });
+    for (const times of [1, 2]) {
+      await user.click(await screen.findByRole("link", { name: "Troubleshoot brian" }));
+      await waitFor(() => expect(api.troubleshoot).toHaveBeenCalledTimes(times));
+      expect(api.troubleshoot).toHaveBeenLastCalledWith(BRIAN);
+      expect(document.activeElement).toBe(screen.getByRole("rowheader", { name: "brian" }));
+      expect(location.hash, "a reload does not test again").toBe("#/connections");
+      await screen.findByText("Nothing stops a fetch.");
+    }
+  });
+
   test("choosing a connection shows the feed with their threads, and a new post shows them all", async () => {
     const all = [thread(item(BRIAN, "theirs")), thread(item(PHIL, "other"))];
     const { user, me, post } = await open({

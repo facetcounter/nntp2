@@ -88,8 +88,12 @@ header {
   text-decoration: none;
 }
 /* At the right of the header. */
-header .preferences {
+header .preferences,
+header .connections-link {
   margin-left: auto;
+}
+header .connections-link + .preferences {
+  margin-left: 0;
 }
 .setup {
   max-width: 720px;
@@ -229,6 +233,7 @@ header .preferences {
   }
 }
 .me,
+.connections-link,
 .preferences {
   padding: 6px 10px;
   border: 1px solid var(--raised);
@@ -237,8 +242,8 @@ header .preferences {
   color: var(--ink);
   text-decoration: none;
 }
-:is(.me, .preferences):hover,
-:is(.me, .preferences)[aria-current="page"] {
+:is(.me, .connections-link, .preferences):hover,
+:is(.me, .connections-link, .preferences)[aria-current="page"] {
   border-color: var(--accent);
 }
 h1,
@@ -657,6 +662,51 @@ button.summary.stopped {
 }
 .checks .problem {
   border-left-color: var(--err);
+}
+.add {
+  display: inline-block;
+  min-height: 1.5rem;
+  padding: 0 10px;
+}
+/* A table that is wider than the window scrolls by itself, and not the page. */
+.your-connections {
+  container-type: inline-size;
+  /* Holds the text for a screen reader, which would otherwise make the page wider. */
+  position: relative;
+  overflow-x: auto;
+  margin-top: 12px;
+}
+.your-connections table {
+  width: 100%;
+  min-width: 29rem;
+  border-collapse: collapse;
+}
+.your-connections :is(th, td) {
+  padding: 8px 12px 8px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.your-connections button.link {
+  padding-left: 0;
+}
+.your-connections tbody {
+  border-top: 1px solid var(--line);
+}
+.your-connections .under > td {
+  padding-top: 0;
+}
+/* As wide as what shows of the table, and in view wherever it is scrolled to. */
+.your-connections .under > td > div {
+  position: sticky;
+  left: 0;
+  max-width: 100cqi;
+  overflow-wrap: anywhere;
+}
+.your-connections .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 .add-connection .line {
   font-family: ui-monospace, monospace;

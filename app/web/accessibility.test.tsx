@@ -24,6 +24,7 @@ import {
   unpublished,
   unready,
 } from "./testing.tsx";
+import { PAGES } from "./usePage.ts";
 
 vi.mock("./api.ts");
 
@@ -176,7 +177,6 @@ test("the preferences, before and after setting up", async () => {
 test.each([
   ["Publish", "Publish"],
   ["Fetch and publish", "Fetch and publish"],
-  ["Add connection", "Add connection"],
   ["Details of brian", "brian"],
   ["Remove", "Remove this post?"],
 ] as const)('the dialog that "%s" opens', async (name, title) => {
@@ -186,20 +186,32 @@ test.each([
   await expectAccessible(container);
 });
 
-test("the dialogs for disconnecting and troubleshooting", async () => {
+test("the question before a connection is removed", async () => {
   const { user, container } = await open();
   await user.click(press("Details of brian"));
-  await user.click(press("Disconnect"));
+  await user.click(press("Remove", screen.getByRole("dialog")));
   await expectAccessible(container);
-  await user.click(press("Cancel"));
-  await user.click(press("Close"));
+});
 
+test("the page of connections, with one that failed its test and an address that cannot be added", async () => {
+  const { user, container } = await open();
+  location.hash = PAGES.connections;
+  await screen.findByRole("heading", { name: "Your connections" });
+  await expectAccessible(container);
+  const { location: address } = connection(BRIAN, "brian").connection;
   vi.mocked(api.troubleshoot).mockResolvedValue({
-    location: "https://example.com/a.git",
+    location: address,
     checks: [{ name: "The network", result: "problem", detail: "No answer.", fix: "Connect to it." }],
   });
-  await user.click(press("Troubleshoot"));
-  await waitFor(() => expect(screen.getByTestId("check")).toBeDefined());
+  await user.click(press("Test brian"));
+  await screen.findByTestId("check");
+  await expectAccessible(container);
+
+  vi.mocked(api.connect).mockRejectedValue(new Error("could not copy it"));
+  await user.type(screen.getByRole("textbox", { name: "Location" }), address);
+  await user.click(press("Add connection"));
+  await user.click(await screen.findByRole("button", { name: "Troubleshoot" }));
+  await waitFor(() => expect(screen.getAllByTestId("check")).toHaveLength(2));
   await expectAccessible(container);
 });
 

@@ -12,7 +12,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { AppState, Connections, Feed } from "../types.ts";
+import type { AppState, Connections, Feed, Troubleshooting } from "../types.ts";
 import { api } from "./api.ts";
 import { fetchResult, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
@@ -116,8 +116,12 @@ export const useSetProfile = () =>
  * A question that uses the network, so it is asked only when the user wants
  * to know. It changes nothing, and nothing is read again after it.
  */
-function useQuestion<Result, Input>(call: (input: Input) => Promise<Result>, words: Words<Result>) {
-  return useMutation({ meta: { ...words }, mutationFn: (input: Input) => call(input) });
+function useQuestion<Result, Input>(
+  call: (input: Input) => Promise<Result>,
+  words: Words<Result>,
+  kept: { readonly mutationKey?: QueryKey; readonly gcTime?: number } = {},
+) {
+  return useMutation({ ...kept, meta: { ...words }, mutationFn: (input: Input) => call(input) });
 }
 
 export const useFind = () =>
@@ -126,11 +130,36 @@ export const useFind = () =>
     failed: "Could not look for them.",
     done: "Looked for them.",
   });
+const TROUBLESHOOT = ["troubleshoot"];
 export const useTroubleshoot = () =>
-  useQuestion(api.troubleshoot, {
-    doing: "Testing what fetching needs…",
-    failed: "Could not test what fetching needs.",
-    done: "Tested what fetching needs.",
+  useQuestion(
+    api.troubleshoot,
+    {
+      doing: "Testing what fetching needs…",
+      failed: "Could not test what fetching needs.",
+      done: "Tested what fetching needs.",
+    },
+    // The page of connections shows the result of each test, however long ago it was.
+    { mutationKey: TROUBLESHOOT, gcTime: Infinity },
+  );
+
+/** One test of what fetching needs. With neither a result nor an error, it is still running. */
+export interface ConnectionTest {
+  /** What was tested: a public key or an address. */
+  readonly who: string;
+  readonly result: Troubleshooting | undefined;
+  readonly error: Error | null;
+}
+
+/** Every test since the page was loaded, the latest last. */
+export const useConnectionTests = (): readonly ConnectionTest[] =>
+  useMutationState({
+    filters: { mutationKey: TROUBLESHOOT },
+    select: ({ state }) => ({
+      who: state.variables as string,
+      result: state.data as Troubleshooting | undefined,
+      error: state.error,
+    }),
   });
 
 export const useConnect = () =>
@@ -141,9 +170,9 @@ export const useConnect = () =>
   });
 export const useDisconnect = () =>
   useChange(CONNECTIONS, api.disconnect, {
-    doing: "Disconnecting…",
-    failed: "Could not disconnect.",
-    done: "Disconnected.",
+    doing: "Removing the connection…",
+    failed: "Could not remove the connection.",
+    done: "Removed the connection.",
   });
 /**
  * Fetches from your connections, and on the side looks for a new version of

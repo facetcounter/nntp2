@@ -24,8 +24,8 @@ passes, so a later change could lose it unseen.
    `Connections.tsx`, `FindConnection.tsx` and the profile's own form in
    `Profile.tsx`. Without it, the browser should load the page again and lose
    what was typed. Nobody has seen this in a browser.
-5. Five places that show an error: reading the connections, finding one,
-   troubleshooting, creating an identity, and the status in `App.tsx`.
+5. Four places that show an error: reading the connections in the left column,
+   finding one, creating an identity, and the status in `App.tsx`.
 
 ## How to see it
 
