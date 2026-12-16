@@ -71,7 +71,7 @@ the copies other people already fetched.
    |-------------------|-----------------------|
    | facetcounter-test | http://localhost:4000 |
    | brianKantor       | http://localhost:4001 |
-   | philLapsley       | http://localhost:4003 |
+   | philLapsley       | http://localhost:4002 |
 
    The ports follow the order of the folders in `nntp2-sim/`. The lines the
    script prints say which port each person has.
@@ -83,7 +83,7 @@ When you are done, stop the app and run `npm run experiment -- reset try-1`
 to delete the branch. See "Experiments on a branch" in the
 [README](../README.md#experiments-on-a-branch).
 
-`npm run walkthrough` runs scenarios 2 to 29 in Chrome by itself. It checks
+`npm run walkthrough` runs scenarios 2 to 32 in Chrome by itself. It checks
 that scenario 1 is done, and does not do it. `npm run smoke` stops after
 scenario 3, and needs only Brian and Phil.
 
@@ -687,6 +687,7 @@ Three things are only there:
 | "another connection is already called …" | Enter another display name |
 | "Something stops a publish" at the top | Press it, fix the problems listed there, then publish. "Remove" beside one deletes the file it names |
 | "the profile there is for …" when adding a connection | The key and the location do not belong together. Ask the person for their line again |
+| "nothing was published: what there is to publish changed after you were shown it" | Something else changed your content while the question was open, such as a command in a terminal. Read the list again, then publish |
 | "could not copy …" when adding a connection | Press "Troubleshoot" under the error |
 | "… has no repository on GitHub whose name ends in -nntp2" after "Find" | Ask them for the address of their repository, and find that |
 | "this repository has no profile yet" | Ask its owner to publish |

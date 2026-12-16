@@ -77,7 +77,7 @@ export const CONTEXTS: readonly Context[] = [
     ],
     not: [
       "The time. The created header is your own claim, and nothing checks it.",
-      "Secrecy. A post is public. Private posts are planned, and they use a different key.",
+      "Secrecy. A post is public unless you make it private, and a private post uses a different key too.",
     ],
   },
   {
@@ -197,6 +197,7 @@ export const CONTEXTS: readonly Context[] = [
     ],
     gives: [
       "Only you and the people you chose can open the post.",
+      "A message to a person or a group is sealed in the same way, to everyone in the group.",
       "An encryption key separate from the key that is your identity. A leaked encryption key exposes private posts, and does not let anyone sign as you.",
     ],
     not: [
