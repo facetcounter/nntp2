@@ -20,7 +20,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [7. Take back a reaction](#7-brian-takes-back-a-reaction) | Brian | Phil |
 | [8. Change a profile](#8-brian-changes-their-profile) | Brian | facetcounter-test |
 | [9. Remove a post](#9-phil-removes-the-post) | Phil | Brian, facetcounter-test |
-| [10. Stop following someone](#10-brian-disconnects-from-facetcounter-test) | Brian | Brian |
+| [10. Stop following someone](#10-brian-removes-facetcounter-test) | Brian | Brian |
 | [11. Post a photo](#11-phil-posts-a-photo) | Phil | Brian |
 | [12. Post several pictures](#12-phil-posts-pictures-with-no-text) | Phil | Brian |
 | [13. Take a picture out of a post](#13-phil-takes-a-picture-out-of-the-post) | Phil | Brian |
@@ -40,6 +40,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [27. Move content to a newer format](#27-phil-moves-to-a-newer-format) | Phil, then everyone | All three |
 | [28. See whom a connection answers](#28-facetcounter-test-finds-out-whom-phil-answers) | Brian, Phil, facetcounter-test | facetcounter-test |
 | [29. Check a post for ghosts](#29-facetcounter-test-checks-a-post-for-ghosts) | Phil, Brian, facetcounter-test | facetcounter-test |
+| [30. Test everyone you read](#30-brian-tests-the-people-they-read) | Brian | Brian |
 
 Two actions come up in every scenario:
 
@@ -126,12 +127,12 @@ one, so each person keeps a copy somewhere safe.
    profile, then "Copy my connection info", and gives Brian the line it
    copied. It starts with `connection:` and holds Phil's public key,
    location and handle.
-4. **Brian** presses "Add" under "Connections" and pastes the line into
-   "Connection". The
+4. **Brian** presses "Add" under "Connections", which opens the form on the
+   page of connections, and pastes the line into "Connection". The
    "Location", "Display name" and "Their public key" boxes fill in. Changing a
    box changes the line too. Scenario 20 adds someone without a line from them.
 5. **Brian** presses "Add connection", checks that the public key shown is
-   the one Phil gave, and presses "OK".
+   the one Phil gave, and presses "OK", then "Back to the feed".
 
 **Brian sees** philLapsley under "Connections" and the post in the feed.
 **Phil sees** nothing new: following is one way, and Phil is not told.
@@ -154,7 +155,7 @@ one, so each person keeps a copy somewhere safe.
 1. **Brian** gives facetcounter-test the line from "Copy my connection info".
 2. **facetcounter-test** presses "Add", pastes it into "Connection", types
    "brian" into "Display name", and sees `alias=brian` appear in the line. Then
-   facetcounter-test presses "Add connection".
+   facetcounter-test presses "Add connection", then "OK".
 3. **facetcounter-test** looks at the feed. Nothing is there: Brian's reply
    answers Phil, and facetcounter-test has no connection to Phil. In
    "Connections" there is a ghost and a 2 beside "brian", for the reply and
@@ -231,10 +232,11 @@ facetcounter-test chose, and "brianKantor", Brian's handle when Phil added them.
 under it. **Brian and facetcounter-test** also still see facetcounter-test's
 answer. Removing a post removes only what its author wrote.
 
-## 10. Brian disconnects from facetcounter-test
+## 10. Brian removes facetcounter-test
 
 1. **Brian** presses "⋯" beside facetcounter-test in "Connections", then
-   "Disconnect", then "Disconnect" again to confirm.
+   "Remove", then "Remove" again to confirm. "Remove" in a row of the page of
+   connections does the same.
 2. **Brian** publishes, which takes the connection out of their public
    profile.
 3. **facetcounter-test** presses "Fetch".
@@ -386,11 +388,13 @@ under the photo, and the answer to Brian that Phil could not see in scenario 5.
    whether git is installed and whether GitHub can be reached. "Something
    stops a fetch", and what to do is under the tests that failed. "Test again"
    runs them again, for after something was put right.
-3. **Phil** presses "Close", then "Cancel". Nobody was added.
+3. **Phil** presses "Close", then "Clear", which empties the form. Nobody was
+   added.
 4. **Phil** presses "Fetch", which works as before.
 
 **Phil sees** the same connections and the same feed as before. "Troubleshoot"
-is also beside a connection that "Fetch" could not reach. Everyone's repository
+is also beside a connection that "Fetch" could not reach. There it opens the page
+of connections and tests that one. Everyone's repository
 is public and is read with no sign-in, so there is nothing to sign in to here.
 
 ## 22. Phil publishes without being asked
@@ -528,7 +532,7 @@ they like.
 ## 28. facetcounter-test finds out whom Phil answers
 
 1. **facetcounter-test** presses "⋯" beside "brian" in "Connections", then
-   "Disconnect", then "Disconnect" again, and then "Fetch" twice.
+   "Remove", then "Remove" again, and then "Fetch" twice.
    facetcounter-test now follows only Phil, and Phil still follows Brian.
 2. **Brian** posts "lunch on Friday?" and publishes.
 3. **Phil** presses "Fetch", replies to it, and publishes.
@@ -560,6 +564,20 @@ because that fetch brought no new answer.
 ghost, by "brianKantor, as phil follows them". "Hide ghosts" takes it out
 again.
 
+## 30. Brian tests the people they read
+
+1. **Brian** presses "Connections" at the top of the page. A table has a row for
+   Phil and one for facetcounter-test, each with its address and when it was
+   last fetched.
+2. **Brian** presses "Test all". One row after the other says "Testing…", and
+   then how it came out.
+3. **Brian** presses "Checks" in Phil's row, which shows each thing that was
+   tested.
+
+**Brian sees** "Nothing stops a fetch." in both rows, and "yes" at every check
+of Phil's. If something were wrong, that row would say "Something stops a
+fetch.", with what to do under it, and the other would be as it is.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -582,9 +600,9 @@ says how to choose.
 | "Remove", in the list of what stops a publish | `item remove <content>/<version>`, or `file remove <name>` for an image |
 | "Find", in "Add connection" | `connection find <GitHub username or address>` |
 | "Add connection" | `connection create <location> --alias <display name> --key <public key>` |
-| "Disconnect" | `connection remove <name>` |
+| "Remove", for a connection | `connection remove <name>` |
 | "Fetch" | `connection pull` |
-| "Troubleshoot" | `connection troubleshoot <name or address>` |
+| "Troubleshoot", and "Test" on the page of connections | `connection troubleshoot <name or address>` |
 | "Publish" | `repository publish` |
 | "Upgrade", on the profile page when the format has changed | `repository upgrade` |
 | Your profile page | `identity show` |

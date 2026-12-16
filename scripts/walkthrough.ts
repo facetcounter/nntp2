@@ -59,6 +59,8 @@ const chosen = (n: number) => `${CHOSEN}[${n}]`;
 const description = (n: number) => field("Description of the image", chosen(n));
 const LINE = field("Connection");
 const DIALOG = `document.querySelector("dialog[open]")`;
+/** The page that is open, without the connections at the side. */
+const PAGE = `document.querySelector("main:not([hidden])")`;
 /** Beside "Publish": how much is not published, and the list that the button there opens. */
 const SUMMARY = `document.querySelector("[data-testid=publish-summary]").innerText`;
 const UNPUBLISHED = `document.querySelector("[data-testid=unpublished]").textContent`;
@@ -295,12 +297,13 @@ class Page {
         (await this.value(field("Their public key"))) === them.key &&
         (await this.value(LINE)) === them.line + (alias === undefined ? "" : ` alias=${alias}`),
     );
-    await this.press("Add connection", DIALOG);
+    await this.press("Add connection", PAGE);
     await this.until(
       `document.querySelector("[data-testid=added-key]")?.innerText === ${js(them.key)}`,
       "the new connection",
     );
     await this.press("OK");
+    await this.press("Back to the feed");
     await sleep(500);
   }
 
@@ -511,9 +514,9 @@ async function laterScenarios(
 
   const before = await facet.feed();
   await brian.press("Details of facetcounter-test");
-  await brian.press("Disconnect", DIALOG);
-  await brian.sees("Disconnect from facetcounter-test?");
-  await brian.press("Disconnect", DIALOG);
+  await brian.press("Remove", DIALOG);
+  await brian.sees("Remove facetcounter-test from your connections?");
+  await brian.press("Remove", DIALOG);
   await brian.sees("Removed facetcounter-test");
   await brian.until(`!${FEED}.includes("answer from facetcounter-test")`, "the answer to go");
   check(
@@ -650,14 +653,14 @@ async function laterScenarios(
   await brian.press("Add");
   await brian.type(LINE, facetLine.line);
   await brian.type(field("Their public key"), philLine.key);
-  await brian.press("Add connection", DIALOG);
+  await brian.press("Add connection", PAGE);
   await brian.sees("not the public key you gave");
   await brian.type(field("Their public key"), facetLine.key);
   await brian.type(field("Display name"), "philLapsley");
-  await brian.press("Add connection", DIALOG);
+  await brian.press("Add connection", PAGE);
   await brian.sees("another connection is already called philLapsley");
   check("17 neither mistake added anyone", await brian.eval<boolean>(`${SUMMARY}.includes("Everything is published")`));
-  await brian.press("Cancel", DIALOG);
+  await brian.press("Clear", PAGE);
   await brian.add(facetLine);
   await brian.feedHas("answer from facetcounter-test");
   await brian.publish();
@@ -700,10 +703,10 @@ async function laterScenarios(
 
   const account = githubRepository(facetLine.location)?.account;
   if (account === undefined) throw new Error(`not a repository on GitHub: ${facetLine.location}`);
-  const WHO = field("GitHub address or username", DIALOG);
+  const WHO = field("GitHub address or username");
   await phil.press("Add");
   await phil.type(WHO, account);
-  await phil.press("Find", DIALOG);
+  await phil.press("Find", PAGE);
   const found = (name: string) =>
     `[...document.querySelectorAll("[data-testid=found]")].find((l) => l.querySelector("strong")?.innerText.trim() === ${js(name)})`;
   await phil.until(found("facetcounter-test"), "facetcounter-test among those found");
@@ -715,19 +718,19 @@ async function laterScenarios(
     ),
   );
   await phil.click(`${found("facetcounter-test")}.querySelector("input")`, "facetcounter-test in the list");
-  await phil.until(`${field("Their public key", DIALOG)}.value === ${js(facetLine.key)}`, "the public key");
+  await phil.until(`${field("Their public key")}.value === ${js(facetLine.key)}`, "the public key");
   check(
     "20 choosing someone fills in the boxes",
-    (await phil.value(field("Display name", DIALOG))) === "facetcounter-test" &&
-      githubRepository(await phil.value(field("Location", DIALOG)))?.name ===
-        githubRepository(facetLine.location)?.name,
+    (await phil.value(field("Display name"))) === "facetcounter-test" &&
+      githubRepository(await phil.value(field("Location")))?.name === githubRepository(facetLine.location)?.name,
   );
-  await phil.press("Add connection", DIALOG);
+  await phil.press("Add connection", PAGE);
   await phil.until(
     `document.querySelector("[data-testid=added-key]")?.innerText === ${js(facetLine.key)}`,
     "the new connection",
   );
   await phil.press("OK", DIALOG);
+  await phil.press("Back to the feed");
   for (const text of ["talking to myself", "answer from facetcounter-test", "🎉 1"]) await phil.feedHas(text);
   await phil.publish();
   check("20 Phil sees what facetcounter-test wrote", true);
@@ -737,9 +740,9 @@ async function laterScenarios(
   const connected = await phil.eval<string>(people);
   await phil.press("Add");
   await phil.type(WHO, `https://github.com/${account}/facetcounter-tset-nntp2`);
-  await phil.press("Find", DIALOG);
+  await phil.press("Find", PAGE);
   await phil.sees("could not read");
-  await phil.press("Troubleshoot", DIALOG);
+  await phil.press("Troubleshoot", PAGE);
   const VERDICT = "Something stops a fetch. What to do is under the tests that failed.";
   await phil.sees(VERDICT);
   check(
@@ -747,11 +750,12 @@ async function laterScenarios(
     // The profile is not, because nothing could be read.
     await phil.eval<boolean>(`document.querySelectorAll("[data-testid=check]").length === 4`),
   );
-  await phil.press("Test again", DIALOG);
+  await phil.press("Test again", PAGE);
   await phil.sees("Testing what fetching needs.");
   await phil.sees(VERDICT);
-  await phil.press("Close", DIALOG);
-  await phil.press("Cancel", DIALOG);
+  await phil.press("Close", PAGE);
+  await phil.press("Clear", PAGE);
+  await phil.press("Back to the feed");
   await phil.fetchAll();
   await phil.sees("Fetched");
   check(
@@ -987,8 +991,8 @@ async function laterScenarios(
   await brian.press("Back to the feed");
 
   await facet.press("Details of brian");
-  await facet.press("Disconnect", DIALOG);
-  await facet.press("Disconnect", DIALOG);
+  await facet.press("Remove", DIALOG);
+  await facet.press("Remove", DIALOG);
   await facet.until(`!document.querySelector('[aria-label="Details of brian"]')`, "Brian to go");
   // Twice, so that the next fetch is compared with what is here now.
   await facet.fetchAll();
@@ -1047,6 +1051,27 @@ async function laterScenarios(
   await facet.press("Hide ghosts", item("who likes soup?"));
   await facet.until(`!${FEED}.includes("anyone with sense")`, "the reply to go");
   check("29 and hiding takes it out again", (await facet.feed()).includes("who likes soup?"));
+
+  await brian.press("Connections");
+  await brian.press("Test all", PAGE);
+  const results = `[...document.querySelectorAll("[data-testid=connection-entry] [role=status]")].map((s) => s.textContent)`;
+  await brian.until(`${results}.every((r) => r.endsWith("a fetch."))`, "a result in each row");
+  check(
+    "30 Brian can fetch from everyone they read",
+    (await brian.eval<string[]>(results)).sort().join() ===
+      "facetcounter-test: Nothing stops a fetch.,philLapsley: Nothing stops a fetch.",
+  );
+  await brian.press("Checks of philLapsley");
+  check(
+    "30 each thing that fetching from Phil needs is right",
+    await brian.eval<boolean>(
+      `(() => {
+        const checks = [...document.querySelectorAll("[data-testid=check]")];
+        return checks.length === 5 && checks.every((c) => c.innerText.includes(": yes"));
+      })()`,
+    ),
+  );
+  await brian.press("Back to the feed");
 }
 
 function chromePath(): string {

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Status } from "../types.ts";
 import { ErrorText, Notice, PublicKey } from "./common.tsx";
 import { ConnectionsBar } from "./Connections.tsx";
+import { ConnectionsPage } from "./ConnectionsPage.tsx";
 import { Compose } from "./Compose.tsx";
 import { Feed } from "./Feed.tsx";
 import { GhostPage } from "./GhostPage.tsx";
@@ -15,6 +16,7 @@ import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
 import { PAGES, useGhostsPage, usePage } from "./usePage.ts";
 import { useTheme } from "./useTheme.ts";
+import { useVisited } from "./useVisited.ts";
 
 export function App() {
   const { data: status, error } = useStatus();
@@ -50,6 +52,15 @@ export function App() {
         {ready && (
           <a className="me" href={PAGES.profile} aria-current={page === "profile" ? "page" : undefined}>
             <strong>{status.profile!.handle ?? "(no handle)"}</strong> <PublicKey id={status.profile!.publicKey} />
+          </a>
+        )}
+        {ready && (
+          <a
+            className="connections-link"
+            href={PAGES.connections}
+            aria-current={page === "connections" ? "page" : undefined}
+          >
+            Connections
           </a>
         )}
         <a className="preferences" href={PAGES.preferences} aria-current={page === "preferences" ? "page" : undefined}>
@@ -107,10 +118,11 @@ function Branch({ name }: { name: string | undefined }) {
   );
 }
 
-/** Your connections at the side, and beside them the feed, your profile or the preferences. */
+/** Your connections at the side, and beside them the feed, the page about them, your profile or the preferences. */
 function Ready({ status, error }: { status: Status; error: Error | null }) {
   const page = usePage();
   const ghosts = useGhostsPage();
+  const connectionsOpened = useVisited(page === "connections" ? page : undefined).length > 0;
   const filter = useConnectionFilter();
   const toggle = (publicKey: string) => {
     filter.toggle(publicKey);
@@ -136,6 +148,13 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
           <Compose onPosted={filter.clear} />
           <Feed filter={filter} />
         </main>
+        {/* Hidden once it was open, for the same reason, and so that "Test all" goes on. */}
+        {connectionsOpened && (
+          <main hidden={page !== "connections"} tabIndex={-1}>
+            <ErrorText error={error} />
+            <ConnectionsPage />
+          </main>
+        )}
         {ghosts !== undefined && (
           <main tabIndex={-1}>
             <ErrorText error={error} />

@@ -67,3 +67,40 @@ your profile page, in the where-you-publish plan.
 2. After one connection's address is changed to one that is not there, "Test
    all" shows what is wrong in that row, and the others pass.
 3. `npm run check` passes.
+
+## Result
+
+Built as planned. The page is `app/web/ConnectionsPage.tsx`, with
+`useTests.ts`, which runs the tests and says what shows, and
+`useConnectionDialog.ts`. The left column, the form and the dialogs are in
+`app/web/Connections.tsx`. The addresses are in `app/web/usePage.ts`, and
+`useVisited.ts` keeps the page once it was open. Tests are beside each.
+
+What differs from the plan, or was left open by it:
+
+1. **"Troubleshoot" stays in the form.** It is also under an address that could
+   not be added and under someone "Find" could not read. Those are no
+   connections, so they have no row. It opens the same checks in the form. The
+   dialog is gone.
+2. **"⋯" is in both places.** The plan did not say where the whole public key,
+   the bio and the rest of the details go. They stay in the left column, and
+   each row of the table has them too.
+3. **The word is "Remove" everywhere.** The app said "Disconnect" for what the
+   plan and the command call "remove".
+4. **"Clear" is in the place of "Cancel"** in the form, which is no dialog any
+   more. After someone is added, their key to check is still in a dialog, and
+   then the form is empty.
+5. **The address asks once.** `#/connections/add` and
+   `#/connections/<public key>` become `#/connections` when the page has done
+   what they ask, so a reload does not test again.
+6. **The page is hidden and not taken out** when another opens. What was typed
+   in the form stays, and "Test all" goes on.
+7. **"Test all" opens only the checks of what is wrong.** "Checks" in a row
+   opens the others. A result of an address that the connection no longer has
+   does not show.
+8. **The ghost beside a name** is in the table too, as ghosts asks of every
+   place that lists connections. The strays are in the left column only.
+
+Both cases of "Done when" were tried in Chrome as a throwaway Brian, against
+local repositories. The walkthrough has a new scenario 30. Its script was
+changed to match and was not run, because it publishes to GitHub.

@@ -6,9 +6,10 @@ import { type FindTarget, useFindConnection } from "./useFindConnection.ts";
 
 /**
  * Finds someone by their username or an address, and fills in the rest.
- * `location` is the one filled in now, which is the one chosen.
+ * `location` is the one filled in now, which is the one chosen. While `saving`,
+ * nothing can be changed.
  */
-export function FindConnection(props: FindTarget) {
+export function FindConnection({ saving, ...props }: FindTarget & { saving: boolean }) {
   const { text, setText, result, choose, ...find } = useFindConnection(props);
   const group = useId();
   return (
@@ -28,10 +29,11 @@ export function FindConnection(props: FindTarget) {
           autoCapitalize="none"
           autoComplete="off"
           spellCheck={false}
+          readOnly={saving}
           required
         />
       </label>
-      <button type="submit" className="secondary" disabled={find.looking}>
+      <button type="submit" className="secondary" disabled={find.looking || saving}>
         {find.looking ? "Looking…" : "Find"}
       </button>
       <ErrorText error={find.error} />
@@ -50,7 +52,13 @@ export function FindConnection(props: FindTarget) {
             <li key={f.location} data-testid="found">
               {result.found.length > 1 ? (
                 <label className="check">
-                  <input type="radio" name={group} checked={f.location === props.location} onChange={() => choose(f)} />
+                  <input
+                    type="radio"
+                    name={group}
+                    checked={f.location === props.location}
+                    disabled={saving}
+                    onChange={() => choose(f)}
+                  />
                   <FoundName found={f} />
                 </label>
               ) : (

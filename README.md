@@ -116,8 +116,10 @@ or paste the address of their repository, and press "Find": the rest is filled
 in. The `connection` line they send you works too. Yours, to send to them, is
 under your name.
 
-If a fetch does not work, press "Troubleshoot" beside the connection. It tests
-what can be wrong, and says what to do.
+"Connections", at the top of the app, opens a page with everyone you read. "Test
+all" there tests whether you can read each of them, and says what is wrong and
+what to do. If a fetch does not work, "Troubleshoot" beside the connection opens
+that page and tests that one.
 
 ## The idea
 
@@ -685,7 +687,7 @@ the Preferences page can be opened before then:
 The page has three parts:
 
 1. **The top** has your name, which is a link to your profile page, and at the
-   right "Preferences".
+   right "Connections" and "Preferences".
 2. **The left column** has your connections, with "Add" below them. At its
    foot is the branch you publish to, when it is not the default one, and a
    box that says what the app is doing now and how the last three things
@@ -776,10 +778,10 @@ The feed:
 
 Pulling from your connections:
 
-1. "Add", below your connections, starts with a box for a GitHub username or
-   address. "Find" runs the same code as `nntp2 connection find`, and fills in
-   the rest. With several to choose from, it lists them. Below are the git
-   mode, boxes for the location, the display name and their public key, and
+1. "Add", below your connections, opens the page of connections at its form.
+   It starts with a box for a GitHub username or address. "Find" runs the same code as `nntp2 connection find`, and fills in
+   the rest. With several to choose from, it lists them. Below are
+   boxes for the location, the display name and their public key, and
    the `connection` line, where you can paste one they sent you. Changing the
    line changes the boxes, and changing a box changes the line. The display
    name is the alias: it starts as their handle, or until that is read as the
@@ -792,17 +794,26 @@ Pulling from your connections:
    repository into `connections/` if there is no copy, and fetches it and
    resets it to theirs if there is, as `nntp2 connection pull` does.
 3. "⋯" beside a connection shows their verified profile, their public key
-   and when the copy was last fetched. Under their name is a warning if the profile is missing, fails
-   verification, or is signed by a different public key than your
+   and when the copy was last fetched. It is on the page of
+   connections too. Under their name is a warning if the profile is missing,
+   fails verification, or is signed by a different public key than your
    connection names, or if any file in their tree fails verification.
-4. "Disconnect", under "⋯", asks first, then runs the same code as `nntp2 connection remove`.
-   It says the line was public while it was there.
+4. "Remove", under "⋯" and on the page of connections, asks first, then runs
+   the same code as `nntp2 connection remove`. It says the line was public while it was there.
 5. Anything else in `connections/` is listed by name under "Not in your
    profile". The app reads nothing from it, and "Fetch" deletes it.
 6. A connection whose repository cannot be reached keeps showing the last
    copy, with the time it was fetched. See "The reader". "Troubleshoot"
-   beside it runs the same code as `nntp2 connection troubleshoot`. It is also
-   there when "Add connection" cannot read an address.
+   beside it opens the page of connections and tests it. It is also there when
+   "Find" or "Add connection" cannot read an address, and then shows the checks
+   in the form.
+7. **The page of connections**, which "Connections" at the top opens, is a table
+   of the people you read: their name, their address, when they were last
+   fetched, and a result, which is empty until you test them. "Test" runs the
+   same code as `nntp2 connection troubleshoot` and shows its checks under the
+   row. "Test all" tests them one at a time. What is wrong shows under its row
+   by itself, and "Checks" shows or closes the rest. Nothing is tested until you
+   ask, and the results are gone when you load the page again.
 
 Rules for the app:
 
