@@ -13,9 +13,8 @@ task matches its `description`. People can read them here.
 | [accessibility](accessibility/SKILL.md)            | Anything a person sees, presses or types in in `app/web/`: labels, focus, messages, contrast, test ids |
 | [adversarial-review](adversarial-review/SKILL.md) | Nothing: it is for finding faults in code that is already written |
 | [app](app/SKILL.md)                                | The local app in `app/`: server, API, React front end |
-| [branches-and-worktrees](branches-and-worktrees/SKILL.md) | Starting work, branches, commits, pull requests, worktrees |
+| [branches](branches/SKILL.md)                     | Starting work, branches, commits, pull requests, keys and content in a worktree |
 | [changing-the-format](changing-the-format/SKILL.md) | `docs/format.md`, `src/changesets/`, `src/own/upgrade.ts`: changing the file format, and migrating older files |
-| [cleanup](cleanup/SKILL.md)                        | Nothing: `/cleanup` reports which worktrees and branches can be removed, and asks first |
 | [commands](commands/SKILL.md)                      | `src/cli.ts`, `src/own/`, `src/tree.ts`, `src/git.ts`: writing, publishing and removing content |
 | [connections](connections/SKILL.md)                | `src/connections.ts`: copies of connections, fetching, verifying, disconnecting |
 | [content](content/SKILL.md)                        | Kinds of content, what a content repository holds, reading other people's content |

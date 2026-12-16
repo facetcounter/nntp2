@@ -422,8 +422,6 @@ install/get.sh       what the line in "Getting started" runs: gets the code, the
 install/install.sh   installs what nntp2 needs, sets up your terminal, and signs you in to GitHub
 install/Brewfile     the tools Homebrew installs
 docs/accessibility.md  what to check by hand in the app, with the keyboard and with a screen reader
-scripts/worktree.ts  makes a worktree for a branch, set up to act as a user
-scripts/work-status.ts says what is merged, what needs a pull request and what is unfinished
 scripts/sim.sh       runs the app for several users
 scripts/experiment.ts starts and resets a branch of everyone's content repository
 scripts/walkthrough.ts runs docs/walkthrough.md in Chrome, on a branch
@@ -978,33 +976,24 @@ To work on several branches at once, give each one a worktree:
 
 ```
 cd nntp2
-npm run worktree -- connect
-npm run worktree -- profile-bio ../nntp2-sim/brianKantor
+git fetch origin main
+git worktree add -b connect ../nntp2-worktrees/connect origin/main
+cd ../nntp2-worktrees/connect
+npm ci
 ```
 
-1. The first worktree acts as the main checkout does, with the settings in its
-   `config/local.json`; the second acts as the simulated user brianKantor.
-2. Each worktree goes in `../nntp2-worktrees/<branch>`, on a new branch from
-   `origin/main`. If a step fails, such as getting the packages, both are
-   taken away again.
-3. A worktree has no `me/` or `connections/` of its own. Its
-   `config/local.json` points at the user's, so the key file stays where it
-   is and is never copied or linked.
+A worktree has no `me/` or `connections/` of its own. Write a
+`config/local.json` in it that points at a user's, with full paths, so the key
+file stays where it is and is never copied or linked:
 
-To see what is merged, what needs a pull request and what is unfinished:
-
-```
-npm run work-status                       every checkout beside this one
-npm run work-status -- --check            run npm run check in each worktree with work in it too
-npm run work-status -- ~/other/nntp2      look for checkouts there too
+```json
+{
+  "me": { "dir": "/path/to/nntp2/me" },
+  "connections": { "dir": "/path/to/nntp2/connections" }
+}
 ```
 
-It deletes nothing. It prints the commands that remove what is merged, for
-you to run. It needs `gh`, signed in, and uses `lsof` to see which worktrees
-are in use.
-
-The [branches-and-worktrees](.claude/skills/branches-and-worktrees/SKILL.md)
-skill has the rules.
+The [branches](.claude/skills/branches/SKILL.md) skill has the rules.
 
 ### Simulating several users
 
@@ -1095,9 +1084,10 @@ npm run smoke                            the same, but only its first scenarios
 5. An experiment is public while it is there, and publishing is still
    permanent: after a reset, GitHub and anyone who fetched may keep copies.
    Use content you do not mind being seen.
-6. To try code from another branch on an experiment, pass a user of the
-   experiment to the worktree script, as in
-   `npm run worktree -- connect ../nntp2-experiments/try-1/philLapsley`.
+6. To try code from another branch on an experiment, copy the `local.json` of
+   a user of the experiment, such as
+   `../nntp2-experiments/try-1/philLapsley/local.json`, to
+   `config/local.json` in that branch's worktree.
 7. `walkthrough` runs as you, `brianKantor` and `philLapsley`. Your handle
    has to be `facetcounter-test`, and everyone has to start with no posts and
    no connections. A run that fails keeps the branch to look at, as `--keep`

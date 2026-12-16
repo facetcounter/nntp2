@@ -11,8 +11,6 @@
     "start": "node app/server.ts",
     "sim": "scripts/sim.sh",
     "experiment": "node scripts/experiment.ts",
-    "worktree": "node scripts/worktree.ts",
-    "work-status": "node scripts/work-status.ts",
     "walkthrough": "node scripts/walkthrough.ts",
     "smoke": "node scripts/walkthrough.ts --smoke",
     "web-guides": "node scripts/web-guides.ts",
