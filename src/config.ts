@@ -67,27 +67,34 @@ function holds(dir: string, p: string): boolean {
 }
 
 /**
- * Throws when a fetch into `dir`, the connections directory that `text` names,
- * would delete something else: it deletes everything there that is not a
- * connection's copy. `dir` may not be, hold or be inside the content
- * repository or the code, or hold the key file. The one directory allowed
- * inside the code is the default, which git ignores.
+ * Throws when keeping copies in `dir`, the directory that the setting `name`
+ * gives as `text`, could delete something else: `what` says how. `dir` may not
+ * be, hold or be inside the content repository, the code or any of `others`,
+ * or hold the key file. The one directory allowed inside the code is
+ * `standard`, the default, which git ignores.
  */
-function checkConnectionsDir(text: string, dir: string, meDir: string, keyFile: string): void {
+function checkCopiesDir(
+  setting: { readonly name: string; readonly text: string; readonly standard: string; readonly what: string },
+  dir: string,
+  meDir: string,
+  keyFile: string,
+  others: readonly (readonly [what: string, dir: string])[] = [],
+): void {
   const refuse = (how: string, what: string, p: string) => {
     throw new Error(
-      `bad connections.dir ${JSON.stringify(text)}: ${dir} ${how} ${what}, ${p}, and a fetch would delete ` +
-        "what is there. Leave the setting out, or use a directory elsewhere that holds nothing else.",
+      `bad ${setting.name} ${JSON.stringify(setting.text)}: ${dir} ${how} ${what}, ${p}, and ${setting.what}. ` +
+        "Leave the setting out, or use a directory elsewhere that holds nothing else.",
     );
   };
   // As they are written, and where they lead.
   for (const at of [(p: string) => p, realPath]) {
-    const [d, me, key, code] = [at(dir), at(meDir), at(keyFile), at(root)];
-    if (holds(d, me)) refuse("is or holds", "your content repository", meDir);
+    const [d, key, code] = [at(dir), at(keyFile), at(root)];
+    const apart = [["your content repository", meDir] as const, ...others];
+    for (const [what, p] of apart) if (holds(d, at(p))) refuse("is or holds", what, p);
     if (holds(d, key)) refuse("is or holds", "your key file", keyFile);
     if (holds(d, code)) refuse("is or holds", "the nntp2 code", root);
-    if (holds(me, d)) refuse("is inside", "your content repository", meDir);
-    if (holds(code, d) && d !== path.join(code, "connections")) refuse("is inside", "the nntp2 code", root);
+    for (const [what, p] of apart) if (holds(at(p), d)) refuse("is inside", what, p);
+    if (holds(code, d) && d !== path.join(code, setting.standard)) refuse("is inside", "the nntp2 code", root);
   }
 }
 
@@ -96,6 +103,8 @@ export interface Config {
   readonly meDir: string;
   /** Holds a copy of each connection's repository, and nothing else. */
   readonly connectionsDir: string;
+  /** Holds a copy of each ghost's repository that the user asked to read. */
+  readonly ghostsDir: string;
   /** Your private signing key. Kept in `meDir`, and ignored by git there. */
   readonly keyFile: string;
   /**
@@ -125,12 +134,37 @@ const branch = branchName(raw.get<string>("branch"));
 const keyFile = resolvePath(meDir, raw.get<string>("identity.keyFile"));
 
 const connectionsDir = resolvePath(root, raw.get<string>("connections.dir"));
-checkConnectionsDir(raw.get<string>("connections.dir"), connectionsDir, meDir, keyFile);
+checkCopiesDir(
+  {
+    name: "connections.dir",
+    text: raw.get<string>("connections.dir"),
+    standard: "connections",
+    what: "a fetch would delete what is there",
+  },
+  connectionsDir,
+  meDir,
+  keyFile,
+);
+
+const ghostsDir = resolvePath(root, raw.get<string>("ghosts.dir"));
+checkCopiesDir(
+  {
+    name: "ghosts.dir",
+    text: raw.get<string>("ghosts.dir"),
+    standard: "ghosts",
+    what: "the copies of ghosts are written and deleted there",
+  },
+  ghostsDir,
+  meDir,
+  keyFile,
+  [["your connections directory", connectionsDir]],
+);
 
 export const config: Config = {
   ...(branch === undefined ? {} : { branch }),
   meDir,
   connectionsDir,
+  ghostsDir,
   keyFile,
 };
 

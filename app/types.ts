@@ -3,14 +3,21 @@
  * end, so it imports types only, never Node code.
  */
 import type {
+  Answers,
   AppState,
   Change,
   Check,
   Connections,
   ConnectionView,
   Feed,
+  FollowerView,
   Found,
   FoundConnections,
+  GhostCheck,
+  GhostPosts,
+  GhostProgress,
+  Ghosts,
+  GhostView,
   ItemView,
   MissingView,
   PrivateView,
@@ -28,14 +35,21 @@ import type {
 } from "../src/views.ts";
 
 export type {
+  Answers,
   AppState,
   Change,
   Check,
   Connections,
   ConnectionView,
   Feed,
+  FollowerView,
   Found,
   FoundConnections,
+  GhostCheck,
+  GhostPosts,
+  GhostProgress,
+  Ghosts,
+  GhostView,
   ItemView,
   MissingView,
   PrivateView,

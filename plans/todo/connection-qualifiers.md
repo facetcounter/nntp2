@@ -1,7 +1,7 @@
 # Connection qualifiers
 
 Let a connection say more than "I pull from this key", and let the reader
-show what can be worked out about it. The [ghost page](../ready/ghosts.md)
+show what can be worked out about it. The [ghost page](../done/ghosts.md)
 shows it for the people a connection answers, and the list of connections
 for your own.
 

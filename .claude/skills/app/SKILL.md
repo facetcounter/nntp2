@@ -64,8 +64,9 @@ does is in "The local app" in the [README](../../../README.md).
 1. The routes are the verbs, at `/api/<thing>/<action>`. The
    [verbs skill](../verbs/SKILL.md) says what each takes, returns and refuses.
    `app/api.ts` adds only what HTTP needs: the method, the limit on the
-   body, the status code, and the headers on an image. `GET /api/server` is the
-   one route that is no verb.
+   body, the status code, and the headers on an image. The routes that are
+   no verb are `GET /api/server`, `GET /api/ghost/progress` and
+   `POST /api/ghost/hide`: only this process knows what they are about.
 2. Every route returns JSON, except `GET /api/file/get/<public key>/<name>`,
    which returns an image. An error is `{ "error": "<message>" }`, with 400
    for `Refused`, 404 for `NotFound` and 500 for anything else.
@@ -132,7 +133,8 @@ does is in "The local app" in the [README](../../../README.md).
    of the public key. Never show the handle a stranger's profile claims.
 7. Show a placeholder where content that something refers to is missing,
    and keep its replies and reactions under it. Name its author by the
-   same rule as any author. A missing post is normal, not an error. See
+   same rule as any author. A thread under a ghost's missing post is not in
+   the feed: see "Ghosts" below. A missing post is normal, not an error. See
    "Reading other people's content" in the [content skill](../content/SKILL.md).
 8. Respond to the version the user was looking at: send `item.key`, which
    is versioned, as the `ref`. A placeholder has only the unversioned
@@ -190,6 +192,22 @@ does is in "The local app" in the [README](../../../README.md).
    leaves nothing else that works, and an update is what puts it right.
 21. Put `Troubleshoot` wherever the page says that a repository could not be
    read. The message says what failed, and the user needs what to do.
+
+## Ghosts
+
+The rules are under "Ghosts" in the [README](../../../README.md#ghosts) and in
+the [connections skill](../connections/SKILL.md).
+
+1. Show the name that a connection has for a ghost only through `nameOfGhost`
+   in `app/web/Ghost.tsx`, which says whose name it is. Alone, it would pass
+   for a name that the user gave.
+2. Give `Markdown` no author for a ghost's item. It then shows the description
+   of each image and asks for none: `file get` serves only the user's images
+   and those of connections.
+3. Mark a ghost's item with the word "ghost" as well as the colour `--ghost`.
+   The link beside a name is an icon with a whole sentence as its label.
+4. Say what reading a ghost tells their host, with `TellHost`, before the first
+   preview or check. Do not start either for any other reason than a press.
 
 ## Tests
 

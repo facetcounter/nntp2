@@ -1,6 +1,6 @@
 ---
 name: connections
-description: Read this when you change `src/connections.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
+description: Read this when you change `src/connections.ts`, `src/ghosts.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
 ---
 
 # Connections
@@ -93,3 +93,28 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    and otherwise a `note`. Add a failure that people meet to `FIXES` with
    what to do, in words for someone who does not know git. Do not test or
    advise a sign-in: reading never uses one.
+
+## Ghosts
+
+What a ghost is, and what the user sees, is under "Ghosts" in the
+[README](../../../README.md#ghosts). `src/ghosts.ts` keeps the copies, and
+`buildThreads` in `src/feed.ts` decides what is ghost content.
+
+1. Never read a ghost's repository unless the user asked: only `ghost preview`
+   and `ghost check` do. It tells a host chosen by someone else who is reading.
+2. Read a ghost only with `cloneStranger`, or `update` with `stranger`. The
+   address comes from a connection's profile and the user never saw it, so git
+   must refuse a path on this computer and every protocol but HTTPS. A test
+   permits local paths with the settings in `test/ghosts.test.ts`.
+3. Verify a ghost copy against the key in the connection's line, in a directory
+   whose name starts with `.incoming-`, before it gets its name.
+4. Only the verbs of `ghost` read the copies, and nothing may depend on one
+   being there. `connection create` deletes the copy of whoever was added.
+5. `update` writes the commit a copy was at to `refs/nntp2/before-fetch`, after
+   the fetch worked and just before the reset. `addedByFetch` lists the files
+   added since, and the number by a connection's name comes from that. Do not
+   count in any other way or store the number: it must be right for a copy that
+   a command fetched.
+6. What a check found, how far one has got and why a ghost could not be read
+   are in memory only. They belong to one process, so nothing else can rely on
+   them.

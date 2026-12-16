@@ -20,6 +20,7 @@ import {
 } from "../src/verbs/connection.ts";
 import { feedShow } from "../src/verbs/feed.ts";
 import { fileGet, fileRemove } from "../src/verbs/file.ts";
+import { ghostCheck, ghostList, ghostPreview } from "../src/verbs/ghost.ts";
 import { identityCreate, identitySet, identityShow } from "../src/verbs/identity.ts";
 import { VERBS } from "../src/verbs/index.ts";
 import { MAX_TEXT } from "../src/verbs/input.ts";
@@ -495,10 +496,11 @@ test("every call that the front end makes is a verb's route, with the right meth
     return Promise.resolve(Response.json({}));
   });
   for (const call of Object.values(api) as ((input: object) => Promise<unknown>)[]) await call({});
-  // The one route that is no verb: it is about the process that answers.
-  const routes = ["GET /api/server", ...VERBS.map((v) => `${methodOf(v)} /api/${v.thing}/${v.action}`)];
+  // The routes that are no verbs: they are about the process that answers.
+  const process = ["GET /api/server", "GET /api/ghost/progress", "POST /api/ghost/hide"];
+  const routes = [...process, ...VERBS.map((v) => `${methodOf(v)} /api/${v.thing}/${v.action}`)];
   assert.equal(called.length, Object.keys(api).length);
-  for (const call of called) assert.ok(routes.includes(call), call);
+  for (const call of called) assert.ok(routes.includes(call.split("?")[0]!), call);
 });
 
 test("the commands and routes that had other names are gone", async () => {
@@ -582,9 +584,10 @@ test("a command with --json prints what its route sends", async () => {
     },
   ];
   // `repository create` needs GitHub, and has a test of its own. So have the two that give no state, the one that needs
-  // a post that was cut short, and the ones that are about the code and not about what the user wrote.
+  // a post that was cut short, the ones for ghosts, and the ones that are about the code and not about what the user wrote.
+  const ghosts = [ghostList, ghostPreview, ghostCheck];
   const noState = [fileGet, connectionFind, connectionTroubleshoot];
-  const apart = [...noState, fileRemove, repositoryCreate, appShow, appCheck, appUpdate];
+  const apart = [...noState, fileRemove, repositoryCreate, appShow, appCheck, appUpdate, ...ghosts];
   const done = new Set<unknown>([...steps(url).map((s) => s.verb), ...apart]);
   assert.deepEqual(
     VERBS.filter((v) => !done.has(v)).map((v) => `${v.thing} ${v.action}`),

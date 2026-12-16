@@ -24,7 +24,7 @@ test("there are twelve light themes and twelve dark, as the script lists them", 
 
 test("each theme has every colour the app uses, and stands out enough", () => {
   assert.equal(written.length, 23);
-  assert.deepEqual(Object.keys(own.colours).length, 15);
+  assert.deepEqual(Object.keys(own.colours).length, 16);
   for (const { id, scheme } of THEMES) {
     const look = id === "catppuccin-mocha" ? own : blockOf(id);
     assert.ok(look !== undefined, id);
@@ -65,6 +65,7 @@ test("the colours come from a scheme by one rule", () => {
     "--accent": "#000080",
     "--on-accent": "#ffffff",
     "--public": "#004000",
+    "--ghost": "#000080",
     "--warn": "#403000",
     "--warn-bg": mix("#ffffff", "#403000", 0.12),
     "--err": "#800000",

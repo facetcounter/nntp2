@@ -160,6 +160,7 @@ async function start(branch: string, names: readonly string[]): Promise<void> {
       const settings = {
         me: { dir: meDir },
         connections: { dir: path.join(dir, "connections") },
+        ghosts: { dir: path.join(dir, "ghosts") },
         identity: { keyFile: user.keyFile },
         branch,
       };

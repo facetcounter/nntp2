@@ -1,6 +1,7 @@
 # Content and its signed bytes belong to the people who wrote them.
 /me/
 /connections/
+/ghosts/
 node_modules/
 
 # Documents are wrapped by hand.

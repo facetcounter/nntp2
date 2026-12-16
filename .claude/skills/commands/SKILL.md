@@ -102,7 +102,7 @@ What a command is called, what it takes and how it prints are in the
 17. Give git a list of paths on standard input, NUL between them, and read
    long output with `gitOn`. An upgrade changes every file at once, and the
    arguments of a program hold only some thousands of paths.
-18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/tree.ts`,
+18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/ghosts.ts`, `src/tree.ts`,
    `src/troubleshoot.ts`, `src/update.ts`, `src/github.ts` and `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
    builds the feed from items already read, must still run in a browser. See the
    [structure skill](../structure/SKILL.md).

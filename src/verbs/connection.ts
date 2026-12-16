@@ -9,6 +9,7 @@ import {
   listConnections,
   refreshConnections,
 } from "../connections.ts";
+import { forgetGhost } from "../ghosts.ts";
 import { gitAddress } from "../githubaddress.ts";
 import { GitHubError } from "../github.ts";
 import { dirName } from "../profile.ts";
@@ -69,6 +70,7 @@ export const connectionCreate = defineVerb<ConnectRequest, Connections>({
       connect(paths.meDir, identity, paths.connectionsDir, request, paths.branch),
       ConnectError,
     );
+    if (paths.ghostsDir !== undefined) await forgetGhost(paths.ghostsDir, added.connection.publicKey);
     const { connections, strays } = await list(paths);
     // Put last here: another one can have been added since, and the user checks the key of this one.
     const others = connections.filter((c) => c.connection.publicKey !== added.connection.publicKey);

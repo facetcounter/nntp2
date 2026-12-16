@@ -218,6 +218,8 @@ nntp2/                      this repository: code only
   connections/
     philLapsley/            a copy of philLapsley-nntp2
     brianKantor/            a copy of brianKantor-nntp2
+  ghosts/
+    <public key>/           a copy of someone you do not follow, once you ask to read them
 ```
 
 1. `me/` and the directories in `connections/` are ordinary git clones, each
@@ -261,9 +263,12 @@ There are three separate questions, and they have different answers.
 3. **Do I want to see what this key writes?** Your connections answer it.
    The reader shows your own content and your connections' content, and
    nothing else. It does not fetch the connections of your connections, so
-   a reply from someone you do not follow never shows, even when it answers
-   someone you do. When someone you follow answers or refers to content
-   you do not have, the reader shows a placeholder for it.
+   a reply from someone you do not follow does not show, even when it answers
+   someone you do. Someone you do not follow, and whom a connection of yours
+   answers or follows, is a **ghost**. What a connection writes to a ghost is
+   not in your feed either: a ghost beside the connection's name says that
+   there is some, and leads to it. You can ask to read a ghost, as
+   [Ghosts](#ghosts) says.
 
 A connection is public: anyone who reads your profile sees whom you pull
 from.
@@ -271,7 +276,10 @@ from.
 Names come from your own connections, never from what anyone else claims.
 The reader shows a connection by your alias for them, else by the handle
 your connection recorded. Anyone else, such as the author of a placeholder,
-has no name, and is shown by the start of their public key. A stranger who
+has no name, and is shown by the start of their public key. For a ghost, the
+reader also shows the name that a connection of yours has for them, and always
+says whose name it is: "brianKantor, as philLapsley follows them". It never
+shows the handle that a ghost's own profile claims. A stranger who
 takes someone's handle gains nothing by it.
 
 ### The reader
@@ -291,6 +299,34 @@ The reader shows each connection's content as it stands in the newest copy
 it has pulled, so edits and removals take effect on the next pull. If a
 connection's repository cannot be reached, it keeps showing the last copy
 and says when that was pulled. Other readers may choose differently.
+
+### Ghosts
+
+Your connections talk with people you do not follow. Nothing of those
+people's is fetched or shown until you ask.
+
+1. A thread whose top is missing, and was written by a ghost, is not in the
+   feed. One that holds anything of yours stays, and so does one whose missing
+   top is yours or a connection's: that was removed, or is not fetched yet.
+2. A ghost beside a connection's name says that they answer ghosts. The number
+   is how many of those answers the last fetch brought, and there is none when
+   it brought none. It opens a page with each ghost, what your connections'
+   profiles say about them, and what your connection wrote to them.
+3. "Preview their posts", on that page, copies the ghost's repository and shows
+   their public posts. "Check for ghosts", under a connection's post, copies the
+   repository of each ghost that its author follows, and shows their replies in
+   the thread, in a colour of their own, until you press "Hide ghosts" or the
+   app stops.
+4. The address comes from a `connection` line in a connection's profile, and
+   only an `https://` one is read, or one on GitHub, which is read that way.
+   With no such line, a ghost cannot be read. Everything is verified against the
+   key in the line.
+5. Reading a ghost tells the host of their repository that someone at your
+   address read it, as a fetch tells the host of a connection's. The app says so
+   the first time.
+6. The copies are in `ghosts/`, and only these features read them. They can be
+   deleted at any time. When you add a ghost as a connection, their copy there
+   goes.
 
 ## Implementation plan
 
@@ -323,6 +359,7 @@ src/own/items.ts new items, images, edits, removals, reactions
 src/own/upgrade.ts signing your files again in the newest format
 src/own/publish.ts what is not published yet, and publishing (index.json not written)
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
+src/ghosts.ts    copies of people you do not follow, and what is known about them (Node only)
 src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, names
 src/connections.ts copies of your connections: find, connect, disconnect, list, clone, fetch, verify (Node only)
 src/troubleshoot.ts tests what fetching one connection needs, and says what to do (Node only)
@@ -383,6 +420,9 @@ nntp2 connection pull                          fetch every connection, resetting
 nntp2 connection troubleshoot <name, public key or address>
                                                test what fetching needs, and say what to do
 nntp2 feed show                                show what you and your connections wrote
+nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
+nntp2 ghost preview <public key>               copy the repository of one of those, and show their posts
+nntp2 ghost check <ref>                        look for their replies to a connection's post
 nntp2 post create [--title <t>] [-m <text>] [--image <file> --alt <description>]...
                                                prints <public key>/<contentid>/1
 nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>]
@@ -551,7 +591,16 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     to fit the terminal, each part with its bar. Into a pipe they are broken at
     80 columns, so use `--json` for the exact text. Replies are indented to
     half the width and no further. A private item has a line that says who can
-    read it. One that is not for you is left out.
+    read it. One that is not for you is left out. `👻` after a connection's name
+    says that they answer people you do not follow, with how many answers the
+    last fetch brought.
+
+    `ghost list` gives those people for one connection, from what is on disk.
+    `ghost preview` and `ghost check` read their repositories, as
+    [Ghosts](#ghosts) says, and change nothing in `me/` or `connections/`.
+    `ghost check` takes a public post of a connection's, says how many
+    repositories it could read, and prints the thread with `👻` before the
+    author of each reply it found. Only that run shows them.
 15. `connection find` shows whom you could add. For an address, it reads the
     profile there. For a GitHub username, it lists the account's repositories
     whose names end in `-nntp2`, and reads the profile in up to 12 of them. It
@@ -695,7 +744,9 @@ The feed:
    says who its author says can read it. One that is not for you does not show.
 3. When a reply or a reaction refers to content that is not here, a
    placeholder stands where it would be, says whose it is, and keeps the
-   responses under it.
+   responses under it. What answers only a ghost is on the page that the ghost
+   beside a connection's name opens, and not in the feed. See
+   [Ghosts](#ghosts).
 4. Under every item and placeholder are its reactions, each an emoji and a
    count, with yours marked. Pressing one adds or takes back yours. "+"
    offers 👍 ❤️ 😂 🎉 😮 😢, and "Reply" opens a box in place. These run the
@@ -757,7 +808,7 @@ Rules for the app:
    server opens private posts, and keeps what it opened in memory only.
 3. The server acts as one user, chosen the same way as for the command-line
    tool. To run the app as a simulated user, set `NNTP2_ME_DIR`,
-   `NNTP2_CONNECTIONS_DIR` and `NNTP2_KEY_FILE`, as "Simulating several users"
+   `NNTP2_CONNECTIONS_DIR`, `NNTP2_GHOSTS_DIR` and `NNTP2_KEY_FILE`, as "Simulating several users"
    says, and set `PORT` so several users can run side by side.
 4. The front end imports the format code (`src/keys.ts`, `src/profile.ts`
    and the rest) only for display and checks. Anything that touches files or
@@ -872,6 +923,7 @@ nntp2-sim/                  beside your checkout of nntp2
 cd nntp2
 NNTP2_ME_DIR=../nntp2-sim/brianKantor/me \
 NNTP2_CONNECTIONS_DIR=../nntp2-sim/brianKantor/connections \
+NNTP2_GHOSTS_DIR=../nntp2-sim/brianKantor/ghosts \
 NNTP2_KEY_FILE=identity.key \
   node src/cli.ts identity show
 ```
@@ -969,6 +1021,7 @@ finds the same ones. A leading `~` means your home directory.
 |--------------------|----------------|----------------------|
 | `me.dir`           | `me`           | `NNTP2_ME_DIR`       |
 | `connections.dir`  | `connections`  | `NNTP2_CONNECTIONS_DIR` |
+| `ghosts.dir`       | `ghosts`       | `NNTP2_GHOSTS_DIR`   |
 | `identity.keyFile` | `identity.key` | `NNTP2_KEY_FILE`     |
 | `branch`           | none: each repository's default branch | `NNTP2_BRANCH` |
 | `port`             | `4000`         | `PORT`               |
@@ -986,7 +1039,8 @@ fetch deletes whatever in it is not a connection's copy. Every command
 refuses to run when it is, or contains, `me.dir`, the key file or this
 repository. It also refuses a directory inside `me.dir`, and any inside this
 repository except the default, `connections`. An empty value means the root
-of this repository, so it is refused too.
+of this repository, so it is refused too. The same holds for `ghosts.dir`,
+whose default is `ghosts`, and neither of the two can be or hold the other.
 
 To change a setting on your machine, create `config/local.json` with just the
 values that differ. Git ignores it.

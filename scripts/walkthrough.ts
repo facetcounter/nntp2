@@ -221,8 +221,29 @@ class Page {
     await this.until(`${CHOSEN}.length === ${before + 1}`, "the chosen file");
   }
 
+  /**
+   * Waits until the page counts as many changes as there are on disk. It shows
+   * what was just written before it reads that list again, and the app refuses
+   * to publish anything that the list on the screen did not have.
+   */
+  async caughtUp(): Promise<void> {
+    const end = Date.now() + TIMEOUT;
+    while (Date.now() < end) {
+      const same = await this.eval<boolean>(
+        `(async () => {
+          const { changes } = await (await fetch("/api/repository/changes")).json();
+          return parseInt(${SUMMARY}, 10) === changes.length;
+        })()`,
+      );
+      if (same) return;
+      await sleep(80);
+    }
+    throw new Error(`${this.name}: waited for the list of what is not published`);
+  }
+
   async publish(): Promise<void> {
     await this.sees("not published");
+    await this.caughtUp();
     await this.press("Publish");
     await this.press("Publish now", DIALOG);
     check(`${this.name}: the dialog closes while it publishes`, await this.eval<boolean>(`${DIALOG} === null`));
@@ -387,8 +408,14 @@ async function laterScenarios(
   const everyone = [facet, brian, phil];
 
   await facet.add(brianLine, "brian");
-  await facet.feedHas("that is not here");
-  check("4 a placeholder has the start of Phil's key", (await facet.feed()).includes(philLine.key.slice(0, 8)));
+  // Brian's reply and Brian's reaction, both to Phil's post.
+  const BRIANS_GHOST = "brian answered people you do not follow 2 times in the last fetch";
+  await facet.until(`document.querySelector('[aria-label="${BRIANS_GHOST}"]')`, "a ghost by Brian's name");
+  check("4 a reply to someone you do not follow is not in the feed", (await facet.feed()) === "");
+  await facet.press(BRIANS_GHOST);
+  await facet.sees("brian follows them as philLapsley.");
+  check("4 the page of ghosts has the start of Phil's key", (await facet.text()).includes(philLine.key.slice(0, 8)));
+  await facet.press("Back to the feed");
   await facet.add(philLine, "phil");
   await facet.feedHas("original text");
   const joined = await facet.feed();
@@ -957,6 +984,69 @@ async function laterScenarios(
   await brian.openProfile();
   await brian.sees("Your content can move to the newest format");
   check("27 Brian did not have to upgrade for that, and can", true);
+  await brian.press("Back to the feed");
+
+  await facet.press("Details of brian");
+  await facet.press("Disconnect", DIALOG);
+  await facet.press("Disconnect", DIALOG);
+  await facet.until(`!document.querySelector('[aria-label="Details of brian"]')`, "Brian to go");
+  // Twice, so that the next fetch is compared with what is here now.
+  await facet.fetchAll();
+  await facet.fetchAll();
+  await brian.type(POST, "lunch on Friday?");
+  await brian.press("Post", COMPOSE);
+  await brian.feedHas("lunch on Friday?");
+  await brian.publish();
+  await phil.fetchAll();
+  await phil.press("Reply", item("lunch on Friday?"));
+  await phil.type(REPLY, "I will bring soup");
+  await phil.press("Reply", formOf(REPLY));
+  await phil.feedHas("I will bring soup");
+  await phil.publish();
+  await facet.fetchAll();
+  const PHILS_GHOST = "phil answered people you do not follow 1 time in the last fetch";
+  await facet.until(`document.querySelector('[aria-label="${PHILS_GHOST}"]')`, "a ghost and 1 by Phil's name");
+  check("28 Phil's answer to Brian is not in the feed", !(await facet.feed()).includes("I will bring soup"));
+  await facet.press(PHILS_GHOST);
+  await facet.sees("phil follows them as brianKantor.");
+  await facet.press("Show phil's answers");
+  await facet.sees("I will bring soup");
+  check("28 the page has Phil's answer, and not what it answers", !(await facet.text()).includes("lunch on Friday?"));
+  await facet.press("Preview their posts");
+  await facet.press("Read them", DIALOG);
+  await facet.sees("lunch on Friday?");
+  check("28 the preview shows Brian's post", true);
+  await facet.press("Back to the feed");
+  check("28 and the feed still does not", !(await facet.feed()).includes("lunch on Friday?"));
+  await facet.fetchAll();
+  await facet.until(
+    `document.querySelector('[aria-label="phil answers people you do not follow"]')`,
+    "an empty ghost after a fetch that brings no answer",
+  );
+  check("28 the number is of the last fetch alone", true);
+
+  await phil.type(POST, "who likes soup?");
+  await phil.press("Post", COMPOSE);
+  await phil.feedHas("who likes soup?");
+  await phil.publish();
+  await brian.fetchAll();
+  await brian.press("Reply", item("who likes soup?"));
+  await brian.type(REPLY, "anyone with sense");
+  await brian.press("Reply", formOf(REPLY));
+  await brian.feedHas("anyone with sense");
+  await brian.publish();
+  await facet.fetchAll();
+  await facet.feedHas("who likes soup?");
+  check("29 facetcounter-test does not see Brian's reply", !(await facet.feed()).includes("anyone with sense"));
+  await facet.press("Check for ghosts", item("who likes soup?"));
+  await facet.feedHas("anyone with sense");
+  check(
+    "29 the check finds it, with the name that Phil has for Brian",
+    await facet.eval<boolean>(`${item("anyone with sense")}.innerText.includes("brianKantor, as phil follows them")`),
+  );
+  await facet.press("Hide ghosts", item("who likes soup?"));
+  await facet.until(`!${FEED}.includes("anyone with sense")`, "the reply to go");
+  check("29 and hiding takes it out again", (await facet.feed()).includes("who likes soup?"));
 }
 
 function chromePath(): string {

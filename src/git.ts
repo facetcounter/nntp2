@@ -124,6 +124,18 @@ export function anonymousEnv(location: string, env: NodeJS.ProcessEnv = process.
   };
 }
 
+/**
+ * As `anonymousEnv`, for an address that a connection's profile gave and the
+ * user never saw. Only HTTPS is read. Any other way of reading could reach
+ * this computer's own files or network, or run a program.
+ */
+function strangerEnv(location: string): NodeJS.ProcessEnv {
+  const env = anonymousEnv(location);
+  const never = ["ssh", "git", "http"].map((protocol) => [`protocol.${protocol}.allow`, "never"] as const);
+  // `0` has git refuse a path on this computer and every helper, unless the user's own settings say otherwise.
+  return { ...env, GIT_PROTOCOL_FROM_USER: "0", ...moreConfig(env, never) };
+}
+
 /** What git says when a host wants to know who is asking. GitHub also does for a repository that is not there. */
 const ASKS = /could not read (Username|Password)|Authentication failed|Permission denied \(/i;
 
@@ -133,11 +145,16 @@ async function readFrom(
   args: readonly string[],
   cwd?: string,
   patience: Patience = SHORT,
+  env = anonymousEnv(location),
 ): Promise<string> {
   try {
-    return await gitAsync(args, cwd, anonymousEnv(location), patience);
+    return await gitAsync(args, cwd, env, patience);
   } catch (e) {
-    if (!(e instanceof Error) || !ASKS.test(e.message)) throw e;
+    if (!(e instanceof Error)) throw e;
+    if (/transport '.*' not allowed/i.test(e.message)) {
+      throw new Error("That address is not an HTTPS one, and only those are read.", { cause: e });
+    }
+    if (!ASKS.test(e.message)) throw e;
     throw new Error("This repository asks for a sign-in. Content repositories must be public.", { cause: e });
   }
 }
@@ -258,8 +275,24 @@ export async function gitPath(dir: string, name: string): Promise<string> {
  * default branch if not. Reads it with no sign-in, also when it is your own.
  */
 export async function clone(url: string, dir: string, branch?: string): Promise<void> {
+  await cloneWith([], anonymousEnv(url), url, dir, branch);
+}
+
+/** As `clone`, for an address that the user never saw: only over HTTPS, and with no history. */
+export async function cloneStranger(url: string, dir: string, branch?: string): Promise<void> {
+  await cloneWith(["--depth=1", "--no-single-branch", "--no-tags"], strangerEnv(url), url, dir, branch);
+}
+
+async function cloneWith(
+  more: readonly string[],
+  env: NodeJS.ProcessEnv,
+  url: string,
+  dir: string,
+  branch?: string,
+): Promise<void> {
   // No file may be written before `keepBytes`, or git could change its bytes.
-  await readFrom(url, ["clone", "--quiet", "--progress", "--no-checkout", "--", url, dir], undefined, TRANSFER);
+  const args = ["clone", "--quiet", "--progress", "--no-checkout", ...more, "--", url, dir];
+  await readFrom(url, args, undefined, TRANSFER, env);
   await keepBytes(dir);
   if (branch !== undefined && hasRemoteBranch(dir, branch)) {
     await gitAsync(["reset", "--hard", "--quiet", `refs/remotes/origin/${branch}`], dir, undefined, LONG);
@@ -335,6 +368,9 @@ export async function checkoutBranch(dir: string, branch: string): Promise<void>
 /** Where `update` keeps what the default branch of `origin` holds, whatever that branch is called. */
 const DEFAULT = "refs/nntp2/default";
 
+/** Where `update` keeps the commit a copy was at before the last fetch that worked. It is never pushed. */
+const BEFORE_FETCH = "refs/nntp2/before-fetch";
+
 /**
  * Fetches the clone at `dir` and resets it to what the default branch of its
  * repository holds now, even when the owner rewrote their history or renamed
@@ -343,13 +379,18 @@ const DEFAULT = "refs/nntp2/default";
  * file whose bytes git changed in an older copy gets the right ones. Untracked
  * files are left alone: the tool never writes them, so a person put them
  * there. A clone of a repository with nothing pushed yet is left as it is.
+ * Notes the commit it was at, for `addedByFetch`. With `stranger`, which is for
+ * a clone that `cloneStranger` made, it gets no history and notes nothing.
  * Throws when the repository had content and has no default branch any more.
  */
-export async function update(dir: string, branch?: string): Promise<void> {
+export async function update(dir: string, branch?: string, { stranger = false } = {}): Promise<void> {
   const fetch = async (...more: string[]) => {
-    const args = ["fetch", "--quiet", "--progress", "--force", "--prune", "origin"];
+    const location = remoteUrl(dir) ?? "";
+    const depth = stranger ? ["--depth=1", "--no-tags"] : [];
+    const args = ["fetch", "--quiet", "--progress", "--force", "--prune", ...depth, "origin"];
     const refs = ["+refs/heads/*:refs/remotes/origin/*", ...more];
-    await readFrom(remoteUrl(dir) ?? "", [...args, ...refs], dir, TRANSFER);
+    const env = stranger ? strangerEnv(location) : anonymousEnv(location);
+    await readFrom(location, [...args, ...refs], dir, TRANSFER, env);
   };
   let hasDefault = true;
   try {
@@ -368,7 +409,35 @@ export async function update(dir: string, branch?: string): Promise<void> {
   }
   await keepBytes(dir);
   const target = named ? `refs/remotes/origin/${branch}` : DEFAULT;
+  if (!stranger && hasCommits(dir)) await gitAsync(["update-ref", BEFORE_FETCH, "HEAD"], dir);
   await gitAsync(["reset", "--hard", "--quiet", target], dir, undefined, LONG);
+}
+
+/** What `addedByFetch` found in each copy, and the two commits it compared. */
+const added = new Map<string, { readonly between: string; readonly files: ReadonlySet<string> }>();
+
+/**
+ * The files that the last fetch of the copy at `dir` added, by their paths in
+ * the repository. Undefined when it was only cloned, and all of it is new.
+ * Reads the difference once, and keeps it until the copy changes.
+ */
+export async function addedByFetch(dir: string): Promise<ReadonlySet<string> | undefined> {
+  const listed = await gitAsync(["show-ref", "--head", BEFORE_FETCH], dir);
+  // A branch of theirs can have a name that ends like this one, and is listed too.
+  const commits = new Map(
+    listed
+      .split("\n")
+      .map((line) => line.split(" ") as [string, string])
+      .map(([c, r]) => [r, c]),
+  );
+  const [before, now] = [commits.get(BEFORE_FETCH), commits.get("HEAD")];
+  if (before === undefined || now === undefined) return undefined;
+  const between = `${before} ${now}`;
+  const known = added.get(dir);
+  if (known?.between === between) return known.files;
+  const files = new Set(changedBetween(dir, before, now).flatMap((c) => (c.kind === "new" ? [c.path] : [])));
+  added.set(dir, { between, files });
+  return files;
 }
 
 /** The bytes of `file`, a path relative to the repository, as committed at `HEAD`. */

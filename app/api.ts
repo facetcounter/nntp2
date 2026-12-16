@@ -6,14 +6,18 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { IMAGE_TYPES, kindOf, MAX_IMAGE_BYTES, MAX_IMAGES } from "../src/image.ts";
 import type { Bytes } from "../src/keys.ts";
+import { contentKey } from "../src/feed.ts";
 import { commitAt } from "../src/git.ts";
+import { progressOf } from "../src/ghosts.ts";
 import { appUpdate, prepareAppUpdate } from "../src/verbs/app.ts";
 import { fileGet } from "../src/verbs/file.ts";
+import { hideGhosts } from "../src/verbs/ghost.ts";
 import { VERBS } from "../src/verbs/index.ts";
+import { refField } from "../src/verbs/input.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { methodOf, NotFound, type Paths, Refused } from "../src/verbs/verb.ts";
 import { appState } from "../src/update.ts";
-import type { ServerState } from "../src/views.ts";
+import type { GhostProgress, ServerState } from "../src/views.ts";
 
 export type { Paths };
 
@@ -55,10 +59,10 @@ export async function handleApi(
   paths: Paths,
   app: Running,
 ): Promise<boolean> {
-  const { pathname } = new URL(req.url ?? "/", "http://localhost");
+  const { pathname, searchParams } = new URL(req.url ?? "/", "http://localhost");
   if (!pathname.startsWith("/api/")) return false;
   try {
-    await answer(req, res, pathname, { ...paths, root: app.root }, app);
+    await answer(req, res, pathname, searchParams, { ...paths, root: app.root }, app);
   } catch (e) {
     const code = e instanceof NotFound ? 404 : e instanceof Refused ? 400 : 500;
     send(res, code, { error: e instanceof Error ? e.message : String(e) });
@@ -71,13 +75,23 @@ async function answer(
   req: IncomingMessage,
   res: ServerResponse,
   pathname: string,
+  query: URLSearchParams,
   paths: Paths,
   app: Running,
 ): Promise<void> {
   const method = req.method ?? "GET";
-  // Not a verb: it is about this process, and a command is a process of its own.
+  // These three are not verbs: they are about this process, and a command is a process of its own.
   if (method === "GET" && pathname === "/api/server") {
     send(res, 200, serverState(app));
+    return;
+  }
+  if (method === "GET" && pathname === "/api/ghost/progress") {
+    const none: GhostProgress = { checked: 0, of: 0 };
+    send(res, 200, progressOf(paths.meDir, contentKey(refField(Object.fromEntries(query)))) ?? none);
+    return;
+  }
+  if (method === "POST" && pathname === "/api/ghost/hide") {
+    send(res, 200, await hideGhosts(paths, await readJson(req, MAX_BODY)));
     return;
   }
   const [thing, action, ...rest] = pathname.slice("/api/".length).split("/");
@@ -92,7 +106,8 @@ async function answer(
     sendFile(res, input.name, await fileGet.run(paths, input));
     return;
   }
-  const given = method === "POST" ? await readJson(req, verb === postCreate ? MAX_POST_BODY : MAX_BODY) : {};
+  const given =
+    method === "POST" ? await readJson(req, verb === postCreate ? MAX_POST_BODY : MAX_BODY) : Object.fromEntries(query);
   if (verb === appUpdate) {
     await update(res, paths, appUpdate.input(given), app);
     return;

@@ -24,6 +24,7 @@ import {
 } from "./verbs/connection.ts";
 import { feedShow } from "./verbs/feed.ts";
 import { fileGet, fileRemove } from "./verbs/file.ts";
+import { ghostCheck, ghostList, ghostPreview } from "./verbs/ghost.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemRemove } from "./verbs/item.ts";
 import { postCreate } from "./verbs/post.ts";
@@ -38,7 +39,20 @@ import {
   repositoryVerify,
 } from "./verbs/repository.ts";
 import { Refused, SETUP, type Verb } from "./verbs/verb.ts";
-import type { AppState, Connections, ConnectionView, PublishState, Status, ThreadView } from "./views.ts";
+import type {
+  Answers,
+  AppState,
+  Connections,
+  ConnectionView,
+  Feed,
+  FollowerView,
+  Ghosts,
+  GhostView,
+  ItemView,
+  PublishState,
+  Status,
+  ThreadView,
+} from "./views.ts";
 
 /** A mistake in how the command was called. Exits with 2 and prints how to call it. */
 class UsageError extends Error {}
@@ -303,17 +317,81 @@ function wrap(line: string, width: number): string[] {
   return [...parts, part];
 }
 
+const startOf = (publicKey: string) => `${publicKey.slice(0, 16)}…`;
+
+/** Who wrote an item. A ghost is marked, and so is a connection that answers ghosts, with how many answers are new. */
+function whoWrote({ author, name, ghost, followed }: ItemView, ghosts: Feed["ghosts"]): string {
+  if (ghost) return `👻 ${asFollowed(author, followed)}`;
+  const of = ghosts[author];
+  const mark = of === undefined ? "" : of.latest === 0 ? " 👻" : ` 👻 ${of.latest}`;
+  return `${name ?? startOf(author)}${mark}`;
+}
+
+/** What to call a ghost: a name that a connection has for them is always said to be that connection's. */
+function asFollowed(publicKey: string, follower: FollowerView | undefined): string {
+  const theirs = follower?.handle ?? follower?.alias;
+  return theirs === undefined
+    ? startOf(publicKey)
+    : `${theirs}, as ${follower!.name ?? startOf(follower!.publicKey)} follows them`;
+}
+
+/** What `who` has someone down as, in a sentence. */
+function followsThem(who: string, { handle, alias }: Pick<FollowerView, "handle" | "alias">): string {
+  const as = handle === undefined ? "" : ` as ${handle}`;
+  return `${who} follows them${as}${alias === undefined ? "" : `, and calls them ${alias}`}`;
+}
+
+const span = ({ first, latest }: Answers) => (first === latest ? `on ${latest}` : `from ${first} to ${latest}`);
+
+/** Prints one ghost of the connection called `who`: what is known about them, then what that connection answered. */
+function sayGhost(who: string, ghost: GhostView, width: number): void {
+  const { publicKey, line, others, located, answered, answers, threads, copiedFrom, problem } = ghost;
+  say(`👻 ${publicKey}`);
+  say(line === undefined ? `  ${who} does not follow them` : `  ${followsThem(who, line)}`);
+  if (line !== undefined) say(`  type ${line.type}, at ${line.location}`);
+  for (const other of others) say(`  ${followsThem(other.name ?? startOf(other.publicKey), other)}`);
+  if (!located) say("  None of your connections says where they publish.");
+  if (answered.count > 0) say(`  ${count(answered.count, "answer")} from ${who} to them, ${span(answered)}`);
+  if (answers.count > 0) say(`  ${count(answers.count, "answer")} from them to ${who}, ${span(answers)}`);
+  if (copiedFrom !== undefined) say(`  Their copy was read from ${copiedFrom}`);
+  if (problem !== undefined) say(`  warning: ${problem}`);
+  for (const t of threads)
+    say(
+      threadLines(t, width - 4)
+        .map((l) => `    ${l}`)
+        .join("\n"),
+    );
+}
+
+/** Prints everyone a connection answers or follows, whom the user does not follow. */
+function sayGhosts({ connection, ghosts }: Ghosts): void {
+  const who = connection.name ?? startOf(connection.publicKey);
+  if (ghosts.length === 0) say(`${who} answers and follows nobody whom you do not.`);
+  ghosts.forEach((ghost, i) => {
+    if (i > 0) say("");
+    sayGhost(who, ghost, widthOf());
+  });
+}
+
+/** How wide to print. Into a pipe there is no width to ask for, and what reads it may be a pager in a terminal. */
+const widthOf = () => process.stdout.columns || 80;
+
 /**
  * The lines of one thread: who wrote it, when, and its key, then the text,
  * with the replies indented under it. The text has a bar before each line,
  * so that no text can pass for the line that says who wrote something. A
  * line is broken here to fit in `width`, because the terminal would start the
  * rest of it at the left edge, with no bar. Replies are indented to half the
- * width and no further.
+ * width and no further. `ghosts` is the feed's: it marks each connection that
+ * answers people you do not follow.
  */
-function threadLines({ item, missing, toVersion, reactions, replies }: ThreadView, width: number, depth = 0): string[] {
-  const { name, author } = (item ?? missing)!;
-  const who = name ?? `${author.slice(0, 16)}…`;
+function threadLines(
+  { item, missing, toVersion, reactions, replies }: ThreadView,
+  width: number,
+  ghosts: Feed["ghosts"] = {},
+  depth = 0,
+): string[] {
+  const who = item === undefined ? (missing!.name ?? startOf(missing!.author)) : whoWrote(item, ghosts);
   const indent = "    ".repeat(Math.min(depth, Math.floor(width / 8)));
   const lines: string[] = [];
   if (item === undefined) {
@@ -332,7 +410,7 @@ function threadLines({ item, missing, toVersion, reactions, replies }: ThreadVie
   if (reactions.length > 0) lines.push(reactions.map((r) => `${r.emoji} ${r.count}`).join("  "));
   const all = lines.map((line) => indent + line);
   // Not `push(...)`: a long text has more lines than a call can have arguments.
-  for (const reply of replies) for (const line of threadLines(reply, width, depth + 1)) all.push(line);
+  for (const reply of replies) for (const line of threadLines(reply, width, ghosts, depth + 1)) all.push(line);
   return all;
 }
 
@@ -557,13 +635,45 @@ const COMMANDS: readonly Command[] = [
 
   command(feedShow, {
     does: "show what you and your connections wrote",
-    print({ threads }) {
+    print({ threads, ghosts }) {
       if (threads.length === 0) say(`Nothing here yet. Write something with "nntp2 post create".`);
       else {
-        // Into a pipe there is no width to ask for, and what reads it may be a pager in a terminal.
-        const width = process.stdout.columns || 80;
-        say(threads.map((t) => threadLines(t, width).join("\n")).join("\n\n"));
+        say(threads.map((t) => threadLines(t, widthOf(), ghosts).join("\n")).join("\n\n"));
       }
+    },
+  }),
+
+  command(ghostList, {
+    does: "list the people a connection answers or follows, and you do not",
+    args: ["connection"],
+    usage: "<name or public key>",
+    print: sayGhosts,
+  }),
+  command(ghostPreview, {
+    does: "copy the repository of someone you do not follow, and show their posts",
+    args: ["key"],
+    usage: "<public key>",
+    print({ location, posts }) {
+      say(`Read from ${location}:`);
+      if (posts.length === 0) say("They have no public posts.");
+      for (const item of posts) say(`\n${threadLines({ item, replies: [], reactions: [] }, widthOf()).join("\n")}`);
+    },
+  }),
+  command(ghostCheck, {
+    does: "look for replies to a connection's post from people its author follows, and you do not",
+    args: ["ref"],
+    usage: "<ref>",
+    print({ threads, ghosts, checks = {} }, { ref }) {
+      const id = ref.split("/", 2).join("/");
+      const thread = threads.find((t) => t.item?.key.startsWith(`${id}/`));
+      if (thread !== undefined) say(`${threadLines(thread, widthOf(), ghosts).join("\n")}\n`);
+      const { of = 0, failed = 0, replies = 0 } = checks[id] ?? {};
+      say(
+        of === 0
+          ? "Its author follows nobody whom you do not."
+          : `People you do not follow, read: ${of - failed} of ${of}.`,
+      );
+      say(`Replies from them: ${replies}.`);
     },
   }),
 

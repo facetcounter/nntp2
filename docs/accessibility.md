@@ -27,6 +27,9 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 9. Publish, and look at the list of what is not published.
 10. Change the look and the theme on the Preferences page.
 11. Press "Check for updates".
+12. Press the ghost beside a connection's name, preview someone's posts, and go
+    back to the feed.
+13. Press "Check for ghosts" under a connection's post, then "Hide ghosts".
 
 With the keyboard, look for these:
 

@@ -104,7 +104,7 @@ export const STEPS: readonly Step[] = [
     title: "facetcounter-test adds Brian, and not Phil",
     who: [ME],
     does: "facetcounter-test adds Brian as a connection, with the alias “brian”, and publishes.",
-    sees: "facetcounter-test sees Brian's reply under a placeholder. The post it answers is Phil's, and facetcounter-test has no connection to Phil, so has no post and no name for its author.",
+    sees: "facetcounter-test's feed stays empty. The post that Brian's reply answers is Phil's, and facetcounter-test has no connection to Phil, so does not have it. Phil is a ghost here: the app shows a ghost by Brian's name, which leads to the people Brian answers.",
     context: "connecting",
     async run(world) {
       await sim.connect(world, ME, BRIAN, "brian");
@@ -115,7 +115,7 @@ export const STEPS: readonly Step[] = [
     title: "facetcounter-test adds Phil",
     who: [ME],
     does: "facetcounter-test adds Phil too, with the alias “phil”, and publishes.",
-    sees: "The post takes the placeholder's place. facetcounter-test sees the names “phil” and “brian”, the aliases facetcounter-test chose. A name comes from your own connections, never from what a stranger claims.",
+    sees: "The post is there now, with Brian's reply under it. facetcounter-test sees the names “phil” and “brian”, the aliases facetcounter-test chose. A name comes from your own connections, never from what a stranger claims.",
     context: "connecting",
     async run(world) {
       await sim.connect(world, ME, PHIL, "phil");

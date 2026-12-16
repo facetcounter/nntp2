@@ -16,6 +16,8 @@ import type {
   Connections,
   ConnectionView,
   Feed,
+  Ghosts,
+  GhostView,
   ItemView,
   PublishState,
   ReactionView,
@@ -168,7 +170,24 @@ export const thread = (
   reactions: readonly ReactionView[] = [],
 ): ThreadView => ({ item: shown, replies, reactions });
 
-export const feed = (...threads: ThreadView[]): Feed => ({ threads });
+export const feed = (...threads: ThreadView[]): Feed => ({ threads, ghosts: {} });
+
+/** A ghost whom nobody answers and nobody else follows, unless `change` says. */
+export const ghost = (publicKey: string, change: Partial<GhostView> = {}): GhostView => ({
+  publicKey,
+  others: [],
+  located: true,
+  answered: { count: 0 },
+  answers: { count: 0 },
+  threads: [],
+  ...change,
+});
+
+/** The ghosts of `phil`. */
+export const ghosts = (...list: GhostView[]): Ghosts => ({
+  connection: { publicKey: PHIL, name: "phil" },
+  ghosts: list,
+});
 
 /** What signing an item returns: its key, and the feed it is now in. */
 export const signed = (...threads: ThreadView[]): Signed => ({ key: `${ME}/new/1`, feed: feed(...threads) });
@@ -249,10 +268,11 @@ interface Code {
 }
 
 /** Makes the server answer each `GET` with what is in `disk`: by default someone set up, with nothing else. */
-export function serve(disk: Partial<Disk & Code> = {}): void {
+export function serve(disk: Partial<Disk & Code & { readonly ghosts: Ghosts }> = {}): void {
   vi.mocked(api.status).mockResolvedValue(disk.status ?? status());
   vi.mocked(api.connections).mockResolvedValue(disk.connections ?? connections());
   vi.mocked(api.feed).mockResolvedValue(disk.feed ?? feed());
+  vi.mocked(api.ghosts).mockResolvedValue(disk.ghosts ?? ghosts());
   vi.mocked(api.publishState).mockResolvedValue(disk.publish ?? unpublished());
   vi.mocked(api.app).mockResolvedValue(disk.app ?? appState());
   vi.mocked(api.server).mockResolvedValue(disk.server ?? server());

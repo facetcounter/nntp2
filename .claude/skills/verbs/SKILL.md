@@ -58,9 +58,11 @@ the local app's API are two ways to call them, and a script is a third.
    from a file path and a route takes it in the body, and both hand the
    verb bytes.
 3. Every verb has a command and a route. A verb with only one is a thing
-   that a script or the app cannot do. `GET /api/server` is the one route that
-   is no verb: it says when the process that answers started and whether its
-   code has changed since, and a command is a process of its own.
+   that a script or the app cannot do. Three routes are
+   no verb, because they are about the process that answers, and a command is a
+   process of its own: `GET /api/server` says when it started and whether its
+   code has changed since, `GET /api/ghost/progress` how far a check has got,
+   and `POST /api/ghost/hide` makes it forget what one found.
 4. The command is `nntp2 <thing> <action>`. The action is a word, never an
    option: each action takes its own arguments, and options are for what
    changes how an action runs, such as `--alias`. A thing with no action
@@ -71,7 +73,8 @@ the local app's API are two ways to call them, and a script is a third.
    a person. A script must never have to read that text.
 6. The route is `/api/<thing>/<action>`, with `GET` for a verb that only
    reads the disk and `POST` for one that changes something or uses the
-   network. `file get` has its input
+   network. A `GET` takes its input from the query string, as in
+   `/api/ghost/list?connection=philLapsley`. `file get` has its input
    in the path, `/api/file/get/<public key>/<name>`, so that an `img` can name
    it.
 7. `repository publish` must have `confirm: true` in its input, and refuses

@@ -9,8 +9,11 @@ import {
   connections,
   expectAccessible,
   feed,
+  ghost,
+  ghosts,
   item,
   ME,
+  MONDAY,
   outdated,
   PHIL,
   serve,
@@ -116,6 +119,45 @@ test("the profile, and the form that changes it", async () => {
   await screen.findByRole("heading", { name: "facetcounter-test" });
   await expectAccessible(container);
   await user.click(press("Edit", screen.getByRole("main")));
+  await expectAccessible(container);
+});
+
+test("ghosts: beside a name, in a thread, and the page of them with everything open", async () => {
+  const followed = { publicKey: PHIL, name: "phil", handle: "brianKantor" };
+  const post = item(PHIL, "post", { title: "Hello", name: "phil" });
+  const { user, container } = await open({
+    connections: connections([connection(PHIL, "phil")]),
+    feed: {
+      threads: [thread(post, [thread(item(BRIAN, "found", { ghost: true, followed }))])],
+      ghosts: { [PHIL]: { latest: 3 } },
+      checks: { [`${PHIL}/post`]: { of: 2, failed: 1, replies: 1 } },
+    },
+    ghosts: ghosts(
+      ghost(BRIAN, {
+        line: { type: "pull", location: "https://example.com/a.git", handle: "brianKantor" },
+        answered: { count: 1, first: MONDAY, latest: MONDAY },
+        threads: [{ missing: { ref: `${BRIAN}/gone`, author: BRIAN }, replies: [thread(post)], reactions: [] }],
+        problem: "Could not read it.",
+      }),
+      ghost(ME, { located: false }),
+    ),
+  });
+  await expectAccessible(container);
+  await user.click(press("Check for ghosts"));
+  expect(screen.getByRole("dialog", { name: "Read people you do not follow?" })).toBeDefined();
+  await expectAccessible(container);
+  await user.click(press("Cancel"));
+
+  vi.mocked(api.previewGhost).mockResolvedValue({
+    publicKey: BRIAN,
+    location: "https://example.com/a.git",
+    posts: [item(BRIAN, "theirs", { ghost: true })],
+  });
+  location.hash = `#/ghosts/${PHIL}`;
+  await user.click(await screen.findByRole("button", { name: "Show phil's answers" }));
+  await user.click(press("Preview their posts"));
+  await user.click(press("Read them"));
+  await screen.findByText("The text of theirs");
   await expectAccessible(container);
 });
 

@@ -10,6 +10,7 @@ import {
 } from "./connection.ts";
 import { feedShow } from "./feed.ts";
 import { fileGet, fileRemove } from "./file.ts";
+import { ghostCheck, ghostList, ghostPreview } from "./ghost.ts";
 import { identityCreate, identitySet, identityShow } from "./identity.ts";
 import { itemEdit, itemRemove } from "./item.ts";
 import { postCreate } from "./post.ts";
@@ -42,6 +43,9 @@ export const VERBS: readonly Verb[] = [
   connectionPull,
   connectionTroubleshoot,
   feedShow,
+  ghostList,
+  ghostPreview,
+  ghostCheck,
   postCreate,
   replyCreate,
   reactionCreate,
