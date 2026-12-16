@@ -7,7 +7,7 @@ import { claimDir, initRepository } from "../own/repository.ts";
 import { UpgradeError, upgradeOwn } from "../own/upgrade.ts";
 import { readTree } from "../tree.ts";
 import type { CreatedRepository, PublishState, Status, Upgraded, Verified } from "../views.ts";
-import { field, nothing, trimmedField } from "./input.ts";
+import { field, nothing, stringField, trimmedField } from "./input.ts";
 import { defineVerb, identityOf, type Paths, readyUser, Refused, refusing, statusOf } from "./verb.ts";
 
 /** Refuses when there is a content repository already, or something else where it would go. */
@@ -141,7 +141,7 @@ export const repositoryUpgrade = defineVerb<void, Upgraded>({
   },
 });
 
-export const repositoryPublish = defineVerb<{ confirm: true }, PublishState>({
+export const repositoryPublish = defineVerb<{ confirm: true; shown: string }, PublishState>({
   thing: "repository",
   action: "publish",
   changes: true,
@@ -149,10 +149,14 @@ export const repositoryPublish = defineVerb<{ confirm: true }, PublishState>({
     if (field(given, "confirm") !== true) {
       throw new Refused('publishing is permanent. It needs "confirm": true.');
     }
-    return { confirm: true };
+    const shown = stringField(given, "shown");
+    if (!shown) {
+      throw new Refused('say what you were shown: "shown" is the "hash" that "repository changes" gives.');
+    }
+    return { confirm: true, shown };
   },
-  async run(paths) {
+  async run(paths, { shown }) {
     await identityOf(paths);
-    return (await refusing(publish(paths.meDir, paths.keyFile, paths.branch), PublishError)).state;
+    return (await refusing(publish(paths.meDir, paths.keyFile, paths.branch, shown), PublishError)).state;
   },
 });

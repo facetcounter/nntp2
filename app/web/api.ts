@@ -70,7 +70,8 @@ export const api = {
   publishState: () => call<PublishState>("GET", "repository/changes"),
   /** Signs your files in an older format again, in the newest. Publishes nothing. */
   upgrade: () => call<PublishState>("POST", "repository/upgrade"),
-  publish: () => call<PublishState>("POST", "repository/publish", { confirm: true }),
+  /** `shown` is the `hash` of the state that the user saw. Anything else is refused. */
+  publish: (shown: string) => call<PublishState>("POST", "repository/publish", { confirm: true, shown }),
   /** Which version of nntp2 this is, and what is new as far as it knows. */
   app: () => call<AppState>("GET", "app/show"),
   /** Asks where nntp2 came from whether there is anything new. */

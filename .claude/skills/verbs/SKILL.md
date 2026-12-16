@@ -77,7 +77,9 @@ the local app's API are two ways to call them, and a script is a third.
 7. `repository publish` must have `confirm: true` in its input, and refuses
    without. The route takes it from the body. The command sets it after
    `--yes` or after the user answers at the terminal. Publishing is
-   permanent, so no way of calling the verb may publish by default.
+   permanent, so no way of calling the verb may publish by default. It must
+   also have `shown`, the `hash` that `repository changes` gave with the list
+   that the user saw. Another program can write while the user reads the list.
 
 ## Adding a verb
 

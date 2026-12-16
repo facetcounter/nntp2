@@ -44,6 +44,10 @@ import { IMAGES, SVG } from "./images.ts";
 const run = async <Input, Result>(verb: Verb<Input, Result>, paths: Paths, given: unknown = {}): Promise<Result> =>
   verb.run(paths, verb.input(given));
 
+/** The input of `repository publish`, for someone who was shown what there is now. */
+const shownNow = async (paths: Paths) => ({ confirm: true, shown: (await run(repositoryChanges, paths)).hash });
+const publishShown = async (paths: Paths) => run(repositoryPublish, paths, await shownNow(paths));
+
 /** A user who is set up, with nothing published yet. */
 async function ready(handle: string) {
   const { me, keyFile, url, identity } = await newUser(handle);
@@ -136,7 +140,7 @@ test("repository create makes the repository on GitHub and clones it, and uses o
     assert.match(calls(), /^repo create facetcounter-test\/brianKantor-nntp2 --public /m);
     await run(identityCreate, paths);
     await run(identitySet, paths, { handle: "brian" });
-    await run(repositoryPublish, paths, { confirm: true });
+    await publishShown(paths);
 
     // The same person on another computer, or after the clone failed. The handle and the name differ, and that is fine.
     const before = calls().length;
@@ -193,9 +197,13 @@ test("repository create says what to do without gh", async () => {
 test("repository changes lists what publish then publishes, and publish needs confirm", async () => {
   const { paths, url, identity } = await ready("brianKantor");
   assert.equal((await run(repositoryChanges, paths)).changes.length, 2);
-  refusesInputs(repositoryPublish, {}, { confirm: "true" }, { confirm: 1 }, undefined);
+  const shown = "0".repeat(64);
+  refusesInputs(repositoryPublish, {}, { confirm: "true", shown }, { confirm: 1, shown }, { shown }, undefined);
+  refusesInputs(repositoryPublish, { confirm: true }, { confirm: true, shown: "" }, { confirm: true, shown: 1 });
   assert.deepEqual(remoteFiles(url, paths.meDir), []);
-  assert.deepEqual(await run(repositoryPublish, paths, { confirm: true }), {
+  const published = await publishShown(paths);
+  assert.deepEqual(published, {
+    hash: (await run(repositoryChanges, paths)).hash,
     changes: [],
     unpushed: 0,
     unpushedPrivate: 0,
@@ -212,9 +220,41 @@ test("repository changes lists what publish then publishes, and publish needs co
   const good = fs.readFileSync(file, "utf8");
   fs.writeFileSync(file, good.replace("brianKantor", "philLapsley"));
   assert.ok((await run(repositoryChanges, paths)).problems.some((p) => p.startsWith(profile)));
-  await assert.rejects(run(repositoryPublish, paths, { confirm: true }), (e) => {
+  await assert.rejects(publishShown(paths), (e) => {
     return e instanceof Refused && e.message.includes(profile);
   });
+});
+
+test("publish refuses when what there is to publish is not what was shown", async () => {
+  const { paths, url } = await ready("brianKantor");
+  const commits = () => git(paths.meDir, "rev-list", "--all", "--count").trim();
+  const refused = async (input: unknown, why: string) => {
+    const [before, remote] = [commits(), remoteFiles(url, paths.meDir)];
+    await assert.rejects(run(repositoryPublish, paths, input), (e) => {
+      return e instanceof Refused && /changed after you were shown it/.test(e.message);
+    });
+    assert.deepEqual([commits(), remoteFiles(url, paths.meDir)], [before, remote], why);
+  };
+  await run(postCreate, paths, { text: "shown" });
+  let shown = await shownNow(paths);
+  assert.deepEqual(await shownNow(paths), shown, "it stays the same while nothing changes");
+  const { key } = await run(postCreate, paths, { text: "not shown" });
+  await refused(shown, "a post more");
+
+  shown = await shownNow(paths);
+  await run(identitySet, paths, { bio: "not shown" });
+  await refused(shown, "the same list, with something else in a file");
+
+  shown = await shownNow(paths);
+  await run(itemRemove, paths, { ref: key });
+  await refused(shown, "a post less");
+
+  await publishShown(paths);
+  shown = await shownNow(paths);
+  git(paths.meDir, "commit", "-q", "--allow-empty", "-m", "by hand");
+  await refused(shown, "a commit more");
+  shown = await shownNow(paths);
+  assert.equal((await run(repositoryPublish, paths, shown)).unpushed, 0);
 });
 
 test("with a profile from a newer nntp2, every verb says to update, and none writes over it", async () => {
@@ -351,7 +391,7 @@ test("what a killed save leaves stops a publish, and can be removed: first the i
   const clean = await run(fileRemove, paths, { name });
   assert.deepEqual([clean.problems, clean.removable], [[], []]);
   await assert.rejects(run(fileRemove, paths, { name }), /you have no image/);
-  await run(repositoryPublish, paths, { confirm: true });
+  await publishShown(paths);
 });
 
 test("a post in a newer format is not offered for removal, and neither is an image it may use", async () => {
@@ -530,7 +570,7 @@ test("a command with --json prints what its route sends", async () => {
     { verb: repositoryChanges, reads: repositoryChanges },
     { verb: repositoryVerify, reads: repositoryVerify },
     { verb: repositoryUpgrade, reads: repositoryChanges },
-    { verb: repositoryPublish, args: () => ["--yes"], body: () => ({ confirm: true }), reads: repositoryChanges },
+    { verb: repositoryPublish, args: () => ["--yes"], body: () => shownNow(byRoute), reads: repositoryChanges },
     { verb: reactionRemove, args: (k) => [k, "👍"], body: (ref) => ({ ref, emoji: "👍" }), reads: feedShow },
     { verb: itemEdit, args: (k) => [k, "-m", "More"], body: (ref) => ({ ref, text: "More" }), reads: feedShow },
     { verb: itemRemove, args: (k) => [k], body: (ref) => ({ ref }), reads: feedShow },
@@ -581,7 +621,7 @@ test("a command with --json prints what its route sends", async () => {
       assert.equal(printed.status, 0, `${name}: ${printed.err}`);
       const command = JSON.parse(printed.out) as Record<string, unknown>;
 
-      const sent = await call(methodOf(verb), `${verb.thing}/${verb.action}`, body?.(key.route));
+      const sent = await call(methodOf(verb), `${verb.thing}/${verb.action}`, await body?.(key.route));
       const route = (await sent.json()) as Record<string, unknown>;
       assert.equal(sent.status, 200, `${name}: ${JSON.stringify(route)}`);
 

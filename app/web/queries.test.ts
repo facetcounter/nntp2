@@ -96,6 +96,17 @@ describe("reading", () => {
   });
 
   test.each([
+    ["focus", "the user comes back from a window beside it"],
+    ["visibilitychange", "its tab is opened again"],
+  ])("everything is read again on %s, when %s", async (event) => {
+    const { result } = run(useDisk);
+    await waitFor(() => expect(result.current).toEqual(before));
+    serve(after);
+    act(() => void window.dispatchEvent(new Event(event)));
+    await waitFor(() => expect(result.current).toEqual(after));
+  });
+
+  test.each([
     { name: "useStatus", useIt: useStatus, call: vi.mocked(api.status) },
     { name: "useConnections", useIt: useConnections, call: vi.mocked(api.connections) },
     { name: "useFeed", useIt: useFeed, call: vi.mocked(api.feed) },
@@ -158,7 +169,7 @@ const CHANGES = [
   change("useEdit", useEdit, api.edit, { ref: `${ME}/1/1`, text: "Better" }, "feed", SIGNED),
   change("useRemove", useRemove, api.remove, `${ME}/1/1`, "feed"),
   change("useUpgrade", useUpgrade, api.upgrade, undefined, "publish"),
-  change("usePublish", usePublish, api.publish, undefined, "publish"),
+  change("usePublish", usePublish, api.publish, "shown", "publish"),
 ];
 
 describe("changing", () => {
@@ -186,8 +197,10 @@ describe("changing", () => {
     serve(after);
     act(() => result.current.start());
     await waitFor(() => expect(result.current.error).toEqual(new Error("refused")));
-    expect(result.current.disk).toEqual(before);
-    expect(reads()).toEqual(once);
+    // A publish is refused when what was shown is out of date, so that alone is read again.
+    const again = c.name === "usePublish";
+    await waitFor(() => expect(result.current.disk).toEqual(again ? { ...before, publish: after.publish } : before));
+    expect(reads()).toEqual(again ? { ...once, publish: 2 } : once);
     expect(c.call).toHaveBeenCalledTimes(1);
   });
 

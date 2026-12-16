@@ -27,3 +27,12 @@ from a terminal beside it, because only `visibilitychange` is listened for.
 
 The request says what was shown, such as a hash of the list, and the publish
 refuses when that is no longer what is there.
+
+## Result
+
+`repository changes` gives a `hash` of what a publish would send: the changes,
+what is in each file, and the newest commit. `repository publish` needs it back
+as `shown`, and refuses when it is another one by the time it has the lock. The
+app and the command both send the one that belongs to the list on the screen.
+The page reads again on `focus` too, and after a publish that failed. Tests:
+`test/verbs.test.ts`, `app/web/Publish.test.tsx` and `app/web/queries.test.ts`.

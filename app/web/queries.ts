@@ -56,18 +56,21 @@ export function useConnections() {
  * the cache, and everything else is read again, since one change on disk can
  * show in several places. Only the code of nntp2 is not: no change to what the
  * user has can change it. `words` is what `Operations` says about it.
+ * `onError` runs when it is refused, which by itself changes nothing here.
  */
 function useChange<Result, Input = void>(
   key: QueryKey,
   call: (input: Input) => Promise<Result>,
   words: Words<Result>,
   mutationKey = key,
+  onError: () => void = () => undefined,
 ) {
   const client = useQueryClient();
   return useMutation({
     mutationKey,
     meta: { ...words },
     mutationFn: (input: Input) => call(input),
+    onError,
     onSuccess: async (result) => {
       await replace(client, key, result);
       const apart = [key[0], APP[0], SERVER[0]];
@@ -287,9 +290,18 @@ export const useUpgrade = () =>
     failed: "Could not upgrade your content.",
     done: "Upgraded your content. It is not published yet.",
   });
-export const usePublish = () =>
-  useChange(PUBLISH, api.publish, {
-    doing: "Publishing…",
-    failed: "Could not publish.",
-    done: "Published.",
-  });
+/**
+ * Publishes what has the `hash` it is given, which is that of the state on
+ * the screen. One that fails can mean that the state is out of date, so it is
+ * read again.
+ */
+export function usePublish() {
+  const client = useQueryClient();
+  return useChange(
+    PUBLISH,
+    (shown: string) => api.publish(shown),
+    { doing: "Publishing…", failed: "Could not publish.", done: "Published." },
+    PUBLISH,
+    () => void client.invalidateQueries({ queryKey: PUBLISH }),
+  );
+}

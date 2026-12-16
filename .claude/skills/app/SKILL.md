@@ -76,7 +76,9 @@ does is in "The local app" in the [README](../../../README.md).
    the network.
 4. `POST /api/repository/publish` refuses unless the body has
    `"confirm": true`. Publishing is permanent, so a stray or repeated request
-   must never publish without the user pressing a button that publishes.
+   must never publish without the user pressing a button that publishes. It
+   also needs `shown`, the `hash` of the `PublishState` on the screen, and
+   refuses when there is something else to publish by then.
 5. Serve an image only through `file get`, which gives one only for the user
    or someone in their profile, and keep every header `sendFile` sets. A stranger made the file,
    and the headers stop a browser from running it or another site from
@@ -116,7 +118,10 @@ does is in "The local app" in the [README](../../../README.md).
    each choice for one identity on one branch, so that turning it off for an
    experiment does not turn it off for the real repository. Publish only what the user was
    shown: start the publish at once, and never after a fetch or any other
-   wait in which they could write something more.
+   wait in which they could write something more. Send the `hash` of the state
+   that is on the screen, also when the question is off, and never one read
+   after the user pressed. When a publish fails, read the state again, and leave
+   it to the user to press again.
 4. Show warnings about a connection beside that connection, never as an
    error for the whole page.
 5. Show strays by name only, under "Not in your profile". Never show a

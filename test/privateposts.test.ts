@@ -29,7 +29,8 @@ async function person(handle: string) {
 }
 type Person = Awaited<ReturnType<typeof person>>;
 
-const publish = (who: Person) => run(repositoryPublish, who, { confirm: true });
+const publish = async (who: Person) =>
+  run(repositoryPublish, who, { confirm: true, shown: (await run(repositoryChanges, who)).hash });
 /** Publishes what `from` has, and has each of the others fetch it. */
 async function send(from: Person, ...to: Person[]): Promise<void> {
   await publish(from);

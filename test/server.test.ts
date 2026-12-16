@@ -152,6 +152,12 @@ test("adding a connection returns it in the list, and a bad request is a 400", a
   }
 });
 
+/** Publishes as the page does: what it was shown a moment ago. */
+async function publishShown(url: string) {
+  const { json } = await call(url, "GET", "/api/repository/changes");
+  return call(url, "POST", "/api/repository/publish", { confirm: true, shown: json["hash"] });
+}
+
 test("what is not published says whether each file is new, changed or removed", async () => {
   const user = await newUser("brianKantor");
   const app = await serve({ meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") });
@@ -163,13 +169,13 @@ test("what is not published says whether each file is new, changed or removed", 
     const posted = await call(app.url, "POST", "/api/post/create", { text: "x".repeat(80) });
     const ref = feedIn(posted).threads[0]!.item!.key;
     assert.ok((await unpublished()).includes(`new: your post "${"x".repeat(60)}…"`));
-    await call(app.url, "POST", "/api/repository/publish", { confirm: true });
+    await publishShown(app.url);
     assert.deepEqual(await unpublished(), []);
 
     await call(app.url, "POST", "/api/identity/set", { bio: "Hello" });
     await call(app.url, "POST", "/api/item/edit", { ref, text: "shorter" });
     assert.deepEqual(await unpublished(), ["changed: your profile", 'new: an edit of your post "shorter"']);
-    await call(app.url, "POST", "/api/repository/publish", { confirm: true });
+    await publishShown(app.url);
 
     await call(app.url, "POST", "/api/item/remove", { ref: everyVersion(ref) });
     assert.deepEqual(await unpublished(), Array(2).fill("removed: a post, reply or reaction"), "both versions");
@@ -191,13 +197,16 @@ test("publish lists what is not published, needs confirm, then commits and pushe
     ]);
     assert.deepEqual(state.json["problems"], []);
 
-    assert.equal((await call(app.url, "POST", "/api/repository/publish", {})).code, 400);
-    assert.equal((await call(app.url, "POST", "/api/repository/publish", { confirm: "yes" })).code, 400);
+    const shown = state.json["hash"];
+    assert.equal((await call(app.url, "POST", "/api/repository/publish", { shown })).code, 400);
+    assert.equal((await call(app.url, "POST", "/api/repository/publish", { confirm: true })).code, 400);
+    assert.equal((await call(app.url, "POST", "/api/repository/publish", { confirm: "yes", shown })).code, 400);
     assert.deepEqual(remoteFiles(user.url, user.me), []);
 
-    const done = await call(app.url, "POST", "/api/repository/publish", { confirm: true });
+    const done = await publishShown(app.url);
     assert.equal(done.code, 200, done.text);
     assert.deepEqual(done.json, {
+      hash: (await call(app.url, "GET", "/api/repository/changes")).json["hash"],
       changes: [],
       unpushed: 0,
       unpushedPrivate: 0,
