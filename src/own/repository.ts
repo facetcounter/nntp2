@@ -11,6 +11,7 @@ import {
   committedBytes,
   committedTopLevel,
   hasCommits,
+  isPublished,
   isRepository,
   remoteUrl,
   setPushUrl,
@@ -163,7 +164,8 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
   const profile = await readOwnProfile(meDir, publicKey);
   if (profile === undefined) return { stage: "no-profile", ...base, publicKey };
   const otherProfiles = await otherCommittedProfiles(meDir, publicKey);
-  return { stage: "ready", ...base, publicKey, profile, ...(otherProfiles.length === 0 ? {} : { otherProfiles }) };
+  const stage = isPublished(meDir, `${publicKey}/profile.txt`) ? "ready" : "not-published";
+  return { stage, ...base, publicKey, profile, ...(otherProfiles.length === 0 ? {} : { otherProfiles }) };
 }
 
 /**

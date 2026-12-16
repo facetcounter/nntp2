@@ -40,6 +40,7 @@ test("a connection that is removed is no longer chosen", async () => {
   act(() => result.current.toggle(BRIAN));
   act(() => result.current.toggle(PHIL));
   vi.mocked(api.disconnect).mockResolvedValue(connections([phil]));
+  vi.mocked(api.connections).mockResolvedValue(connections([phil]));
   act(() => result.current.disconnect(BRIAN));
   await waitFor(() => expect(result.current.chosen).toEqual([phil]));
 });

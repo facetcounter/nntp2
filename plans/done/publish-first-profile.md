@@ -16,7 +16,7 @@ finds one. Posts still wait for "Publish".
    adds. A connection is a line in the profile, and the profile is one file, so
    its parts cannot go out apart from each other.
 2. It holds for everyone, whatever they chose under
-   [when to publish](publish-modes.md).
+   [when to publish](../ready/publish-modes.md).
 3. Such a verb has `publishes: "profile"` in its definition. The verb itself
    saves, as now. The app and the command then run `repository publish` with
    `{ only: "profile", confirm: true }`. So a slow network never holds up
@@ -70,7 +70,7 @@ and the index, and pushes. Posts that wait stay where they are.
 ### Left out
 
 1. Publishing the handle, the bio and the connections apart from each other.
-2. Anything about when posts are published: [publish-modes](publish-modes.md).
+2. Anything about when posts are published: [publish-modes](../ready/publish-modes.md).
 
 ## Steps
 
@@ -115,3 +115,43 @@ and the index, and pushes. Posts that wait stay where they are.
 2. With a post waiting, adding a connection publishes the connection and not
    the post.
 3. `npm run check` passes.
+
+## Result
+
+Built as planned. The profile is committed alone by `commitProfile` in
+`src/own/publish.ts`, with an index made from what is committed. `isPublished`
+and `committedFiles` are in `src/git.ts`, `publishes` and `publishedUser` in
+`src/verbs/verb.ts`, and the commands publish the profile from `command` in
+`src/cli.ts`. The app does it with `useProfileChange` in `app/web/queries.ts`,
+and `app/web/useAddConnection.ts` holds the form that adds someone. The tests
+are in `test/publishprofile.test.ts` and beside the front end's code.
+
+What differs from the plan:
+
+1. More than posting waits for the profile. Nothing that changes what the user
+   wrote or whom they follow runs before it is out: also messages, edits,
+   removals, `file remove`, `connection create`, `connection remove` and
+   `repository upgrade`. Making a profile is the first step to making anything,
+   so there is no reason to let someone go on before it has worked.
+2. The public key is shown before the button that adds someone, and not in a
+   dialog after it. With a publish in the button, a check afterwards would come
+   too late. With only an address, "Show their public key" reads it first. The
+   command still prints the key afterwards, and `--key` checks it before.
+3. `repository upgrade` signs the profile too, and does not publish it by
+   itself. It signs every post again as well, so all of it waits for
+   "Publish". It is the one exception, and the test names it.
+4. The profile is held back when an earlier publish failed and its commit has
+   something that the user removed since. Publishing the profile would
+   otherwise send it, without a press of "Publish". This is only a guard: the
+   fault is the issue removed-post-published, and its fix can take
+   `holdsRemoved` out.
+5. The command has `repository publish --only profile`, so that there is a way
+   to try again without publishing the posts that wait.
+6. `PublishState` has `unpushedProfile`, so that the app knows that a profile
+   is in a commit that did not arrive.
+7. The list of what is not published has "your profile" in it after an upgrade
+   as well. After a push that failed it is a commit that is not pushed, and the
+   list says that the profile is in it.
+
+The walkthrough was changed to match, and has not been run: it publishes to
+GitHub.

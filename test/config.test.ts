@@ -201,7 +201,7 @@ test("a fetch with an empty connections.dir deletes nothing", () => {
   git(me, "init", "--quiet");
   for (const args of [
     ["identity", "create"],
-    ["identity", "set", "--handle", "brianKantor"],
+    ["identity", "set", "--handle", "brianKantor", "--yes"],
   ]) {
     const run = cli(...args);
     assert.equal(run.status, 0, run.stderr);

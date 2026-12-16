@@ -51,7 +51,8 @@ GitHub before.
    it then gets the newest version of nntp2, and leaves your posts and your
    key alone. Stop the app first, with Ctrl-C.
 3. Open <http://localhost:4000>. The app asks for a handle, makes a public
-   repository on GitHub for your posts, and creates your identity.
+   repository on GitHub for your posts, creates your identity, and publishes
+   your profile: your handle, what you say about yourself and your public key.
 4. Back up `me/identity.key` somewhere private. It is your identity, and
    nobody can reset it.
 5. Write a post and press "Publish". Publishing is permanent: you can remove
@@ -445,21 +446,22 @@ with `node src/cli.ts <thing> <action>`. A thing alone, such as
 ```
 nntp2 identity create                          create your key
 nntp2 identity show                            show who you are, and the next step of setting up
-nntp2 identity set [--handle <h>] [--bio <text>]
-                                               change your handle or your bio, and sign your profile
+nntp2 identity set [--handle <h>] [--bio <text>] [--yes]
+                                               change your handle or your bio, sign your profile and publish it
 nntp2 repository create <name>                 make your content repository on GitHub, and clone it into me/
 nntp2 repository init <git-url> [--push <git-url>]
                                                clone a content repository that you made yourself into me/
 nntp2 repository verify                        check every file in your tree and every copy
 nntp2 repository changes                       list what is not published yet
 nntp2 repository upgrade                       sign your older files again in the newest format
-nntp2 repository publish [--yes]               verify, commit and push me/
+nntp2 repository publish [--only profile] [--yes]
+                                               verify, commit and push me/
 nntp2 connection list                          list your connections and their copies
 nntp2 connection find <GitHub username or address>
                                                see whose profile is there, and add nothing
 nntp2 connection create <location> [--alias <a>] [--key <public key>]
-                                               add a pull connection and copy their repository
-nntp2 connection remove <name or public key>   remove a connection and its copy
+                                               add a pull connection, copy their repository and publish your profile
+nntp2 connection remove <name or public key>   remove a connection and its copy, and publish your profile
 nntp2 connection pull                          fetch every connection, resetting each copy to theirs
 nntp2 connection troubleshoot <name, public key or address>
                                                test what fetching needs, and say what to do
@@ -532,7 +534,22 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    up if one is left. `identity set` writes `<public key>/profile.txt` again
    with a new `updated` time, keeping the connections, whichever of the
    handle and the bio you did not give, and any headers it does not know. It
-   does not commit or push: run `repository publish` for that.
+   then publishes your profile. Until your profile has been published once, it
+   says what becomes public and asks first; `--yes` skips the question, and
+   `--json` needs it.
+
+   **Your profile comes first, and publishes itself.** Nothing that changes
+   what you wrote or whom you follow runs until your profile is published, so
+   nobody can find a post and not who wrote it. After that, each command that
+   signs your profile, which are `identity set`, `connection create` and
+   `connection remove`, publishes it at once, and leaves your posts to wait
+   for `repository publish`. If publishing fails, as with no network, the
+   change is saved, the command says why on standard error, and it still exits
+   0, because it did what you asked. `repository publish --only profile` tries
+   again, and so does your next change to your profile. It sends the profile,
+   `.gitignore`, a list of what you had published, and whatever an earlier
+   publish committed and could not push. If that holds something you have
+   removed since, the profile waits for a whole `repository publish`.
 4. `repository publish` checks that git ignores the key file and does not
    track it, and that no commit it would push holds your key, even one that a
    later commit removed it from. If one does, it publishes nothing and gives
@@ -558,7 +575,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    `repository upgrade` signs those again in the newest version, at the same
    paths and with the same ids, versions and times, so replies to them still
    find them. It changes all of them or, if one cannot be changed, none. It
-   publishes nothing. You never have to: people with the newest nntp2 read
+   publishes nothing, not even your profile, which waits for `repository
+   publish` with the rest. You never have to: people with the newest nntp2 read
    older files as they are. After you upgrade and publish, people who have not
    updated cannot read them until they do. Your profile moves forward by
    itself the next time it changes.
@@ -572,12 +590,14 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    more than one, your own repository, a public key you already have a
    connection to, a `--key` that does not match, and a name that another
    connection already uses: pass `--alias` then. It prints the public key
-   for you to check against the one they gave you. It does not publish.
+   for you to check against the one they gave you, and publishes your profile,
+   where anyone can see the connection. Pass `--key` to check the key before
+   that.
 6. `post create` signs a new `text/markdown` item with the text after `-m`,
    or with standard input when there is no `-m`, and an optional title. It
    writes it to `<public key>/<contentid>/1.txt` and never over a file
    that is there. It refuses an empty post and a text over 65,536 characters,
-   and needs a profile first. It prints the key. It does not publish.
+   and needs a published profile first. It prints the key. It does not publish.
 
    `--image` puts a JPEG, PNG, GIF or WebP image after the text, up to four
    times, each with an `--alt` that says what it shows. The text may then be
@@ -734,11 +754,16 @@ the Preferences page can be opened before then:
    file to `me/identity.key` and press "Check again". The secret never
    passes through the browser.
 3. **No profile.** The app asks for a handle and an optional bio, with the
-   handle from the first step filled in, as the name of the repository has it, then signs and writes the profile.
-4. **Ready.** The profile page shows your handle, bio and public key, with
+   handle from the first step filled in, as the name of the repository has it, and
+   says what becomes public. "Save and publish" signs the profile and publishes it.
+4. **Not published.** The profile is saved, and did not reach the host. The
+   app says why, and "Publish your profile" runs the same code as
+   `nntp2 repository publish --only profile`. Nothing can be posted, and nobody
+   added, before it is out.
+5. **Ready.** The profile page shows your handle, bio and public key, with
    "Edit". "Copy my connection info" copies the `connection` line for you,
    exactly as it will stand in the profile of someone who adds you. They
-   paste it into "Add connection". It works once your profile is published.
+   paste it into "Add connection".
    Its address is always one they can read with no sign-in, whichever you push
    to. If `me/` has only an SSH address that says nothing about that one, the
    page shows the commands that add it.
@@ -774,7 +799,9 @@ The page has three parts:
    publishing" under "Preferences" turns the question back on. At the right of the buttons is when you last fetched, and
    under it how much is not published, such as "2 changes not published".
    Pressing that shows the list without publishing, and what stops a
-   publish if something does. A post, reply or reaction of yours that cannot be
+   publish if something does. Your profile does not wait for "Publish": it is
+   published by itself when you change it, or add or remove a connection. If
+   that fails, the bar says so and why, with "Try again". A post, reply or reaction of yours that cannot be
    read, and an image that no post uses, have "Remove" beside them there. A
    program that is killed while it saves a post can leave either. Below the bar is the box for a new post, then
    the feed.
@@ -873,10 +900,11 @@ Pulling from your connections:
    line changes the boxes, and changing a box changes the line. The display
    name is the alias: it starts as their handle, or until that is read as the
    handle that the repository is named after, and is recorded as an alias only
-   if it is not their handle. It and the key are optional. "Add connection"
-   runs the same code as `nntp2 connection create`. It then shows
-   the new connection's public key in full, to check against the one they
-   gave you, and says the connection is public once published.
+   if it is not their handle. It is optional. Under the boxes is their public key in full, to check
+   against the one they gave you. If you have only their address, "Show their
+   public key" reads it first. "Add and publish" then runs the same code as
+   `nntp2 connection create`, and publishes your profile. Beside it, the form
+   says that a connection is public.
 2. For each connection in your profile, "Fetch" copies their
    repository into `connections/` if there is no copy, and fetches it and
    resets it to theirs if there is, as `nntp2 connection pull` does.
@@ -885,14 +913,15 @@ Pulling from your connections:
    connections too. Under their name is a warning if the profile is missing,
    fails verification, or is signed by a different public key than your
    connection names, or if any file in their tree fails verification.
-4. "Remove", under "⋯" and on the page of connections, asks first, then runs
-   the same code as `nntp2 connection remove`. It says the line was public while it was there.
+4. "Remove", under "⋯" and on the page of connections, asks first. "Remove and
+   publish" then runs the same code as `nntp2 connection remove`, and publishes
+   your profile. It says the line was public while it was there.
 5. Anything else in `connections/` is listed by name under "Not in your
    profile". The app reads nothing from it, and "Fetch" deletes it.
 6. A connection whose repository cannot be reached keeps showing the last
    copy, with the time it was fetched. See "The reader". "Troubleshoot"
    beside it opens the page of connections and tests it. It is also there when
-   "Find" or "Add connection" cannot read an address, and then shows the checks
+   the form cannot read an address, and then shows the checks
    in the form.
 7. **The page of connections**, which "Connections" at the top opens, is a table
    of the people you read: their name, their address, when they were last

@@ -456,6 +456,15 @@ export function fileAt(dir: string, commit: string, file: string): Uint8Array<Ar
   return result.status === 0 ? new Uint8Array(result.stdout) : undefined;
 }
 
+/** The name of the bytes of each file under `under` committed at `HEAD`, by its path. See `blobs`. */
+export function committedFiles(dir: string, under: string): Map<string, string> {
+  if (!hasCommits(dir)) return new Map();
+  const out = gitOn(dir, ["ls-tree", "-r", "-z", "HEAD", "--", under], "").toString("utf8");
+  // Each is `<mode> <type> <name>`, a tab and the path.
+  const lines = out.split("\0").filter((line) => line !== "");
+  return new Map(lines.map((line) => [line.slice(line.indexOf("\t") + 1), line.split(/[ \t]/)[2]!]));
+}
+
 /** Puts `file`, a path relative to the repository, back to what is committed at `HEAD`. */
 export async function restore(dir: string, file: string): Promise<void> {
   await gitAsync(["checkout", "--quiet", "HEAD", "--", file], dir);
@@ -583,18 +592,24 @@ export function headCommit(dir: string): string | undefined {
  * commits that are not here.
  */
 export function publishedBase(dir: string): string | undefined {
-  const [from] = published(dir);
-  const refs =
-    from === "@{upstream}"
-      ? [from]
-      : gitOn(dir, ["for-each-ref", "--format=%(refname)", "refs/remotes/origin"], "")
-          .toString("utf8")
-          .split("\n")
-          .filter((line) => line !== "");
+  const refs = publishedRefs(dir);
   if (refs.length === 0) return undefined;
   const { status, stdout } = git(dir, ["merge-base", "HEAD", ...refs]);
   if (status !== 0 && status !== 1) throw new Error(`could not compare ${dir} with what is published`);
   return status === 0 ? stdout.trim() : undefined;
+}
+
+/** The names that `published` stands for: the upstream branch, or every branch of `origin`. */
+function publishedRefs(dir: string): string[] {
+  const [from] = published(dir);
+  if (from === "@{upstream}") return [from];
+  const refs = gitOn(dir, ["for-each-ref", "--format=%(refname)", "refs/remotes/origin"], "").toString("utf8");
+  return refs.split("\n").filter((line) => line !== "");
+}
+
+/** Whether `origin` had `file`, a path relative to the repository, when it was last fetched or pushed to. No network. */
+export function isPublished(dir: string, file: string): boolean {
+  return publishedRefs(dir).some((ref) => git(dir, ["cat-file", "-e", `${ref}:${file}`]).status === 0);
 }
 
 /** Runs git on `input`, and gives the bytes it prints. */

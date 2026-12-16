@@ -64,7 +64,7 @@ async function open(change: Parameters<typeof serve>[0] = {}) {
 const press = (name: string | RegExp, scope: HTMLElement = document.body) =>
   within(scope).getAllByRole("button", { name })[0]!;
 
-test.each(["no-repo", "no-key", "no-profile"] as const)("setting up, at %s", async (stage) => {
+test.each(["no-repo", "no-key", "no-profile", "not-published"] as const)("setting up, at %s", async (stage) => {
   serve({ status: unready(stage) });
   const { container } = show(<App />);
   await screen.findByRole("heading", { level: 2 });
@@ -241,11 +241,14 @@ test("the page of connections, with one that failed its test and an address that
   await screen.findByTestId("check");
   await expectAccessible(container);
 
-  vi.mocked(api.connect).mockRejectedValue(new Error("could not copy it"));
+  vi.mocked(api.find).mockResolvedValue({ found: [{ location: address, problem: "could not read it" }] });
   await user.type(screen.getByRole("textbox", { name: "Location" }), address);
-  await user.click(press("Add connection"));
+  await user.click(press("Show their public key"));
   await user.click(await screen.findByRole("button", { name: "Troubleshoot" }));
   await waitFor(() => expect(screen.getAllByTestId("check")).toHaveLength(2));
+  await expectAccessible(container);
+  await user.type(screen.getByRole("textbox", { name: /^Their public key/ }), PHIL);
+  await screen.findByTestId("key-to-check");
   await expectAccessible(container);
 });
 

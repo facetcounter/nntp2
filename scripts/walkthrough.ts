@@ -234,19 +234,33 @@ class Page {
    * what was just written before it reads that list again, and the app refuses
    * to publish anything that the list on the screen did not have.
    */
-  async caughtUp(): Promise<void> {
+  caughtUp = () =>
+    this.untilChanges(
+      `parseInt(${SUMMARY}, 10) === state.changes.length`,
+      "the page to count what is not published as the disk has it",
+    );
+
+  /** Waits until the profile, which is published by itself when it is signed, is out. */
+  profileOut = () =>
+    this.untilChanges(
+      `!state.unpushedProfile && !state.changes.some((c) => c.path.endsWith("/profile.txt"))`,
+      "the profile to be published by itself",
+    );
+
+  /** Waits until `expression` is true of `state`, which is what the app says is not published. */
+  private async untilChanges(expression: string, what: string): Promise<void> {
     const end = Date.now() + TIMEOUT;
     while (Date.now() < end) {
-      const same = await this.eval<boolean>(
+      const done = await this.eval<boolean>(
         `(async () => {
-          const { changes } = await (await fetch("/api/repository/changes")).json();
-          return parseInt(${SUMMARY}, 10) === changes.length;
+          const state = await (await fetch("/api/repository/changes")).json();
+          return ${expression};
         })()`,
       );
-      if (same) return;
+      if (done) return;
       await sleep(80);
     }
-    throw new Error(`${this.name}: waited for the list of what is not published`);
+    throw new Error(`${this.name}: waited for ${what}. The page says:\n${await this.text()}`);
   }
 
   async publish(): Promise<void> {
@@ -294,6 +308,18 @@ class Page {
     return { line, key: m[1]!, location: m[2]! };
   }
 
+  /** Presses the button that adds someone, once the page shows `key` to check, and waits until it is published. */
+  async addShown(key: string): Promise<void> {
+    await this.until(
+      `document.querySelector("[data-testid=key-to-check]")?.innerText === ${js(key)}`,
+      "the key to check",
+    );
+    await this.press("Add and publish", PAGE);
+    // The form is emptied once the connection is saved.
+    await this.until(`${LINE}?.value === ""`, "the new connection");
+    await this.profileOut();
+  }
+
   async add(them: Share, alias?: string): Promise<void> {
     await this.press("Add");
     await this.type(LINE, them.line);
@@ -304,12 +330,7 @@ class Page {
         (await this.value(field("Their public key"))) === them.key &&
         (await this.value(LINE)) === them.line + (alias === undefined ? "" : ` alias=${alias}`),
     );
-    await this.press("Add connection", PAGE);
-    await this.until(
-      `document.querySelector("[data-testid=added-key]")?.innerText === ${js(them.key)}`,
-      "the new connection",
-    );
-    await this.press("OK");
+    await this.addShown(them.key);
     await this.press("Back to the feed");
     await sleep(500);
   }
@@ -398,7 +419,6 @@ async function firstScenarios(everyone: readonly Page[], brian: Page, phil: Page
   await phil.feedHas("reply from brian");
   await phil.feedHas("👍 1");
   check("3 Phil sees the reply and the reaction", true);
-  await phil.publish();
   return { brianLine, philLine };
 }
 
@@ -433,7 +453,6 @@ async function laterScenarios(
     "4 the thread is whole, with aliases",
     /\bphil\b/.test(joined) && /\bbrian\b/.test(joined) && !joined.includes("not here"),
   );
-  await facet.publish();
 
   await facet.press("Reply", item("reply from brian"));
   await facet.type(REPLY, "answer from facetcounter-test");
@@ -443,7 +462,6 @@ async function laterScenarios(
   await facet.feedHas("👍 2");
   await facet.publish();
   await brian.add(await facet.share());
-  await brian.publish();
   await phil.fetchAll();
   await brian.feedHas("answer from facetcounter-test");
   await brian.feedHas("👍 2");
@@ -483,14 +501,14 @@ async function laterScenarios(
   await brian.press("Edit");
   await brian.type(field("Handle"), "brianK");
   await brian.type(field("About you"), "new words about me");
-  await brian.press("Sign and save");
+  await brian.press("Save and publish");
   await brian.sees("new words about me");
+  await brian.profileOut();
   check(
     "8 the top of Brian's page has the new handle",
     await brian.eval<boolean>(`document.querySelector('a[href="#/profile"] strong').innerText === "brianK"`),
   );
   await brian.press("Back to the feed");
-  await brian.publish();
   // Each by the name it has in their own list, which Brian cannot change.
   for (const [p, name] of [
     [facet, "brian"],
@@ -523,14 +541,14 @@ async function laterScenarios(
   await brian.press("Details of facetcounter-test");
   await brian.press("Remove", DIALOG);
   await brian.sees("Remove facetcounter-test from your connections?");
-  await brian.press("Remove", DIALOG);
+  await brian.press("Remove and publish", DIALOG);
   await brian.sees("Removed facetcounter-test");
   await brian.until(`!${FEED}.includes("answer from facetcounter-test")`, "the answer to go");
   check(
     "10 the answer is gone for Brian, and their own reply is not",
     (await brian.feed()).includes("reply from brian"),
   );
-  await brian.publish();
+  await brian.profileOut();
   await facet.fetchAll();
   check("10 facetcounter-test's feed is as it was", (await facet.feed()) === before);
 
@@ -660,17 +678,16 @@ async function laterScenarios(
   await brian.press("Add");
   await brian.type(LINE, facetLine.line);
   await brian.type(field("Their public key"), philLine.key);
-  await brian.press("Add connection", PAGE);
+  await brian.press("Add and publish", PAGE);
   await brian.sees("not the public key you gave");
   await brian.type(field("Their public key"), facetLine.key);
   await brian.type(field("Display name"), "philLapsley");
-  await brian.press("Add connection", PAGE);
+  await brian.press("Add and publish", PAGE);
   await brian.sees("another connection is already called philLapsley");
   check("17 neither mistake added anyone", await brian.eval<boolean>(`${SUMMARY}.includes("Everything is published")`));
   await brian.press("Clear", PAGE);
   await brian.add(facetLine);
   await brian.feedHas("answer from facetcounter-test");
-  await brian.publish();
   check("17 the answer is back for Brian", true);
 
   await facet.fetchAll();
@@ -731,15 +748,9 @@ async function laterScenarios(
     (await phil.value(field("Display name"))) === "facetcounter-test" &&
       githubRepository(await phil.value(field("Location")))?.name === githubRepository(facetLine.location)?.name,
   );
-  await phil.press("Add connection", PAGE);
-  await phil.until(
-    `document.querySelector("[data-testid=added-key]")?.innerText === ${js(facetLine.key)}`,
-    "the new connection",
-  );
-  await phil.press("OK", DIALOG);
+  await phil.addShown(facetLine.key);
   await phil.press("Back to the feed");
   for (const text of ["talking to myself", "answer from facetcounter-test", "🎉 1"]) await phil.feedHas(text);
-  await phil.publish();
   check("20 Phil sees what facetcounter-test wrote", true);
 
   const settled = await phil.feed();
@@ -999,8 +1010,9 @@ async function laterScenarios(
 
   await facet.press("Details of brian");
   await facet.press("Remove", DIALOG);
-  await facet.press("Remove", DIALOG);
+  await facet.press("Remove and publish", DIALOG);
   await facet.until(`!document.querySelector('[aria-label="Details of brian"]')`, "Brian to go");
+  await facet.profileOut();
   // Twice, so that the next fetch is compared with what is here now.
   await facet.fetchAll();
   await facet.fetchAll();
@@ -1138,11 +1150,12 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
 
   await brian.press("Details of facetcounter-test");
   await brian.press("Remove", DIALOG);
-  await brian.press("Remove", DIALOG);
+  await brian.press("Remove and publish", DIALOG);
   await brian.until(
     `!document.querySelector('[aria-label="Details of facetcounter-test"]')`,
     "facetcounter-test to go",
   );
+  await brian.profileOut();
   await start(phil, "soup for three?", ["brianKantor", "facetcounter-test"]);
   await phil.publish();
   const [forBrian, forFacet] = [

@@ -33,6 +33,7 @@ export const identitySet = defineVerb<{ handle?: string; bio?: string }, Status>
   thing: "identity",
   action: "set",
   changes: true,
+  publishes: "profile",
   input(given) {
     const handle = stringField(given, "handle");
     const bio = stringField(given, "bio");

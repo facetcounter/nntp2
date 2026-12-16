@@ -5,32 +5,33 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isMissing } from "../files.ts";
+import { exists, isMissing } from "../files.ts";
 import {
   blobs,
   changes,
   commit,
   committedBytes,
+  committedFiles,
   currentBranch,
   headCommit,
   push,
   unpushed,
   unpushedFiles,
 } from "../git.ts";
-import { sizeText } from "../image.ts";
+import { FILE_NAME, sizeText } from "../image.ts";
 import { buildIndex, INDEX } from "../indexfile.ts";
 import { isReaction, type Item, readItem, reactionEmoji } from "../item.ts";
 import type { Bytes } from "../keys.ts";
 import { isSealed } from "../private.ts";
 import { encryptionOf } from "../seal.ts";
 import { formatRef } from "../ref.ts";
-import { changesSince, FORMAT, now } from "../signed.ts";
+import { changesSince, FORMAT, NewerFormat, now } from "../signed.ts";
 import { ITEM_PATH, readTree, spareFiles, type Tree } from "../tree.ts";
 import type { Change, PublishState, Removable } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
 import { keyInUnpushed, keyState, loadKeyFile } from "./keyfile.ts";
 import { changing } from "./lock.ts";
-import { readOwnProfile } from "./profile.ts";
+import { profilePath, readOwnProfile } from "./profile.ts";
 import { replaceFile } from "./write.ts";
 
 /**
@@ -66,12 +67,7 @@ async function stateAndTree(
   const identity = await loadKeyFile(keyFile);
   const { publicKey } = identity;
   const { problems, warnings } = await keyState(meDir, keyFile);
-  const on = currentBranch(meDir);
-  if (branch !== undefined && on !== branch) {
-    problems.push(
-      `${meDir} is on ${on ?? "no branch"}, but the branch setting is ${branch}. Use a checkout made for that branch.`,
-    );
-  }
+  problems.push(...wrongBranch(meDir, branch));
   const tree = await readTree(meDir, publicKey, { checkFiles: true, encryption: await encryptionOf(identity) });
   const removable: Removable[] = [];
   for (const p of tree.problems) {
@@ -118,7 +114,7 @@ async function stateAndTree(
   const state = {
     hash: await hashOf(meDir, head, changed),
     changes: changed,
-    ...(await unpushedOf(meDir)),
+    ...(await unpushedOf(meDir, publicKey)),
     problems,
     removable,
     warnings,
@@ -126,6 +122,15 @@ async function stateAndTree(
     upgrades: changesSince(Math.min(FORMAT, ...formats)),
   };
   return { state, tree };
+}
+
+/** What is wrong when the checkout is not on the branch that the configuration names. */
+function wrongBranch(meDir: string, branch: string | undefined): string[] {
+  const on = currentBranch(meDir);
+  if (branch === undefined || on === branch) return [];
+  return [
+    `${meDir} is on ${on ?? "no branch"}, but the branch setting is ${branch}. Use a checkout made for that branch.`,
+  ];
 }
 
 /**
@@ -167,10 +172,11 @@ async function isPrivateFile(raw: Bytes): Promise<boolean> {
   }
 }
 
-/** How many commits are not pushed, and how many of them changed something private, and something public. */
+/** How many commits are not pushed, how many of them changed something private, and something public, and the profile. */
 async function unpushedOf(
   meDir: string,
-): Promise<Pick<PublishState, "unpushed" | "unpushedPrivate" | "unpushedPublic">> {
+  publicKey: string,
+): Promise<Pick<PublishState, "unpushed" | "unpushedPrivate" | "unpushedPublic" | "unpushedProfile">> {
   // Every publish changes the index, so it says nothing about whether one was public.
   const commits = unpushedFiles(meDir).map((files) => files.filter((f) => !INDEX_PATH.test(f.path)));
   const itemBlobs = commits.flatMap((files) => files.filter((f) => ITEM_PATH.test(f.path)).map((f) => f.blob));
@@ -180,6 +186,7 @@ async function unpushedOf(
     unpushed: commits.length,
     unpushedPrivate: commits.filter((files) => files.some((f) => secret.has(f.blob))).length,
     unpushedPublic: commits.filter((files) => files.length === 0 || files.some((f) => !secret.has(f.blob))).length,
+    unpushedProfile: commits.some((files) => files.some((f) => f.path === `${publicKey}/profile.txt`)),
   };
 }
 
@@ -225,9 +232,20 @@ export interface Published {
  * `shown` is the `hash` of the state that the user saw. When something else
  * would be published by now, nothing is. Without it, whatever is there is
  * published, so leave it out only where nobody was shown anything.
+ *
+ * With `only`, commits what `commitProfile` does, and leaves the rest as it is.
  */
-export async function publish(meDir: string, keyFile: string, branch?: string, shown?: string): Promise<Published> {
+export async function publish(
+  meDir: string,
+  keyFile: string,
+  branch?: string,
+  shown?: string,
+  only?: "profile",
+): Promise<Published> {
   const { committed, tip } = await changing(meDir, async () => {
+    if (only === "profile") {
+      return { committed: await commitProfile(meDir, keyFile, branch), tip: headCommit(meDir) };
+    }
     await keepBytesOf(meDir, keyFile);
     const { state: before, tree } = await stateAndTree(meDir, keyFile, branch);
     if (before.problems.length > 0) {
@@ -273,4 +291,96 @@ export async function publish(meDir: string, keyFile: string, branch?: string, s
     pushed = true;
   }
   return { committed, pushed, state: await publishState(meDir, keyFile, branch) };
+}
+
+/** Publishes the user's profile, and commits that an earlier publish could not push, and nothing else. */
+export const publishProfile = (meDir: string, keyFile: string, branch?: string): Promise<Published> =>
+  publish(meDir, keyFile, branch, undefined, "profile");
+
+/**
+ * Commits the user's profile, `.gitignore` and an index of what is committed,
+ * and returns their paths: none when neither of the first two changed. Nothing
+ * wrong with a post stops it, because no post is committed.
+ */
+async function commitProfile(meDir: string, keyFile: string, branch?: string): Promise<string[]> {
+  await keepBytesOf(meDir, keyFile);
+  const { publicKey } = await loadKeyFile(keyFile);
+  const { problems } = await keyState(meDir, keyFile);
+  problems.push(...wrongBranch(meDir, branch));
+  const own = `${publicKey}/profile.txt`;
+  const profile = await readOwnProfile(meDir, publicKey).catch((e: unknown) => {
+    problems.push(`${own}: ${e instanceof Error ? e.message : String(e)}`);
+    return undefined;
+  });
+  if (profile === undefined && problems.length === 0) {
+    problems.push(`you have no profile yet. Make one with "nntp2 identity set --handle <h>".`);
+  }
+  if (await holdsRemoved(meDir, publicKey)) {
+    problems.push(
+      "an earlier publish did not arrive, and it holds something that you removed since. Your profile waits for you " +
+        `to publish everything: "Publish" in the app, or "nntp2 repository publish".`,
+    );
+  }
+  if (problems.length > 0) throw new PublishError(`your profile was not published:\n  ${problems.join("\n  ")}`);
+
+  const committed = changes(meDir, [own, ".gitignore"]).map((c) => c.path);
+  if (committed.length === 0) return [];
+  const index = `${publicKey}/${INDEX}`;
+  const listed = await committedItems(meDir, publicKey);
+  listed.hashes.set(own, await contentHash(profilePath(meDir, publicKey)));
+  await replaceFile(meDir, path.join(meDir, index), buildIndex(publicKey, listed));
+  committed.push(...changes(meDir, [index]).map((c) => c.path));
+  commit(meDir, committed, `Publish ${now()}`, {
+    name: profile?.handle ?? publicKey.slice(0, 16),
+    email: `${publicKey}@nntp2.invalid`,
+  });
+  return committed;
+}
+
+/**
+ * Whether a commit that is not pushed has a file of the user's that is gone
+ * from the disk. Publishing the profile would send it, and nobody asked for
+ * that: the user took it back. "Publish" at least sends the removal too.
+ */
+async function holdsRemoved(meDir: string, publicKey: string): Promise<boolean> {
+  const held = unpushedFiles(meDir).flat();
+  for (const { path: file, removed } of held) {
+    if (removed || !file.startsWith(`${publicKey}/`) || INDEX_PATH.test(file)) continue;
+    if (!(await exists(path.join(meDir, file)))) return true;
+  }
+  return false;
+}
+
+/**
+ * What `buildIndex` needs of the items and images committed at `HEAD`. The
+ * disk can have others, and the index may not name what nobody can fetch.
+ */
+async function committedItems(meDir: string, publicKey: string) {
+  const committed = committedFiles(meDir, publicKey);
+  const paths = [...committed.keys()].filter((file) => ITEM_PATH.test(file));
+  const bytes = blobs(
+    meDir,
+    paths.map((file) => committed.get(file)!),
+  );
+  const sealed: Item[] = [];
+  const hashes = new Map<string, string>();
+  for (const file of paths) {
+    const raw = bytes.get(committed.get(file)!)!;
+    const [author, id, name] = file.split("/") as [string, string, string];
+    try {
+      // With no key to open it, a private one says only what anyone can read.
+      sealed.push(await readItem(raw, { author, id, version: Number(name.slice(0, -".txt".length)) }));
+      hashes.set(file, createHash("sha256").update(raw).digest("hex"));
+    } catch (e) {
+      if (!(e instanceof NewerFormat)) continue; // For everyone else it is missing too.
+      throw new PublishError(
+        `your profile was not published:\n  ${file} was written by a newer version of nntp2. Update nntp2 first.`,
+      );
+    }
+  }
+  const files = [...committed.keys()]
+    .filter((file) => file.startsWith(`${publicKey}/files/`))
+    .map((file) => file.slice(`${publicKey}/files/`.length))
+    .filter((name) => FILE_NAME.test(name));
+  return { items: [], sealed, files, hashes };
 }

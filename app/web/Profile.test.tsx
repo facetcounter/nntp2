@@ -1,5 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
+import { PROFILE_PUBLIC } from "../../src/privacy.ts";
+import type { PublishState } from "../types.ts";
 import { api } from "./api.ts";
 import { base, handleIn, parent, Profile, repositoryName, Setup } from "./Profile.tsx";
 import { useStatus } from "./queries.ts";
@@ -89,11 +91,11 @@ describe("setting up", () => {
     expect(step(container)).toBe("Profile");
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Sign and save" }));
+    await user.click(screen.getByRole("button", { name: "Save and publish" }));
     expect(api.profile, "a handle is required").not.toHaveBeenCalled();
     vi.mocked(api.profile).mockResolvedValue(status());
     await user.type(screen.getByLabelText("Handle"), "facetcounter-test");
-    await user.click(screen.getByRole("button", { name: "Sign and save" }));
+    await user.click(screen.getByRole("button", { name: "Save and publish" }));
     expect(api.profile).toHaveBeenCalledWith({ handle: "facetcounter-test", bio: "" });
   });
 
@@ -105,8 +107,33 @@ describe("setting up", () => {
     vi.mocked(api.profile).mockResolvedValue(status());
     await user.clear(handle);
     await user.type(handle, "brian");
-    await user.click(screen.getByRole("button", { name: "Sign and save" }));
+    await user.click(screen.getByRole("button", { name: "Save and publish" }));
     expect(api.profile).toHaveBeenCalledWith({ handle: "brian", bio: "" });
+  });
+
+  test("what becomes public is said before the button that publishes it", () => {
+    show(<Setup status={unready("no-profile")} />);
+    const said = screen.getByText(PROFILE_PUBLIC);
+    const save = screen.getByRole("button", { name: "Save and publish" });
+    expect(said.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  test("a profile that did not reach the host is the last step, with why, until it does", async () => {
+    vi.mocked(api.publishProfile).mockRejectedValue(new Error("the push failed: no network"));
+    const { user, container } = show(<Setup status={status({ stage: "not-published" })} />);
+    expect(step(container)).toBe("Profile");
+    expect(screen.getByText(PROFILE_PUBLIC)).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Publish your profile" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("the push failed: no network");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const sent = Promise.withResolvers<PublishState>();
+    vi.mocked(api.publishProfile).mockReturnValue(sent.promise);
+    await user.click(screen.getByRole("button", { name: "Publish your profile" }));
+    expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Publishing…" })).disabled).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(api.publish, "nothing but the profile").not.toHaveBeenCalled();
   });
 
   test('"Check again" reads the disk again', async () => {
@@ -146,14 +173,14 @@ describe("your profile", () => {
 
     vi.mocked(api.profile).mockRejectedValue(new Error("the disk is full"));
     await user.type(screen.getByLabelText("About you"), " facets.");
-    await user.click(screen.getByRole("button", { name: "Sign and save" }));
+    await user.click(screen.getByRole("button", { name: "Save and publish" }));
     expect((await screen.findByRole("alert")).textContent).toBe("the disk is full");
     expect(screen.getByLabelText<HTMLTextAreaElement>("About you").value, "a refused edit is kept").toBe(
       "I count facets.",
     );
 
     vi.mocked(api.profile).mockResolvedValue(status());
-    await user.click(screen.getByRole("button", { name: "Sign and save" }));
+    await user.click(screen.getByRole("button", { name: "Save and publish" }));
     await waitFor(() => expect(screen.queryByLabelText("Handle")).toBeNull());
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit" }));
     expect(api.profile).toHaveBeenLastCalledWith({ handle: "facetcounter-test", bio: "I count facets." });

@@ -1,6 +1,7 @@
 import type { UseMutationResult } from "@tanstack/react-query";
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { PublishState, Status } from "../types.ts";
 import { api } from "./api.ts";
 import {
   useAppState,
@@ -18,7 +19,10 @@ import {
   useInit,
   useKeygen,
   usePost,
+  useProfilePublish,
   usePublish,
+  usePublishing,
+  usePublishProfile,
   usePublishState,
   useReact,
   useRemove,
@@ -172,6 +176,73 @@ const CHANGES = [
   change("usePublish", usePublish, api.publish, "shown", "publish"),
 ];
 
+describe("publishing the profile", () => {
+  function useAll() {
+    return {
+      save: useSetProfile(),
+      connect: useConnect(),
+      again: usePublishProfile(),
+      publish: usePublish(),
+      profile: useProfilePublish(),
+      publishing: usePublishing(),
+      disk: useDisk(),
+    };
+  }
+
+  test("follows a change that signs it, once that is saved, and everything is read again", async () => {
+    serve({ ...before, status: status({ stage: "not-published" }) });
+    const { result } = run(useAll);
+    await waitFor(() => expect(result.current.disk.status?.stage).toBe("not-published"));
+    const saved = Promise.withResolvers<Status>();
+    const sent = Promise.withResolvers<PublishState>();
+    vi.mocked(api.profile).mockReturnValue(saved.promise);
+    vi.mocked(api.publishProfile).mockReturnValue(sent.promise);
+    act(() => result.current.save.mutate({ bio: "Hello" }));
+    expect(api.publishProfile).not.toHaveBeenCalled();
+    saved.resolve(status({ stage: "not-published" }));
+    await waitFor(() => expect(result.current.profile).toEqual({ running: true, error: null }));
+    expect(result.current.save.isSuccess, "the save does not wait for the network").toBe(true);
+    expect(result.current.publishing).toBe(true);
+    serve(after);
+    sent.resolve(after.publish);
+    await waitFor(() => expect(result.current.disk).toEqual(after));
+    expect(result.current.profile).toEqual({ running: false, error: null });
+    expect(api.publishProfile).toHaveBeenCalledOnce();
+  });
+
+  test("does not follow a change that is refused", async () => {
+    const { result } = run(useAll);
+    vi.mocked(api.connect).mockRejectedValue(new Error("refused"));
+    act(() => result.current.connect.mutate({ location: PHILS }));
+    await waitFor(() => expect(result.current.connect.isError).toBe(true));
+    expect(api.publishProfile).not.toHaveBeenCalled();
+  });
+
+  test("that fails leaves the change saved, and gives the reason until it works", async () => {
+    const { result } = run(useAll);
+    vi.mocked(api.profile).mockResolvedValue(status());
+    vi.mocked(api.publishProfile).mockRejectedValue(new Error("no network"));
+    act(() => result.current.save.mutate({ bio: "Hello" }));
+    await waitFor(() => expect(result.current.profile.error).toEqual(new Error("no network")));
+    expect(result.current.save.isSuccess).toBe(true);
+    vi.mocked(api.publishProfile).mockResolvedValue(unpublished());
+    act(() => result.current.again.mutate());
+    await waitFor(() => expect(result.current.profile).toEqual({ running: false, error: null }));
+  });
+
+  test("waits for a publish that is running", async () => {
+    const { result } = run(useAll);
+    const sent = Promise.withResolvers<PublishState>();
+    vi.mocked(api.publish).mockReturnValue(sent.promise);
+    act(() => result.current.publish.mutate("shown"));
+    act(() => result.current.again.mutate());
+    await waitFor(() => expect(api.publish).toHaveBeenCalledOnce());
+    expect(api.publishProfile).not.toHaveBeenCalled();
+    sent.resolve(unpublished());
+    await waitFor(() => expect(api.publishProfile).toHaveBeenCalledOnce());
+  });
+});
+
 describe("changing", () => {
   test.each(CHANGES)("$name keeps what its route returned, and reads the rest again", async (c) => {
     const { result } = run(c.useChange);
@@ -180,6 +251,8 @@ describe("changing", () => {
     c.works();
     // What the change returned is the only place that has the new state of its own part.
     serve({ ...after, [c.own]: before[c.own] });
+    // What signs the profile publishes it next, which reads everything once more. Not in this test.
+    vi.mocked(api.publishProfile).mockReturnValue(new Promise(() => undefined));
     act(() => result.current.start());
     await waitFor(() => expect(result.current.disk).toEqual(after));
     expect(c.call).toHaveBeenCalledOnce();

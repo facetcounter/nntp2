@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { readingAddress } from "../../src/githubaddress.ts";
+import { CONNECTION_PUBLIC } from "../../src/privacy.ts";
 import type { ConnectionView } from "../types.ts";
 import { Dialog, ErrorText, Notice, when } from "./common.tsx";
 import { FindConnection } from "./FindConnection.tsx";
 import { GhostMark } from "./Ghost.tsx";
 import { connectionName } from "./names.ts";
-import { useConnect, useConnections, useConnectionsBusy, useDisconnect } from "./queries.ts";
+import { useConnections, useConnectionsBusy, useDisconnect } from "./queries.ts";
 import { Troubleshoot } from "./Troubleshoot.tsx";
+import { useAddConnection } from "./useAddConnection.ts";
 import { useConnectionDialog } from "./useConnectionDialog.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
-import { useConnectionLine } from "./useConnectionLine.ts";
 import { ADD_CONNECTION, testConnection } from "./usePage.ts";
 
 /** Shown after a connection is removed. Matches `DISCONNECTED` in src/connections.ts. */
@@ -69,8 +69,7 @@ export function ConnectionsBar({ filter }: { filter: ConnectionFilter }) {
 }
 
 /** What to say once the connection whose copy is `dir` is removed. */
-export const removedText = (dir: string): string =>
-  `Removed ${dir} from your profile. ${DISCONNECTED} Nothing is published until you press "Publish".`;
+export const removedText = (dir: string): string => `Removed ${dir} from your profile. ${DISCONNECTED}`;
 
 /** One connection: a button that filters the feed to it, its details, and its warnings. */
 function ConnectionRow(props: {
@@ -133,7 +132,7 @@ export function ConnectionDialog(props: {
             Cancel
           </button>
           <button disabled={busy} onClick={remove}>
-            Remove
+            Remove and publish
           </button>
         </div>
       </Dialog>
@@ -178,20 +177,15 @@ export function ConnectionDialog(props: {
 
 /**
 /**
- * The form that adds a connection, then shows their public key to check.
+ * The form that adds a connection, once it shows their public key to check.
  * Finding someone fills in the boxes, and each can be changed by hand. `line`
- * is what is in them at first. `onDone` is called when nothing in it is wanted
- * any more, and `dismiss` is what the button for that says.
+ * is what is in them at first. `onDone` is called when they are added, or when
+ * the user presses the button that says `dismiss`.
  */
 export function AddConnection(props: { onDone: () => void; line?: string; dismiss?: string }) {
   const { onDone, line: start, dismiss = "Clear" } = props;
-  const fields = useConnectionLine(start);
-  const connect = useConnect();
+  const { fields, hasKey, looking, saving, error, submit, ...adding } = useAddConnection(start, onDone);
   const { line, location, name, key, problem } = fields;
-  // The new one is the last. Another can have the same location, with a key that is not the one just added.
-  const added = connect.data?.connections.at(-1);
-  // It empties once they are added, so nothing may be typed in it until then.
-  const saving = connect.isPending || added !== undefined;
 
   return (
     <>
@@ -206,11 +200,7 @@ export function AddConnection(props: { onDone: () => void; line?: string; dismis
         className="add-connection"
         onSubmit={(e) => {
           e.preventDefault();
-          connect.mutate({
-            location: readingAddress(location),
-            ...(name ? { alias: name } : {}),
-            ...(key ? { key } : {}),
-          });
+          submit();
         }}
       >
         <label>
@@ -238,7 +228,7 @@ export function AddConnection(props: { onDone: () => void; line?: string; dismis
             <input
               value={key}
               onChange={(e) => fields.setKey(e.target.value)}
-              placeholder="checked against their profile"
+              placeholder="read from their profile"
               readOnly={saving}
             />
           </label>
@@ -263,36 +253,30 @@ export function AddConnection(props: { onDone: () => void; line?: string; dismis
           each other.
         </p>
         <Notice className="warning">{problem}</Notice>
-        <ErrorText error={connect.error} />
-        {connect.error && location !== "" && <Troubleshoot key={location} who={location} />}
+        <ErrorText error={error} />
+        <Notice className="warning">{adding.problem}</Notice>
+        {(error !== null || (adding.problem !== undefined && !hasKey)) && location !== "" && (
+          <Troubleshoot key={location} who={location} />
+        )}
+        {/* In the page before there is a key, so that it is read out once it is found. */}
+        <div role="status">
+          {hasKey && problem === undefined && (
+            <>
+              <p className="warning small">Check that this is the public key they gave you:</p>
+              <pre data-testid="key-to-check">{key}</pre>
+            </>
+          )}
+        </div>
+        <p className="small">{CONNECTION_PUBLIC}</p>
         <div className="row end">
           <button type="button" className="secondary" disabled={saving} onClick={onDone}>
             {dismiss}
           </button>
-          <button type="submit" disabled={saving || problem !== undefined}>
-            {connect.isPending ? "Working…" : "Add connection"}
+          <button type="submit" disabled={saving || looking || problem !== undefined}>
+            {saving || looking ? "Working…" : hasKey ? "Add and publish" : "Show their public key"}
           </button>
         </div>
       </form>
-      {added !== undefined && <Added c={added} onClose={onDone} />}
     </>
-  );
-}
-
-/** What the user must know about a connection they just added. */
-function Added({ c, onClose }: { c: ConnectionView; onClose: () => void }) {
-  return (
-    <Dialog title={`Added ${connectionName(c)}`} onClose={onClose}>
-      <p>Their public key:</p>
-      <pre data-testid="added-key">{c.connection.publicKey}</pre>
-      <p className="warning small">Check that this is the public key they gave you.</p>
-      <p className="small">
-        A connection is public once published: anyone who reads your profile can see whom you pull from. Nothing is
-        published until you press "Publish".
-      </p>
-      <div className="row end">
-        <button onClick={onClose}>OK</button>
-      </div>
-    </Dialog>
   );
 }

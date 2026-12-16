@@ -71,7 +71,7 @@ for (const there of ["missing", "empty"] as const) {
     finish();
     await init;
     assert.equal(fs.readFileSync(paths.keyFile, "utf8"), key);
-    assert.equal((await identityShow.run(paths, undefined)).stage, "ready");
+    assert.equal((await identityShow.run(paths, undefined)).stage, "not-published");
     assert.deepEqual(fs.readdirSync(workspace), ["me"], "nothing is left of the clone");
   });
 }

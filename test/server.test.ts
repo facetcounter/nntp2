@@ -12,7 +12,17 @@ import { writeOwnPost } from "../src/own/items.ts";
 import { loadKeyFile } from "../src/own/keyfile.ts";
 import { writeOwnProfile } from "../src/own/profile.ts";
 import { publish } from "../src/own/publish.ts";
-import { emptyRepo, git, newUser, ownCode, publishedUser, remoteFiles, running, tempDir } from "./helpers.ts";
+import {
+  emptyRepo,
+  git,
+  newUser,
+  ownCode,
+  publishedUser,
+  remoteFiles,
+  running,
+  tempDir,
+  setUpUser,
+} from "./helpers.ts";
 import { IMAGES, SVG, TAGGED } from "./images.ts";
 import type { Change } from "../src/views.ts";
 
@@ -56,11 +66,21 @@ test("status walks from no repository to ready, and never returns the secret", a
     assert.equal((await call(app.url, "POST", "/api/identity/create")).code, 400, "a second keygen is refused");
     assert.equal((await call(app.url, "POST", "/api/identity/set", { handle: ".bad" })).code, 400);
 
-    const ready = await call(app.url, "POST", "/api/identity/set", { handle: "facetcounter-test", bio: "Hi." });
-    assert.equal(ready.json["stage"], "ready");
-    assert.equal(ready.json["location"], undefined, "a repository with no origin has no location");
-    assert.ok(!ready.text.includes(secret));
-    assert.equal((ready.json["profile"] as { handle: string }).handle, "facetcounter-test");
+    const saved = await call(app.url, "POST", "/api/identity/set", { handle: "facetcounter-test", bio: "Hi." });
+    assert.equal(saved.json["stage"], "not-published");
+    assert.equal(saved.json["location"], undefined, "a repository with no origin has no location");
+    assert.ok(!saved.text.includes(secret));
+    assert.equal((saved.json["profile"] as { handle: string }).handle, "facetcounter-test");
+    const only = { confirm: true, only: "profile" };
+    assert.equal((await call(app.url, "POST", "/api/repository/publish", only)).code, 400, "there is no host");
+
+    const url = tempDir("remote");
+    git(url, "init", "-q", "--bare");
+    git(meDir, "remote", "add", "origin", url);
+    const sent = await call(app.url, "POST", "/api/repository/publish", only);
+    assert.equal(sent.code, 200, sent.text);
+    assert.equal(sent.json["unpushedProfile"], false);
+    assert.equal((await call(app.url, "GET", "/api/identity/show")).json["stage"], "ready");
   } finally {
     app.close();
   }
@@ -125,7 +145,7 @@ test("connections are fetched for a ready user, and strays are named, then delet
 });
 
 test("adding a connection returns it in the list, and a bad request is a 400", async () => {
-  const user = await newUser("brianKantor");
+  const user = await setUpUser("brianKantor");
   const phil = await publishedUser("philLapsley");
   const paths = { meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") };
   const app = await serve(paths);
@@ -159,7 +179,7 @@ async function publishShown(url: string) {
 }
 
 test("what is not published says whether each file is new, changed or removed", async () => {
-  const user = await newUser("brianKantor");
+  const user = await setUpUser("brianKantor");
   const app = await serve({ meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") });
   const unpublished = async () =>
     ((await call(app.url, "GET", "/api/repository/changes")).json["changes"] as Change[])
@@ -211,6 +231,7 @@ test("publish lists what is not published, needs confirm, then commits and pushe
       unpushed: 0,
       unpushedPrivate: 0,
       unpushedPublic: 0,
+      unpushedProfile: false,
       problems: [],
       removable: [],
       warnings: [],
@@ -252,7 +273,7 @@ const everyVersion = (key: string) => key.split("/").slice(0, 2).join("/");
 const posts = (feed: FeedJson) => feed.threads.flatMap((t) => (t.item === undefined ? [] : [t.item]));
 
 test("posting returns a feed led by the new post, and a fetched connection's posts show too", async () => {
-  const user = await newUser("philLapsley");
+  const user = await setUpUser("philLapsley");
   const brian = await publishedUser("brianKantor");
   const paths = { meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") };
   const app = await serve(paths);
@@ -313,7 +334,7 @@ function snapshot(dir: string): Map<string, string> {
 }
 
 test("a reply and a reaction to a connection's post show under it, and the reaction can be taken back", async () => {
-  const user = await newUser("philLapsley");
+  const user = await setUpUser("philLapsley");
   const brian = await publishedUser("brianKantor");
   const connectionsDir = tempDir("connections");
   const app = await serve({ meDir: user.me, keyFile: user.keyFile, connectionsDir });
@@ -362,7 +383,7 @@ test("a reply and a reaction to a connection's post show under it, and the react
 });
 
 test("edit and remove change only your own content, and a removed post's reply stays under a placeholder", async () => {
-  const user = await newUser("philLapsley");
+  const user = await setUpUser("philLapsley");
   const app = await serve({ meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") });
   try {
     const posted = feedIn(await call(app.url, "POST", "/api/post/create", { title: "Hi", text: "Frist" }));
@@ -399,7 +420,7 @@ test("edit and remove change only your own content, and a removed post's reply s
 });
 
 test("disconnecting removes the connection and its posts from the feed", async () => {
-  const user = await newUser("philLapsley");
+  const user = await setUpUser("philLapsley");
   const brian = await publishedUser("brianKantor");
   const connectionsDir = tempDir("connections");
   const app = await serve({ meDir: user.me, keyFile: user.keyFile, connectionsDir });
@@ -427,14 +448,14 @@ test("disconnecting removes the connection and its posts from the feed", async (
 });
 
 test("a post's image is served from your tree and a connection's, and nothing else is", async () => {
-  const phil = await newUser("philLapsley");
-  const stranger = await newUser("stranger");
+  const phil = await setUpUser("philLapsley");
+  const stranger = await setUpUser("stranger");
   const image = { data: Buffer.from(TAGGED.webp.raw).toString("base64"), alt: "a cat" };
   for (const user of [phil, stranger]) {
     await writeOwnPost(user.me, user.identity, { text: "", images: [{ bytes: IMAGES.png, alt: "" }] });
     await publish(user.me, user.keyFile);
   }
-  const brian = await newUser("brianKantor");
+  const brian = await setUpUser("brianKantor");
   const connectionsDir = tempDir("connections");
   const app = await serve({ meDir: brian.me, keyFile: brian.keyFile, connectionsDir });
   const nameIn = (feed: unknown, author: string) =>
@@ -501,7 +522,7 @@ test("a post's image is served from your tree and a connection's, and nothing el
 });
 
 test("a post takes four images of the largest size", async () => {
-  const user = await newUser("philLapsley");
+  const user = await setUpUser("philLapsley");
   const app = await serve({ meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") });
   try {
     const images = Array(4).fill({ data: Buffer.alloc(5_000_000).toString("base64"), alt: "" });

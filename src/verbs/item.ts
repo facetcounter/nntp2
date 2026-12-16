@@ -13,11 +13,11 @@ import { circleOf, groupsNow, groupWith, refuseStopped } from "./group.ts";
 import { flagField, type OwnRef, ownRefField, textField, titleField } from "./input.ts";
 import { envelopeOf } from "./message.ts";
 import { notesOf, readersOf, sameReaders } from "./readers.ts";
-import { defineVerb, type Paths, readyUser, Refused, refusing } from "./verb.ts";
+import { defineVerb, type Paths, publishedUser, Refused, refusing } from "./verb.ts";
 
 /** The user. Refuses a `ref` to someone else's content. */
 async function ownerOf(paths: Paths, ref: OwnRef): Promise<{ identity: Identity; profile: Profile }> {
-  const user = await readyUser(paths);
+  const user = await publishedUser(paths);
   if (ref.author !== undefined && ref.author !== user.identity.publicKey) {
     throw new Refused(`that is ${ref.author}'s content. You can change only your own.`);
   }

@@ -56,7 +56,9 @@ description: Read this when you add a kind of content, change what is stored in 
    holds every version ever pushed.
 4. Tell the user this in plain words before every publish, and do not
    publish until they have seen it. The tools keep no record of what a user
-   has seen, so the warning is shown each time.
+   has seen, so the warning is shown each time. For the profile, which is
+   published as soon as it is signed, the words are beside the button, and a
+   command prints them.
 5. Do not build a feature whose safety depends on recalling content: no
    "unsend", no expiring posts, no delete-for-everyone.
 6. The same applies to the profile and its connections. A removed connection

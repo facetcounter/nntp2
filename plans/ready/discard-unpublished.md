@@ -1,7 +1,5 @@
 # Discard unpublished changes
 
-After: publish-first-profile
-
 ## Goal
 
 A user puts their content back to what they last published, in one step. Every
@@ -11,10 +9,11 @@ and everything they removed is back.
 ## Design
 
 The profile publishes itself, as
-[publish-first-profile](publish-first-profile.md) says, and nobody can post
-before it is out. So there is always something published to go back to, and the
-profile and the connections are not part of this, except when publishing them
-failed. That is why that plan comes first.
+[publish-first-profile](../done/publish-first-profile.md) says, and nobody can
+post before it is out. So there is always something published to go back to, and
+the profile and the connections are not part of this, except when publishing
+them failed, or after `repository upgrade`, which signs the profile with the
+posts and leaves both to wait.
 
 ### What the user sees
 

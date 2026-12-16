@@ -120,7 +120,7 @@ What a command is called, what it takes and how it prints are in the
 | `repository.ts`    | `initRepository`, `claimDir`, `ownStatus` |
 | `items.ts`         | `writeOwnItem`, `writeOwnPost`, edits, removals, reactions |
 | `upgrade.ts`       | `upgradeOwn` |
-| `publish.ts`       | `publishState`, `publish` |
+| `publish.ts`       | `publishState`, `publish`, `publishProfile` |
 | `stopped.ts`       | `stoppedGroups` and `setStopped`, the groups the user does not read |
 
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
@@ -268,20 +268,28 @@ What a command is called, what it takes and how it prints are in the
 7. Only `publish` writes `index.json`, with `buildIndex` in
    `src/indexfile.ts`, after it has checked the tree and before it commits. A
    post that is not published is then never in it. Nothing else writes it or
-   repairs it.
+   repairs it. With `only: "profile"` the posts that wait are on disk, so it is
+   made from what is committed, in `committedItems`, and never from the tree:
+   it would name posts that nobody can fetch, and give away that they exist.
 8. Leave the index out of `changes` in `publishState`, and out of what decides
    whether a commit not pushed is public or private. A stale index alone would
    otherwise ask a user to publish who has written nothing, and a private post
    would count as a public change. `INDEX_NOTE` in `src/privacy.ts` tells the
    user that it goes along.
+9. `only: "profile"` adds nothing to what the user published but the profile
+   and `.gitignore`. It does not read the posts, so a broken one does not stop
+   it. It still pushes what an earlier publish committed, and `holdsRemoved`
+   stops it when that has something the user has since removed.
 
 ## Messages
 
 1. Print an error to stderr as `nntp2 <thing> <action>: <message>`. The
    [verbs skill](../verbs/SKILL.md) says which exit code it has.
 2. Say in the message what to do next, such as which command to run first.
-3. A command that writes into the content repository and does not publish
-   says that nothing is published until you run `nntp2 repository publish`.
+3. A command that writes what the user wrote says that nothing is published
+   until you run `nntp2 repository publish`. One that signs the profile says
+   what becomes public, then publishes it and says so. `identity set` asks first
+   until the profile is out, because that makes the public key public.
 4. `repository publish` shows the files it will publish, public and private
    apart, each with its own warning from "Published is permanent" and "Private"
    in the [content skill](../content/SKILL.md), then asks once. Without `--yes` and with no terminal it exits with `2` and

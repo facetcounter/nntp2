@@ -27,6 +27,7 @@ import {
   remoteFiles,
   running,
   tempDir,
+  setUpUser,
 } from "./helpers.ts";
 import { IMAGES } from "./images.ts";
 
@@ -136,7 +137,7 @@ const leftovers = (me: string) => fs.readdirSync(me).filter((name) => name.start
 test("two connections added at once are both kept, and each answer ends with the one it added", async (t) => {
   const [brian, phil] = await Promise.all([publishedUser("brianKantor"), publishedUser("philLapsley")]);
   const add = async (ways: (paths: Paths) => Promise<unknown>[]) => {
-    const user = await newUser("facetcounter-test");
+    const user = await setUpUser("facetcounter-test");
     const paths = pathsOf(user);
     await Promise.all(ways(paths));
     assert.deepEqual(await connected(user), keysOf(brian, phil));
@@ -159,7 +160,7 @@ test("two connections added at once are both kept, and each answer ends with the
 
 test("a new bio and a new connection at once are both kept", async () => {
   const phil = await publishedUser("philLapsley");
-  const user = await newUser("brianKantor");
+  const user = await setUpUser("brianKantor");
   const paths = pathsOf(user);
   await Promise.all([
     ...["one", "two", "three"].map((bio) => updateOwnProfile(user.me, user.identity, { bio })),
@@ -175,7 +176,7 @@ test("a new bio and a new connection at once are both kept", async () => {
 
 test("of two people added at once who would have one folder name, one is refused and leaves nothing", async () => {
   const both = await Promise.all([publishedUser("philLapsley"), publishedUser("PhilLapsley")]);
-  const user = await newUser("brianKantor");
+  const user = await setUpUser("brianKantor");
   const paths = pathsOf(user);
   const results = await Promise.allSettled(
     both.map((who) => connectionCreate.run(paths, connectionCreate.input({ location: who.url }))),
@@ -194,7 +195,7 @@ test("of two people added at once who would have one folder name, one is refused
 
 test("one person added twice at once is added once, and the other is refused", async () => {
   const phil = await publishedUser("philLapsley");
-  const user = await newUser("brianKantor");
+  const user = await setUpUser("brianKantor");
   const paths = pathsOf(user);
   const results = await Promise.allSettled(
     ["phil", "lapsley"].map((alias) => connectionCreate.run(paths, { location: phil.url, alias })),
@@ -299,7 +300,7 @@ test("a change does not wait for itself, and work that outlives one has to wait"
 });
 
 test("a profile that cannot be written leaves the old one", async () => {
-  const user = await newUser("brianKantor");
+  const user = await setUpUser("brianKantor");
   const paths = pathsOf(user);
   const file = profilePath(user.me, user.identity.publicKey);
   const before = fs.readFileSync(file);
@@ -313,12 +314,12 @@ test("a profile that cannot be written leaves the old one", async () => {
 });
 
 test("an item that cannot be written leaves nothing, and one that was there stays", async () => {
-  const user = await newUser("brianKantor");
+  const user = await setUpUser("brianKantor");
   const { me, identity, keyFile } = user;
   const { status, err } = onFullDisk(pathsOf(user), "post", "create", "-m", "long ".repeat(4000));
   assert.equal(status, 1, err);
   assert.match(err, /EFBIG/);
-  assert.deepEqual(fs.readdirSync(path.join(me, identity.publicKey)), ["profile.txt"]);
+  assert.deepEqual(fs.readdirSync(path.join(me, identity.publicKey)).sort(), ["index.json", "profile.txt"]);
   await publish(me, keyFile);
 
   const key = await writeOwnItem(me, identity, { body: bytes("one") });

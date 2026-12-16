@@ -16,7 +16,7 @@ import { useMessageActions } from "./useMessageActions.ts";
 export function Group({ group, shown }: { group: GroupView; shown: boolean }) {
   const { people, messages, reading, warnings } = group;
   const { actions, notice, error, heading } = useMessageActions();
-  /** Whom "Add connection" is open for. It stays open after they are a connection, to show their key. */
+  /** Whom "Add connection" is open for. */
   const [adding, setAdding] = useState<PersonView>();
   const names = new Map(people.map((p) => [p.publicKey, personName(p)]));
   const toOthers = people.map((p) => p.publicKey);

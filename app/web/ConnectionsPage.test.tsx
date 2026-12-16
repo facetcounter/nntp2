@@ -85,6 +85,7 @@ test("a test that could not run says why in its row", async () => {
 test("removing one asks first, and then says what may remain", async () => {
   const { user, entries } = await open();
   vi.mocked(api.disconnect).mockResolvedValue(connections([phil]));
+  vi.mocked(api.connections).mockResolvedValue(connections([phil]));
   await user.click(button("Remove brian"));
   const question = within(screen.getByRole("dialog", { name: "Remove brian from your connections?" }));
   expect(api.disconnect).not.toHaveBeenCalled();
@@ -92,7 +93,7 @@ test("removing one asks first, and then says what may remain", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 
   await user.click(button("Remove brian"));
-  await user.click(button("Remove"));
+  await user.click(button("Remove and publish"));
   expect(api.disconnect).toHaveBeenCalledExactlyOnceWith(BRIAN);
   expect((await screen.findByText(/^Removed brian from your profile\./)).closest('[role="status"]')).not.toBeNull();
   expect(entries()).toHaveLength(1);
@@ -114,14 +115,17 @@ test("the form is empty again once someone is added or it is cleared, and has th
   expect(box().value).toBe("");
   expect(document.activeElement).toBe(heading);
 
+  const { location } = phil.connection;
+  vi.mocked(api.find).mockResolvedValue({ found: [{ location, publicKey: PHIL }] });
   vi.mocked(api.connect).mockResolvedValue(connections([phil]));
-  await user.type(box(), phil.connection.location);
-  await user.click(button("Add connection"));
-  expect((await screen.findByTestId("added-key")).textContent).toBe(PHIL);
-  await user.click(button("OK"));
+  vi.mocked(api.connections).mockResolvedValue(connections([phil]));
+  await user.type(box(), location);
+  await user.click(button("Show their public key"));
+  await user.click(await screen.findByRole("button", { name: "Add and publish" }));
+  await waitFor(() => expect(box().value).toBe(""));
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(box().value).toBe("");
   expect(screen.getByTestId("connection-entry")).toBeDefined();
+  expect(document.activeElement).toBe(heading);
 });
 
 test("connections that cannot be read are an error", async () => {

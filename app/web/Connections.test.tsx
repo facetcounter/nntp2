@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import type { Connections, FoundConnections } from "../types.ts";
+import { CONNECTION_PUBLIC } from "../../src/privacy.ts";
 import { api } from "./api.ts";
 import { AddConnection, ConnectionsBar } from "./Connections.tsx";
 import { BRIAN, connection, connections, ME, PHIL, serve, show } from "./testing.tsx";
@@ -92,6 +93,7 @@ describe("the details", () => {
   test('"Remove" asks first, then says what may remain', async () => {
     const { user } = await draw(connections([brian, phil]));
     vi.mocked(api.disconnect).mockResolvedValue(connections([phil]));
+    vi.mocked(api.connections).mockResolvedValue(connections([phil]));
     await user.click(button("Details of brian"));
     await user.click(button("Remove"));
     expect(screen.getByRole("dialog", { name: "Remove brian from your connections?" })).toBeDefined();
@@ -100,7 +102,7 @@ describe("the details", () => {
     expect(screen.getByRole("dialog", { name: "brian" })).toBeDefined();
 
     await user.click(button("Remove"));
-    await user.click(button("Remove"));
+    await user.click(button("Remove and publish"));
     expect(api.disconnect).toHaveBeenCalledExactlyOnceWith(BRIAN);
     expect((await screen.findByText(/^Removed brian from your profile\./)).textContent).toMatch(
       /copies of that profile may remain\./,
@@ -116,7 +118,7 @@ describe("the details", () => {
     vi.mocked(api.disconnect).mockRejectedValue(new Error("refused"));
     await user.click(button("Details of brian"));
     await user.click(button("Remove"));
-    await user.click(button("Remove"));
+    await user.click(button("Remove and publish"));
     await waitFor(() => expect(api.disconnect).toHaveBeenCalledTimes(1));
     expect(screen.queryByText(/^Removed/)).toBeNull();
     expect(screen.getAllByTestId("connection-row")).toHaveLength(1);
@@ -132,7 +134,7 @@ describe("adding one", () => {
   function open() {
     const done = vi.fn();
     const { user } = show(<AddConnection onDone={done} />);
-    return { user, done, submit: () => user.click(button("Add connection")) };
+    return { user, done, submit: () => user.click(button("Add and publish")) };
   }
 
   const WHO = "GitHub address or username";
@@ -241,8 +243,9 @@ describe("adding one", () => {
     expect(name.value, "it can be emptied").toBe("");
     await user.type(name, "Phil");
     expect(box(CONNECTION).value).toBe(`connection: type=pull location=${found.location} alias=Phil`);
+    await user.type(box(/^Their public key/), PHIL);
     await submit();
-    expect(api.connect).toHaveBeenLastCalledWith({ location: found.location, alias: "Phil" });
+    expect(api.connect).toHaveBeenLastCalledWith({ location: found.location, alias: "Phil", key: PHIL });
   });
 
   test("a pasted line fills the boxes, and a box changes the line", async () => {
@@ -263,21 +266,24 @@ describe("adding one", () => {
   test("a line that is wrong says why and cannot be sent", async () => {
     const { user } = open();
     // A place that is there before there is anything to say.
-    const place = screen.getAllByRole("status").at(-1);
+    const places = screen.getAllByRole("status");
     await user.click(box(CONNECTION));
     await user.paste(`key=short location=${LOCATION}`);
-    expect(screen.getByText("The public key must be 64 lowercase hex characters.").closest('[role="status"]')).toBe(
-      place,
+    expect(places).toContain(
+      screen.getByText("The public key must be 64 lowercase hex characters.").closest('[role="status"]'),
     );
-    expect(button("Add connection").disabled).toBe(true);
+    expect(button("Add and publish").disabled).toBe(true);
+    expect(screen.queryByTestId("key-to-check")).toBeNull();
   });
 
-  test("it sends the fields, and shows the key to check once they are added", async () => {
+  test("it shows the key to check and what becomes public, then sends the fields, and opens no dialog", async () => {
     const { user, submit, done } = open();
     const answer = Promise.withResolvers<Connections>();
     vi.mocked(api.connect).mockReturnValue(answer.promise);
     await user.click(box(CONNECTION));
     await user.paste(LINE);
+    expect(screen.getByTestId("key-to-check").textContent).toBe(PHIL);
+    expect(screen.getByText(CONNECTION_PUBLIC)).toBeDefined();
     await submit();
     const boxes = screen.getAllByRole<HTMLInputElement>("textbox");
     expect(
@@ -290,15 +296,12 @@ describe("adding one", () => {
       alias: "phil",
       key: PHIL,
     });
-    expect((await screen.findByTestId("added-key")).textContent).toBe(PHIL);
-    expect(screen.getByRole("dialog", { name: "Added phil" })).toBeDefined();
-    expect(done).not.toHaveBeenCalled();
-    await user.click(button("OK"));
-    expect(done).toHaveBeenCalledOnce();
+    await waitFor(() => expect(done).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("a user name and a password in an address are not filled in and not sent", async () => {
-    const { user, submit } = open();
+    const { user } = open();
     const given = found.location.replace("//", "//made-up-user:made-up-password@");
     vi.mocked(api.find).mockResolvedValue({ found: [found] });
     await user.type(box(WHO), `${given}{Enter}`);
@@ -307,27 +310,52 @@ describe("adding one", () => {
     vi.mocked(api.connect).mockResolvedValue(connections([phil]));
     await user.clear(box(/^Location/));
     await user.type(box(/^Location/), given);
-    await submit();
-    expect(api.connect).toHaveBeenCalledExactlyOnceWith({ location: found.location, alias: "philLapsley" });
+    await user.click(button("Show their public key"));
+    expect(api.find).toHaveBeenLastCalledWith(found.location);
+    await user.click(await screen.findByRole("button", { name: "Add and publish" }));
+    expect(api.connect).toHaveBeenCalledExactlyOnceWith({ location: found.location, alias: "philLapsley", key: PHIL });
   });
 
-  test("the key to check is the one just added, also when an older connection has the same location", async () => {
-    const { user, submit } = open();
-    const taken = connection(BRIAN, "philAgain");
-    const added = { ...taken, connection: { ...taken.connection, location: LOCATION } };
-    vi.mocked(api.connect).mockResolvedValue(connections([phil, added]));
+  test("with only an address, the first press reads the key, and the second adds them", async () => {
+    const { user } = open();
+    vi.mocked(api.connect).mockResolvedValue(connections([phil]));
+    const answer = Promise.withResolvers<FoundConnections>();
+    vi.mocked(api.find).mockReturnValue(answer.promise);
     await user.type(box(/^Location/), LOCATION);
-    await submit();
-    expect((await screen.findByTestId("added-key")).textContent).toBe(BRIAN);
-    expect(screen.getByRole("dialog", { name: "Added philAgain" })).toBeDefined();
+    await user.click(button("Show their public key"));
+    expect(api.find).toHaveBeenCalledExactlyOnceWith(LOCATION);
+    expect(button("Working…").disabled).toBe(true);
+    answer.resolve({ found: [{ location: LOCATION, publicKey: PHIL, handle: "philLapsley" }] });
+    expect((await screen.findByTestId("key-to-check")).textContent).toBe(PHIL);
+    expect(api.connect, "nothing is published before the key was shown").not.toHaveBeenCalled();
+    await user.type(box(/^Location/), "x");
+    expect(screen.queryByTestId("key-to-check"), "another address has another key").toBeNull();
+    await user.type(box(/^Location/), "{Backspace}");
+
+    await user.click(button("Show their public key"));
+    await user.click(await screen.findByRole("button", { name: "Add and publish" }));
+    expect(api.connect).toHaveBeenCalledExactlyOnceWith({ location: LOCATION, alias: "philLapsley", key: PHIL });
+  });
+
+  test("a profile that cannot be read says why, and goes no further", async () => {
+    const { user } = open();
+    vi.mocked(api.find).mockResolvedValue({ found: [{ location: LOCATION, problem: "no profile there" }] });
+    await user.type(box(/^Location/), LOCATION);
+    await user.click(button("Show their public key"));
+    expect((await screen.findByText("no profile there")).closest('[role="status"]')).not.toBeNull();
+    expect(button("Troubleshoot")).toBeDefined();
+    expect(button("Show their public key").disabled).toBe(false);
+    await user.type(box(/^Location/), "x");
+    expect(screen.queryByText("no profile there"), "it was about another address").toBeNull();
   });
 
   test("a refusal is shown, and what was typed is kept to correct", async () => {
     const { user, submit } = open();
     vi.mocked(api.connect).mockRejectedValue(new Error("no profile there"));
     await user.type(box(/^Location/), LOCATION);
+    await user.type(box(/^Their public key/), PHIL);
     await submit();
-    expect(api.connect, "only what was given").toHaveBeenCalledWith({ location: LOCATION });
+    expect(api.connect, "only what was given").toHaveBeenCalledWith({ location: LOCATION, key: PHIL });
     expect((await screen.findByRole("alert")).textContent).toBe("no profile there");
     expect(box(/^Location/).value).toBe(LOCATION);
     expect(button("Troubleshoot")).toBeDefined();

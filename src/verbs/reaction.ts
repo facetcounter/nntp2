@@ -6,7 +6,7 @@ import type { Reacted, Unreacted } from "../views.ts";
 import { feedOf } from "./feed.ts";
 import { refField, stringField } from "./input.ts";
 import { notesOf, sameReaders } from "./readers.ts";
-import { defineVerb, readyUser, Refused } from "./verb.ts";
+import { defineVerb, publishedUser, Refused } from "./verb.ts";
 
 interface Reaction {
   readonly ref: Ref;
@@ -27,7 +27,7 @@ export const reactionCreate = defineVerb<Reaction, Reacted>({
   changes: true,
   input,
   async run(paths, { ref, emoji }) {
-    const user = await readyUser(paths);
+    const user = await publishedUser(paths);
     const who = await sameReaders(paths, user, ref);
     const key = await react(paths.meDir, user.identity, ref, emoji, who.readers);
     const feed = await feedOf(paths);
@@ -41,7 +41,7 @@ export const reactionRemove = defineVerb<Reaction, Unreacted>({
   changes: true,
   input,
   async run(paths, { ref, emoji }) {
-    const { identity } = await readyUser(paths);
+    const { identity } = await publishedUser(paths);
     const removed = await unreact(paths.meDir, identity, ref, emoji);
     return { ...(await feedOf(paths)), removed };
   },
