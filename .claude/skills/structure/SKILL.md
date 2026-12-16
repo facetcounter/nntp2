@@ -59,6 +59,9 @@ nntp2 is in alpha.
    own directory for `me/`. It is empty, is never published, and says nothing
    about the content. See "Changing it" in the
    [commands skill](../commands/SKILL.md).
+9. The groups that the user stopped reading are in the file `nntp2-stopped`
+   beside that lock, one id on each line. `src/own/stopped.ts` reads and writes
+   it.
 
 ## Settings and secrets
 
@@ -99,7 +102,10 @@ different tool altogether, and their content repository keeps working.
    a file, a setting or a version of the code repository.
 3. Keep no state about content outside content repositories. Anything the
    tools store elsewhere must be a cache that can be deleted and rebuilt
-   from the content repositories alone.
+   from the content repositories alone. `nntp2-stopped` is the one exception.
+   It cannot be rebuilt, and publishing it would tell the others in a group
+   that the user stopped reading them. When it is lost, the groups show again
+   and nothing else happens. Do not add a second.
 4. Derived files in a content repository, such as `index.json`, must be
    rebuildable from the signed files. The next publish rebuilds one that is
    missing or stale.

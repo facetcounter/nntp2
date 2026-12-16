@@ -219,6 +219,29 @@ the [connections skill](../connections/SKILL.md).
 4. Say what reading a ghost tells their host, with `TellHost`, before the first
    preview or check. Do not start either for any other reason than a press.
 
+## Messages
+
+What a user sees is under "The page of messages" in the
+[README](../../../README.md#the-local-app).
+
+1. Say before the first message to a group what `PRIVATE_WARNING` says, and
+   what `GROUP_NOTE` says about who learns what. A group that the user has not
+   written in yet has both too: they may have opened it because someone else
+   started it.
+2. Name people with `personName` and groups with `groupName`, from
+   `src/privacy.ts`. They say whose name it is for someone the user does not
+   follow.
+3. Give `Markdown` no author for a message. It has no images, and `file get`
+   serves none of someone who is not a connection.
+4. Keep every group that was open in the page, hidden, with `useVisited`. What
+   the user was writing in it stays.
+5. Run `group pull` after `connection pull`, and never at the same time: the
+   first finds the people whom the second brought word of. `useFetchAll` does.
+   A fetch is no change to the groups as far as `useGroupsBusy` goes, so the
+   user can send while one runs.
+6. Do not move the focus or the page when a fetch brings messages. The box for
+   activity says how many came.
+
 ## Tests
 
 1. Test routes in `test/server.test.ts` through `handleApi` on a server

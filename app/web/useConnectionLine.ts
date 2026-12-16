@@ -5,11 +5,12 @@ import { handleIn } from "./Profile.tsx";
 
 /**
  * The connection line that someone is filling in, and its fields. The line is
- * the only copy of them, so the line and the boxes always agree.
+ * the only copy of them, so the line and the boxes always agree. `start` is
+ * the line to begin with.
  */
-export function useConnectionLine() {
+export function useConnectionLine(start = "") {
   const [{ line, nameless }, setState] = useState({
-    line: "",
+    line: start,
     /** Whether the user emptied the display name, which would otherwise show the handle. */
     nameless: false,
     /** The key that was filled in for the user. It belongs to the location, and goes with it. */

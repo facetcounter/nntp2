@@ -8,6 +8,7 @@ node_modules/
 /connections/*
 !/connections/.gitkeep
 /ghosts/
+/members/
 
 # A clone of `me/` that is not finished.
 /.incoming-*/

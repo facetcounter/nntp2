@@ -1,0 +1,380 @@
+/**
+ * Groups from end to end: three people, each with a repository. Phil is
+ * connected with both others, and they are not connected with each other.
+ */
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import { test, type TestContext } from "node:test";
+import { handleApi } from "../app/api.ts";
+import { root } from "../src/config.ts";
+import { MOST_READ } from "../src/groups.ts";
+import { groupId } from "../src/message.ts";
+import { writeOwnItem } from "../src/own/items.ts";
+import { personName } from "../src/privacy.ts";
+import { writeProfile } from "../src/profile.ts";
+import { encryptionOf } from "../src/seal.ts";
+import { connectionCreate, connectionPull, connectionRemove } from "../src/verbs/connection.ts";
+import { feedShow } from "../src/verbs/feed.ts";
+import { circleOf, groupList, groupPull, groupResume, groupStop } from "../src/verbs/group.ts";
+import { itemEdit, itemRemove } from "../src/verbs/item.ts";
+import { messageCreate } from "../src/verbs/message.ts";
+import { postCreate } from "../src/verbs/post.ts";
+import { reactionCreate } from "../src/verbs/reaction.ts";
+import { replyCreate } from "../src/verbs/reply.ts";
+import { repositoryChanges, repositoryPublish } from "../src/verbs/repository.ts";
+import { type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
+import type { Groups } from "../src/views.ts";
+import { git, newUser, remoteFiles, running, tempDir } from "./helpers.ts";
+
+// The address of someone who is not a connection comes from someone else, so git is told to read none that is a path.
+// The people here publish at paths, so these tests allow it, as a user could.
+const allowPaths = path.join(tempDir("config"), "gitconfig");
+fs.writeFileSync(allowPaths, '[protocol "file"]\n allow = always\n');
+process.env["GIT_CONFIG_GLOBAL"] = allowPaths;
+
+const run = async <Input, Result>(verb: Verb<Input, Result>, { paths }: Person, given: unknown = {}): Promise<Result> =>
+  verb.run(paths, verb.input(given));
+
+async function person(handle: string) {
+  const { me, keyFile, url, identity } = await newUser(handle);
+  const ws = tempDir("ws");
+  const membersDir = path.join(ws, "members");
+  const paths: Paths = { meDir: me, keyFile, connectionsDir: path.join(ws, "connections"), membersDir };
+  return { handle, paths, url, identity, key: identity.publicKey, membersDir };
+}
+type Person = Awaited<ReturnType<typeof person>>;
+
+const publish = async (who: Person) =>
+  run(repositoryPublish, who, { confirm: true, shown: (await run(repositoryChanges, who)).hash });
+/** What "Fetch" does. */
+const fetchAll = async (who: Person) => {
+  await run(connectionPull, who);
+  return run(groupPull, who);
+};
+const refused = (work: Promise<unknown>, why: RegExp) =>
+  assert.rejects(work, (e) => e instanceof Refused && why.test(e.message));
+
+/** Phil is connected with Brian and with the tester, both ways. */
+async function three() {
+  const [phil, brian, tester] = await Promise.all(["philLapsley", "brianKantor", "facetcounter-test"].map(person));
+  const all = [phil!, brian!, tester!] as const;
+  for (const who of all) await publish(who);
+  for (const [a, b] of [
+    [phil!, brian!],
+    [phil!, tester!],
+    [brian!, phil!],
+    [tester!, phil!],
+  ] as const) {
+    await run(connectionCreate, a, { location: b.url });
+  }
+  for (const who of all) await publish(who);
+  for (const who of all) await fetchAll(who);
+  return { phil: phil!, brian: brian!, tester: tester! };
+}
+
+const texts = ({ groups }: Groups, i = 0) => groups[i]?.messages.map((m) => m.text);
+const copies = (who: Person) => (fs.existsSync(who.membersDir) ? fs.readdirSync(who.membersDir).sort() : []);
+
+test("a group of three reads everything, though two of them do not follow each other", async () => {
+  const { phil, brian, tester } = await three();
+  const sent = await run(messageCreate, phil, { with: ["brianKantor", "facetcounter-test"], text: "one" });
+  assert.equal(sent.started, true);
+  assert.equal(sent.group, await groupId([tester.key, phil.key, brian.key]));
+  assert.deepEqual(
+    sent.groups[0]!.people.map((p) => [personName(p), p.connection]),
+    [
+      ["brianKantor", true],
+      ["facetcounter-test", true],
+    ],
+  );
+  assert.equal(sent.groups[0]!.messages[0]!.unpublished, true);
+  await publish(phil);
+  assert.equal((await run(groupList, phil)).groups[0]!.messages[0]!.unpublished, undefined);
+
+  // A public post of Brian's, and a message of his in a group that the tester cannot know of.
+  await run(postCreate, brian, { text: "in public" });
+  for (const who of [brian, tester]) await fetchAll(who);
+  assert.deepEqual(copies(tester), [brian.key]);
+  assert.deepEqual(copies(phil), [], "connections have their copies");
+  const two = await run(messageCreate, brian, { with: ["philLapsley", tester.key], text: "two" });
+  assert.equal(two.started, false);
+  const { encryptKey } = await encryptionOf(tester.identity);
+  await writeOwnItem(brian.paths.meDir, brian.identity, {
+    body: new TextEncoder().encode("pushed on them"),
+    readers: [{ publicKey: tester.key, encryptKey }],
+    members: [brian, tester].map((p) => ({ publicKey: p.key, location: p.url })),
+  });
+  await publish(brian);
+  await run(messageCreate, tester, { with: [brian.key, "philLapsley"], text: "three" });
+  await publish(tester);
+
+  for (const who of [phil, brian, tester]) {
+    const seen = await fetchAll(who);
+    const group = seen.groups.find((g) => g.id === sent.group)!;
+    assert.deepEqual(
+      group.messages.map((m) => m.text),
+      ["one", "two", "three"],
+      who.handle,
+    );
+    assert.deepEqual(group.warnings, []);
+  }
+  const { groups } = await run(groupList, tester);
+  assert.equal(groups.length, 1, "Brian's own group is not known, and a stranger cannot make it so");
+  const stranger = groups[0]!.people.find((p) => p.publicKey === brian.key)!;
+  assert.equal(personName(stranger), "brianKantor (as philLapsley follows them)");
+  assert.deepEqual([stranger.name, stranger.connection, stranger.location], [undefined, false, brian.url]);
+  const feed = JSON.stringify(await run(feedShow, tester));
+  for (const hidden of ["in public", "one", "two", "three", "pushed"])
+    assert.ok(!feed.includes(`"text":"${hidden}`), hidden);
+
+  // Nothing about a message can be answered, whoever wrote it.
+  for (const { key } of groups[0]!.messages) {
+    await refused(run(replyCreate, tester, { ref: key, text: "no" }), /cannot be answered/);
+    await refused(run(reactionCreate, tester, { ref: key, emoji: "👍" }), /cannot be answered/);
+  }
+});
+
+test("a group starts only with people who follow each other, and is then known", async () => {
+  const [phil, brian] = (await Promise.all(["philLapsley", "brianKantor"].map(person))) as [Person, Person];
+  for (const who of [phil, brian]) await publish(who);
+  await run(connectionCreate, phil, { location: brian.url });
+  await refused(run(messageCreate, phil, { with: ["brianKantor"], text: "hi" }), /brianKantor has to add you/);
+  await refused(run(messageCreate, phil, { with: ["nobody"], text: "hi" }), /no connection called nobody/);
+  await refused(run(messageCreate, brian, { with: [phil.key], text: "hi" }), /no connection of yours/);
+  await refused(run(messageCreate, phil, { with: [phil.key], text: "hi" }), /leave yourself out/);
+  for (const given of [
+    {},
+    { with: [] },
+    { with: "x" },
+    { with: [""] },
+    { with: ["brianKantor"], text: "" },
+    { to: [] },
+  ]) {
+    assert.throws(() => messageCreate.input({ text: "hi", ...given }), Refused, JSON.stringify(given));
+  }
+  await run(connectionCreate, brian, { location: phil.url });
+  await publish(brian);
+  await fetchAll(phil);
+  const { key, started } = await run(messageCreate, phil, { with: ["brianKantor", brian.key], text: "hi" });
+  assert.ok(started);
+
+  // In a group that is known, it works after a connection is removed. It is then read as anyone else is.
+  await publish(phil);
+  await run(connectionRemove, phil, { name: "brianKantor" });
+  await refused(run(messageCreate, phil, { with: [brian.key], text: "again" }), /encryption key/);
+  await fetchAll(phil);
+  const again = await run(messageCreate, phil, { with: [brian.key], text: "again" });
+  assert.deepEqual([again.started, texts(again)], [false, ["hi", "again"]]);
+
+  // An edit keeps its place, writes the members again, and cannot have a title.
+  await refused(run(itemEdit, phil, { ref: key, title: "Hi", text: "x" }), /no title/);
+  const edited = await run(itemEdit, phil, { ref: key, text: "hi, edited" });
+  assert.deepEqual(
+    edited.groups![0]!.messages.map((m) => [m.text, m.edited]),
+    [
+      ["hi, edited", true],
+      ["again", false],
+    ],
+  );
+  const removed = await run(itemRemove, phil, { ref: key.split("/").slice(0, 2).join("/") });
+  assert.deepEqual(texts({ groups: removed.groups! }), ["again"]);
+  const post = await run(postCreate, phil, { text: "a post" });
+  assert.equal((await run(itemRemove, phil, { ref: post.key })).groups, undefined);
+});
+
+test("without everyone's encryption key, nothing is sent or edited", async () => {
+  const { phil, brian, tester } = await three();
+  const { key } = await run(messageCreate, phil, { with: [brian.key, tester.key], text: "one" });
+  const profile = path.join(phil.paths.connectionsDir, "brianKantor", brian.key, "profile.txt");
+  const raw = await writeProfile(brian.identity, { handle: "brianKantor" });
+  fs.writeFileSync(profile, raw);
+  const why = /nothing was sent.*encryption key of brianKantor\./;
+  await refused(run(messageCreate, phil, { with: [brian.key, tester.key], text: "two" }), why);
+  await refused(run(itemEdit, phil, { ref: key, text: "one!", leaveOut: true }), why);
+  assert.match((await run(groupList, phil)).groups[0]!.warnings.join(), /brianKantor has no encryption key/);
+});
+
+test("stopping hides a group and reads nobody for it, and resuming brings it back", async () => {
+  const { phil, brian, tester } = await three();
+  const withThem = { with: [brian.key, "philLapsley"] };
+  await run(messageCreate, phil, { with: [brian.key, tester.key], text: "one" });
+  await publish(phil);
+  await fetchAll(tester);
+  await run(messageCreate, tester, { ...withThem, text: "two" });
+  await publish(tester);
+
+  const stopped = await run(groupStop, tester, withThem);
+  assert.deepEqual([stopped.groups[0]!.reading, texts(stopped)], [false, []]);
+  assert.equal(stopped.groups[0]!.people.length, 2);
+  await refused(run(messageCreate, tester, { ...withThem, text: "three" }), /stopped reading/);
+  await fetchAll(tester);
+  assert.deepEqual(copies(tester), [], "the copy that only this group needed is gone");
+  assert.equal((await run(repositoryChanges, tester)).changes.length, 0);
+  assert.ok(remoteFiles(tester.url, tester.paths.meDir).every((f) => !f.includes("stopped")));
+  assert.deepEqual(texts(await run(groupResume, tester, withThem)), ["one", "two"]);
+  await fetchAll(tester);
+  assert.deepEqual(copies(tester), [brian.key]);
+  await refused(run(groupStop, tester, { with: ["philLapsley"] }), /no messages with exactly philLapsley/);
+});
+
+test("someone is read where they were first seen, and a wrong address hides and forges nothing", async () => {
+  const { phil, brian, tester } = await three();
+  const send = async (from: Person, text: string, brianAt: string, created?: string) => {
+    const others = [phil, brian, tester].filter((p) => p !== from);
+    const readers = await Promise.all(
+      others.map(async (p) => ({ publicKey: p.key, encryptKey: (await encryptionOf(p.identity)).encryptKey })),
+    );
+    const members = [from, ...others].map((p) => ({ publicKey: p.key, location: p === brian ? brianAt : p.url }));
+    const body = new TextEncoder().encode(text);
+    await writeOwnItem(from.paths.meDir, from.identity, { body, readers, members, ...(created ? { created } : {}) });
+    await publish(from);
+  };
+  // First, an address that holds Phil's tree.
+  await send(phil, "one", phil.url, "2026-12-16T09:00:00Z");
+  const wrong = await fetchAll(tester);
+  assert.deepEqual([texts(wrong), copies(tester)], [["one"], []]);
+  assert.match(wrong.groups[0]!.warnings.join(), /brianKantor .*could not be read.*no valid profile/);
+
+  // An earlier message by a connection decides while there is no copy.
+  await send(phil, "zero", brian.url, "2026-12-16T08:00:00Z");
+  await send(brian, "from Brian", "https://example.com/false.git", "2026-12-16T07:00:00Z");
+  assert.deepEqual(texts(await fetchAll(tester)), ["from Brian", "zero", "one"]);
+  assert.equal((await run(groupList, tester)).groups[0]!.people[0]!.location, brian.url);
+
+  // Once there is a copy, another address changes nothing, whoever gives it.
+  await send(phil, "before all", phil.url, "2026-12-16T01:00:00Z");
+  const after = await fetchAll(tester);
+  assert.deepEqual(after.groups[0]!.warnings, []);
+  assert.equal(git(path.join(tester.membersDir, brian.key), "remote", "get-url", "origin").trim(), brian.url);
+
+  // One who cannot be reached keeps the last copy, with a warning on the group.
+  fs.renameSync(brian.url, `${brian.url}-gone`);
+  const gone = await fetchAll(tester);
+  assert.deepEqual(texts(gone), ["before all", "from Brian", "zero", "one"]);
+  assert.match(gone.groups[0]!.warnings.join(), /could not be read, so newer messages may be missing/);
+  fs.renameSync(`${brian.url}-gone`, brian.url);
+
+  // Only copies go that are named by a public key and that nobody needs.
+  fs.mkdirSync(path.join(tester.membersDir, "notes"));
+  fs.mkdirSync(path.join(tester.membersDir, "c".repeat(64)));
+  await fetchAll(tester);
+  assert.deepEqual(copies(tester), [brian.key, "notes"].sort());
+  await run(connectionCreate, tester, { location: brian.url });
+  const followed = await fetchAll(tester);
+  assert.deepEqual(copies(tester), ["notes"], "a connection has its own copy");
+  assert.equal(texts(followed)!.length, 4);
+});
+
+test("no more people are read in one fetch than the limit", async (t: TestContext) => {
+  const { phil, tester } = await three();
+  const { encryptKey } = await encryptionOf(tester.identity);
+  const many = Array.from({ length: MOST_READ + 3 }, (_, i) => String(i).padStart(64, "0"));
+  const body = new TextEncoder().encode("crowd");
+  const readers = [tester.key, ...many].map((publicKey) => ({ publicKey, encryptKey }));
+  const members = [phil.key, tester.key, ...many].map((publicKey) => ({ publicKey, location: "/nowhere" }));
+  await writeOwnItem(phil.paths.meDir, phil.identity, { body, readers, members });
+  await publish(phil);
+  const { groups } = await fetchAll(tester);
+  const { warnings } = groups[0]!;
+  assert.equal(warnings.filter((w) => w.includes("at most")).length, 3);
+  assert.equal(warnings.filter((w) => w.includes("could not be read")).length, MOST_READ + 3);
+  assert.deepEqual(texts({ groups }), ["crowd"]);
+  t.diagnostic(`${warnings.length} warnings`);
+});
+
+test("what is sent about where people publish has no sign-in in it", async () => {
+  const { phil, brian } = await three();
+  git(phil.paths.meDir, "remote", "set-url", "origin", "https://phil:secret@example.com/phil.git");
+  await run(messageCreate, phil, { with: ["brianKantor"], text: "hi" });
+  const circle = await circleOf(phil.paths);
+  const { latest } = circle.groups[0]!.messages[0]!;
+  assert.deepEqual(latest.members, [
+    { publicKey: phil.key, location: "https://example.com/phil.git" },
+    { publicKey: brian.key, location: brian.url },
+  ]);
+  git(phil.paths.meDir, "remote", "set-url", "origin", "git@example.com:phil.git");
+  await refused(run(messageCreate, phil, { with: ["brianKantor"], text: "hi" }), /no address that people can read/);
+});
+
+test("the list of what is not published calls a message a private item", async () => {
+  const { phil } = await three();
+  await run(messageCreate, phil, { with: ["brianKantor"], text: "the text" });
+  const state = await run(repositoryChanges, phil);
+  assert.deepEqual(
+    state.changes.map((c) => [c.what, c.private]),
+    [["a private item", true]],
+  );
+  assert.doesNotMatch(JSON.stringify(state), /the text|brianKantor/);
+});
+
+/** Runs the nntp2 command as `who`. */
+function nntp2({ paths, membersDir }: Person, ...args: string[]) {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(root, "src/cli.ts"), ...args], {
+    env: {
+      PATH: process.env["PATH"] ?? "",
+      GIT_CONFIG_GLOBAL: allowPaths,
+      NNTP2_ME_DIR: paths.meDir,
+      NNTP2_KEY_FILE: paths.keyFile,
+      NNTP2_CONNECTIONS_DIR: paths.connectionsDir,
+      NNTP2_MEMBERS_DIR: membersDir,
+    },
+    input: "",
+    encoding: "utf8",
+  });
+  return { status, out: stdout, err: stderr };
+}
+
+test("each verb is a command and a route that give the same", async () => {
+  const { phil, brian, tester } = await three();
+  const told = nntp2(phil, "message", "create", "--with", "brianKantor", "--with", tester.key, "-m", "one");
+  assert.equal(told.status, 0, told.err);
+  assert.match(told.out, /^Only the people you chose can open this/);
+  assert.match(told.out, /This starts a group with brianKantor and facetcounter-test\./);
+  assert.equal(nntp2(phil, "message", "create", "-m", "x").status, 2, "nobody is named");
+  await publish(phil);
+  await run(connectionPull, tester);
+
+  const server = http.createServer((req, res) => {
+    res.setHeader("connection", "close");
+    void handleApi(req, res, tester.paths, running());
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  const call = async (method: string, route: string, body?: unknown) => {
+    const init = body === undefined ? {} : { body: JSON.stringify(body) };
+    const res = await fetch(`http://127.0.0.1:${port}/api/${route}`, { method, ...init });
+    const text = await res.text();
+    assert.equal(res.status, 200, text);
+    return `${text}\n`;
+  };
+  const printed = (...args: string[]) => {
+    const { status, out, err } = nntp2(tester, ...args, "--json");
+    assert.equal(status, 0, err);
+    return out;
+  };
+  const people = [phil.key, brian.key];
+  const options = people.flatMap((key) => ["--with", key]);
+  try {
+    assert.equal(await call("POST", "group/pull", {}), printed("group", "pull"));
+    assert.equal(await call("GET", "group/list"), printed("group", "list"));
+    assert.equal(await call("POST", "group/stop", { with: people }), printed("group", "stop", ...options));
+    assert.match(nntp2(tester, "group", "list").out, /\(not reading\)/);
+    assert.equal(await call("POST", "group/resume", { with: people }), printed("group", "resume", ...options));
+    const sent = JSON.parse(await call("POST", "message/create", { with: people, text: "two" })) as object;
+    const command = JSON.parse(printed("message", "create", ...options, "-m", "three")) as object;
+    assert.deepEqual(Object.keys(command).sort(), Object.keys(sent).sort());
+  } finally {
+    server.close();
+  }
+  const { out } = nntp2(tester, "group", "list");
+  assert.match(out, /^brianKantor \(as philLapsley follows them\) and philLapsley$/m);
+  assert.deepEqual(
+    [...out.matchAll(/^ {2}\| (.*)$/gm)].map((m) => m[1]),
+    ["one", "two", "three"],
+  );
+  assert.equal([...out.matchAll(/not published yet/g)].length, 2);
+});

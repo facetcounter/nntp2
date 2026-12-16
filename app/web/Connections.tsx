@@ -177,12 +177,15 @@ export function ConnectionDialog(props: {
 }
 
 /**
+/**
  * The form that adds a connection, then shows their public key to check.
- * Finding someone fills in the boxes, and each can be changed by hand.
- * `onDone` is called when nothing in it is wanted any more.
+ * Finding someone fills in the boxes, and each can be changed by hand. `line`
+ * is what is in them at first. `onDone` is called when nothing in it is wanted
+ * any more, and `dismiss` is what the button for that says.
  */
-export function AddConnection({ onDone }: { onDone: () => void }) {
-  const fields = useConnectionLine();
+export function AddConnection(props: { onDone: () => void; line?: string; dismiss?: string }) {
+  const { onDone, line: start, dismiss = "Clear" } = props;
+  const fields = useConnectionLine(start);
   const connect = useConnect();
   const { line, location, name, key, problem } = fields;
   // The new one is the last. Another can have the same location, with a key that is not the one just added.
@@ -264,7 +267,7 @@ export function AddConnection({ onDone }: { onDone: () => void }) {
         {connect.error && location !== "" && <Troubleshoot key={location} who={location} />}
         <div className="row end">
           <button type="button" className="secondary" disabled={saving} onClick={onDone}>
-            Clear
+            {dismiss}
           </button>
           <button type="submit" disabled={saving || problem !== undefined}>
             {connect.isPending ? "Working…" : "Add connection"}

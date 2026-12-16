@@ -370,6 +370,70 @@ export interface GhostProgress {
   readonly of: number;
 }
 
+/** Someone in a group, other than the user. */
+export interface PersonView {
+  readonly publicKey: string;
+  /** What you call them, if you have a name for them. */
+  readonly name?: string;
+  /** Who of your connections follows them, and as whom. Set only when you have no name for them. */
+  readonly followed?: FollowerView;
+  /** Whether they are a connection of yours. */
+  readonly connection: boolean;
+  /** Where they are read, when they are not a connection. */
+  readonly location?: string;
+}
+
+/** One message in a group. */
+export interface MessageView {
+  /** `<public key>/<contentid>/<version>` of the version shown. */
+  readonly key: string;
+  /** The author's public key. */
+  readonly author: string;
+  readonly mine: boolean;
+  /** When the earliest version you have was made, as the author claims. It is the message's place in the list. */
+  readonly created: string;
+  readonly edited: boolean;
+  /** Markdown. */
+  readonly text: string;
+  /** Set on one of yours that you have not published, or whose last edit you have not. */
+  readonly unpublished?: true;
+}
+
+/** Everyone that some messages are between. See "Messages" in docs/format.md. */
+export interface GroupView {
+  /** Made from the public keys of everyone in it. It is never published. */
+  readonly id: string;
+  /** Everyone in it but the user, in the order of their names. */
+  readonly people: readonly PersonView[];
+  /** False when the user stopped reading it. There are then no messages here. */
+  readonly reading: boolean;
+  /** The oldest first. */
+  readonly messages: readonly MessageView[];
+  /** What stops the user from seeing or sending everything in it. */
+  readonly warnings: readonly string[];
+}
+
+/** Every group that the user can see. */
+export interface Groups {
+  /** The one with the latest message first. */
+  readonly groups: readonly GroupView[];
+}
+
+/** What sending a message gives. */
+export interface SentMessage extends Groups {
+  /** `<public key>/<contentid>/<version>` of the message. */
+  readonly key: string;
+  /** The id of the group it is in. */
+  readonly group: string;
+  /** Whether it is the first in its group that the user can see. */
+  readonly started: boolean;
+  /** What to know about answers to it, one sentence each. */
+  readonly notes?: readonly string[];
+}
+
+/** What removing an item gives. `groups` is there when it was a message. */
+export type RemovedItem = Feed & Partial<Groups>;
+
 /** What signing an item gives. */
 export interface Signed {
   /** `<public key>/<contentid>/<version>` of the new item. */
@@ -377,6 +441,8 @@ export interface Signed {
   readonly feed: Feed;
   /** What to know about who can read it, one sentence each. Only on a private item. */
   readonly notes?: readonly string[];
+  /** Only after an edit of a message. */
+  readonly groups?: readonly GroupView[];
 }
 
 /** What reacting gives. There is no `key` when you already had that emoji there, and nothing was written. */

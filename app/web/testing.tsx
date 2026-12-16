@@ -18,7 +18,11 @@ import type {
   Feed,
   Ghosts,
   GhostView,
+  Groups,
+  GroupView,
   ItemView,
+  MessageView,
+  PersonView,
   PublishState,
   ReactionView,
   ServerState,
@@ -52,6 +56,9 @@ document.addEventListener("click", ({ target }) => {
   const popover = button && document.getElementById(button.getAttribute("popovertarget")!);
   if (popover) popover.style.display = popover.style.display === "" ? "block" : "";
 });
+
+// Nor does it scroll.
+Element.prototype.scrollIntoView = () => undefined;
 
 // jsdom does not say which look the system has. Here it is dark until a test says otherwise.
 let systemIsDark = true;
@@ -189,6 +196,35 @@ export const ghosts = (...list: GhostView[]): Ghosts => ({
   ghosts: list,
 });
 
+/** Someone in a group: a connection called `name`, unless `change` says. */
+export const person = (publicKey: string, name?: string, change: Partial<PersonView> = {}): PersonView => ({
+  publicKey,
+  ...(name === undefined ? {} : { name }),
+  connection: name !== undefined,
+  ...change,
+});
+
+/** The first version of a message by `author`. `id` is its contentid. */
+export const message = (author: string, id: string, change: Partial<MessageView> = {}): MessageView => ({
+  key: `${author}/${id}/1`,
+  author,
+  mine: author === ME,
+  created: MONDAY,
+  edited: false,
+  text: `The text of ${id}`,
+  ...change,
+});
+
+/** A group that the user reads. `id` is one character of its id. */
+export const group = (
+  id: string,
+  people: readonly PersonView[],
+  messages: readonly MessageView[] = [],
+  change: Partial<GroupView> = {},
+): GroupView => ({ id: id.repeat(64), people, reading: true, messages, warnings: [], ...change });
+
+export const groups = (...list: GroupView[]): Groups => ({ groups: list });
+
 /** What signing an item returns: its key, and the feed it is now in. */
 export const signed = (...threads: ThreadView[]): Signed => ({ key: `${ME}/new/1`, feed: feed(...threads) });
 
@@ -268,11 +304,13 @@ interface Code {
 }
 
 /** Makes the server answer each `GET` with what is in `disk`: by default someone set up, with nothing else. */
-export function serve(disk: Partial<Disk & Code & { readonly ghosts: Ghosts }> = {}): void {
+export function serve(disk: Partial<Disk & Code & { readonly ghosts: Ghosts } & Groups> = {}): void {
   vi.mocked(api.status).mockResolvedValue(disk.status ?? status());
   vi.mocked(api.connections).mockResolvedValue(disk.connections ?? connections());
   vi.mocked(api.feed).mockResolvedValue(disk.feed ?? feed());
   vi.mocked(api.ghosts).mockResolvedValue(disk.ghosts ?? ghosts());
+  vi.mocked(api.groups).mockResolvedValue(groups(...(disk.groups ?? [])));
+  vi.mocked(api.pullGroups).mockResolvedValue(groups(...(disk.groups ?? [])));
   vi.mocked(api.publishState).mockResolvedValue(disk.publish ?? unpublished());
   vi.mocked(api.app).mockResolvedValue(disk.app ?? appState());
   vi.mocked(api.server).mockResolvedValue(disk.server ?? server());

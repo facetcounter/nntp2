@@ -51,13 +51,14 @@ test("defaults are found when run from another directory", () => {
     meDir: path.join(root, "me"),
     connectionsDir: path.join(root, "connections"),
     ghostsDir: path.join(root, "ghosts"),
+    membersDir: path.join(root, "members"),
     keyFile: path.join(root, "me", "identity.key"),
   });
 });
 
 test("the repository's config directory is used by default", () => {
   const config = load({}, os.tmpdir());
-  for (const key of ["meDir", "connectionsDir", "ghostsDir", "keyFile"]) {
+  for (const key of ["meDir", "connectionsDir", "ghostsDir", "membersDir", "keyFile"]) {
     assert.ok(path.isAbsolute(config[key] ?? ""), key);
   }
 });
@@ -161,6 +162,31 @@ test("a directory of ghost copies that is, holds or is inside anything else of y
   for (const dir of ["ghosts", path.join(user, "ghosts")]) assert.equal(withDir(dir).status, 0, dir);
   const set = load({ ...env, NODE_CONFIG_DIR: committed(), NNTP2_GHOSTS_DIR: path.join(user, "g") }, os.tmpdir());
   assert.equal(set["ghostsDir"], path.join(user, "g"));
+});
+
+test("a directory for the copies of people in groups that holds or is in something else is refused", () => {
+  const user = tempDir("user");
+  const [me, connections, ghosts] = ["me", "connections", "ghosts"].map((name) => path.join(user, name)) as [
+    string,
+    string,
+    string,
+  ];
+  for (const dir of [me, connections, ghosts]) fs.mkdirSync(dir);
+  const NODE_CONFIG_DIR = committed();
+  const env = { NODE_CONFIG_DIR, NNTP2_ME_DIR: me, NNTP2_CONNECTIONS_DIR: connections, NNTP2_GHOSTS_DIR: ghosts };
+  for (const [dir, names] of [
+    [me, "is or holds your content repository"],
+    [path.join(me, "members"), "is inside your content repository"],
+    [connections, "is or holds your connections directory"],
+    [path.join(ghosts, "members"), "is inside your ghosts directory"],
+    [path.join(root, "src"), "is inside the nntp2 code"],
+  ] as const) {
+    const { status, stderr } = loading({ ...env, NNTP2_MEMBERS_DIR: dir });
+    assert.notEqual(status, 0, dir);
+    assert.ok(stderr.includes(`bad members.dir ${JSON.stringify(dir)}`) && stderr.includes(names), stderr);
+  }
+  const set = load({ ...env, NNTP2_MEMBERS_DIR: path.join(user, "m") }, os.tmpdir());
+  assert.equal(set["membersDir"], path.join(user, "m"));
 });
 
 test("a fetch with an empty connections.dir deletes nothing", () => {

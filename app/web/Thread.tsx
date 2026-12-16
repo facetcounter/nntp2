@@ -35,7 +35,7 @@ export function Thread(props: {
   return (
     <li data-testid="thread" hidden={props.hidden}>
       {thread.item !== undefined ? (
-        <Own item={thread.item} isPost={depth === 0} actions={actions}>
+        <Own item={thread.item} what={depth === 0 ? "post" : "reply"} actions={actions}>
           <Item item={thread.item} toVersion={thread.toVersion} parentVersion={parentVersion} />
         </Own>
       ) : (

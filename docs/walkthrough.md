@@ -41,6 +41,8 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [28. See whom a connection answers](#28-facetcounter-test-finds-out-whom-phil-answers) | Brian, Phil, facetcounter-test | facetcounter-test |
 | [29. Check a post for ghosts](#29-facetcounter-test-checks-a-post-for-ghosts) | Phil, Brian, facetcounter-test | facetcounter-test |
 | [30. Test everyone you read](#30-brian-tests-the-people-they-read) | Brian | Brian |
+| [31. Send each other messages](#31-phil-and-brian-send-each-other-messages) | Phil, Brian | Phil and Brian, not facetcounter-test |
+| [32. Write in a group](#32-phil-starts-a-group-of-three) | All three | All three |
 
 Two actions come up in every scenario:
 
@@ -435,7 +437,7 @@ browser and is not content. Phil and facetcounter-test see no change.
 2. **Phil** ticks "brianKantor" and presses "Post". Over the post it says "You
    sent this to brianKantor."
 3. **Phil** presses "Publish". The list is under "Private", with a warning of
-   its own, and calls the post "a private post". Phil presses "Publish now".
+   its own, and calls the post "a private item". Phil presses "Publish now".
 4. **Brian** and **facetcounter-test** press "Fetch". **Brian** presses "Reply"
    under the post. The box says that the reply is private, for the same people.
    Brian replies and publishes.
@@ -471,13 +473,13 @@ public post. Neither sees Brian's note, nor that it is missing.
 ## 26. Brian and Phil change what is private
 
 1. **Brian** adds 👍 to Phil's private post from scenario 24, and publishes.
-   The list calls the reaction "a private post" too.
+   The list calls the reaction "a private item" too.
 2. **Phil** presses "Fetch", then "Edit" on the post. Under the text it says
    "It stays private, for the same people." Phil changes the text, presses
    "Save" and publishes.
 3. **Brian** presses "Fetch", then "Remove" on the note from scenario 25, and
    confirms. The app says that copies may remain. Brian publishes. The list has
-   "a private post" as removed, and not what the note said.
+   "a private item" as removed, and not what the note said.
 4. **facetcounter-test** presses "Fetch".
 
 **Phil sees** "👍 1" under the post.
@@ -578,6 +580,52 @@ again.
 of Phil's. If something were wrong, that row would say "Something stops a
 fetch.", with what to do under it, and the other would be as it is.
 
+## 31. Phil and Brian send each other messages
+
+1. **Phil** presses "Messages" at the top. At the left it says "No messages
+   yet." Under "New message", Phil ticks "brianKantor", writes "soup on Friday?"
+   and presses "Send".
+2. The app opens the group "brianKantor", and the box at the foot of the left
+   column says "This starts a group with brianKantor." Beside the message it
+   says "Not published yet".
+3. **Phil** publishes. The list calls the message "a private item", and does not
+   say what is in it or whom it is for.
+4. **Brian** presses "Fetch". The message is not in the feed. Brian presses
+   "Messages", then "philLapsley", answers "I will bring bread", and publishes.
+5. **Phil** and **facetcounter-test** press "Fetch".
+
+**Phil and Brian see** both messages, in the same order.
+
+**facetcounter-test sees** no message and no change in the feed, though they
+follow Phil.
+
+## 32. Phil starts a group of three
+
+1. **Brian** removes facetcounter-test from their connections. Neither now follows the other,
+   and Phil follows both.
+2. **Phil** presses "Messages", then "New message", ticks "brianKantor" and
+   "facetcounter-test", sends "soup for three?" and publishes. This is another
+   group, and the chat with Brian is not in it.
+3. **Brian** presses "Fetch", opens the group, answers "bread for three" and
+   publishes. Brian's page calls facetcounter-test "facetcounter-test (as
+   philLapsley follows them)", because Phil's profile has that name for them.
+4. **facetcounter-test** presses "Fetch", opens the group, answers "I have
+   spoons" and publishes.
+5. **Brian** and **Phil** press "Fetch".
+6. **facetcounter-test** presses "Stop reading". The app says what that does
+   and that the others are not told. facetcounter-test presses "Stop reading"
+   again.
+7. **Brian** sends "and salt" and publishes. **facetcounter-test** presses
+   "Fetch", then "Read it again", then "Fetch" once more.
+
+**All three see** the three messages in the same order, though Brian and
+facetcounter-test do not follow each other. Brian's posts are still not in the
+feed of facetcounter-test. Beside Brian's name in the group is "Add
+connection".
+
+**facetcounter-test sees** no messages while the group is under "Not reading",
+and then all four.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -601,7 +649,7 @@ says how to choose.
 | "Find", in "Add connection" | `connection find <GitHub username or address>` |
 | "Add connection" | `connection create <location> --alias <display name> --key <public key>` |
 | "Remove", for a connection | `connection remove <name>` |
-| "Fetch" | `connection pull` |
+| "Fetch" | `connection pull`, then `group pull` |
 | "Troubleshoot", and "Test" on the page of connections | `connection troubleshoot <name or address>` |
 | "Publish" | `repository publish` |
 | "Upgrade", on the profile page when the format has changed | `repository upgrade` |
@@ -611,6 +659,9 @@ says how to choose.
 | "Preview their posts" | `ghost preview <public key>` |
 | "Check for ghosts" | `ghost check <ref>` |
 | The connections | `connection list` |
+| The page of messages | `group list` |
+| "Send" | `message create --with <who> -m <text>`, with `--with` once for each person |
+| "Stop reading" and "Read it again" | `group stop --with <who>`, `group resume --with <who>` |
 | The list of what is not published | `repository changes` |
 | "Check for updates" | `app check` |
 | "Update" | `app update` |
@@ -651,4 +702,6 @@ Three things are only there:
 | "Does not have you as a connection" beside someone in a private post | Ask them to add you. They see the post after that |
 | "No one can write to you privately yet" on your profile page | Press "Sign my profile again", then publish |
 | "this leaves out: …" beside a private reply or edit | You have no encryption key for those people. Add them as connections, or go on without them |
+| "… has to add you first" beside someone in "New message" | A group starts with people who follow each other. Ask them to add you and publish, then press "Fetch" |
+| "… could not be read, so newer messages may be missing" in a group | Their repository could not be reached, or they moved. If you know where they publish now, add them as a connection |
 | A warning beside a connection | Read it. If it says the public key is different, ask them before you trust it |

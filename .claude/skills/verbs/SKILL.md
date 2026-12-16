@@ -22,7 +22,8 @@ the local app's API are two ways to call them, and a script is a third.
    `connection list` can then guess the next one. Give an act its own word
    only when none of these fit, as with `pull` and `publish`.
 3. Put a verb under the thing it acts on, not the thing it is used with.
-   `item edit` works on a post or a reply, so it is not under `post`.
+   `item edit` works on a post, a reply or a message, so it is not under
+   `post`.
 4. Name a thing for what it is to the user, not for the file it is kept
    in. The handle and the bio are in the profile, and to the user they are
    part of who they are, so the verb is `identity set`.
@@ -43,7 +44,8 @@ the local app's API are two ways to call them, and a script is a third.
    Their shapes are in `src/views.ts`. Bytes in an input are base64. The one
    exception is `file get`, which gives the bytes of an image.
 4. A verb that changes something gives the new state in its result, so a
-   caller never needs a second call to catch up. It adds what the command has
+   caller never needs a second call to catch up. `item edit` and `item remove`
+   add `groups` when the item is a message, because the feed does not have it. It adds what the command has
    to say about the change and the state does not show, such as the `key` of
    a new item or what was `removed`.
 

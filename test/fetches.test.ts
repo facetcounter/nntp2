@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fetchResult, lastFetched, withFetchWarnings } from "../app/web/fetches.ts";
+import { fetchResult, lastFetched, newMessages, withFetchWarnings } from "../app/web/fetches.ts";
 import type { Connections, ConnectionView } from "../src/views.ts";
 
 const connection = (publicKey: string, fetchedAt?: string, warnings: readonly string[] = []): ConnectionView => ({
@@ -52,4 +52,22 @@ test("a fetch says who could not be reached, by what you call them", () => {
     fetchResult(list({ ...brian, unreachable: true }, connection("phil"))),
     "Fetched. Could not reach brian.",
   );
+});
+
+test("a fetch says how many messages it brought from others, when it knows what was there", () => {
+  const message = (key: string, mine = false) => ({ key, author: "a", mine, created: MONDAY, edited: false, text: "" });
+  const groups = (...keys: string[]) => ({
+    groups: [
+      {
+        id: "1",
+        people: [],
+        reading: true,
+        warnings: [],
+        messages: [message("mine", true), ...keys.map((k) => message(k))],
+      },
+    ],
+  });
+  assert.equal(newMessages(undefined, groups("a")), "Fetched your messages.");
+  assert.equal(newMessages(groups("a"), groups("a")), "There are no new messages.");
+  assert.equal(newMessages({ groups: [] }, groups("a", "b")), "New messages: 2.");
 });

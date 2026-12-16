@@ -1,18 +1,19 @@
-import type { ItemView } from "../types.ts";
 import { Dialog } from "./common.tsx";
 import { SameReaders } from "./Readers.tsx";
-import type { FeedActions } from "./useFeedActions.ts";
-import { useOwn } from "./useOwn.ts";
+import { type OwnActions, type OwnItem, useOwn } from "./useOwn.ts";
 
 /** Shown before an edit is saved. Matches `edited` in src/own/items.ts. */
 const EDIT_NOTE = "Earlier versions stay in your repository, and anyone who fetched them may keep them.";
+
+const ASK = { post: "Remove this post?", reply: "Remove this reply?", message: "Remove this message?" };
 
 /**
  * An item, and for your own, "Edit" and "Remove". Editing replaces the item
  * with a box holding its text, and for a post its title, until it is saved.
  */
-export function Own(props: { item: ItemView; isPost: boolean; actions: FeedActions; children: React.ReactNode }) {
-  const { item, isPost, actions } = props;
+export function Own(props: { item: OwnItem; what: keyof typeof ASK; actions: OwnActions; children: React.ReactNode }) {
+  const { item, what, actions } = props;
+  const isPost = what === "post";
   const { mode, title, setTitle, text, setText, opener, box, removeButton, ...own } = useOwn(item, isPost, actions);
   if (!item.mine) return <>{props.children}</>;
   if (mode === "edit") {
@@ -70,7 +71,7 @@ export function Own(props: { item: ItemView; isPost: boolean; actions: FeedActio
         </button>
       </div>
       {mode === "remove" && (
-        <Dialog title={isPost ? "Remove this post?" : "Remove this reply?"} onClose={own.cancel}>
+        <Dialog title={ASK[what]} onClose={own.cancel}>
           <p>Remove this from your repository, every version of it? If you had published it, copies may remain.</p>
           <div className="row end">
             <button className="secondary" onClick={own.cancel}>

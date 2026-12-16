@@ -244,7 +244,7 @@ test("what is not published is divided into public and private, with no title an
     return state.changes.map((c) => [c.kind, c.private, c.what]);
   };
   const post = await run(postCreate, phil, { title: "Dinner", text: "Secret", to: ["brianKantor"] });
-  assert.deepEqual(await changes(), [["new", true, "a private post"]]);
+  assert.deepEqual(await changes(), [["new", true, "a private item"]]);
   assert.doesNotMatch(JSON.stringify(await run(repositoryChanges, phil)), /Dinner|Secret|brianKantor/);
   const open = await run(postCreate, phil, { text: "Hello" });
   const state = await run(repositoryChanges, phil);
@@ -260,12 +260,12 @@ test("what is not published is divided into public and private, with no title an
 
   // A later version, and one that is gone and known only from what was committed.
   await run(itemEdit, phil, { ref: post.key, text: "Secret again" });
-  assert.deepEqual(await changes(), [["new", true, "a private post"]]);
+  assert.deepEqual(await changes(), [["new", true, "a private item"]]);
   await publish(phil);
   await run(itemRemove, phil, { ref: post.key.slice(0, -2) });
   assert.deepEqual(await changes(), [
-    ["removed", true, "a private post"],
-    ["removed", true, "a private post"],
+    ["removed", true, "a private item"],
+    ["removed", true, "a private item"],
   ]);
   await run(itemRemove, phil, { ref: open.key.slice(0, -2) });
   assert.deepEqual((await run(repositoryChanges, phil)).changes.map((c) => c.private).sort(), [false, true, true]);

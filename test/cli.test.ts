@@ -437,7 +437,7 @@ test("post create --to and --private warn first, and publish shows public and pr
   const listed = run("repository", "changes").out;
   const [open, secret] = listed.split("\nPrivate:\n") as [string, string];
   assert.match(open, /Public:\n[^]*your post "Hello"/);
-  assert.equal(secret.match(/\(a private post\)/g)!.length, 3, "the reply too");
+  assert.equal(secret.match(/\(a private item\)/g)!.length, 3, "the reply too");
   assert.doesNotMatch(listed, /Dinner|eight|wine|Note/);
   assert.doesNotMatch(listed, WARNING);
 

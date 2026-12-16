@@ -4,150 +4,15 @@
  * is known about each, and remembers what a check of a post found. See
  * "Ghosts" in the connections skill.
  *
- * The copies are a cache. Nothing but the verbs of `ghost` reads them.
+ * The copies are as `src/copies.ts` makes them. Nothing but the verbs of
+ * `ghost` reads them.
  */
-import fs from "node:fs/promises";
 import path from "node:path";
+import { fewAtOnce, makeCopy, problemOf, readCopy } from "./copies.ts";
 import { buildThreads, contentKey, type FeedOptions, followerView, type GhostContent } from "./feed.ts";
-import { cloneStranger, isRepository, remoteUrl, update } from "./git.ts";
 import type { Item } from "./item.ts";
-import { PUBLIC_KEY } from "./keys.ts";
 import type { Connection, Profile } from "./profile.ts";
-import { readTree } from "./tree.ts";
 import type { Answers, GhostProgress, Ghosts, GhostView } from "./views.ts";
-
-/** A ghost that could not be read. The message says why. */
-export class GhostError extends Error {}
-
-/** How many ghosts a check reads at once. */
-const AT_ONCE = 4;
-
-/** Where the copy of one ghost is. */
-function copyOf(dir: string, publicKey: string): string {
-  if (!PUBLIC_KEY.test(publicKey)) throw new Error("a ghost copy is named by a public key");
-  return path.join(dir, publicKey);
-}
-
-/** The copies that are being read from the network now, so that two that ask for one share it. */
-const reading = new Map<string, Promise<void>>();
-
-/** Why each ghost could not be read the last time, by the path of its copy. */
-const problems = new Map<string, string>();
-
-/**
- * Makes the ghost copy of `publicKey`, or brings it up to date. Tries each of
- * `locations` until one has a profile signed with that key. Throws a
- * `GhostError` when none does, and leaves a copy that was there.
- */
-export async function copyGhost(
-  dir: string,
-  publicKey: string,
-  locations: readonly string[],
-  branch?: string,
-): Promise<void> {
-  const copy = copyOf(dir, publicKey);
-  const running = reading.get(copy);
-  if (running !== undefined) return running;
-  const work = copyFrom(copy, publicKey, locations, branch).then(
-    () => void problems.delete(copy),
-    (e: unknown) => {
-      problems.set(copy, e instanceof Error ? e.message : String(e));
-      throw e;
-    },
-  );
-  reading.set(copy, work);
-  try {
-    await work;
-  } finally {
-    reading.delete(copy);
-  }
-}
-
-async function copyFrom(copy: string, publicKey: string, locations: readonly string[], branch?: string): Promise<void> {
-  if (locations.length === 0) throw new GhostError("None of your connections says where they publish.");
-  const why: string[] = [];
-  for (const location of new Set(locations)) {
-    try {
-      await copyOne(copy, publicKey, location, branch);
-      return;
-    } catch (e) {
-      why.push(`Could not read ${location}: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-  throw new GhostError(why.join(" "));
-}
-
-async function copyOne(copy: string, publicKey: string, location: string, branch?: string): Promise<void> {
-  if (isCopy(copy) && remoteUrl(copy) === location) {
-    await update(copy, branch, { stranger: true });
-    await checkCopy(copy, publicKey);
-    return;
-  }
-  await fs.mkdir(path.dirname(copy), { recursive: true });
-  const incoming = await fs.mkdtemp(path.join(path.dirname(copy), ".incoming-"));
-  try {
-    await cloneStranger(location, incoming, branch);
-    await checkCopy(incoming, publicKey);
-    await fs.rm(copy, { recursive: true, force: true });
-    await fs.rename(incoming, copy);
-  } finally {
-    await fs.rm(incoming, { recursive: true, force: true });
-  }
-}
-
-/** Whether there is a repository at `copy`. Git cannot be asked about a directory that is not there. */
-function isCopy(copy: string): boolean {
-  try {
-    return isRepository(copy);
-  } catch {
-    return false;
-  }
-}
-
-/** Throws unless the copy has a verified profile for `publicKey`. */
-async function checkCopy(copy: string, publicKey: string): Promise<void> {
-  const tree = await readTree(copy, publicKey);
-  if (tree.profile !== undefined) return;
-  if (tree.problems.some((p) => p.newer)) {
-    throw new Error("They publish with a newer version of nntp2. Update nntp2 to read it.");
-  }
-  const others = (await fs.readdir(copy)).filter((name) => PUBLIC_KEY.test(name) && name !== publicKey);
-  throw new Error(
-    others.length === 0
-      ? "That repository has no valid profile for them."
-      : `That repository has no valid profile for them. It has files for ${others.join(", ")}.`,
-  );
-}
-
-/** What a ghost copy holds. */
-export interface GhostCopy {
-  /** The address it was read from. */
-  readonly location?: string;
-  /** Every version of their public items that verifies. */
-  readonly items: readonly Item[];
-}
-
-/** Reads the ghost copy of `publicKey`. Undefined when there is none. No network. */
-export async function readGhost(dir: string, publicKey: string): Promise<GhostCopy | undefined> {
-  const copy = copyOf(dir, publicKey);
-  if (!isCopy(copy)) return undefined;
-  try {
-    // With no encryption key, so that nothing private opens.
-    const { items } = await readTree(copy, publicKey);
-    const location = remoteUrl(copy);
-    return { ...(location === undefined ? {} : { location }), items };
-  } catch {
-    return undefined;
-  }
-}
-
-/** Deletes the ghost copy of someone who is a connection now. */
-export async function forgetGhost(dir: string, publicKey: string): Promise<void> {
-  const copy = copyOf(dir, publicKey);
-  problems.delete(copy);
-  // It is only a cache, so one that cannot be deleted does no harm.
-  await fs.rm(copy, { recursive: true, force: true }).catch(() => undefined);
-}
 
 /** What one check of a post found. */
 export interface PostCheck {
@@ -203,24 +68,22 @@ export async function copyGhosts(
   let failed = 0;
   const say = () => progress.set(key, { checked, of: ghosts.length });
   say();
-  const left = [...ghosts];
-  const work = async () => {
-    for (let next = left.shift(); next !== undefined; next = left.shift()) {
-      try {
-        await copyGhost(ghostsDir, next.publicKey, next.locations, branch);
-        const copy = await readGhost(ghostsDir, next.publicKey);
-        // Not `push(...)`: a stranger decides how many there are.
-        for (const item of copy?.items ?? []) items.push(item);
-      } catch {
-        // `problems` has why, for the page of ghosts.
-        failed++;
-      }
-      checked++;
-      say();
+  const work = async ({ publicKey, locations }: Whereabouts) => {
+    try {
+      await makeCopy(ghostsDir, publicKey, locations, branch);
+      // With no encryption key, so that nothing private opens.
+      const copy = await readCopy(ghostsDir, publicKey);
+      // Not `push(...)`: a stranger decides how many there are.
+      for (const item of copy?.items ?? []) items.push(item);
+    } catch {
+      // `problemOf` has why, for the page of ghosts.
+      failed++;
     }
+    checked++;
+    say();
   };
   try {
-    await Promise.all(Array.from({ length: AT_ONCE }, work));
+    await fewAtOnce(ghosts, work);
   } finally {
     progress.delete(key);
   }
@@ -269,7 +132,7 @@ export async function listGhosts(
       const line = lines.get(publicKey);
       const answered = answersTo.get(publicKey) ?? [];
       const tops = new Set(answered.map((a) => a.top));
-      const copy = await readGhost(dir, publicKey);
+      const copy = await readCopy(dir, publicKey);
       const theirs = copy?.items ?? [];
       const { threads } = buildThreads(
         [...items, ...theirs.filter((item) => tops.has(contentKey(item.key)))],
@@ -277,7 +140,7 @@ export async function listGhosts(
         names,
         { ...options, roots: [...tops] },
       );
-      const problem = problems.get(copyOf(dir, publicKey));
+      const problem = problemOf(dir, publicKey);
       return {
         publicKey,
         ...(line === undefined

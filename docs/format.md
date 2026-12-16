@@ -126,7 +126,7 @@ The body.
 | `id`      | 1     | Content id.                                              |
 | `version` | 1     | Version of this content, starting at 1.                  |
 | `created` | 1     | When this version was made, as claimed by the author. See "Times". |
-| `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, and `application/x-nntp2-private` for a private item. |
+| `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, and `application/x-nntp2-private` for a private item. `application/x-nntp2-message`, for a message, occurs only inside a private item. |
 | `title`   | 0–1   | Display title.                                           |
 | `ref`     | 0+    | An item this one responds to.                            |
 | `file`    | 0–4   | An image this item may show: `<sha256>.<ext>`. See "Files". |
@@ -222,6 +222,7 @@ same way, with no `sig` line:
 | `nntp2` | 1     | The format version of the inner item, the same as the outer one's. |
 | `type`, `title`, `ref` | as for an item | As for an item. |
 | `to`    | 0–254 | The public key of each reader but the author. |
+| `member` | 0–255 | Only in a message. See "Messages". |
 
 A reader treats a private item as missing unless all of these hold, besides
 the rules for any item:
@@ -253,6 +254,68 @@ Rules for readers:
 Anyone can still see that the author published something private, when, its
 size to the nearest power of two, and how many can read it. It stays public
 for good, and a reader's key that leaks opens everything ever sealed to it.
+
+### Messages
+
+A message is sent to a fixed list of people, and shows apart from the rest of
+what they publish. It is a private item whose inner `type` is
+`application/x-nntp2-message`. Its body is Markdown in UTF-8.
+
+Its **group** is its author and everyone in `to`, in any order. Two messages
+are in the same group when those people are the same. A group has no name, no
+owner and no id in any file, and nothing creates it but its first message.
+Another set of people is another group.
+
+```
+nntp2: 1
+type: application/x-nntp2-message
+member: key=<public key> location=https://github.com/philLapsley/philLapsley-nntp2.git
+member: key=<public key> location=https://github.com/brianKantor/brianKantor-nntp2.git
+to: <public key>
+
+The text.
+```
+
+Each `member` header says where one person in the group publishes, so that
+people in it who do not follow each other can read each other. Its value is
+fields, written as those of a `connection` header are:
+
+| Field      | Count | Meaning                                        |
+|------------|-------|------------------------------------------------|
+| `key`      | 1     | Their public key.                              |
+| `location` | 1     | Where they publish: a git URL anyone can read. |
+
+A reader treats a message as missing unless all of these hold, besides the
+rules for a private item:
+
+1. It is inside a private item.
+2. It has at least one `to`.
+3. It has no `title`, `ref` or `file`. A message answers nothing.
+4. There is one `member` for the author and one for each `to`, and for nobody
+   else. Each is well formed. A reader ignores fields it does not know.
+5. The body is UTF-8.
+
+Rules for tools:
+
+1. Send a message to everyone in its group or do not send it. Without one of
+   them it is in another group.
+2. Write `created` with milliseconds. Two messages in one second would
+   otherwise change places.
+3. Never write a user name, a password or a token in a `location`.
+
+Rules for readers:
+
+1. Show the messages of a group in the order of `created`, as moments in time.
+   Two at the same time are in the order of their item keys, so that every
+   reader has the same order. A message that was edited keeps the place of its
+   earliest version that is there. Its highest version says what it is and who
+   is in its group.
+2. Leave out a message whose group does not have the user in it. Its author
+   gave the user a slot and did not say so.
+3. A `location` is the author's claim. Take from it only the tree of the
+   public key beside it, and verify every file. To find someone the user does
+   not have as a connection, use what the user or a connection wrote. Anyone in
+   a group can write any address and any time.
 
 ### Files
 

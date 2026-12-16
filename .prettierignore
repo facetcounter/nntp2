@@ -2,6 +2,7 @@
 /me/
 /connections/
 /ghosts/
+/members/
 node_modules/
 
 # Documents are wrapped by hand.

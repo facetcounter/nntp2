@@ -228,7 +228,11 @@ export function time(value: string, header: string): string {
   return value;
 }
 
-/** The current time, to the second, as it is written in headers. */
-export function now(): string {
-  return new Date().toISOString().replace(/\.\d+Z$/, "Z");
+/**
+ * The current time, as it is written in headers: to the second, or to the
+ * millisecond where two in one second have to stay in order.
+ */
+export function now({ milliseconds = false } = {}): string {
+  const time = new Date().toISOString();
+  return milliseconds ? time : time.replace(/\.\d+Z$/, "Z");
 }

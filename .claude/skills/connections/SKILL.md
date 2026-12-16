@@ -1,6 +1,6 @@
 ---
 name: connections
-description: Read this when you change `src/connections.ts`, `src/ghosts.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
+description: Read this when you change `src/connections.ts`, `src/copies.ts`, `src/ghosts.ts`, `src/groups.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
 ---
 
 # Connections
@@ -102,8 +102,8 @@ and exit, is in the [commands skill](../commands/SKILL.md).
 ## Ghosts
 
 What a ghost is, and what the user sees, is under "Ghosts" in the
-[README](../../../README.md#ghosts). `src/ghosts.ts` keeps the copies, and
-`buildThreads` in `src/feed.ts` decides what is ghost content.
+[README](../../../README.md#ghosts). `src/copies.ts` makes, reads and deletes
+the copies, `src/ghosts.ts` says whose, and `buildThreads` in `src/feed.ts` decides what is ghost content.
 
 1. Never read a ghost's repository unless the user asked: only `ghost preview`
    and `ghost check` do. It tells a host chosen by someone else who is reading.
@@ -123,3 +123,29 @@ What a ghost is, and what the user sees, is under "Ghosts" in the
 6. What a check found, how far one has got and why a ghost could not be read
    are in memory only. They belong to one process, so nothing else can rely on
    them.
+
+## Groups
+
+What a group is is under "Messages" in the [README](../../../README.md#messages).
+`src/groups.ts` reads the people in the user's groups who are not connections,
+with the same `src/copies.ts`, so rules 2 and 3 under "Ghosts" hold here too.
+
+1. Keep these copies in `members.dir`, and never in `ghosts.dir`.
+   `pullMembers` deletes each copy that no group needs, and would delete the
+   ghosts that the user asked to read. A preview of a ghost can also move a copy
+   to another address.
+2. Take where to read someone from `locationOf`: the profile for a connection,
+   else the address of the copy that is there, else `firstLocation`. The address
+   in git's own settings for the copy is the only record of where someone was
+   first seen. Do not write another: without a copy, the messages give the same
+   address again.
+3. Read nothing from a copy but the profile and the messages in groups that are
+   known without it. Its posts are not for the feed, and a message in it does
+   not make a group known.
+4. Delete only folders whose name is a public key.
+5. Read at most `MOST_READ` people in one fetch, and say on the group who was
+   left out. One message can name 254 people.
+6. One person who cannot be read is a warning on each group they are in, and
+   never an error. Keep why in memory, as for a ghost.
+7. Run `connection pull` before `group pull`. A group becomes known through the
+   copy of a connection.

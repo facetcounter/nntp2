@@ -1,6 +1,7 @@
 /** Ghosts: the people your connections answer or follow, and you do not. See "Ghosts" in the connections skill. */
+import { CopyError, makeCopy, readCopy } from "../copies.ts";
 import { buildThreads, contentKey, repliesUnder } from "../feed.ts";
-import { copyGhost, copyGhosts, GhostError, keepCheck, listGhosts, locationsOf, readGhost } from "../ghosts.ts";
+import { copyGhosts, keepCheck, listGhosts, locationsOf } from "../ghosts.ts";
 import { isReaction } from "../item.ts";
 import { PUBLIC_KEY } from "../keys.ts";
 import { connectionsCalled } from "../profile.ts";
@@ -53,8 +54,8 @@ export const ghostPreview = defineVerb<{ key: string }, GhostPosts>({
     const { profile, profiles, names, options } = await readLibrary(paths);
     if (key === profile.publicKey) throw new Refused("that is your own public key");
     if (options.connections.has(key)) throw new Refused("that is a connection of yours, whose posts are in your feed");
-    await refusing(copyGhost(dir, key, locationsOf(key, profiles), paths.branch), GhostError);
-    const copy = await readGhost(dir, key);
+    await refusing(makeCopy(dir, key, locationsOf(key, profiles), paths.branch), CopyError);
+    const copy = await readCopy(dir, key);
     if (copy?.location === undefined) throw new Refused("their copy could not be read. Try again.");
     const posts = copy.items.filter((item) => item.refs.length === 0 && !isReaction(item));
     const { threads } = buildThreads(posts, profile.publicKey, names, options);

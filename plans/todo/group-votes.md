@@ -29,12 +29,13 @@ the same result. [Secret ballots](secret-ballots.md) and
 7. A member sees a motion only if they pull the proposer. There is no line
    to paste.
 
+The copies of members who are not connections go in `members.dir`, which
+[group messages](../done/group-messages.md) made for the people in a group. Its
+fetch deletes the copies that no group needs, so it has to count the members of
+a motion too.
+
 ## Open questions
 
-1. Where the copies of members who are not connections are kept. The
-   connections directory holds connections and nothing else.
-   [Group messages](group-messages.md) need such a place too, and one can
-   serve both.
-2. Whether abstaining is always offered, and whether it counts toward quorum
+1. Whether abstaining is always offered, and whether it counts toward quorum
    and not toward the passing share.
-3. What the app says when a result changes after it closed.
+2. What the app says when a result changes after it closed.

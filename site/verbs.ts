@@ -127,6 +127,34 @@ export const VERBS: readonly Verb[] = [
     does: "Looks for replies to a connection's post from the people its author follows, and you do not, and shows them in the thread.",
   },
   {
+    name: "group list",
+    changes: false,
+    context: "reading",
+    does: "Shows your messages, by the people they are between. With one other person a group is a chat.",
+  },
+  {
+    name: "group pull",
+    changes: true,
+    context: "reading",
+    does: "Fetches the people in your groups whom you do not follow, so that you read everyone. They stay out of your feed.",
+  },
+  {
+    name: "group stop",
+    changes: true,
+    does: "Stops reading a group. Its messages are hidden, and the others are not told.",
+  },
+  {
+    name: "group resume",
+    changes: true,
+    does: "Reads a group again that you stopped reading. The next fetch brings what you missed.",
+  },
+  {
+    name: "message create",
+    changes: true,
+    context: "private",
+    does: "Seals and signs a message to exactly the people you name. The first one starts the group.",
+  },
+  {
     name: "post create",
     changes: true,
     context: "signing",

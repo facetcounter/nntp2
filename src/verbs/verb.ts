@@ -21,6 +21,8 @@ export interface Paths {
   readonly connectionsDir: string;
   /** Holds the ghost copies. Only the verbs of `ghost` need it, and `connection create` deletes from it. */
   readonly ghostsDir?: string;
+  /** Holds the copies of people in groups who are not connections. Without it, none is read, and `group pull` needs it. */
+  readonly membersDir?: string;
   /** The branch to publish to and read from. Absent: the default branch. */
   readonly branch?: string;
   /** The checkout of the code that runs. Only the verbs of `app` use it, and they need it. */

@@ -112,7 +112,7 @@ async function stateAndTree(
         item === undefined
           ? c.kind !== "new" && ITEM_PATH.test(c.path) && (await isPrivateFile(committedBytes(meDir, c.path)))
           : item.to !== undefined || isSealed(item);
-      return { ...c, what: secret ? "a private post" : describe(c.path, items), private: secret };
+      return { ...c, what: secret ? "a private item" : describe(c.path, items), private: secret };
     }),
   );
   const state = {

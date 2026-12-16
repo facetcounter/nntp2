@@ -161,6 +161,7 @@ async function start(branch: string, names: readonly string[]): Promise<void> {
         me: { dir: meDir },
         connections: { dir: path.join(dir, "connections") },
         ghosts: { dir: path.join(dir, "ghosts") },
+        members: { dir: path.join(dir, "members") },
         identity: { keyFile: user.keyFile },
         branch,
       };

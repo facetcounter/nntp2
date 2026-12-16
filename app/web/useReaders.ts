@@ -12,7 +12,7 @@ export interface Choice {
   readonly note?: "no-key" | "one-way";
 }
 
-function noteOn({ profile }: ConnectionView, me: string | undefined): Choice["note"] {
+export function noteOn({ profile }: ConnectionView, me: string | undefined): Choice["note"] {
   if (profile?.encryptKey === undefined) return "no-key";
   return profile.connections.some((c) => c.publicKey === me) ? undefined : "one-way";
 }

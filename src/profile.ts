@@ -144,13 +144,16 @@ export function formatConnection(c: Connection): string {
     if (FIELDS.includes(name)) throw new Error(`"${name}" is not an unknown field`);
     fields.push([name, value]);
   }
-  return fields.map(([name, value]) => `${name}=${value}`).join(" ");
+  return formatFields(fields);
 }
 
-/** Parses the value of a `connection` header. Returns undefined if it is malformed. */
-export function parseConnection(value: string): Connection | undefined {
+/** A header's value that is made of fields: `name=value`, with a space between them. */
+export const formatFields = (fields: readonly (readonly [string, string])[]): string =>
+  fields.map(([name, value]) => `${name}=${value}`).join(" ");
+
+/** Parses a value that is made of fields, by name and in order. Returns undefined if it is malformed. */
+export function parseFields(value: string): Map<string, string> | undefined {
   const fields = new Map<string, string>();
-  const others: [string, string][] = [];
   for (const part of value.split(" ")) {
     const eq = part.indexOf("=");
     if (eq <= 0) return undefined;
@@ -158,8 +161,14 @@ export function parseConnection(value: string): Connection | undefined {
     const v = part.slice(eq + 1);
     if (!FIELD_NAME.test(name) || v === "" || fields.has(name)) return undefined;
     fields.set(name, v);
-    if (!FIELDS.includes(name)) others.push([name, v]);
   }
+  return fields;
+}
+
+/** Parses the value of a `connection` header. Returns undefined if it is malformed. */
+export function parseConnection(value: string): Connection | undefined {
+  const fields = parseFields(value);
+  if (fields === undefined) return undefined;
   const publicKey = fields.get("key");
   const type = fields.get("type");
   const location = fields.get("location");
@@ -175,7 +184,7 @@ export function parseConnection(value: string): Connection | undefined {
     location,
     ...(handle === undefined ? {} : { handle }),
     ...(alias === undefined ? {} : { alias }),
-    others,
+    others: [...fields].filter(([name]) => !FIELDS.includes(name)),
   };
 }
 

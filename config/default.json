@@ -2,6 +2,7 @@
   "me": { "dir": "me" },
   "connections": { "dir": "connections" },
   "ghosts": { "dir": "ghosts" },
+  "members": { "dir": "members" },
   "identity": { "keyFile": "identity.key" },
   "branch": "",
   "port": 4000,

@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <meta
       name="description"
-      content="How nntp2 plans to support groups with no server to hold one: group messages, votes, reputation and shared authority."
+      content="Groups with no server to hold one: group messages, and the plans for votes, reputation and shared authority."
     />
     <title>Groups and community · nntp2</title>
     <link rel="icon" href="./favicon.svg" />
@@ -38,9 +38,9 @@
         </p>
         <div class="note">
           <p>
-            <strong>Only private posts are built.</strong> The rest of this page describes plans. Each one is marked
-            with how far it has got, and links to its file, where the open questions are. What is marked as decided can
-            still change before it is built.
+            <strong>Only private posts and group messages are built.</strong> The rest of this page describes plans.
+            Each one is marked with how far it has got, and links to its file, where the open questions are. What is
+            decided about a plan can still change before it is built.
           </p>
         </div>
       </section>
@@ -93,14 +93,14 @@
           <p>
             A
             <a data-plan="group-messages" href="https://github.com/facetcounter/nntp2/tree/main/plans">group message</a>
-            will be a private item sent to a fixed list of people. With one other person it is a chat, and with more it
-            is a group. The reader will show the messages among exactly those people in one list, in the order of their
-            times, apart from the feed.
+            is a private item sent to a fixed list of people. With one other person it is a chat, and with more it is a
+            group. The reader shows the messages among exactly those people in one list, in the order of their times,
+            apart from the feed. You start a group only with people you follow and who follow you.
           </p>
         </div>
         <div class="two">
           <div>
-            <h3>Decided so far</h3>
+            <h3>How it works</h3>
             <ul class="decided">
               <li>A group is its list of people and nothing more. Another list is another group, with no history.</li>
               <li>Messages are not replies and have no threads. They are shown in the order of their times.</li>
@@ -111,6 +111,7 @@
               <li>
                 Nothing pads the picture for onlookers: they can see that a few people publish private items in turn.
               </li>
+              <li>You can stop reading a group. The others are not told, and can go on writing.</li>
             </ul>
           </div>
           <div>
