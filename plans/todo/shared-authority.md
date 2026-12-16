@@ -22,6 +22,6 @@ together here until we decide how, or whether, to do that.
 3. What each one costs the rules in the content skill: the owner controls
    their content, and nothing of one user's is stored in another's
    repository.
-4. A [group vote](group-votes.md) has the same need for a result that
-   stays final and a closing time nobody can backdate. Does it get its
-   answer here?
+4. A [group vote](../ready/group-votes.md) becomes final when more than half of
+   those who may vote sign the same result, with no authority. Can that
+   serve here too?
