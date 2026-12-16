@@ -3,8 +3,8 @@
 A user can send a message to a fixed list of people: one other person, which
 makes it a chat, or many, which makes it a group. The reader shows every
 message sent among exactly those people in one list, in the order of their
-times, apart from the feed. It works whether or not the people in it follow
-each other.
+times, apart from the feed. Whoever starts it is connected with everyone in
+it. The others need not follow each other.
 
 ## Decided
 
@@ -22,6 +22,15 @@ each other.
 4. A message goes to the whole group or is not sent. When the app has no
    encryption key for someone in it, it names them and refuses. Leaving them
    out would put the message in a different group.
+5. A user can start a group only with people they are connected with, both
+   ways: each is in the other's profile. So everyone in it fetches the first
+   message, and nobody gets one from a stranger. For anyone else, the app says
+   who has to add whom first.
+6. A group does not change, so nobody leaves it. A user can stop reading one:
+   their app hides it, and stops fetching from the people it knows only
+   through that group. They can start reading it again. The choice is kept on
+   their computer, outside `me/`, and is never published. The others are not
+   told.
 
 ### Messages
 
@@ -36,17 +45,18 @@ each other.
    order. `created` on a message has milliseconds, because two sent in one
    second would otherwise change places.
 4. An edited message keeps the place of its first version.
-5. The times are their authors' claims. A wrong clock puts a message in the
+5. Messages have no reactions in the first version.
+6. The times are their authors' claims. A wrong clock puts a message in the
    wrong place, and we accept that.
-6. Times are in UTC in the file, the server and the API. The page shows them
+7. Times are in UTC in the file, the server and the API. The page shows them
    in the reader's time zone, as the
    [timestamps skill](../../.claude/skills/timestamps/SKILL.md) says.
 
 ### Fetching from everyone in the group
 
 1. The reader fetches from every person in each of the user's groups, whether
-   or not they are a connection. Nobody has to follow anyone to read or to
-   write.
+   or not they are a connection. Once a group has started,
+   nobody has to follow anyone to read or to write.
 2. So each message says, inside the sealed part, where every person in the
    group publishes, the author included: a public key and a location. Without
    it, a reader could not find someone they do not follow.
@@ -54,13 +64,17 @@ each other.
    only the tree of that public key, and checks every signature, so a wrong
    location can hide messages and cannot forge them. For a connection, the
    location in the user's own profile is used instead.
-4. Being in a group does not make anyone a connection. The profile does not
+4. For someone who is not a connection, the reader uses the location in that
+   person's own latest message, or the one in the message that started the
+   group, whichever message is newer. What anyone else's message says about
+   them is not used.
+5. Being in a group does not make anyone a connection. The profile does not
    change, and the public posts of someone the user does not follow stay out
    of the feed.
-5. Copies of people who are not connections are a cache in a directory of
+6. Copies of people who are not connections are a cache in a directory of
    their own. The connections directory holds only what the profile lists,
    and a fetch deletes everything else in it.
-6. One person who cannot be reached is a warning on the group. The messages
+7. One person who cannot be reached is a warning on the group. The messages
    of the others still show.
 
 ### What shows to others
@@ -72,18 +86,3 @@ each other.
    does. [Group keys](group-keys.md) is for large groups.
 3. Whether the app fetches and publishes on its own is the user's choice. The
    setting will come out of other plans, not this one.
-
-## Open questions
-
-1. How a first message from a stranger arrives. The reader learns of a group
-   only from a message in a repository it already fetches. If Brian writes to
-   Phil, and Phil fetches neither Brian nor anyone else who has written in that
-   group, Phil never sees it. Is it enough that the app warns Brian, or does
-   Phil need a way to be told, such as a line to paste?
-2. How a user leaves a group, so that their reader stops fetching from people
-   they did not choose. Everyone else's list still names them, and the choice
-   has to be kept somewhere that is not public.
-3. Whether a message can have reactions. A reaction needs a `ref`, and
-   nothing in a group has one so far.
-4. What two people's different locations for the same person mean, and which
-   one the reader tries first.
