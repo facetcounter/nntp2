@@ -121,7 +121,7 @@ of Phil's connections. Each section has:
    3. The start of the public key as the heading, as for any key with no
       name, and the whole key in a button that copies it.
 2. **What Phil's line says**: the `type` and the `location`. This is all that
-   a line holds today. See [connection-qualifiers](../todo/connection-qualifiers.md)
+   a line holds today. See [connection-qualifiers](../ready/connection-qualifiers.md)
    for what could be added.
 3. **Who else follows them**: each of your connections whose profile has a
    line for that key, in the same words: "Brian follows them as phil".
@@ -200,7 +200,7 @@ are. Their replies and reactions under their posts are not shown.
    with focus on its heading, "Preview their posts", "Check for ghosts" with
    its progress, "Hide ghosts", and `--ghost` in every theme.
 6. Two walkthrough scenarios.
-7. The stub [connection-qualifiers](../todo/connection-qualifiers.md), which
+7. The stub [connection-qualifiers](../ready/connection-qualifiers.md), which
    this plan adds.
 
 ## Tests

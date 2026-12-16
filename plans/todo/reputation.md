@@ -1,9 +1,9 @@
 # Reputation
 
 Let a reader judge a key it has never dealt with, from what the people it
-already trusts say about that key. The first step is to let a connection
-carry some information about the quality of the relationship, beyond the
-fact that it exists.
+already trusts say about that key. The first step is the `trust` field of a
+connection, which says how far its owner knows and trusts the person:
+[connection-qualifiers](../ready/connection-qualifiers.md).
 
 A connection is already a public, signed statement: "I pull from this
 key." With something about its quality, it becomes the raw material for
@@ -39,14 +39,11 @@ the hard part is how it reaches you:
 
 ## Open questions
 
-1. What the information is: a number, a few fixed words such as "met in
-   person" or "read but do not vouch for", or separate facts, such as
-   whether you checked their key with them and whether you would pass on
-   what they write.
-2. Whether it is public. On the connection line it is, and then others can
-   use it, and the person can see what you said of them. People may then
-   only say kind things. Kept to yourself, it steers your own reader and
-   helps nobody else find anyone.
+1. Whether the public `trust` field, five steps from 1 to 5, is enough, or
+   separate facts are needed too, such as whether you checked their key with
+   them and whether you would pass on what they write.
+2. What it is worth when it is public. The person can see what you said of
+   them, so people may only say kind things.
 3. Whether it can be bad as well as good, and what a bad word about a key
    you do not pull from would be, since a connection is the only place to
    say anything.
