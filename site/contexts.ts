@@ -182,8 +182,7 @@ export const CONTEXTS: readonly Context[] = [
   {
     id: "private",
     label: "Write a private post",
-    plan: "private-posts",
-    sees: "You will choose “Private” and tick the connections who may read the post. Everyone else sees that you published something private, and not what it says or who can read it.",
+    sees: "You choose “Private” and tick the connections who may read the post. Everyone else sees that you published something private, and not what it says or who can read it.",
     keys: [
       {
         key: "secret",
@@ -198,12 +197,13 @@ export const CONTEXTS: readonly Context[] = [
     ],
     gives: [
       "Only you and the people you chose can open the post.",
-      "An encryption key that can be replaced. It is separate from the key that is your identity, so a leaked encryption key exposes private posts and does not let anyone sign as you.",
+      "An encryption key separate from the key that is your identity. A leaked encryption key exposes private posts, and does not let anyone sign as you.",
     ],
     not: [
       "It does not hide that you wrote something, when, roughly how large it is, or how many people can read it.",
       "It does not expire. The encrypted post stays public for good. If a reader's secret ever leaks it can be opened, and a reader can copy what they read.",
       "It does not protect a leaked secret. One leaked secret opens every private post its owner could ever read.",
+      "Nobody who knows cryptography has reviewed it yet. A fault found later cannot be fixed in a post that is already public.",
     ],
   },
 ];

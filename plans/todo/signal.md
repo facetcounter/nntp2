@@ -13,7 +13,7 @@ later.
 
 This is a design question for the whole system and not one feature. Every
 action that is private, now or later, gives off some signal, and
-[private-posts](../ready/private-posts.md) lists its own under "What it
+[private-posts](../done/private-posts.md) lists its own under "What it
 does not do".
 
 ## Who is looking

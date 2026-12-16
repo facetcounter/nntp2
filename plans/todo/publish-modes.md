@@ -48,7 +48,7 @@ the plan.
    when the user turns the mode on, and is that their answer for every
    publish after it? "Don't show this again" in the publish dialog is
    already such an answer, for on demand. With
-   [private posts](../ready/private-posts.md) there are two warnings, each
+   [private posts](../done/private-posts.md) there are two warnings, each
    with its own answer, and continuous mode has to respect both.
 2. What a new user starts with. On demand is the careful one. The choice
    can be kept as "Don't show this again" is, in the browser, for one

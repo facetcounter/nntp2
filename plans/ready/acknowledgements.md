@@ -1,7 +1,5 @@
 # Acknowledgements
 
-After: private-posts
-
 ## Goal
 
 A reader can tell the author, with their signature, that they have read one
@@ -101,9 +99,8 @@ Rules for readers:
 An acknowledgement of a private post would show in public which post was
 acknowledged. So, as for a reply or a reaction under "Writing" in the
 private-posts plan, it is sealed to the same readers, and cannot be public.
-The hash and the copy are inside. That is why this plan comes after
-private-posts: without it, the first acknowledgement of a private post
-would publish its reference.
+The hash and the copy are inside. Otherwise the first acknowledgement of a
+private post would publish its reference.
 
 ### What it gives away
 

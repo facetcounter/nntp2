@@ -8,7 +8,7 @@ reset, what a private post hides and what it does not.
 
 The facts are in the
 [keys-and-encryption skill](../../.claude/skills/keys-and-encryption/SKILL.md)
-and in [private-posts](../ready/private-posts.md), written for someone who
+and in [private-posts](../done/private-posts.md), written for someone who
 builds it. These are for someone who uses it.
 
 A first list, each tied to what the user meets:

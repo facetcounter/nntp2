@@ -7,7 +7,7 @@ the user's own content. Someone changing how a post is written or published
 opens one short file. Nothing a user can see changes.
 
 The file is about 800 lines and does seven jobs. Three more plans,
-[git-hosts](../ready/git-hosts.md), [private-posts](../ready/private-posts.md) and the one for
+[git-hosts](../ready/git-hosts.md), [private-posts](private-posts.md) and the one for
 `index.json`, each change it. They are easier to write and to review after
 this, though none has to wait.
 
