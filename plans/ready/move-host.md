@@ -1,5 +1,7 @@
 # Move to another host
 
+After: publish-first-profile
+
 ## Goal
 
 A user can move their content repository to another host, or rename it, and
@@ -58,7 +60,8 @@ and publishes nothing that is not public yet:
    `nntp2-before-move`. Then give `origin` the new addresses.
 6. Sign the profile with the new `location`.
 
-Then the user publishes, as after any change. The move is now in its
+The profile then publishes itself, as
+[publish-first-profile](publish-first-profile.md) says. The move is now in its
 **transition**: `repository publish` pushes to `origin`, and then the same
 commit to the old place. People at both places get everything new, and the
 profile at the old one says where the user went.
@@ -119,7 +122,7 @@ where you read them." It has the buttons "Read them there" and "Not now".
 1. The list is the user's connections whose own profile, in the copy here, has
    the user's key with an address that is not the new one. It needs no network,
    and is as old as the last fetch. Someone who followed the move leaves the
-   list once they publish and the user fetches.
+   list once the user fetches.
 2. It says: "Only your connections are listed. Others may read you there too."
    Nobody can know who they are.
 3. "Remind them" opens a new private post to the people on the list, already
@@ -162,8 +165,8 @@ takes the one in `moved`:
 5. Replace the copy.
 6. On any failure, the line and the old copy stay, and it says why.
 
-It does not publish. The message says that the line is public and goes out
-with the next publish.
+The line is in the profile, so it is public, and is published as every change to
+the profile is: [publish-first-profile](publish-first-profile.md).
 
 An address that came from a profile is read over HTTPS only, as a ghost's is.
 One that the user typed is read as `connection create` reads it.
@@ -274,7 +277,7 @@ All use local bare repositories.
     move.
 11. **Reminders:** the line shows in Brian's feed after a fetch, goes with "Not
     now", comes back at the next fetch, and is gone for good once Brian has
-    followed. Brian is on Phil's list until Brian has published the change and
+    followed. Brian is on Phil's list until Brian has followed and
     Phil has fetched it. "Remind them" makes a post for those people alone, and
     publishes nothing. `--finish` names whoever is still on the list.
 12. **The copy of the wrong address** is made again. When that fails, the old
@@ -293,7 +296,7 @@ All use local bare repositories.
 
 ## Done when
 
-1. Phil moves to a second repository and publishes. Brian presses "Fetch",
+1. Phil moves to a second repository. Brian presses "Fetch",
    then "Read them there", and sees what Phil posts next. Someone who does not
    press sees it too, until Phil finishes the move.
 2. With Phil's old repository deleted, someone who follows Phil and Brian
