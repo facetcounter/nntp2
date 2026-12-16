@@ -10,7 +10,7 @@ has no profile yet.
 1. What is enough? A profile needs only a handle. Is that the moment, or is it
    when the user says that the profile is finished?
 2. Does it happen only the first time, or for every change to the profile?
-   Every change is part of what [publish modes](publish-modes.md) asks.
+   Every change is part of what [publish modes](../ready/publish-modes.md) asks.
 3. How is the user told, before they save, that this makes their handle and
    public key public for good? The [app](../../.claude/skills/app/SKILL.md)
    and [verbs](../../.claude/skills/verbs/SKILL.md) skills say that nothing is
