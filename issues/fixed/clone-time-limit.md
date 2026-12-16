@@ -1,7 +1,7 @@
 # Cloning your repository fails after 60 seconds
 
 Level: medium
-Confirmed: no
+Confirmed: yes
 
 ## Where
 
@@ -23,3 +23,12 @@ mention time. A push uses the same function.
 
 A clone or a push that is making progress goes on, and one that is stopped
 says why.
+
+## Result
+
+In `src/git.ts`, a clone or a fetch now stops after two minutes in which
+nothing came, or after 30 minutes in all, and says which. The second limit is
+there because a stranger's host could otherwise hold up every fetch by sending
+a little at a time. A push has 30 minutes in all. Over HTTPS git prints nothing
+while it sends, so curl, or SSH, notices when the host has gone. The tests
+are in `test/gitfaults.test.ts`.

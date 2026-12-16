@@ -93,7 +93,16 @@ What a command is called, what it takes and how it prints are in the
    `prepareUpdate`, which changes nothing that runs. `applyUpdate` puts the
    packages in place before it moves the commit, and puts the old ones back if
    that fails, so that one cut short is still on offer.
-16. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/tree.ts`,
+16. Give every run of git that does not block a `Patience` in `src/git.ts`.
+   Getting a whole repository has `TRANSFER`, which stops after two minutes in
+   which nothing came, and needs `--progress` for that. Keep its limit on the
+   whole time too: a stranger's host could otherwise hold up every fetch by
+   sending a little at a time. A push prints nothing while it sends over
+   HTTPS, so it has `LONG`, and curl and SSH notice a host that has gone.
+17. Give git a list of paths on standard input, NUL between them, and read
+   long output with `gitOn`. An upgrade changes every file at once, and the
+   arguments of a program hold only some thousands of paths.
+18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/tree.ts`,
    `src/troubleshoot.ts`, `src/update.ts`, `src/github.ts` and `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
    builds the feed from items already read, must still run in a browser. See the
    [structure skill](../structure/SKILL.md).

@@ -1,7 +1,7 @@
 # Publishing fails when about 9,000 files change at once
 
 Level: medium
-Confirmed: no
+Confirmed: yes
 
 ## Where
 
@@ -22,3 +22,10 @@ Windows allows shorter commands and was not tried.
 
 The number of files does not matter: give git the paths on standard input, and
 read its output as it comes.
+
+## Result
+
+`commit` in `src/git.ts` gives git the paths on standard input, and `changes`
+reads up to 1 GB. The test uses more than 2 MB of paths, which is over what the
+arguments of a program can hold on macOS and Linux. Windows was not tried. The tests
+are in `test/gitfaults.test.ts`.
