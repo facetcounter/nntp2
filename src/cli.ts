@@ -340,18 +340,17 @@ function threadLines({ item, missing, toVersion, reactions, replies }: ThreadVie
  * Shows what a publish would publish, and asks. Returns the input of the
  * verb, or undefined when there is nothing to publish or the answer is no.
  */
-async function confirmPublish(yes: boolean, json: boolean): Promise<{ confirm: true } | undefined> {
-  if (json) {
-    if (!yes) throw new UsageError("--json does not ask. Pass --yes to publish.");
-    return { confirm: true };
-  }
+async function confirmPublish(yes: boolean, json: boolean): Promise<{ confirm: true; shown: string } | undefined> {
+  if (json && !yes) throw new UsageError("--json does not ask. Pass --yes to publish.");
   // Before the files are checked: one that git changed would stop the publish.
   await keepBytesOf(config.meDir, config.keyFile);
   const state = await repositoryChanges.run(config);
+  const agreed = { confirm: true, shown: state.hash } as const;
+  if (json) return agreed;
   if (state.problems.length > 0) throw new Error(`nothing was published:\n  ${state.problems.join("\n  ")}`);
   sayChanges(state, true);
   if (isPublished(state)) return undefined;
-  if (yes || (await agrees("Publish?", "publish"))) return { confirm: true };
+  if (yes || (await agrees("Publish?", "publish"))) return agreed;
   say("Nothing was published.");
   return undefined;
 }

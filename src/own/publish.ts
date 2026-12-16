@@ -2,6 +2,10 @@
  * What is not published yet, and publishing it.
  * Takes every path as an argument. See `src/config.ts` for where they are.
  */
+import { createHash } from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { isMissing } from "../files.ts";
 import {
   blobs,
   changes,
@@ -42,6 +46,8 @@ function publishPaths(publicKey: string): string[] {
  * fetch.
  */
 export async function publishState(meDir: string, keyFile: string, branch?: string): Promise<PublishState> {
+  // Before the changes are read: a commit made in between then gives a hash that no publish accepts.
+  const head = headCommit(meDir);
   const identity = await loadKeyFile(keyFile);
   const { publicKey } = identity;
   const { problems, warnings } = await keyState(meDir, keyFile);
@@ -94,6 +100,7 @@ export async function publishState(meDir: string, keyFile: string, branch?: stri
     }),
   );
   return {
+    hash: await hashOf(meDir, head, changed),
     changes: changed,
     ...(await unpushedOf(meDir)),
     problems,
@@ -102,6 +109,35 @@ export async function publishState(meDir: string, keyFile: string, branch?: stri
     older: formats.filter((format) => format < FORMAT).length,
     upgrades: changesSince(Math.min(FORMAT, ...formats)),
   };
+}
+
+/**
+ * The `hash` of a `PublishState`. It covers what is in each file, because a
+ * file can change again and still be the same line in the list. The commits
+ * not pushed are covered by the newest, which names those before it.
+ */
+async function hashOf(meDir: string, head: string | undefined, changed: readonly Change[]): Promise<string> {
+  const files: (readonly string[])[] = [];
+  for (const { path: file, kind } of changed) {
+    // The name of an image is the hash of its bytes, and one that does not match stops a publish.
+    const named = file.split("/")[1] === "files";
+    files.push([kind, file, kind === "removed" || named ? "" : await contentHash(path.join(meDir, file))]);
+  }
+  return createHash("sha256")
+    .update(JSON.stringify([head ?? "", files]))
+    .digest("hex");
+}
+
+/** The SHA-256 of a file, or nothing when it was removed since it was listed. */
+async function contentHash(file: string): Promise<string> {
+  try {
+    return createHash("sha256")
+      .update(await fs.readFile(file))
+      .digest("hex");
+  } catch (e) {
+    if (isMissing(e)) return "";
+    throw e;
+  }
 }
 
 /** Whether the bytes of an item's file are a private one. Needs no key. */
@@ -166,13 +202,22 @@ export interface Published {
  * if a commit that it would push holds the key. A failed push leaves the
  * commit, and the next publish pushes it. Never pulls, merges or forces. Other
  * changes wait for the commit, and not for the push.
+ *
+ * `shown` is the `hash` of the state that the user saw. When something else
+ * would be published by now, nothing is. Without it, whatever is there is
+ * published, so leave it out only where nobody was shown anything.
  */
-export async function publish(meDir: string, keyFile: string, branch?: string): Promise<Published> {
+export async function publish(meDir: string, keyFile: string, branch?: string, shown?: string): Promise<Published> {
   const { before, tip } = await changing(meDir, async () => {
     await keepBytesOf(meDir, keyFile);
     const before = await publishState(meDir, keyFile, branch);
     if (before.problems.length > 0) {
       throw new PublishError(`nothing was published:\n  ${before.problems.join("\n  ")}`);
+    }
+    if (shown !== undefined && shown !== before.hash) {
+      throw new PublishError(
+        "nothing was published: what there is to publish changed after you were shown it. Look at it again, then publish.",
+      );
     }
     const { publicKey } = await loadKeyFile(keyFile);
     if (before.changes.length > 0) {

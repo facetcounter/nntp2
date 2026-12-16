@@ -153,6 +153,27 @@ describe("publishing", () => {
     expect(calls().publish).toBe(1);
   });
 
+  test("says what was on the screen, also when that changed while the question was open", async () => {
+    const user = await draw(PENDING);
+    await user.click(button("Publish"));
+    serve({ publish: unpublished({ hash: "newer", changes: [change(1), change(2)] }) });
+    window.dispatchEvent(new Event("focus"));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(await dialog.findByText("items/2")).toBeDefined();
+    await user.click(button("Publish now"));
+    expect(api.publish).toHaveBeenCalledExactlyOnceWith("newer");
+  });
+
+  test("that is refused shows what there is now, and publishes it only when asked again", async () => {
+    const user = await draw(PENDING);
+    vi.mocked(api.publish).mockRejectedValue(new Error("it changed"));
+    vi.mocked(api.publishState).mockResolvedValue(unpublished({ hash: "newer", changes: [change(1), change(2)] }));
+    await user.click(button("Publish"));
+    await user.click(button("Publish now"));
+    expect(await screen.findByText("2 changes not published", { exact: false })).toBeDefined();
+    expect(api.publish).toHaveBeenCalledExactlyOnceWith("shown");
+  });
+
   test("does not ask once it was told not to", async () => {
     const user = await draw(PENDING);
     vi.mocked(api.publish).mockResolvedValue(PENDING);
@@ -163,6 +184,7 @@ describe("publishing", () => {
     await user.click(button("Publish"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(calls()).toEqual({ publish: 2, fetch: 0 });
+    expect(api.publish, "the server still hears what was shown").toHaveBeenLastCalledWith("shown");
   });
 
   test("never waits for the fetch beside it, in which more could be written", async () => {

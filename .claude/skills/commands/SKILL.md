@@ -248,9 +248,11 @@ What a command is called, what it takes and how it prints are in the
 4. Never pull, merge or force in a publish. A push that fails leaves the
    commit in place, and the message says to run
    `nntp2 repository publish` again.
-
 5. With the `branch` setting, refuse to publish from a checkout on any other
    branch. Switching it would mix an experiment with real content.
+6. Compare `shown` with the `hash` of the state inside `changing`, just before
+   the commit. Put anything new that a publish sends into `hashOf` in
+   `src/own/publish.ts`, or it can go out without the user having seen it.
 
 ## Messages
 

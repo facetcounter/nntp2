@@ -164,6 +164,12 @@ export interface Removable {
 
 /** What is saved in your content repository and not published yet. */
 export interface PublishState {
+  /**
+   * Names exactly what a publish would send: the changes, with what is in
+   * each file, and the newest commit. A publish takes it back as `shown`, and
+   * refuses when it is another one by then.
+   */
+  readonly hash: string;
   /** Files that differ from what is committed. */
   readonly changes: readonly Change[];
   /** Commits not pushed yet. */

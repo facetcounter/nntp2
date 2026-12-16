@@ -184,6 +184,7 @@ export const feedActions = (busy = false) => ({
 
 /** What is not published: nothing, unless `change` says. */
 export const unpublished = (change: Partial<PublishState> = {}): PublishState => ({
+  hash: "shown",
   changes: [],
   unpushed: 0,
   unpushedPrivate: 0,

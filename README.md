@@ -644,7 +644,9 @@ The page has three parts:
    removed, with the warning, and publishes when you confirm. "Fetch and
    publish" asks the same, then does both. With nothing to publish it only
    fetches. The question closes when you answer, and you can go on while
-   it runs. Something you write after that waits for the next publish.
+   it runs. Something you write after that waits for the next publish. If
+   something else changed what there is to publish since you were shown it, such
+   as a command in a terminal, nothing is published and you are shown it again.
    "Don't show this again" makes both publish at once from then on. It is
    kept in the browser, for one identity on one branch, and "Ask before
    publishing" under "Preferences" turns the question back on. At the right of the buttons is when you last fetched, and

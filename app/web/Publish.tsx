@@ -41,12 +41,16 @@ export function SyncBar() {
   // `Operations` shows how each is going and how it came out. Both start at
   // once: neither needs the other, and something the user writes during a long
   // fetch would otherwise be published without being in the list they saw.
-  const go = (kind: Kind) => {
-    publish.mutate();
+  // `shown` is what was on the screen when the user pressed, and the server publishes nothing else.
+  const go = (kind: Kind, { hash: shown }: PublishState) => {
+    publish.mutate(shown);
     if (kind === "both") fetchAll.mutate();
   };
   const mustAsk = state !== undefined && SECTIONS.some((s) => ask[s].on && !sectionOf(state, s).empty);
-  const start = (kind: Kind) => (mustAsk ? setAsking(kind) : go(kind));
+  const start = (kind: Kind) => {
+    if (mustAsk) setAsking(kind);
+    else if (state !== undefined) go(kind, state);
+  };
   return (
     <div className="sync-bar">
       <div className="row">
@@ -103,7 +107,7 @@ export function SyncBar() {
           onYes={(stop) => {
             for (const s of stop) ask[s].set(false);
             setAsking(undefined);
-            go(asking);
+            go(asking, state);
           }}
           onClose={() => setAsking(undefined)}
         />
