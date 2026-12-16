@@ -295,6 +295,20 @@ describe("adding one", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  test("a user name and a password in an address are not filled in and not sent", async () => {
+    const { user, submit } = await open();
+    const given = found.location.replace("//", "//made-up-user:made-up-password@");
+    vi.mocked(api.find).mockResolvedValue({ found: [found] });
+    await user.type(box(WHO), `${given}{Enter}`);
+    await waitFor(() => expect(values()).toEqual([found.location, "philLapsley", PHIL]));
+
+    vi.mocked(api.connect).mockResolvedValue(connections([phil]));
+    await user.clear(box(/^Location/));
+    await user.type(box(/^Location/), given);
+    await submit();
+    expect(api.connect).toHaveBeenCalledExactlyOnceWith({ location: found.location, alias: "philLapsley" });
+  });
+
   test("the key to check is the one just added, also when an older connection has the same location", async () => {
     const { user, submit } = await open();
     const taken = connection(BRIAN, "philAgain");

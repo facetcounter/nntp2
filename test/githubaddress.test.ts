@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gitAddress, githubRepository, ownAddresses, publicAddress, readWho } from "../src/githubaddress.ts";
+import {
+  gitAddress,
+  githubRepository,
+  ownAddresses,
+  publicAddress,
+  readingAddress,
+  readWho,
+} from "../src/githubaddress.ts";
 
 const HTTPS = "https://github.com/philLapsley/philLapsley-nntp2.git";
 const SSH = "git@github.com:philLapsley/philLapsley-nntp2.git";
@@ -54,6 +61,29 @@ test("what someone types is an account, an address or neither", () => {
   }
   for (const text of ["", " ", "phil lapsley", "phil.example", "-x", "x?y=z"])
     assert.equal(readWho(text), undefined, text);
+});
+
+test("the address to read someone at has no user name or password, but for the user name that SSH needs", () => {
+  const other = "https://gitlab.com/a/b.git";
+  for (const user of ["made-up-user", "made-up-user:made-up-password", ":made-up-password", "a:b@c"]) {
+    assert.equal(readingAddress(HTTPS.replace("//", `//${user}@`)), HTTPS, user);
+    assert.equal(readingAddress(`${WEB.replace("//", `//${user}@`)}/issues`), HTTPS, user);
+    assert.equal(readingAddress(other.replace("//", `//${user}@`)), other, user);
+    assert.deepEqual(readWho(` ${other.replace("//", `//${user}@`)} `), { location: other }, user);
+  }
+  assert.deepEqual(readWho("https://made-up-user@github.com/philLapsley"), { account: "philLapsley" });
+  const ssh = "ssh://git@gitlab.com:22/a/b.git";
+  assert.equal(readingAddress(ssh.replace("git@", "git:made-up-password@")), ssh);
+  for (const address of [
+    ssh,
+    SSH,
+    "git@gitlab.com:a/b.git",
+    "https://gitlab.com/a/b@c",
+    "/srv/a@b",
+    "file:///srv/a@b",
+  ]) {
+    assert.equal(readingAddress(address), address);
+  }
 });
 
 test("the address people read you at is the one over HTTPS, and has no user or password in it", () => {

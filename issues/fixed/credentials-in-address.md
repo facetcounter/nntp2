@@ -1,7 +1,7 @@
 # A token in a connection's address is published
 
 Level: medium
-Confirmed: no
+Confirmed: yes
 
 ## Where
 
@@ -24,3 +24,15 @@ are given.
 ## What should happen
 
 The address is refused, or the credentials are taken out.
+
+## Result
+
+The credentials are taken out. `readingAddress` in `src/githubaddress.ts`
+gives an address with no user name or password, and an SSH one with its user
+name, which SSH needs. `connection create`, `connection find` and
+`connection troubleshoot` use it, and so does "Add connection" in the app.
+An address is not refused, as `repository init` does with one that has a
+password: that one is also pushed to, and a connection is only read, with no
+sign-in. A user name alone can be a token or a plain name, and nothing tells
+which. The tests are in `test/githubaddress.test.ts`, `test/reading.test.ts`
+and `app/web/Connections.test.tsx`.

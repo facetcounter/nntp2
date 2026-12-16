@@ -9,7 +9,7 @@ import {
   listConnections,
   refreshConnections,
 } from "../connections.ts";
-import { gitAddress } from "../githubaddress.ts";
+import { readingAddress } from "../githubaddress.ts";
 import { GitHubError } from "../github.ts";
 import { dirName } from "../profile.ts";
 import { troubleshoot } from "../troubleshoot.ts";
@@ -58,7 +58,7 @@ export const connectionCreate = defineVerb<ConnectRequest, Connections>({
     const key = trimmedField(given, "key");
     if (location === undefined) throw new Refused("give the location of their content repository");
     return {
-      location: gitAddress(location),
+      location: readingAddress(location),
       ...(alias === undefined ? {} : { alias }),
       ...(key === undefined ? {} : { key }),
     };
@@ -124,7 +124,7 @@ export const connectionTroubleshoot = defineVerb<{ who: string }, Troubleshootin
     const connection = profile.connections.find(
       (c) => c.publicKey === who || dirName(c).toLowerCase() === who.toLowerCase(),
     );
-    const location = connection?.location ?? gitAddress(who);
+    const location = connection?.location ?? readingAddress(who);
     if (connection === undefined && !/[/:]/.test(location)) {
       throw new Refused(`you have no connection called ${who}, and it is not an address`);
     }

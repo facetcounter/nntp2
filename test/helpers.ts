@@ -1,7 +1,8 @@
 /** Throwaway git repositories and users for tests. */
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import type http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import type { Running } from "../app/api.ts";
@@ -183,3 +184,35 @@ export const running = (change: Partial<Running> = {}): Running => ({
   restart: () => assert.fail("it must not restart"),
   ...change,
 });
+
+/** Answers one request for the bare repository at `dir`, over HTTP as a git host does. */
+export function serveGit(dir: string, req: http.IncomingMessage, res: http.ServerResponse): void {
+  const url = new URL(req.url!, "http://localhost");
+  const backend = spawn("git", ["http-backend"], {
+    env: {
+      ...process.env,
+      GIT_PROJECT_ROOT: dir,
+      GIT_HTTP_EXPORT_ALL: "1",
+      PATH_INFO: url.pathname,
+      QUERY_STRING: url.search.slice(1),
+      REQUEST_METHOD: req.method,
+      CONTENT_TYPE: req.headers["content-type"] ?? "",
+      CONTENT_LENGTH: req.headers["content-length"] ?? "",
+    },
+  });
+  req.pipe(backend.stdin);
+  const out: Buffer[] = [];
+  backend.stdout.on("data", (b: Buffer) => out.push(b));
+  backend.on("close", () => {
+    const all = Buffer.concat(out);
+    const end = all.indexOf("\r\n\r\n");
+    for (const line of all.subarray(0, end).toString().split("\r\n")) {
+      const colon = line.indexOf(":");
+      const [name, value] = [line.slice(0, colon), line.slice(colon + 1).trim()];
+      // How a program behind a server says that its answer is not a 200.
+      if (name === "Status") res.statusCode = parseInt(value, 10);
+      else res.setHeader(name, value);
+    }
+    res.end(all.subarray(end + 4));
+  });
+}

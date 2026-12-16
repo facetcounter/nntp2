@@ -477,7 +477,9 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    `connections/`, reads the one profile in it, and adds a `connection` line
    for that public key to your profile, with the handle it found and your
    alias if you gave one that is not that handle. The address of any page of
-   a repository on GitHub is taken for the repository. It refuses a repository with no profile or with
+   a repository on GitHub is taken for the repository. A user name or a
+   password in an HTTPS address, such as a token, is taken out: your profile is
+   public, and reading never signs in. It refuses a repository with no profile or with
    more than one, your own repository, a public key you already have a
    connection to, a `--key` that does not match, and a name that another
    connection already uses: pass `--alias` then. It prints the public key
