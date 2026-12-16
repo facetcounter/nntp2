@@ -68,8 +68,8 @@ There are three places for state. Choose by where the state comes from.
    `useTheme`.
 9. Keep the open page in the address, after the `#`, with `usePage` and
    `PAGES` in `app/web/usePage.ts`. A page is then a plain link, and the
-   back button and reload work. Hide the feed's page and do not take it out
-   when another opens, or a post being written is lost.
+   back button and reload work. Hide the pages of the feed and of messages and do
+   not take them out when another opens, or what is being written is lost.
 10. Text that the user typed must stay until they send it or remove it. While a
    form that empties or closes after its save is being saved, freeze that form
    alone, as `Compose`, `Respond` and `Own` do with `saving`. Make its text

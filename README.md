@@ -188,6 +188,39 @@ was signed before there were private posts cannot be chosen until they sign it
 again, which the app offers them. "Private items" in the
 [format](docs/format.md) has the encryption.
 
+### Messages
+
+A message is a private item for a fixed list of people. It is not a post: it
+shows on the page of messages, and never in the feed. With one other person it
+is a chat, and with more it is a group.
+
+1. **A group is its list of people, and nothing more.** The first message to a
+   set of people starts it. Nobody owns it, it has no name, and nobody is added
+   or leaves. Another list is another group, with no history.
+2. **A message goes to everyone in the group, or is not sent.** It is kept in
+   your own repository, as everything you write is, and the others get it when
+   you publish and they fetch. Messages show in the order of the times that
+   their authors claim.
+3. **You start a group only with people you follow and who follow you.** They
+   need not follow each other. Each message says, sealed, where everyone in the
+   group publishes, and the reader fetches them all. So everyone in a group
+   learns where the others publish, and the host of each can see that someone
+   at your address reads them.
+4. **Being in a group makes nobody a connection.** The posts of someone you do
+   not follow stay out of your feed. They are shown by the name that a
+   connection of yours has for them, as a ghost is.
+5. **The first address counts.** The app reads someone you do not follow where
+   the earliest message by you or a connection said, and goes on reading them
+   there. What anyone else says is not used. A wrong address can hide messages,
+   and cannot forge one.
+6. **You can stop reading a group**, and read it again later. The others are
+   not told, and can go on writing.
+
+What a private post does not do, a message does not do either. Anyone can see
+that a few people publish something private in turn, and how many can read each
+one. A message has no title, images, replies or reactions. "Messages" in the
+[format](docs/format.md#messages) has the rules.
+
 ## How it is arranged
 
 ### Code and content
@@ -220,6 +253,8 @@ nntp2/                      this repository: code only
     brianKantor/            a copy of brianKantor-nntp2
   ghosts/
     <public key>/           a copy of someone you do not follow, once you ask to read them
+  members/
+    <public key>/           a copy of someone you do not follow who is in a group of yours
 ```
 
 1. `me/` and the directories in `connections/` are ordinary git clones, each
@@ -241,12 +276,16 @@ nntp2/                      this repository: code only
    repository because it is part of your identity, but it must never be
    committed: the repository is public. Its `.gitignore` lists the key file,
    and `repository publish` refuses if git is not ignoring it or is tracking it.
-5. Changes to `me/` wait for each other, whether they come from the app, from
+5. `members/` is a cache too. A fetch deletes the copy of anyone whom no group
+   that you read needs, and leaves alone whatever is not named by a public
+   key. `ghosts/` is apart from it because what is there is what you asked to
+   read, and no fetch deletes it.
+6. Changes to `me/` wait for each other, whether they come from the app, from
    a command or from a script that calls one, so two at the same moment are
    both kept. One that has waited for 10 seconds gives up, says so, and
    changes nothing. Your profile is always replaced whole, so a change that is
    cut short leaves the one you had.
-6. This works between programs on one computer. A folder on a network drive,
+7. This works between programs on one computer. A folder on a network drive,
    or one that is synced between computers, may not keep two computers apart.
    If `me/` is in one, make changes from one computer at a time.
 
@@ -338,6 +377,7 @@ src/keys.ts      identities, signing and verifying (WebCrypto)
 src/signed.ts    the signed file layout shared by items and profiles, and reading older versions of it
 src/changesets/  what takes a file from one version of the format to the next (none yet)
 src/item.ts      items
+src/message.ts   messages: their rules, which group each is in, and the order
 src/profile.ts   profiles and connections
 src/connectionline.ts a connection line as text to copy, paste and edit
 src/contrast.ts  how well one colour stands out on another, for the themes and their tests
@@ -359,8 +399,11 @@ src/own/repository.ts cloning me/, and your status
 src/own/items.ts new items, images, edits, removals, reactions
 src/own/upgrade.ts signing your files again in the newest format
 src/own/publish.ts what is not published yet, writing the index, and publishing
+src/own/stopped.ts the groups you stopped reading
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
-src/ghosts.ts    copies of people you do not follow, and what is known about them (Node only)
+src/copies.ts    making, updating, reading and deleting a copy of someone you do not follow (Node only)
+src/ghosts.ts    the people your connections answer, and what is known about them (Node only)
+src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
 src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, names
 src/connections.ts copies of your connections: find, connect, disconnect, list, clone, fetch, verify (Node only)
 src/troubleshoot.ts tests what fetching one connection needs, and says what to do (Node only)
@@ -390,7 +433,7 @@ scripts/site.ts        serves or builds the site in site/
 test/
 ```
 
-The format code (`keys`, `signed`, `changesets`, `item`, `profile`, `connectionline`, `image`, `ref`) and `feed`
+The format code (`keys`, `signed`, `changesets`, `item`, `message`, `profile`, `connectionline`, `image`, `ref`) and `feed`
 run in Node and in a browser.
 
 Everything a user can do is a **verb**, named by the thing it acts on and the
@@ -424,6 +467,12 @@ nntp2 feed show                                show what you and your connection
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
 nntp2 ghost preview <public key>               copy the repository of one of those, and show their posts
 nntp2 ghost check <ref>                        look for their replies to a connection's post
+nntp2 group list                               show your messages, by the people they are between
+nntp2 group pull                               read the people in your groups whom you do not follow
+nntp2 group stop --with <who>...               stop reading the group with exactly these people
+nntp2 group resume --with <who>...             read it again
+nntp2 message create --with <who>... [-m <text>]
+                                               sign a message to exactly these people
 nntp2 post create [--title <t>] [-m <text>] [--image <file> --alt <description>]...
                                                prints <public key>/<contentid>/1
 nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>]
@@ -542,7 +591,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    it signs, and afterwards names anyone who does not have you as a connection,
    because they see nothing until they add you. It refuses someone whose
    profile has no encryption key, and images. `repository changes` and
-   `repository publish` call it "a private post", with no title.
+   `repository publish` call everything private "a private item", with no title.
 7. `reply create` works as `post create` does, with one `ref` header for
    `<ref>` and no title. `<ref>` is `<public key>/<contentid>`, or with
    `/<version>` for one version. The item it names does not have to be on
@@ -633,6 +682,23 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     `package-lock.json` changed, it first installs the packages in `.update/`,
     so a failed download changes nothing. The three work before you are set up,
     and never read or write `me/` or `connections/`.
+19. `message create` signs a message to the people after `--with`, given once
+    for each, by the name or the public key of a connection, or by the public
+    key of anyone in a group of yours. Leave yourself out. When it is the first
+    message to exactly those people, it says whom it starts a group with. It
+    then refuses anyone who is not a connection of yours, or who does not have
+    you as one, and says who has to add whom. In every group it refuses, and
+    names the person, when it has no encryption key for someone or no address
+    that the others could read. `item edit` and `item remove` work on a
+    message. `reply create` and `reaction create` refuse one.
+
+    `group list` prints each group with who is in it, any warning and its
+    messages, from what is on disk. `group pull` reads the people in your
+    groups whom you do not follow, at most 100 in one go. Run
+    `connection pull` first, because a new group comes to you through a
+    connection. `group stop` hides a group and stops reading the people you
+    know only through it, and `group resume` undoes that. Which groups you
+    stopped is kept on this computer alone, in git's own directory for `me/`.
 
 ### The local app
 
@@ -684,8 +750,8 @@ the Preferences page can be opened before then:
 
 The page has three parts:
 
-1. **The top** has your name, which is a link to your profile page, and at the
-   right "Preferences".
+1. **The top** has your name, which is a link to your profile page, then
+   "Messages", and at the right "Preferences".
 2. **The left column** has your connections, with "Add" below them. At its
    foot is the branch you publish to, when it is not the default one, and a
    box that says what the app is doing now and how the last three things
@@ -774,6 +840,28 @@ The feed:
    The feed reads them again after any change, after "Fetch", and when
    you come back to the window.
 
+The page of messages:
+
+1. Your groups are at the left, the one with the latest message first, and
+   "New message" above them. Each is named by the people in it but you. Those
+   you stopped reading are under "Not reading".
+2. "New message" has a box for each connection, and says why someone cannot be
+   chosen. When you choose exactly the people of a group you have, it says so,
+   with a link to the group, and the message goes there. "Send" runs the same
+   code as `nntp2 message create`, and opens the group.
+3. A group has its messages with the oldest at the top, and a box for the next
+   one under them. Yours have "Edit" and "Remove", and "Not published yet"
+   until you publish. What you type in a group stays there while you look at
+   another page.
+4. Beside someone you do not follow is "Add connection", with their address and
+   public key filled in.
+5. "Stop reading" asks first, and says that the others are not told. "Read it
+   again" undoes it.
+6. "Fetch" reads your connections and then the others in your groups. The box
+   at the foot of the left column says how many messages came, if you had opened
+   the page of messages before. A person who cannot be read is a warning on the
+   group, and the messages of the others still show.
+
 Pulling from your connections:
 
 1. "Add", below your connections, starts with a box for a GitHub username or
@@ -813,8 +901,8 @@ Rules for the app:
    server opens private posts, and keeps what it opened in memory only.
 3. The server acts as one user, chosen the same way as for the command-line
    tool. To run the app as a simulated user, set `NNTP2_ME_DIR`,
-   `NNTP2_CONNECTIONS_DIR`, `NNTP2_GHOSTS_DIR` and `NNTP2_KEY_FILE`, as "Simulating several users"
-   says, and set `PORT` so several users can run side by side.
+   `NNTP2_CONNECTIONS_DIR`, `NNTP2_GHOSTS_DIR`, `NNTP2_MEMBERS_DIR` and
+   `NNTP2_KEY_FILE`, as "Simulating several users" says, and set `PORT` so several users can run side by side.
 4. The front end imports the format code (`src/keys.ts`, `src/profile.ts`
    and the rest) only for display and checks. Anything that touches files or
    git goes through the server.
@@ -929,6 +1017,7 @@ cd nntp2
 NNTP2_ME_DIR=../nntp2-sim/brianKantor/me \
 NNTP2_CONNECTIONS_DIR=../nntp2-sim/brianKantor/connections \
 NNTP2_GHOSTS_DIR=../nntp2-sim/brianKantor/ghosts \
+NNTP2_MEMBERS_DIR=../nntp2-sim/brianKantor/members \
 NNTP2_KEY_FILE=identity.key \
   node src/cli.ts identity show
 ```
@@ -1027,6 +1116,7 @@ finds the same ones. A leading `~` means your home directory.
 | `me.dir`           | `me`           | `NNTP2_ME_DIR`       |
 | `connections.dir`  | `connections`  | `NNTP2_CONNECTIONS_DIR` |
 | `ghosts.dir`       | `ghosts`       | `NNTP2_GHOSTS_DIR`   |
+| `members.dir`      | `members`      | `NNTP2_MEMBERS_DIR`  |
 | `identity.keyFile` | `identity.key` | `NNTP2_KEY_FILE`     |
 | `branch`           | none: each repository's default branch | `NNTP2_BRANCH` |
 | `port`             | `4000`         | `PORT`               |
@@ -1045,7 +1135,8 @@ refuses to run when it is, or contains, `me.dir`, the key file or this
 repository. It also refuses a directory inside `me.dir`, and any inside this
 repository except the default, `connections`. An empty value means the root
 of this repository, so it is refused too. The same holds for `ghosts.dir`,
-whose default is `ghosts`, and neither of the two can be or hold the other.
+whose default is `ghosts`, and for `members.dir`, whose default is `members`.
+None of the three can be or hold another.
 
 To change a setting on your machine, create `config/local.json` with just the
 values that differ. Git ignores it.

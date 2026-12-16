@@ -65,6 +65,12 @@ const UNPUBLISHED = `document.querySelector("[data-testid=unpublished]").textCon
 /** The text of every thread. */
 const FEED = `[...document.querySelectorAll("${THREAD}")].filter((l) => !l.parentElement.closest("${THREAD}")).map((l) => l.innerText).join()`;
 
+/** On the page of messages: a new message, the open group, the box there, and what each message says, in order. */
+const NEW = `document.querySelector("[data-testid=new-message]")`;
+const GROUP = `[...document.querySelectorAll("[data-testid=group]")].find((g) => g.checkVisibility())`;
+const WRITE = field("Message", GROUP);
+const SAID = `[...(${GROUP})?.querySelectorAll("[data-testid=message] .markdown") ?? []].map((m) => m.innerText.replace("★", "").trim())`;
+
 interface Share {
   readonly line: string;
   readonly key: string;
@@ -258,10 +264,11 @@ class Page {
     await this.until(
       `(() => {
         const last = (route) => performance.getEntriesByType("resource").findLast((e) => e.name.endsWith(route));
-        const [pull, feed] = [last("/api/connection/pull"), last("/api/feed/show")];
-        return pull?.responseEnd > 0 && feed?.responseEnd > 0 && feed.startTime >= pull.responseEnd;
+        const [pull, feed, people] = ["/api/connection/pull", "/api/feed/show", "/api/group/pull"].map(last);
+        const after = (next) => next?.responseEnd > 0 && next.startTime >= pull.responseEnd;
+        return pull?.responseEnd > 0 && after(feed) && after(people);
       })()`,
-      "the fetch, and the feed read again after it",
+      "the fetch, and the feed and the groups read after it",
     );
     // The page draws in timers of its own, which a page in the background runs late. These come after them.
     await this.eval(
@@ -841,7 +848,7 @@ async function laterScenarios(
   await postPrivately(phil, SECRETLY, ["brianKantor"]);
   await phil.feedHas("You sent this to brianKantor.");
   await phil.press("Publish");
-  await phil.until(`${DIALOG} && ${dialogText}.includes("a private post")`, "the question");
+  await phil.until(`${DIALOG} && ${dialogText}.includes("a private item")`, "the question");
   const asked = await phil.eval<string>(dialogText);
   check(
     "24 the question has the warning about private posts, and not what the post says",
@@ -932,7 +939,7 @@ async function laterScenarios(
   await brian.until(`!${FEED}.includes("a note to myself")`, "the note to go");
   await brian.sees("copies may remain");
   await brian.until(
-    `${UNPUBLISHED}.includes("a private post") && !${UNPUBLISHED}.includes("a note to myself")`,
+    `${UNPUBLISHED}.includes("a private item") && !${UNPUBLISHED}.includes("a note to myself")`,
     "the removed note among what is not published, with nothing of what it said",
   );
   await brian.publish();
@@ -1047,6 +1054,106 @@ async function laterScenarios(
   await facet.press("Hide ghosts", item("who likes soup?"));
   await facet.until(`!${FEED}.includes("anyone with sense")`, "the reply to go");
   check("29 and hiding takes it out again", (await facet.feed()).includes("who likes soup?"));
+
+  await messageScenarios(facet, brian, phil);
+}
+
+/** Scenarios 30 and 31. Phil is connected with both others, and facetcounter-test not with Brian. */
+async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<void> {
+  const open = async (page: Page, name: string) => {
+    await page.press("Messages");
+    await page.click(
+      `[...document.querySelectorAll("nav[aria-label=Groups] a")].find((a) => a.firstChild.textContent === ${js(name)})`,
+      `the group with ${name}`,
+    );
+    await page.until(`${GROUP}?.querySelector("h2").innerText === ${js(name)}`, `the group with ${name}`);
+  };
+  const say = async (page: Page, text: string) => {
+    await page.type(WRITE, text);
+    await page.press("Send", GROUP);
+    await page.until(`${SAID}.at(-1) === ${js(text)}`, `${js(text)} at the end`);
+  };
+  const said = (page: Page, texts: readonly string[]) =>
+    page.until(`JSON.stringify(${SAID}) === ${js(JSON.stringify(texts))}`, `the messages ${js(texts)}`);
+  const start = async (page: Page, text: string, to: readonly string[]) => {
+    await page.press("Messages");
+    await page.press("New message");
+    for (const name of to) await page.click(option(name, NEW), `the box for ${name}`);
+    await page.type(field("New message", NEW), text);
+    await page.press("Send", NEW);
+    await said(page, [text]);
+  };
+
+  await facet.fetchAll();
+  const unaware = await facet.feed();
+  await start(phil, "soup on Friday?", ["brianKantor"]);
+  await phil.sees("This starts a group with brianKantor.");
+  await phil.until(`${GROUP}.innerText.includes("Not published yet")`, "the mark on the message");
+  await phil.until(
+    `${UNPUBLISHED}.includes("a private item") && !${UNPUBLISHED}.includes("soup on Friday?")`,
+    "the message among what is not published, with nothing of what it says",
+  );
+  check("30 the list of what is not published does not say what is in a message", true);
+  await phil.publish();
+  await phil.until(`!${GROUP}.innerText.includes("Not published yet")`, "the mark to go");
+  await brian.fetchAll();
+  check("30 a message is not in the feed", !(await brian.feed()).includes("soup on Friday?"));
+  await open(brian, "philLapsley");
+  await said(brian, ["soup on Friday?"]);
+  await say(brian, "I will bring bread");
+  await brian.publish();
+  await phil.fetchAll();
+  await said(phil, ["soup on Friday?", "I will bring bread"]);
+  check("30 Phil and Brian read each other, in the same order", true);
+  await facet.fetchAll();
+  check("30 facetcounter-test's feed is the same", (await facet.feed()) === unaware);
+  await facet.press("Messages");
+  await facet.sees("No messages yet.");
+  check("30 and there is no message", true);
+
+  await brian.press("Details of facetcounter-test");
+  await brian.press("Disconnect", DIALOG);
+  await brian.press("Disconnect", DIALOG);
+  await brian.until(
+    `!document.querySelector('[aria-label="Details of facetcounter-test"]')`,
+    "facetcounter-test to go",
+  );
+  await start(phil, "soup for three?", ["brianKantor", "facetcounter-test"]);
+  await phil.publish();
+  const [forBrian, forFacet] = [
+    "facetcounter-test (as philLapsley follows them) and philLapsley",
+    "brianKantor (as phil follows them) and phil",
+  ];
+  await brian.fetchAll();
+  await open(brian, forBrian);
+  await say(brian, "bread for three");
+  await brian.publish();
+  await facet.fetchAll();
+  await open(facet, forFacet);
+  const all = ["soup for three?", "bread for three", "I have spoons"];
+  await said(facet, all.slice(0, 2));
+  check("31 facetcounter-test reads Brian, whom they do not follow", true);
+  await say(facet, all[2]!);
+  await facet.publish();
+  for (const page of [brian, phil]) await page.fetchAll();
+  await open(phil, "brianKantor and facetcounter-test");
+  for (const page of [facet, brian, phil]) await said(page, all);
+  check("31 all three have the same messages in the same order", true);
+  check("31 Brian's posts are still not in the feed of facetcounter-test", (await facet.feed()) === unaware);
+
+  await facet.press("Stop reading", GROUP);
+  await facet.until(`${DIALOG}?.innerText.includes("The others are not told")`, "the question");
+  await facet.press("Stop reading", DIALOG);
+  await facet.sees("You stopped reading this group.");
+  await facet.sees("Everything is published");
+  await say(brian, "and salt");
+  await brian.publish();
+  await facet.fetchAll();
+  check("31 a group that is not read has no messages", (await facet.eval<string[]>(SAID)).length === 0);
+  await facet.press("Read it again");
+  await facet.fetchAll();
+  await said(facet, [...all, "and salt"]);
+  check("31 reading it again brings what came meanwhile", true);
 }
 
 function chromePath(): string {

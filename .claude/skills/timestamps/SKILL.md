@@ -15,7 +15,9 @@ read by people in every zone.
 1. Write a time as an RFC 3339 string in UTC that ends in `Z`, such as
    `2026-12-09T03:57:46Z`. This holds for headers in signed files, fields of
    the API, the output of commands, and logs.
-2. Make the time for a header with `now` in `src/signed.ts`. Elsewhere use
+2. Make the time for a header with `now` in `src/signed.ts`. It has whole
+   seconds, and milliseconds for a message: two sent in one second would
+   otherwise change places. Elsewhere use
    `toISOString()`, which is always UTC.
 3. Turn a time from another program into UTC where it enters the code, as
    `log` in `src/git.ts` does. Git writes a commit's date with the offset

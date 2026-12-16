@@ -39,7 +39,14 @@ export function ChooseReaders({
             <fieldset disabled={disabled}>
               <legend className="small">You, and the connections you choose</legend>
               {choices.map((c) => (
-                <Connection key={c.publicKey} choice={c} onToggle={() => toggle(c.publicKey)} />
+                <PersonBox
+                  key={c.publicKey}
+                  name={c.name}
+                  chosen={c.chosen}
+                  disabled={c.note === "no-key"}
+                  note={c.note && NOTES[c.note]}
+                  onToggle={() => toggle(c.publicKey)}
+                />
               ))}
             </fieldset>
           )}
@@ -56,8 +63,15 @@ export function ChooseReaders({
   );
 }
 
-function Connection({ choice, onToggle }: { choice: Choice; onToggle: () => void }) {
-  const { name, chosen, note } = choice;
+/** A box to tick for one person, with what to know about choosing them under it. */
+export function PersonBox(props: {
+  name: string;
+  chosen: boolean;
+  disabled: boolean;
+  note: string | undefined;
+  onToggle: () => void;
+}) {
+  const { name, chosen, disabled, note, onToggle } = props;
   const about = useId();
   return (
     <div>
@@ -65,7 +79,7 @@ function Connection({ choice, onToggle }: { choice: Choice; onToggle: () => void
         <input
           type="checkbox"
           checked={chosen}
-          disabled={note === "no-key"}
+          disabled={disabled}
           onChange={onToggle}
           aria-describedby={note === undefined ? undefined : about}
         />
@@ -73,7 +87,7 @@ function Connection({ choice, onToggle }: { choice: Choice; onToggle: () => void
       </label>
       {note !== undefined && (
         <p id={about} className="muted small">
-          {NOTES[note]}
+          {note}
         </p>
       )}
     </div>

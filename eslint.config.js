@@ -5,8 +5,8 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  // me/, connections/ and ghosts/ hold content, which is other people's and is signed.
-  globalIgnores(["me/", "connections/", "ghosts/", "site/dist/"]),
+  // me/, connections/, ghosts/ and members/ hold content, which is other people's and is signed.
+  globalIgnores(["me/", "connections/", "ghosts/", "members/", "site/dist/"]),
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
   {
     files: ["**/*.{ts,tsx}"],

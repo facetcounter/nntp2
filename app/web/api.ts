@@ -8,8 +8,11 @@ import type {
   GhostPosts,
   GhostProgress,
   Ghosts,
+  Groups,
   PublishState,
   Reacted,
+  RemovedItem,
+  SentMessage,
   ServerState,
   Signed,
   Status,
@@ -60,6 +63,13 @@ export const api = {
   ghostProgress: (ref: string) => call<GhostProgress>("GET", `ghost/progress?ref=${encodeURIComponent(ref)}`),
   /** No verb: has the server forget what a check found. */
   hideGhosts: (ref: string) => call<Feed>("POST", "ghost/hide", { ref }),
+  groups: () => call<Groups>("GET", "group/list"),
+  /** Reads the people in your groups who are not connections. */
+  pullGroups: () => call<Groups>("POST", "group/pull"),
+  /** `who` is the public key of everyone in the group but you, here and below. */
+  stopGroup: (who: readonly string[]) => call<Groups>("POST", "group/stop", { with: who }),
+  resumeGroup: (who: readonly string[]) => call<Groups>("POST", "group/resume", { with: who }),
+  send: (who: readonly string[], text: string) => call<SentMessage>("POST", "message/create", { with: who, text }),
   /** With `private`, only you and the public keys in `to` can read it. */
   post: (request: {
     title?: string;
@@ -75,7 +85,7 @@ export const api = {
   edit: (request: { ref: string; title?: string; text: string; leaveOut?: boolean }) =>
     call<Signed>("POST", "item/edit", request),
   /** Removes every version when `ref` names none, and otherwise only the one it names. */
-  remove: (ref: string) => call<Feed>("POST", "item/remove", { ref }),
+  remove: (ref: string) => call<RemovedItem>("POST", "item/remove", { ref }),
   /** Removes an image of yours that no post uses. */
   removeFile: (name: string) => call<PublishState>("POST", "file/remove", { name }),
   publishState: () => call<PublishState>("GET", "repository/changes"),

@@ -185,10 +185,11 @@ function Details({ c, onClose, onRemoved }: { c: ConnectionView; onClose: () => 
 
 /**
  * The dialog that adds a connection, then shows their public key to check.
- * Finding someone fills in the boxes, and each can be changed by hand.
+ * Finding someone fills in the boxes, and each can be changed by hand. `line`
+ * is what is in them at first.
  */
-function AddConnection({ onClose }: { onClose: () => void }) {
-  const fields = useConnectionLine();
+export function AddConnection({ onClose, line: start }: { onClose: () => void; line?: string }) {
+  const fields = useConnectionLine(start);
   const connect = useConnect();
   const { line, location, name, key, problem } = fields;
   // The new one is the last. Another can have the same location, with a key that is not the one just added.

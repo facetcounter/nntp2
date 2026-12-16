@@ -1,11 +1,17 @@
 /** The user's own posts and replies, once they are written. */
+import type { Item } from "../item.ts";
 import type { Identity } from "../keys.ts";
+import { isMessage } from "../message.ts";
 import type { Profile } from "../profile.ts";
 import { formatRef } from "../ref.ts";
 import { editOwnItem, removeOwnItem, removeOwnVersion } from "../own/items.ts";
-import type { Feed, Signed } from "../views.ts";
+import { encryptionOf } from "../seal.ts";
+import { readVersions } from "../tree.ts";
+import type { RemovedItem, Signed } from "../views.ts";
 import { feedOf } from "./feed.ts";
+import { circleOf, groupsNow, groupWith, refuseStopped } from "./group.ts";
 import { flagField, type OwnRef, ownRefField, textField, titleField } from "./input.ts";
+import { envelopeOf } from "./message.ts";
 import { notesOf, readersOf, sameReaders } from "./readers.ts";
 import { defineVerb, type Paths, readyUser, Refused, refusing } from "./verb.ts";
 
@@ -18,10 +24,28 @@ async function ownerOf(paths: Paths, ref: OwnRef): Promise<{ identity: Identity;
   return user;
 }
 
+/** The message of the user's own that `id` names, or undefined when it is anything else. */
+async function ownMessage(paths: Paths, identity: Identity, id: string): Promise<Item | undefined> {
+  const ref = { author: identity.publicKey, id };
+  const latest = (await readVersions(paths.meDir, ref, await encryptionOf(identity))).at(-1);
+  return latest !== undefined && isMessage(latest) ? latest : undefined;
+}
+
+/** Signs the next version of a message, for the whole group or not at all, with where each person in it is now. */
+async function editMessage(paths: Paths, identity: Identity, message: Item, text: string): Promise<Signed> {
+  const people = [identity.publicKey, ...(message.to ?? [])];
+  const circle = await circleOf(paths);
+  refuseStopped(circle, await groupWith(circle, people));
+  const change = { ...(await envelopeOf(paths, circle, people)), body: new TextEncoder().encode(text) };
+  const key = await refusing(editOwnItem(paths.meDir, identity, message.key.id, change));
+  return { key: formatRef(key), feed: await feedOf(paths), ...(await groupsNow(paths)) };
+}
+
 /**
  * Without a title it stays as it was, and an empty one removes it. What is
  * private keeps its readers. If one of them cannot be reached now, this
- * refuses and names them, unless `leaveOut` says to sign it without them.
+ * refuses and names them, unless `leaveOut` says to sign it without them. A
+ * message always goes to its whole group.
  */
 export const itemEdit = defineVerb<{ ref: OwnRef; title?: string; text: string; leaveOut: boolean }, Signed>({
   thing: "item",
@@ -38,6 +62,11 @@ export const itemEdit = defineVerb<{ ref: OwnRef; title?: string; text: string; 
   },
   async run(paths, { ref, title, text, leaveOut }) {
     const user = await ownerOf(paths, ref);
+    const message = await ownMessage(paths, user.identity, ref.id);
+    if (message !== undefined) {
+      if (title !== undefined) throw new Refused("a message has no title");
+      return editMessage(paths, user.identity, message, text);
+    }
     const who = await sameReaders(paths, user, { author: user.identity.publicKey, id: ref.id });
     if (who.leftOut.length > 0 && !leaveOut) {
       throw new Refused(
@@ -56,19 +85,21 @@ export const itemEdit = defineVerb<{ ref: OwnRef; title?: string; text: string; 
 });
 
 /** With a version in `ref`, removes that version. Without one, removes them all. */
-export const itemRemove = defineVerb<{ ref: OwnRef }, Feed>({
+export const itemRemove = defineVerb<{ ref: OwnRef }, RemovedItem>({
   thing: "item",
   action: "remove",
   changes: true,
   input: (given) => ({ ref: ownRefField(given) }),
   async run(paths, { ref }) {
-    const { publicKey } = (await ownerOf(paths, ref)).identity;
+    const { identity } = await ownerOf(paths, ref);
+    const { publicKey } = identity;
     const { id, version } = ref;
+    const message = await ownMessage(paths, identity, id);
     const found =
       version === undefined
         ? await removeOwnItem(paths.meDir, publicKey, id)
         : await removeOwnVersion(paths.meDir, publicKey, id, version);
     if (!found) throw new Refused(`you have no content ${version === undefined ? id : `${id}/${version}`}`);
-    return feedOf(paths);
+    return { ...(await feedOf(paths)), ...(message === undefined ? {} : await groupsNow(paths)) };
   },
 });

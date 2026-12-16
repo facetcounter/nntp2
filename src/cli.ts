@@ -12,7 +12,17 @@ import { DISCONNECTED } from "./connections.ts";
 import { separateAddresses } from "./githubaddress.ts";
 import { keepBytesOf } from "./own/bytes.ts";
 import { edited, REMOVED } from "./own/items.ts";
-import { INDEX_NOTE, PRIVATE_WARNING, type Section, sectionOf, whoCanRead } from "./privacy.ts";
+import {
+  groupName,
+  INDEX_NOTE,
+  personName,
+  PRIVATE_WARNING,
+  type Section,
+  sectionOf,
+  startsGroup,
+  STOP_NOTE,
+  whoCanRead,
+} from "./privacy.ts";
 import { appCheck, appShow, appUpdate } from "./verbs/app.ts";
 import {
   connectionCreate,
@@ -25,8 +35,10 @@ import {
 import { feedShow } from "./verbs/feed.ts";
 import { fileGet, fileRemove } from "./verbs/file.ts";
 import { ghostCheck, ghostList, ghostPreview } from "./verbs/ghost.ts";
+import { groupList, groupPull, groupResume, groupStop } from "./verbs/group.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemRemove } from "./verbs/item.ts";
+import { messageCreate } from "./verbs/message.ts";
 import { postCreate } from "./verbs/post.ts";
 import { reactionCreate, reactionRemove } from "./verbs/reaction.ts";
 import { replyCreate } from "./verbs/reply.ts";
@@ -48,6 +60,8 @@ import type {
   FollowerView,
   Ghosts,
   GhostView,
+  Groups,
+  GroupView,
   ItemView,
   PublishState,
   Status,
@@ -156,6 +170,9 @@ function check<Input>(verb: Verb<Input>, given: object): Input {
 
 /** Text a person writes: after `-m`, or on standard input. */
 const MESSAGE = { message: { type: "string", short: "m" } } as const;
+
+/** Everyone in a group but the user. */
+const WITH = { with: { type: "string", multiple: true } } as const;
 
 /**
  * Adds the `text` to the rest of a verb's input: `message`, else standard
@@ -370,6 +387,30 @@ function sayGhosts({ connection, ghosts }: Ghosts): void {
   ghosts.forEach((ghost, i) => {
     if (i > 0) say("");
     sayGhost(who, ghost, widthOf());
+  });
+}
+
+/** Prints one group: who is in it, what is wrong, and its messages, each text with a bar before it. */
+function sayGroup(group: GroupView): void {
+  say(`${groupName(group)}${group.reading ? "" : "  (not reading)"}`);
+  for (const p of group.people) say(`  ${p.publicKey}  ${personName(p)}`);
+  for (const w of group.warnings) say(`  warning: ${w}`);
+  const names = new Map(group.people.map((p) => [p.publicKey, personName(p)]));
+  for (const { key, author, mine, created, edited, text, unpublished } of group.messages) {
+    const marks = [edited ? "  (edited)" : "", unpublished === true ? "  (not published yet)" : ""].join("");
+    say(`\n  ${mine ? "you" : names.get(author)}  ${created}  ${key}${marks}`);
+    for (const line of clean(text.trimEnd()).split("\n")) {
+      for (const part of wrap(line, widthOf() - 4)) say(`  | ${part}`.trimEnd());
+    }
+  }
+}
+
+/** Prints every group, the one with the latest message first. */
+function sayGroups({ groups }: Groups): void {
+  if (groups.length === 0) say(`You have no messages. Send one with "nntp2 message create --with <who>".`);
+  groups.forEach((group, i) => {
+    if (i > 0) say("");
+    sayGroup(group);
   });
 }
 
@@ -675,6 +716,39 @@ const COMMANDS: readonly Command[] = [
           : `People you do not follow, read: ${of - failed} of ${of}.`,
       );
       say(`Replies from them: ${replies}.`);
+    },
+  }),
+
+  command(groupList, { does: "show your messages, by the people they are between", print: sayGroups }),
+  command(groupPull, {
+    does: "read the people in your groups whom you do not follow; run connection pull first",
+    print: sayGroups,
+  }),
+  command(groupStop, {
+    does: "stop reading the group with exactly these people",
+    options: WITH,
+    usage: "--with <who>...",
+    print: () => say(STOP_NOTE),
+  }),
+  command(groupResume, {
+    does: "read a group again that you stopped reading",
+    options: WITH,
+    usage: "--with <who>...",
+    print: () => say(`You read it again. "nntp2 group pull" brings what you missed.`),
+  }),
+  command(messageCreate, {
+    does: "sign a message to exactly these people; the text is read from stdin without -m",
+    options: { ...WITH, ...MESSAGE },
+    usage: "--with <who>... [-m <text>]",
+    read({ with: who, message }, json) {
+      // Before anything is typed or signed. With --json, what is printed is for a program.
+      if (!json) say(`${PRIVATE_WARNING}\n`);
+      return withText(messageCreate, { with: who }, message);
+    },
+    print(sent) {
+      saySigned(sent);
+      const group = sent.groups.find((g) => g.id === sent.group);
+      if (sent.started && group !== undefined) say(startsGroup(group));
     },
   }),
 

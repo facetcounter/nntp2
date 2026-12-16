@@ -3,6 +3,7 @@
  * verified. No Node code, so the browser reader can use it too.
  */
 import { type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
+import { isMessage } from "./message.ts";
 import { audienceOf, isSealed } from "./private.ts";
 import type { Connection, Profile } from "./profile.ts";
 import { formatRef, type Ref } from "./ref.ts";
@@ -132,7 +133,8 @@ export function buildFeed(
  * A thread whose top is missing and was written by a ghost is left out, unless
  * something in it is yours. What connections wrote in it is in `ghostContent`.
  *
- * A private item that was not opened is left out, with no placeholder.
+ * A private item that was not opened is left out, with no placeholder, and so
+ * is a message: `groupsOf` in `src/message.ts` has those.
  */
 export function buildThreads(
   items: readonly Item[],
@@ -154,6 +156,7 @@ export function buildThreads(
     if (item.key.version > seen.latest.key.version) seen.latest = item;
     if (item.key.version < seen.earliest.key.version) seen.earliest = item;
   }
+  for (const [id, { latest }] of byContent) if (isMessage(latest)) byContent.delete(id);
 
   /** Content shown in a thread: everything but reactions. */
   const shown = new Map<string, Content>();

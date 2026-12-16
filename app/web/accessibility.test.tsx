@@ -11,10 +11,13 @@ import {
   feed,
   ghost,
   ghosts,
+  group,
   item,
   ME,
+  message,
   MONDAY,
   outdated,
+  person,
   PHIL,
   serve,
   server,
@@ -46,7 +49,7 @@ async function open(change: Parameters<typeof serve>[0] = {}) {
     publish: unpublished({
       changes: [
         { path: "items/1", kind: "new", what: "your post", private: false },
-        { path: "items/2", kind: "new", what: "a private post", private: true },
+        { path: "items/2", kind: "new", what: "a private item", private: true },
       ],
       warnings: ["Large."],
     }),
@@ -158,6 +161,37 @@ test("ghosts: beside a name, in a thread, and the page of them with everything o
   await user.click(press("Preview their posts"));
   await user.click(press("Read them"));
   await screen.findByText("The text of theirs");
+  await expectAccessible(container);
+});
+
+test("messages: a new one, a group, its dialogs, and one that is not read", async () => {
+  const address = "https://example.com/brian.git";
+  const followed = { publicKey: PHIL, name: "phil", handle: "brianKantor" };
+  const people = [person(PHIL, "phil"), person(BRIAN, undefined, { followed, location: address })];
+  const { user, container } = await open({
+    connections: connections([connection(PHIL, "phil")]),
+    groups: [
+      group("1", people, [message(BRIAN, "one"), message(ME, "two", { unpublished: true })], { warnings: ["Gone."] }),
+      group("2", [person(PHIL, "phil")], [], { reading: false }),
+    ],
+  });
+  location.hash = "#/messages";
+  await screen.findByRole("checkbox", { name: "phil" });
+  await expectAccessible(container);
+  location.hash = `#/messages/${"1".repeat(64)}`;
+  await screen.findByText("The text of one");
+  await expectAccessible(container);
+  const main = screen.getByRole("main");
+  await user.click(press("Stop reading", main));
+  await expectAccessible(container);
+  await user.click(press("Cancel"));
+  await user.click(press(/^Add connection:/, main));
+  await expectAccessible(container);
+  await user.click(press("Cancel"));
+  await user.click(press("Edit", main));
+  await expectAccessible(container);
+  location.hash = `#/messages/${"2".repeat(64)}`;
+  await screen.findByRole("button", { name: "Read it again" });
   await expectAccessible(container);
 });
 

@@ -229,6 +229,7 @@ header .preferences {
   }
 }
 .me,
+.messages-link,
 .preferences {
   padding: 6px 10px;
   border: 1px solid var(--raised);
@@ -237,8 +238,8 @@ header .preferences {
   color: var(--ink);
   text-decoration: none;
 }
-:is(.me, .preferences):hover,
-:is(.me, .preferences)[aria-current="page"] {
+:is(.me, .messages-link, .preferences):hover,
+:is(.me, .messages-link, .preferences)[aria-current="page"] {
   border-color: var(--accent);
 }
 h1,
@@ -868,6 +869,48 @@ button.link {
 .ghost > .row {
   flex-wrap: wrap;
   margin-top: 8px;
+}
+/* The groups, and beside them the one that is open. */
+.messages {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 20px;
+}
+@media (max-width: 37.5em) {
+  .messages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.messages .readers {
+  margin-top: 0;
+}
+.groups ul,
+.group-people {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.groups a {
+  display: block;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.groups a:hover {
+  border-color: var(--line);
+}
+.groups a[aria-current="page"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.groups time {
+  display: block;
+}
+.group > p {
+  margin: 8px 0 0;
 }
 .notice {
   color: var(--ink);

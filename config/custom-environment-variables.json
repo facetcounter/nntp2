@@ -2,6 +2,7 @@
   "me": { "dir": "NNTP2_ME_DIR" },
   "connections": { "dir": "NNTP2_CONNECTIONS_DIR" },
   "ghosts": { "dir": "NNTP2_GHOSTS_DIR" },
+  "members": { "dir": "NNTP2_MEMBERS_DIR" },
   "identity": { "keyFile": "NNTP2_KEY_FILE" },
   "branch": "NNTP2_BRANCH",
   "port": "PORT",

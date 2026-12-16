@@ -102,7 +102,8 @@ What a command is called, what it takes and how it prints are in the
 17. Give git a list of paths on standard input, NUL between them, and read
    long output with `gitOn`. An upgrade changes every file at once, and the
    arguments of a program hold only some thousands of paths.
-18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/ghosts.ts`, `src/tree.ts`,
+18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/copies.ts`, `src/ghosts.ts`,
+   `src/groups.ts`, `src/tree.ts`,
    `src/troubleshoot.ts`, `src/update.ts`, `src/github.ts` and `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
    builds the feed from items already read, must still run in a browser. See the
    [structure skill](../structure/SKILL.md).
@@ -120,11 +121,12 @@ What a command is called, what it takes and how it prints are in the
 | `items.ts`         | `writeOwnItem`, `writeOwnPost`, edits, removals, reactions |
 | `upgrade.ts`       | `upgradeOwn` |
 | `publish.ts`       | `publishState`, `publish` |
+| `stopped.ts`       | `stoppedGroups` and `setStopped`, the groups the user does not read |
 
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
    file may import them. `keyfile.ts`, `bytes.ts` and `profile.ts` each import
-   only from those above them in the table. The other four import from those
-   five and never from each other, so there is no loop.
+   only from those above them in the table. The other five import from those
+   and never from each other, so there is no loop.
 2. Import a function from the file it is in. Do not add an `index.ts` that
    passes everything on: the imports then no longer say what a file depends
    on.

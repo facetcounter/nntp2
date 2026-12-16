@@ -6,6 +6,7 @@ import { Compose } from "./Compose.tsx";
 import { Feed } from "./Feed.tsx";
 import { GhostPage } from "./GhostPage.tsx";
 import { content, moveFocus } from "./focus.ts";
+import { Messages } from "./Messages.tsx";
 import { Operations } from "./Operations.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { Profile, Setup } from "./Profile.tsx";
@@ -13,8 +14,9 @@ import { SyncBar } from "./Publish.tsx";
 import { useServer, useStatus } from "./queries.ts";
 import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
-import { PAGES, useGhostsPage, usePage } from "./usePage.ts";
+import { PAGES, useGhostsPage, useOpenGroup, usePage } from "./usePage.ts";
 import { useTheme } from "./useTheme.ts";
+import { useVisited } from "./useVisited.ts";
 
 export function App() {
   const { data: status, error } = useStatus();
@@ -50,6 +52,11 @@ export function App() {
         {ready && (
           <a className="me" href={PAGES.profile} aria-current={page === "profile" ? "page" : undefined}>
             <strong>{status.profile!.handle ?? "(no handle)"}</strong> <PublicKey id={status.profile!.publicKey} />
+          </a>
+        )}
+        {ready && (
+          <a className="messages-link" href={PAGES.messages} aria-current={page === "messages" ? "page" : undefined}>
+            Messages
           </a>
         )}
         <a className="preferences" href={PAGES.preferences} aria-current={page === "preferences" ? "page" : undefined}>
@@ -107,10 +114,12 @@ function Branch({ name }: { name: string | undefined }) {
   );
 }
 
-/** Your connections at the side, and beside them the feed, your profile or the preferences. */
+/** Your connections at the side, and beside them the feed, your messages, your profile or the preferences. */
 function Ready({ status, error }: { status: Status; error: Error | null }) {
   const page = usePage();
   const ghosts = useGhostsPage();
+  const group = useOpenGroup();
+  const messagesOpened = useVisited(page === "messages" ? page : undefined).length > 0;
   const filter = useConnectionFilter();
   const toggle = (publicKey: string) => {
     filter.toggle(publicKey);
@@ -136,6 +145,13 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
           <Compose onPosted={filter.clear} />
           <Feed filter={filter} />
         </main>
+        {/* Read only once it is asked for, and then hidden and not taken out, for the same reason. */}
+        {messagesOpened && (
+          <main hidden={page !== "messages"} tabIndex={-1}>
+            <ErrorText error={error} />
+            <Messages open={group} shown={page === "messages"} />
+          </main>
+        )}
         {ghosts !== undefined && (
           <main tabIndex={-1}>
             <ErrorText error={error} />

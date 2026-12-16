@@ -4,11 +4,16 @@ import { usePanelFocus } from "./focus.ts";
 import { everyVersion } from "./itemKey.ts";
 import type { FeedActions } from "./useFeedActions.ts";
 
+/** What of the user's own can be edited and removed: a post, a reply or a message. */
+export type OwnItem = Pick<ItemView, "key" | "mine" | "title" | "text" | "private">;
+/** What doing that takes. */
+export type OwnActions = Pick<FeedActions, "busy" | "isEditing" | "edit" | "remove">;
+
 /**
  * Editing and removing one item of your own. An edit starts from the item as
  * it is, and stays open until it is saved. Only a post has a title to send.
  */
-export function useOwn(item: ItemView, isPost: boolean, actions: FeedActions) {
+export function useOwn(item: OwnItem, isPost: boolean, actions: OwnActions) {
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");

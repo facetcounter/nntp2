@@ -255,12 +255,16 @@ export async function readContent(
   encryption: Encryption,
 ): Promise<Item[]> {
   const source = sources(meDir, publicKey, connectionsDir, connections).find(([, key]) => key === ref.author);
-  if (source === undefined) return [];
+  return source === undefined ? [] : readVersions(source[0], ref, encryption);
+}
+
+/** As `readContent`, from the tree of `ref`'s author inside `repo`. */
+export async function readVersions(repo: string, ref: Ref, encryption: Encryption): Promise<Item[]> {
   const found: Item[] = [];
-  for (const { path: file, key } of await signedPaths(...source)) {
+  for (const { path: file, key } of await signedPaths(repo, ref.author)) {
     if (key?.id !== ref.id) continue;
     // One that fails is treated as missing.
-    const item = await read(path.join(source[0], file))
+    const item = await read(path.join(repo, file))
       .then((raw) => readItem(raw, key, encryption))
       .catch(() => undefined);
     if (item !== undefined) found.push(item);

@@ -1,6 +1,7 @@
 /** Items: one version of one piece of content, signed by its author. */
 import { FILE_NAME, MAX_IMAGES } from "./image.ts";
 import { type Bytes, type Identity, toHex } from "./keys.ts";
+import { checkMessage, formatMember, isMessage, type Member, MESSAGE_TYPE } from "./message.ts";
 import { checkSealed, isSealed, openContent, PRIVATE_TYPE, type Reader, sealContent } from "./private.ts";
 import { formatRef, parseRef, type Ref } from "./ref.ts";
 import type { Encryption } from "./seal.ts";
@@ -42,6 +43,8 @@ export interface Item {
    * can read it but the author, as the author says. It is not proof.
    */
   readonly to?: readonly string[];
+  /** Set on a message: where its author and each person in `to` publish, as the author says. */
+  readonly members?: readonly Member[];
   /** The format version of its file. The rest is as the newest version has it. */
   readonly format: number;
 }
@@ -61,6 +64,8 @@ export interface NewItem {
   readonly body: Bytes;
   /** Makes it private: only its author and these people can read it. Empty: only its author. */
   readonly readers?: readonly Reader[];
+  /** Makes it a message, which has readers and no `type` of its own. One for the author and one for each reader. */
+  readonly members?: readonly Member[];
 }
 
 /** The `type` of a reaction. See "Reactions" in docs/format.md. */
@@ -126,7 +131,20 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   };
   // Signing a reaction that readers would reject would publish nothing they can show.
   checkReaction({ type: item.type ?? "text/markdown", title: item.title, refs: item.refs ?? [], body: item.body });
-  if (isSealed({ type: item.type ?? "" })) throw new Error("make an item private with its readers, not its type");
+  const type = item.type ?? (item.members === undefined ? "text/markdown" : MESSAGE_TYPE);
+  const members = item.members?.map(formatMember) ?? [];
+  if (isMessage({ type })) {
+    checkMessage({
+      author: key.author,
+      to: item.readers?.map((r) => r.publicKey),
+      title: item.title,
+      refs: item.refs ?? [],
+      files: item.files ?? [],
+      members,
+      body: item.body,
+    });
+  } else if (item.members !== undefined) throw new Error("only a message has members");
+  if (isSealed({ type })) throw new Error("make an item private with its readers, not its type");
   // Parsing the key back catches a bad id or version before anything is signed.
   if (parseRef(formatRef(key))?.version !== key.version) {
     throw new Error(`bad content id or version: ${key.id}/${key.version}`);
@@ -138,12 +156,13 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   const outside: Header[] = [
     { key: "id", value: key.id },
     { key: "version", value: String(key.version) },
-    { key: "created", value: item.created ?? now() },
+    { key: "created", value: item.created ?? now({ milliseconds: isMessage({ type }) }) },
   ];
-  const headers: Header[] = [{ key: "type", value: item.type ?? "text/markdown" }];
+  const headers: Header[] = [{ key: "type", value: type }];
   if (item.title !== undefined) headers.push({ key: "title", value: item.title });
   for (const ref of item.refs ?? []) headers.push({ key: "ref", value: formatRef(ref) });
   for (const name of files) headers.push({ key: "file", value: name });
+  for (const value of members) headers.push({ key: "member", value });
   if (item.readers === undefined) {
     return { raw: await writeSigned(identity, [...outside, ...headers], item.body), key };
   }
@@ -172,17 +191,21 @@ export async function readItem(raw: Bytes, expected?: ItemKey, encryption?: Encr
     throw new InvalidFile(`file is ${formatRef(key)}, not ${formatRef(expected)}`);
   }
   const common = { key, created: time(one(file, "created"), "created"), format: file.format };
-  if (!isSealed({ type: one(file, "type") })) return { ...common, ...contentOf(file) };
+  if (!isSealed({ type: one(file, "type") })) return { ...common, ...contentOf(file, key.author) };
 
   checkSealed(file);
   const opened = encryption === undefined ? undefined : await openContent(raw, file, formatRef(key), encryption);
   if (opened === undefined) return { ...common, type: PRIVATE_TYPE, refs: [], files: [], body: file.before.body };
   // A `file` header inside has no meaning yet: files are public.
-  return { ...common, ...contentOf(opened), files: [], to: opened.to };
+  return { ...common, ...contentOf(opened, key.author, opened.to), files: [], to: opened.to };
 }
 
-/** What an item says, wherever it says it: in its file, or sealed in it. */
-function contentOf(content: Content): Pick<Item, "type" | "title" | "refs" | "files" | "body"> {
+/** What an item says, wherever it says it: in its file, or sealed in it for `to`. */
+function contentOf(
+  content: Content,
+  author: string,
+  to?: readonly string[],
+): Pick<Item, "type" | "title" | "refs" | "files" | "body" | "members"> {
   const refs = values(content, "ref").map((text) => {
     const ref = parseRef(text);
     if (ref === undefined) throw new InvalidFile(`bad ref ${JSON.stringify(text)}`);
@@ -191,6 +214,17 @@ function contentOf(content: Content): Pick<Item, "type" | "title" | "refs" | "fi
   const title = optional(content, "title");
   const type = one(content, "type");
   checkReaction({ type, title, refs, body: content.body });
+  const members = isMessage({ type })
+    ? checkMessage({
+        author,
+        to,
+        title,
+        refs,
+        files: values(content, "file"),
+        members: values(content, "member"),
+        body: content.body,
+      })
+    : undefined;
   return {
     type,
     ...(title === undefined ? {} : { title }),
@@ -200,5 +234,6 @@ function contentOf(content: Content): Pick<Item, "type" | "title" | "refs" | "fi
       .filter((name) => FILE_NAME.test(name))
       .slice(0, MAX_IMAGES),
     body: content.body,
+    ...(members === undefined ? {} : { members }),
   };
 }

@@ -1,12 +1,14 @@
 /** Who can read something private: choosing them, and keeping an answer to it among them. */
+import path from "node:path";
 import { feedNames } from "../feed.ts";
 import type { Item } from "../item.ts";
 import type { Identity } from "../keys.ts";
 import { audienceOf, isSealed, type Reader } from "../private.ts";
+import { isMessage } from "../message.ts";
 import { connectionsCalled, type Profile } from "../profile.ts";
 import type { Ref } from "../ref.ts";
 import { encryptionOf } from "../seal.ts";
-import { readContent, readProfiles } from "../tree.ts";
+import { readContent, readProfiles, readVersions } from "../tree.ts";
 import { type Paths, Refused } from "./verb.ts";
 
 /** Who can read what is about to be signed, and what the user should know about that. */
@@ -22,11 +24,11 @@ const PUBLIC: Readers = { leftOut: [], notes: [] };
 
 type User = { readonly identity: Identity; readonly profile: Profile };
 
-const nameOf = (profile: Profile, publicKey: string) =>
+export const nameOf = (profile: Profile, publicKey: string) =>
   feedNames(profile).get(publicKey) ?? `${publicKey.slice(0, 16)}…`;
 
 /** What to say when nobody could answer privately: the key they would need is not in the user's profile. */
-async function ownKeyNotes({ identity, profile }: User): Promise<string[]> {
+export async function ownKeyNotes({ identity, profile }: User): Promise<string[]> {
   const { encryptKey } = await encryptionOf(identity);
   return profile.encryptKey === encryptKey
     ? []
@@ -67,14 +69,23 @@ export async function chosenReaders(paths: Paths, user: User, to: readonly strin
 /**
  * Who can read an answer to the content `ref` names, or an edit of it. The
  * same people, if it is private: its `ref` would show everyone else what it
- * answers. Refuses when it is private and does not open for the user.
+ * answers. Refuses when it is private and does not open for the user, and when
+ * it is a message, which nothing answers.
  */
 export async function sameReaders(paths: Paths, user: User, ref: Ref): Promise<Readers> {
   const { identity, profile } = user;
-  const { meDir, connectionsDir } = paths;
+  const { meDir, connectionsDir, membersDir } = paths;
   const encryption = await encryptionOf(identity);
   const { publicKey, connections } = profile;
   const versions = await readContent(ref, meDir, publicKey, connectionsDir, connections, encryption);
+  // A message by someone who is not a connection is in the copy for groups, and an answer to it would be public.
+  const others =
+    versions.length > 0 || membersDir === undefined
+      ? []
+      : await readVersions(path.join(membersDir, ref.author), ref, encryption);
+  if ([...versions, ...others].some(isMessage)) {
+    throw new Refused("a message cannot be answered. Send another to the same group.");
+  }
   const opened = versions.filter((item): item is Item & { to: readonly string[] } => item.to !== undefined).at(-1);
   if (opened === undefined) {
     if (versions.some(isSealed)) throw new Refused("that is private, and your key does not open it");

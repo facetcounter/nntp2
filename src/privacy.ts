@@ -2,7 +2,7 @@
  * What the command and the app both say about what is private, and how they
  * divide what is not published. Words and types only, so that a page can use it.
  */
-import type { Change, ItemView, PublishState, ReaderView } from "./views.ts";
+import type { Change, GroupView, ItemView, PersonView, PublishState, ReaderView } from "./views.ts";
 
 /** Shown before a private post is signed, and before one is published. */
 export const PRIVATE_WARNING =
@@ -31,6 +31,35 @@ export function whoCanRead(item: ItemView): string | undefined {
   const author = item.name ?? `${item.author.slice(0, 8)}…`;
   return `${author} says this is for ${readerNames(to)}.`;
 }
+
+/**
+ * What to call someone in a group. A name that one of the user's connections
+ * has for them is always said to be that connection's.
+ */
+export function personName({ publicKey, name, followed }: PersonView): string {
+  if (name !== undefined) return name;
+  const theirs = followed?.handle ?? followed?.alias;
+  if (theirs === undefined) return `${publicKey.slice(0, 8)}…`;
+  return `${theirs} (as ${followed!.name ?? `${followed!.publicKey.slice(0, 8)}…`} follows them)`;
+}
+
+/** What to call a group: everyone in it but the user. */
+export const groupName = ({ people }: Pick<GroupView, "people">): string =>
+  new Intl.ListFormat("en").format(people.map(personName));
+
+/** Said once a message made a new group, so that a slip in the list of people does not go unseen. */
+export const startsGroup = (group: Pick<GroupView, "people">): string =>
+  `This starts a group with ${groupName(group)}.`;
+
+/** What reading a group tells others, for where one is first opened. */
+export const GROUP_NOTE =
+  "Everyone in a group learns where everyone else in it publishes. Your computer reads their repositories, " +
+  "also of people you do not follow, and that tells their hosts that someone at your address reads them.";
+
+/** What to say where the user is asked whether to stop reading a group. */
+export const STOP_NOTE =
+  "Its messages are hidden, and people you know only through it are not read any more. " +
+  "The others are not told, and can go on writing. You can read it again at any time.";
 
 /** The two halves of what is not published. Each has a warning of its own. */
 export type Section = "public" | "private";

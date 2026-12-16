@@ -17,6 +17,7 @@ import {
   writeItem,
 } from "../item.ts";
 import type { Identity } from "../keys.ts";
+import { isMessage, type Member } from "../message.ts";
 import type { Reader } from "../private.ts";
 import { ID, type Ref } from "../ref.ts";
 import { encryptionOf } from "../seal.ts";
@@ -225,6 +226,8 @@ export interface ItemChange {
   readonly body: Uint8Array<ArrayBuffer>;
   /** Who can read the new version, besides the user. Give it for private content, and only for that. */
   readonly readers?: readonly Reader[];
+  /** Where each person in the group publishes now. Give it for a message, and only for that. */
+  readonly members?: readonly Member[];
 }
 
 /**
@@ -248,6 +251,9 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     if ((latest.to === undefined) !== (change.readers === undefined)) {
       throw new Error("an edit cannot make private content public, or public content private");
     }
+    if (isMessage(latest) !== (change.members !== undefined)) {
+      throw new Error("a message stays a message, and nothing else becomes one");
+    }
     const known = new Set(versions.flatMap((item) => item.files));
     const title = change.title === undefined ? latest.title : (change.title ?? undefined);
     return writeOwnItem(meDir, identity, {
@@ -258,6 +264,7 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
       files: filesIn(new TextDecoder().decode(change.body)).filter((name) => known.has(name)),
       ...(title === undefined ? {} : { title }),
       ...(change.readers === undefined ? {} : { readers: change.readers }),
+      ...(change.members === undefined ? {} : { members: change.members }),
       body: change.body,
     });
   });

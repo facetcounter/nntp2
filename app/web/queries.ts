@@ -12,9 +12,10 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { AppState, Connections, Feed } from "../types.ts";
+import type { AppState, Connections, Feed, Groups, SentMessage } from "../types.ts";
 import { api } from "./api.ts";
-import { fetchResult, withFetchWarnings } from "./fetches.ts";
+import { startsGroup } from "../../src/privacy.ts";
+import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
 import type { Words } from "./operations.ts";
 
@@ -27,9 +28,11 @@ const PUBLISH = ["publish"];
 const APP = ["app"];
 const SERVER = ["server"];
 const GHOSTS = ["ghosts"];
+const GROUPS = ["groups"];
 
 export const useStatus = () => useQuery({ queryKey: STATUS, queryFn: api.status });
 export const useFeed = () => useQuery({ queryKey: FEED, queryFn: api.feed });
+export const useGroups = () => useQuery({ queryKey: GROUPS, queryFn: api.groups });
 export const usePublishState = () => useQuery({ queryKey: PUBLISH, queryFn: api.publishState });
 export const useAppState = () => useQuery({ queryKey: APP, queryFn: api.app });
 
@@ -146,16 +149,21 @@ export const useDisconnect = () =>
     done: "Disconnected.",
   });
 /**
- * Fetches from your connections, and on the side looks for a new version of
- * nntp2, so that people hear of one without asking.
+ * Fetches from your connections, and then from the other people in your
+ * groups, whom only the first makes known. On the side it looks for a new
+ * version of nntp2, so that people hear of one without asking.
  */
 export function useFetchAll() {
   const client = useQueryClient();
+  const groups = usePullGroups();
   return useChange(
     CONNECTIONS,
-    () => {
+    async () => {
       void checkQuietly(client);
-      return api.refresh();
+      const before = client.getQueryData<Groups>(GROUPS);
+      const fetched = await api.refresh();
+      groups.mutate(before);
+      return fetched;
     },
     {
       doing: "Fetching from your connections…",
@@ -165,6 +173,29 @@ export function useFetchAll() {
     },
     FETCH,
   );
+}
+
+/**
+ * Reads the others in your groups, given the groups from before the fetch that
+ * this is the end of. It counts as a change to the connections, so that no
+ * second fetch starts meanwhile, and changes nothing but the groups.
+ */
+function usePullGroups() {
+  const client = useQueryClient();
+  const words: Words<{ readonly said: string }> = {
+    doing: "Fetching your messages…",
+    failed: "Could not fetch your messages.",
+    done: ({ said }) => said,
+  };
+  return useMutation({
+    mutationKey: [...CONNECTIONS, "groups"],
+    meta: { ...words },
+    mutationFn: async (before: Groups | undefined) => {
+      const groups = await api.pullGroups();
+      return { groups, said: newMessages(before, groups) };
+    },
+    onSuccess: ({ groups }) => replace(client, GROUPS, groups),
+  });
 }
 
 /** Looks for a new version. One that fails is no error of the fetch that it came with, and changes nothing. */
@@ -327,6 +358,50 @@ export const useGhostProgress = (ref: string, run: number, running: boolean) =>
     enabled: running,
     refetchInterval: 500,
   }).data;
+
+const TO_GROUP = {
+  stop: { doing: "Putting the group away…", failed: "Could not stop reading it.", done: "Stopped reading the group." },
+  resume: {
+    doing: "Getting the group back…",
+    failed: "Could not read it again.",
+    done: "Reading the group again. The next fetch brings what you missed.",
+  },
+};
+/** Each is given the public key of everyone in the group but you. */
+export const useStopGroup = () => useChange(GROUPS, api.stopGroup, TO_GROUP.stop);
+export const useResumeGroup = () => useChange(GROUPS, api.resumeGroup, TO_GROUP.resume);
+
+export const useSend = () =>
+  useChange(GROUPS, ({ to, text }: { to: readonly string[]; text: string }) => api.send(to, text), {
+    doing: "Saving your message…",
+    failed: "Could not save your message.",
+    done: sentResult,
+  });
+function sentResult({ started, group, groups }: SentMessage): string {
+  const saved = "Saved your message. It is not published yet.";
+  const its = started ? groups.find((g) => g.id === group) : undefined;
+  return its === undefined ? saved : `${saved} ${startsGroup(its)}`;
+}
+
+/** Makes `call`, which changes a message, give the groups and not the feed, which has no messages. */
+const groupsFrom =
+  <Input>(call: (input: Input) => Promise<Partial<Groups>>) =>
+  async (input: Input): Promise<Groups> => ({ groups: (await call(input)).groups ?? [] });
+
+export const useEditMessage = () =>
+  useChange(GROUPS, groupsFrom(api.edit), {
+    doing: "Saving your edit…",
+    failed: "Could not save your edit.",
+    done: "Saved your edit.",
+  });
+export const useRemoveMessage = () =>
+  useChange(GROUPS, groupsFrom(api.remove), {
+    doing: "Removing it…",
+    failed: "Could not remove it.",
+    done: "Removed it from your repository.",
+  });
+/** Whether a change to a group or to a message of yours is running. A fetch is not one: you can write meanwhile. */
+export const useGroupsBusy = () => useIsMutating({ mutationKey: GROUPS }) > 0;
 
 /** Whether a change to your own content is running. */
 export const useFeedBusy = () => useIsMutating({ mutationKey: FEED }) > 0;

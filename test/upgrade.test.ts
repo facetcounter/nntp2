@@ -54,6 +54,7 @@ const { readItem } = await import("../src/item.ts");
 const { readProfile } = await import("../src/profile.ts");
 const { FORMAT, formatContent, InvalidFile, NewerFormat, readSigned } = await import("../src/signed.ts");
 const { concat, loadIdentity, newIdentity } = await import("../src/keys.ts");
+const { formatMember, MESSAGE_TYPE } = await import("../src/message.ts");
 const { PRIVATE_TYPE } = await import("../src/private.ts");
 const { encryptionOf, partsOf, seal } = await import("../src/seal.ts");
 const { writeOwnItem } = await import("../src/own/items.ts");
@@ -292,13 +293,23 @@ const PRIVATE = "d".repeat(32);
 const brian = await newIdentity();
 const phil = await newIdentity();
 
+const DINNER: [string, string][] = [
+  ["type", "text/markdown"],
+  ["subject", "Dinner"],
+];
+
 /** Writes a private item of the user's, as version 1 of the format had it, for themselves and for Brian. */
-async function putPrivate({ me, identity }: Me, more: [string, string][] = [], to = [brian], own = true) {
+async function putPrivate(
+  { me, identity }: Me,
+  more: [string, string][] = [],
+  to = [brian],
+  own = true,
+  what = DINNER,
+) {
   const key = `${identity.publicKey}/${PRIVATE}/1`;
   const inner: [string, string][] = [
     ["nntp2", "1"],
-    ["type", "text/markdown"],
-    ["subject", "Dinner"],
+    ...what,
     ...more,
     ...to.map((who): [string, string] => ["to", who.publicKey]),
   ];
@@ -367,6 +378,21 @@ test("an old private post reads the same before and after an upgrade, to the sam
   assert.ok(!fs.readFileSync(file).includes("eight"));
   assert.equal((await publishState(user.me, user.keyFile)).older, 0);
   assert.equal((await upgradeOwn(user.me, user.identity)).files, 0);
+});
+
+test("an upgraded message keeps its group, and where each person in it publishes", async () => {
+  const user = await oldUser();
+  const members = [user.identity, brian].map(({ publicKey }, i) => ({
+    publicKey,
+    location: `https://example.com/${i}.git`,
+  }));
+  const lines = members.map((m): [string, string] => ["member", formatMember(m)]);
+  const { read } = await putPrivate(user, lines, [brian], true, [["type", MESSAGE_TYPE]]);
+  await upgradeOwn(user.me, user.identity);
+  for (const who of [user.identity, brian]) {
+    const item = await read(who);
+    assert.deepEqual([item.format, item.type, item.to, item.members], [3, MESSAGE_TYPE, [brian.publicKey], members]);
+  }
 });
 
 test("a changeset that alters who a private post is for stops the whole upgrade", async () => {

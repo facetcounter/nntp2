@@ -30,6 +30,9 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 12. Press the ghost beside a connection's name, preview someone's posts, and go
     back to the feed.
 13. Press "Check for ghosts" under a connection's post, then "Hide ghosts".
+14. Send a message to two people, answer in the group, edit and remove a message,
+    and stop reading the group. Press "Fetch" while you are typing a message: the
+    focus stays, and how many messages came is read out.
 
 With the keyboard, look for these:
 

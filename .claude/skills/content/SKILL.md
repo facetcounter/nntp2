@@ -16,7 +16,8 @@ description: Read this when you add a kind of content, change what is stored in 
    as an item with a `ref` header. A reaction is an item of type
    `application/x-nntp2-reaction`, defined under "Reactions" in the format.
    `REACTION_TYPE` and `isEmoji` in `src/item.ts` hold its rules, so the
-   writer and the reader share them.
+   writer and the reader share them. A message has its type, its rules and its
+   group in `src/message.ts`, for the same reason.
 4. Do not add a feature that stores one user's content in another user's
    repository. That includes reply lists, reaction counts and mentions. The
    reader works these out from the repositories it has.
@@ -105,7 +106,7 @@ description: Read this when you add a kind of content, change what is stored in 
    one is for `problems`, like that of any file.
 3. Name whoever a response or an edit leaves out, because their encryption key
    is not at hand. Never drop a reader without a word.
-4. Call every private item "a private post" in a list of what is not
+4. Call every private item "a private item" in a list of what is not
    published, with no title, reader or kind. Those lists are copied and shown
    to others.
 5. Nothing that is public may depend on what is inside a private item: not an
@@ -113,3 +114,24 @@ description: Read this when you add a kind of content, change what is stored in 
    post has no images yet.
 6. "Published is permanent" holds for private content too. Give the warning in
    `PRIVATE_WARNING` before it is signed, and again before it is published.
+
+## Messages
+
+What a message and a group are is under "Messages" in the
+[README](../../../README.md#messages) and in the
+[format](../../../docs/format.md#messages).
+
+1. Never send a message to a part of its group. Without one person it is in
+   another group, where the others would not look for it. `envelopeOf` in
+   `src/verbs/message.ts` refuses and names the person, also for an edit.
+2. Keep messages out of the feed, and out of anything else that shows posts:
+   `buildThreads` in `src/feed.ts` leaves them out with `isMessage`. A message
+   cannot be answered, so nothing may take one as a `ref`.
+3. Let only what the user or a connection wrote make a group known, or say
+   where to read someone. `groupsOf` and `firstLocation` take those people
+   apart from the rest. Somebody the user does not follow could otherwise put
+   the user in a group, or choose an address for the user's computer to call.
+4. Write a `location` only as `publicAddress` gives it. A token in an address
+   would go to everyone in the group, and nothing can take it back.
+5. Order messages with `src/message.ts` everywhere. Two readers that order them
+   in two ways show two conversations.

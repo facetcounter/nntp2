@@ -105,6 +105,8 @@ export interface Config {
   readonly connectionsDir: string;
   /** Holds a copy of each ghost's repository that the user asked to read. */
   readonly ghostsDir: string;
+  /** Holds a copy of the repository of each person in a group of the user's who is not a connection. */
+  readonly membersDir: string;
   /** Your private signing key. Kept in `meDir`, and ignored by git there. */
   readonly keyFile: string;
   /**
@@ -160,11 +162,29 @@ checkCopiesDir(
   [["your connections directory", connectionsDir]],
 );
 
+const membersDir = resolvePath(root, raw.get<string>("members.dir"));
+checkCopiesDir(
+  {
+    name: "members.dir",
+    text: raw.get<string>("members.dir"),
+    standard: "members",
+    what: "a fetch writes and deletes copies there",
+  },
+  membersDir,
+  meDir,
+  keyFile,
+  [
+    ["your connections directory", connectionsDir],
+    ["your ghosts directory", ghostsDir],
+  ],
+);
+
 export const config: Config = {
   ...(branch === undefined ? {} : { branch }),
   meDir,
   connectionsDir,
   ghostsDir,
+  membersDir,
   keyFile,
 };
 
