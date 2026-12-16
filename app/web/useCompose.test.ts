@@ -55,7 +55,7 @@ test("nothing more is sent while it is saved, and then it is empty", async () =>
     text: "Hello",
     images: [{ data: expect.any(String) as string, alt: "A cat" }],
   });
-  expect(result.current.canSend).toBe(false);
+  expect(result.current).toMatchObject({ canSend: false, saving: true });
   expect(result.current.text, "it is kept until it is saved").toBe("Hello");
   expect(onPosted).not.toHaveBeenCalled();
 
@@ -63,6 +63,19 @@ test("nothing more is sent while it is saved, and then it is empty", async () =>
   await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(1));
   const { title, text, images } = result.current;
   expect({ title, text, images }).toEqual({ title: "", text: "", images: [] });
+  await waitFor(() => expect(result.current.saving).toBe(false));
+});
+
+test("an image whose file was still being read when the post was sent stays", async () => {
+  const answer = Promise.withResolvers<Awaited<ReturnType<typeof api.post>>>();
+  vi.mocked(api.post).mockReturnValue(answer.promise);
+  const { result, onPosted } = start();
+  act(() => result.current.addImage(image(1)));
+  act(() => result.current.send());
+  act(() => result.current.addImage(image(2)));
+  answer.resolve(signed());
+  await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(1));
+  expect(result.current.images.map((i) => i.id)).toEqual([2]);
 });
 
 test("a post that is refused is kept, with the error, and an empty title is not sent", async () => {
@@ -74,6 +87,6 @@ test("a post that is refused is kept, with the error, and an empty title is not 
   await waitFor(() => expect(result.current.error?.message).toBe("the disk is full"));
   expect(api.post).toHaveBeenCalledExactlyOnceWith({ text: "Hello", images: [] });
   expect(result.current.text).toBe("Hello");
-  await waitFor(() => expect(result.current.canSend).toBe(true));
+  await waitFor(() => expect(result.current).toMatchObject({ canSend: true, saving: false }));
   expect(onPosted).not.toHaveBeenCalled();
 });

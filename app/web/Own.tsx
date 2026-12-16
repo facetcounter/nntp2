@@ -19,6 +19,7 @@ export function Own(props: { item: ItemView; isPost: boolean; actions: FeedActio
     return (
       <form
         className="compose"
+        aria-busy={own.saving}
         onSubmit={(e) => {
           e.preventDefault();
           own.save();
@@ -29,6 +30,7 @@ export function Own(props: { item: ItemView; isPost: boolean; actions: FeedActio
             aria-label="Title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            readOnly={own.saving}
             placeholder="Title (optional)"
           />
         )}
@@ -37,15 +39,16 @@ export function Own(props: { item: ItemView; isPost: boolean; actions: FeedActio
           aria-label="Text"
           value={text}
           onChange={(e) => setText(e.target.value)}
+          readOnly={own.saving}
           rows={3}
           required
         />
         <SameReaders of={item.private} what="edit" />
         <div className="row">
           <button type="submit" disabled={!own.canSave}>
-            Save
+            {own.saving ? "Saving…" : "Save"}
           </button>
-          <button type="button" className="secondary" onClick={own.cancel}>
+          <button type="button" className="secondary" disabled={own.saving} onClick={own.cancel}>
             Cancel
           </button>
           <span className="muted small">{EDIT_NOTE}</span>

@@ -1,7 +1,7 @@
 # Text that was typed is lost
 
 Level: medium
-Confirmed: no
+Confirmed: yes
 
 ## Where
 
@@ -27,3 +27,18 @@ the old one.
 ## What should happen
 
 Text stays until the user sends it or removes it.
+
+## Result
+
+1. The feed hides the threads that the chosen connections have no part in, and
+   no longer takes them out of the page. An open reply or edit is still there
+   after "Show all".
+2. The form of a post, a reply or an edit is frozen while it is saved: its
+   boxes take no typing, its other controls are off, and its button says
+   "Saving…". If the save fails, it can be changed again, with everything
+   still in it. Other forms are not frozen.
+3. "Make it smaller" takes the description as it is when it ends.
+
+`app/web/useLatest.ts` gives a function that has waited the values as they are
+now. The tests are beside each hook in `app/web/`, and in
+`app/web/Feed.test.tsx`.

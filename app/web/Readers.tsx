@@ -11,12 +11,18 @@ const NOTES: Readonly<Record<NonNullable<Choice["note"]>, string>> = {
 };
 
 /** The choice between a public post and a private one, and whom a private one is for. */
-export function ChooseReaders({ readers }: { readers: ReturnType<typeof useReaders> }) {
+export function ChooseReaders({
+  readers,
+  disabled = false,
+}: {
+  readers: ReturnType<typeof useReaders>;
+  disabled?: boolean;
+}) {
   const { isPrivate, setPrivate, choices, canAnswer, toggle } = readers;
   const name = useId();
   return (
     <div className="readers">
-      <fieldset>
+      <fieldset disabled={disabled}>
         <legend className="small">Who can read it</legend>
         <label className="check small">
           <input type="radio" name={name} checked={!isPrivate} onChange={() => setPrivate(false)} />
@@ -30,7 +36,7 @@ export function ChooseReaders({ readers }: { readers: ReturnType<typeof useReade
       {isPrivate && (
         <>
           {choices.length > 0 && (
-            <fieldset>
+            <fieldset disabled={disabled}>
               <legend className="small">You, and the connections you choose</legend>
               {choices.map((c) => (
                 <Connection key={c.publicKey} choice={c} onToggle={() => toggle(c.publicKey)} />

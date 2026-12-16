@@ -98,10 +98,13 @@ describe("the filter", () => {
     thread(item(PHIL, "other", { name: "brian" })),
   ];
 
+  /** Whether the post with this contentid can be seen. A thread that is left out is hidden. */
+  const isShown = (id: string) => screen.getByText(`The text of ${id}`).closest("[hidden]") === null;
+
   test("shows whole threads that those chosen are part of, by key, and says so", async () => {
     const { user, clear } = await draw(threads, [connection(BRIAN, "brian")]);
-    for (const text of ["mine", "answer", "thanks"]) expect(screen.getByText(`The text of ${text}`)).toBeDefined();
-    expect(screen.queryByText("The text of other"), "someone else with the same name").toBeNull();
+    for (const text of ["mine", "answer", "thanks"]) expect(isShown(text)).toBe(true);
+    expect(isShown("other"), "someone else with the same name").toBe(false);
     expect(said()).toContain("Only threads that brian posted or took part in.");
     await user.click(press("Show all"));
     expect(clear).toHaveBeenCalledTimes(1);
@@ -109,8 +112,8 @@ describe("the filter", () => {
 
   test("with nobody chosen shows everything and says nothing", async () => {
     await draw(threads);
-    expect(screen.getByText("The text of mine")).toBeDefined();
-    expect(screen.getByText("The text of other")).toBeDefined();
+    expect(isShown("mine")).toBe(true);
+    expect(isShown("other")).toBe(true);
     expect(said()).toBe("");
   });
 
@@ -118,6 +121,23 @@ describe("the filter", () => {
     await draw([thread(item(ME, "mine"))], [connection(BRIAN, "brian"), connection(PHIL, "phil")]);
     expect(said()).toContain("brian or phil");
     expect(screen.getByText("Nothing from them yet.")).toBeDefined();
+    expect(isShown("mine")).toBe(false);
+  });
+
+  test("keeps a reply and an edit that are open in a thread it leaves out", async () => {
+    const all = { chosen: [], toggle: vi.fn(), clear: vi.fn() };
+    const { user, rerender } = await draw(threads);
+    await user.click(entry("The text of other").getByRole("button", { name: "Reply" }));
+    await user.type(screen.getByRole("textbox", { name: "Reply" }), "Yes");
+    await user.click(entry("The text of mine").getAllByRole("button", { name: "Edit" })[0]!);
+    await user.type(screen.getByRole("textbox", { name: "Text" }), " of it");
+
+    // Nobody in either thread.
+    rerender(<Feed filter={{ ...all, chosen: [connection("d".repeat(64))] }} />);
+    expect(screen.queryByRole("textbox"), "they are hidden").toBeNull();
+    rerender(<Feed filter={all} />);
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Reply" }).value).toBe("Yes");
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" }).value).toBe("The text of mine of it");
   });
 });
 
@@ -206,6 +226,33 @@ describe("responding", () => {
     expect(places).toContain((await screen.findByText(/copies may remain/)).closest('[role="status"]'));
   });
 
+  test("nothing can be typed in a reply while it is saved, and one that fails can be changed again", async () => {
+    const { user } = await draw([thread(item(BRIAN, "post")), thread(item(PHIL, "other"))]);
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof api.reply>>>();
+    vi.mocked(api.reply).mockReturnValue(answer.promise);
+    await user.click(entry("The text of post").getByRole("button", { name: "Reply" }));
+    await user.click(entry("The text of other").getByRole("button", { name: "Reply" }));
+    const [box, other] = screen.getAllByRole<HTMLTextAreaElement>("textbox", { name: "Reply" }) as [
+      HTMLTextAreaElement,
+      HTMLTextAreaElement,
+    ];
+    const form = within(box.closest("form")!);
+    await user.type(box, "Yes");
+    await user.click(form.getByRole("button", { name: "Reply" }));
+    const saving = await form.findByRole<HTMLButtonElement>("button", { name: "Saving…" });
+    expect([saving.disabled, press("Cancel", form).disabled]).toEqual([true, true]);
+    await user.type(box, " and no");
+    expect(box.value).toBe("Yes");
+    expect(document.activeElement, "it can still have the focus").toBe(box);
+    await user.type(other, "Hello");
+    expect(other.value, "another reply goes on").toBe("Hello");
+
+    answer.reject(new Error("the disk is full"));
+    await form.findByRole("button", { name: "Reply" });
+    await user.type(box, " and no");
+    expect(box.value).toBe("Yes and no");
+  });
+
   test('"Cancel" closes the reply and gives the focus back', async () => {
     const { user } = await draw([thread(item(BRIAN, "post"))]);
     await user.click(press("Reply"));
@@ -241,6 +288,18 @@ describe("your own", () => {
     expect(await screen.findByText("All of you")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     expect(document.activeElement, "also when it is another version").toBe(press("Edit"));
+  });
+
+  test("nothing can be typed in an edit while it is saved", async () => {
+    const { user } = await draw([thread(item(ME, "mine", { title: "Hello", text: "All" }))]);
+    vi.mocked(api.edit).mockReturnValue(new Promise(() => undefined));
+    await user.click(press("Edit"));
+    await user.click(press("Save"));
+    expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Saving…" })).disabled).toBe(true);
+    expect(press("Cancel").disabled).toBe(true);
+    const boxes = ["Title", "Text"].map((name) => screen.getByRole<HTMLInputElement>("textbox", { name }));
+    for (const box of boxes) await user.type(box, "!");
+    expect(boxes.map((b) => b.value)).toEqual(["Hello", "All"]);
   });
 
   test("a reply has no title to edit", async () => {
@@ -315,6 +374,28 @@ describe("writing a post", () => {
     await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(1));
     expect(api.post).toHaveBeenLastCalledWith({ text: "Hello", images: [] });
     expect(text.value).toBe("");
+  });
+
+  test("nothing in it can be changed while it is saved", async () => {
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof api.post>>>();
+    vi.mocked(api.post).mockReturnValue(answer.promise);
+    const { user, title, text, post, input, good } = draft();
+    await user.upload(input, good);
+    const alt = await screen.findByRole<HTMLInputElement>("textbox", { name: "Description of the image" });
+    const boxes = [title, text, alt];
+    for (const box of boxes) await user.type(box, "Cats");
+    await user.click(post);
+    await waitFor(() => expect(post.textContent).toBe("Saving…"));
+    for (const box of boxes) await user.type(box, "!");
+    expect(boxes.map((b) => b.value)).toEqual(["Cats", "Cats", "Cats"]);
+    for (const name of ["Add image", "Remove image"]) expect(press(name).disabled).toBe(true);
+    await user.click(screen.getByRole("radio", { name: "Private" }));
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "Public" }).checked).toBe(true);
+
+    answer.resolve(signed());
+    await waitFor(() => expect(post.textContent).toBe("Post"));
+    await user.type(text, "Dogs");
+    expect(text.value).toBe("Dogs");
   });
 
   test("an image stays in the page until the post is sent, and one that is dropped is never sent", async () => {

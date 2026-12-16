@@ -5,11 +5,11 @@ import { choose, type ChosenImage } from "./chosenImage.ts";
 import { useMakeSmaller } from "./useMakeSmaller.ts";
 
 /** A button that asks for an image file. */
-export function AddImage({ onAdd }: { onAdd: (image: ChosenImage) => void }) {
+export function AddImage({ onAdd, disabled = false }: { onAdd: (image: ChosenImage) => void; disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" className="secondary" onClick={() => input.current?.click()}>
+      <button type="button" className="secondary" disabled={disabled} onClick={() => input.current?.click()}>
         Add image
       </button>
       <input
@@ -42,9 +42,14 @@ function Preview({ file }: { file: Blob }) {
   return <img ref={img} alt="" />;
 }
 
-/** One chosen image, with a box for its description. */
-export function Chosen(props: { image: ChosenImage; onChange: (image: ChosenImage) => void; onRemove: () => void }) {
-  const { image, onChange, onRemove } = props;
+/** One chosen image, with a box for its description. Nothing in it can be changed while `saving`. */
+export function Chosen(props: {
+  image: ChosenImage;
+  saving?: boolean;
+  onChange: (image: ChosenImage) => void;
+  onRemove: () => void;
+}) {
+  const { image, saving = false, onChange, onRemove } = props;
   const { failed, makeSmaller } = useMakeSmaller(image, onChange);
   return (
     <div className="chosen" data-testid="chosen-image">
@@ -53,6 +58,7 @@ export function Chosen(props: { image: ChosenImage; onChange: (image: ChosenImag
         <input
           aria-label="Description of the image"
           value={image.alt}
+          readOnly={saving}
           onChange={(e) => onChange({ ...image, alt: e.target.value })}
           placeholder="Describe the image, for someone who cannot see it"
         />
@@ -72,7 +78,7 @@ export function Chosen(props: { image: ChosenImage; onChange: (image: ChosenImag
               Make it smaller
             </button>
           )}
-          <button type="button" className="link small" onClick={onRemove}>
+          <button type="button" className="link small" disabled={saving} onClick={onRemove}>
             Remove image
           </button>
         </div>

@@ -75,6 +75,28 @@ test("it is busy while a change runs", async () => {
   await waitFor(() => expect(result.current.actions.busy).toBe(false));
 });
 
+test("it says which item a reply or an edit is being saved for, in any version", async () => {
+  const replied = Promise.withResolvers<Awaited<ReturnType<typeof api.reply>>>();
+  const edited = Promise.withResolvers<Awaited<ReturnType<typeof api.edit>>>();
+  vi.mocked(api.reply).mockReturnValue(replied.promise);
+  vi.mocked(api.edit).mockReturnValue(edited.promise);
+  const result = start();
+  const now = (ref: string) => [result.current.actions.isReplying(ref), result.current.actions.isEditing(ref)];
+  expect(now(REF)).toEqual([false, false]);
+
+  act(() => void result.current.actions.reply(REF, "Yes"));
+  await waitFor(() => expect(now(REF)).toEqual([true, false]));
+  expect(now(`${BRIAN}/post/2`)).toEqual([true, false]);
+  expect(now(`${BRIAN}/other/1`)).toEqual([false, false]);
+  replied.resolve(signed());
+  await waitFor(() => expect(now(REF)).toEqual([false, false]));
+
+  act(() => void result.current.actions.edit(REF, { text: "Yes" }));
+  await waitFor(() => expect(now(REF)).toEqual([false, true]));
+  edited.resolve(signed());
+  await waitFor(() => expect(now(REF)).toEqual([false, false]));
+});
+
 test("the heading gets the focus after a removal, and not when it fails", async () => {
   vi.mocked(api.remove).mockRejectedValueOnce(new Error("no")).mockResolvedValueOnce(feed());
   const result = start();

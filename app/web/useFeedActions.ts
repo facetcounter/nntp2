@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { moveFocus } from "./focus.ts";
+import { sameItem } from "./itemKey.ts";
 import { lastError } from "./lastError.ts";
 import { useEdit, useFeedBusy, useReact, useRemove, useReply, useUnreact } from "./queries.ts";
 
@@ -9,6 +10,9 @@ const REMOVED = "Removed from your repository. If you had published it, copies m
 /** What a thread can do to your content, each returning whether it worked. */
 export interface FeedActions {
   readonly busy: boolean;
+  /** Whether a reply to this item, or an edit of it, is being saved. */
+  readonly isReplying: (ref: string) => boolean;
+  readonly isEditing: (ref: string) => boolean;
   readonly reply: (ref: string, text: string) => Promise<boolean>;
   readonly react: (ref: string, emoji: string, remove: boolean) => Promise<boolean>;
   readonly edit: (ref: string, change: { title?: string; text: string; leaveOut?: boolean }) => Promise<boolean>;
@@ -43,6 +47,9 @@ export function useFeedActions() {
 
   const actions: FeedActions = {
     busy,
+    // Any version: the feed can have a newer one before the change has ended.
+    isReplying: (ref) => reply.isPending && sameItem(reply.variables.ref, ref),
+    isEditing: (ref) => edit.isPending && sameItem(edit.variables.ref, ref),
     reply: (ref, text) => done(reply.mutateAsync({ ref, text })),
     react: (ref, emoji, remove) =>
       remove ? done(unreact.mutateAsync({ ref, emoji }), REMOVED) : done(react.mutateAsync({ ref, emoji })),

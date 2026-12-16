@@ -22,6 +22,8 @@ export function useRespond(ref: string, actions: FeedActions) {
     toggle: () => setReplying(!replying),
     /** Closes the box and keeps what is in it. */
     cancel: () => setReplying(false),
+    /** Whether the reply is being saved. Nothing can be typed then, or it would be lost. */
+    saving: actions.isReplying(ref),
     canSend: !actions.busy && text.trim() !== "",
     send: () =>
       void actions.reply(ref, text).then((ok) => {

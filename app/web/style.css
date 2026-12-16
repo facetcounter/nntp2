@@ -363,7 +363,8 @@ select {
   color: var(--muted);
   opacity: 1;
 }
-input[hidden] {
+input[hidden],
+.posts[hidden] {
   display: none;
 }
 form .row {
@@ -665,6 +666,11 @@ button.summary.stopped {
 }
 .compose {
   margin-top: 8px;
+}
+/* While it is saved. The delay keeps a quick save from flickering. */
+.compose[aria-busy="true"] {
+  opacity: 0.6;
+  transition: opacity 0.2s 0.2s;
 }
 .card.compose {
   margin-top: 0;
