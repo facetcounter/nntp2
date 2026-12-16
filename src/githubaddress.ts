@@ -40,6 +40,23 @@ export function gitAddress(address: string): string {
   return found === undefined ? address : httpsAddress(found);
 }
 
+/**
+ * `address` with no user name or password in it. One over SSH keeps its user
+ * name, such as `git`, because SSH needs it and it is no secret.
+ */
+function withoutSignIn(address: string): string {
+  return isSsh(address)
+    ? address.replace(/^([a-z0-9+.-]+:\/\/[^/?#:@]*):[^/?#]*@/i, "$1@")
+    : address.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, "$1");
+}
+
+/**
+ * The address to read someone else at, for one that was typed or pasted: as
+ * `gitAddress` gives it, and with no sign-in, which reading never uses. A
+ * connection's address is published, and a token in it would be too.
+ */
+export const readingAddress = (address: string) => gitAddress(withoutSignIn(address));
+
 /** Whether git reaches `address` over SSH: `ssh://…`, or `<user>@<host>:<path>` with or without the user. */
 function isSsh(address: string): boolean {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(address)) return /^(git\+)?ssh(\+git)?:/i.test(address);
@@ -53,7 +70,7 @@ function isSsh(address: string): boolean {
  * the public one cannot be known from it. Never holds a user name or a password.
  */
 export function publicAddress(address: string): string | undefined {
-  const bare = address.replace(/^(https?:\/\/)[^/?#]*@/i, "$1");
+  const bare = withoutSignIn(address);
   const found = githubRepository(bare);
   if (found !== undefined) return httpsAddress(found);
   return isSsh(bare) ? undefined : bare;
@@ -96,12 +113,12 @@ export type Who = { readonly account: string } | { readonly location: string };
 
 /** Reads what someone typed or pasted. Undefined when it can be neither. */
 export function readWho(text: string): Who | undefined {
-  const who = text.trim();
+  const who = withoutSignIn(text.trim());
   if (who === "" || /\s/.test(who)) return undefined;
   const account = ACCOUNT_ONLY.exec(who)?.[1];
   if (account !== undefined) return { account };
   const short = repository(SHORT.exec(who));
   if (short !== undefined) return { location: httpsAddress(short) };
   // Any other address has a host or is a path, and either has one of these.
-  return /[/:]/.test(who) ? { location: gitAddress(who) } : undefined;
+  return /[/:]/.test(who) ? { location: readingAddress(who) } : undefined;
 }

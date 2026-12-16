@@ -83,7 +83,10 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    you can read would look well on your computer and be missing for everyone
    else. `anonymousEnv` reads an SSH address on GitHub over HTTPS, for that one
    run of git. Never write another address in the profile or in the copy for
-   this: the line is what the user chose to publish.
+   this: the line is what the user chose to publish. The one thing taken out
+   of it is a sign-in: pass an address that someone gave through
+   `readingAddress` in `src/githubaddress.ts`, because the profile is public
+   and a token in it would be too.
 14. `findConnections` reads a profile with `peek`, which keeps no copy, and
    checks it as any other. What it finds is an offer and not a connection.
    The key it gives comes from the repository itself, so `Added` in

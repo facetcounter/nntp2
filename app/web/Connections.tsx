@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { gitAddress } from "../../src/githubaddress.ts";
+import { readingAddress } from "../../src/githubaddress.ts";
 import type { ConnectionView } from "../types.ts";
 import { Dialog, ErrorText, Notice, when } from "./common.tsx";
 import { FindConnection } from "./FindConnection.tsx";
@@ -207,7 +207,11 @@ function AddConnection({ onClose }: { onClose: () => void }) {
         className="add-connection"
         onSubmit={(e) => {
           e.preventDefault();
-          connect.mutate({ location: gitAddress(location), ...(name ? { alias: name } : {}), ...(key ? { key } : {}) });
+          connect.mutate({
+            location: readingAddress(location),
+            ...(name ? { alias: name } : {}),
+            ...(key ? { key } : {}),
+          });
         }}
       >
         <label>

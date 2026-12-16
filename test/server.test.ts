@@ -217,7 +217,7 @@ test("publish lists what is not published, needs confirm, then commits and pushe
       older: 0,
       upgrades: [],
     });
-    assert.deepEqual(remoteFiles(user.url, user.me).sort(), [".gitignore", `${pk}/profile.txt`]);
+    assert.deepEqual(remoteFiles(user.url, user.me).sort(), [".gitignore", `${pk}/index.json`, `${pk}/profile.txt`]);
   } finally {
     app.close();
   }

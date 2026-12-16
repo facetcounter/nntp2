@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { PRIVATE_WARNING, type Section, sectionOf, type SectionState } from "../../src/privacy.ts";
+import { INDEX_NOTE, PRIVATE_WARNING, type Section, sectionOf, type SectionState } from "../../src/privacy.ts";
 import type { PublishState, Removable } from "../types.ts";
 import { Dialog, ErrorText, when } from "./common.tsx";
 import { lastFetched } from "./fetches.ts";
@@ -178,6 +178,7 @@ function Confirm(props: {
           </Unpublished>
         );
       })}
+      {state.changes.length > 0 && <p className="muted small">{INDEX_NOTE}</p>}
       {stop.length > 0 && (
         <p className="muted small">
           From then on "Publish" does not ask about it. You can turn this back on under "Preferences".

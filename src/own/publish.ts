@@ -18,18 +18,20 @@ import {
   unpushedFiles,
 } from "../git.ts";
 import { sizeText } from "../image.ts";
+import { buildIndex, INDEX } from "../indexfile.ts";
 import { isReaction, type Item, readItem, reactionEmoji } from "../item.ts";
 import type { Bytes } from "../keys.ts";
 import { isSealed } from "../private.ts";
 import { encryptionOf } from "../seal.ts";
 import { formatRef } from "../ref.ts";
 import { changesSince, FORMAT, now } from "../signed.ts";
-import { ITEM_PATH, readTree, spareFiles } from "../tree.ts";
+import { ITEM_PATH, readTree, spareFiles, type Tree } from "../tree.ts";
 import type { Change, PublishState, Removable } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
 import { keyInUnpushed, keyState, loadKeyFile } from "./keyfile.ts";
 import { changing } from "./lock.ts";
 import { readOwnProfile } from "./profile.ts";
+import { replaceFile } from "./write.ts";
 
 /**
  * The paths a publish commits: the user's tree and `.gitignore`. Nothing else
@@ -40,12 +42,25 @@ function publishPaths(publicKey: string): string[] {
   return [publicKey, ".gitignore"];
 }
 
+/** The path of an index, relative to the content repository. */
+const INDEX_PATH = /^[0-9a-f]{64}\/index\.json$/;
+
 /**
  * What is saved and not published yet, and what would stop a publish. Reads
  * only from disk: the count of unpushed commits is as of the last push or
- * fetch.
+ * fetch. An index that is missing or stale is not a change: the next publish
+ * of anything else writes it.
  */
 export async function publishState(meDir: string, keyFile: string, branch?: string): Promise<PublishState> {
+  return (await stateAndTree(meDir, keyFile, branch)).state;
+}
+
+/** The `PublishState`, and the tree that it was made from. */
+async function stateAndTree(
+  meDir: string,
+  keyFile: string,
+  branch?: string,
+): Promise<{ state: PublishState; tree: Tree }> {
   // Before the changes are read: a commit made in between then gives a hash that no publish accepts.
   const head = headCommit(meDir);
   const identity = await loadKeyFile(keyFile);
@@ -89,8 +104,9 @@ export async function publishState(meDir: string, keyFile: string, branch?: stri
   }
   const formats = [...(tree.profile === undefined ? [] : [tree.profile]), ...tree.items].map((file) => file.format);
   const items = new Map([...tree.items, ...tree.sealed].map((i) => [`${formatRef(i.key)}.txt`, i]));
+  const listed = changes(meDir, publishPaths(publicKey)).filter((c) => !INDEX_PATH.test(c.path));
   const changed = await Promise.all(
-    changes(meDir, publishPaths(publicKey)).map(async (c): Promise<Change> => {
+    listed.map(async (c): Promise<Change> => {
       const item = items.get(c.path);
       const secret =
         item === undefined
@@ -99,7 +115,7 @@ export async function publishState(meDir: string, keyFile: string, branch?: stri
       return { ...c, what: secret ? "a private post" : describe(c.path, items), private: secret };
     }),
   );
-  return {
+  const state = {
     hash: await hashOf(meDir, head, changed),
     changes: changed,
     ...(await unpushedOf(meDir)),
@@ -109,12 +125,14 @@ export async function publishState(meDir: string, keyFile: string, branch?: stri
     older: formats.filter((format) => format < FORMAT).length,
     upgrades: changesSince(Math.min(FORMAT, ...formats)),
   };
+  return { state, tree };
 }
 
 /**
  * The `hash` of a `PublishState`. It covers what is in each file, because a
  * file can change again and still be the same line in the list. The commits
- * not pushed are covered by the newest, which names those before it.
+ * not pushed are covered by the newest, which names those before it. The index
+ * is not in it, because it follows from the rest.
  */
 async function hashOf(meDir: string, head: string | undefined, changed: readonly Change[]): Promise<string> {
   const files: (readonly string[])[] = [];
@@ -153,7 +171,8 @@ async function isPrivateFile(raw: Bytes): Promise<boolean> {
 async function unpushedOf(
   meDir: string,
 ): Promise<Pick<PublishState, "unpushed" | "unpushedPrivate" | "unpushedPublic">> {
-  const commits = unpushedFiles(meDir);
+  // Every publish changes the index, so it says nothing about whether one was public.
+  const commits = unpushedFiles(meDir).map((files) => files.filter((f) => !INDEX_PATH.test(f.path)));
   const itemBlobs = commits.flatMap((files) => files.filter((f) => ITEM_PATH.test(f.path)).map((f) => f.blob));
   const secret = new Set<string>();
   for (const [name, raw] of blobs(meDir, itemBlobs)) if (await isPrivateFile(raw)) secret.add(name);
@@ -197,20 +216,20 @@ export interface Published {
 }
 
 /**
- * Verifies the user's tree, commits it and `.gitignore` as the user's handle
- * and public key, and pushes. Commits nothing if any file has a problem, or
- * if a commit that it would push holds the key. A failed push leaves the
- * commit, and the next publish pushes it. Never pulls, merges or forces. Other
- * changes wait for the commit, and not for the push.
+ * Verifies the user's tree, writes its index, commits both and `.gitignore`
+ * as the user's handle and public key, and pushes. Commits nothing if any file
+ * has a problem, or if a commit that it would push holds the key. A failed
+ * push leaves the commit, and the next publish pushes it. Never pulls, merges
+ * or forces. Other changes wait for the commit, and not for the push.
  *
  * `shown` is the `hash` of the state that the user saw. When something else
  * would be published by now, nothing is. Without it, whatever is there is
  * published, so leave it out only where nobody was shown anything.
  */
 export async function publish(meDir: string, keyFile: string, branch?: string, shown?: string): Promise<Published> {
-  const { before, tip } = await changing(meDir, async () => {
+  const { committed, tip } = await changing(meDir, async () => {
     await keepBytesOf(meDir, keyFile);
-    const before = await publishState(meDir, keyFile, branch);
+    const { state: before, tree } = await stateAndTree(meDir, keyFile, branch);
     if (before.problems.length > 0) {
       throw new PublishError(`nothing was published:\n  ${before.problems.join("\n  ")}`);
     }
@@ -220,19 +239,18 @@ export async function publish(meDir: string, keyFile: string, branch?: string, s
       );
     }
     const { publicKey } = await loadKeyFile(keyFile);
-    if (before.changes.length > 0) {
+    const committed = before.changes.map((c) => c.path);
+    if (committed.length > 0) {
+      const index = `${publicKey}/${INDEX}`;
+      await replaceFile(meDir, path.join(meDir, index), buildIndex(publicKey, tree));
+      committed.push(...changes(meDir, [index]).map((c) => c.path));
       const profile = await readOwnProfile(meDir, publicKey);
-      commit(
-        meDir,
-        before.changes.map((c) => c.path),
-        `Publish ${now()}`,
-        {
-          name: profile?.handle ?? publicKey.slice(0, 16),
-          email: `${publicKey}@nntp2.invalid`,
-        },
-      );
+      commit(meDir, committed, `Publish ${now()}`, {
+        name: profile?.handle ?? publicKey.slice(0, 16),
+        email: `${publicKey}@nntp2.invalid`,
+      });
     }
-    return { before, tip: headCommit(meDir) };
+    return { committed, tip: headCommit(meDir) };
   });
   let pushed = false;
   if (tip !== undefined && unpushed(meDir, tip) > 0) {
@@ -254,5 +272,5 @@ export async function publish(meDir: string, keyFile: string, branch?: string, s
     }
     pushed = true;
   }
-  return { committed: before.changes.map((c) => c.path), pushed, state: await publishState(meDir, keyFile, branch) };
+  return { committed, pushed, state: await publishState(meDir, keyFile, branch) };
 }

@@ -261,7 +261,17 @@ What a command is called, what it takes and how it prints are in the
    branch. Switching it would mix an experiment with real content.
 6. Compare `shown` with the `hash` of the state inside `changing`, just before
    the commit. Put anything new that a publish sends into `hashOf` in
-   `src/own/publish.ts`, or it can go out without the user having seen it.
+   `src/own/publish.ts`, or it can go out without the user having seen it. The
+   index is the exception, because it follows from the rest.
+7. Only `publish` writes `index.json`, with `buildIndex` in
+   `src/indexfile.ts`, after it has checked the tree and before it commits. A
+   post that is not published is then never in it. Nothing else writes it or
+   repairs it.
+8. Leave the index out of `changes` in `publishState`, and out of what decides
+   whether a commit not pushed is public or private. A stale index alone would
+   otherwise ask a user to publish who has written nothing, and a private post
+   would count as a public change. `INDEX_NOTE` in `src/privacy.ts` tells the
+   user that it goes along.
 
 ## Messages
 

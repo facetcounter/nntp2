@@ -343,6 +343,7 @@ src/connectionline.ts a connection line as text to copy, paste and edit
 src/contrast.ts  how well one colour stands out on another, for the themes and their tests
 src/image.ts     images: their names and limits, and removing what a camera wrote in them
 src/ref.ts       references
+src/indexfile.ts the index: the list of everything a user publishes, with the hash of each file
 src/githubaddress.ts the addresses of repositories on GitHub, your own two, and what someone types to find one
 src/config.ts    configuration, and the secrets in .env (command-line tool only)
 src/github.ts    what only GitHub can do: making your content repository, listing an account's (Node only)
@@ -357,7 +358,7 @@ src/own/profile.ts your profile and its connections
 src/own/repository.ts cloning me/, and your status
 src/own/items.ts new items, images, edits, removals, reactions
 src/own/upgrade.ts signing your files again in the newest format
-src/own/publish.ts what is not published yet, and publishing (index.json not written)
+src/own/publish.ts what is not published yet, writing the index, and publishing
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
 src/ghosts.ts    copies of people you do not follow, and what is known about them (Node only)
 src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, names
@@ -496,12 +497,14 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    warning of its own: that publishing is permanent, and what a private post
    does not protect. It asks once, before it does anything; `--yes` skips the question,
    and `--json` needs it. A push that fails leaves the commit, and the next
-   `repository publish` pushes it. It never pulls, merges or forces. It does
-   not write `index.json` yet. It refuses an image that is not what its name
-   says or that no post of yours uses, and warns when everything in your tree
-   comes to more than 500 MB. `repository changes` shows the same list, and
-   what would stop a publish, and publishes nothing. It also says how many
-   of your files are in an older version of the format.
+   `repository publish` pushes it. It never pulls, merges or forces. It
+   writes `index.json`, the list of what you publish, and commits it with the
+   rest. A list that is missing or out of date is not a change by itself: the
+   next publish of anything brings it up to date. It refuses an image that is
+   not what its name says or that no post of yours uses, and warns when
+   everything in your tree comes to more than 500 MB. `repository changes`
+   shows the same list, and what would stop a publish, and publishes nothing. It
+   also says how many of your files are in an older version of the format.
 
    `repository upgrade` signs those again in the newest version, at the same
    paths and with the same ids, versions and times, so replies to them still
@@ -514,7 +517,9 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    `connections/`, reads the one profile in it, and adds a `connection` line
    for that public key to your profile, with the handle it found and your
    alias if you gave one that is not that handle. The address of any page of
-   a repository on GitHub is taken for the repository. It refuses a repository with no profile or with
+   a repository on GitHub is taken for the repository. A user name or a
+   password in an HTTPS address, such as a token, is taken out: your profile is
+   public, and reading never signs in. It refuses a repository with no profile or with
    more than one, your own repository, a public key you already have a
    connection to, a `--key` that does not match, and a name that another
    connection already uses: pass `--alias` then. It prints the public key
