@@ -340,6 +340,7 @@ install/install.sh   installs what nntp2 needs, sets up your terminal, and signs
 install/Brewfile     the tools Homebrew installs
 docs/accessibility.md  what to check by hand in the app, with the keyboard and with a screen reader
 scripts/worktree.sh  makes a worktree for a branch, set up to act as a user
+scripts/work-status.ts says what is merged, what needs a pull request and what is unfinished
 scripts/sim.sh       runs the app for several users
 scripts/experiment.ts starts and resets a branch of everyone's content repository
 scripts/walkthrough.ts runs docs/walkthrough.md in Chrome, on a branch
@@ -832,6 +833,18 @@ scripts/worktree.sh profile-bio ../nntp2-sim/brianKantor
 3. A worktree has no `me/` or `connections/` of its own. Its
    `config/local.json` points at the user's, so the key file stays where it
    is and is never copied or linked.
+
+To see what is merged, what needs a pull request and what is unfinished:
+
+```
+npm run work-status                       every checkout beside this one
+npm run work-status -- --check            run npm run check in each worktree with work in it too
+npm run work-status -- ~/other/nntp2      look for checkouts there too
+```
+
+It deletes nothing. It prints the commands that remove what is merged, for
+you to run. It needs `gh`, signed in, and uses `lsof` to see which worktrees
+are in use.
 
 The [branches-and-worktrees](.claude/skills/branches-and-worktrees/SKILL.md)
 skill has the rules.
