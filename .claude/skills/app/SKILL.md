@@ -190,8 +190,18 @@ does is in "The local app" in the [README](../../../README.md).
 20. Keep the box of `app/web/Update.tsx` on every screen, also before the user
    is set up and under an error of the status. A profile in a newer format
    leaves nothing else that works, and an update is what puts it right.
-21. Put `Troubleshoot` wherever the page says that a repository could not be
-   read. The message says what failed, and the user needs what to do.
+21. Put a way to test a repository wherever the page says that it could not be
+   read. The message says what failed, and the user needs what to do. For a
+   connection, link to `testConnection` in `app/web/usePage.ts`, which opens
+   the page of connections and tests it. For an address that is no connection
+   yet, put `Troubleshoot` beside it. Both show `Checks` from
+   `app/web/Troubleshoot.tsx`.
+22. Keep the page of connections, `app/web/ConnectionsPage.tsx`, about other
+   people. Say what is known about one of them in the row under their own, where
+   the warnings and the checks are. Test nobody until the user presses: a test
+   tells the host who is reading. "Test all" tests one at a time, so that a long
+   list does not open many connections to one host at once.
+23. Say "Remove" for taking out a connection, as the verb does.
 
 ## Ghosts
 

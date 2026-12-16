@@ -1,31 +1,25 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { readingAddress } from "../../src/githubaddress.ts";
 import type { ConnectionView } from "../types.ts";
 import { Dialog, ErrorText, Notice, when } from "./common.tsx";
 import { FindConnection } from "./FindConnection.tsx";
-import { moveFocus } from "./focus.ts";
 import { GhostMark } from "./Ghost.tsx";
 import { connectionName } from "./names.ts";
 import { useConnect, useConnections, useConnectionsBusy, useDisconnect } from "./queries.ts";
 import { Troubleshoot } from "./Troubleshoot.tsx";
+import { useConnectionDialog } from "./useConnectionDialog.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { useConnectionLine } from "./useConnectionLine.ts";
+import { ADD_CONNECTION, testConnection } from "./usePage.ts";
 
-/** Shown after a disconnect. Matches `DISCONNECTED` in src/connections.ts. */
+/** Shown after a connection is removed. Matches `DISCONNECTED` in src/connections.ts. */
 const DISCONNECTED =
   "Your profile listed this connection publicly while the line was there, and copies of that profile may remain.";
 
-/** Your connections, which filter the feed when pressed, adding one, and the strays. */
+/** Your connections, which filter the feed when pressed, the way to add one, and the strays. */
 export function ConnectionsBar({ filter }: { filter: ConnectionFilter }) {
   const { data: list, error } = useConnections();
-  const [adding, setAdding] = useState(false);
-  /** The public key of the connection whose details are open. */
-  const [shown, setShown] = useState<string>();
-  const [notice, setNotice] = useState<string>();
-  const heading = useRef<HTMLHeadingElement>(null);
-  /** The button that opened the details, which goes when its connection does. */
-  const opener = useRef<HTMLButtonElement>(null);
-  const details = list?.connections.find((c) => c.connection.publicKey === shown);
+  const { heading, removed, open, shown } = useConnectionDialog(list?.connections);
 
   return (
     <aside className="connections-bar" aria-label="Connections">
@@ -33,7 +27,7 @@ export function ConnectionsBar({ filter }: { filter: ConnectionFilter }) {
         Connections
       </h2>
       <ErrorText error={error} />
-      <Notice>{notice}</Notice>
+      <Notice>{removed !== undefined && removedText(removed)}</Notice>
       {list !== undefined && list.connections.length === 0 && (
         <p className="muted small">No connections in your profile yet.</p>
       )}
@@ -45,17 +39,14 @@ export function ConnectionsBar({ filter }: { filter: ConnectionFilter }) {
               c={c}
               chosen={filter.chosen.some((f) => f.connection.publicKey === c.connection.publicKey)}
               onToggle={() => filter.toggle(c.connection.publicKey)}
-              onDetails={(button) => {
-                opener.current = button;
-                setShown(c.connection.publicKey);
-              }}
+              onDetails={(button) => open(c, "details", button)}
             />
           ))}
         </ul>
       )}
-      <button className="small" aria-label="Add connection" onClick={() => setAdding(true)}>
+      <a className="add" href={ADD_CONNECTION} aria-label="Add connection">
         Add
-      </button>
+      </a>
       {list !== undefined && list.strays.length > 0 && (
         <>
           <h3>Not in your profile</h3>
@@ -72,22 +63,14 @@ export function ConnectionsBar({ filter }: { filter: ConnectionFilter }) {
           </ul>
         </>
       )}
-      {adding && <AddConnection onClose={() => setAdding(false)} />}
-      {details && (
-        <Details
-          c={details}
-          onClose={() => setShown(undefined)}
-          onRemoved={() => {
-            setNotice(
-              `Removed ${details.dir} from your profile. ${DISCONNECTED} Nothing is published until you press "Publish".`,
-            );
-            moveFocus(opener.current, heading.current);
-          }}
-        />
-      )}
+      {shown && <ConnectionDialog {...shown} />}
     </aside>
   );
 }
+
+/** What to say once the connection whose copy is `dir` is removed. */
+export const removedText = (dir: string): string =>
+  `Removed ${dir} from your profile. ${DISCONNECTED} Nothing is published until you press "Publish".`;
 
 /** One connection: a button that filters the feed to it, its details, and its warnings. */
 function ConnectionRow(props: {
@@ -114,15 +97,25 @@ function ConnectionRow(props: {
           {w}
         </p>
       ))}
-      {(c.unreachable || !c.cloned) && <Troubleshoot who={c.connection.publicKey} />}
+      {(c.unreachable || !c.cloned) && (
+        <a className="small" href={testConnection(c.connection.publicKey)} aria-label={`Troubleshoot ${name}`}>
+          Troubleshoot
+        </a>
+      )}
     </li>
   );
 }
 
-/** Everything about one connection, and "Disconnect", which asks first. */
-function Details({ c, onClose, onRemoved }: { c: ConnectionView; onClose: () => void; onRemoved: () => void }) {
+/** Everything about one connection, and "Remove", which asks first. With `start` as "remove", it is only the question. */
+export function ConnectionDialog(props: {
+  c: ConnectionView;
+  start: "details" | "remove";
+  onClose: () => void;
+  onRemoved: () => void;
+}) {
+  const { c, start, onClose, onRemoved } = props;
   const { connection, profile } = c;
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(start === "remove");
   const disconnect = useDisconnect();
   const busy = useConnectionsBusy();
   const name = connectionName(c);
@@ -133,14 +126,14 @@ function Details({ c, onClose, onRemoved }: { c: ConnectionView; onClose: () => 
   };
   if (asking) {
     return (
-      <Dialog key="ask" title={`Disconnect from ${name}?`} onClose={onClose}>
-        <p>Remove this connection from your profile and delete its copy? {DISCONNECTED}</p>
+      <Dialog key="ask" title={`Remove ${name} from your connections?`} onClose={onClose}>
+        <p>This takes the connection out of your profile and deletes its copy. {DISCONNECTED}</p>
         <div className="row end">
-          <button className="secondary" onClick={() => setAsking(false)}>
+          <button className="secondary" onClick={() => (start === "remove" ? onClose() : setAsking(false))}>
             Cancel
           </button>
           <button disabled={busy} onClick={remove}>
-            Disconnect
+            Remove
           </button>
         </div>
       </Dialog>
@@ -176,7 +169,7 @@ function Details({ c, onClose, onRemoved }: { c: ConnectionView; onClose: () => 
           Close
         </button>
         <button className="secondary" onClick={() => setAsking(true)}>
-          Disconnect
+          Remove
         </button>
       </div>
     </Dialog>
@@ -184,21 +177,26 @@ function Details({ c, onClose, onRemoved }: { c: ConnectionView; onClose: () => 
 }
 
 /**
- * The dialog that adds a connection, then shows their public key to check.
+/**
+ * The form that adds a connection, then shows their public key to check.
  * Finding someone fills in the boxes, and each can be changed by hand. `line`
- * is what is in them at first.
+ * is what is in them at first. `onDone` is called when nothing in it is wanted
+ * any more, and `dismiss` is what the button for that says.
  */
-export function AddConnection({ onClose, line: start }: { onClose: () => void; line?: string }) {
+export function AddConnection(props: { onDone: () => void; line?: string; dismiss?: string }) {
+  const { onDone, line: start, dismiss = "Clear" } = props;
   const fields = useConnectionLine(start);
   const connect = useConnect();
   const { line, location, name, key, problem } = fields;
   // The new one is the last. Another can have the same location, with a key that is not the one just added.
   const added = connect.data?.connections.at(-1);
-  if (added !== undefined) return <Added c={added} onClose={onClose} />;
+  // It empties once they are added, so nothing may be typed in it until then.
+  const saving = connect.isPending || added !== undefined;
 
   return (
-    <Dialog key="form" title="Add connection" onClose={onClose}>
+    <>
       <FindConnection
+        saving={saving}
         location={location}
         onLocation={fields.setLocation}
         onFound={fields.fill}
@@ -221,13 +219,19 @@ export function AddConnection({ onClose, line: start }: { onClose: () => void; l
             value={location}
             onChange={(e) => fields.setLocation(e.target.value)}
             placeholder="https://github.com/<them>/<handle>-nntp2.git"
+            readOnly={saving}
             required
           />
         </label>
         <div className="choices">
           <label>
             Display name <span className="muted small">(optional)</span>
-            <input value={name} onChange={(e) => fields.setName(e.target.value)} placeholder="enter name here" />
+            <input
+              value={name}
+              onChange={(e) => fields.setName(e.target.value)}
+              placeholder="enter name here"
+              readOnly={saving}
+            />
           </label>
           <label>
             Their public key <span className="muted small">(optional)</span>
@@ -235,6 +239,7 @@ export function AddConnection({ onClose, line: start }: { onClose: () => void; l
               value={key}
               onChange={(e) => fields.setKey(e.target.value)}
               placeholder="checked against their profile"
+              readOnly={saving}
             />
           </label>
         </div>
@@ -249,6 +254,7 @@ export function AddConnection({ onClose, line: start }: { onClose: () => void; l
             onChange={(e) => fields.setLine(e.target.value)}
             rows={3}
             spellCheck={false}
+            readOnly={saving}
             placeholder="connection: key=<public key> type=pull location=<git URL>"
           />
         </label>
@@ -258,24 +264,25 @@ export function AddConnection({ onClose, line: start }: { onClose: () => void; l
         </p>
         <Notice className="warning">{problem}</Notice>
         <ErrorText error={connect.error} />
-        {connect.error && location !== "" && <Troubleshoot who={location} />}
+        {connect.error && location !== "" && <Troubleshoot key={location} who={location} />}
         <div className="row end">
-          <button type="button" className="secondary" onClick={onClose}>
-            Cancel
+          <button type="button" className="secondary" disabled={saving} onClick={onDone}>
+            {dismiss}
           </button>
-          <button type="submit" disabled={connect.isPending || problem !== undefined}>
+          <button type="submit" disabled={saving || problem !== undefined}>
             {connect.isPending ? "Working…" : "Add connection"}
           </button>
         </div>
       </form>
-    </Dialog>
+      {added !== undefined && <Added c={added} onClose={onDone} />}
+    </>
   );
 }
 
 /** What the user must know about a connection they just added. */
 function Added({ c, onClose }: { c: ConnectionView; onClose: () => void }) {
   return (
-    <Dialog key="added" title={`Added ${connectionName(c)}`} onClose={onClose}>
+    <Dialog title={`Added ${connectionName(c)}`} onClose={onClose}>
       <p>Their public key:</p>
       <pre data-testid="added-key">{c.connection.publicKey}</pre>
       <p className="warning small">Check that this is the public key they gave you.</p>

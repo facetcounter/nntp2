@@ -95,7 +95,9 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    an earlier one failed. A failure is a `problem` only if it stops a fetch,
    and otherwise a `note`. Add a failure that people meet to `FIXES` with
    what to do, in words for someone who does not know git. Do not test or
-   advise a sign-in: reading never uses one.
+   advise a sign-in: reading never uses one. The page of connections puts the
+   result beside the connection it is of by `location`, so always give the
+   address that was tested.
 
 ## Ghosts
 

@@ -1,19 +1,23 @@
 import { useState } from "react";
-import type { Check } from "../types.ts";
-import { Dialog, ErrorText } from "./common.tsx";
+import type { Check, Troubleshooting } from "../types.ts";
+import { ErrorText } from "./common.tsx";
+import { usePanelFocus } from "./focus.ts";
 import { useTroubleshoot } from "./queries.ts";
 
 /**
- * A link that tests what fetching needs, and shows what it found. `who` is a
- * connection's public key or an address.
+ * A button that tests what fetching from `who` needs, and shows what it found
+ * in its place. `who` is an address that is no connection yet: the page of
+ * connections tests those that are.
  */
 export function Troubleshoot({ who }: { who: string }) {
   const [open, setOpen] = useState(false);
+  const { opener, box } = usePanelFocus<HTMLDivElement>(open);
   const test = useTroubleshoot();
   const start = () => test.mutate(who);
-  return (
-    <>
+  if (!open) {
+    return (
       <button
+        ref={opener}
         type="button"
         className="link small"
         onClick={() => {
@@ -23,39 +27,51 @@ export function Troubleshoot({ who }: { who: string }) {
       >
         Troubleshoot
       </button>
-      {open && (
-        <Dialog title="Troubleshooting" onClose={() => setOpen(false)}>
-          <div role="status">
-            {test.isPending && <p className="muted">Testing what fetching needs. This can take a minute…</p>}
-            {test.data !== undefined && (
-              <>
-                <p className="small">
-                  Reading <code>{test.data.location}</code>
-                </p>
-                <p>{verdict(test.data.checks)}</p>
-              </>
-            )}
-          </div>
-          <ErrorText error={test.error} />
-          <ul className="checks small">
-            {test.data?.checks.map((c) => (
-              <li key={c.name} className={c.result} data-testid="check">
-                <strong>{c.name}:</strong> {RESULTS[c.result]}
-                <p className="muted">{c.detail}</p>
-                {c.fix !== undefined && <p>{c.fix}</p>}
-              </li>
-            ))}
-          </ul>
-          <div className="row end">
-            <button type="button" className="secondary" onClick={() => setOpen(false)}>
-              Close
-            </button>
-            <button type="button" disabled={test.isPending} onClick={start}>
-              Test again
-            </button>
-          </div>
-        </Dialog>
-      )}
+    );
+  }
+  return (
+    <div ref={box} className="troubleshooting" role="group" aria-label="Troubleshooting" tabIndex={-1}>
+      <div role="status">
+        {test.isPending && <p className="muted small">Testing what fetching needs. This can take a minute…</p>}
+        {test.data !== undefined && <p>{verdict(test.data)}</p>}
+      </div>
+      <ErrorText error={test.error} />
+      {test.data !== undefined && <Checks tested={test.data} />}
+      <div className="row">
+        <button type="button" className="secondary small" onClick={() => setOpen(false)}>
+          Close
+        </button>
+        <button
+          type="button"
+          className="small"
+          aria-disabled={test.isPending}
+          onClick={() => {
+            if (!test.isPending) start();
+          }}
+        >
+          Test again
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** What a test looked at, one thing at a time, with what to do about each that is wrong. */
+export function Checks({ tested }: { tested: Troubleshooting }) {
+  return (
+    <>
+      <p className="small">
+        Reading <code>{tested.location}</code>
+      </p>
+      <ul className="checks small">
+        {tested.checks.map((c) => (
+          <li key={c.name} className={c.result} data-testid="check">
+            <strong>{c.name}:</strong> {RESULTS[c.result]}
+            <p className="muted">{c.detail}</p>
+            {c.fix !== undefined && <p>{c.fix}</p>}
+          </li>
+        ))}
+      </ul>
     </>
   );
 }
@@ -66,8 +82,10 @@ const RESULTS: Readonly<Record<Check["result"], string>> = {
   problem: "no",
 };
 
-function verdict(checks: readonly Check[]): string {
-  return checks.some((c) => c.result === "problem")
+/** Whether something that was tested stops a fetch. */
+export const stopped = (tested: Troubleshooting): boolean => tested.checks.some((c) => c.result === "problem");
+
+export const verdict = (tested: Troubleshooting): string =>
+  stopped(tested)
     ? "Something stops a fetch. What to do is under the tests that failed."
-    : 'Nothing stops a fetch now. Close this and press "Fetch".';
-}
+    : "Nothing stops a fetch now.";

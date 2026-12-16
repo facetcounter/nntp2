@@ -2,8 +2,9 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import type { Connections, FoundConnections } from "../types.ts";
 import { api } from "./api.ts";
-import { ConnectionsBar } from "./Connections.tsx";
+import { AddConnection, ConnectionsBar } from "./Connections.tsx";
 import { BRIAN, connection, connections, ME, PHIL, serve, show } from "./testing.tsx";
+import { ADD_CONNECTION, testConnection } from "./usePage.ts";
 
 vi.mock("./api.ts");
 
@@ -36,52 +37,20 @@ describe("the list", () => {
   });
 
   test("someone who was not reached, or has no copy, can be troubleshot, and no one else", async () => {
-    const { user } = await draw(
-      connections([{ ...brian, unreachable: true }, phil, connection(ME, "facet", { cloned: false })]),
-    );
-    const rows = screen.getAllByTestId("connection-row").map((row) => within(row));
-    expect(rows.map((row) => row.queryByRole("button", { name: "Troubleshoot" }) !== null)).toEqual([
-      true,
-      false,
-      true,
+    await draw(connections([{ ...brian, unreachable: true }, phil, connection(ME, "facet", { cloned: false })]));
+    expect(screen.getAllByRole("link").map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([
+      ["Troubleshoot brian", testConnection(BRIAN)],
+      ["Troubleshoot facet", testConnection(ME)],
+      ["Add connection", ADD_CONNECTION],
     ]);
-
-    vi.mocked(api.troubleshoot).mockResolvedValue({
-      location: brian.connection.location,
-      checks: [
-        { name: "Git is installed", result: "ok", detail: "git version 2" },
-        {
-          name: "The address can be read without a sign-in",
-          result: "problem",
-          detail: "It asks for one",
-          fix: "Ask its owner.",
-        },
-      ],
-    });
-    await user.click(rows[0]!.getByRole("button", { name: "Troubleshoot" }));
-    expect(api.troubleshoot).toHaveBeenCalledExactlyOnceWith(BRIAN);
-    const dialog = within(screen.getByRole("dialog", { name: "Troubleshooting" }));
-    expect((await dialog.findAllByTestId("check")).map((c) => c.textContent)).toEqual([
-      "Git is installed: yesgit version 2",
-      "The address can be read without a sign-in: noIt asks for oneAsk its owner.",
-    ]);
-    expect(dialog.getByText(/^Something stops a fetch/)).toBeDefined();
-
-    vi.mocked(api.troubleshoot).mockResolvedValue({
-      location: brian.connection.location,
-      checks: [{ name: "The address can be read without a sign-in", result: "note", detail: "It asks for one" }],
-    });
-    await user.click(dialog.getByRole("button", { name: "Test again" }));
-    expect(await dialog.findByText(/^Nothing stops a fetch now/)).toBeDefined();
-    await user.click(dialog.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("a stray is a name and nothing to press", async () => {
     await draw(connections([], ["old-phil"]));
     expect(screen.getByRole("heading", { name: "Not in your profile" })).toBeDefined();
     expect(screen.getByRole("listitem").textContent).toBe("old-phil");
-    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Add connection"]);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual(["Add connection"]);
   });
 
   test("without strays there is no word of them", async () => {
@@ -120,18 +89,18 @@ describe("the details", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  test('"Disconnect" asks first, then says what may remain', async () => {
+  test('"Remove" asks first, then says what may remain', async () => {
     const { user } = await draw(connections([brian, phil]));
     vi.mocked(api.disconnect).mockResolvedValue(connections([phil]));
     await user.click(button("Details of brian"));
-    await user.click(button("Disconnect"));
-    expect(screen.getByRole("dialog", { name: "Disconnect from brian?" })).toBeDefined();
+    await user.click(button("Remove"));
+    expect(screen.getByRole("dialog", { name: "Remove brian from your connections?" })).toBeDefined();
     expect(api.disconnect).not.toHaveBeenCalled();
     await user.click(button("Cancel"));
     expect(screen.getByRole("dialog", { name: "brian" })).toBeDefined();
 
-    await user.click(button("Disconnect"));
-    await user.click(button("Disconnect"));
+    await user.click(button("Remove"));
+    await user.click(button("Remove"));
     expect(api.disconnect).toHaveBeenCalledExactlyOnceWith(BRIAN);
     expect((await screen.findByText(/^Removed brian from your profile\./)).textContent).toMatch(
       /copies of that profile may remain\./,
@@ -142,12 +111,12 @@ describe("the details", () => {
     );
   });
 
-  test("a disconnect that is refused leaves the connection and says nothing was removed", async () => {
+  test("a removal that is refused leaves the connection and says nothing was removed", async () => {
     const { user } = await draw(connections([brian]));
     vi.mocked(api.disconnect).mockRejectedValue(new Error("refused"));
     await user.click(button("Details of brian"));
-    await user.click(button("Disconnect"));
-    await user.click(button("Disconnect"));
+    await user.click(button("Remove"));
+    await user.click(button("Remove"));
     await waitFor(() => expect(api.disconnect).toHaveBeenCalledTimes(1));
     expect(screen.queryByText(/^Removed/)).toBeNull();
     expect(screen.getAllByTestId("connection-row")).toHaveLength(1);
@@ -160,11 +129,10 @@ describe("adding one", () => {
   const box = (label: string | RegExp) => screen.getByLabelText<HTMLInputElement>(label);
   const CONNECTION = "Connection";
 
-  async function open() {
-    const { user } = await draw(connections());
-    await user.click(button("Add connection"));
-    const dialog = within(screen.getByRole("dialog", { name: "Add connection" }));
-    return { user, submit: () => user.click(dialog.getByRole("button", { name: "Add connection" })), dialog };
+  function open() {
+    const done = vi.fn();
+    const { user } = show(<AddConnection onDone={done} />);
+    return { user, done, submit: () => user.click(button("Add connection")) };
   }
 
   const WHO = "GitHub address or username";
@@ -173,7 +141,7 @@ describe("adding one", () => {
   const values = () => [box(/^Location/).value, box(/^Display name/).value, box(/^Their public key/).value];
 
   test("an address fills in the location and the handle at once, and the key once it is read", async () => {
-    const { user } = await open();
+    const { user } = open();
     const answer = Promise.withResolvers<FoundConnections>();
     vi.mocked(api.find).mockReturnValue(answer.promise);
     await user.type(box(WHO), `${HOME}/tree/main{Enter}`);
@@ -185,7 +153,7 @@ describe("adding one", () => {
   });
 
   test("an answer that comes after the location was changed is not filled in", async () => {
-    const { user } = await open();
+    const { user } = open();
     const answer = Promise.withResolvers<FoundConnections>();
     vi.mocked(api.find).mockReturnValue(answer.promise);
     await user.type(box(WHO), `${HOME}{Enter}`);
@@ -197,7 +165,7 @@ describe("adding one", () => {
   });
 
   test("a username with one repository fills everything in, and with several there is a choice", async () => {
-    const { user } = await open();
+    const { user } = open();
     vi.mocked(api.find).mockResolvedValue({ account: "philLapsley", found: [found] });
     await user.type(box(WHO), "philLapsley{Enter}");
     await waitFor(() => expect(values()).toEqual([found.location, "philLapsley", PHIL]));
@@ -212,7 +180,7 @@ describe("adding one", () => {
   });
 
   test("a username with none, and one that cannot be read, say so", async () => {
-    const { user } = await open();
+    const { user } = open();
     vi.mocked(api.find).mockResolvedValue({ account: "philLapsley", found: [] });
     await user.type(box(WHO), "philLapsley{Enter}");
     expect(await screen.findByText(/^philLapsley has no repository on GitHub/)).toBeDefined();
@@ -221,13 +189,39 @@ describe("adding one", () => {
     await user.click(button("Find"));
     const row = within(await screen.findByTestId("found"));
     expect(row.getByText("could not read it")).toBeDefined();
-    vi.mocked(api.troubleshoot).mockResolvedValue({ location: found.location, checks: [] });
+    vi.mocked(api.troubleshoot).mockResolvedValue({
+      location: found.location,
+      checks: [
+        { name: "Git is installed", result: "ok", detail: "git version 2" },
+        { name: "The address can be read", result: "problem", detail: "It asks for a sign-in", fix: "Ask its owner." },
+      ],
+    });
     await user.click(row.getByRole("button", { name: "Troubleshoot" }));
-    expect(api.troubleshoot).toHaveBeenCalledWith(found.location);
+    expect(api.troubleshoot).toHaveBeenCalledExactlyOnceWith(found.location);
+    const panel = within(row.getByRole("group", { name: "Troubleshooting" }));
+    expect((await panel.findAllByTestId("check")).map((c) => c.textContent)).toEqual([
+      "Git is installed: yesgit version 2",
+      "The address can be read: noIt asks for a sign-inAsk its owner.",
+    ]);
+    expect(panel.getByText(/^Something stops a fetch/).closest('[role="status"]')).not.toBeNull();
+    expect(document.activeElement, "the focus is in what opened").toBe(row.getByRole("group"));
+
+    vi.mocked(api.troubleshoot).mockResolvedValue({
+      location: found.location,
+      checks: [{ name: "The address can be read", result: "note", detail: "Slowly" }],
+    });
+    await user.click(panel.getByRole("button", { name: "Test again" }));
+    expect(await panel.findByText("Nothing stops a fetch now.")).toBeDefined();
+    vi.mocked(api.troubleshoot).mockRejectedValue(new Error("the app has stopped"));
+    await user.click(panel.getByRole("button", { name: "Test again" }));
+    expect((await panel.findByRole("alert")).textContent).toBe("the app has stopped");
+    await user.click(panel.getByRole("button", { name: "Close" }));
+    expect(row.queryByRole("group")).toBeNull();
+    expect(document.activeElement, "and back on what opened it").toBe(row.getByRole("button"));
   });
 
   test("a connection line in the first box is taken as one", async () => {
-    const { user } = await open();
+    const { user } = open();
     await user.click(box(WHO));
     await user.paste(LINE);
     await user.click(button("Find"));
@@ -236,7 +230,7 @@ describe("adding one", () => {
   });
 
   test("the display name starts as the handle, and is an alias only once it is changed", async () => {
-    const { user, submit } = await open();
+    const { user, submit } = open();
     vi.mocked(api.connect).mockRejectedValue(new Error("refused"));
     const name = box(/^Display name/);
     expect(name.placeholder).toBe("enter name here");
@@ -252,7 +246,7 @@ describe("adding one", () => {
   });
 
   test("a pasted line fills the boxes, and a box changes the line", async () => {
-    const { user } = await open();
+    const { user } = open();
     await user.click(box(CONNECTION));
     await user.paste(LINE);
     expect([box(/^Location/).value, box(/^Display name/).value, box(/^Their public key/).value]).toEqual([
@@ -267,23 +261,30 @@ describe("adding one", () => {
   });
 
   test("a line that is wrong says why and cannot be sent", async () => {
-    const { user, dialog } = await open();
+    const { user } = open();
     // A place that is there before there is anything to say.
-    const place = dialog.getAllByRole("status").at(-1);
+    const place = screen.getAllByRole("status").at(-1);
     await user.click(box(CONNECTION));
     await user.paste(`key=short location=${LOCATION}`);
-    expect(dialog.getByText("The public key must be 64 lowercase hex characters.").closest('[role="status"]')).toBe(
+    expect(screen.getByText("The public key must be 64 lowercase hex characters.").closest('[role="status"]')).toBe(
       place,
     );
-    expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Add connection" }).disabled).toBe(true);
+    expect(button("Add connection").disabled).toBe(true);
   });
 
   test("it sends the fields, and shows the key to check once they are added", async () => {
-    const { user, submit } = await open();
-    vi.mocked(api.connect).mockResolvedValue(connections([phil]));
+    const { user, submit, done } = open();
+    const answer = Promise.withResolvers<Connections>();
+    vi.mocked(api.connect).mockReturnValue(answer.promise);
     await user.click(box(CONNECTION));
     await user.paste(LINE);
     await submit();
+    const boxes = screen.getAllByRole<HTMLInputElement>("textbox");
+    expect(
+      boxes.map((b) => b.readOnly),
+      "the form empties after this, so nothing can be typed",
+    ).toEqual(boxes.map(() => true));
+    answer.resolve(connections([phil]));
     expect(api.connect).toHaveBeenCalledExactlyOnceWith({
       location: LOCATION,
       alias: "phil",
@@ -291,12 +292,13 @@ describe("adding one", () => {
     });
     expect((await screen.findByTestId("added-key")).textContent).toBe(PHIL);
     expect(screen.getByRole("dialog", { name: "Added phil" })).toBeDefined();
+    expect(done).not.toHaveBeenCalled();
     await user.click(button("OK"));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(done).toHaveBeenCalledOnce();
   });
 
   test("a user name and a password in an address are not filled in and not sent", async () => {
-    const { user, submit } = await open();
+    const { user, submit } = open();
     const given = found.location.replace("//", "//made-up-user:made-up-password@");
     vi.mocked(api.find).mockResolvedValue({ found: [found] });
     await user.type(box(WHO), `${given}{Enter}`);
@@ -310,7 +312,7 @@ describe("adding one", () => {
   });
 
   test("the key to check is the one just added, also when an older connection has the same location", async () => {
-    const { user, submit } = await open();
+    const { user, submit } = open();
     const taken = connection(BRIAN, "philAgain");
     const added = { ...taken, connection: { ...taken.connection, location: LOCATION } };
     vi.mocked(api.connect).mockResolvedValue(connections([phil, added]));
@@ -321,7 +323,7 @@ describe("adding one", () => {
   });
 
   test("a refusal is shown, and what was typed is kept to correct", async () => {
-    const { user, submit } = await open();
+    const { user, submit } = open();
     vi.mocked(api.connect).mockRejectedValue(new Error("no profile there"));
     await user.type(box(/^Location/), LOCATION);
     await submit();

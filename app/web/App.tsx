@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Status } from "../types.ts";
 import { ErrorText, Notice, PublicKey } from "./common.tsx";
 import { ConnectionsBar } from "./Connections.tsx";
+import { ConnectionsPage } from "./ConnectionsPage.tsx";
 import { Compose } from "./Compose.tsx";
 import { Feed } from "./Feed.tsx";
 import { GhostPage } from "./GhostPage.tsx";
@@ -59,6 +60,15 @@ export function App() {
             Messages
           </a>
         )}
+        {ready && (
+          <a
+            className="connections-link"
+            href={PAGES.connections}
+            aria-current={page === "connections" ? "page" : undefined}
+          >
+            Connections
+          </a>
+        )}
         <a className="preferences" href={PAGES.preferences} aria-current={page === "preferences" ? "page" : undefined}>
           Preferences
         </a>
@@ -114,12 +124,13 @@ function Branch({ name }: { name: string | undefined }) {
   );
 }
 
-/** Your connections at the side, and beside them the feed, your messages, your profile or the preferences. */
+/** Your connections at the side, and beside them the feed, your messages, or one of the other pages. */
 function Ready({ status, error }: { status: Status; error: Error | null }) {
   const page = usePage();
   const ghosts = useGhostsPage();
   const group = useOpenGroup();
   const messagesOpened = useVisited(page === "messages" ? page : undefined).length > 0;
+  const connectionsOpened = useVisited(page === "connections" ? page : undefined).length > 0;
   const filter = useConnectionFilter();
   const toggle = (publicKey: string) => {
     filter.toggle(publicKey);
@@ -150,6 +161,13 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
           <main hidden={page !== "messages"} tabIndex={-1}>
             <ErrorText error={error} />
             <Messages open={group} shown={page === "messages"} />
+          </main>
+        )}
+        {/* Hidden once it was open, for the same reason, and so that "Test all" goes on. */}
+        {connectionsOpened && (
+          <main hidden={page !== "connections"} tabIndex={-1}>
+            <ErrorText error={error} />
+            <ConnectionsPage />
           </main>
         )}
         {ghosts !== undefined && (

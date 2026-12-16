@@ -20,6 +20,10 @@ export function Group({ group, shown }: { group: GroupView; shown: boolean }) {
   const [adding, setAdding] = useState<PersonView>();
   const names = new Map(people.map((p) => [p.publicKey, personName(p)]));
   const toOthers = people.map((p) => p.publicKey);
+  const doneAdding = () => {
+    setAdding(undefined);
+    moveFocus(null, heading.current);
+  };
   return (
     <section className="group" hidden={!shown} aria-label={groupName(group)} data-testid="group">
       <h2 ref={heading} tabIndex={-1}>
@@ -74,13 +78,9 @@ export function Group({ group, shown }: { group: GroupView; shown: boolean }) {
         </>
       )}
       {adding && (
-        <AddConnection
-          line={lineFor(adding)}
-          onClose={() => {
-            setAdding(undefined);
-            moveFocus(null, heading.current);
-          }}
-        />
+        <Dialog title="Add connection" onClose={doneAdding}>
+          <AddConnection line={lineFor(adding)} dismiss="Cancel" onDone={doneAdding} />
+        </Dialog>
       )}
     </section>
   );

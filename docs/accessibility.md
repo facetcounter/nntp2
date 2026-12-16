@@ -23,14 +23,15 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 5. Add a reaction with "+". Close the emoji with Escape. Take a reaction back.
 6. Edit a post. Cancel an edit.
 7. Remove a post. Cancel a removal.
-8. Add a connection, look at its details, and disconnect.
+8. Add a connection, look at its details, and remove it.
 9. Publish, and look at the list of what is not published.
 10. Change the look and the theme on the Preferences page.
 11. Press "Check for updates".
 12. Press the ghost beside a connection's name, preview someone's posts, and go
     back to the feed.
 13. Press "Check for ghosts" under a connection's post, then "Hide ghosts".
-14. Send a message to two people, answer in the group, edit and remove a message,
+14. Open "Connections", press "Test all", and open and close the checks of one.
+15. Send a message to two people, answer in the group, edit and remove a message,
     and stop reading the group. Press "Fetch" while you are typing a message: the
     focus stays, and how many messages came is read out.
 
@@ -50,8 +51,8 @@ With VoiceOver, listen for these:
 ## Size and width
 
 1. Make the window 320 pixels wide, with the browser's tools for small
-   screens. Nothing is cut off, and the page does not scroll sideways. A table
-   or a line of code in a post may scroll by itself.
+   screens. Nothing is cut off, and the page does not scroll sideways. The table of
+   connections, and a table or a line of code in a post, may scroll by itself.
 2. Set the browser's own text size to twice its usual one: in Chrome,
    "Font size" under "Appearance" in its settings. The same holds.
 

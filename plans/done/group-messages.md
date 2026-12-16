@@ -341,7 +341,7 @@ copies in `src/copies.ts` and `src/groups.ts`, the choice to stop reading in
 `app/web/Group.tsx`, with `useNewMessage.ts`, `useMessageActions.ts` and
 `useVisited.ts` beside them. The tests are in `test/message.test.ts`,
 `test/stopped.test.ts`, `test/groups.test.ts` and
-`app/web/Messages.test.tsx`. The walkthrough has two new scenarios, 30 and 31.
+`app/web/Messages.test.tsx`. The walkthrough has two new scenarios, 31 and 32.
 
 What differs from the plan:
 

@@ -1,7 +1,18 @@
 import { act, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { BRIAN, PHIL, run } from "./testing.tsx";
-import { ghostsPage, groupPage, PAGES, useGhostsPage, useOpenGroup, usePage } from "./usePage.ts";
+import {
+  ADD_CONNECTION,
+  ghostsPage,
+  groupPage,
+  PAGES,
+  takeAsked,
+  testConnection,
+  useAskedOfConnections,
+  useGhostsPage,
+  useOpenGroup,
+  usePage,
+} from "./usePage.ts";
 
 vi.mock("./api.ts");
 
@@ -15,6 +26,10 @@ test.each([
   [PAGES.messages, "messages"],
   [groupPage(PHIL), "messages"],
   ["#/messages/phil", "feed"],
+  [PAGES.connections, "connections"],
+  [ADD_CONNECTION, "connections"],
+  [testConnection(PHIL), "connections"],
+  ["#/connections/phil", "feed"],
   ["#/ghosts/phil", "feed"],
   ["#/nowhere", "feed"],
 ])("the address %j is the page %s", (hash, page) => {
@@ -46,4 +61,21 @@ test("the page of messages says which group is open, if one is", () => {
   expect(run(useOpenGroup).result.current).toBe(PHIL);
   history.replaceState(null, "", `/${PAGES.messages}`);
   expect(run(useOpenGroup).result.current).toBeUndefined();
+});
+
+test.each([
+  [PAGES.connections, undefined],
+  [ADD_CONNECTION, "add"],
+  [testConnection(PHIL), PHIL],
+])("the address %j asks %j of the page of connections", (hash, asked) => {
+  history.replaceState(null, "", `/${hash}`);
+  expect(run(useAskedOfConnections).result.current).toBe(asked);
+});
+
+test("what was asked is taken out of the address, once", () => {
+  history.replaceState(null, "", `/${testConnection(PHIL)}`);
+  expect(takeAsked("add"), "that was not asked").toBe(false);
+  expect(takeAsked(PHIL)).toBe(true);
+  expect(location.hash).toBe(PAGES.connections);
+  expect(takeAsked(PHIL)).toBe(false);
 });
