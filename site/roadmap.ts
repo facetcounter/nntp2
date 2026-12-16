@@ -46,7 +46,6 @@ export const THEMES: Readonly<Record<string, string>> = {
   reply: "Writing and reading",
   "edit-and-remove": "Writing and reading",
   "discard-unpublished": "Writing and reading",
-  "remove-unpublished": "Writing and reading",
   media: "Writing and reading",
   "render-markdown": "Writing and reading",
   "reposts-and-quotes": "Writing and reading",

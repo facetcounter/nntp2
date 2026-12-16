@@ -24,8 +24,8 @@ failed. That is why that plan comes first.
 2. It asks first, with every change and what becomes of it: "deleted",
    "goes back to what you published" or "comes back". Then: "This cannot be
    undone. What you never published exists nowhere else."
-3. It discards everything or nothing. Taking back one change is done on the
-   post itself: [remove-unpublished](../todo/remove-unpublished.md).
+3. It discards everything or nothing. "Remove" beside a post, reply or reaction
+   takes back that one, whether or not it was published.
 4. There is no undo, and no copy is kept.
 5. Text that is typed and not yet posted stays. It is not a change to the
    content.
