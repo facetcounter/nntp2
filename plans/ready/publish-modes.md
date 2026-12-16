@@ -1,5 +1,7 @@
 # When to publish
 
+After: publish-first-profile
+
 ## Goal
 
 A user chooses when what they write is published: when they press "Publish",
@@ -12,9 +14,13 @@ Where it is published is another matter, in
 [where-you-publish](where-you-publish.md). This choice is the same for every
 destination.
 
+The profile and the connections in it are not part of the choice: they publish
+themselves, as [publish-first-profile](publish-first-profile.md) says. This
+plan adds to what that one builds, which is why it comes second.
+
 ### The choice
 
-1. There are two values, and one choice for everything the user does:
+1. There are two values, and one choice for everything the user writes:
    1. **When I press Publish.** What there is now, and what a user has who
       never chose.
    2. **At once.** Each action that changes the user's content publishes, and
@@ -37,8 +43,7 @@ destination.
    1. What is waiting now, which goes out too, with the public and the private
       warning as the publish dialog has them.
    2. "From now on, everything you do here is published at once: posts,
-      replies, reactions, edits, removals, your profile and your connections.
-      You will not be asked again."
+      replies, reactions, edits and removals. You will not be asked again."
    3. "The time of each thing you do can be seen by anyone, also for private
       posts. Two people who write to each other privately, minutes apart, can
       be seen to be talking."
@@ -50,17 +55,17 @@ destination.
    page, called "When to publish". "Ask before publishing" is under the first
    one, and is hidden with the second, where nothing asks.
 5. The step of setting up that asks for the handle asks this too, with "When I
-   press Publish" already chosen. With "At once", the button says "Save and
-   publish", the text above is beside it, and that button is the yes. The
-   profile then goes out, and a friend can connect straight away.
+   press Publish" already chosen. That step publishes the profile with either
+   answer. With "At once", the text above is beside the button, and the button
+   is the yes.
 
 ### What happens after an action
 
-1. A verb that changes what the user publishes has `publishes: true` in its
-   definition. These are the ones for posts, replies, reactions, items, images,
-   the profile and connections, and `repository upgrade`. Every plan that adds
-   a verb decides this for it. Setting up, fetching and updating the app do
-   not have it.
+1. A verb that changes what the user wrote has `publishes: "content"` in its
+   definition, beside the `"profile"` of publish-first-profile. These are the
+   ones for posts, replies, reactions, items and images, and
+   `repository upgrade`. Every plan that adds a verb decides this for it.
+   Setting up, fetching and updating the app have `"nothing"`.
 2. The verb does what it does today, and saves. It never publishes: whoever
    called it does that, so that a slow network never holds up a save, and a
    script that runs a verb publishes nothing by surprise.
@@ -112,15 +117,13 @@ destination.
 2. Separate choices for chats, posts or any other kind.
 3. Fetching on a timer. New messages arrive when the user does something or
    presses "Fetch", in a chat too.
-4. Publishing the first profile of someone who chose "When I press Publish":
-   [publish-first-profile](../todo/publish-first-profile.md).
-5. Hiding the times: [signal](../todo/signal.md).
+4. Hiding the times: [signal](../todo/signal.md).
 
 ## Steps
 
 1. The setting, `publishes` in `Status`, and `repository set`.
 2. `atOnce` in `repository publish`, and the push that another one overtook.
-3. `publishes` on each verb, and the commands.
+3. `publishes: "content"` on the verbs, and the commands.
 4. The app: publishing and fetching after an action, with at most one waiting.
 5. The bar, the Preferences page and the setup step.
 6. The documents and the skills.
@@ -133,12 +136,11 @@ destination.
    nothing.
 2. **No surprise:** `atOnce` is refused with the choice off. Running a verb's
    `run` alone publishes nothing with it on.
-3. **Every verb that changes something in `me/`** has `publishes` set to one
-   value or the other, checked over the whole list, so that a new one cannot
+3. **Every verb that changes something** says what it `publishes`, checked over the whole list, so that a new one cannot
    be forgotten.
-4. **The whole way:** with the choice on, Phil posts, replies, reacts, edits,
-   removes, changes the handle and adds a connection, each with one command,
-   and the host has each one. A connection's new post is there after it.
+4. **The whole way:** with the choice on, Phil posts, replies, reacts, edits and
+   removes, each with one command, and the host has each one. A connection's new
+   post is there after it.
 5. **No network:** the post is saved, the command exits with 0 and says it is
    not published. The next action publishes both.
 6. **A connection that never answers** does not keep the post from going out.
@@ -148,8 +150,7 @@ destination.
 9. **The app:** no dialog opens for a publish. The bar, and "Publish" only
    while something waits. "Ask before publishing" is hidden. The question
    when turning it on lists what is waiting.
-10. **Setting up** with "At once" publishes the profile, and without it
-    publishes nothing.
+10. **Setting up** saves the choice, and publishes the profile with either one.
 11. **Accessibility:** the choice is a `fieldset` with a `legend`, and
     "Published" and "Saved, and not published yet" are announced.
 
