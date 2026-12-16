@@ -13,10 +13,12 @@ import { separateAddresses } from "./githubaddress.ts";
 import { keepBytesOf } from "./own/bytes.ts";
 import { edited, REMOVED } from "./own/items.ts";
 import {
+  CONNECTION_PUBLIC,
   groupName,
   INDEX_NOTE,
   personName,
   PRIVATE_WARNING,
+  PROFILE_PUBLIC,
   type Section,
   sectionOf,
   startsGroup,
@@ -131,8 +133,27 @@ function command<Input, Result, const Arg extends string = never, const O extend
       else await how.print(result, given);
       const failure = how.failed?.(result);
       if (failure !== undefined) throw new Error(failure);
+      if (verb.publishes === "profile") await publishProfile(json);
     },
   };
+}
+
+/**
+ * Publishes the profile, which the command just saved. The command did what it
+ * was asked to when this fails, so it only says so, and exits with 0.
+ */
+async function publishProfile(json: boolean): Promise<void> {
+  try {
+    await repositoryPublish.run(config, { confirm: true, only: "profile" });
+    if (!json) say("Published.");
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    if (json) console.error(JSON.stringify({ notPublished: why }));
+    else {
+      console.error(clean(`Saved, and not published yet: ${why}`));
+      console.error(`"${SETUP["not-published"]}" tries again, and so does your next change to your profile.`);
+    }
+  }
 }
 
 /** The arguments and options, or a `UsageError` if they are not the ones the command takes. */
@@ -205,6 +226,7 @@ const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 const NOT_PUBLISHED = `Nothing is published until you run "nntp2 repository publish".`;
 const SIGNED = `Signed and saved. ${NOT_PUBLISHED}`;
+const SIGNED_PROFILE = `Signed and saved. ${PROFILE_PUBLIC}`;
 
 /** Says what was signed: its key, what to know about who can read it, and that it is not published. */
 function saySigned({ key, notes = [] }: { readonly key: string; readonly notes?: readonly string[] }): void {
@@ -220,8 +242,7 @@ what your own repository serves from then on.`;
 
 /** Shown after every new connection. See "Trust" in the README. */
 const CONNECT_NOTES = `Check that this is the public key they gave you.
-A connection is public once published: anyone who reads your profile can
-see whom you pull from. ${NOT_PUBLISHED}`;
+${CONNECTION_PUBLIC}`;
 
 /** Says what to run next, until the user is set up. */
 function sayNext({ stage }: Status): void {
@@ -295,6 +316,7 @@ function sayChanges(state: PublishState, warn = false): void {
     say(section === "public" ? "\nPublic:" : "\nPrivate:");
     for (const c of changes) say(`  ${c.kind.padEnd(7)}  ${c.path}  (${c.what})`);
     if (unpushed > 0) say(`  ${count(unpushed, "commit")} not pushed yet`);
+    if (section === "public" && state.unpushedProfile) say("  your profile is in what was not pushed");
     if (warn) say(`\n${WARNINGS[section]}`);
   }
   if (!isPublished(state)) say("");
@@ -475,6 +497,17 @@ async function confirmPublish(yes: boolean, json: boolean): Promise<{ confirm: t
   return undefined;
 }
 
+/**
+ * Asks before the profile is published by itself. The first time makes the
+ * public key public, for good. Says whether to go on.
+ */
+async function confirmProfile(yes: boolean, json: boolean): Promise<boolean> {
+  if (json && !yes) throw new UsageError("--json does not ask. Pass --yes to publish your profile.");
+  if (yes) return true;
+  say(`This publishes your profile. ${PROFILE_PUBLIC}`);
+  return agrees("Publish it?", "publish it");
+}
+
 /** Asks at the terminal. Only a yes is a yes. `what` is what `--yes` would do without asking. */
 async function agrees(question: string, what: string): Promise<boolean> {
   if (!process.stdin.isTTY) throw new UsageError(`not asking without a terminal. Pass --yes to ${what}.`);
@@ -534,12 +567,23 @@ const COMMANDS: readonly Command[] = [
   }),
   command(identityShow, { does: "show who you are, and the next step of setting up", print: sayStatus }),
   command(identitySet, {
-    does: "change your handle or your bio, and sign your profile",
-    options: { handle: { type: "string" }, bio: { type: "string" } },
-    usage: "[--handle <h>] [--bio <text>]",
+    does: "change your handle or your bio, sign your profile and publish it",
+    options: { handle: { type: "string" }, bio: { type: "string" }, yes: { type: "boolean" } },
+    usage: "[--handle <h>] [--bio <text>] [--yes]",
+    async read({ yes, ...change }, json) {
+      check(identitySet, change);
+      // Before the profile is read: one that git changed would not verify.
+      await keepBytesOf(config.meDir, config.keyFile);
+      const { stage } = await identityShow.run(config);
+      const first = stage === "no-profile" || stage === "not-published";
+      if (!first || (await confirmProfile(yes === true, json))) return change;
+      say("Nothing was saved or published.");
+      return undefined;
+    },
     print(status) {
-      sayStatus(status);
-      say(`\n${SIGNED}`);
+      // It is about to be published, so there is no next step to name.
+      sayStatus({ ...status, stage: "ready" });
+      say(`\n${SIGNED_PROFILE}`);
     },
   }),
 
@@ -605,9 +649,16 @@ const COMMANDS: readonly Command[] = [
   }),
   command(repositoryPublish, {
     does: "verify, commit and push your content repository",
-    options: { yes: { type: "boolean" } },
-    usage: "[--yes]",
-    read: ({ yes }, json) => confirmPublish(yes === true, json),
+    options: { only: { type: "string" }, yes: { type: "boolean" } },
+    usage: "[--only profile] [--yes]",
+    async read({ only, yes }, json) {
+      if (only === undefined) return confirmPublish(yes === true, json);
+      const input = { confirm: true, only };
+      check(repositoryPublish, input);
+      if (await confirmProfile(yes === true, json)) return input;
+      say("Nothing was published.");
+      return undefined;
+    },
     print: () => say("Pushed. It is published."),
   }),
 
@@ -627,7 +678,7 @@ const COMMANDS: readonly Command[] = [
     },
   }),
   command(connectionCreate, {
-    does: "add a pull connection and copy their repository",
+    does: "add a pull connection, copy their repository and publish your profile",
     args: ["location"],
     options: { alias: { type: "string" }, key: { type: "string" } },
     usage: "<location> [--alias <a>] [--key <public key>]",
@@ -641,7 +692,7 @@ const COMMANDS: readonly Command[] = [
     },
   }),
   command(connectionRemove, {
-    does: "remove a connection and its copy",
+    does: "remove a connection and its copy, and publish your profile",
     args: ["name"],
     usage: "<name or public key>",
     print({ removed }) {
@@ -654,7 +705,6 @@ const COMMANDS: readonly Command[] = [
         );
       }
       say(DISCONNECTED);
-      say(NOT_PUBLISHED);
     },
   }),
   command(connectionPull, {

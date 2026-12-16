@@ -40,7 +40,19 @@ import {
 } from "../src/verbs/repository.ts";
 import { methodOf, NotFound, type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
 import { FORMAT } from "../src/signed.ts";
-import { emptyRepo, git, newUser, ownCode, publishedUser, remoteFiles, running, signedAt, tempDir } from "./helpers.ts";
+import {
+  emptyRepo,
+  git,
+  newUser,
+  type NewUser,
+  ownCode,
+  publishedUser,
+  remoteFiles,
+  running,
+  signedAt,
+  tempDir,
+  setUpUser,
+} from "./helpers.ts";
 import { IMAGES, SVG } from "./images.ts";
 
 /** Checks `given` and runs the verb on it, as a command and a route do. */
@@ -51,11 +63,17 @@ const run = async <Input, Result>(verb: Verb<Input, Result>, paths: Paths, given
 const shownNow = async (paths: Paths) => ({ confirm: true, shown: (await run(repositoryChanges, paths)).hash });
 const publishShown = async (paths: Paths) => run(repositoryPublish, paths, await shownNow(paths));
 
-/** A user who is set up, with nothing published yet. */
-async function ready(handle: string) {
-  const { me, keyFile, url, identity } = await newUser(handle);
-  return { paths: { meDir: me, keyFile, connectionsDir: tempDir("connections") }, url, identity };
-}
+const asPaths = ({ me, keyFile, url, identity }: NewUser) => ({
+  paths: { meDir: me, keyFile, connectionsDir: tempDir("connections") },
+  url,
+  identity,
+});
+
+/** A user who is set up: their profile is published, and nothing else. */
+const ready = async (handle: string) => asPaths(await setUpUser(handle));
+
+/** A user whose profile is saved, with nothing published yet. */
+const saved = async (handle: string) => asPaths(await newUser(handle));
 
 const SOMEONE = `${"a".repeat(64)}/${"b".repeat(32)}`;
 const base64 = (bytes: Uint8Array | string) => Buffer.from(bytes).toString("base64");
@@ -89,8 +107,10 @@ test("setting up goes from no repository to ready, and each step is refused out 
   refusesInputs(identitySet, {}, { handle: 1 }, { bio: null });
   await assert.rejects(run(identitySet, paths, { handle: ".bad" }), Refused);
   const status = await run(identitySet, paths, { handle: "brianKantor" });
-  assert.deepEqual([status.stage, status.profile?.handle, status.profile?.bio], ["ready", "brianKantor", ""]);
+  assert.deepEqual([status.stage, status.profile?.handle, status.profile?.bio], ["not-published", "brianKantor", ""]);
   assert.equal((await run(identitySet, paths, { bio: "Hello" })).profile?.handle, "brianKantor", "the handle stays");
+  await run(repositoryPublish, paths, { confirm: true, only: "profile" });
+  assert.equal((await run(identityShow, paths)).stage, "ready");
   assert.equal((await run(identityShow, { ...paths, branch: "try" })).branch, "try");
 });
 
@@ -198,11 +218,13 @@ test("repository create says what to do without gh", async () => {
 });
 
 test("repository changes lists what publish then publishes, and publish needs confirm", async () => {
-  const { paths, url, identity } = await ready("brianKantor");
+  const { paths, url, identity } = await saved("brianKantor");
   assert.equal((await run(repositoryChanges, paths)).changes.length, 2);
   const shown = "0".repeat(64);
   refusesInputs(repositoryPublish, {}, { confirm: "true", shown }, { confirm: 1, shown }, { shown }, undefined);
   refusesInputs(repositoryPublish, { confirm: true }, { confirm: true, shown: "" }, { confirm: true, shown: 1 });
+  const both = { confirm: true, shown, only: "profile" };
+  refusesInputs(repositoryPublish, both, { confirm: true, only: "posts" }, { only: "profile" });
   assert.deepEqual(remoteFiles(url, paths.meDir), []);
   const published = await publishShown(paths);
   assert.deepEqual(published, {
@@ -211,6 +233,7 @@ test("repository changes lists what publish then publishes, and publish needs co
     unpushed: 0,
     unpushedPrivate: 0,
     unpushedPublic: 0,
+    unpushedProfile: false,
     problems: [],
     removable: [],
     warnings: [],
@@ -554,9 +577,15 @@ test("a command with --json prints what its route sends", async () => {
     { verb: identityCreate, reads: identityShow },
     {
       verb: identitySet,
-      args: () => ["--handle", "brianKantor", "--bio", "Hi"],
+      args: () => ["--handle", "brianKantor", "--bio", "Hi", "--yes"],
       body: () => ({ handle: "brianKantor", bio: "Hi" }),
       reads: identityShow,
+    },
+    {
+      verb: repositoryPublish,
+      args: () => ["--only", "profile", "--yes"],
+      body: () => ({ confirm: true, only: "profile" }),
+      reads: repositoryChanges,
     },
     { verb: identityShow, reads: identityShow },
     { verb: connectionCreate, args: () => [phil.url], body: () => ({ location: phil.url }), reads: connectionList },
@@ -617,6 +646,14 @@ test("a command with --json prints what its route sends", async () => {
       ? [at]
       : Object.entries(value).flatMap(([k, v]) => fields(v, `${at}.${Array.isArray(value) ? "" : k}`));
 
+  /** The bytes of the profile of whoever goes through the API. */
+  const profile = () => {
+    const dir = fs.existsSync(byRoute.meDir) ? fs.readdirSync(byRoute.meDir) : [];
+    const file = path.join(byRoute.meDir, dir.find((name) => /^[0-9a-f]{64}$/.test(name)) ?? "", "profile.txt");
+    return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  };
+  const signs = new Set<Verb>();
+
   await withApi(byRoute, async (call) => {
     let key = { command: "", route: "" };
     const commandSteps = steps(url);
@@ -627,13 +664,18 @@ test("a command with --json prints what its route sends", async () => {
       assert.equal(printed.status, 0, `${name}: ${printed.err}`);
       const command = JSON.parse(printed.out) as Record<string, unknown>;
 
+      const before = profile();
       const sent = await call(methodOf(verb), `${verb.thing}/${verb.action}`, await body?.(key.route));
+      if (profile() !== before) signs.add(verb);
       const route = (await sent.json()) as Record<string, unknown>;
       assert.equal(sent.status, 200, `${name}: ${JSON.stringify(route)}`);
 
       assert.deepEqual(new Set(fields(command)), new Set(fields(route)), name);
       const plain = (result: unknown) => JSON.parse(JSON.stringify(result)) as unknown;
-      assert.deepEqual(state(command), plain(await run(reads, byCommand)), `${name}: the command`);
+      const now = plain(await run(reads, byCommand)) as object;
+      // The command prints what the save gave, and publishes the profile after that.
+      const then = verb === identitySet ? { ...now, stage: "not-published" } : now;
+      assert.deepEqual(state(command), then, `${name}: the command`);
       assert.deepEqual(state(route), plain(await run(reads, byRoute)), `${name}: the route`);
       if (!verb.changes) {
         // The same user, asked both ways: the same answer, to the byte.
@@ -644,6 +686,9 @@ test("a command with --json prints what its route sends", async () => {
       if (verb === postCreate) key = { command: command["key"] as string, route: route["key"] as string };
     }
   });
+  // `repository upgrade` signs a profile in an older format again, with the posts, and waits for "Publish" with them.
+  const named = VERBS.filter((v) => v.publishes === "profile");
+  assert.deepEqual(new Set(named), signs, "each verb that signs the profile says that it is published next");
 });
 
 test("connection find and connection troubleshoot print what their routes send, and change nothing", async () => {
@@ -728,20 +773,30 @@ test("file get writes the same bytes as its route, to standard output or to a fi
 });
 
 test("with --json an error is JSON on standard error, with the same exit code", async () => {
-  const { paths, url, identity } = await ready("brianKantor");
+  const { paths, url, identity } = await saved("brianKantor");
   const error = (...args: string[]) => {
     const { status, out, err } = nntp2(paths, ...args, "--json");
     assert.equal(out, "");
     return [status, (JSON.parse(err) as { error: string }).error] as const;
   };
-  assert.deepEqual(error("item", "remove", "b".repeat(32)), [1, `you have no content ${"b".repeat(32)}`]);
   assert.equal(error("item", "remove", "nope")[0], 2);
   assert.equal(error("feed", "show", "extra")[0], 2);
   assert.equal(error("feed", "show", "--nope")[0], 2);
   const [status, message] = error("repository", "publish");
   assert.equal(status, 2);
   assert.match(message, /--yes/);
+  for (const args of [
+    ["repository", "publish", "--only", "profile"],
+    ["identity", "set", "--bio", "Hi"],
+  ]) {
+    const [code, why] = error(...args);
+    assert.equal(code, 2);
+    assert.match(why, /--yes to publish your profile/);
+  }
+  assert.equal((await run(identityShow, paths)).profile?.bio, "", "nothing was saved");
   assert.deepEqual(remoteFiles(url, paths.meDir), []);
+  assert.equal(nntp2(paths, "repository", "publish", "--only", "profile", "--yes", "--json").status, 0);
+  assert.deepEqual(error("item", "remove", "b".repeat(32)), [1, `you have no content ${"b".repeat(32)}`]);
 
   fs.writeFileSync(path.join(paths.meDir, identity.publicKey, "notes.txt"), "not an item");
   const verified = nntp2(paths, "repository", "verify", "--json");

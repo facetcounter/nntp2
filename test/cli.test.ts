@@ -260,8 +260,10 @@ test("identity set writes a signed profile and shows it", async () => {
   const id = await loadIdentity(fs.readFileSync(path.join(me, "identity.key"), "utf8").trim());
 
   assert.match(nntp2(me, "identity", "show").out, /Next, run "nntp2 identity set --handle <h>"/);
-  const run = nntp2(me, "identity", "set", "--handle", "brianKantor", "--bio", "Hello.");
+  const run = nntp2(me, "identity", "set", "--handle", "brianKantor", "--bio", "Hello.", "--yes");
   assert.equal(run.status, 0, run.err);
+  assert.match(run.err, /^Saved, and not published yet: [^]*the push failed/, "there is no repository to push to");
+  assert.match(run.err, /"nntp2 repository publish --only profile" tries again/);
 
   const file = path.join(me, id.publicKey, "profile.txt");
   const profile = await readProfile(new Uint8Array(fs.readFileSync(file)), id.publicKey);
@@ -293,7 +295,7 @@ test("identity set keeps connections, the bio and unknown headers when changing 
     }),
   );
 
-  assert.equal(nntp2(me, "identity", "set", "--handle", "new").status, 0);
+  assert.equal(nntp2(me, "identity", "set", "--handle", "new", "--yes").status, 0);
   const profile = await readProfile(new Uint8Array(fs.readFileSync(file)), id.publicKey);
   assert.equal(profile.handle, "new");
   assert.deepEqual(profile.connections, [connection]);
@@ -304,7 +306,7 @@ test("identity set keeps connections, the bio and unknown headers when changing 
 test("identity set rejects a bad handle and writes nothing", () => {
   const me = repo();
   assert.equal(nntp2(me, "identity", "create").status, 0);
-  const run = nntp2(me, "identity", "set", "--handle", ".hidden");
+  const run = nntp2(me, "identity", "set", "--handle", ".hidden", "--yes");
   assert.equal(run.status, 1);
   assert.equal(fs.readdirSync(me).filter((f) => /^[0-9a-f]{64}$/.test(f)).length, 0);
 });
@@ -408,7 +410,7 @@ test("repository publish without --yes and with no terminal asks nothing and pub
 });
 
 test("post create --to and --private warn first, and publish shows public and private apart", async () => {
-  const user = await helpers.newUser("brianKantor");
+  const user = await helpers.setUpUser("brianKantor");
   const phil = await helpers.publishedUser("philLapsley");
   const { encryptKey } = await encryptionOf(phil.identity);
   const theirs = path.join(phil.work, phil.identity.publicKey, "profile.txt");
@@ -448,15 +450,18 @@ test("post create --to and --private warn first, and publish shows public and pr
   assert.match(after, WARNING);
 });
 
-test("connection create prints the public key, makes the copy, and says nothing is published", async () => {
-  const user = await helpers.newUser("brianKantor");
+test("connection create prints the public key, makes the copy, and publishes the profile", async () => {
+  const user = await helpers.setUpUser("brianKantor");
   const phil = await helpers.publishedUser("philLapsley");
   const connections = helpers.tempDir("connections");
   const run = nntp2With(user.me, connections, "connection", "create", phil.url, "--alias", "phil");
   assert.equal(run.status, 0, run.err);
   assert.ok(run.out.includes(phil.identity.publicKey));
   assert.match(run.out, /Check that this is the public key they gave you/);
-  assert.match(run.out, /nntp2 repository publish/);
+  assert.match(run.out, /A connection is public/);
+  assert.match(run.out, /^Published\.$/m);
+  const profile = helpers.git(user.url, "show", `main:${user.identity.publicKey}/profile.txt`);
+  assert.ok(profile.includes(phil.identity.publicKey));
   assert.deepEqual(fs.readdirSync(connections), ["phil"]);
   assert.match(nntp2With(user.me, connections, "connection", "list").out, /^phil: fetched /m);
 });
@@ -487,7 +492,7 @@ async function posted(me: string, out: string) {
 }
 
 test("post create prints the key of a signed item with the title and body given", async () => {
-  const user = await helpers.newUser("brianKantor");
+  const user = await helpers.setUpUser("brianKantor");
   const run = nntp2(user.me, "post", "create", "--title", "Hello", "-m", "First post");
   assert.equal(run.status, 0, run.err);
   assert.match(run.out, new RegExp(`^${user.identity.publicKey}/[0-9a-f]{32}/1\n`));
@@ -499,7 +504,7 @@ test("post create prints the key of a signed item with the title and body given"
 });
 
 test("post create reads the body from standard input without -m", async () => {
-  const user = await helpers.newUser("brianKantor");
+  const user = await helpers.setUpUser("brianKantor");
   const run = nntp2Input(user.me, helpers.tempDir("connections"), "Line one\nLine two\n", "post", "create");
   assert.equal(run.status, 0, run.err);
   const item = await posted(user.me, run.out);
@@ -524,13 +529,13 @@ test("post create with no profile exits 1 and names the command to run", () => {
 
 /** The content ids in a user's tree. */
 function contentIds(me: string, publicKey: string): string[] {
-  return fs.readdirSync(path.join(me, publicKey)).filter((n) => n !== "profile.txt");
+  return fs.readdirSync(path.join(me, publicKey)).filter((n) => !["profile.txt", "index.json"].includes(n));
 }
 
 const someone = `${"a".repeat(64)}/${"b".repeat(32)}`;
 
 test("reply create writes an item whose ref is the one given, with no title", async () => {
-  const user = await helpers.newUser("philLapsley");
+  const user = await helpers.setUpUser("philLapsley");
   const run = nntp2(user.me, "reply", "create", `${someone}/2`, "-m", "Nice");
   assert.equal(run.status, 0, run.err);
   assert.match(run.out, /nntp2 repository publish/);
@@ -553,7 +558,7 @@ test("reply create with a bad ref or no text exits 2 and writes nothing", async 
 });
 
 test("reaction create twice leaves one reaction, and reaction remove leaves none and says copies may remain", async () => {
-  const user = await helpers.newUser("philLapsley");
+  const user = await helpers.setUpUser("philLapsley");
   const first = nntp2(user.me, "reaction", "create", someone, "👍");
   assert.equal(first.status, 0, first.err);
   const item = await posted(user.me, first.out);
@@ -584,7 +589,7 @@ test("reaction create with a bad ref, or a body that is not one emoji, exits 2 a
 
 /** A user connected to philLapsley, whose copy is already made. */
 async function connected() {
-  const user = await helpers.newUser("brianKantor");
+  const user = await helpers.setUpUser("brianKantor");
   const phil = await helpers.publishedUser("philLapsley");
   const connections = helpers.tempDir("connections");
   assert.equal(nntp2With(user.me, connections, "connection", "create", phil.url).status, 0);
@@ -605,13 +610,13 @@ test("connection pull copies a connection with no copy, warns about one it canno
   assert.match(unreachable.out, /warning: could not fetch/);
 });
 
-test("connection remove removes the line and the copy, and says the line was public", async () => {
+test("connection remove removes the line and the copy, and says the line was public, and publishes the profile", async () => {
   const { user, connections } = await connected();
   const run = nntp2With(user.me, connections, "connection", "remove", "phillapsley");
   assert.equal(run.status, 0, run.err);
   assert.match(run.out, /Removed philLapsley from your profile and deleted its copy\./);
   assert.match(run.out, /listed this connection publicly/);
-  assert.match(run.out, /nntp2 repository publish/);
+  assert.match(run.out, /^Published\.$/m);
   assert.deepEqual(fs.readdirSync(connections), []);
   assert.match(nntp2With(user.me, connections, "connection", "list").out, /You have no connections/);
 
@@ -643,7 +648,7 @@ test("repository verify exits 0 when every file verifies, and 1 naming a tampere
 });
 
 test("item edit signs the next version, keeps the earlier one, and keeps or removes the title", async () => {
-  const user = await helpers.newUser("brianKantor");
+  const user = await helpers.setUpUser("brianKantor");
   const key = nntp2(user.me, "post", "create", "--title", "Hi", "-m", "First").out.split("\n")[0]!;
   const id = key.split("/")[1]!;
   const run = nntp2(user.me, "item", "edit", id, "-m", "Fixed");
@@ -661,7 +666,7 @@ test("item edit signs the next version, keeps the earlier one, and keeps or remo
 });
 
 test("item edit refuses someone else's content, unknown content, a reaction and a bad argument", async () => {
-  const user = await helpers.newUser("brianKantor");
+  const user = await helpers.setUpUser("brianKantor");
   assert.equal(nntp2(user.me, "item", "edit", `${"a".repeat(64)}/${"b".repeat(32)}`, "-m", "x").status, 1);
   assert.equal(nntp2(user.me, "item", "edit", "b".repeat(32), "-m", "x").status, 1);
   const like = nntp2(user.me, "reaction", "create", `${"a".repeat(64)}/${"b".repeat(32)}`, "👍").out.split("\n")[0]!;
@@ -672,7 +677,7 @@ test("item edit refuses someone else's content, unknown content, a reaction and 
 });
 
 test("item remove deletes one version or all of them, and says copies may remain", async () => {
-  const user = await helpers.newUser("brianKantor");
+  const user = await helpers.setUpUser("brianKantor");
   const key = nntp2(user.me, "post", "create", "-m", "First").out.split("\n")[0]!;
   const id = key.split("/")[1]!;
   assert.equal(nntp2(user.me, "item", "edit", id, "-m", "Second").status, 0);
@@ -690,7 +695,7 @@ test("item remove deletes one version or all of them, and says copies may remain
 });
 
 test("post create --image cleans the image and needs a description for each", async () => {
-  const user = await helpers.newUser("philLapsley");
+  const user = await helpers.setUpUser("philLapsley");
   const dir = helpers.tempDir("images");
   const photo = path.join(dir, "photo.jpg");
   fs.writeFileSync(photo, TAGGED.jpg.raw);

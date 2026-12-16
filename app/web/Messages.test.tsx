@@ -122,20 +122,18 @@ describe("a group", () => {
     const line = `connection: key=${STRANGER} type=pull location=https://example.com/brian.git`;
     expect(dialog.getByRole<HTMLTextAreaElement>("textbox", { name: "Connection" }).value).toBe(line);
 
-    // Once they are a connection the button goes, and the dialog still shows their key to check.
+    expect(dialog.getByTestId("key-to-check").textContent).toBe(STRANGER);
     const added = connection(STRANGER, "brianKantor");
     vi.mocked(api.connect).mockResolvedValue(connections([phil, added]));
     vi.mocked(api.groups).mockResolvedValue(
       groups({ ...THREE, people: [person(STRANGER, "brianKantor"), person(PHIL, "phil")] }),
     );
-    await user.click(dialog.getByRole("button", { name: "Add connection" }));
+    await user.click(dialog.getByRole("button", { name: "Add and publish" }));
     expect(vi.mocked(api.connect).mock.calls[0]![0]).toMatchObject({
       location: "https://example.com/brian.git",
       key: STRANGER,
     });
-    expect((await screen.findByTestId("added-key")).textContent).toBe(STRANGER);
     await screen.findByRole("heading", { name: "brianKantor and phil" });
-    await user.click(button("OK"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Add connection:/ })).toBeNull();
   });

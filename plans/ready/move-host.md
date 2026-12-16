@@ -1,7 +1,5 @@
 # Move to another host
 
-After: publish-first-profile
-
 ## Goal
 
 A user can move their content repository to another host, or rename it, and
@@ -61,9 +59,9 @@ and publishes nothing that is not public yet:
 6. Sign the profile with the new `location`.
 
 The profile then publishes itself, as
-[publish-first-profile](publish-first-profile.md) says. The move is now in its
+[publish-first-profile](../done/publish-first-profile.md) says. The move is now in its
 **transition**: `repository publish` pushes to `origin`, and then the same
-commit to the old place. People at both places get everything new, and the
+commit to the old place, also with `only: "profile"`. People at both places get everything new, and the
 profile at the old one says where the user went.
 
 1. The transition lasts until the user ends it, with
@@ -166,7 +164,7 @@ takes the one in `moved`:
 6. On any failure, the line and the old copy stay, and it says why.
 
 The line is in the profile, so it is public, and is published as every change to
-the profile is: [publish-first-profile](publish-first-profile.md).
+the profile is: [publish-first-profile](../done/publish-first-profile.md).
 
 An address that came from a profile is read over HTTPS only, as a ghost's is.
 One that the user typed is read as `connection create` reads it.

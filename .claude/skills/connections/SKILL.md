@@ -89,7 +89,7 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    and a token in it would be too.
 14. `findConnections` reads a profile with `peek`, which keeps no copy, and
    checks it as any other. What it finds is an offer and not a connection.
-   The key it gives comes from the repository itself, so `Added` in
+   The key it gives comes from the repository itself, so `AddConnection` in
    `app/web/Connections.tsx` still asks the user to check it with the person.
 15. `troubleshoot` changes nothing, and tests each thing by itself, also when
    an earlier one failed. A failure is a `problem` only if it stops a fetch,

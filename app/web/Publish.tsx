@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { INDEX_NOTE, PRIVATE_WARNING, type Section, sectionOf, type SectionState } from "../../src/privacy.ts";
 import type { PublishState, Removable } from "../types.ts";
-import { Dialog, ErrorText, when } from "./common.tsx";
+import { Dialog, ErrorText, Notice, when } from "./common.tsx";
 import { lastFetched } from "./fetches.ts";
 import { usePanelFocus } from "./focus.ts";
 import {
@@ -9,7 +9,10 @@ import {
   useConnectionsBusy,
   useFeedBusy,
   useFetchAll,
+  useProfilePublish,
   usePublish,
+  usePublishing,
+  usePublishProfile,
   usePublishState,
   useRemove,
   useRemoveFile,
@@ -28,6 +31,7 @@ export function SyncBar() {
   const { data: list } = useConnections();
   const fetchAll = useFetchAll();
   const publish = usePublish();
+  const publishing = usePublishing();
   const fetching = useConnectionsBusy();
   const ask = useAsk();
   const [asking, setAsking] = useState<Kind>();
@@ -57,18 +61,14 @@ export function SyncBar() {
         {/* With nothing to publish there is nothing to ask, and fetching is all there is to do. */}
         <button
           onClick={() => (pending ? start("both") : fetchAll.mutate())}
-          disabled={fetching || publish.isPending || stopped || state === undefined}
+          disabled={fetching || publishing || stopped || state === undefined}
         >
           Fetch and publish
         </button>
         <button className="secondary" onClick={() => fetchAll.mutate()} disabled={fetching}>
           {fetchAll.isPending ? "Fetching…" : "Fetch"}
         </button>
-        <button
-          className="secondary"
-          onClick={() => start("publish")}
-          disabled={publish.isPending || !pending || stopped}
-        >
+        <button className="secondary" onClick={() => start("publish")} disabled={publishing || !pending || stopped}>
           {publish.isPending ? "Publishing…" : "Publish"}
         </button>
         <div className="sync-state">
@@ -88,12 +88,13 @@ export function SyncBar() {
         </div>
       </div>
       <ErrorText error={error} />
+      {state !== undefined && <ProfileWaits state={state} />}
       {state !== undefined && (
         <div id="unpublished" popover="auto" data-testid="unpublished">
           {!pending && !stopped && <p className="small muted">There is nothing to publish.</p>}
           <Stopping state={state} onRemove={setRemoving} />
           {SECTIONS.map((s) => (
-            <Unpublished key={s} section={s} state={sectionOf(state, s)} />
+            <Unpublished key={s} section={s} state={sectionOf(state, s)} profile={hasProfile(state, s)} />
           ))}
         </div>
       )}
@@ -116,12 +117,37 @@ export function SyncBar() {
   );
 }
 
+/** Says that the profile, which publishes itself, did not get through, and why, with a button to try again. */
+function ProfileWaits({ state }: { state: PublishState }) {
+  const publish = usePublishProfile();
+  const { running, error } = useProfilePublish();
+  // One that was refused is not committed. One with no error was not published for another reason, such as an upgrade.
+  const refused = error !== null && state.changes.some((c) => c.path.endsWith("/profile.txt"));
+  const waits = !running && (state.unpushedProfile || refused);
+  return (
+    <>
+      <Notice className="warning">{waits && "Your profile is saved, and not published yet."}</Notice>
+      {waits && (
+        <>
+          <ErrorText error={error} />
+          <button className="secondary small" onClick={() => publish.mutate()}>
+            Try again
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+
 /** Whether each section is asked about, and how to change that. */
 function useAsk(): Readonly<Record<Section, { readonly on: boolean; readonly set: (ask: boolean) => void }>> {
   const [askPublic, setPublic] = useAskBeforePublishing("public");
   const [askPrivate, setPrivate] = useAskBeforePublishing("private");
   return { public: { on: askPublic, set: setPublic }, private: { on: askPrivate, set: setPrivate } };
 }
+
+/** Whether commits that were not pushed have your profile, which is public. */
+const hasProfile = (state: PublishState, section: Section) => section === "public" && state.unpushedProfile;
 
 const SECTIONS: readonly Section[] = ["public", "private"];
 const TITLES: Readonly<Record<Section, string>> = { public: "Public", private: "Private" };
@@ -165,7 +191,7 @@ function Confirm(props: {
           );
         }
         return (
-          <Unpublished key={s} section={s} state={section}>
+          <Unpublished key={s} section={s} state={section} profile={hasProfile(state, s)}>
             <p className="warning">{WARNINGS[s]}</p>
             <label className="check small">
               <input
@@ -295,7 +321,13 @@ function Stopping({ state, onRemove }: { state: PublishState; onRemove?: (what: 
 }
 
 /** Each file in one section that is not published, then `children`. Nothing when the section is empty. */
-function Unpublished(props: { section: Section; state: SectionState; children?: React.ReactNode }) {
+function Unpublished(props: {
+  section: Section;
+  state: SectionState;
+  /** Whether a commit that was not pushed has your profile. */
+  profile: boolean;
+  children?: React.ReactNode;
+}) {
   const { changes, unpushed, empty } = props.state;
   const heading = useId();
   if (empty) return null;
@@ -318,6 +350,7 @@ function Unpublished(props: { section: Section; state: SectionState; children?: 
           {unpushed} commit{unpushed === 1 ? "" : "s"} not pushed yet.
         </p>
       )}
+      {props.profile && <p className="small">Your profile is in what was not pushed.</p>}
       {props.children}
     </section>
   );

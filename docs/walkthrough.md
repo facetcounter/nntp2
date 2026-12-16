@@ -46,12 +46,14 @@ The [README](../README.md) explains the ideas and the exact rules.
 
 Two actions come up in every scenario:
 
-1. **Publish** makes what you did visible to others. In the bar above the
+1. **Publish** makes what you wrote visible to others. In the bar above the
    feed, press "Publish", read the list of what is not published and the
-   warning, then press "Publish now". The box at the foot of the left
+   warning, then press "Publish now". Your profile needs none of that: when
+   you change it, or add or remove a connection, it is published by itself at
+   once, and what you wrote still waits. The box at the foot of the left
    column says "Publishing…" and then "Published.", and you can go on in the
-   meantime. The bar then says "Everything is published". Pressing those words, or "1 change not published", shows the
-   same list at any time.
+   meantime. The bar then says "Everything is published". Pressing those
+   words, or "1 change not published", shows the same list at any time.
    "Don't show this again" makes "Publish" publish at once from then on.
    Leave it alone until scenario 22: the steps before it say what each
    question shows.
@@ -105,13 +107,13 @@ Only "Preferences", at the top of the page, opens before then.
 2. Each person presses "Create a new identity". Someone who has a key from
    another computer copies the key file into place instead, as the page says,
    and presses "Check again".
-3. The handle is filled in. Each person changes it or leaves it, types, if they like, something "About you", and
-   presses "Sign and save". The page now shows their profile.
-4. **Phil**, **Brian** and **facetcounter-test** each press "2 changes not
-   published" at the top of the page. It lists two new files: their profile, and a `.gitignore` that the app
-   made to keep their private key out of git.
-5. **Phil**, **Brian** and **facetcounter-test** each publish, then press
-   "Back to the feed".
+3. The handle is filled in. Each person changes it or leaves it, types, if they
+   like, something "About you", reads what becomes public, and presses "Save
+   and publish". That publishes their profile, and a `.gitignore` that the app
+   made to keep their private key out of git. If it cannot be published, as
+   with no network, the page says why and has "Publish your profile" to try
+   again. Nobody can post or add anyone before it is out.
+4. The page now shows their profile. Each person presses "Back to the feed".
 
 **Each sees** "Everything is published", "No posts yet", and "No connections
 in your profile yet".
@@ -133,8 +135,9 @@ one, so each person keeps a copy somewhere safe.
    page of connections, and pastes the line into "Connection". The
    "Location", "Display name" and "Their public key" boxes fill in. Changing a
    box changes the line too. Scenario 20 adds someone without a line from them.
-5. **Brian** presses "Add connection", checks that the public key shown is
-   the one Phil gave, and presses "OK", then "Back to the feed".
+5. **Brian** checks that the public key shown under the boxes is the one Phil
+   gave, and presses "Add and publish", then "Back to the feed". Brian's
+   profile now lists Phil, for anyone to see.
 
 **Brian sees** philLapsley under "Connections" and the post in the feed.
 **Phil sees** nothing new: following is one way, and Phil is not told.
@@ -148,7 +151,7 @@ one, so each person keeps a copy somewhere safe.
 4. **Phil** presses "Fetch". The reply is not there, because Phil has no
    connection to Brian.
 5. **Brian** gives Phil the line from "Copy my connection info".
-6. **Phil** adds Brian, then publishes.
+6. **Phil** adds Brian.
 
 **Phil sees** Brian's reply under the post, and 👍 1.
 
@@ -157,7 +160,7 @@ one, so each person keeps a copy somewhere safe.
 1. **Brian** gives facetcounter-test the line from "Copy my connection info".
 2. **facetcounter-test** presses "Add", pastes it into "Connection", types
    "brian" into "Display name", and sees `alias=brian` appear in the line. Then
-   facetcounter-test presses "Add connection", then "OK".
+   facetcounter-test presses "Add and publish".
 3. **facetcounter-test** looks at the feed. Nothing is there: Brian's reply
    answers Phil, and facetcounter-test has no connection to Phil. In
    "Connections" there is a ghost and a 2 beside "brian", for the reply and
@@ -165,7 +168,7 @@ one, so each person keeps a copy somewhere safe.
    start of Phil's public key, and says "brian follows them as philLapsley."
    facetcounter-test presses "Back to the feed".
 4. **Phil** gives facetcounter-test the line from "Copy my connection info".
-5. **facetcounter-test** adds Phil, with "phil" as the display name, then publishes.
+5. **facetcounter-test** adds Phil, with "phil" as the display name.
 
 **facetcounter-test sees** Phil's post, with
 Brian's reply under it and 👍 1. The names are "phil" and "brian", the display
@@ -179,7 +182,7 @@ names facetcounter-test chose.
    marked as including theirs.
 3. **facetcounter-test** publishes, then gives Brian the line from "Copy my
    connection info".
-4. **Brian** adds facetcounter-test and publishes.
+4. **Brian** adds facetcounter-test.
 5. **Phil** presses "Fetch".
 
 **Brian sees** facetcounter-test's answer indented under their reply, and 👍 2.
@@ -212,12 +215,11 @@ facetcounter-test's.
 
 1. **Brian** presses their own name at the top of the page, which
    opens their profile, then presses "Edit", changes "Handle" to "brianK" and
-   also changes "About you", and presses "Sign and save". The top of the page
+   also changes "About you", and presses "Save and publish". The top of the page
    has the new handle.
-2. **Brian** publishes.
-3. **facetcounter-test** presses "Fetch", then "⋯" beside brian in
+2. **facetcounter-test** presses "Fetch", then "⋯" beside brian in
    "Connections".
-4. **Phil** presses "Fetch", then "⋯" beside brianKantor.
+3. **Phil** presses "Fetch", then "⋯" beside brianKantor.
 
 **facetcounter-test and Phil see** "Calls themselves brianK" and the new text.
 The names in their own lists stay as they were: "brian", which
@@ -237,11 +239,10 @@ answer. Removing a post removes only what its author wrote.
 ## 10. Brian removes facetcounter-test
 
 1. **Brian** presses "⋯" beside facetcounter-test in "Connections", then
-   "Remove", then "Remove" again to confirm. "Remove" in a row of the page of
-   connections does the same.
-2. **Brian** publishes, which takes the connection out of their public
-   profile.
-3. **facetcounter-test** presses "Fetch".
+   "Remove", then "Remove and publish" to confirm. That takes the connection
+   out of their public profile. "Remove" in a row of the page of connections
+   does the same.
+2. **facetcounter-test** presses "Fetch".
 
 **Brian sees** facetcounter-test gone from "Connections", and the answer gone
 from the feed. **facetcounter-test sees** the same feed as before: they still
@@ -322,13 +323,13 @@ Loading it would tell the other site who is reading.
 ## 17. Brian adds facetcounter-test again, and makes mistakes
 
 1. **Brian** presses "Add", pastes the line from facetcounter-test, and
-   changes "Their public key" to Phil's. "Add connection" refuses: the profile
+   changes "Their public key" to Phil's. "Add and publish" refuses: the profile
    there is for a different public key. This is what Brian would see if the
    location were someone else's.
 2. **Brian** puts the right key back, and types "philLapsley" into "Display name".
-   "Add connection" refuses: another connection is already called
+   "Add and publish" refuses: another connection is already called
    philLapsley.
-3. **Brian** empties "Display name", presses "Add connection", then publishes.
+3. **Brian** empties "Display name" and presses "Add and publish".
 
 **Brian sees** facetcounter-test under "Connections", and their answer back in
 the feed. Neither mistake changed Brian's profile.
@@ -374,9 +375,9 @@ getting a line from them.
    choose from. Phil's own says "this is your own repository", and Brian's says
    that Phil already has a connection to them. **Phil** chooses
    facetcounter-test. "Location", "Display name" and "Their public key" fill in.
-3. **Phil** presses "Add connection". Nobody gave Phil a public key this time,
-   so Phil asks facetcounter-test for it and compares, then presses "OK".
-4. **Phil** publishes.
+3. Nobody gave Phil a public key this time, so **Phil** asks facetcounter-test
+   for it, compares it with the one shown under the boxes, and presses "Add and
+   publish".
 
 **Phil sees** what facetcounter-test wrote: their post from scenario 18, the 🎉
 under the photo, and the answer to Brian that Phil could not see in scenario 5.
@@ -534,7 +535,7 @@ they like.
 ## 28. facetcounter-test finds out whom Phil answers
 
 1. **facetcounter-test** presses "⋯" beside "brian" in "Connections", then
-   "Remove", then "Remove" again, and then "Fetch" twice.
+   "Remove", then "Remove and publish", and then "Fetch" twice.
    facetcounter-test now follows only Phil, and Phil still follows Brian.
 2. **Brian** posts "lunch on Friday?" and publishes.
 3. **Phil** presses "Fetch", replies to it, and publishes.
@@ -638,7 +639,8 @@ says how to choose.
 | "Make my repository" | `repository create <handle>-nntp2` |
 | "Clone" | `repository init <git-url>`, with `--push <git-url>` if you push to another address |
 | "Create a new identity" | `identity create` |
-| "Sign and save" | `identity set --handle <h> --bio <text>` |
+| "Save and publish" | `identity set --handle <h> --bio <text>` |
+| "Publish your profile", and "Try again" over the feed | `repository publish --only profile` |
 | "Post", with "Add image" | `post create --title <t> -m <text> --image <file> --alt <description>` |
 | "Post", with "Private" | `post create --to <connection> -m <text>`, or `--private` for only you |
 | "Reply" | `reply create <ref> -m <text>` |
@@ -647,7 +649,7 @@ says how to choose.
 | "Remove" | `item remove <content>` |
 | "Remove", in the list of what stops a publish | `item remove <content>/<version>`, or `file remove <name>` for an image |
 | "Find", in "Add connection" | `connection find <GitHub username or address>` |
-| "Add connection" | `connection create <location> --alias <display name> --key <public key>` |
+| "Add and publish" | `connection create <location> --alias <display name> --key <public key>` |
 | "Remove", for a connection | `connection remove <name>` |
 | "Fetch" | `connection pull`, then `group pull` |
 | "Troubleshoot", and "Test" on the page of connections | `connection troubleshoot <name or address>` |
@@ -688,6 +690,7 @@ Three things are only there:
 | "Something stops a publish" at the top | Press it, fix the problems listed there, then publish. "Remove" beside one deletes the file it names |
 | "the profile there is for …" when adding a connection | The key and the location do not belong together. Ask the person for their line again |
 | "could not copy …" when adding a connection | Press "Troubleshoot" under the error |
+| "Your profile is saved, and not published yet" | Read why, put it right, and press "Try again" |
 | "… has no repository on GitHub whose name ends in -nntp2" after "Find" | Ask them for the address of their repository, and find that |
 | "this repository has no profile yet" | Ask its owner to publish |
 | A name under "Not in your profile" | Nothing is read from it, and "Fetch" deletes it |
@@ -698,10 +701,10 @@ Three things are only there:
 | "The code of nntp2 has changed since this app started" | Stop the app in its terminal with Ctrl-C, and run `npm start` there |
 | "How to update" in place of "Update" | Press it. It says why the app cannot update itself, and what to do |
 | "They publish with a newer version of nntp2" beside a connection | Update nntp2, with "Check for updates" at the bottom left. What you can read of theirs still shows |
-| "Cannot be chosen yet" beside someone in a private post | Ask them to update nntp2, press "Sign my profile again" on their profile page and publish. Then press "Fetch" |
+| "Cannot be chosen yet" beside someone in a private post | Ask them to update nntp2, and press "Sign and publish my profile" on their profile page. Then press "Fetch" |
 | "Does not have you as a connection" beside someone in a private post | Ask them to add you. They see the post after that |
-| "No one can write to you privately yet" on your profile page | Press "Sign my profile again", then publish |
+| "No one can write to you privately yet" on your profile page | Press "Sign and publish my profile" |
 | "this leaves out: …" beside a private reply or edit | You have no encryption key for those people. Add them as connections, or go on without them |
-| "… has to add you first" beside someone in "New message" | A group starts with people who follow each other. Ask them to add you and publish, then press "Fetch" |
+| "… has to add you first" beside someone in "New message" | A group starts with people who follow each other. Ask them to add you, then press "Fetch" |
 | "… could not be read, so newer messages may be missing" in a group | Their repository could not be reached, or they moved. If you know where they publish now, add them as a connection |
 | A warning beside a connection | Read it. If it says the public key is different, ask them before you trust it |

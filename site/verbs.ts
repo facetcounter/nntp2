@@ -35,7 +35,7 @@ export const VERBS: readonly Verb[] = [
     name: "identity set",
     changes: true,
     context: "signing",
-    does: "Changes your handle or your bio, and signs your profile again.",
+    does: "Changes your handle or your bio, signs your profile again and publishes it. The first time, it asks before your public key becomes public.",
   },
   {
     name: "repository create",
@@ -68,7 +68,7 @@ export const VERBS: readonly Verb[] = [
     name: "repository publish",
     changes: true,
     context: "publishing",
-    does: "Verifies your tree, then commits and pushes it. It asks first, every time, because publishing is permanent.",
+    does: "Verifies your tree, then commits and pushes it. It asks first, every time, because publishing is permanent. Your profile needs no asking again: it goes out by itself each time you change it.",
   },
   {
     name: "connection list",
@@ -84,12 +84,12 @@ export const VERBS: readonly Verb[] = [
     name: "connection create",
     changes: true,
     context: "connecting",
-    does: "Adds a connection from the line someone gave you, and copies their repository. It shows their public key for you to check.",
+    does: "Adds a connection from the line someone gave you, and copies their repository. It shows their public key for you to check, and publishes your profile.",
   },
   {
     name: "connection remove",
     changes: true,
-    does: "Takes a connection out of your profile and deletes its copy. The line was public while it was there.",
+    does: "Takes a connection out of your profile, publishes that, and deletes its copy. The line was public while it was there.",
   },
   {
     name: "connection pull",

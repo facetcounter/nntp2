@@ -117,8 +117,9 @@ export const status = (change: Partial<Status> = {}): Status => ({
   ...change,
 });
 
-/** A status before the profile is made, when there is none to show. */
-export const unready = (stage: "no-repo" | "no-key" | "no-profile"): Status => {
+/** A status before the profile is published. Before it is made, there is none to show. */
+export const unready = (stage: Exclude<Status["stage"], "ready">): Status => {
+  if (stage === "not-published") return status({ stage });
   const { meDir, keyFile } = status();
   return { stage, meDir, keyFile };
 };
@@ -246,6 +247,7 @@ export const unpublished = (change: Partial<PublishState> = {}): PublishState =>
   unpushed: 0,
   unpushedPrivate: 0,
   unpushedPublic: 0,
+  unpushedProfile: false,
   problems: [],
   removable: [],
   warnings: [],
@@ -312,6 +314,7 @@ export function serve(disk: Partial<Disk & Code & { readonly ghosts: Ghosts } & 
   vi.mocked(api.groups).mockResolvedValue(groups(...(disk.groups ?? [])));
   vi.mocked(api.pullGroups).mockResolvedValue(groups(...(disk.groups ?? [])));
   vi.mocked(api.publishState).mockResolvedValue(disk.publish ?? unpublished());
+  vi.mocked(api.publishProfile).mockResolvedValue(disk.publish ?? unpublished());
   vi.mocked(api.app).mockResolvedValue(disk.app ?? appState());
   vi.mocked(api.server).mockResolvedValue(disk.server ?? server());
 }

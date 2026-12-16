@@ -15,7 +15,7 @@ here is published as you.
 Do each of these twice: once with the keyboard alone, and once with
 VoiceOver in Safari, which Command-F5 turns on and off.
 
-1. Set up: choose a handle, make a key, sign a profile. Use a user directory
+1. Set up: choose a handle, make a key, publish a profile. Use a user directory
    with nothing in it.
 2. Go past the header with "Skip to the content".
 3. Write a post with a title and an image, and describe the image.

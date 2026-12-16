@@ -20,7 +20,7 @@ import { postCreate } from "../src/verbs/post.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
 import { type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
 import type { Feed, ThreadView } from "../src/views.ts";
-import { git, newUser, publishedUser, type RemoteUser, running, tempDir } from "./helpers.ts";
+import { git, publishedUser, type RemoteUser, running, tempDir, setUpUser } from "./helpers.ts";
 
 // The address of a ghost comes from someone else, so git is told to read none that is a path. The people here publish
 // at paths, so these tests allow it, as a user could. One test takes this away again.
@@ -86,7 +86,7 @@ const outline = (threads: readonly ThreadView[]): unknown[] =>
 async function three() {
   const [phil, brian] = await Promise.all([publishedUser("philLapsley"), publishedUser("brianKantor")]);
   await follow(phil, "philLapsley", [line(brian, { handle: "brianKantor", alias: "brian" })]);
-  const me = await newUser("facetcounter-test");
+  const me = await setUpUser("facetcounter-test");
   const paths = {
     meDir: me.me,
     keyFile: me.keyFile,

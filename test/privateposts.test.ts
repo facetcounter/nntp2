@@ -227,6 +227,7 @@ test("choosing readers is refused when it cannot do what was asked", async () =>
 test("notes say who will not see it yet, and when nobody could answer", async () => {
   const [phil, brian] = [await person("philLapsley"), await person("brianKantor")];
   await publish(brian);
+  await publish(phil);
   await run(connectionCreate, phil, { location: brian.url });
   const { notes } = await run(postCreate, phil, { text: "x", to: ["brianKantor"] });
   assert.deepEqual(notes, [

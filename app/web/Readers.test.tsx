@@ -161,7 +161,7 @@ describe("a profile from before private posts", () => {
     vi.mocked(api.profile).mockResolvedValue(status());
     const { user } = show(<Encryption status={status({ profile: old })} />);
     expect(screen.getByRole("heading", { name: "No one can write to you privately yet" })).toBeDefined();
-    await user.click(screen.getByRole("button", { name: "Sign my profile again" }));
+    await user.click(screen.getByRole("button", { name: "Sign and publish my profile" }));
     expect(api.profile).toHaveBeenCalledExactlyOnceWith({ bio: "I count." });
   });
 

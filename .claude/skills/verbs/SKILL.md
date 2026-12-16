@@ -97,13 +97,19 @@ the local app's API are two ways to call them, and a script is a third.
    verb that only reads must write nothing, because a `GET` runs it. Set
    `network` on one that changes nothing and uses the network, such as
    `connection find`. It is then a `POST`, and runs only when the user asks.
-3. Give it a command in `src/cli.ts` with `command`: its arguments, its
+3. Set `publishes: "profile"` on one that signs the user's profile. The verb
+   only saves, so a slow network never holds up a save, and a script that runs
+   it publishes nothing by surprise. The app and the command publish the
+   profile next, with `only: "profile"`. `repository upgrade` is the one
+   exception: it signs the posts too, so all of it waits for "Publish".
+4. Give it a command in `src/cli.ts` with `command`: its arguments, its
    options, and how to print its result.
-4. Add it to the commands in the [README](../../../README.md) and to
+5. Add it to the commands in the [README](../../../README.md) and to
    `site/verbs.ts`.
-5. Test what it gives and what it refuses in `test/verbs.test.ts`. The tests
+6. Test what it gives and what it refuses in `test/verbs.test.ts`. The tests
    there also fail for a verb with no command, and for one that is not in the
-   test that compares `--json` with the route.
+   test that compares `--json` with the route. `test/publishprofile.test.ts` fails
+   for one that changes something and is in neither of its lists.
 
 ## Refusing
 
@@ -115,9 +121,11 @@ the local app's API are two ways to call them, and a script is a third.
    arguments are wrong, and with `1` for the second.
 3. Refuse a field that the verb does not know, with `onlyFields`, when someone
    who sends it would think that it did something.
-4. Start `run` with `readyUser`, or with `identityOf` when the verb works
-   without a profile. They refuse with the command for the next step of
-   setting up, which is in `SETUP`.
+4. Start `run` with `publishedUser` when the verb changes what the user wrote
+   or whom they follow: nobody could find out who wrote something that is out
+   before the profile is. Use `readyUser` when it only reads, and
+   `identityOf` when it works without a profile. They refuse with the command
+   for the next step of setting up, which is in `SETUP`.
 5. Wrap a call in `refusing` to turn an error of the code in `src/` into a
    `Refused`. Name the kinds of error, unless every one that the call throws
    tells the user what to do.
@@ -132,4 +140,6 @@ the local app's API are two ways to call them, and a script is a third.
 3. With `--json`, print nothing on standard output but the result, and ask
    nothing. An error is `{ "error": "<message>" }` on standard error, with
    the same exit code. A result that the command counts as a failure, such as
-   problems found by `repository verify`, is still printed.
+   problems found by `repository verify`, is still printed. A profile that was
+   saved and could not be published is no failure: the command exits with 0,
+   and `{ "notPublished": "<why>" }` is on standard error.

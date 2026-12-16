@@ -74,6 +74,28 @@ describe("the bar", () => {
     expect(enabled()).toEqual(["Fetch"]);
   });
 
+  test("a profile that did not get through says so and why, and can be tried again", async () => {
+    const user = await draw(unpublished({ unpushed: 1, unpushedPublic: 1, unpushedProfile: true }));
+    expect(screen.getByText(/^Your profile is saved/).closest('[role="status"]')).not.toBeNull();
+    expect(within(screen.getByTestId("unpublished")).getByText(/^Your profile is in/)).toBeDefined();
+    vi.mocked(api.publishProfile).mockRejectedValue(new Error("no network"));
+    await user.click(button("Try again"));
+    expect((await screen.findByRole("alert")).textContent).toBe("no network");
+
+    serve();
+    await user.click(button("Try again"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Try again" })).toBeNull());
+    expect(screen.queryByText(/^Your profile is saved/)).toBeNull();
+    expect(calls().publish, "nothing else is published").toBe(0);
+  });
+
+  test("a profile that waits with no publish that failed, as after an upgrade, is only in the list", async () => {
+    const profile = { path: `${ME}/profile.txt`, kind: "changed", what: "your profile", private: false } as const;
+    await draw(unpublished({ changes: [profile] }));
+    expect(screen.queryByText(/^Your profile is saved/)).toBeNull();
+    expect(within(screen.getByTestId("unpublished")).getByText("your profile", { exact: false })).toBeDefined();
+  });
+
   test("nothing can be published before it is known what would be", async () => {
     serve();
     vi.mocked(api.publishState).mockRejectedValue(new Error("not a repository"));

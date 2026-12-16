@@ -3,7 +3,7 @@
  * and the one definition of what it does. A command in `src/cli.ts` and a
  * route in `app/api.ts` both call it. See the verbs skill.
  */
-import { isRepository } from "../git.ts";
+import { isPublished, isRepository } from "../git.ts";
 import type { Identity } from "../keys.ts";
 import type { Profile } from "../profile.ts";
 import { NewerFormat } from "../signed.ts";
@@ -44,6 +44,12 @@ export interface Verb<Input = unknown, Result = unknown> {
   readonly changes: boolean;
   /** Set on one that changes nothing and uses the network, so it runs only when the user asks for it. */
   readonly network?: true;
+  /**
+   * Set on one that signs the user's profile again. The verb only saves, so a
+   * slow network never holds up a save. Whoever calls it for the user then
+   * runs `repository publish` with `only: "profile"`.
+   */
+  readonly publishes?: "profile";
   /** Checks a plain object that came from JSON or from a command's arguments. Throws `Refused`. */
   input(given: unknown): Input;
   run(paths: Paths, input: Input): Promise<Result>;
@@ -89,6 +95,7 @@ export const SETUP: Readonly<Record<Exclude<Stage, "ready">, string>> = {
   "no-repo": "nntp2 repository create <handle>-nntp2",
   "no-key": "nntp2 identity create",
   "no-profile": "nntp2 identity set --handle <h>",
+  "not-published": "nntp2 repository publish --only profile",
 };
 
 /** Who the user is, and how far setting up has got. */
@@ -105,7 +112,25 @@ export async function identityOf(paths: Paths): Promise<Identity> {
   return refusing(loadKeyFile(paths.keyFile));
 }
 
-/** The user's identity and profile. Refuses until every step of setting up is done. */
+/**
+ * Refuses until the user's profile is published: whoever finds what they wrote
+ * can then find out who wrote it. As this computer last saw it, with no network.
+ */
+export function refuseUnpublished(paths: Paths, publicKey: string): void {
+  if (isPublished(paths.meDir, `${publicKey}/profile.txt`)) return;
+  throw new Refused(
+    `publish your profile first, so that people can find out who you are. Run "${SETUP["not-published"]}".`,
+  );
+}
+
+/** As `readyUser`, for a verb that changes what the user wrote or whom they read. Refuses until setting up is done. */
+export async function publishedUser(paths: Paths): Promise<{ identity: Identity; profile: Profile }> {
+  const user = await readyUser(paths);
+  refuseUnpublished(paths, user.identity.publicKey);
+  return user;
+}
+
+/** The user's identity and profile. Refuses until there is a profile. */
 export async function readyUser(paths: Paths): Promise<{ identity: Identity; profile: Profile }> {
   const identity = await identityOf(paths);
   const profile = await refusing(readOwnProfile(paths.meDir, identity.publicKey), NewerFormat);

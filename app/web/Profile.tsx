@@ -2,12 +2,21 @@
 import { useState } from "react";
 import { formatConnectionLine } from "../../src/connectionline.ts";
 import { separateAddresses } from "../../src/githubaddress.ts";
+import { PROFILE_PUBLIC } from "../../src/privacy.ts";
 import { HANDLE } from "../../src/profile.ts";
 import type { Status } from "../types.ts";
 import { ErrorText, when } from "./common.tsx";
 import { Encryption } from "./Encryption.tsx";
 import { usePanelFocus } from "./focus.ts";
-import { useCreateRepository, useInit, useKeygen, useSetProfile, useStatus } from "./queries.ts";
+import {
+  useCreateRepository,
+  useInit,
+  useKeygen,
+  useProfilePublish,
+  usePublishProfile,
+  useSetProfile,
+  useStatus,
+} from "./queries.ts";
 import { useCopy } from "./useCopy.ts";
 import { PAGES } from "./usePage.ts";
 import { Upgrade } from "./Upgrade.tsx";
@@ -141,8 +150,7 @@ function CopyMyInfo({ status }: { status: Status }) {
       <div role="status" className="small">
         {result === "copied" && (
           <p className="muted">
-            Copied. Send it to someone who wants to read you. They paste it into "Add connection" in their app. It works
-            once your profile is published.
+            Copied. Send it to someone who wants to read you. They paste it into "Add connection" in their app.
           </p>
         )}
         {result === "failed" && (
@@ -178,11 +186,35 @@ function NoPublicAddress({ meDir, origin }: { meDir: string; origin: string }) {
 export function Setup({ status }: { status: Status }) {
   if (status.stage === "no-repo") return <NoRepo status={status} />;
   if (status.stage === "no-key") return <NoKey status={status} />;
+  if (status.stage === "not-published") return <NotPublished status={status} />;
   return (
     <section className="card">
       <Steps at={2} />
       <h2>Make your profile</h2>
       <ProfileForm handle={handleIn(status.location)} />
+    </section>
+  );
+}
+
+/** The last step, for a profile that is made and has not reached the host, with why the last try failed. */
+function NotPublished({ status }: { status: Status }) {
+  const publish = usePublishProfile();
+  const { running, error } = useProfilePublish();
+  return (
+    <section className="card">
+      <Steps at={2} />
+      <h2>Publish your profile</h2>
+      <p>
+        Your profile is saved on this computer, as <strong>{status.profile!.handle ?? "(no handle)"}</strong>. Once it
+        is published people can find you, and you can write.
+      </p>
+      <ErrorText error={error} />
+      <p className="muted small">{PROFILE_PUBLIC}</p>
+      <div className="row end">
+        <button disabled={running} onClick={() => publish.mutate()}>
+          {running ? "Publishing…" : "Publish your profile"}
+        </button>
+      </div>
     </section>
   );
 }
@@ -395,7 +427,7 @@ function ProfileForm(props: {
         About you
         <textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={3} />
       </label>
-      <p className="muted small">Saved to your content repository. Nothing is published until you press "Publish".</p>
+      <p className="muted small">{PROFILE_PUBLIC}</p>
       <ErrorText error={save.error} />
       <div className="row end">
         {onClose && (
@@ -404,7 +436,7 @@ function ProfileForm(props: {
           </button>
         )}
         <button type="submit" disabled={save.isPending}>
-          Sign and save
+          Save and publish
         </button>
       </div>
     </form>

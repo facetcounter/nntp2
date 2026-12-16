@@ -16,12 +16,12 @@ import { Refused } from "../src/verbs/verb.ts";
 import {
   codeFrom,
   git,
-  newUser,
   publishedUser,
   publishProfile,
   type RemoteUser,
   serveGit,
   tempDir,
+  setUpUser,
 } from "./helpers.ts";
 
 const HTTPS = "https://github.com/philLapsley/philLapsley-nntp2.git";
@@ -173,7 +173,7 @@ function computer(t: TestContext) {
 }
 
 async function me() {
-  const user = await newUser("brianKantor");
+  const user = await setUpUser("brianKantor");
   const own = async () => (await readOwnProfile(user.me, user.identity.publicKey))!;
   return { ...user, own, dir: tempDir("connections") };
 }

@@ -6,7 +6,7 @@ import { removeOwnFile } from "../own/items.ts";
 import { publishState } from "../own/publish.ts";
 import type { PublishState } from "../views.ts";
 import { onlyFields, stringField } from "./input.ts";
-import { defineVerb, identityOf, NotFound, readyUser, Refused, refusing } from "./verb.ts";
+import { defineVerb, identityOf, NotFound, readyUser, Refused, refuseUnpublished, refusing } from "./verb.ts";
 
 /** The one verb whose result is not JSON: it gives the bytes of an image. */
 export const fileGet = defineVerb<{ author: string; name: string }, Bytes>({
@@ -45,6 +45,7 @@ export const fileRemove = defineVerb<{ name: string }, PublishState>({
   },
   async run(paths, { name }) {
     const { publicKey } = await identityOf(paths);
+    refuseUnpublished(paths, publicKey);
     if (!(await refusing(removeOwnFile(paths.meDir, publicKey, name)))) throw new Refused(`you have no image ${name}`);
     return publishState(paths.meDir, paths.keyFile, paths.branch);
   },

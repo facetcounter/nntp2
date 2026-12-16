@@ -93,6 +93,8 @@ export const api = {
   upgrade: () => call<PublishState>("POST", "repository/upgrade"),
   /** `shown` is the `hash` of the state that the user saw. Anything else is refused. */
   publish: (shown: string) => call<PublishState>("POST", "repository/publish", { confirm: true, shown }),
+  /** Publishes your profile, and leaves everything else that waits. */
+  publishProfile: () => call<PublishState>("POST", "repository/publish", { confirm: true, only: "profile" }),
   /** Which version of nntp2 this is, and what is new as far as it knows. */
   app: () => call<AppState>("GET", "app/show"),
   /** Asks where nntp2 came from whether there is anything new. */

@@ -6,7 +6,7 @@ import type { Signed } from "../views.ts";
 import { feedOf } from "./feed.ts";
 import { field, flagField, stringField, textField, titleField } from "./input.ts";
 import { chosenReaders, notesOf, readersOf } from "./readers.ts";
-import { defineVerb, readyUser, Refused, refusing } from "./verb.ts";
+import { defineVerb, publishedUser, Refused, refusing } from "./verb.ts";
 
 /** The `images` of a post: a list of `{ data, alt }`, with the file's bytes in base64. */
 function imagesField(given: unknown): NewImage[] {
@@ -55,7 +55,7 @@ export const postCreate = defineVerb<NewPost, Signed>({
     };
   },
   async run(paths, { to, ...post }) {
-    const user = await readyUser(paths);
+    const user = await publishedUser(paths);
     const who = to === undefined ? undefined : await chosenReaders(paths, user, to);
     const readers = who === undefined ? {} : readersOf(who);
     const key = await refusing(writeOwnPost(paths.meDir, user.identity, { ...post, ...readers }), ImageError);

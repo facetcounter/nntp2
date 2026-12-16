@@ -2,13 +2,22 @@
 import { verifyConnections } from "../connections.ts";
 import { type OwnAddresses, ownAddresses } from "../githubaddress.ts";
 import { createRepository, findRepository, GitHubError, inYourAccount } from "../github.ts";
-import { publish, PublishError, publishState } from "../own/publish.ts";
+import { publish, PublishError, publishProfile, publishState } from "../own/publish.ts";
 import { claimDir, initRepository } from "../own/repository.ts";
 import { UpgradeError, upgradeOwn } from "../own/upgrade.ts";
 import { readTree } from "../tree.ts";
 import type { CreatedRepository, PublishState, Status, Upgraded, Verified } from "../views.ts";
 import { field, nothing, stringField, trimmedField } from "./input.ts";
-import { defineVerb, identityOf, type Paths, readyUser, Refused, refusing, statusOf } from "./verb.ts";
+import {
+  defineVerb,
+  identityOf,
+  type Paths,
+  readyUser,
+  Refused,
+  refuseUnpublished,
+  refusing,
+  statusOf,
+} from "./verb.ts";
 
 /** Refuses when there is a content repository already, or something else where it would go. */
 async function refuseUnlessFree(paths: Paths): Promise<void> {
@@ -136,12 +145,16 @@ export const repositoryUpgrade = defineVerb<void, Upgraded>({
   input: nothing,
   async run(paths) {
     const identity = await identityOf(paths);
+    refuseUnpublished(paths, identity.publicKey);
     const upgraded = await refusing(upgradeOwn(paths.meDir, identity), UpgradeError);
     return { ...(await publishState(paths.meDir, paths.keyFile, paths.branch)), upgraded };
   },
 });
 
-export const repositoryPublish = defineVerb<{ confirm: true; shown: string }, PublishState>({
+type PublishRequest = { readonly confirm: true } & ({ readonly shown: string } | { readonly only: "profile" });
+
+/** With `only`, publishes the profile and leaves the rest. It needs no `shown`, because the profile is all it can add. */
+export const repositoryPublish = defineVerb<PublishRequest, PublishState>({
   thing: "repository",
   action: "publish",
   changes: true,
@@ -150,13 +163,22 @@ export const repositoryPublish = defineVerb<{ confirm: true; shown: string }, Pu
       throw new Refused('publishing is permanent. It needs "confirm": true.');
     }
     const shown = stringField(given, "shown");
+    const only = stringField(given, "only");
+    if (only !== undefined) {
+      if (only !== "profile") throw new Refused('"only" can be "profile" and nothing else');
+      if (shown !== undefined) throw new Refused('give "shown" or "only", and not both');
+      return { confirm: true, only };
+    }
     if (!shown) {
       throw new Refused('say what you were shown: "shown" is the "hash" that "repository changes" gives.');
     }
     return { confirm: true, shown };
   },
-  async run(paths, { shown }) {
+  async run(paths, request) {
     await identityOf(paths);
-    return (await refusing(publish(paths.meDir, paths.keyFile, paths.branch, shown), PublishError)).state;
+    const { meDir, keyFile, branch } = paths;
+    const publishing =
+      "only" in request ? publishProfile(meDir, keyFile, branch) : publish(meDir, keyFile, branch, request.shown);
+    return (await refusing(publishing, PublishError)).state;
   },
 });

@@ -5,7 +5,7 @@
 import type { Connection, Profile } from "./profile.ts";
 
 /** How far a user has got with setting up their content repository. */
-export type Stage = "no-repo" | "no-key" | "no-profile" | "ready";
+export type Stage = "no-repo" | "no-key" | "no-profile" | "not-published" | "ready";
 
 export interface Status {
   /** The branch published to and read from, when the configuration names one. */
@@ -178,6 +178,8 @@ export interface PublishState {
   readonly unpushedPrivate: number;
   /** How many of those changed anything else, or nothing. */
   readonly unpushedPublic: number;
+  /** Whether any of them changed the profile. It publishes itself, so an earlier publish of it failed. */
+  readonly unpushedProfile: boolean;
   /** What would stop a publish. A publish needs this to be empty. */
   readonly problems: readonly string[];
   /** Those of them that deleting one file puts right. Never a file that only needs a newer nntp2. */

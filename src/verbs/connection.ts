@@ -16,7 +16,7 @@ import { dirName } from "../profile.ts";
 import { troubleshoot } from "../troubleshoot.ts";
 import type { Connections, Disconnected, FoundConnections, Troubleshooting } from "../views.ts";
 import { nothing, onlyFields, trimmedField } from "./input.ts";
-import { defineVerb, type Paths, readyUser, Refused, refusing } from "./verb.ts";
+import { defineVerb, type Paths, publishedUser, readyUser, Refused, refusing } from "./verb.ts";
 
 async function list(paths: Paths): Promise<Connections> {
   return listConnections(paths.connectionsDir, (await readyUser(paths)).profile.connections);
@@ -52,6 +52,7 @@ export const connectionCreate = defineVerb<ConnectRequest, Connections>({
   thing: "connection",
   action: "create",
   changes: true,
+  publishes: "profile",
   input(given) {
     onlyFields(given, "location", "alias", "key");
     const location = trimmedField(given, "location");
@@ -65,7 +66,7 @@ export const connectionCreate = defineVerb<ConnectRequest, Connections>({
     };
   },
   async run(paths, request) {
-    const { identity } = await readyUser(paths);
+    const { identity } = await publishedUser(paths);
     const added = await refusing(
       connect(paths.meDir, identity, paths.connectionsDir, request, paths.branch),
       ConnectError,
@@ -82,13 +83,14 @@ export const connectionRemove = defineVerb<{ name: string }, Disconnected>({
   thing: "connection",
   action: "remove",
   changes: true,
+  publishes: "profile",
   input(given) {
     const name = trimmedField(given, "name");
     if (name === undefined) throw new Refused("give the name or the public key of the connection to remove");
     return { name };
   },
   async run(paths, { name }) {
-    const { identity } = await readyUser(paths);
+    const { identity } = await publishedUser(paths);
     const { connection, ...copy } = await refusing(
       disconnect(paths.meDir, identity, paths.connectionsDir, name),
       DisconnectError,

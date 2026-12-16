@@ -1,4 +1,5 @@
 /** Offers to put your encryption key in your profile, when it was signed before there was one. */
+import { PROFILE_PUBLIC } from "../../src/privacy.ts";
 import type { Status } from "../types.ts";
 import { ErrorText } from "./common.tsx";
 import { content, moveFocus } from "./focus.ts";
@@ -13,8 +14,9 @@ export function Encryption({ status }: { status: Status }) {
       <h2>No one can write to you privately yet</h2>
       <p>
         Your profile was signed before there were private posts, and has no encryption key for them. Sign it again to
-        add one, and then publish it. Nothing else in it changes.
+        add one. Nothing else in it changes.
       </p>
+      <p className="small">{PROFILE_PUBLIC}</p>
       <ErrorText error={save.error} />
       <div className="row">
         <button
@@ -27,7 +29,7 @@ export function Encryption({ status }: { status: Status }) {
           }
           disabled={save.isPending}
         >
-          Sign my profile again
+          Sign and publish my profile
         </button>
       </div>
     </section>

@@ -9,6 +9,12 @@ export const PRIVATE_WARNING =
   "Only the people you chose can open this. It stays encrypted in public for good. " +
   "If one of their keys ever leaks, it can be read. They can also copy it.";
 
+/** Shown where the user makes or changes their profile, which publishes itself. */
+export const PROFILE_PUBLIC = "Your handle, your bio and your public key become public, for good.";
+
+/** Shown where the user adds a connection, which is in the profile. */
+export const CONNECTION_PUBLIC = "A connection is public: anyone who reads your profile can see whom you pull from.";
+
 /** Shown before a publish that commits something. It writes the index, which is not in the list of changes. */
 export const INDEX_NOTE = "The list of what you publish is updated too.";
 

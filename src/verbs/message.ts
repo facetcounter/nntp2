@@ -10,7 +10,7 @@ import type { SentMessage } from "../views.ts";
 import { circleOf, groupsNow, groupWith, peopleCalled, refuseStopped, withField } from "./group.ts";
 import { onlyFields, textField } from "./input.ts";
 import { ownKeyNotes } from "./readers.ts";
-import { defineVerb, type Paths, readyUser, Refused, statusOf } from "./verb.ts";
+import { defineVerb, type Paths, publishedUser, Refused, statusOf } from "./verb.ts";
 
 /**
  * Refuses to start a group unless the user and each person follow each other.
@@ -98,7 +98,7 @@ export const messageCreate = defineVerb<{ with: string[]; text: string }, SentMe
     return { with: withField(given), text: textField(given) };
   },
   async run(paths, { with: who, text }) {
-    const user = await readyUser(paths);
+    const user = await publishedUser(paths);
     const circle = await circleOf(paths);
     const people = peopleCalled(circle, who);
     const group = await groupWith(circle, people);

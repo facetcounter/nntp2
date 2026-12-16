@@ -25,6 +25,8 @@ const CONNECTIONS = ["connections"];
 const FETCH = [...CONNECTIONS, "fetch"];
 const FEED = ["feed"];
 const PUBLISH = ["publish"];
+/** The key of publishing the profile alone, which is one way to publish. */
+const PUBLISH_PROFILE = [...PUBLISH, "profile"];
 const APP = ["app"];
 const SERVER = ["server"];
 const GHOSTS = ["ghosts"];
@@ -60,25 +62,36 @@ export function useConnections() {
  * the cache, and everything else is read again, since one change on disk can
  * show in several places. Only the code of nntp2 is not: no change to what the
  * user has can change it. `words` is what `Operations` says about it.
- * `onError` runs when it is refused, which by itself changes nothing here.
  */
 function useChange<Result, Input = void>(
   key: QueryKey,
   call: (input: Input) => Promise<Result>,
   words: Words<Result>,
-  mutationKey = key,
-  onError: () => void = () => undefined,
+  more: {
+    /** What kind of change it is, when that is not `key`. */
+    readonly mutationKey?: QueryKey;
+    /** Those with the same one run one after the other. */
+    readonly scope?: { readonly id: string };
+    /** How long what came of it is kept. */
+    readonly gcTime?: number;
+    /** Runs when it is refused, which by itself changes nothing here. */
+    readonly onError?: () => void;
+    /** Runs once the new state is in the cache. */
+    readonly then?: () => void;
+  } = {},
 ) {
   const client = useQueryClient();
+  const { then, ...options } = more;
   return useMutation({
-    mutationKey,
+    mutationKey: key,
+    ...options,
     meta: { ...words },
     mutationFn: (input: Input) => call(input),
-    onError,
     onSuccess: async (result) => {
       await replace(client, key, result);
       const apart = [key[0], APP[0], SERVER[0]];
       void client.invalidateQueries({ predicate: (query) => !apart.includes(query.queryKey[0]) });
+      then?.();
     },
   });
 }
@@ -109,11 +122,50 @@ export const useKeygen = () =>
     done: "Created your key.",
   });
 export const useSetProfile = () =>
-  useChange(STATUS, api.profile, {
+  useProfileChange(STATUS, api.profile, {
     doing: "Saving your profile…",
     failed: "Could not save your profile.",
     done: "Saved your profile.",
   });
+
+/** A change that signs your profile. Once it is saved your profile is published, which can fail by itself. */
+function useProfileChange<Result, Input>(key: QueryKey, call: (input: Input) => Promise<Result>, words: Words<Result>) {
+  const { mutate } = usePublishProfile();
+  return useChange(key, call, words, { then: () => mutate() });
+}
+
+/** Two pushes at the same moment would get in each other's way. */
+const ONE_PUBLISH = { id: "publish" };
+
+/** Publishes your profile and nothing else that waits. */
+export function usePublishProfile() {
+  const client = useQueryClient();
+  return useChange(
+    PUBLISH,
+    () => api.publishProfile(),
+    {
+      doing: "Publishing your profile…",
+      failed: "Your profile is saved, and not published yet.",
+      done: "Published your profile.",
+    },
+    {
+      mutationKey: PUBLISH_PROFILE,
+      scope: ONE_PUBLISH,
+      // What went wrong the last time shows for as long as the profile waits.
+      gcTime: Infinity,
+      onError: () => void client.invalidateQueries({ queryKey: PUBLISH }),
+    },
+  );
+}
+
+/** How the last publish of your profile since the page was loaded is going, or went. */
+export function useProfilePublish(): { readonly running: boolean; readonly error: Error | null } {
+  const last = useMutationState({
+    filters: { mutationKey: PUBLISH_PROFILE },
+    select: ({ state }) => ({ running: state.status === "pending", error: state.error }),
+  }).at(-1);
+  return last ?? { running: false, error: null };
+}
 
 /**
  * A question that uses the network, so it is asked only when the user wants
@@ -166,13 +218,13 @@ export const useConnectionTests = (): readonly ConnectionTest[] =>
   });
 
 export const useConnect = () =>
-  useChange(CONNECTIONS, api.connect, {
+  useProfileChange(CONNECTIONS, api.connect, {
     doing: "Adding the connection…",
     failed: "Could not add the connection.",
     done: "Added the connection.",
   });
 export const useDisconnect = () =>
-  useChange(CONNECTIONS, api.disconnect, {
+  useProfileChange(CONNECTIONS, api.disconnect, {
     doing: "Removing the connection…",
     failed: "Could not remove the connection.",
     done: "Removed the connection.",
@@ -200,7 +252,7 @@ export function useFetchAll() {
       done: fetchResult,
       partly: (fetched) => fetched.connections.some((c) => c.unreachable),
     },
-    FETCH,
+    { mutationKey: FETCH },
   );
 }
 
@@ -370,14 +422,14 @@ export const useCheckGhosts = () =>
     FEED,
     api.checkGhosts,
     { doing: "Checking for ghosts…", failed: "Could not check for ghosts.", done: "Checked for ghosts." },
-    GHOSTS,
+    { mutationKey: GHOSTS },
   );
 export const useHideGhosts = () =>
   useChange(
     FEED,
     api.hideGhosts,
     { doing: "Hiding the ghosts…", failed: "Could not hide the ghosts.", done: "Hid the ghosts." },
-    GHOSTS,
+    { mutationKey: GHOSTS },
   );
 /** How far the check of `ref` has got, which `run` tells from an earlier one. Asked only while it is `running`. */
 export const useGhostProgress = (ref: string, run: number, running: boolean) =>
@@ -452,7 +504,9 @@ export function usePublish() {
     PUBLISH,
     (shown: string) => api.publish(shown),
     { doing: "Publishing…", failed: "Could not publish.", done: "Published." },
-    PUBLISH,
-    () => void client.invalidateQueries({ queryKey: PUBLISH }),
+    { scope: ONE_PUBLISH, onError: () => void client.invalidateQueries({ queryKey: PUBLISH }) },
   );
 }
+
+/** Whether anything is being published. */
+export const usePublishing = () => useIsMutating({ mutationKey: PUBLISH }) > 0;

@@ -27,6 +27,7 @@ describe("before you are set up", () => {
     ["no-repo", "Choose a handle"],
     ["no-key", "Set up your key"],
     ["no-profile", "Make your profile"],
+    ["not-published", "Publish your profile"],
   ] as const)("at %s every page is the profile page, with the first step that is not done", async (stage, step) => {
     serve({ status: unready(stage) });
     show(<App />);

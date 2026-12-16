@@ -1,7 +1,5 @@
 # When to publish
 
-After: publish-first-profile
-
 ## Goal
 
 A user chooses when what they write is published: when they press "Publish",
@@ -15,8 +13,8 @@ Where it is published is another matter, in
 destination.
 
 The profile and the connections in it are not part of the choice: they publish
-themselves, as [publish-first-profile](publish-first-profile.md) says. This
-plan adds to what that one builds, which is why it comes second.
+themselves, as [publish-first-profile](../done/publish-first-profile.md) says.
+This plan adds to what that one built.
 
 ### The choice
 
@@ -54,10 +52,10 @@ plan adds to what that one builds, which is why it comes second.
 4. In the app it is two radio buttons under "Publishing" on the Preferences
    page, called "When to publish". "Ask before publishing" is under the first
    one, and is hidden with the second, where nothing asks.
-5. The step of setting up that asks for the handle asks this too, with "When I
-   press Publish" already chosen. That step publishes the profile with either
-   answer. With "At once", the text above is beside the button, and the button
-   is the yes.
+5. Nobody is offered it before their profile is published. No step of setting up
+   asks for it, "When to publish" is not on the Preferences page until the stage
+   is `ready`, and `repository set` refuses until then, as every verb that
+   writes content does.
 
 ### What happens after an action
 
@@ -125,7 +123,7 @@ plan adds to what that one builds, which is why it comes second.
 2. `atOnce` in `repository publish`, and the push that another one overtook.
 3. `publishes: "content"` on the verbs, and the commands.
 4. The app: publishing and fetching after an action, with at most one waiting.
-5. The bar, the Preferences page and the setup step.
+5. The bar and the Preferences page.
 6. The documents and the skills.
 
 ## Tests
@@ -150,7 +148,8 @@ plan adds to what that one builds, which is why it comes second.
 9. **The app:** no dialog opens for a publish. The bar, and "Publish" only
    while something waits. "Ask before publishing" is hidden. The question
    when turning it on lists what is waiting.
-10. **Setting up** saves the choice, and publishes the profile with either one.
+10. **Setting up:** the choice is not on the Preferences page, and
+    `repository set` is refused, until the profile is published.
 11. **Accessibility:** the choice is a `fieldset` with a `legend`, and
     "Published" and "Saved, and not published yet" are announced.
 

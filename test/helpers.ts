@@ -11,6 +11,7 @@ import { type Bytes, type Identity, newIdentity } from "../src/keys.ts";
 import { writeProfile } from "../src/profile.ts";
 import { createKeyFile } from "../src/own/keyfile.ts";
 import { updateOwnProfile } from "../src/own/profile.ts";
+import { publishProfile as publishOwnProfile } from "../src/own/publish.ts";
 
 export function tempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), `nntp2-${prefix}-`));
@@ -96,6 +97,13 @@ export async function newUser(handle: string): Promise<NewUser> {
   const identity = await createKeyFile(me, keyFile);
   await updateOwnProfile(me, identity, { handle });
   return { identity, url, me, keyFile };
+}
+
+/** A user who is set up: as `newUser`, with the profile published. */
+export async function setUpUser(handle: string): Promise<NewUser> {
+  const user = await newUser(handle);
+  await publishOwnProfile(user.me, user.keyFile);
+  return user;
 }
 
 /** The files committed on the branch `me` is on, as the bare repository at `url` has them. */
