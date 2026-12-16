@@ -36,7 +36,8 @@ function check(what: string, passed: boolean): void {
 }
 
 /** Where things are on the page, as code that finds them. */
-const THREAD = "[data-testid=thread]";
+// The feed hides the threads that its filter leaves out, and `innerText` has the text of a hidden one too.
+const THREAD = "[data-testid=thread]:not(li[hidden], li[hidden] *)";
 const TOP = `document.querySelector("${THREAD}")`;
 const item = (text: string) =>
   `[...document.querySelectorAll("${THREAD}")].filter((l) => l.innerText.includes(${js(text)})).at(-1)`;

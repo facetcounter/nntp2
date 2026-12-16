@@ -43,6 +43,13 @@ test("a reply stays until it is saved, and when it is refused", async () => {
   await waitFor(() => expect(result.current).toMatchObject({ replying: false, text: "" }));
 });
 
+test("it is being saved while a reply to the same item is", () => {
+  const { result, actions } = start();
+  expect(result.current.saving).toBe(false);
+  actions.isReplying.mockImplementation((ref) => ref === REF);
+  expect(start(actions).result.current.saving).toBe(true);
+});
+
 test("a reply cannot be sent without text, or while another change runs", () => {
   const { result } = start();
   act(() => result.current.setText(" \n"));

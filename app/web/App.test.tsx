@@ -110,13 +110,15 @@ describe("once you are", () => {
     await user.click(await screen.findByRole("button", { name: "brian" }));
     await waitFor(() => expect(location.hash).toBe("#/"));
     expect(await screen.findByText("The text of theirs")).toBeDefined();
-    expect(screen.queryByText("The text of other")).toBeNull();
+    const isShown = (text: string) => screen.getByText(text).closest("[hidden]") === null;
+    expect(isShown("The text of theirs")).toBe(true);
+    expect(isShown("The text of other")).toBe(false);
 
     vi.mocked(api.post).mockResolvedValue(signed(thread(item(ME, "new")), ...all));
     await user.type(post, "Hi");
     await user.click(within(screen.getByTestId("compose")).getByRole("button", { name: "Post" }));
     expect(await screen.findByText("The text of new")).toBeDefined();
-    expect(screen.getByText("The text of other")).toBeDefined();
+    expect(isShown("The text of other")).toBe(true);
   });
 
   test("there is no way to sign in to choose", async () => {

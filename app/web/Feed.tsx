@@ -1,3 +1,4 @@
+import type { ThreadView } from "../types.ts";
 import { ErrorText, Notice } from "./common.tsx";
 import { involves } from "./involves.ts";
 import { connectionName } from "./names.ts";
@@ -11,7 +12,9 @@ export function Feed({ filter }: { filter: ConnectionFilter }) {
   const { data: feed, error } = useFeed();
   const { actions, notice, error: refused, heading } = useFeedActions();
   const people = new Set(filter.chosen.map((c) => c.connection.publicKey));
-  const threads = people.size === 0 ? feed?.threads : feed?.threads.filter((t) => involves(t, people));
+  const threads = feed?.threads;
+  const isShown = (t: ThreadView) => people.size === 0 || involves(t, people);
+  const noneShown = threads?.some(isShown) === false;
   return (
     <section className="card">
       <h2 ref={heading} tabIndex={-1}>
@@ -20,12 +23,12 @@ export function Feed({ filter }: { filter: ConnectionFilter }) {
       <Filtered filter={filter} />
       <ErrorText error={refused ?? error} />
       <Notice>{notice}</Notice>
-      {threads === undefined ? null : threads.length === 0 ? (
-        <p className="muted">{people.size === 0 ? "No posts yet." : "Nothing from them yet."}</p>
-      ) : (
-        <ul className="posts">
+      {noneShown && <p className="muted">{people.size === 0 ? "No posts yet." : "Nothing from them yet."}</p>}
+      {threads !== undefined && threads.length > 0 && (
+        <ul className="posts" hidden={noneShown}>
+          {/* Hidden and not taken out, so that a reply or an edit being written in one is still there afterwards. */}
           {threads.map((t) => (
-            <Thread key={threadKey(t)} thread={t} depth={0} actions={actions} />
+            <Thread key={threadKey(t)} thread={t} depth={0} actions={actions} hidden={!isShown(t)} />
           ))}
         </ul>
       )}

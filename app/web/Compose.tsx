@@ -11,6 +11,7 @@ export function Compose({ onPosted }: { onPosted: () => void }) {
     <form
       className="card compose"
       data-testid="compose"
+      aria-busy={post.saving}
       onSubmit={(e) => {
         e.preventDefault();
         post.send();
@@ -20,19 +21,27 @@ export function Compose({ onPosted }: { onPosted: () => void }) {
         aria-label="Title"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
+        readOnly={post.saving}
         placeholder="Title (optional)"
       />
       <textarea
         aria-label="Post"
         value={text}
         onChange={(e) => setText(e.target.value)}
+        readOnly={post.saving}
         rows={3}
         placeholder="Write a post. Markdown works."
       />
       {images.map((image) => (
-        <Chosen key={image.id} image={image} onChange={post.changeImage} onRemove={() => post.dropImage(image.id)} />
+        <Chosen
+          key={image.id}
+          image={image}
+          saving={post.saving}
+          onChange={post.changeImage}
+          onRemove={() => post.dropImage(image.id)}
+        />
       ))}
-      <ChooseReaders readers={readers} />
+      <ChooseReaders readers={readers} disabled={post.saving} />
       <div role="status">
         {post.privateImages && (
           <p className="warning small">A private post cannot have images yet. Remove them, or make it public.</p>
@@ -41,9 +50,9 @@ export function Compose({ onPosted }: { onPosted: () => void }) {
       <ErrorText error={post.error} />
       <div className="row">
         <button type="submit" disabled={!post.canSend}>
-          Post
+          {post.saving ? "Saving…" : "Post"}
         </button>
-        {images.length < MAX_IMAGES && !readers.isPrivate && <AddImage onAdd={post.addImage} />}
+        {images.length < MAX_IMAGES && !readers.isPrivate && <AddImage onAdd={post.addImage} disabled={post.saving} />}
         <span className="muted small">Signed and saved. Nothing is published until you press "Publish".</span>
       </div>
     </form>

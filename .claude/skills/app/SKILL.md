@@ -155,7 +155,8 @@ does is in "The local app" in the [README](../../../README.md).
 12. Filter the feed in the page, with `involves` in `app/web/involves.ts`,
    by public key and never by name: two people can have the same name. Show
    a thread whole or not at all, so that a reply keeps what it answers, and
-   say above the feed that it is filtered.
+   say above the feed that it is filtered. Hide a thread that is left out and
+   do not take it out, or a reply or an edit being written in it is lost.
 13. Keep a chosen image in the page until the post is sent. A publish commits
    everything in `me/`, so an image saved there and then dropped could be
    published.

@@ -31,6 +31,8 @@ export function useOwn(item: ItemView, isPost: boolean, actions: FeedActions) {
     },
     askRemove: () => setMode("remove"),
     cancel: () => setMode("view"),
+    /** Whether the edit is being saved. Nothing can be typed then, or it would be lost. */
+    saving: actions.isEditing(item.key),
     canSave: !actions.busy && text.trim() !== "",
     save: () => {
       // The edit says who it leaves out, so saving it is a yes to that.

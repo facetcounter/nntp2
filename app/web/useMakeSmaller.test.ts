@@ -26,6 +26,20 @@ test("the smaller image takes the place of the large one, with its description a
   expect(result.current.failed).toBe(false);
 });
 
+test("a description typed while it is made smaller stays", async () => {
+  const answer = Promise.withResolvers<Blob>();
+  vi.mocked(shrink).mockReturnValue(answer.promise);
+  let image = large;
+  const onChange = vi.fn<(image: ChosenImage) => void>();
+  const { result, rerender } = run(() => useMakeSmaller(image, onChange));
+  act(() => result.current.makeSmaller());
+  image = { ...large, alt: "A view of the sea" };
+  rerender();
+  const file = jpeg(3);
+  answer.resolve(file);
+  await waitFor(() => expect(onChange).toHaveBeenCalledExactlyOnceWith({ id: 7, file, alt: "A view of the sea" }));
+});
+
 test("a failure is said, and changes nothing", async () => {
   vi.mocked(shrink).mockRejectedValue(new Error("bad picture"));
   const { result, onChange } = start();

@@ -19,13 +19,19 @@ export function threadKey(t: ThreadView): string {
  * One item or placeholder, what it can do, and its replies under it.
  * `parentVersion` is the version shown of the item this replies to.
  */
-export function Thread(props: { thread: ThreadView; depth: number; actions: FeedActions; parentVersion?: number }) {
+export function Thread(props: {
+  thread: ThreadView;
+  depth: number;
+  actions: FeedActions;
+  parentVersion?: number;
+  hidden?: boolean;
+}) {
   const { thread, depth, actions, parentVersion } = props;
   // Respond to the version shown. A placeholder has no version to give.
   const ref = thread.item?.key ?? thread.missing!.ref;
   const shown = thread.item === undefined ? undefined : versionOf(thread.item);
   return (
-    <li data-testid="thread">
+    <li data-testid="thread" hidden={props.hidden}>
       {thread.item !== undefined ? (
         <Own item={thread.item} isPost={depth === 0} actions={actions}>
           <Item item={thread.item} toVersion={thread.toVersion} parentVersion={parentVersion} />

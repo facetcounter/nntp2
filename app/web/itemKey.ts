@@ -10,3 +10,9 @@ export function everyVersion(item: ItemView): string {
 export function versionOf(item: ItemView): number {
   return Number(item.key.slice(item.key.lastIndexOf("/") + 1));
 }
+
+/** Whether two refs name the same item, whichever version each gives, if any. */
+export function sameItem(a: string, b: string): boolean {
+  const whole = (ref: string) => ref.split("/", 2).join("/");
+  return whole(a) === whole(b);
+}

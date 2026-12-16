@@ -176,6 +176,8 @@ export const signed = (...threads: ThreadView[]): Signed => ({ key: `${ME}/new/1
 /** What a thread can do, each of which works unless a test says otherwise. */
 export const feedActions = (busy = false) => ({
   busy,
+  isReplying: vi.fn<FeedActions["isReplying"]>().mockReturnValue(false),
+  isEditing: vi.fn<FeedActions["isEditing"]>().mockReturnValue(false),
   reply: vi.fn<FeedActions["reply"]>().mockResolvedValue(true),
   react: vi.fn<FeedActions["react"]>().mockResolvedValue(true),
   edit: vi.fn<FeedActions["edit"]>().mockResolvedValue(true),

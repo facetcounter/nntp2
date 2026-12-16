@@ -70,6 +70,7 @@ export function Respond({
       {replying && (
         <form
           className="compose"
+          aria-busy={respond.saving}
           onSubmit={(e) => {
             e.preventDefault();
             respond.send();
@@ -80,6 +81,7 @@ export function Respond({
             aria-label="Reply"
             value={text}
             onChange={(e) => setText(e.target.value)}
+            readOnly={respond.saving}
             rows={2}
             placeholder="Write a reply"
             required
@@ -87,9 +89,9 @@ export function Respond({
           <SameReaders of={isPrivate} what="reply" />
           <div className="row">
             <button type="submit" disabled={!respond.canSend}>
-              Reply
+              {respond.saving ? "Saving…" : "Reply"}
             </button>
-            <button type="button" className="secondary" onClick={respond.cancel}>
+            <button type="button" className="secondary" disabled={respond.saving} onClick={respond.cancel}>
               Cancel
             </button>
           </div>

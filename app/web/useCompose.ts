@@ -29,6 +29,8 @@ export function useCompose(onPosted: () => void) {
     changeImage: (next: ChosenImage) => setImages((all) => all.map((i) => (i.id === next.id ? next : i))),
     dropImage: (id: number) => setImages((all) => all.filter((i) => i.id !== id)),
     error: post.error,
+    /** Whether the post is being saved. Nothing can be typed or chosen then, or it would be lost. */
+    saving: post.isPending,
     canSend: !busy && !empty && !privateImages && images.every((i) => i.problem === undefined),
     send: () =>
       post.mutate(
@@ -42,7 +44,8 @@ export function useCompose(onPosted: () => void) {
           onSuccess: () => {
             setTitle("");
             setText("");
-            setImages([]);
+            // One whose file was still being read when the post was sent is not in it.
+            setImages((all) => all.filter((i) => !images.includes(i)));
             readers.reset();
             onPosted();
           },

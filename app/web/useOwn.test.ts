@@ -41,6 +41,13 @@ test("an edit of the version shown stays open until it is saved, and when it is 
   await waitFor(() => expect(result.current.mode).toBe("view"));
 });
 
+test("it is being saved while an edit of the same item is", () => {
+  const { result, actions } = start();
+  expect(result.current.saving).toBe(false);
+  actions.isEditing.mockImplementation((ref) => ref === mine.key);
+  expect(start(true, actions).result.current.saving).toBe(true);
+});
+
 test("a reply is saved with no title", async () => {
   const { result, actions } = start(false);
   act(() => result.current.edit());
