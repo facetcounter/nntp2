@@ -26,6 +26,25 @@ A first list, each tied to what the user meets:
 | Choosing different readers from now on: [group-keys](group-keys.md) | A new key locks what comes next, and nothing takes back what they could read |
 | Others can see that a private post exists, when, and how large | What encryption hides and what it leaves in view |
 | Someone must sign their profile again before you can choose them | A separate key for encryption, published in the profile |
+| A vote is for good, and people sign the result: [group-votes](../ready/group-votes.md) | A signature proves what someone voted, and not when |
+
+The one about votes has to say what can be cheated, and whether it shows:
+
+1. **Nobody can change a vote or make one up.** Each carries its voter's own
+   signature of the choice.
+2. **Leaving out a vote shows, and may not be provable.** More than half of the
+   voters can sign a result without it. Everyone who fetches the vote sees that
+   it is missing. If someone listed it as seen when they voted, that proves it
+   was there. If nobody did, they can say it never reached them, and that may be
+   true.
+3. **A late vote may not show.** Anyone can put an earlier date on a vote, and
+   the others may sign it in good faith. It looks like an honest vote that was
+   slow to arrive.
+4. **Why nothing more is done.** Two things would make both easier to see:
+   keeping each person's earlier signatures of a result, and a warning about a
+   vote that was not there at a fetch after voting ended. We decided that they
+   are too much for now. Only a clock that someone outside the group vouches for
+   would close the gap.
 
 The site has a first form of these, as pages: `site/contexts.ts` holds one
 explanation for each thing a user does, and the cryptography page shows
