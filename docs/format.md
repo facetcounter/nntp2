@@ -409,6 +409,7 @@ so a value may contain `=`.
 | `location` | 1     | Where they publish: a git URL anyone can read.              |
 | `handle`   | 0–1   | What their profile called them when the connection was made. |
 | `alias`    | 0–1   | A name the profile's owner gives them.                      |
+| `trust`    | 0–1   | How far the owner knows and trusts them, from 1 to 5.       |
 
 1. A field name matches `[a-z0-9-]+` and appears at most once.
 2. `handle` and `alias` follow the rules for a handle.
@@ -422,6 +423,11 @@ so a value may contain `=`.
    address on github.com in SSH form, such as `git@github.com:<account>/<name>.git`,
    over HTTPS at `https://github.com/<account>/<name>.git`. The profile keeps
    the address as it was written.
+7. `trust` is one digit: 1, knows them slightly; 2, casually; 3, solidly;
+   4, well; 5, has known and trusted them for a long time. With no `trust`,
+   the owner says nothing about it, which is not a low step. A reader ignores
+   any other value, and the line stays valid. It is the owner's opinion, and
+   no proof of whose key it is.
 
 ### Encryption keys
 
@@ -593,6 +599,6 @@ everything it does have, including responses to a missing item.
 5. **Finding strangers.** Your connections' profiles say where their
    connections publish. A `ref` to anyone further away names a public key
    with no location.
-6. **Connection types.** Only `pull` exists. Types for a connection both
-   sides have made, or for the quality of a relationship, are not defined
-   yet. They can be added as new `type` values or new fields.
+6. **Connection types.** Only `pull` exists. A type for a connection both
+   sides have made is not defined yet. It can be added as a new `type` value
+   or a new field.
