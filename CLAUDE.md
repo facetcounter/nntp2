@@ -14,7 +14,7 @@ and `issues/` holds what is known to be wrong.
 5. Run `npm run check` before calling a change done. Tool versions come from
    `mise.toml`.
 6. Never commit to `main`. Work on a branch, in a worktree when other work
-   runs at the same time, and follow the `branches-and-worktrees` skill.
+   runs at the same time, and follow the `branches` skill.
 7. When an example, a test or a document needs people, use
    `facetcounter-test`, `brianKantor` and `philLapsley`, or Brian and Phil
    for short. They are the users the simulations and the walkthrough run as.
@@ -24,4 +24,4 @@ and `issues/` holds what is known to be wrong.
 8. Never change anything in `~/work/nntp2/nntp2-facetcounter`, and never run
    the app, a command or a script there. It is the checkout the user acts
    from as themselves, with their real identity and content. Work and test
-   only in the checkouts under `~/work/nntp2/r`.
+   only in the checkouts under `~/work/nntp2/nntp2-dev-context`.

@@ -1,9 +1,9 @@
 ---
-name: branches-and-worktrees
-description: Read this when you start a piece of work, make a branch, commit, push, open a pull request, or make or remove a worktree with `npm run worktree`, or are asked what is unfinished or can be cleaned up.
+name: branches
+description: Read this when you start a piece of work, make a branch, commit, push, open a pull request, or work in a worktree or on a branch of a content repository.
 ---
 
-# Branches and worktrees
+# Branches
 
 Every change reaches `main` through a pull request. Each piece of work has its
 own branch, and work that runs at the same time as other work has its own
@@ -46,59 +46,26 @@ worktree.
    push a branch someone is reviewing, because it hides what changed since
    their last read.
 
-## What is left to do
-
-1. Run `npm run work-status` first when you are asked what is unfinished, what
-   needs a pull request or what can be cleaned up. It asks git and GitHub the
-   same questions every time, so none is forgotten.
-2. Name a checkout that is somewhere else as an argument, such as
-   `npm run work-status -- ~/work/nntp2/nntp2-facetcounter`. It only reads
-   there, and never fetches.
-3. Remove what is under "Safe to remove" with the commands it prints, when the
-   user asked for a clean-up. Leave out `git push origin --delete`, and give
-   it to the user to run, because the user is the one who pushes.
-4. Decide about "Unfinished" and "Needs a look" by reading the work, and ask
-   the user when it could be wanted. The script cannot tell whether work is
-   finished, or whether other work has replaced it.
-5. Never add `--force` or `-D` to make a removal work. Git refuses when there
-   is work that would be lost.
-
 ## Worktrees
 
 A worktree is a second checkout of this repository, on its own branch, that
 shares one `.git` directory with the main checkout. Use one for each piece of
-work that runs at the same time as other work.
+work that runs at the same time as other work. "Branches and worktrees" in the
+[README](../../../README.md#branches-and-worktrees) says how to set one up.
 
-1. Make a worktree with `npm run worktree -- <branch> [<user dir>]`. It
-   creates the branch from `origin/main` in
-   `../nntp2-worktrees/<branch>`, writes the worktree's `config/local.json`,
-   trusts its `mise.toml` and runs `npm ci`. If one of these fails, it takes
-   the worktree and the branch away again, so it can be run again.
-2. A user directory holds `me/` and `connections/`. The default is the
-   user the main checkout acts as: the worktree gets a copy of its
-   `config/local.json`, with the paths written in full. Pass a simulated user's directory,
-   such as `../nntp2-sim/brianKantor`, to act as them.
-3. A worktree has no `me/` or `connections/` of its own. Its
+1. A worktree has no `me/` or `connections/` of its own. Its
    `config/local.json` points at the user directory, and the key file follows
    `me.dir` as the [README](../../../README.md#configuration) says. Git
    ignores `config/local.json`.
-4. Never copy the key file into a worktree, and never link it there. One key
+2. Never copy the key file into a worktree, and never link it there. One key
    file kept in one place is one place it can leak from. `/me/` in
    `.gitignore` matches only a directory, so a symbolic link named `me` in a
    worktree is not ignored and can be committed by mistake.
-5. Every worktree using the same user directory shares one content
+3. Every worktree using the same user directory shares one content
    repository. A change one branch makes in `me/` shows in all of them. When
    a branch writes content, such as a profile change or a publish, run it as
    a simulated user, or on a branch of the content repositories, so a
    half-built branch cannot change your real content.
-6. Run the app in a worktree on a port no other checkout uses:
-   `PORT=4002 npm start`, or for every user at once `PORT=4100 npm run sim`.
-   Two servers on one port fail, and one checkout's page would otherwise
-   talk to the other's server.
-7. When the pull request is merged or closed, remove the worktree with
-   `git worktree remove ../nntp2-worktrees/<branch>` from the main checkout,
-   then delete the branch with `git branch -d <branch>`. Nothing in the
-   worktree needs saving: the key and content stay in the user directory.
 
 ## Branches of content repositories
 
