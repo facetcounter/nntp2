@@ -332,7 +332,12 @@ test("repository publish --yes commits the profile and .gitignore as the handle,
   assert.equal(run.status, 0, run.err);
   assert.match(run.out, /Publishing is permanent/);
   assert.match(run.out, /Pushed/);
-  assert.deepEqual(helpers.remoteFiles(user.url, user.me).sort(), [".gitignore", `${pk}/profile.txt`]);
+  assert.match(run.out, /The list of what you publish is updated too\./);
+  assert.deepEqual(helpers.remoteFiles(user.url, user.me).sort(), [
+    ".gitignore",
+    `${pk}/index.json`,
+    `${pk}/profile.txt`,
+  ]);
   assert.equal(
     git(user.me, "log", "-1", "--format=%an <%ae>|%cn <%ce>|%s").stdout.trim().split("|").slice(0, 2).join("|"),
     `brianKantor <${pk}@nntp2.invalid>|brianKantor <${pk}@nntp2.invalid>`,
@@ -389,8 +394,9 @@ test("a failed push keeps the commit, and the next publish pushes it", async () 
   const again = nntp2(user.me, "repository", "publish", "--yes");
   assert.equal(again.status, 0, again.err);
   assert.match(again.out, /1 commit not pushed/);
+  assert.doesNotMatch(again.out, /is updated too/, "the commit has the index already");
   assert.equal(commits(user.me), 1);
-  assert.equal(helpers.remoteFiles(user.url, user.me).length, 2);
+  assert.equal(helpers.remoteFiles(user.url, user.me).length, 3);
 });
 
 test("repository publish without --yes and with no terminal asks nothing and publishes nothing", async () => {

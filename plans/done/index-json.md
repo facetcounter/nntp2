@@ -73,7 +73,7 @@ private, which its file says already.
 ### Reading it
 
 Nothing in the tools reads an index from a git repository: they have the
-files. [static-hosting](static-hosting.md) is the first to read one.
+files. [static-hosting](../ready/static-hosting.md) is the first to read one.
 
 ## Steps
 
@@ -105,3 +105,33 @@ files. [static-hosting](static-hosting.md) is the first to read one.
 
 After a publish, `index.json` on the host lists every file in the tree with
 the hash that `shasum -a 256` gives, and `npm run check` passes.
+
+## Result
+
+Built as planned.
+
+| Part | Files |
+|------|-------|
+| The shape, building and reading | `docs/format.md`, `src/indexfile.ts`, `checkFormat` in `src/signed.ts` |
+| Hashes | `hashes` in `src/tree.ts` |
+| Publishing | `src/own/publish.ts` |
+| The sentence | `INDEX_NOTE` in `src/privacy.ts`, `src/cli.ts`, `app/web/Publish.tsx` |
+| Tests | `test/indexfile.test.ts`, and cases in the tests of the tree, the command, the server and the dialog |
+
+What the plan does not say:
+
+1. A private item that was opened is in the index as it is from outside, with
+   no title and no refs. `publish` reads the tree with the user's key, so
+   `buildIndex` sees what is inside and has to leave it out.
+2. The index does not decide whether a commit that is not pushed is public or
+   private. Every publish changes it, so a commit of a private post alone
+   would otherwise count as a public one too, and ask the public question.
+3. An `index.json` that is a link or a directory is a problem in the tree, as
+   for any other name, and stops a publish. What is inside such a directory
+   would otherwise go out.
+4. `readIndex` leaves out an image of a kind it does not know, and refuses any
+   other bad name. The format says that another kind may be added later.
+5. The sentence shows only when there is something to commit. A commit that was
+   not pushed has its index already.
+6. The skill for the structure and the format said that a tool which finds a
+   stale index rebuilds it. They now say that the next publish does.

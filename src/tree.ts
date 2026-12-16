@@ -3,9 +3,11 @@
  * every file verified and every problem listed; and the user's own tree with
  * their connections' trees, for the reader. Node only: it walks directories.
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { checkImage, checkSize, FILE_NAME } from "./image.ts";
+import { INDEX } from "./indexfile.ts";
 import { type Item, type ItemKey, readItem } from "./item.ts";
 import type { Bytes } from "./keys.ts";
 import { isSealed } from "./private.ts";
@@ -23,6 +25,8 @@ export interface Tree {
   readonly sealed: Item[];
   /** The names in `files/` that the format allows, whether or not an item names them. */
   readonly files: string[];
+  /** The SHA-256 of the profile and of each item in `items` and `sealed`, by its path relative to the repository. */
+  readonly hashes: ReadonlyMap<string, string>;
   /** What the profile, items and files come to, in bytes. */
   readonly size: number;
   readonly problems: Problem[];
@@ -48,21 +52,23 @@ export async function readTree(
   const items: Item[] = [];
   const sealed: Item[] = [];
   const files: string[] = [];
+  const hashes = new Map<string, string>();
   let size = 0;
   const problems: Problem[] = [];
   let profile: Profile | undefined;
   const top = await entries(path.join(repo, publicKey));
-  if (top === undefined) return { items, sealed, files, size, problems };
+  if (top === undefined) return { items, sealed, files, hashes, size, problems };
 
   for (const entry of top) {
     const rel = `${publicKey}/${entry.name}`;
     const file = path.join(repo, publicKey, entry.name);
-    if (entry.name === "index.json") continue;
+    if (entry.name === INDEX && entry.isFile()) continue;
     if (entry.name === "profile.txt" && entry.isFile()) {
       try {
         const raw = await read(file);
         size += raw.length;
         profile = await readProfile(raw, publicKey);
+        hashes.set(rel, sha256(raw));
       } catch (e) {
         problems.push(problem(rel, e));
       }
@@ -103,12 +109,13 @@ export async function readTree(
         size += raw.length;
         const item = await readItem(raw, key, options.encryption);
         (isSealed(item) ? sealed : items).push(item);
+        hashes.set(vrel, sha256(raw));
       } catch (e) {
         problems.push(problem(vrel, e));
       }
     }
   }
-  return { ...(profile === undefined ? {} : { profile }), items, sealed, files, size, problems };
+  return { ...(profile === undefined ? {} : { profile }), items, sealed, files, hashes, size, problems };
 }
 
 /** The path of an item, relative to the repository. */
@@ -320,6 +327,8 @@ async function entries(dir: string) {
 async function read(file: string): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await fs.readFile(file));
 }
+
+const sha256 = (raw: Bytes): string => createHash("sha256").update(raw).digest("hex");
 
 function problem(file: string, e: unknown): Problem {
   return {

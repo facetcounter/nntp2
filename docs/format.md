@@ -381,16 +381,56 @@ hex characters: `encrypt: 1 <1,216 bytes>`.
 
 ## The index
 
-`index.json` lists each content id with its versions, and for the latest
-version its `created`, `type`, `title` and `ref` values. For a private item
-those are the outer ones, so there is no `title` or `ref`. Static hosts cannot
-list directories, so the index is how a reader finds a user's items over
-HTTP.
+`index.json` lists every file in a user's tree with its hash. Static hosts
+cannot list directories, so the index is how a reader finds a user's items
+over HTTP, and fetches only what changed. It is JSON in UTF-8:
+
+```json
+{
+  "nntp2": 1,
+  "author": "<public key>",
+  "profile": "<sha256>",
+  "items": {
+    "<contentid>": {
+      "versions": { "1": "<sha256>", "2": "<sha256>" },
+      "created": "2026-12-09T03:57:46Z",
+      "type": "text/markdown",
+      "title": "Hello",
+      "refs": ["<public key>/<contentid>/1"]
+    }
+  },
+  "files": ["<sha256>.jpg"]
+}
+```
+
+1. `nntp2` is the format version, as a number. A reader that meets a newer one
+   than it knows says that its user has to update.
+2. Each `<sha256>` is the hash of the whole file, the `sig` line too, as 64
+   lowercase hex characters. `profile` is that of `profile.txt`, and each
+   member of `versions` is that of `<contentid>/<version>.txt`.
+3. `files` has the name of each image in `files/`. The name is its hash.
+4. `created`, `type`, `title` and `refs` are those of the latest version, where
+   `refs` has each `ref` value in order. `title` and `refs` are left out when
+   the item has none. For a private item they are the outer ones, so there is
+   no `title` or `refs`.
+5. A reader can sort and thread by those four before it fetches an item. It
+   shows nothing from them alone: they are claims until the item is fetched
+   and verified.
+6. A reader checks every public key, content id, version, file name and hash
+   before it uses one in a path or an address. It ignores members it does not
+   know, and an image of another kind.
+7. The same tree always gives the same bytes, so a tool can tell a stale index
+   by comparing. Content ids and file names are in order, versions are in
+   order by number, and the other members are in the order above. Each member
+   and each value in a list is on a line of its own, with two spaces of indent
+   for each level, and one newline ends the file. Text is escaped only where
+   JSON requires it. An `items` or `files` with nothing in it is `{}` or `[]`.
 
 The index is derived from the items and is not signed. A reader verifies
 each item it fetches. An index can leave items out or point at files that
-are gone, but it cannot forge an item. A tool that finds the index missing
-or stale rebuilds it from the signed files.
+are gone, but it cannot forge an item. It can always be made again from the
+tree, so an author's tool writes it whenever it publishes, and brings one that
+is missing or stale up to date then.
 
 ## Verifying
 

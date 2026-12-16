@@ -101,8 +101,8 @@ different tool altogether, and their content repository keeps working.
    tools store elsewhere must be a cache that can be deleted and rebuilt
    from the content repositories alone.
 4. Derived files in a content repository, such as `index.json`, must be
-   rebuildable from the signed files. A tool that finds one missing or
-   stale rebuilds it.
+   rebuildable from the signed files. The next publish rebuilds one that is
+   missing or stale.
 5. Do not write tool-specific files into a content repository. If a tool
    needs to remember something about a person, it is either part of the
    format, and goes in `docs/format.md`, or it is a cache.
