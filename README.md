@@ -626,7 +626,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     Each copy is reset to what the connection publishes now, so a connection
     who rewrote their history is shown as they are now. It deletes anything
     in `connections/` that is not a copy of a connection. A connection it
-    cannot reach is a warning, and `connection pull` still succeeds.
+    cannot reach is a warning, and `connection pull` still succeeds. It gives up
+    on one after two minutes in which nothing came, or after 30 minutes in all.
     `connection list` gives the same list without fetching.
 
     It reads with no sign-in, not even one that git on your computer has, and
