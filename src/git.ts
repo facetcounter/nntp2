@@ -56,7 +56,9 @@ export function quietEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEn
   return {
     ...env,
     ...NEVER_ASK,
-    GIT_SSH_COMMAND: env["GIT_SSH_COMMAND"] ?? "ssh -o BatchMode=yes",
+    // A host that has gone away is noticed after a minute. A push relies on it, as `push` says.
+    GIT_SSH_COMMAND:
+      env["GIT_SSH_COMMAND"] ?? "ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4",
     ...(env["NNTP2_GITHUB_TOKEN"] ? githubTokenConfig(env) : {}),
   };
 }
@@ -126,9 +128,14 @@ export function anonymousEnv(location: string, env: NodeJS.ProcessEnv = process.
 const ASKS = /could not read (Username|Password)|Authentication failed|Permission denied \(/i;
 
 /** Runs git to read from `location`, with no sign-in. */
-async function readFrom(location: string, args: readonly string[], cwd?: string): Promise<string> {
+async function readFrom(
+  location: string,
+  args: readonly string[],
+  cwd?: string,
+  patience: Patience = SHORT,
+): Promise<string> {
   try {
-    return await gitAsync(args, cwd, anonymousEnv(location));
+    return await gitAsync(args, cwd, anonymousEnv(location), patience);
   } catch (e) {
     if (!(e instanceof Error) || !ASKS.test(e.message)) throw e;
     throw new Error("This repository asks for a sign-in. Content repositories must be public.", { cause: e });
@@ -150,21 +157,66 @@ export async function gitVersion(): Promise<string> {
   return (await gitAsync(["--version"])).trim();
 }
 
+/** How long a run of git may take, in milliseconds. */
+interface Patience {
+  /** In all. A stranger's host could otherwise send a little at a time, and hold up a fetch for ever. */
+  readonly total: number;
+  /** With nothing printed. Only for a run with `--progress`, which prints as long as data comes. */
+  readonly quiet?: number;
+}
+
+const MINUTE = 60_000;
+/** For what is quick, or asks a host for little. */
+const SHORT: Patience = { total: MINUTE };
+/** For what reads or writes every file, or sends them, and does not say how far it is. */
+const LONG: Patience = { total: 30 * MINUTE };
+/** For getting a whole repository, which takes as long as its size and the connection make it. */
+const TRANSFER: Patience = { ...LONG, quiet: 2 * MINUTE };
+
+/** What git prints with `--progress`, which is no part of what went wrong. */
+const PROGRESS = /^(remote: )?([^:]+: +\d+(%|,|$)|Total \d|Delta compression )/;
+
 /** Runs git without blocking. Throws an Error holding git's message on failure. */
-function gitAsync(args: readonly string[], cwd?: string, env = quietEnv()): Promise<string> {
+function gitAsync(
+  args: readonly string[],
+  cwd?: string,
+  env = quietEnv(),
+  { total, quiet }: Patience = SHORT,
+): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile("git", args, { cwd, env, timeout: 60_000 }, (error, stdout, stderr) => {
+    let late: string | undefined;
+    const stop = (why: string) => {
+      late ??= `timed out: ${why}`;
+      // A program that git started, such as ssh, can keep these open after git ends.
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      child.kill();
+    };
+    const minutes = (ms: number) => `${ms / MINUTE} minute${ms === MINUTE ? "" : "s"}`;
+    const child = execFile("git", args, { cwd, env, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+      clearTimeout(end);
+      clearTimeout(silence);
       if (error === null) {
         resolve(stdout);
         return;
       }
       const message = stderr
-        .trim()
-        .split("\n")
-        .filter((l) => !l.startsWith("warning:"))
+        .split(/[\r\n]+/)
+        .map((l) => l.trim())
+        .filter((l) => l !== "" && !l.startsWith("warning:") && !PROGRESS.test(l))
         .join(" ");
-      reject(new Error(message || error.message));
+      reject(new Error(late ?? (message || error.message)));
     });
+    const end = setTimeout(() => stop(`it was not done after ${minutes(total)}`), total);
+    let silence: NodeJS.Timeout | undefined;
+    if (quiet !== undefined) {
+      const listen = () => {
+        clearTimeout(silence);
+        silence = setTimeout(() => stop(`nothing came for ${minutes(quiet)}`), quiet);
+      };
+      listen();
+      child.stderr?.on("data", listen);
+    }
   });
 }
 
@@ -191,7 +243,7 @@ export async function keepBytes(dir: string): Promise<boolean> {
   fs.writeFileSync(attributes, `${before}${gap}${KEEP_BYTES}\n`);
   // The index holds sizes and times noted under the old settings, and git would trust them.
   fs.rmSync(await gitPath(dir, "index"), { force: true });
-  await gitAsync(["reset", "--quiet"], dir);
+  await gitAsync(["reset", "--quiet"], dir, undefined, LONG);
   return true;
 }
 
@@ -207,12 +259,12 @@ export async function gitPath(dir: string, name: string): Promise<string> {
  */
 export async function clone(url: string, dir: string, branch?: string): Promise<void> {
   // No file may be written before `keepBytes`, or git could change its bytes.
-  await readFrom(url, ["clone", "--quiet", "--no-checkout", "--", url, dir]);
+  await readFrom(url, ["clone", "--quiet", "--progress", "--no-checkout", "--", url, dir], undefined, TRANSFER);
   await keepBytes(dir);
   if (branch !== undefined && hasRemoteBranch(dir, branch)) {
-    await gitAsync(["reset", "--hard", "--quiet", `refs/remotes/origin/${branch}`], dir);
+    await gitAsync(["reset", "--hard", "--quiet", `refs/remotes/origin/${branch}`], dir, undefined, LONG);
   } else if (hasCommits(dir)) {
-    await gitAsync(["reset", "--hard", "--quiet"], dir);
+    await gitAsync(["reset", "--hard", "--quiet"], dir, undefined, LONG);
   }
 }
 
@@ -280,22 +332,43 @@ export async function checkoutBranch(dir: string, branch: string): Promise<void>
   await gitAsync(["checkout", "--quiet", "-b", branch, ...from], dir);
 }
 
+/** Where `update` keeps what the default branch of `origin` holds, whatever that branch is called. */
+const DEFAULT = "refs/nntp2/default";
+
 /**
- * Fetches the clone at `dir` and resets it to what its upstream branch
- * holds now, even when the owner rewrote their history. With `branch`, it
- * is reset to that branch if the owner has it, and to the default branch if
- * not, so a branch they deleted stops showing. A file whose bytes git
- * changed in an older copy gets the right ones. Untracked files are
- * left alone: the tool never writes them, so a person put them there. A
- * repository with nothing pushed yet has no upstream branch, and is left as
- * it is.
+ * Fetches the clone at `dir` and resets it to what the default branch of its
+ * repository holds now, even when the owner rewrote their history or renamed
+ * that branch. With `branch`, it is reset to that branch if the owner has it,
+ * and to the default branch if not, so a branch they deleted stops showing. A
+ * file whose bytes git changed in an older copy gets the right ones. Untracked
+ * files are left alone: the tool never writes them, so a person put them
+ * there. A clone of a repository with nothing pushed yet is left as it is.
+ * Throws when the repository had content and has no default branch any more.
  */
 export async function update(dir: string, branch?: string): Promise<void> {
-  await readFrom(remoteUrl(dir) ?? "", ["fetch", "--quiet", "--force", "--prune"], dir);
-  const target = branch !== undefined && hasRemoteBranch(dir, branch) ? `refs/remotes/origin/${branch}` : "@{upstream}";
-  if (git(dir, ["rev-parse", "--verify", "--quiet", target]).status !== 0) return;
+  const fetch = async (...more: string[]) => {
+    const args = ["fetch", "--quiet", "--progress", "--force", "--prune", "origin"];
+    const refs = ["+refs/heads/*:refs/remotes/origin/*", ...more];
+    await readFrom(remoteUrl(dir) ?? "", [...args, ...refs], dir, TRANSFER);
+  };
+  let hasDefault = true;
+  try {
+    // `HEAD` there is the default branch as it is now. The upstream is the one it was when this was cloned.
+    await fetch(`+HEAD:${DEFAULT}`);
+  } catch (e) {
+    if (!(e instanceof Error) || !/couldn't find remote ref HEAD/i.test(e.message)) throw e;
+    // Git fetches nothing at all when one of them is missing.
+    await fetch();
+    hasDefault = false;
+  }
+  const named = branch !== undefined && hasRemoteBranch(dir, branch);
+  if (!named && !hasDefault) {
+    if (!hasCommits(dir)) return;
+    throw new Error("the repository has no default branch any more, so this is the last copy. Ask its owner.");
+  }
   await keepBytes(dir);
-  await gitAsync(["reset", "--hard", "--quiet", target], dir);
+  const target = named ? `refs/remotes/origin/${branch}` : DEFAULT;
+  await gitAsync(["reset", "--hard", "--quiet", target], dir, undefined, LONG);
 }
 
 /** The bytes of `file`, a path relative to the repository, as committed at `HEAD`. */
@@ -358,22 +431,17 @@ export async function setPushUrl(dir: string, url: string): Promise<void> {
  * files are left out. No network.
  */
 export function changes(dir: string, paths: readonly string[]): Pick<Change, "path" | "kind">[] {
-  const { status, stdout } = git(dir, ["status", "--porcelain", "-z", "--untracked-files=all", "--", ...paths]);
-  if (status !== 0) throw new Error(`could not read the status of ${dir}`);
+  // Without renames each entry is one path, and what `commit` is given has every path that changed.
+  const args = ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", ...paths];
   const out: Pick<Change, "path" | "kind">[] = [];
-  const parts = stdout.split("\0");
-  for (let i = 0; i < parts.length; i++) {
-    const entry = parts[i]!;
+  for (const entry of gitOn(dir, args, "").toString("utf8").split("\0")) {
     if (entry.length < 4) continue;
     // Two letters: the index, then the working tree, which is what gets committed.
     const status = entry.slice(0, 2);
-    const kind = status[1] === "D" || status === "D " ? "removed" : /[?ARC]/.test(status) ? "new" : "changed";
+    // Staged as new by a publish that was stopped, and deleted since: it was never committed.
+    if (status === "AD") continue;
+    const kind = status[1] === "D" || status === "D " ? "removed" : /[?A]/.test(status) ? "new" : "changed";
     out.push({ path: entry.slice(3), kind });
-    // A rename or copy is followed by the path it came from.
-    if (entry[0] === "R" || entry[0] === "C") {
-      const from = parts[++i];
-      if (entry[0] === "R" && from !== undefined && from !== "") out.push({ path: from, kind: "removed" });
-    }
   }
   return out;
 }
@@ -386,8 +454,9 @@ export interface Author {
 
 /**
  * Commits exactly `paths`, as they are in the working tree, and nothing else
- * that may be staged. The author and committer are `author`, whatever the
- * user's own git configuration says.
+ * that may be staged. It finishes what one that was stopped had staged. The
+ * author and committer are `author`, whatever the user's own git
+ * configuration says.
  */
 export function commit(dir: string, paths: readonly string[], message: string, author: Author): void {
   const env = {
@@ -397,13 +466,17 @@ export function commit(dir: string, paths: readonly string[], message: string, a
     GIT_COMMITTER_NAME: author.name,
     GIT_COMMITTER_EMAIL: author.email,
   };
-  const run = (args: readonly string[]) => {
-    const result = spawnSync("git", ["-C", dir, "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", env });
-    if (result.error !== undefined) throw new Error(`could not run git: ${result.error.message}`);
-    if (result.status !== 0) throw new Error(`git ${args[0]} failed: ${result.stderr.trim()}`);
-  };
-  run(["add", "-A", "--", ...paths]);
-  run(["commit", "--quiet", "--no-verify", "-m", message, "--", ...paths]);
+  // On standard input, because there can be more paths than fit in the arguments of a program.
+  const run = (args: readonly string[], input: readonly string[]) =>
+    gitOn(dir, ["-c", "commit.gpgsign=false", ...args], input.map((p) => `${p}\0`).join(""), env).toString("utf8");
+  // Not `git add`, which refuses a path that is gone and whose removal is staged already.
+  run(["update-index", "--add", "--remove", "-z", "--stdin"], paths);
+  // `git commit` refuses a path that is nowhere, and one where nothing changed.
+  const staged = new Set(run(["diff", "--cached", "--name-only", "--no-renames", "-z"], []).split("\0"));
+  const changed = paths.filter((p) => staged.has(p));
+  if (changed.length === 0) return;
+  const from = ["--pathspec-from-file=-", "--pathspec-file-nul"];
+  run(["--literal-pathspecs", "commit", "--quiet", "--no-verify", "-m", message, ...from], changed);
 }
 
 /**
@@ -456,10 +529,17 @@ export function publishedBase(dir: string): string | undefined {
 }
 
 /** Runs git on `input`, and gives the bytes it prints. */
-function gitOn(dir: string, args: readonly string[], input: string): Buffer {
-  const result = spawnSync("git", ["-C", dir, ...args], { input, maxBuffer: 1024 * 1024 * 1024 });
+function gitOn(
+  dir: string,
+  args: readonly string[],
+  input: string,
+  env: NodeJS.ProcessEnv = { ...process.env, ...NEVER_ASK },
+): Buffer {
+  const result = spawnSync("git", ["-C", dir, ...args], { input, env, maxBuffer: 1024 * 1024 * 1024 });
   if (result.error !== undefined) throw new Error(`could not run git: ${result.error.message}`);
-  if (result.status !== 0) throw new Error(`git ${args[0]} failed in ${dir}: ${result.stderr.toString().trim()}`);
+  if (result.status !== 0) {
+    throw new Error(`git ${args.join(" ")} failed in ${dir}: ${result.stderr.toString().trim()}`);
+  }
   return result.stdout;
 }
 
@@ -541,6 +621,9 @@ export function blobs(dir: string, names: readonly string[]): Map<string, Uint8A
  */
 const POST_BUFFER = 500_000_000;
 
+/** Makes git give up on a push over HTTPS when less than one byte a second went either way for two minutes. */
+const GIVE_UP = ["-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=120"] as const;
+
 /**
  * Pushes `commit` to the branch of `origin` named as the current one, and
  * makes that the upstream. It takes a hash, and not whatever `HEAD` is by
@@ -550,7 +633,9 @@ export async function push(dir: string, commit: string): Promise<void> {
   const branch = currentBranch(dir);
   if (branch === undefined) throw new Error(`${dir} is on no branch`);
   const ref = `refs/heads/${branch}`;
-  await gitAsync(["-c", `http.postBuffer=${POST_BUFFER}`, "push", "--quiet", "origin", `${commit}:${ref}`], dir);
+  // Over HTTPS git prints nothing while it sends, so silence does not say that a push has stopped.
+  const settings = ["-c", `http.postBuffer=${POST_BUFFER}`, ...GIVE_UP];
+  await gitAsync([...settings, "push", "--quiet", "origin", `${commit}:${ref}`], dir, undefined, LONG);
   // What `push -u` does. It does nothing when it is given a hash.
   await gitAsync(["config", `branch.${branch}.remote`, "origin"], dir);
   await gitAsync(["config", `branch.${branch}.merge`, ref], dir);

@@ -57,8 +57,11 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    alias. A name the tool made up would be shown as theirs in the reader.
    It does not record an alias that is the same as their handle, because the
    app sends the name it shows whether or not the user changed it.
-9. `update` in `src/git.ts` resets a copy to its upstream branch, so a
-   connection who rewrote their history is shown as they are now. It calls
+9. `update` in `src/git.ts` resets a copy to what the default branch of its
+   repository holds now, so a connection who rewrote their history or renamed
+   that branch is shown as they are now. Never use the copy's upstream for
+   this: it is the branch that was the default when the copy was made. With no
+   default branch any more, `update` throws, and the copy stays. It calls
    `keepBytes` before the reset, which repairs a copy whose files git
    changed. It never
    runs `git clean`: the tool never writes in a copy, and reads only the

@@ -11,11 +11,9 @@ See the list.
 
 Each of these was removed or broken, and the tests still passed.
 
-1. `-- ...paths` in `commit`, `src/git.ts`, which keeps other staged files out
-   of a publish.
-2. `isDirectory()` for `files/`, and `isFile()` in `readFile`, in
+1. `isDirectory()` for `files/`, and `isFile()` in `readFile`, in
    `src/tree.ts`.
-3. The question before Homebrew is installed, and the check that its download
+2. The question before Homebrew is installed, and the check that its download
    worked, `install/install.sh`.
 
 ## How to see it

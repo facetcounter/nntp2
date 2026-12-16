@@ -1,7 +1,7 @@
 # A renamed default branch stops updates with no warning
 
 Level: medium
-Confirmed: no
+Confirmed: yes
 
 ## Where
 
@@ -23,3 +23,11 @@ warning.
 ## What should happen
 
 The fetch follows the new default branch, or warns.
+
+## Result
+
+`update` in `src/git.ts` now asks for the default branch as it is at that
+moment, in the same fetch, and resets the copy to it. It also follows when the
+old branch is still there. A repository that had content and has no default
+branch any more is a warning on that connection, and its copy stays. The tests
+are in `test/gitfaults.test.ts`.
