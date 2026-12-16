@@ -339,7 +339,7 @@ install/get.sh       what the line in "Getting started" runs: gets the code, the
 install/install.sh   installs what nntp2 needs, sets up your terminal, and signs you in to GitHub
 install/Brewfile     the tools Homebrew installs
 docs/accessibility.md  what to check by hand in the app, with the keyboard and with a screen reader
-scripts/worktree.sh  makes a worktree for a branch, set up to act as a user
+scripts/worktree.ts  makes a worktree for a branch, set up to act as a user
 scripts/work-status.ts says what is merged, what needs a pull request and what is unfinished
 scripts/sim.sh       runs the app for several users
 scripts/experiment.ts starts and resets a branch of everyone's content repository
@@ -821,8 +821,8 @@ To work on several branches at once, give each one a worktree:
 
 ```
 cd nntp2
-scripts/worktree.sh connect
-scripts/worktree.sh profile-bio ../nntp2-sim/brianKantor
+npm run worktree -- connect
+npm run worktree -- profile-bio ../nntp2-sim/brianKantor
 ```
 
 1. The first worktree acts as the main checkout does, with the settings in its
@@ -938,7 +938,7 @@ npm run smoke                            the same, but only its first scenarios
    Use content you do not mind being seen.
 6. To try code from another branch on an experiment, pass a user of the
    experiment to the worktree script, as in
-   `scripts/worktree.sh connect ../nntp2-experiments/try-1/philLapsley`.
+   `npm run worktree -- connect ../nntp2-experiments/try-1/philLapsley`.
 7. `walkthrough` runs as you, `brianKantor` and `philLapsley`. Your handle
    has to be `facetcounter-test`, and everyone has to start with no posts and
    no connections. A run that fails keeps the branch to look at, as `--keep`

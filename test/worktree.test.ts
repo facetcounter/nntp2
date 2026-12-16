@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { type TestContext, test } from "node:test";
@@ -8,8 +9,8 @@ import { git, tempDir } from "./helpers.ts";
 
 /**
  * A main checkout with the script in it, and an origin on this disk. `mise`
- * is a stand-in that runs the real Node and installs nothing. `npm ci` fails
- * when FAIL is set, and says why unless it is told to be silent.
+ * is a stand-in that installs nothing. `npm ci` fails when FAIL is set, and
+ * says why unless it is told to be silent. When SLOW is set it never ends.
  */
 function setup(t: TestContext) {
   const dir = fs.realpathSync(tempDir("worktree"));
@@ -22,19 +23,18 @@ function setup(t: TestContext) {
      case "$*" in
        trust*) exit 0 ;;
        *"npm ci"*)
+         [ -n "$SLOW" ] && echo installing >&2 && exec sleep 60
          [ -z "$FAIL" ] && exit 0
          case "$*" in *--silent*) ;; *) echo "connect ECONNREFUSED" >&2 ;; esac
          exit 1 ;;
      esac
-     while [ "$1" != -- ]; do shift; done
-     shift 2
-     exec "${process.execPath}" "$@"
+     exit 1
 `,
     { mode: 0o755 },
   );
   fs.mkdirSync(path.join(origin, "scripts"), { recursive: true });
   fs.mkdirSync(path.join(origin, "config"));
-  fs.copyFileSync(path.join(root, "scripts/worktree.sh"), path.join(origin, "scripts/worktree.sh"));
+  fs.copyFileSync(path.join(root, "scripts/worktree.ts"), path.join(origin, "scripts/worktree.ts"));
   fs.writeFileSync(path.join(origin, "config/default.json"), "{}\n");
   fs.writeFileSync(path.join(origin, ".gitignore"), "/me/\n/connections/\n/config/local.json\n");
   git(origin, "init", "-q", "-b", "main");
@@ -46,17 +46,28 @@ function setup(t: TestContext) {
     return at;
   };
   user(main);
-  const script = path.join(main, "scripts/worktree.sh");
+  const script = path.join(main, "scripts/worktree.ts");
+  const stubs = { PATH: `${bin}:${process.env["PATH"]}` };
   const run = (args: string[], { cwd = main, env = {} }: { cwd?: string; env?: Record<string, string> } = {}) =>
-    spawnSync("/bin/bash", [script, ...args], {
+    spawnSync(process.execPath, [script, ...args], {
       cwd,
       encoding: "utf8",
-      env: { ...process.env, PATH: `${bin}:${process.env["PATH"]}`, ...env },
+      env: { ...process.env, ...stubs, ...env },
     });
+  /** Starts it with an install that never ends, and resolves once that is running. */
+  const startSlow = async (branch: string) => {
+    const started = spawn(process.execPath, [script, branch], {
+      cwd: main,
+      env: { ...process.env, ...stubs, SLOW: "yes" },
+    });
+    t.after(() => started.kill("SIGKILL"));
+    await once(started.stderr, "data");
+    return started;
+  };
   const settings = (branch: string): unknown =>
     JSON.parse(fs.readFileSync(path.join(dir, "nntp2-worktrees", branch, "config/local.json"), "utf8"));
   const local = (value: unknown): void => fs.writeFileSync(path.join(main, "config/local.json"), JSON.stringify(value));
-  return { dir, main, user, run, settings, local };
+  return { dir, main, user, run, startSlow, settings, local };
 }
 
 test("a worktree acts as the main checkout does, with its key file and its branch", (t) => {
@@ -129,6 +140,35 @@ test("when the packages cannot be installed, it says why, and running it again w
   assert.equal(fs.existsSync(path.join(dir, "nntp2-worktrees/wt")), false);
   const again = run(["wt"]);
   assert.equal(again.status, 0, again.stderr);
+});
+
+test("when it is stopped, it takes away what it made", async (t) => {
+  const { dir, main, run, startSlow } = setup(t);
+  const started = await startSlow("wt");
+  assert.ok(fs.existsSync(path.join(dir, "nntp2-worktrees/wt")));
+  started.kill("SIGTERM");
+  assert.deepEqual(await once(started, "close"), [1, null]);
+  assert.equal(git(main, "branch", "--list", "wt"), "");
+  assert.equal(fs.existsSync(path.join(dir, "nntp2-worktrees/wt")), false);
+  assert.equal(run(["wt"]).status, 0);
+});
+
+test("a branch that was there before is refused, and kept", (t) => {
+  const { dir, main, run } = setup(t);
+  git(main, "branch", "mine");
+  assert.equal(run(["mine"]).status, 1);
+  assert.match(git(main, "branch", "--list", "mine"), /mine/);
+  assert.equal(fs.existsSync(path.join(dir, "nntp2-worktrees/mine")), false);
+});
+
+test("wrong arguments say how to use it, and make nothing", (t) => {
+  const { dir, run } = setup(t);
+  for (const args of [[], ["a", ".", "b"], ["--wrong"], ["a", "/no/such/place"]]) {
+    const { status, stderr } = run(args);
+    assert.equal(status, 2);
+    assert.match(stderr, /usage: npm run worktree/);
+  }
+  assert.equal(fs.existsSync(path.join(dir, "nntp2-worktrees")), false);
 });
 
 test("it works on its own repository, from any directory", (t) => {

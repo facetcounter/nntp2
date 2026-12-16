@@ -1,6 +1,6 @@
 ---
 name: branches-and-worktrees
-description: Read this when you start a piece of work, make a branch, commit, push, open a pull request, or make or remove a worktree with `scripts/worktree.sh`, or are asked what is unfinished or can be cleaned up.
+description: Read this when you start a piece of work, make a branch, commit, push, open a pull request, or make or remove a worktree with `npm run worktree`, or are asked what is unfinished or can be cleaned up.
 ---
 
 # Branches and worktrees
@@ -69,7 +69,7 @@ A worktree is a second checkout of this repository, on its own branch, that
 shares one `.git` directory with the main checkout. Use one for each piece of
 work that runs at the same time as other work.
 
-1. Make a worktree with `scripts/worktree.sh <branch> [<user dir>]`. It
+1. Make a worktree with `npm run worktree -- <branch> [<user dir>]`. It
    creates the branch from `origin/main` in
    `../nntp2-worktrees/<branch>`, writes the worktree's `config/local.json`,
    trusts its `mise.toml` and runs `npm ci`. If one of these fails, it takes
