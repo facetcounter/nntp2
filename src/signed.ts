@@ -156,7 +156,17 @@ export async function readSigned(raw: Bytes, expected?: string): Promise<SignedC
   if (expected !== undefined && expected !== author) {
     throw new InvalidFile(`file is signed by ${author}, not ${expected}`);
   }
-  const version = one(file, "nntp2");
+  const format = checkFormat(one(file, "nntp2"));
+  const headers = file.headers.filter((h) => !ENVELOPE.has(h.key));
+  const before = { headers, body: file.body };
+  return { ...forward(before, format), author, format, before };
+}
+
+/**
+ * The format version that a file says it is in. Throws `NewerFormat` when it
+ * is later than this code knows, and `InvalidFile` when it is no version.
+ */
+export function checkFormat(version: string): number {
   if (!VERSION.test(version)) throw new InvalidFile(`bad format version ${JSON.stringify(version)}`);
   const format = Number(version);
   if (format > FORMAT) {
@@ -164,9 +174,7 @@ export async function readSigned(raw: Bytes, expected?: string): Promise<SignedC
       `this file is in version ${version} of the format, and this nntp2 reads up to ${FORMAT}. Update nntp2 to read it.`,
     );
   }
-  const headers = file.headers.filter((h) => !ENVELOPE.has(h.key));
-  const before = { headers, body: file.body };
-  return { ...forward(before, format), author, format, before };
+  return format;
 }
 
 /** Runs every changeset that a file at version `format` needs, in order. */

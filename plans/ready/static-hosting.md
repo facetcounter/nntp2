@@ -1,6 +1,6 @@
 # Flat files on a CDN
 
-After: index-json, where-you-publish
+After: where-you-publish
 
 ## Goal
 
@@ -12,9 +12,9 @@ connections of both kinds side by side.
 This is about where the data is fetched from: what a connection's `location`
 points at. The page that shows it is [browser-reader](../todo/browser-reader.md).
 
-Build [index-json](index-json.md) first. A static host cannot list a
-directory, so a reader has no other way to find the files. Build
-[where-you-publish](where-you-publish.md) first too: a static host is one more
+A static host cannot list a directory, so a reader finds the files through the
+index, which [index-json](../done/index-json.md) built. Build
+[where-you-publish](where-you-publish.md) first: a static host is one more
 destination, shown on its card and chosen in its question.
 
 ## Design

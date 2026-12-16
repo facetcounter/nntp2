@@ -133,6 +133,7 @@ describe("publishing", () => {
     const dialog = within(screen.getByRole("dialog", { name: "Publish" }));
     expect(dialog.getByText("items/1")).toBeDefined();
     expect(dialog.getByText(/^Publishing is permanent\./)).toBeDefined();
+    expect(dialog.getByText("The list of what you publish is updated too.")).toBeDefined();
     expect(dialog.getAllByRole("button")[0]!.textContent, "the first button gets the focus").toBe("Cancel");
     expect(calls()).toEqual({ publish: 0, fetch: 0 });
     await user.click(dialog.getByRole("button", { name: "Cancel" }));
@@ -263,6 +264,7 @@ describe("the two questions", () => {
     localStorage.setItem(PUBLIC, "yes");
     const user = await draw(unpublished({ unpushed: 2, unpushedPublic: 1, unpushedPrivate: 2 }));
     await user.click(button("Publish"));
+    expect(dialog().queryByText(/is updated too/), "the commits have the index already").toBeNull();
     expect(section("Private").getByText("2 commits not pushed yet.")).toBeDefined();
     expect(dialog().getByText("Also publishes 1 public change.")).toBeDefined();
   });

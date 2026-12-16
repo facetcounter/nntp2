@@ -9,6 +9,9 @@ export const PRIVATE_WARNING =
   "Only the people you chose can open this. It stays encrypted in public for good. " +
   "If one of their keys ever leaks, it can be read. They can also copy it.";
 
+/** Shown before a publish that commits something. It writes the index, which is not in the list of changes. */
+export const INDEX_NOTE = "The list of what you publish is updated too.";
+
 /** What to say where the user chose nobody. */
 export const ONLY_YOU = "Only you can read this.";
 

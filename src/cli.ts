@@ -12,7 +12,7 @@ import { DISCONNECTED } from "./connections.ts";
 import { separateAddresses } from "./githubaddress.ts";
 import { keepBytesOf } from "./own/bytes.ts";
 import { edited, REMOVED } from "./own/items.ts";
-import { PRIVATE_WARNING, type Section, sectionOf, whoCanRead } from "./privacy.ts";
+import { INDEX_NOTE, PRIVATE_WARNING, type Section, sectionOf, whoCanRead } from "./privacy.ts";
 import { appCheck, appShow, appUpdate } from "./verbs/app.ts";
 import {
   connectionCreate,
@@ -350,6 +350,7 @@ async function confirmPublish(yes: boolean, json: boolean): Promise<{ confirm: t
   if (state.problems.length > 0) throw new Error(`nothing was published:\n  ${state.problems.join("\n  ")}`);
   sayChanges(state, true);
   if (isPublished(state)) return undefined;
+  if (state.changes.length > 0) say(INDEX_NOTE);
   if (yes || (await agrees("Publish?", "publish"))) return agreed;
   say("Nothing was published.");
   return undefined;

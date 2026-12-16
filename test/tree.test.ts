@@ -70,7 +70,7 @@ test("readTree lists each bad file as one problem and still returns the good ite
 
 test("readTree of a tree that does not exist is empty", async () => {
   const tree = await readTree(tempDir("tree"), "a".repeat(64));
-  assert.deepEqual(tree, { items: [], sealed: [], files: [], size: 0, problems: [] });
+  assert.deepEqual(tree, { items: [], sealed: [], files: [], hashes: new Map(), size: 0, problems: [] });
 });
 
 /** A connection line for `identity`, whose copy is named by `handle`. */

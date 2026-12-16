@@ -356,6 +356,7 @@ test("a publish has neither the lock nor a file that was left half saved", async
   assert.ok(fs.existsSync(path.join(user.me, ".git/nntp2-lock")));
   assert.deepEqual((await publishState(user.me, user.keyFile)).problems, []);
   await publish(user.me, user.keyFile);
-  assert.deepEqual(remoteFiles(user.url, user.me).sort(), [".gitignore", `${user.identity.publicKey}/profile.txt`]);
+  const pk = user.identity.publicKey;
+  assert.deepEqual(remoteFiles(user.url, user.me).sort(), [".gitignore", `${pk}/index.json`, `${pk}/profile.txt`]);
   assert.match(git(user.me, "status", "--porcelain"), /^\?\? \.saving-left$/m);
 });
