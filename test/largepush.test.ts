@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -7,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { test } from "node:test";
 import { push } from "../src/git.ts";
-import { git, newUser } from "./helpers.ts";
+import { git, newUser, serveGit } from "./helpers.ts";
 
 /** Serves the bare repository at `dir` over HTTP, and refuses a request sent in chunks, as some servers do. */
 function refusesChunks(dir: string): http.Server {
@@ -17,31 +16,7 @@ function refusesChunks(dir: string): http.Server {
       res.writeHead(400).end();
       return;
     }
-    const url = new URL(req.url!, "http://localhost");
-    const backend = spawn("git", ["http-backend"], {
-      env: {
-        ...process.env,
-        GIT_PROJECT_ROOT: dir,
-        GIT_HTTP_EXPORT_ALL: "1",
-        PATH_INFO: url.pathname,
-        QUERY_STRING: url.search.slice(1),
-        REQUEST_METHOD: req.method,
-        CONTENT_TYPE: req.headers["content-type"] ?? "",
-        CONTENT_LENGTH: req.headers["content-length"] ?? "",
-      },
-    });
-    req.pipe(backend.stdin);
-    const out: Buffer[] = [];
-    backend.stdout.on("data", (b: Buffer) => out.push(b));
-    backend.on("close", () => {
-      const all = Buffer.concat(out);
-      const end = all.indexOf("\r\n\r\n");
-      for (const line of all.subarray(0, end).toString().split("\r\n")) {
-        const colon = line.indexOf(":");
-        res.setHeader(line.slice(0, colon), line.slice(colon + 1).trim());
-      }
-      res.end(all.subarray(end + 4));
-    });
+    serveGit(dir, req, res);
   });
 }
 

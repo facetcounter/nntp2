@@ -13,7 +13,16 @@ import { troubleshoot } from "../src/troubleshoot.ts";
 import type { Troubleshooting } from "../src/views.ts";
 import { connectionCreate, connectionFind, connectionPull, connectionTroubleshoot } from "../src/verbs/connection.ts";
 import { Refused } from "../src/verbs/verb.ts";
-import { codeFrom, git, newUser, publishedUser, publishProfile, type RemoteUser, tempDir } from "./helpers.ts";
+import {
+  codeFrom,
+  git,
+  newUser,
+  publishedUser,
+  publishProfile,
+  type RemoteUser,
+  serveGit,
+  tempDir,
+} from "./helpers.ts";
 
 const HTTPS = "https://github.com/philLapsley/philLapsley-nntp2.git";
 const SSH = "git@github.com:philLapsley/philLapsley-nntp2.git";
@@ -398,4 +407,31 @@ test("GitHub is not tested for an address that is not on it", async () => {
   });
   const gone = await troubleshoot(dir, path.join(phil.url, "gone"));
   assert.match(gone.checks[1]!.fix!, /^Open the address/);
+});
+
+test("a user name and a password in the address of a connection are taken out before it is used", async (t) => {
+  const phil = await publishedUser("philLapsley");
+  const { me: meDir, identity, keyFile, dir } = await me();
+  const server = http.createServer((req, res) => serveGit(phil.url, req, res));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const location = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  const given = location.replace("//", "//made-up-user:made-up-password@");
+  const paths = { meDir, keyFile, connectionsDir: dir };
+
+  const { found } = await connectionFind.run(paths, connectionFind.input({ who: given }));
+  assert.deepEqual([found[0]!.location, found[0]!.publicKey], [location, phil.identity.publicKey]);
+  const tested = await connectionTroubleshoot.run(paths, connectionTroubleshoot.input({ who: given }));
+  assert.equal(tested.location, location);
+  await assert.rejects(
+    async () => connectionCreate.run(paths, connectionCreate.input({ location: `${given}gone` })),
+    (e) => e instanceof Refused && /could not copy/.test(e.message) && !e.message.includes("made-up"),
+  );
+
+  const { connections } = await connectionCreate.run(paths, connectionCreate.input({ location: given }));
+  assert.deepEqual([connections[0]!.connection.location, connections[0]!.warnings], [location, []]);
+  const profile = fs.readFileSync(path.join(meDir, identity.publicKey, "profile.txt"), "utf8");
+  assert.ok(profile.includes(` location=${location} `));
+  assert.doesNotMatch(profile, /made-up/);
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, "philLapsley", ".git", "config"), "utf8"), /made-up/);
 });
