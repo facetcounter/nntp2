@@ -1,6 +1,6 @@
 ---
 name: branches-and-worktrees
-description: Read this when you start a piece of work, make a branch, commit, push, open a pull request, or make or remove a worktree with `scripts/worktree.sh`.
+description: Read this when you start a piece of work, make a branch, commit, push, open a pull request, or make or remove a worktree with `scripts/worktree.sh`, or are asked what is unfinished or can be cleaned up.
 ---
 
 # Branches and worktrees
@@ -45,6 +45,23 @@ worktree.
 6. Push fixes from review as new commits on the same branch. Do not force
    push a branch someone is reviewing, because it hides what changed since
    their last read.
+
+## What is left to do
+
+1. Run `npm run work-status` first when you are asked what is unfinished, what
+   needs a pull request or what can be cleaned up. It asks git and GitHub the
+   same questions every time, so none is forgotten.
+2. Name a checkout that is somewhere else as an argument, such as
+   `npm run work-status -- ~/work/nntp2/nntp2-facetcounter`. It only reads
+   there, and never fetches.
+3. Remove what is under "Safe to remove" with the commands it prints, when the
+   user asked for a clean-up. Leave out `git push origin --delete`, and give
+   it to the user to run, because the user is the one who pushes.
+4. Decide about "Unfinished" and "Needs a look" by reading the work, and ask
+   the user when it could be wanted. The script cannot tell whether work is
+   finished, or whether other work has replaced it.
+5. Never add `--force` or `-D` to make a removal work. Git refuses when there
+   is work that would be lost.
 
 ## Worktrees
 
