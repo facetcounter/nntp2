@@ -17,6 +17,7 @@
   --accent: #cba6f7;
   --on-accent: #1e1e2e;
   --public: #a6e3a1;
+  --ghost: #94e2d5;
   --warn: #f9e2af;
   --warn-bg: #38342c;
   --err: #f38ba8;
@@ -40,8 +41,9 @@ body {
     "Segoe UI",
     sans-serif;
 }
-/* Out of sight until the keyboard reaches it. */
-.skip:not(:focus) {
+/* Out of sight, the first until the keyboard reaches it, and the second for a screen reader alone. */
+.skip:not(:focus),
+.unseen {
   position: absolute;
   width: 1px;
   min-width: 0;
@@ -335,7 +337,8 @@ button.secondary {
   background: transparent;
   color: var(--accent);
 }
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }
@@ -817,6 +820,54 @@ button.link {
 .missing {
   font-style: italic;
   margin: 0;
+}
+/* The ghost beside a name, with the number of answers that the last fetch brought. */
+.ghost-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  color: var(--ghost);
+  font-size: 0.8125rem;
+  text-decoration: none;
+  vertical-align: middle;
+}
+.ghost-mark svg {
+  width: 1rem;
+  height: 1rem;
+}
+/* What someone you do not follow wrote. The word "ghost" is there too, for a screen reader. */
+.by-ghost {
+  border-left: 3px solid var(--ghost);
+  padding-left: 10px;
+}
+.by-ghost .author,
+.by-ghost .author code {
+  color: var(--ghost);
+}
+.check-ghosts .row {
+  flex-wrap: wrap;
+}
+.check-ghosts p {
+  margin: 2px 0 0;
+}
+.ghost {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--raised);
+  overflow-wrap: anywhere;
+}
+.ghost h3 {
+  margin: 0 0 4px;
+}
+.ghost > p {
+  margin: 4px 0;
+}
+.ghost > .row {
+  flex-wrap: wrap;
+  margin-top: 8px;
 }
 .notice {
   color: var(--ink);

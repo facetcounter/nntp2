@@ -5,6 +5,9 @@ import type {
   Connections,
   Feed,
   FoundConnections,
+  GhostPosts,
+  GhostProgress,
+  Ghosts,
   PublishState,
   Reacted,
   ServerState,
@@ -29,7 +32,7 @@ export interface PostImage {
   readonly alt: string;
 }
 
-/** One call for each verb the app uses, at the route with the verb's name. */
+/** One call for each verb the app uses, at the route with the verb's name, and one for each route that is no verb. */
 export const api = {
   status: () => call<Status>("GET", "identity/show"),
   /** Makes the repository in the user's GitHub account, unless it is there already, and clones it. */
@@ -49,6 +52,14 @@ export const api = {
   /** `name` is what the connection is called, or its public key. */
   disconnect: (name: string) => call<Connections>("POST", "connection/remove", { name }),
   feed: () => call<Feed>("GET", "feed/show"),
+  /** `connection` is a public key. */
+  ghosts: (connection: string) => call<Ghosts>("GET", `ghost/list?connection=${encodeURIComponent(connection)}`),
+  previewGhost: (key: string) => call<GhostPosts>("POST", "ghost/preview", { key }),
+  checkGhosts: (ref: string) => call<Feed>("POST", "ghost/check", { ref }),
+  /** No verb: how far a check that runs has got, which only the server that runs it knows. */
+  ghostProgress: (ref: string) => call<GhostProgress>("GET", `ghost/progress?ref=${encodeURIComponent(ref)}`),
+  /** No verb: has the server forget what a check found. */
+  hideGhosts: (ref: string) => call<Feed>("POST", "ghost/hide", { ref }),
   /** With `private`, only you and the public keys in `to` can read it. */
   post: (request: {
     title?: string;
@@ -78,6 +89,6 @@ export const api = {
   checkApp: () => call<AppState>("POST", "app/check"),
   /** Gets the new version. The server restarts once it has answered, with the state from before that. */
   updateApp: (commit: string) => call<AppState>("POST", "app/update", { commit }),
-  /** The one route that is no verb: about the server that answers. */
+  /** No verb: about the server that answers. */
   server: () => call<ServerState>("GET", "server"),
 };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildFeed, type Feed, feedNames, MAX_DEPTH, type ThreadView } from "../src/feed.ts";
+import { buildFeed, type Feed, feedNames, MAX_DEPTH, repliesUnder, type ThreadView } from "../src/feed.ts";
 import { type Item, REACTION_TYPE, readItem, writeItem } from "../src/item.ts";
 import { type Identity, newIdentity } from "../src/keys.ts";
 import type { Profile } from "../src/profile.ts";
@@ -178,6 +178,52 @@ test("a reply and a reaction to content that is not here show under a placeholde
     [["👍", 1, true]],
   );
   assert.deepEqual(feed.threads[1], without.threads[0], "the rest of the feed is unchanged");
+});
+
+test("a thread under a ghost leaves the feed, and is counted for the connections in it", async () => {
+  const [me, brian, phil, ghost] = await Promise.all([newIdentity(), newIdentity(), newIdentity(), newIdentity()]);
+  const missing = await item(ghost, { created: "2026-01-01T00:00:00Z", body: text("a ghost's") });
+  const answer = await reply(brian, missing, "to the ghost", "2026-01-02T00:00:00Z");
+  const below = await reply(phil, answer, "to Brian", "2026-01-03T00:00:00Z");
+  const like = await reaction(phil, missing, "👍");
+  const connections = new Set([brian.publicKey, phil.publicKey]);
+  // Neither has a name, and they are connections all the same.
+  const build = (...more: Item[]) =>
+    buildFeed([answer, below, like, ...more], me.publicKey, new Map(), { connections });
+  const feed = build();
+  assert.deepEqual(feed.threads, []);
+  assert.deepEqual(feed.ghosts, { [brian.publicKey]: { latest: 1 }, [phil.publicKey]: { latest: 2 } });
+
+  for (const mine of [await reply(me, below, "mine", "2026-01-04T00:00:00Z"), await reaction(me, answer, "🎉")]) {
+    assert.equal(build(mine).threads[0]?.missing?.author, ghost.publicKey, "something of yours keeps it");
+  }
+  // With the top here, it is a thread like any other.
+  const whole = build(missing);
+  assert.deepEqual(shape(whole.threads), [["a ghost's", [["to the ghost", [["to Brian"]]]]]]);
+  assert.deepEqual([whole.ghosts, whole.threads[0]!.item!.ghost], [{}, true]);
+
+  for (const author of [me, brian]) {
+    const gone = await item(author, { created: "2026-01-01T00:00:00Z", body: text("gone") });
+    const left = buildFeed([await reply(phil, gone, "left", "2026-01-05T00:00:00Z")], me.publicKey, new Map(), {
+      connections,
+    });
+    assert.deepEqual([shape(left.threads), left.ghosts], [[["missing", [["left"]]]], {}]);
+  }
+});
+
+test("replies under a post are found at any depth, through anyone's, and a loop ends", async () => {
+  const [phil, ghost] = await Promise.all([newIdentity(), newIdentity()]);
+  const post = await item(phil, { created: "2026-01-01T00:00:00Z", body: text("post") });
+  const first = await reply(ghost, post, "first", "2026-01-02T00:00:00Z");
+  const between = await reply(phil, first, "between", "2026-01-03T00:00:00Z");
+  const last = await reply(ghost, between, "last", "2026-01-04T00:00:00Z");
+  const [a, b] = ["a".repeat(32), "b".repeat(32)];
+  const loop = async (id: string, to: string) =>
+    item(ghost, { id, refs: [{ author: ghost.publicKey, id: to }], body: text("loop") });
+  const loops = [await loop(a, b), await loop(b, a)];
+  const theirs = [first, last, await item(ghost, { body: text("their own post") }), await reaction(ghost, post, "👍")];
+  const found = repliesUnder(`${phil.publicKey}/${post.key.id}`, [post, between], [...theirs, ...loops]);
+  assert.deepEqual(found, [first, last]);
 });
 
 test("a reply to an earlier version sits under the latest, and says which version it was to", async () => {

@@ -42,6 +42,7 @@ const PAIRS: readonly (readonly [ink: string, on: readonly string[], least: numb
   ["--muted", ["--bg", "--card"], 4.5],
   ["--accent", ["--bg", "--card"], 4.5],
   ["--public", ["--bg", "--card"], 4.5],
+  ["--ghost", ["--bg", "--card"], 4.5],
   ["--warn", ["--bg", "--card", "--warn-bg"], 4.5],
   ["--err", ["--bg", "--card", "--err-bg"], 4.5],
   ["--on-accent", ["--accent"], 4.5],

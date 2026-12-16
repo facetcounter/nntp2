@@ -19,6 +19,8 @@ export interface Paths {
   readonly meDir: string;
   readonly keyFile: string;
   readonly connectionsDir: string;
+  /** Holds the ghost copies. Only the verbs of `ghost` need it, and `connection create` deletes from it. */
+  readonly ghostsDir?: string;
   /** The branch to publish to and read from. Absent: the default branch. */
   readonly branch?: string;
   /** The checkout of the code that runs. Only the verbs of `app` use it, and they need it. */

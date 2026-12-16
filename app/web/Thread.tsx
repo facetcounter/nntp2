@@ -1,6 +1,8 @@
 import { whoCanRead } from "../../src/privacy.ts";
 import type { ItemView, MissingView, ThreadView } from "../types.ts";
+import { CheckGhosts } from "./CheckGhosts.tsx";
 import { PublicKey, when } from "./common.tsx";
+import { GhostAuthor, GhostMark } from "./Ghost.tsx";
 import { everyVersion, versionOf } from "./itemKey.ts";
 import { Markdown } from "./Markdown.ts";
 import { Own } from "./Own.tsx";
@@ -40,6 +42,7 @@ export function Thread(props: {
         <Missing missing={thread.missing!} />
       )}
       <Respond reactions={thread.reactions} refKey={ref} isPrivate={thread.item?.private} actions={actions} />
+      {thread.item !== undefined && depth === 0 && <CheckGhosts post={thread.item} />}
       {thread.replies.length > 0 && (
         <ul className={depth < MAX_INDENT ? "replies" : "replies flat"}>
           {thread.replies.map((r) => (
@@ -58,14 +61,15 @@ export function Thread(props: {
 }
 
 /** One item. Other people's text is shown as text or as Markdown, never as HTML. */
-function Item(props: { item: ItemView; toVersion: number | undefined; parentVersion: number | undefined }) {
+export function Item(props: { item: ItemView; toVersion?: number | undefined; parentVersion?: number | undefined }) {
   const { item, toVersion, parentVersion } = props;
   const readers = whoCanRead(item);
   const toEarlier = toVersion !== undefined && parentVersion !== undefined && toVersion < parentVersion;
   return (
-    <>
+    <div className={item.ghost ? "by-ghost" : undefined}>
       <div className="small">
-        <Author name={item.name} publicKey={item.author} />{" "}
+        {item.ghost ? <GhostAuthor item={item} /> : <Author name={item.name} publicKey={item.author} />}
+        {!item.ghost && !item.mine && <GhostMark publicKey={item.author} name={item.name} />}{" "}
         <span className="muted">
           · {when(item.created)}
           {item.edited && " · edited"}
@@ -80,14 +84,15 @@ function Item(props: { item: ItemView; toVersion: number | undefined; parentVers
       {item.title !== undefined && <h3>{item.title}</h3>}
       {item.text !== undefined ? (
         item.type.split(";")[0]!.trim().toLowerCase() === "text/markdown" ? (
-          <Markdown text={item.text} author={item.author} files={item.files} />
+          // No author for a ghost: the server has none of their images, so each shows as what it is said to show.
+          <Markdown text={item.text} files={item.files} {...(item.ghost ? {} : { author: item.author })} />
         ) : (
           <p className="text">{item.text}</p>
         )
       ) : (
         <p className="muted small">This item is {item.type}, which the app cannot show.</p>
       )}
-    </>
+    </div>
   );
 }
 

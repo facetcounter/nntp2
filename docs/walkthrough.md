@@ -38,6 +38,8 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [25. Write to two people, or to nobody](#25-brian-writes-to-both-and-keeps-a-note) | Brian, facetcounter-test | All three, and the note only Brian |
 | [26. React to, edit and remove a private post](#26-brian-and-phil-change-what-is-private) | Brian, Phil | Brian and Phil, not facetcounter-test |
 | [27. Move content to a newer format](#27-phil-moves-to-a-newer-format) | Phil, then everyone | All three |
+| [28. See whom a connection answers](#28-facetcounter-test-finds-out-whom-phil-answers) | Brian, Phil, facetcounter-test | facetcounter-test |
+| [29. Check a post for ghosts](#29-facetcounter-test-checks-a-post-for-ghosts) | Phil, Brian, facetcounter-test | facetcounter-test |
 
 Two actions come up in every scenario:
 
@@ -78,7 +80,7 @@ When you are done, stop the app and run `npm run experiment -- reset try-1`
 to delete the branch. See "Experiments on a branch" in the
 [README](../README.md#experiments-on-a-branch).
 
-`npm run walkthrough` runs scenarios 2 to 27 in Chrome by itself. It checks
+`npm run walkthrough` runs scenarios 2 to 29 in Chrome by itself. It checks
 that scenario 1 is done, and does not do it. `npm run smoke` stops after
 scenario 3, and needs only Brian and Phil.
 
@@ -153,14 +155,16 @@ one, so each person keeps a copy somewhere safe.
 2. **facetcounter-test** presses "Add", pastes it into "Connection", types
    "brian" into "Display name", and sees `alias=brian` appear in the line. Then
    facetcounter-test presses "Add connection".
-3. **facetcounter-test** looks at the feed. Brian's reply is there, but above
-   it is "Something by … that is not here", with the start of Phil's public
-   key. facetcounter-test has no connection to Phil, so has no post and no
-   name.
+3. **facetcounter-test** looks at the feed. Nothing is there: Brian's reply
+   answers Phil, and facetcounter-test has no connection to Phil. In
+   "Connections" there is a ghost and a 2 beside "brian", for the reply and
+   the reaction. facetcounter-test presses it. The page that opens has the
+   start of Phil's public key, and says "brian follows them as philLapsley."
+   facetcounter-test presses "Back to the feed".
 4. **Phil** gives facetcounter-test the line from "Copy my connection info".
 5. **facetcounter-test** adds Phil, with "phil" as the display name, then publishes.
 
-**facetcounter-test sees** Phil's post in place of the placeholder, with
+**facetcounter-test sees** Phil's post, with
 Brian's reply under it and 👍 1. The names are "phil" and "brian", the display
 names facetcounter-test chose.
 
@@ -521,6 +525,41 @@ again too, and facetcounter-test still does not. They did not have to upgrade
 their own content for this. Their profiles offer it, and they can do it whenever
 they like.
 
+## 28. facetcounter-test finds out whom Phil answers
+
+1. **facetcounter-test** presses "⋯" beside "brian" in "Connections", then
+   "Disconnect", then "Disconnect" again, and then "Fetch" twice.
+   facetcounter-test now follows only Phil, and Phil still follows Brian.
+2. **Brian** posts "lunch on Friday?" and publishes.
+3. **Phil** presses "Fetch", replies to it, and publishes.
+4. **facetcounter-test** presses "Fetch". Phil's reply is not in the feed,
+   because it answers someone facetcounter-test does not follow. There is a
+   ghost and a 1 beside Phil's name.
+5. **facetcounter-test** presses the ghost. A page opens, "People phil answers
+   or follows that you do not".
+6. **facetcounter-test** presses "Show phil's answers", then "Preview their
+   posts". The app says who can see that the posts are read, and
+   facetcounter-test presses "Read them".
+7. **facetcounter-test** presses "Back to the feed", then "Fetch".
+
+**facetcounter-test sees**, on the page, "phil follows them as brianKantor.",
+Phil's reply under a placeholder, and Brian's posts once they are read. None of
+it is in the feed. After the last fetch the ghost by Phil's name has no number,
+because that fetch brought no new answer.
+
+## 29. facetcounter-test checks a post for ghosts
+
+1. **Phil** posts "who likes soup?" and publishes.
+2. **Brian** presses "Fetch", replies to it, and publishes.
+3. **facetcounter-test** presses "Fetch". The post is there, and Brian's reply
+   is not.
+4. **facetcounter-test** presses "Check for ghosts" under the post. The button
+   says how many of the people Phil follows have been read.
+
+**facetcounter-test sees** Brian's reply under the post, in the colour of a
+ghost, by "brianKantor, as phil follows them". "Hide ghosts" takes it out
+again.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -550,6 +589,9 @@ says how to choose.
 | "Upgrade", on the profile page when the format has changed | `repository upgrade` |
 | Your profile page | `identity show` |
 | The feed | `feed show` |
+| The page that a ghost opens | `ghost list <connection>` |
+| "Preview their posts" | `ghost preview <public key>` |
+| "Check for ghosts" | `ghost check <ref>` |
 | The connections | `connection list` |
 | The list of what is not published | `repository changes` |
 | "Check for updates" | `app check` |
@@ -570,7 +612,8 @@ Three things are only there:
 | What someone sees | What to do |
 |-------------------|------------|
 | Another person's change is missing | Check that they published, then press "Fetch" |
-| Someone's reply never appears | Add them as a connection |
+| Someone's reply never appears | Add them as a connection, or press "Check for ghosts" under the post |
+| A ghost beside a connection's name | They answer people you do not follow. Press it to see whom |
 | "[image: …]" in place of a picture | The file is missing or was changed, or it is on another site. The app loads nothing from other sites |
 | "another connection is already called …" | Enter another display name |
 | "Something stops a publish" at the top | Press it, fix the problems listed there, then publish. "Remove" beside one deletes the file it names |

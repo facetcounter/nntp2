@@ -67,10 +67,7 @@ test("the guide plays the walkthrough, and each person sees what it says", async
 
   assert.deepEqual(await feed("Phil adds Brian", PHIL), [`philLapsley: ${first} 👍1`, "  brianKantor: I am. Welcome!"]);
 
-  assert.deepEqual(await feed("facetcounter-test adds Brian, and not Phil", ME), [
-    "?: (not here) 👍1",
-    "  brian: I am. Welcome!",
-  ]);
+  assert.deepEqual(await feed("facetcounter-test adds Brian, and not Phil", ME), [], "Phil is a ghost");
 
   assert.deepEqual(await feed("facetcounter-test adds Phil", ME), [`phil: ${first} 👍1`, "  brian: I am. Welcome!"]);
 

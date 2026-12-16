@@ -50,13 +50,14 @@ test("defaults are found when run from another directory", () => {
   assert.deepEqual(load({ NODE_CONFIG_DIR: committed() }, os.tmpdir()), {
     meDir: path.join(root, "me"),
     connectionsDir: path.join(root, "connections"),
+    ghostsDir: path.join(root, "ghosts"),
     keyFile: path.join(root, "me", "identity.key"),
   });
 });
 
 test("the repository's config directory is used by default", () => {
   const config = load({}, os.tmpdir());
-  for (const key of ["meDir", "connectionsDir", "keyFile"]) {
+  for (const key of ["meDir", "connectionsDir", "ghostsDir", "keyFile"]) {
     assert.ok(path.isAbsolute(config[key] ?? ""), key);
   }
 });
@@ -121,6 +122,45 @@ test("a connections directory beside your content repository is accepted, also o
     const env = { NODE_CONFIG_DIR: committed(), NNTP2_ME_DIR: path.join(user, "me"), NNTP2_CONNECTIONS_DIR: dir };
     assert.equal(load(env, os.tmpdir())["connectionsDir"], dir);
   }
+});
+
+test("a directory of ghost copies that is, holds or is inside anything else of yours is refused", () => {
+  const user = tempDir("user");
+  const [me, connections, keys] = ["me", "connections", "keys"].map((name) => path.join(user, name)) as [
+    string,
+    string,
+    string,
+  ];
+  for (const dir of [me, connections, keys]) fs.mkdirSync(dir);
+  const link = path.join(tempDir("links"), "connections");
+  fs.symlinkSync(connections, link);
+  const env = { NNTP2_ME_DIR: me, NNTP2_CONNECTIONS_DIR: connections, NNTP2_KEY_FILE: path.join(keys, "id.key") };
+  const withDir = (dir: string) => {
+    const NODE_CONFIG_DIR = committed();
+    fs.writeFileSync(path.join(NODE_CONFIG_DIR, "local.json"), JSON.stringify({ ghosts: { dir } }));
+    return loading({ ...env, NODE_CONFIG_DIR });
+  };
+  const refused: [dir: string, names: string][] = [
+    ["", "is or holds the nntp2 code"],
+    [me, "is or holds your content repository"],
+    [user, "is or holds your content repository"],
+    [path.join(me, "ghosts"), "is inside your content repository"],
+    [connections, "is or holds your connections directory"],
+    [path.join(connections, "ghosts"), "is inside your connections directory"],
+    [link, "is or holds your connections directory"],
+    [keys, "is or holds your key file"],
+    ["src", "is inside the nntp2 code"],
+    ["connections", "is inside the nntp2 code"],
+  ];
+  for (const [dir, names] of refused) {
+    const result = withDir(dir);
+    assert.notEqual(result.status, 0, `${JSON.stringify(dir)} was accepted`);
+    assert.ok(result.stderr.includes(`bad ghosts.dir ${JSON.stringify(dir)}`), result.stderr);
+    assert.ok(result.stderr.includes(names), result.stderr);
+  }
+  for (const dir of ["ghosts", path.join(user, "ghosts")]) assert.equal(withDir(dir).status, 0, dir);
+  const set = load({ ...env, NODE_CONFIG_DIR: committed(), NNTP2_GHOSTS_DIR: path.join(user, "g") }, os.tmpdir());
+  assert.equal(set["ghostsDir"], path.join(user, "g"));
 });
 
 test("a fetch with an empty connections.dir deletes nothing", () => {

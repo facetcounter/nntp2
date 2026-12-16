@@ -258,3 +258,44 @@ are. Their replies and reactions under their posts are not shown.
 
 `npm run walkthrough` passes with the two new scenarios, and
 `npm run check` passes.
+
+## Result
+
+Built as planned. The copies and what is known about each ghost are in
+`src/ghosts.ts`, the verbs in `src/verbs/ghost.ts`, what leaves the feed in
+`src/feed.ts`, and `before-fetch` in `src/git.ts`. The page is
+`app/web/GhostPage.tsx`, with `Ghost.tsx`, `CheckGhosts.tsx`, `TellHost.tsx`
+and `useToldOnce.ts` beside it. The tests are in `test/ghosts.test.ts` and
+`app/web/Ghost.test.tsx`, and in those of each file that changed.
+
+What differs from the plan, or was left open by it:
+
+1. **The label counts answers, not people.** It says "philLapsley answered
+   people you do not follow 3 times in the last fetch". The number is of items,
+   and "answered 3 people" is false when one person got several.
+2. **Added files are found with `diff-tree --no-renames`.** With
+   `--diff-filter=A` alone, git leaves out a new file that looks like a renamed
+   one.
+3. **Only HTTPS is read for a ghost.** The address comes from someone else's
+   profile, and the user never saw it. Git refuses a path on the computer and
+   every other protocol. An SSH address on GitHub is read over HTTPS, as a
+   connection's is.
+4. **Two routes are no verb:** `GET /api/ghost/progress` and
+   `POST /api/ghost/hide`. Only the server's own process knows how far a check
+   is and what it found.
+5. **A private post cannot be checked.** Every reply to it is private, so there
+   is nothing to find.
+6. **`Feed` also has `checks`, and `ItemView` has `followed`**: what each check
+   read and missed, and what the post's author calls the ghost.
+7. **In a hidden thread, each connection's items are that connection's ghost
+   content**, also when one answers another there.
+8. **A thread that stays because something in it is yours still counts** as
+   ghost content, for the number and the page.
+9. **The page is reached from a ghost or from a check that failed.** A
+   connection who follows people you do not, and answers none of them, has no
+   link to theirs. `ghost list` shows it.
+10. **Scenario 4 of the walkthrough changed.** It showed a placeholder for a
+    post by someone facetcounter-test does not follow. That is now a ghost.
+11. **The walkthrough script waits before it publishes.** It pressed "Publish"
+    before the page had read its list of changes again, so scenario 3 failed,
+    also without this work. `caughtUp` in `scripts/walkthrough.ts` waits for it.

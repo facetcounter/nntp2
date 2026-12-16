@@ -109,6 +109,24 @@ export const VERBS: readonly Verb[] = [
     does: "Builds your feed from your own tree and your connections' copies: threads, the latest activity first, with reactions counted.",
   },
   {
+    name: "ghost list",
+    changes: false,
+    context: "connecting",
+    does: "Lists the ghosts of one connection: the people they answer or follow, and you do not, with what their profile calls each.",
+  },
+  {
+    name: "ghost preview",
+    changes: true,
+    context: "reading",
+    does: "Copies a ghost's public repository, checks it, and shows their posts. They stay out of your feed.",
+  },
+  {
+    name: "ghost check",
+    changes: true,
+    context: "reading",
+    does: "Looks for replies to a connection's post from the people its author follows, and you do not, and shows them in the thread.",
+  },
+  {
     name: "post create",
     changes: true,
     context: "signing",

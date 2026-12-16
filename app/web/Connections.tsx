@@ -4,6 +4,7 @@ import type { ConnectionView } from "../types.ts";
 import { Dialog, ErrorText, Notice, when } from "./common.tsx";
 import { FindConnection } from "./FindConnection.tsx";
 import { moveFocus } from "./focus.ts";
+import { GhostMark } from "./Ghost.tsx";
 import { connectionName } from "./names.ts";
 import { useConnect, useConnections, useConnectionsBusy, useDisconnect } from "./queries.ts";
 import { Troubleshoot } from "./Troubleshoot.tsx";
@@ -103,6 +104,7 @@ function ConnectionRow(props: {
         <button className="choose" aria-pressed={chosen} title="Show only threads they are part of" onClick={onToggle}>
           {name}
         </button>
+        <GhostMark publicKey={c.connection.publicKey} name={name} />
         <button className="link" aria-label={`Details of ${name}`} onClick={(e) => onDetails(e.currentTarget)}>
           <span aria-hidden="true">⋯</span>
         </button>

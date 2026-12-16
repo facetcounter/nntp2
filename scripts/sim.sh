@@ -149,7 +149,8 @@ for name in "${wanted[@]}"; do
     if [ "$name" = me ]; then port=$base; else port=$(port_of "$name"); fi
     key=$("${node[@]}" -p 'JSON.parse(fs.readFileSync(process.argv[1], "utf8")).identity.keyFile' "$experiment/$name/local.json")
     run "$name" "$port" NNTP2_BRANCH="$branch" NNTP2_KEY_FILE="$key" \
-      NNTP2_ME_DIR="$experiment/$name/me" NNTP2_CONNECTIONS_DIR="$experiment/$name/connections"
+      NNTP2_ME_DIR="$experiment/$name/me" NNTP2_CONNECTIONS_DIR="$experiment/$name/connections" \
+      NNTP2_GHOSTS_DIR="$experiment/$name/ghosts"
     printf '%-12s http://localhost:%s\n' "$name" "$port"
   elif [ "$name" = me ]; then
     run me "$base"
@@ -160,6 +161,7 @@ for name in "${wanted[@]}"; do
     # path of the key starts at their me/. An empty NNTP2_BRANCH would count as
     # not set, so NODE_CONFIG clears the branch.
     run "$name" "$port" NNTP2_ME_DIR="$sim/$name/me" NNTP2_CONNECTIONS_DIR="$sim/$name/connections" \
+      NNTP2_GHOSTS_DIR="$sim/$name/ghosts" \
       NNTP2_KEY_FILE=identity.key NNTP2_BRANCH= NODE_CONFIG='{"branch":""}'
     printf '%-12s http://localhost:%s\n' "$name" "$port"
   fi

@@ -26,6 +26,7 @@ const FEED = ["feed"];
 const PUBLISH = ["publish"];
 const APP = ["app"];
 const SERVER = ["server"];
+const GHOSTS = ["ghosts"];
 
 export const useStatus = () => useQuery({ queryKey: STATUS, queryFn: api.status });
 export const useFeed = () => useQuery({ queryKey: FEED, queryFn: api.feed });
@@ -281,6 +282,52 @@ export const useRemoveFile = () =>
     failed: "Could not remove it.",
     done: "Removed it from your repository.",
   });
+/** The ghosts of one connection, by its public key. */
+export const useGhosts = (connection: string) =>
+  useQuery({ queryKey: [...GHOSTS, connection], queryFn: () => api.ghosts(connection) });
+
+/** How many answers to ghosts the last fetch brought from this person, or undefined when they answer none. */
+export const useGhostMark = (publicKey: string): number | undefined =>
+  useQuery({ queryKey: FEED, queryFn: api.feed, select: (feed: Feed) => feed.ghosts[publicKey]?.latest }).data;
+
+/** Reads a ghost's repository. It can change what is known about them, and nothing else. */
+export function usePreviewGhost() {
+  const client = useQueryClient();
+  const words: Words<unknown> = {
+    doing: "Reading their posts…",
+    failed: "Could not read their posts.",
+    done: "Read their posts.",
+  };
+  return useMutation({
+    meta: { ...words },
+    mutationFn: api.previewGhost,
+    onSettled: () => client.invalidateQueries({ queryKey: GHOSTS }),
+  });
+}
+/** Its own kind of change, because it can take long and changes nothing of yours: you can write meanwhile. */
+export const useCheckGhosts = () =>
+  useChange(
+    FEED,
+    api.checkGhosts,
+    { doing: "Checking for ghosts…", failed: "Could not check for ghosts.", done: "Checked for ghosts." },
+    GHOSTS,
+  );
+export const useHideGhosts = () =>
+  useChange(
+    FEED,
+    api.hideGhosts,
+    { doing: "Hiding the ghosts…", failed: "Could not hide the ghosts.", done: "Hid the ghosts." },
+    GHOSTS,
+  );
+/** How far the check of `ref` has got, which `run` tells from an earlier one. Asked only while it is `running`. */
+export const useGhostProgress = (ref: string, run: number, running: boolean) =>
+  useQuery({
+    queryKey: ["ghost-progress", ref, run],
+    queryFn: () => api.ghostProgress(ref),
+    enabled: running,
+    refetchInterval: 500,
+  }).data;
+
 /** Whether a change to your own content is running. */
 export const useFeedBusy = () => useIsMutating({ mutationKey: FEED }) > 0;
 

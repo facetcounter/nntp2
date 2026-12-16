@@ -103,7 +103,7 @@ export function coloursFrom({ background, foreground, palette }: Terminal, schem
       [background, card, ...(tinted ? [tint(colour)] : [])].every((on) => contrast(colour, on) >= 4.5);
     return strong(palette[n]!) ? palette[n]! : palette[n + 8]!;
   };
-  const [err, pub, warn, accent] = [readable(1, true), readable(2), readable(3, true), readable(4)];
+  const [err, pub, warn, accent, ghost] = [readable(1, true), readable(2), readable(3, true), readable(4), readable(5)];
   const colours = {
     "--bg": background,
     "--card": card,
@@ -115,6 +115,7 @@ export function coloursFrom({ background, foreground, palette }: Terminal, schem
     "--accent": accent,
     "--on-accent": background,
     "--public": pub,
+    "--ghost": ghost,
     "--warn": warn,
     "--warn-bg": tint(warn),
     "--err": err,

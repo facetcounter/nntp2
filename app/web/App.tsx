@@ -4,6 +4,7 @@ import { ErrorText, Notice, PublicKey } from "./common.tsx";
 import { ConnectionsBar } from "./Connections.tsx";
 import { Compose } from "./Compose.tsx";
 import { Feed } from "./Feed.tsx";
+import { GhostPage } from "./GhostPage.tsx";
 import { content, moveFocus } from "./focus.ts";
 import { Operations } from "./Operations.tsx";
 import { Preferences } from "./Preferences.tsx";
@@ -12,7 +13,7 @@ import { SyncBar } from "./Publish.tsx";
 import { useServer, useStatus } from "./queries.ts";
 import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
-import { PAGES, usePage } from "./usePage.ts";
+import { PAGES, useGhostsPage, usePage } from "./usePage.ts";
 import { useTheme } from "./useTheme.ts";
 
 export function App() {
@@ -109,6 +110,7 @@ function Branch({ name }: { name: string | undefined }) {
 /** Your connections at the side, and beside them the feed, your profile or the preferences. */
 function Ready({ status, error }: { status: Status; error: Error | null }) {
   const page = usePage();
+  const ghosts = useGhostsPage();
   const filter = useConnectionFilter();
   const toggle = (publicKey: string) => {
     filter.toggle(publicKey);
@@ -134,6 +136,12 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
           <Compose onPosted={filter.clear} />
           <Feed filter={filter} />
         </main>
+        {ghosts !== undefined && (
+          <main tabIndex={-1}>
+            <ErrorText error={error} />
+            <GhostPage key={ghosts.connection} connection={ghosts.connection} ghost={ghosts.ghost} />
+          </main>
+        )}
         {page === "profile" && (
           <main tabIndex={-1}>
             <ErrorText error={error} />

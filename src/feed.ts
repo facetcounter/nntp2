@@ -2,11 +2,20 @@
  * The feed: what the reader shows, built from items already read and
  * verified. No Node code, so the browser reader can use it too.
  */
-import { type Item, isReaction, reactionEmoji } from "./item.ts";
+import { type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
 import { audienceOf, isSealed } from "./private.ts";
-import type { Profile } from "./profile.ts";
+import type { Connection, Profile } from "./profile.ts";
 import { formatRef, type Ref } from "./ref.ts";
-import type { Feed, ItemView, MissingView, PrivateView, ReactionView, ReaderView, ThreadView } from "./views.ts";
+import type {
+  Feed,
+  FollowerView,
+  ItemView,
+  MissingView,
+  PrivateView,
+  ReactionView,
+  ReaderView,
+  ThreadView,
+} from "./views.ts";
 
 export type { Feed, ItemView, MissingView, ReactionView, ThreadView };
 
@@ -49,8 +58,65 @@ interface Next {
 }
 
 /** `<public key>/<contentid>`: one piece of content, whatever the version. */
-function contentKey(ref: Ref): string {
+export function contentKey(ref: Ref): string {
   return `${ref.author}/${ref.id}`;
+}
+
+/** What else a feed is built from. */
+export interface FeedOptions {
+  /** The encryption key of each person it is known for. */
+  readonly encryptKeys?: ReadonlyMap<string, string>;
+  /** The public keys of your connections. Without it, everyone in `names`. Anyone else but you is a ghost. */
+  readonly connections?: ReadonlySet<string>;
+  /** By the public key of a ghost, what to say about an item of theirs: who follows them, and as whom. */
+  readonly followed?: (item: Item) => FollowerView | undefined;
+  /** Builds only the threads that these start, each `<public key>/<contentid>`, and leaves none out. */
+  readonly roots?: readonly string[];
+}
+
+/** The threads, and what connections wrote in a thread whose missing top is by a ghost. */
+export interface Threads {
+  readonly threads: ThreadView[];
+  readonly ghostContent: readonly GhostContent[];
+}
+
+/** One item of a connection's in a thread that a ghost started and that you do not have the top of. */
+export interface GhostContent {
+  /** The version shown. */
+  readonly item: Item;
+  /** The missing content: `<public key>/<contentid>`. */
+  readonly top: string;
+}
+
+/**
+ * Counts, for each connection, the ghost content that the last fetch brought.
+ * `added` has the paths of the files that came with it, by public key. With
+ * none for a connection, all of theirs is new.
+ */
+export function countGhosts(
+  content: readonly GhostContent[],
+  added: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+): Feed["ghosts"] {
+  const latest: Record<string, { latest: number }> = {};
+  for (const { item } of content) {
+    const { author } = item.key;
+    const of = (latest[author] ??= { latest: 0 });
+    if (added.get(author)?.has(itemPath(item.key)) ?? true) of.latest++;
+  }
+  return latest;
+}
+
+const itemPath = (key: ItemKey): string => `${formatRef(key)}.txt`;
+
+/** The feed, for someone whose connections were all copied just now. See `buildThreads`. */
+export function buildFeed(
+  items: readonly Item[],
+  me: string,
+  names: ReadonlyMap<string, string>,
+  options: FeedOptions = {},
+): Feed {
+  const { threads, ghostContent } = buildThreads(items, me, names, options);
+  return { threads, ghosts: countGhosts(ghostContent) };
 }
 
 /**
@@ -63,15 +129,19 @@ function contentKey(ref: Ref): string {
  * reply, a reaction or an edit anywhere in the thread, at the time its author
  * claims.
  *
+ * A thread whose top is missing and was written by a ghost is left out, unless
+ * something in it is yours. What connections wrote in it is in `ghostContent`.
+ *
  * A private item that was not opened is left out, with no placeholder.
- * `encryptKeys` has the encryption key of each person it is known for.
  */
-export function buildFeed(
+export function buildThreads(
   items: readonly Item[],
   me: string,
   names: ReadonlyMap<string, string>,
-  encryptKeys: ReadonlyMap<string, string> = new Map(),
-): Feed {
+  options: FeedOptions = {},
+): Threads {
+  const connections = options.connections ?? new Set(names.keys());
+  const isGhost = (publicKey: string) => publicKey !== me && !connections.has(publicKey);
   const byContent = new Map<string, Content>();
   for (const item of items) {
     if (isSealed(item)) continue;
@@ -93,6 +163,8 @@ export function buildFeed(
   const reactions = new Map<string, Map<string, Set<string>>>();
   /** For each piece of content, when its latest reaction was made. */
   const lastReaction = new Map<string, number>();
+  /** For each piece of content, the reactions to it. */
+  const reactionItems = new Map<string, Item[]>();
 
   for (const [id, content] of byContent) {
     const { latest } = content;
@@ -104,6 +176,9 @@ export function buildFeed(
       const who = byEmoji.get(emoji) ?? new Set<string>();
       byEmoji.set(emoji, who);
       who.add(latest.key.author);
+      const all = reactionItems.get(target) ?? [];
+      reactionItems.set(target, all);
+      all.push(latest);
       lastReaction.set(target, Math.max(lastReaction.get(target) ?? -Infinity, Date.parse(latest.created)));
     } else {
       shown.set(id, content);
@@ -117,6 +192,7 @@ export function buildFeed(
 
   const visited = new Set<string>();
   const roots: { at: number; key: string; thread: ThreadView }[] = [];
+  const ghostContent: GhostContent[] = [];
 
   const reactionViews = (id: string): ReactionView[] =>
     [...(reactions.get(id) ?? new Map<string, Set<string>>())]
@@ -128,6 +204,13 @@ export function buildFeed(
         people: [...who].sort(),
       }))
       .sort((a, b) => b.count - a.count || compare(a.emoji, b.emoji));
+
+  const viewOf = ({ latest, earliest }: Content): ItemView => {
+    const view = itemView(latest, earliest.created, me, names, options.encryptKeys);
+    if (!isGhost(latest.key.author)) return view;
+    const followed = options.followed?.(latest);
+    return { ...view, ghost: true, ...(followed === undefined ? {} : { followed }) };
+  };
 
   /** The content `id`, or a placeholder for it, with `replies`. `shownVersion` is the version shown of what it answers. */
   const threadView = (id: string, replies: readonly ThreadView[], shownVersion: number | undefined): ThreadView => {
@@ -141,7 +224,7 @@ export function buildFeed(
     const toVersion = content.latest.refs[0]?.version;
     const other = shownVersion !== undefined && toVersion !== undefined && toVersion !== shownVersion;
     return {
-      item: view(content.latest, content.earliest.created, me, names, encryptKeys),
+      item: viewOf(content),
       ...(other ? { toVersion } : {}),
       ...base,
     };
@@ -163,6 +246,7 @@ export function buildFeed(
   const start = (root: string) => {
     const top: ThreadView[] = [];
     let at = -Infinity;
+    const all: Item[] = [];
     const next: Next[] = [{ id: root, siblings: top, depth: 0 }];
     for (let now = next.pop(); now !== undefined; now = next.pop()) {
       const { id, siblings, depth, shownVersion } = now;
@@ -173,6 +257,8 @@ export function buildFeed(
         latest === undefined ? -Infinity : Date.parse(latest.created),
         lastReaction.get(id) ?? -Infinity,
       );
+      if (latest !== undefined) all.push(latest);
+      for (const reaction of reactionItems.get(id) ?? []) all.push(reaction);
       const replies: ThreadView[] = [];
       siblings.push(threadView(id, replies, shownVersion));
       const deeper = depth < MAX_DEPTH;
@@ -186,8 +272,21 @@ export function buildFeed(
         });
       }
     }
+    if (!shown.has(root) && isGhost(root.split("/")[0]!)) {
+      for (const item of all) if (connections.has(item.key.author)) ghostContent.push({ item, top: root });
+      if (options.roots === undefined && !all.some((item) => item.key.author === me)) return;
+    }
     roots.push({ key: root, at, thread: top[0]! });
   };
+  const finish = (): Threads => {
+    roots.sort((a, b) => b.at - a.at || compare(a.key, b.key));
+    return { threads: roots.map((r) => r.thread), ghostContent };
+  };
+
+  if (options.roots !== undefined) {
+    for (const id of options.roots) if (!visited.has(id)) start(id);
+    return finish();
+  }
 
   for (const [id, { latest }] of shown) {
     if (latest.refs.length > 0) continue;
@@ -207,12 +306,51 @@ export function buildFeed(
     start(id);
   }
 
-  roots.sort((a, b) => b.at - a.at || compare(a.key, b.key));
-  return { threads: roots.map((r) => r.thread) };
+  return finish();
 }
 
 function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * The items in `theirs` that answer `post`, at any depth: each replies to the
+ * post, to another reply there, or to one in `items`. Every version of each.
+ * Reactions are left out. `post` is `<public key>/<contentid>`.
+ */
+export function repliesUnder(post: string, items: readonly Item[], theirs: readonly Item[]): Item[] {
+  const latest = new Map<string, Item>();
+  for (const item of [...items, ...theirs]) {
+    const id = contentKey(item.key);
+    if (item.key.version > (latest.get(id)?.key.version ?? 0)) latest.set(id, item);
+  }
+  const children = new Map<string, string[]>();
+  for (const [id, item] of latest) {
+    if (isSealed(item) || isReaction(item) || item.refs.length === 0) continue;
+    const target = contentKey(item.refs[0]!);
+    const replies = children.get(target) ?? [];
+    children.set(target, replies);
+    replies.push(id);
+  }
+  // A loop closes where a reply is found already.
+  const found = new Set<string>([post]);
+  for (const id of found) for (const child of children.get(id) ?? []) found.add(child);
+  return theirs.filter((item) => found.has(contentKey(item.key)));
+}
+
+/** What a follower's profile calls someone, from the `connection` line it has for them. */
+export function followerView(
+  publicKey: string,
+  line: Pick<Connection, "handle" | "alias">,
+  names: ReadonlyMap<string, string>,
+): FollowerView {
+  const name = names.get(publicKey);
+  return {
+    publicKey,
+    ...(name === undefined ? {} : { name }),
+    ...(line.handle === undefined ? {} : { handle: line.handle }),
+    ...(line.alias === undefined ? {} : { alias: line.alias }),
+  };
 }
 
 /** Who can read a private item, as its author says. */
@@ -230,12 +368,13 @@ function privateView(
   return { to: to.map(reader), leftOut: leftOut.map(reader) };
 }
 
-function view(
+/** One item as the reader shows it. `created` is the time of the earliest version of it. */
+function itemView(
   item: Item,
   created: string,
   me: string,
   names: ReadonlyMap<string, string>,
-  encryptKeys: ReadonlyMap<string, string>,
+  encryptKeys: ReadonlyMap<string, string> = new Map(),
 ): ItemView {
   const name = names.get(item.key.author);
   const text = asText(item);

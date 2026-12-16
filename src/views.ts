@@ -222,6 +222,20 @@ export interface ItemView {
   readonly files: readonly string[];
   /** Set when only some people can read it. */
   readonly private?: PrivateView;
+  /** Set when the author is a ghost: neither you nor a connection. It was found in their repository when you asked. */
+  readonly ghost?: true;
+  /** What the author of the post it was found under calls a ghost, when that person follows them. */
+  readonly followed?: FollowerView;
+}
+
+/** Someone you know whose profile has a `connection` line for a ghost, and what that line calls them. */
+export interface FollowerView {
+  /** The follower's public key, and what you call them. */
+  readonly publicKey: string;
+  readonly name?: string;
+  /** What the line says the ghost calls themselves, and the name the follower gives them. */
+  readonly handle?: string;
+  readonly alias?: string;
 }
 
 /** Someone who can read a private item. */
@@ -284,6 +298,76 @@ export interface ThreadView {
 export interface Feed {
   /** Each post, or placeholder, with its replies under it, the latest activity first. */
   readonly threads: readonly ThreadView[];
+  /**
+   * By public key, each connection that answers ghosts, and how many of those
+   * answers came with the last fetch.
+   */
+  readonly ghosts: Readonly<Record<string, { readonly latest: number }>>;
+  /** By `<public key>/<contentid>`, each post that was checked for ghosts since this process started. */
+  readonly checks?: Readonly<Record<string, GhostCheck>>;
+}
+
+/** How a check of one post for replies from ghosts went. */
+export interface GhostCheck {
+  /** How many ghosts there were to read. */
+  readonly of: number;
+  /** How many of them could not be read. */
+  readonly failed: number;
+  /** How many replies of theirs are under the post. */
+  readonly replies: number;
+}
+
+/** How many items answer someone, and when the first and the latest were made, as their author claims. */
+export interface Answers {
+  readonly count: number;
+  readonly first?: string;
+  readonly latest?: string;
+}
+
+/** A ghost: someone you do not follow, whom a connection answers or follows, or who answers that connection. */
+export interface GhostView {
+  readonly publicKey: string;
+  /** What the connection's line for them says. Absent when there is none. */
+  readonly line?: {
+    readonly type: string;
+    readonly location: string;
+    readonly handle?: string;
+    readonly alias?: string;
+  };
+  /** Every other connection of yours that follows them. */
+  readonly others: readonly FollowerView[];
+  /** Whether any connection's line says where they publish, so that they can be previewed. */
+  readonly located: boolean;
+  /** The connection's answers to them. */
+  readonly answered: Answers;
+  /** Their answers to the connection, as far as their ghost copy has them. */
+  readonly answers: Answers;
+  /** What the connection answered, or a placeholder for it, with the answers under it. The latest activity is first. */
+  readonly threads: readonly ThreadView[];
+  /** The address their ghost copy was read from. Absent when there is no copy. */
+  readonly copiedFrom?: string;
+  /** Why they could not be read the last time this process tried. */
+  readonly problem?: string;
+}
+
+/** The ghosts of one connection: those answered most recently first, then those who answer, then the rest. */
+export interface Ghosts {
+  readonly connection: { readonly publicKey: string; readonly name?: string };
+  readonly ghosts: readonly GhostView[];
+}
+
+/** The public posts of one ghost, newest first. */
+export interface GhostPosts {
+  readonly publicKey: string;
+  /** The address they were read from. */
+  readonly location: string;
+  readonly posts: readonly ItemView[];
+}
+
+/** How far a check for ghosts has got that runs now. */
+export interface GhostProgress {
+  readonly checked: number;
+  readonly of: number;
 }
 
 /** What signing an item gives. */
