@@ -21,7 +21,7 @@ import {
 } from "../src/verbs/connection.ts";
 import { feedShow } from "../src/verbs/feed.ts";
 import { fileGet, fileRemove } from "../src/verbs/file.ts";
-import { ghostCheck, ghostList, ghostPreview } from "../src/verbs/ghost.ts";
+import { ghostCheck, ghostFind, ghostList, ghostPreview } from "../src/verbs/ghost.ts";
 import { groupList, groupPull, groupResume, groupStop } from "../src/verbs/group.ts";
 import { messageCreate } from "../src/verbs/message.ts";
 import { identityCreate, identitySet, identityShow } from "../src/verbs/identity.ts";
@@ -647,7 +647,7 @@ test("a command with --json prints what its route sends", async () => {
   ];
   // `repository create` needs GitHub, and has a test of its own. So have the two that give no state, the one that needs
   // a post that was cut short, the ones for ghosts and for groups, and the ones that are about the code and not about what the user wrote.
-  const ghosts = [ghostList, ghostPreview, ghostCheck];
+  const ghosts = [ghostList, ghostPreview, ghostCheck, ghostFind];
   const groups = [groupList, groupPull, groupStop, groupResume, messageCreate];
   const noState = [fileGet, connectionFind, connectionTroubleshoot];
   const apart = [...noState, fileRemove, repositoryCreate, appShow, appCheck, appUpdate, ...ghosts, ...groups];

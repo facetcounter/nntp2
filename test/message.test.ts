@@ -95,6 +95,10 @@ test("a message that breaks a rule is missing", async () => {
   assert.equal(str((await readAs(phil, await crafted(good))).body), "hi");
   const later = [type, line(brian), ["member", `${line(phil)[1]} x-later=1`]] as const;
   assert.deepEqual((await readAs(phil, await crafted(later))).members, [member(brian), member(phil)]);
+  // A thread on a message is ignored, and the message is still read.
+  const threaded = await readAs(phil, await crafted([...good, ["thread", `${phil.publicKey}/${"b".repeat(32)}`]]));
+  assert.equal(threaded.thread, undefined);
+  assert.equal(str(threaded.body), "hi");
 
   const missing = async (headers: readonly (readonly [string, string])[], why: RegExp, to?: Identity[], body?: Bytes) =>
     invalid(readAs(brian, await crafted(headers, to, body)), why);

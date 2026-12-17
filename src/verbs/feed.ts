@@ -8,17 +8,18 @@ import {
   type FeedOptions,
   followerView,
   repliesUnder,
+  type Threads,
 } from "../feed.ts";
 import { movedNames } from "../connections.ts";
-import { checksOf, type PostCheck } from "../ghosts.ts";
+import { checksOf, locationsOf, type Lookup, lookupsOf, type PostCheck } from "../ghosts.ts";
 import { addedByFetch } from "../git.ts";
 import type { Item } from "../item.ts";
 import { dirName, type Profile } from "../profile.ts";
-import { formatRef } from "../ref.ts";
+import { formatRef, type Ref } from "../ref.ts";
 import { sentOf } from "../own/host.ts";
 import { encryptionOf } from "../seal.ts";
 import { readProfiles, readTrees } from "../tree.ts";
-import type { Feed, GhostCheck } from "../views.ts";
+import type { Feed, GhostCheck, StandInView } from "../views.ts";
 import { nothing } from "./input.ts";
 import { defineVerb, type Paths, readyUser } from "./verb.ts";
 
@@ -51,17 +52,32 @@ export async function readLibrary(paths: Paths): Promise<Library> {
   };
 }
 
-/** The feed, with the replies that checks for ghosts found since this process started. No network. */
-export async function feedOf(paths: Paths): Promise<Feed> {
+/** The threads, and what they were built from: the library, with what checks and lookups of ghosts found. No network. */
+export async function threadsOf(
+  paths: Paths,
+): Promise<{ library: Library; built: Threads; checks: Record<string, GhostCheck> }> {
   const library = await readLibrary(paths);
   const { profile, names, options } = library;
-  const { items, followed, checks } = withReplies(library, checksOf(paths.meDir));
+  const { items, followed, checks } = withReplies(library, checksOf(paths.meDir), lookupsOf(paths.meDir));
+  const { placed, problems } = placedBy(lookupsOf(paths.meDir));
   const sent = sentOf(paths.meDir, profile.publicKey);
-  const { threads, ghostContent } = buildThreads(items, profile.publicKey, names, {
+  const built = buildThreads(items, profile.publicKey, names, {
     ...options,
     followed,
+    placed,
+    standIn: standInOf(library, problems),
     ...(sent === undefined ? {} : { sent: ({ author, id }) => sent(`${author}/${id}/`) }),
   });
+  return { library, built, checks };
+}
+
+/** The feed, with the replies that checks and lookups of ghosts found since this process started. No network. */
+export async function feedOf(paths: Paths): Promise<Feed> {
+  const {
+    library: { profile },
+    built: { threads, ghostContent },
+    checks,
+  } = await threadsOf(paths);
   const authors = new Set(ghostContent.map(({ item }) => item.key.author));
   const added = new Map<string, ReadonlySet<string>>();
   await Promise.all(
@@ -80,17 +96,71 @@ export async function feedOf(paths: Paths): Promise<Feed> {
   };
 }
 
-/** The user's items with what each check found, as far as it still has a post to be under. */
-function withReplies({ items, profiles, names, profile, options }: Library, checked: ReadonlyMap<string, PostCheck>) {
+/**
+ * The newest version of the content `ref` names, where the feed finds it: in
+ * the trees on disk, or among what checks and lookups of ghosts found. No network.
+ */
+export async function inFeed(paths: Paths, ref: Ref): Promise<Item | undefined> {
+  const id = contentKey(ref);
+  const { items } = withReplies(await readLibrary(paths), checksOf(paths.meDir), lookupsOf(paths.meDir));
+  return items.filter((item) => contentKey(item.key) === id).sort((a, b) => b.key.version - a.key.version)[0];
+}
+
+/** The stand-ins that lookups left, by the missing reply: the post whose thread it is in, and why it was not found. */
+function placedBy(found: ReadonlyMap<string, Lookup>) {
+  const placed = new Map<string, string>();
+  const problems = new Map<string, string>();
+  for (const { post, standIn, problem } of found.values()) {
+    if (standIn === undefined) continue;
+    placed.set(standIn, post);
+    if (problem !== undefined) problems.set(standIn, problem);
+  }
+  return { placed, problems };
+}
+
+/**
+ * What to say about a stand-in: who follows its author, preferring one who
+ * answered it, whether anyone says where they are, and why the last lookup
+ * did not find it.
+ */
+function standInOf({ profiles, names }: Library, problems: ReadonlyMap<string, string>) {
+  return (ref: string, answeredBy: readonly string[]): StandInView => {
+    const [author] = ref.split("/") as [string];
+    const follower = [...answeredBy, ...profiles.keys()].find((key) => lineOf(profiles.get(key), author) !== undefined);
+    const line = follower === undefined ? undefined : lineOf(profiles.get(follower), author);
+    const problem = problems.get(ref);
+    return {
+      ...(line === undefined ? {} : { followed: followerView(follower!, line, names) }),
+      located: locationsOf(author, profiles).length > 0,
+      earlier: true,
+      ...(problem === undefined ? {} : { problem }),
+    };
+  };
+}
+
+const lineOf = (profile: Profile | undefined, publicKey: string) =>
+  profile?.connections.find((c) => c.publicKey === publicKey);
+
+/**
+ * The user's items with what each check and each lookup found, as far as it
+ * still has a post to be under. Someone who is a connection by now has a copy
+ * of their own, and what they wrote comes from there.
+ */
+function withReplies(
+  { items, profiles, names, profile, options }: Library,
+  checked: ReadonlyMap<string, PostCheck>,
+  looked: ReadonlyMap<string, Lookup> = new Map(),
+) {
   const found = new Map<string, Item>();
+  /** By the key of each item found, the connection to name its author by. */
   const under = new Map<string, string>();
   const checks: Record<string, GhostCheck> = {};
   const here = new Set(items.map((item) => contentKey(item.key)));
+  const isGhost = (publicKey: string) => publicKey !== profile.publicKey && !options.connections.has(publicKey);
   for (const [post, { items: theirs, of, failed }] of checked) {
     const [author] = post.split("/") as [string];
     if (!here.has(post) || !options.connections.has(author)) continue;
-    // Someone who is a connection by now has a copy of their own.
-    const ghosts = theirs.filter(({ key }) => key.author !== profile.publicKey && !options.connections.has(key.author));
+    const ghosts = theirs.filter(({ key }) => isGhost(key.author));
     const replies = repliesUnder(post, items, ghosts);
     for (const item of replies) {
       const key = formatRef(item.key);
@@ -99,10 +169,22 @@ function withReplies({ items, profiles, names, profile, options }: Library, chec
     }
     checks[post] = { of, failed, replies: new Set(replies.map((item) => contentKey(item.key))).size };
   }
+  for (const { post, items: theirs } of looked.values()) {
+    const [author] = post.split("/") as [string];
+    if (!here.has(post)) continue;
+    for (const item of theirs) {
+      if (!isGhost(item.key.author)) continue;
+      const key = formatRef(item.key);
+      found.set(key, item);
+      // The post's author if they follow this ghost, else any connection who does.
+      const follower = [author, ...profiles.keys()].find((k) => lineOf(profiles.get(k), item.key.author) !== undefined);
+      if (follower !== undefined) under.set(key, follower);
+    }
+  }
   const followed = ({ key }: Item) => {
     const follower = under.get(formatRef(key));
     if (follower === undefined) return undefined;
-    const line = profiles.get(follower)?.connections.find((c) => c.publicKey === key.author);
+    const line = lineOf(profiles.get(follower), key.author);
     return line === undefined ? undefined : followerView(follower, line, names);
   };
   return { items: [...items, ...found.values()], followed, checks };

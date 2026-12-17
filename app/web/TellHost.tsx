@@ -10,7 +10,7 @@ export function TellHost({ asking, go, cancel }: ReturnType<typeof useToldOnce>)
   return (
     <Dialog title="Read people you do not follow?" onClose={cancel}>
       <p>
-        This copies public repositories of people you do not follow. Whoever hosts one, such as GitHub, can see that
+        This reads public repositories of people you do not follow. Whoever hosts one, such as GitHub, can see that
         someone at your address read it, as when you fetch a connection.
       </p>
       <p className="muted small">You are asked only this once in this browser.</p>

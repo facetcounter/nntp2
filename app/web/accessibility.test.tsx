@@ -159,13 +159,31 @@ test("the profile, and the form that changes it", async () => {
   await expectAccessible(container);
 });
 
-test("ghosts: beside a name, in a thread, and the page of them with everything open", async () => {
+test("ghosts: beside a name, in a thread, standing in for a reply, and the page of them with everything open", async () => {
   const followed = { publicKey: PHIL, name: "phil", handle: "brianKantor" };
   const post = item(PHIL, "post", { title: "Hello", name: "phil" });
   const { user, container } = await open({
     connections: connections([connection(PHIL, "phil")]),
     feed: {
-      threads: [thread(post, [thread(item(BRIAN, "found", { ghost: true, followed }))])],
+      threads: [
+        thread(post, [
+          thread(item(BRIAN, "found", { ghost: true, followed })),
+          {
+            missing: {
+              ref: `${BRIAN}/standing`,
+              author: BRIAN,
+              ghost: { followed, located: true, earlier: true, problem: "It is not in their repository." },
+            },
+            replies: [thread(item(PHIL, "answer", { name: "phil" }))],
+            reactions: [],
+          },
+          {
+            missing: { ref: `${BRIAN}/nowhere`, author: BRIAN, ghost: { located: false, earlier: true } },
+            replies: [thread(item(PHIL, "other", { name: "phil" }))],
+            reactions: [],
+          },
+        ]),
+      ],
       ghosts: { [PHIL]: { latest: 3 } },
       checks: { [`${PHIL}/post`]: { of: 2, failed: 1, replies: 1 } },
     },

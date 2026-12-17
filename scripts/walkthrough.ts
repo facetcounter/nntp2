@@ -441,8 +441,8 @@ async function laterScenarios(
   const everyone = [facet, brian, phil];
 
   await facet.add(brianLine, "brian");
-  // Brian's reply and Brian's reaction, both to Phil's post.
-  const BRIANS_GHOST = "brian answered people you do not follow 2 times in the last fetch";
+  // Brian's reply and Brian's reaction, both to Phil's post: one person.
+  const BRIANS_GHOST = "brian answered 1 person you do not follow in the last fetch";
   await facet.until(`document.querySelector('[aria-label="${BRIANS_GHOST}"]')`, "a ghost by Brian's name");
   check("4 a reply to someone you do not follow is not in the feed", (await facet.feed()) === "");
   await facet.press(BRIANS_GHOST);
@@ -1030,7 +1030,7 @@ async function laterScenarios(
   await phil.feedHas("I will bring soup");
   await phil.publish();
   await facet.fetchAll();
-  const PHILS_GHOST = "phil answered people you do not follow 1 time in the last fetch";
+  const PHILS_GHOST = "phil answered 1 person you do not follow in the last fetch";
   await facet.until(`document.querySelector('[aria-label="${PHILS_GHOST}"]')`, "a ghost and 1 by Phil's name");
   check("28 Phil's answer to Brian is not in the feed", !(await facet.feed()).includes("I will bring soup"));
   await facet.press(PHILS_GHOST);
@@ -1126,6 +1126,60 @@ async function laterScenarios(
   await phil.until(`${FEED} === ${js(published)}`, "the feed as it was published");
   check("33 Phil has what is published, and nothing else", true);
   await atOnceScenario(brian, phil);
+  await threadScenario(facet, brian, phil);
+}
+
+/** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */
+async function threadScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  for (const page of [facet, brian, phil])
+    await page.click(`document.querySelector("a.wordmark")`, "the way to the feed");
+  await phil.type(POST, "which newsreader do you use?");
+  await phil.press("Post", COMPOSE);
+  await phil.feedHas("which newsreader do you use?");
+  await phil.publish();
+  await brian.fetchAll();
+  await brian.press("Reply", item("which newsreader do you use?"));
+  await brian.type(REPLY, "tin, since forever");
+  await brian.press("Reply", formOf(REPLY));
+  await brian.feedHas("tin, since forever");
+  await brian.publish();
+  await phil.fetchAll();
+  await phil.press("Reply", item("tin, since forever"));
+  await phil.type(REPLY, "I tried that one, and it lost my settings");
+  await phil.press("Reply", formOf(REPLY));
+  await phil.feedHas("I tried that one, and it lost my settings");
+  await phil.publish();
+
+  await facet.fetchAll();
+  await facet.feedHas("I tried that one, and it lost my settings");
+  const post = item("which newsreader do you use?");
+  check(
+    "36 Phil's answer is under the post, below a stand-in for Brian's reply",
+    await facet.eval<boolean>(
+      `["Earlier replies may be missing.", "A reply by someone you do not follow: ghost brianKantor, as phil follows them"].every((t) => ${post}.innerText.includes(t))`,
+    ),
+  );
+  check("36 and not Brian's reply", !(await facet.feed()).includes("tin, since forever"));
+  const PHILS_GHOST = "phil answered 1 person you do not follow in the last fetch";
+  check(
+    "36 the ghost by Phil's name counts Brian once",
+    await facet.eval<boolean>(`!!document.querySelector('[aria-label="${PHILS_GHOST}"]')`),
+  );
+  await facet.press("Look for it: the reply by brianKantor, as phil follows them");
+  await facet.feedHas("tin, since forever");
+  check(
+    "36 looking for it puts Brian's reply in its place, with the name that Phil has for Brian",
+    await facet.eval<boolean>(
+      `${item("tin, since forever")}.innerText.includes("brianKantor, as phil follows them") && !${FEED}.includes("A reply by someone you do not follow")`,
+    ),
+  );
+  check("36 it says so", await facet.eval<boolean>(`${FEED}.includes("The reply was found, and is in its place.")`));
+  await facet.press("Hide ghosts", post);
+  await facet.until(`!${FEED}.includes("tin, since forever")`, "the reply to go");
+  check(
+    "36 and hiding takes it out again, and the stand-in is back",
+    (await facet.feed()).includes("A reply by someone you do not follow"),
+  );
 }
 
 /** Scenario 34. Brian and Phil are connected. */

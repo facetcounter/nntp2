@@ -192,7 +192,8 @@ test("a thread under a ghost leaves the feed, and is counted for the connections
     buildFeed([answer, below, like, ...more], me.publicKey, new Map(), { connections });
   const feed = build();
   assert.deepEqual(feed.threads, []);
-  assert.deepEqual(feed.ghosts, { [brian.publicKey]: { latest: 1 }, [phil.publicKey]: { latest: 2 } });
+  // Phil's answer and reaction are two, to one ghost: one person.
+  assert.deepEqual(feed.ghosts, { [brian.publicKey]: { latest: 1 }, [phil.publicKey]: { latest: 1 } });
 
   for (const mine of [await reply(me, below, "mine", "2026-01-04T00:00:00Z"), await reaction(me, answer, "🎉")]) {
     assert.equal(build(mine).threads[0]?.missing?.author, ghost.publicKey, "something of yours keeps it");

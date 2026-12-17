@@ -204,3 +204,50 @@ phil   Which newsreader do you use?
 ## Done when
 
 The new scenario passes in `npm run walkthrough`, and `npm run check` passes.
+
+## Result
+
+Built as planned, in one pull request.
+
+1. The header: `docs/format.md` ("Headers", a new "Threads" under "References and
+   responses", and "Private items"), and `thread` on `Item` and `NewItem` in
+   `src/item.ts`. `writeItem` refuses one that a reader would ignore.
+2. Writing: `reply create` in `src/verbs/reply.ts` takes it from the item answered,
+   found by `inFeed` in `src/verbs/feed.ts` among what is on disk and what checks
+   and lookups found. `editOwnItem` in `src/own/items.ts` keeps it.
+3. Stand-ins: `standInsOf` and the changes to `buildThreads` in `src/feed.ts`, which
+   gives them in `standIns`. `MissingView.ghost` is a `StandInView` in
+   `src/views.ts`. `countGhosts` counts people.
+4. The lookup: `openPeek` in `src/git.ts`, which `peek` now uses, and `lookFor`,
+   with its memory beside the checks, in `src/ghosts.ts`. `threadsOf` in
+   `src/verbs/feed.ts` puts what lookups found in the feed.
+5. `ghost find` in `src/verbs/ghost.ts`, `src/cli.ts`, `site/verbs.ts` and the
+   README. `hideGhosts` forgets the lookups in the post's thread too.
+6. The app: `app/web/StandIn.tsx`, `Thread.tsx`, `CheckGhosts.tsx`, `Ghost.tsx`,
+   `queries.ts`, `api.ts` and `style.css`.
+7. Tests in `test/threads.test.ts`, `test/signing.test.ts`,
+   `test/private.test.ts`, `test/message.test.ts`, `test/ghosts.test.ts`,
+   `app/web/Ghost.test.tsx` and `app/web/accessibility.test.tsx`. What the tests
+   of ghosts share moved to `test/ghosthelpers.ts`.
+
+What differs from the plan:
+
+1. The new scenario is 36, at the end of `docs/walkthrough.md`, and the script
+   runs it after 34. Putting it after 29 would have renumbered six scenarios and
+   their checks. Scenario 4 changed with the number, as 28 did.
+2. "Hide ghosts" is also under a post of your own once a lookup found something
+   in its thread: a connection can answer a ghost's reply to your post, and the
+   check is offered only on a connection's post.
+3. `earlier` in `StandInView` is always true. No lookup leaves a stand-in in a
+   place where it has shown that nothing is missing above it: when it reaches the
+   post, nothing stands in.
+4. A lookup that reads 20 replies leaves the next as the stand-in, with "It
+   stopped after 20 replies. Look again to go on." One that comes to a loop keeps
+   what it read, and the feed shows the loop as it shows any other.
+5. A file in a newer format counts as not found in a lookup, as one that fails.
+6. `TellHost` says "reads" and not "copies", because a lookup keeps no copy.
+7. `ghost find` refuses a `ref` with no stand-in as not found, so the route
+   answers 404.
+
+Left for later, as stubs: place-missing-connection-replies, ghost-post-placeholder
+and thread-in-index.

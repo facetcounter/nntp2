@@ -44,7 +44,8 @@ import {
 } from "./verbs/connection.ts";
 import { feedShow } from "./verbs/feed.ts";
 import { fileGet, fileRemove } from "./verbs/file.ts";
-import { ghostCheck, ghostList, ghostPreview } from "./verbs/ghost.ts";
+import { NO_ADDRESS } from "./ghosts.ts";
+import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./verbs/ghost.ts";
 import { groupList, groupPull, groupResume, groupStop } from "./verbs/group.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemRemove } from "./verbs/item.ts";
@@ -480,7 +481,18 @@ function wrap(line: string, width: number): string[] {
 
 const startOf = (publicKey: string) => `${publicKey.slice(0, 16)}…`;
 
-/** Who wrote an item. A ghost is marked, and so is a connection that answers ghosts, with how many answers are new. */
+/** Whether a thread has `id`, `<public key>/<contentid>`, anywhere in it, as an item or a placeholder. */
+function holds(thread: ThreadView, id: string): boolean {
+  const next = [thread];
+  for (let t = next.pop(); t !== undefined; t = next.pop()) {
+    if (t.missing?.ref === id || t.item?.key.startsWith(`${id}/`)) return true;
+    // Not `push(...)`: a stranger decides how many replies there are.
+    for (const reply of t.replies) next.push(reply);
+  }
+  return false;
+}
+
+/** Who wrote an item. A ghost is marked, and so is a connection that answers ghosts, with how many they answered in the last fetch. */
 function whoWrote({ author, name, ghost, followed }: ItemView, ghosts: Feed["ghosts"]): string {
   if (ghost) return `👻 ${asFollowed(author, followed)}`;
   const of = ghosts[author];
@@ -579,7 +591,15 @@ function threadLines(
   const who = item === undefined ? (missing!.name ?? startOf(missing!.author)) : whoWrote(item, ghosts);
   const indent = "    ".repeat(Math.min(depth, Math.floor(width / 8)));
   const lines: string[] = [];
-  if (item === undefined) {
+  const standIn = missing?.ghost;
+  if (standIn !== undefined) {
+    if (standIn.earlier) lines.push("Earlier replies may be missing.");
+    lines.push(
+      `👻 ${asFollowed(missing!.author, standIn.followed)}  ${missing!.ref}  a reply by someone you do not follow`,
+    );
+    if (standIn.problem !== undefined) lines.push(standIn.problem);
+    else if (!standIn.located) lines.push(NO_ADDRESS);
+  } else if (item === undefined) {
     lines.push(`${who}  ${missing!.ref}  not here: removed, not fetched, or from someone you have no connection to`);
   } else {
     const notes = [item.edited ? "edited" : "", toVersion === undefined ? "" : `to version ${toVersion}`];
@@ -1027,6 +1047,17 @@ const COMMANDS: readonly Command[] = [
           : `People you do not follow, read: ${of - failed} of ${of}.`,
       );
       say(`Replies from them: ${replies}.`);
+    },
+  }),
+
+  command(ghostFind, {
+    does: "read a missing reply by someone you do not follow, which stands in a thread, and each missing one above it",
+    args: ["ref"],
+    usage: "<ref>",
+    print({ threads, ghosts }, { ref }) {
+      const id = ref.split("/", 2).join("/");
+      const thread = threads.find((t) => holds(t, id));
+      if (thread !== undefined) say(threadLines(thread, widthOf(), ghosts).join("\n"));
     },
   }),
 

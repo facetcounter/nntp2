@@ -918,7 +918,7 @@ button.link {
   font-style: italic;
   margin: 0;
 }
-/* The ghost beside a name, with the number of answers that the last fetch brought. */
+/* The ghost beside a name, with the number of people answered in the last fetch. */
 .ghost-mark {
   display: inline-flex;
   align-items: center;
@@ -943,6 +943,13 @@ button.link {
 .by-ghost .author,
 .by-ghost .author code {
   color: var(--ghost);
+}
+/* Where a missing reply by a ghost would be, in the thread that the answers to it name. */
+.stand-in p {
+  margin: 0 0 2px;
+}
+.stand-in .row {
+  flex-wrap: wrap;
 }
 .check-ghosts .row {
   flex-wrap: wrap;

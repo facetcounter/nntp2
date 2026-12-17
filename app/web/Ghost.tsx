@@ -14,15 +14,15 @@ function GhostIcon() {
   );
 }
 
-/** What the ghost beside a connection's name says. `latest` is how many answers the last fetch brought. */
+/** What the ghost beside a connection's name says. `latest` is how many people they answered in the last fetch. */
 export function ghostMarkLabel(who: string, latest: number): string {
   if (latest === 0) return `${who} answers people you do not follow`;
-  return `${who} answered people you do not follow ${latest === 1 ? "1 time" : `${latest} times`} in the last fetch`;
+  return `${who} answered ${latest === 1 ? "1 person" : `${latest} people`} you do not follow in the last fetch`;
 }
 
 /**
  * Beside the name of a connection who answers people you do not follow: a
- * ghost that leads to those people, with how many answers are new, if any.
+ * ghost that leads to those people, with how many of them the last fetch answered, if any.
  */
 export function GhostMark({ publicKey, name }: { publicKey: string; name: string | undefined }) {
   const latest = useGhostMark(publicKey);
@@ -44,8 +44,8 @@ export function nameOfGhost(followed: FollowerView | undefined): string | undefi
 
 export const followerName = ({ name, publicKey }: FollowerView): string => name ?? shortKey(publicKey);
 
-/** Who wrote an item found in a ghost's repository, and a way to what is known about them. */
-export function GhostAuthor({ item: { author, followed } }: { item: ItemView }) {
+/** Who wrote an item found in a ghost's repository, or a missing reply of theirs, and a way to what is known about them. */
+export function GhostAuthor({ item: { author, followed } }: { item: Pick<ItemView, "author" | "followed"> }) {
   const name = nameOfGhost(followed);
   return (
     <span className="author">

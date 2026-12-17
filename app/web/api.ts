@@ -80,9 +80,11 @@ export const api = {
   ghosts: (connection: string) => call<Ghosts>("GET", `ghost/list?connection=${encodeURIComponent(connection)}`),
   previewGhost: (key: string) => call<GhostPosts>("POST", "ghost/preview", { key }),
   checkGhosts: (ref: string) => call<Feed>("POST", "ghost/check", { ref }),
+  /** `ref` is the missing reply of a stand-in. */
+  findGhost: (ref: string) => call<Feed>("POST", "ghost/find", { ref }),
   /** No verb: how far a check that runs has got, which only the server that runs it knows. */
   ghostProgress: (ref: string) => call<GhostProgress>("GET", `ghost/progress?ref=${encodeURIComponent(ref)}`),
-  /** No verb: has the server forget what a check found. */
+  /** No verb: has the server forget what a check of the post found, and what lookups in its thread found. */
   hideGhosts: (ref: string) => call<Feed>("POST", "ghost/hide", { ref }),
   groups: () => call<Groups>("GET", "group/list"),
   /** Reads the people in your groups who are not connections. */
