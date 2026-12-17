@@ -107,6 +107,13 @@ export async function updateOwnProfile(meDir: string, identity: Identity, change
   }));
 }
 
+/** Signs the user's profile again with `location` as where they publish now. Everything else in it stays. */
+export const moveOwnProfile = (meDir: string, identity: Identity, location: string): Promise<string> =>
+  changeProfile(meDir, identity, (current) => {
+    connectionsIn(current);
+    return { location };
+  });
+
 /** A connection that cannot be added to the profile as it is now. The message says why, and what to do. */
 export class CannotAdd extends Error {}
 

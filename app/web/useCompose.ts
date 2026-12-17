@@ -3,13 +3,20 @@ import type { ChosenImage } from "./chosenImage.ts";
 import { useFeedBusy, usePost } from "./queries.ts";
 import { useReaders } from "./useReaders.ts";
 
+/** What a post starts as, before the user changes it. */
+export interface Draft {
+  readonly text: string;
+  /** The public keys that it is for. Absent: it is public. */
+  readonly to?: readonly string[];
+}
+
 /** The post being written, and sending it. `onPosted` is called once it is saved. */
-export function useCompose(onPosted: () => void) {
+export function useCompose(onPosted: () => void, draft?: Draft) {
   const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(draft?.text ?? "");
   // Images stay in the page until the post is saved. Nothing is written to me/ for one that is dropped.
   const [images, setImages] = useState<readonly ChosenImage[]>([]);
-  const readers = useReaders();
+  const readers = useReaders(draft?.to);
   const post = usePost();
   const busy = useFeedBusy();
   const empty = text.trim() === "" && images.length === 0;

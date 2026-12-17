@@ -17,6 +17,7 @@ import {
   useSetProfile,
   useStatus,
 } from "./queries.ts";
+import { Place } from "./Place.tsx";
 import { useCopy } from "./useCopy.ts";
 import { PAGES } from "./usePage.ts";
 import { Upgrade } from "./Upgrade.tsx";
@@ -66,6 +67,7 @@ export function Profile({ status }: { status: Status }) {
           </>
         )}
       </section>
+      <Place status={status} />
     </>
   );
 }

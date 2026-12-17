@@ -39,7 +39,8 @@ describe("the list", () => {
 
   test("someone who was not reached, or has no copy, can be troubleshot, and no one else", async () => {
     await draw(connections([{ ...brian, unreachable: true }, phil, connection(ME, "facet", { cloned: false })]));
-    expect(screen.getAllByRole("link").map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([
+    const links = screen.getAllByRole("link", { name: /^(Troubleshoot|Add) / });
+    expect(links.map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([
       ["Troubleshoot brian", testConnection(BRIAN)],
       ["Troubleshoot facet", testConnection(ME)],
       ["Add connection", ADD_CONNECTION],

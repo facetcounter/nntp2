@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ConnectionView } from "../types.ts";
 import { ErrorText, Notice, when } from "./common.tsx";
 import { AddConnection, ConnectionDialog, removedText } from "./Connections.tsx";
+import { canFollow, Follow } from "./Follow.tsx";
 import { moveFocus } from "./focus.ts";
 import { GhostMark } from "./Ghost.tsx";
 import { connectionName } from "./names.ts";
@@ -30,13 +31,14 @@ function YourConnections() {
   const { heading, removed, open, shown } = useConnectionDialog(list);
   const asked = useAskedOfConnections();
   const table = useRef<HTMLTableElement>(null);
-  const wanted = list.find((c) => c.connection.publicKey === asked)?.connection.publicKey;
-  // "Troubleshoot" beside a connection is a link to here, so the address says what the user pressed.
+  const [key, see] = asked?.split("/") ?? [];
+  const wanted = list.find((c) => c.connection.publicKey === key)?.connection.publicKey;
+  // "Troubleshoot" and the mark beside a connection are links to here, so the address says what the user pressed.
   useEffect(() => {
-    if (wanted === undefined || !takeAsked(wanted)) return;
+    if (wanted === undefined || !takeAsked(see === undefined ? wanted : `${wanted}/${see}`)) return;
     table.current?.querySelector<HTMLElement>(`[data-key="${wanted}"]`)?.focus();
-    void tests.test(wanted);
-  }, [wanted, tests]);
+    if (see === undefined) void tests.test(wanted);
+  }, [wanted, see, tests]);
 
   return (
     <section className="card">
@@ -157,7 +159,7 @@ function Entry(props: {
           </div>
         </td>
       </tr>
-      {(c.warnings.length > 0 || checks !== undefined) && (
+      {(c.warnings.length > 0 || checks !== undefined || canFollow(c)) && (
         <tr className="under">
           <td colSpan={COLUMNS}>
             <div>
@@ -166,6 +168,7 @@ function Entry(props: {
                   {w}
                 </p>
               ))}
+              <Follow c={c} />
               {checks !== undefined && <Checks tested={checks} />}
             </div>
           </td>

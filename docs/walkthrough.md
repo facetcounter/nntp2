@@ -45,6 +45,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [32. Write in a group](#32-phil-starts-a-group-of-three) | All three | All three |
 | [33. Discard what is not published](#33-phil-discards-what-they-did-not-publish) | Phil | Phil |
 | [34. Publish everything at once](#34-brian-publishes-everything-at-once) | Brian, Phil | Phil |
+| [35. Move to another place](#35-phil-moves-to-another-place) | Phil, Brian | Brian |
 
 Two actions come up in every scenario:
 
@@ -666,6 +667,33 @@ post, and "Everything is published". Nobody else sees any of this.
 bar would say "Saved, and not published yet" and why, and the next thing that
 Brian does would send both.
 
+## 35. Phil moves to another place
+
+Only by hand: `npm run walkthrough` does not run this one. nntp2 refuses to move
+while it publishes to a branch, so it needs the real repositories of Phil and
+Brian, with `npm run sim` and no `--branch`. What you do here stays public.
+
+1. Make a public, empty repository for Phil, on any git host.
+2. **Phil** presses their name, then "Move to another place", gives the address,
+   and presses "Move and publish". The page shows both addresses, and
+   "brianKantor" under "Still reading you at the old place".
+3. **Phil** posts "soup at my new place" and publishes. The question names both
+   places.
+4. **Brian** presses "Fetch", and sees the post. Over the feed is
+   "philLapsley has moved, and will stop publishing where you read them.", and
+   "!" is beside philLapsley under "Connections".
+5. **Brian** presses "!", which opens the page of connections at philLapsley,
+   with the new address, and presses "Read them there". The "!" and the line over
+   the feed go. The name that Brian gave Phil stays.
+6. **Phil** presses "Fetch". The list on their profile page is empty. Phil presses
+   "Stop publishing to the old place", posts "only here now" and publishes.
+7. **Brian** presses "Fetch".
+
+**Brian sees** "only here now". The old repository does not have it.
+
+To put Phil back, move to the old address in the same way, let Brian follow, and
+finish.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -695,6 +723,10 @@ says how to choose.
 | "Publish" | `repository publish` |
 | "Discard all" | `repository discard` |
 | "When to publish", on the Preferences page | `repository set --publish at-once`, or `on-demand` |
+| "Move and publish", on your profile page | `repository move <git-url>`, with `--push <git-url>` if you push to another address |
+| "Stop publishing to the old place" | `repository move --finish` |
+| "Read them there" | `connection move <name>` |
+| "Try there", and "Their address changed" | `connection move <name> <address>` |
 | "Upgrade", on the profile page when the format has changed | `repository upgrade` |
 | Your profile page | `identity show` |
 | The feed | `feed show` |
@@ -710,7 +742,7 @@ says how to choose.
 | "Update" | `app update` |
 | The version, at the bottom left | `app show` |
 
-Four things are only there:
+Three things are only there:
 
 1. `repository verify` checks every file of yours and of your connections, and names each
    one that fails.
@@ -718,8 +750,6 @@ Four things are only there:
    does this only for one that cannot be read.
 3. `file get <public key> <name> --out <path>` writes an image from a post to a
    file.
-4. `connection move <name>` reads someone at the address that their profile says they
-   moved to. `connection pull` and `connection list` say who has moved.
 
 ## If something looks wrong
 
@@ -742,6 +772,8 @@ Four things are only there:
 | "this repository has no profile yet" | Ask its owner to publish |
 | A name under "Not in your profile" | Nothing is read from it, and "Fetch" deletes it |
 | A connection with an old "fetched" time and a warning | Their repository could not be reached. You still see the last copy. Press "Troubleshoot" beside it |
+| "!" beside a connection | They moved, could not be reached or have not been fetched. Press it: it leads to their row, which says what to do |
+| "Your old place is behind" at the top | You are moving, and the last publish did not reach the old place. Press "Publish" to try again. If that host is gone, press "Stop publishing to the old place" on your profile page |
 | "No one can add you as a connection" on your profile page | Your repository also holds someone else's profile. Run the commands shown there, then press "Check again" |
 | "no post of yours uses this image" in the list at the top | Press "Remove" beside it |
 | "no post of yours that can be read uses this image" in the list at the top | Remove the post in the list that cannot be read, or update nntp2 if it is in a newer format |

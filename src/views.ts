@@ -27,12 +27,37 @@ export interface Status {
    * nothing about where people can read it. There is then no `location`.
    */
   readonly unreadableOrigin?: string;
+  /** Set while the user is moving: from when their repository has another address until they end it. */
+  readonly moving?: MovingView;
   /**
    * The public keys of anyone else with a valid profile committed in the
    * content repository. Set only when there are some. No one can connect to
    * a repository with more than one user's profile.
    */
   readonly otherProfiles?: readonly string[];
+}
+
+/** A move that is going on. What the user publishes goes to `location` in `Status`, and to the old place too. */
+export interface MovingView {
+  /** The address from before the move. */
+  readonly from: string;
+  /** Whether the old place has the profile that says where the user publishes now. */
+  readonly told: boolean;
+  /** Your connections whose own profile, in the copy here, still has your old address. Others may too. */
+  readonly stillThere: readonly StillThere[];
+}
+
+/** A connection of yours that still reads you at another address than the one you publish at. */
+export interface StillThere {
+  readonly publicKey: string;
+  /** What you call them. */
+  readonly name: string;
+}
+
+/** What `repository move` gives: the user's status as it is now. */
+export interface MovedRepository extends Status {
+  /** Set when the move was not ended, because someone would lose the user. `confirm` is a yes. */
+  readonly question?: string;
 }
 
 /** What `repository create` gives: the user's status, and whether the repository had to be made. */
@@ -242,6 +267,13 @@ export interface PublishState {
   readonly older: number;
   /** What changed in the format since the oldest of those, one sentence for each version. */
   readonly upgrades: readonly string[];
+  /** Set while the user is moving: a publish then goes to both addresses. */
+  readonly moving?: {
+    readonly from: string;
+    readonly to: string;
+    /** Whether the old place lacks something that the new one has. A publish then has that to send, if nothing else. */
+    readonly behind: boolean;
+  };
 }
 
 /** What removing an image gives: what is not published now, and whether the image was. */
@@ -366,6 +398,8 @@ export interface Feed {
   readonly ghosts: Readonly<Record<string, { readonly latest: number }>>;
   /** By `<public key>/<contentid>`, each post that was checked for ghosts since this process started. */
   readonly checks?: Readonly<Record<string, GhostCheck>>;
+  /** What you call each connection who publishes somewhere else now. Only `feed show` gives it, and only when there is one. */
+  readonly moved?: readonly string[];
 }
 
 /** How a check of one post for replies from ghosts went. */

@@ -24,6 +24,7 @@ export function withFetchWarnings(list: Connections, fetched: Connections | unde
         ...c,
         warnings: [...new Set([...then.warnings, ...c.warnings])],
         ...(then.unreachable && { unreachable: true }),
+        ...(then.elsewhere && { elsewhere: then.elsewhere }),
       };
     }),
   };

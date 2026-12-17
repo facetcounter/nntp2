@@ -9,6 +9,8 @@ import type {
   GhostProgress,
   Ghosts,
   Groups,
+  MovedConnection,
+  MovedRepository,
   Publishes,
   PublishState,
   Reacted,
@@ -50,6 +52,11 @@ export const api = {
   createRepository: (name: string) => call<Status>("POST", "repository/create", { name }),
   /** `push` is the address to push to, when it is not the one people read. */
   init: (request: { location: string; push?: string }) => call<Status>("POST", "repository/init", request),
+  /** Moves your repository. What you publish goes to both places until `finishMove`. */
+  moveRepository: (request: { location: string; push?: string }) =>
+    call<MovedRepository>("POST", "repository/move", request),
+  /** A result with a `question` changed nothing, and `confirm` is a yes to it. */
+  finishMove: (confirm: boolean) => call<MovedRepository>("POST", "repository/move", { finish: true, confirm }),
   keygen: () => call<Status>("POST", "identity/create"),
   profile: (change: { handle?: string; bio?: string }) => call<Status>("POST", "identity/set", change),
   connections: () => call<Connections>("GET", "connection/list"),
@@ -60,6 +67,12 @@ export const api = {
   refresh: () => call<Connections>("POST", "connection/pull"),
   /** `who` is a connection's public key or an address. */
   troubleshoot: (who: string) => call<Troubleshooting>("POST", "connection/troubleshoot", { who }),
+  /**
+   * Reads a connection at another address: the one it moved to, or `location`. A result with a `question` changed
+   * nothing, and `confirm` is a yes to it.
+   */
+  moveConnection: (request: { name: string; location?: string; confirm?: boolean }) =>
+    call<MovedConnection>("POST", "connection/move", request),
   /** `name` is what the connection is called, or its public key. */
   disconnect: (name: string) => call<Connections>("POST", "connection/remove", { name }),
   feed: () => call<Feed>("GET", "feed/show"),

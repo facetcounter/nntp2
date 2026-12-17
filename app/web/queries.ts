@@ -12,7 +12,16 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { AppState, Connections, Feed, Groups, SentMessage, Status, Troubleshooting } from "../types.ts";
+import type {
+  AppState,
+  Connections,
+  Feed,
+  Groups,
+  PublishState,
+  SentMessage,
+  Status,
+  Troubleshooting,
+} from "../types.ts";
 import { api, type Choice } from "./api.ts";
 import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
@@ -81,7 +90,7 @@ function useChange<Result, Input = void>(
     /** Runs when it is refused, which by itself changes nothing here. */
     readonly onError?: () => void;
     /** Runs once the new state is in the cache. */
-    readonly then?: () => void;
+    readonly then?: (result: Result) => void;
   } = {},
 ) {
   const client = useQueryClient();
@@ -95,7 +104,7 @@ function useChange<Result, Input = void>(
       await replace(client, key, result);
       const apart = [key[0], APP[0], SERVER[0]];
       void client.invalidateQueries({ predicate: (query) => !apart.includes(query.queryKey[0]) });
-      then?.();
+      then?.(result);
     },
   });
 }
@@ -132,12 +141,39 @@ export const useSetProfile = () =>
     done: "Saved your profile.",
   });
 
-/** A change that signs your profile. Once it is saved your profile is published, which can fail by itself. */
+/**
+ * A change that signs your profile. Once it is saved your profile is published,
+ * which can fail by itself. One that came back with a question changed nothing.
+ */
 function useProfileChange<Result, Input>(key: QueryKey, call: (input: Input) => Promise<Result>, words: Words<Result>) {
   const { mutate } = usePublishProfile();
-  return useChange(key, call, words, { then: () => mutate() });
+  return useChange(key, call, words, { then: (result) => asksOf(result) === undefined && mutate() });
 }
 
+/** The question that a change came back with in place of doing anything. */
+const asksOf = (result: unknown): string | undefined => (result as { readonly question?: string }).question;
+
+/** Says that a publish reached the new place of someone who is moving, and not the old one. */
+const published = (done: string): Pick<Words<PublishState>, "done" | "partly"> => ({
+  done: ({ moving }) => (moving?.behind ? `${done} Your old place could not be reached.` : done),
+  partly: ({ moving }) => moving?.behind === true,
+});
+
+/** Moves your repository to another address. */
+export const useMoveRepository = () =>
+  useProfileChange(STATUS, api.moveRepository, {
+    doing: "Moving your repository…",
+    failed: "Could not move your repository.",
+    done: "You publish at the new address now.",
+  });
+/** Ends the move, or comes back with a question. Signs nothing. */
+export const useFinishMove = () =>
+  useChange(STATUS, api.finishMove, {
+    doing: "Ending your move…",
+    failed: "Could not end your move.",
+    done: ({ question }) =>
+      question === undefined ? "You publish only at the new address now." : "Nothing was changed yet.",
+  });
 /**
  * A change to what you wrote. Once it is saved, and you chose to publish at
  * once, it is published, and then what others wrote is fetched.
@@ -180,7 +216,7 @@ function usePublishAtOnce() {
   const { mutate } = useChange(
     PUBLISH,
     () => api.publishAtOnce(),
-    { doing: "Publishing…", failed: "Saved, and not published yet.", done: "Published." },
+    { doing: "Publishing…", failed: "Saved, and not published yet.", ...published("Published.") },
     {
       mutationKey: PUBLISH_AT_ONCE,
       scope: ONE_PUBLISH,
@@ -237,7 +273,7 @@ export function usePublishProfile() {
     {
       doing: "Publishing your profile…",
       failed: "Your profile is saved, and not published yet.",
-      done: "Published your profile.",
+      ...published("Published your profile."),
     },
     {
       mutationKey: PUBLISH_PROFILE,
@@ -319,6 +355,14 @@ export const useDisconnect = () =>
     doing: "Removing the connection…",
     failed: "Could not remove the connection.",
     done: "Removed the connection.",
+  });
+/** Reads a connection at another address, or comes back with a question. */
+export const useMoveConnection = () =>
+  useProfileChange(CONNECTIONS, api.moveConnection, {
+    doing: "Reading the new address…",
+    failed: "Could not read them there.",
+    done: ({ changed }) =>
+      changed === undefined ? "Nothing was changed yet." : `You read ${changed.name} at the new address now.`,
   });
 /**
  * Fetches from your connections, and then from the other people in your
@@ -603,7 +647,7 @@ export function usePublish() {
   return useChange(
     PUBLISH,
     (shown: string) => api.publish(shown),
-    { doing: "Publishing…", failed: "Could not publish.", done: "Published." },
+    { doing: "Publishing…", failed: "Could not publish.", ...published("Published.") },
     {
       mutationKey: PUBLISH_CONTENT,
       scope: ONE_PUBLISH,

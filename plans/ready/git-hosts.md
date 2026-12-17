@@ -93,7 +93,7 @@ why that plan comes first.
    connection" takes the repository's address.
 2. Moving a repository from one host to another. The address is in the
    profile of everyone who reads you, and they would stop getting anything
-   new: [move-host](move-host.md).
+   new: [move-host](../done/move-host.md).
 3. Images outside git: [blob-storage](../todo/blob-storage.md).
 4. Publishing without git: [static-hosting](static-hosting.md).
 
