@@ -211,6 +211,22 @@ test("a private item that breaks a rule is missing", async () => {
   );
 });
 
+test("a private item's thread is ignored, inside or out, and the item still opens", async () => {
+  const thread = ["thread", `${phil.publicKey}/${"b".repeat(32)}`] as const;
+  const inner = [
+    ["nntp2", String(FORMAT)],
+    ["type", "text/plain"],
+    ["ref", formatRef(REF)],
+    ["to", phil.publicKey],
+  ] as const;
+  for (const raw of [await crafted([...inner, thread]), await crafted(inner, { outside: [[...thread]] })]) {
+    assert.equal((await readItem(raw)).thread, undefined);
+    const opened = await readAs(phil, raw);
+    assert.equal(opened.thread, undefined);
+    assert.equal(str(opened.body), "hi");
+  }
+});
+
 test("writeItem refuses a private item that readers would reject", async () => {
   const body = text("hi");
   await assert.rejects(writeItem(brian, { body, readers: [readers[0], readers[0]] }), /twice/);

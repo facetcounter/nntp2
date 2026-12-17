@@ -46,6 +46,12 @@ export interface Item {
   readonly title?: string;
   /** The items this one responds to. */
   readonly refs: readonly Ref[];
+  /**
+   * The post at the top of the thread this response is in, as its author
+   * claims, with no version. Set only on a public response that is not a
+   * reaction, a message, a vote or a result. See "Threads" in docs/format.md.
+   */
+  readonly thread?: Ref;
   /** The names of the files it uses, in the author's `files/`. */
   readonly files: readonly string[];
   readonly body: Bytes;
@@ -75,6 +81,8 @@ export interface NewItem {
   readonly type?: string;
   readonly title?: string;
   readonly refs?: readonly Ref[];
+  /** The post at the top of its thread. Only on a public response that is not a reaction or a message. */
+  readonly thread?: Ref;
   readonly files?: readonly string[];
   readonly body: Bytes;
   /** Makes it private: only its author and these people can read it. Empty: only its author. */
@@ -164,6 +172,13 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (parseRef(formatRef(key))?.version !== key.version) {
     throw new Error(`bad content id or version: ${key.id}/${key.version}`);
   }
+  if (item.thread !== undefined) {
+    // Each of these would make a reader ignore it, and a private one would show which thread it is in.
+    if (item.readers !== undefined || isMessage({ type }) || isReaction({ type }) || (item.refs ?? []).length === 0) {
+      throw new Error("only a public response that is not a reaction names its thread");
+    }
+    if (item.thread.version !== undefined) throw new Error("a thread names a post, with no version");
+  }
   const files = item.files ?? [];
   if (files.length > MAX_IMAGES || files.some((name) => !FILE_NAME.test(name))) {
     throw new Error(`an item names at most ${MAX_IMAGES} files, each as <sha256>.<ext>`);
@@ -176,6 +191,7 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   const headers: Header[] = [{ key: "type", value: type }];
   if (item.title !== undefined) headers.push({ key: "title", value: item.title });
   for (const ref of item.refs ?? []) headers.push({ key: "ref", value: formatRef(ref) });
+  if (item.thread !== undefined) headers.push({ key: "thread", value: formatRef(item.thread) });
   for (const name of files) headers.push({ key: "file", value: name });
   for (const value of members) headers.push({ key: "member", value });
   if (item.readers === undefined) {
@@ -220,7 +236,7 @@ function contentOf(
   content: Content,
   key: ItemKey,
   to?: readonly string[],
-): Pick<Item, "type" | "title" | "refs" | "files" | "body" | "members" | "motion" | "vote" | "result"> {
+): Pick<Item, "type" | "title" | "refs" | "thread" | "files" | "body" | "members" | "motion" | "vote" | "result"> {
   const refs = values(content, "ref").map((text) => {
     const ref = parseRef(text);
     if (ref === undefined) throw new InvalidFile(`bad ref ${JSON.stringify(text)}`);
@@ -244,10 +260,24 @@ function contentOf(
   const motion = isMotion({ type }) ? checkMotion(parts) : undefined;
   const vote = isVote({ type }) ? checkVote(parts) : undefined;
   const result = isResult({ type }) ? checkResult(parts) : undefined;
+  // Ignored, and never a reason to reject the item, unless it is one post that a public response names.
+  const threads = values(content, "thread");
+  const thread = threads.length === 1 ? parseRef(threads[0]!) : undefined;
+  const placed =
+    thread !== undefined &&
+    thread.version === undefined &&
+    refs.length > 0 &&
+    to === undefined &&
+    !isMessage({ type }) &&
+    !isReaction({ type }) &&
+    // Votes and results are not in the feed: they belong to their motion.
+    !isVote({ type }) &&
+    !isResult({ type });
   return {
     type,
     ...(title === undefined ? {} : { title }),
     refs,
+    ...(placed ? { thread } : {}),
     // A name this reader does not know may be a kind of file added later.
     files: values(content, "file")
       .filter((name) => FILE_NAME.test(name))

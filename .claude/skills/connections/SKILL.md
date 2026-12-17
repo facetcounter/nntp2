@@ -112,24 +112,36 @@ What a ghost is, and what the user sees, is under "Ghosts" in the
 [README](../../../README.md#ghosts). `src/copies.ts` makes, reads and deletes
 the copies, `src/ghosts.ts` says whose, and `buildThreads` in `src/feed.ts` decides what is ghost content.
 
-1. Never read a ghost's repository unless the user asked: only `ghost preview`
-   and `ghost check` do. It tells a host chosen by someone else who is reading.
-2. Read a ghost only with `cloneStranger`, or `update` with `stranger`. The
-   address comes from a connection's profile and the user never saw it, so git
-   must refuse a path on this computer and every protocol but HTTPS. A test
-   permits local paths with the settings in `test/ghosts.test.ts`.
+1. Never read a ghost's repository unless the user asked: only `ghost preview`,
+   `ghost check` and `ghost find` do. It tells a host chosen by someone else who
+   is reading.
+2. Read a ghost only with `cloneStranger`, `update` with `stranger`, or
+   `openPeek` with `stranger`. The address comes from a connection's profile
+   and the user never saw it, so git must refuse a path on this computer and
+   every protocol but HTTPS. A test permits local paths with the settings in
+   `test/ghosthelpers.ts`.
 3. Verify a ghost copy against the key in the connection's line, in a directory
    whose name starts with `.incoming-`, before it gets its name.
 4. Only the verbs of `ghost` read the copies, and nothing may depend on one
    being there. `connection create` deletes the copy of whoever was added.
 5. `update` writes the commit a copy was at to `refs/nntp2/before-fetch`, after
    the fetch worked and just before the reset. `addedByFetch` lists the files
-   added since, and the number by a connection's name comes from that. Do not
-   count in any other way or store the number: it must be right for a copy that
-   a command fetched.
-6. What a check found, how far one has got and why a ghost could not be read
-   are in memory only. They belong to one process, so nothing else can rely on
-   them.
+   added since, and the number by a connection's name comes from that: the
+   ghosts whom those files answer, each once. Do not count in any other way or
+   store the number: it must be right for a copy that a command fetched.
+6. What a check found, what a lookup found, how far a check has got and why a
+   ghost could not be read are in memory only. They belong to one process, so
+   nothing else can rely on them.
+7. `lookFor` reads one missing reply at a time with `openPeek`, and keeps no
+   copy: a lookup goes up a chain through other people's repositories, and a
+   copy of each would be a copy of everything they wrote. `ghost find` runs it
+   only for a stand-in that the feed has, so that a page cannot make the app read
+   an address it chose. Verify each file as that item by that key, and count
+   what is private, a message or a reaction as not found.
+8. `buildThreads` places a stand-in by the `thread` of public answers by the user
+   or a connection, and only while the chain of `ref` headers has a gap. Never
+   let a `thread` move something whose chain is whole, and never take one from a
+   ghost's item: a stranger could put anything in any thread.
 
 ## Groups
 

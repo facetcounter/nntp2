@@ -366,3 +366,45 @@ test("an item's files survive a round trip, and a name this code does not know i
   );
   assert.deepEqual((await readItem(later)).files, [names[0]]);
 });
+
+test("a response's thread survives a round trip, and one that a reader must ignore leaves the item as it is", async () => {
+  const me = await newIdentity();
+  const post = { author: me.publicKey, id: "b".repeat(32) };
+  const ref = { ...post, id: "c".repeat(32) };
+  const { raw, key } = await writeItem(me, { refs: [ref], thread: post, body: text("hi") });
+  assert.deepEqual((await readItem(raw, key)).thread, post);
+  assert.equal((await readItem((await writeItem(me, { refs: [ref], body: text("hi") })).raw)).thread, undefined);
+
+  // writeItem will not sign one that a reader would ignore.
+  await assert.rejects(writeItem(me, { thread: post, body: text("a post") }), /public response/);
+  await assert.rejects(
+    writeItem(me, { type: REACTION_TYPE, refs: [ref], thread: post, body: text("👍") }),
+    /public response/,
+  );
+  await assert.rejects(writeItem(me, { refs: [ref], thread: post, readers: [], body: text("hi") }), /public response/);
+  await assert.rejects(writeItem(me, { refs: [ref], thread: { ...post, version: 1 }, body: text("hi") }), /no version/);
+
+  const signed = (headers: [string, string][], type = "text/markdown", body = "hi") =>
+    writeSigned(
+      me,
+      [["id", "a".repeat(32)], ["version", "1"], ["created", "2026-12-09T00:00:00Z"], ["type", type], ...headers].map(
+        ([k, value]) => ({ key: k!, value: value! }),
+      ),
+      text(body),
+    );
+  const thread = (value: string) => ["thread", value] as [string, string];
+  const answer = ["ref", formatRefText(ref)] as [string, string];
+  const ignored: [string, [string, string][], string?, string?][] = [
+    ["malformed", [answer, thread("not a post")]],
+    ["with a version", [answer, thread(`${formatRefText(post)}/1`)]],
+    ["two of them", [answer, thread(formatRefText(post)), thread(formatRefText(post))]],
+    ["on a post", [thread(formatRefText(post))]],
+    ["on a reaction", [answer, thread(formatRefText(post))], REACTION_TYPE, "👍"],
+  ];
+  for (const [why, headers, type, body] of ignored) {
+    const item = await readItem(await signed(headers, type, body));
+    assert.equal(item.thread, undefined, why);
+  }
+});
+
+const formatRefText = (ref: { author: string; id: string }) => `${ref.author}/${ref.id}`;

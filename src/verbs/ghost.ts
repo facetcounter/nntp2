@@ -1,13 +1,13 @@
 /** Ghosts: the people your connections answer or follow, and you do not. See "Ghosts" in the connections skill. */
 import { CopyError, makeCopy, readCopy } from "../copies.ts";
 import { buildThreads, contentKey, repliesUnder } from "../feed.ts";
-import { copyGhosts, keepCheck, listGhosts, locationsOf } from "../ghosts.ts";
+import { copyGhosts, forgetLookups, keepCheck, keepLookup, listGhosts, locationsOf, lookFor } from "../ghosts.ts";
 import { isReaction } from "../item.ts";
 import { PUBLIC_KEY } from "../keys.ts";
 import { connectionsCalled } from "../profile.ts";
 import type { Ref } from "../ref.ts";
 import type { Feed, GhostPosts, Ghosts } from "../views.ts";
-import { feedOf, type Library, readLibrary } from "./feed.ts";
+import { feedOf, type Library, readLibrary, threadsOf } from "./feed.ts";
 import { onlyFields, refField, trimmedField } from "./input.ts";
 import { defineVerb, NotFound, type Paths, Refused, refusing } from "./verb.ts";
 
@@ -108,8 +108,49 @@ export const ghostCheck = defineVerb<{ ref: Ref }, Feed>({
   },
 });
 
-/** Forgets what a check of a post found, and gives the feed without it. For the server, which is what remembers. */
+/**
+ * Reads a missing reply by a ghost, which stands in a thread, from its
+ * author's repository, and each missing one above it, up to the post. Uses
+ * the network. What it finds is in every feed that this process builds from
+ * then on. See "Look for it" under "Ghosts" in the README.
+ */
+export const ghostFind = defineVerb<{ ref: Ref }, Feed>({
+  thing: "ghost",
+  action: "find",
+  changes: true,
+  publishes: "nothing",
+  input(given) {
+    onlyFields(given, "ref");
+    return { ref: refField(given) };
+  },
+  async run(paths, { ref }) {
+    const missing = contentKey(ref);
+    const {
+      library: { profile, profiles, items, options },
+      built: { standIns },
+    } = await threadsOf(paths);
+    // Only what the feed shows, so that a page cannot have the app read any address it likes.
+    const post = standIns.get(missing);
+    if (post === undefined) throw new NotFound("there is no stand-in for that reply in your feed");
+    const here = new Set(items.map((item) => contentKey(item.key)));
+    const lookup = await lookFor(missing, post, {
+      has: (id) => here.has(id),
+      isGhost: (key) => key !== profile.publicKey && !options.connections.has(key),
+      locations: (key) => locationsOf(key, profiles),
+      ...(paths.branch === undefined ? {} : { branch: paths.branch }),
+    });
+    keepLookup(paths.meDir, missing, lookup);
+    return feedOf(paths);
+  },
+});
+
+/**
+ * Forgets what a check of a post found, and what lookups in its thread found,
+ * and gives the feed without it. For the server, which is what remembers.
+ */
 export async function hideGhosts(paths: Paths, given: unknown): Promise<Feed> {
-  keepCheck(paths.meDir, contentKey(refField(given)), undefined);
+  const post = contentKey(refField(given));
+  keepCheck(paths.meDir, post, undefined);
+  forgetLookups(paths.meDir, post);
   return feedOf(paths);
 }

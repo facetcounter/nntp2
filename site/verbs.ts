@@ -150,6 +150,12 @@ export const VERBS: readonly Verb[] = [
     does: "Looks for replies to a connection's post from the people its author follows, and you do not, and shows them in the thread.",
   },
   {
+    name: "ghost find",
+    changes: true,
+    context: "reading",
+    does: "Reads a missing reply by someone you do not follow, which stands in a thread, and each missing one above it, from their repositories.",
+  },
+  {
     name: "group list",
     changes: false,
     context: "reading",

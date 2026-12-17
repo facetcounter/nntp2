@@ -232,7 +232,7 @@ export interface ItemChange {
 
 /**
  * Signs the next version of one piece of the user's own content, keeping its
- * `type` and every `ref`, and keeping earlier versions. What is private stays
+ * `type`, every `ref` and its `thread`, and keeping earlier versions. What is private stays
  * private, and what is public stays public. Throws if the user
  * has no content with that id, or if it is a reaction. An image stays in the
  * new version if the new text still shows it.
@@ -261,6 +261,7 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
       version: latest.key.version + 1,
       type: latest.type,
       refs: latest.refs,
+      ...(latest.thread === undefined ? {} : { thread: latest.thread }),
       files: filesIn(new TextDecoder().decode(change.body)).filter((name) => known.has(name)),
       ...(title === undefined ? {} : { title }),
       ...(change.readers === undefined ? {} : { readers: change.readers }),

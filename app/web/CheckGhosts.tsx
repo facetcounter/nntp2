@@ -16,15 +16,30 @@ export function checkResult(who: string, { of, failed, replies }: GhostCheck): s
 
 /**
  * Under a connection's public post: looks for replies to it from people whom
- * its author follows and you do not, and takes what it found out again.
+ * its author follows and you do not, and takes what it found out again. Under
+ * a post of yours, takes out what lookups found in its thread. `ghosts` says
+ * whether anything in the thread was found in a ghost's repository.
  */
-export function CheckGhosts({ post }: { post: ItemView }) {
-  // The ghosts are the people its author follows. A reply to a private post is private.
-  if (post.mine || post.ghost || post.private !== undefined) return null;
-  return <Check post={post} />;
+export function CheckGhosts({ post, ghosts }: { post: ItemView; ghosts: boolean }) {
+  // A reply to a private post is private.
+  if (post.ghost || post.private !== undefined) return null;
+  // The ghosts are the people its author follows.
+  if (post.mine) return ghosts ? <Hide post={post} /> : null;
+  return <Check post={post} ghosts={ghosts} />;
 }
 
-function Check({ post }: { post: ItemView }) {
+function Hide({ post }: { post: ItemView }) {
+  const hide = useHideGhosts();
+  return (
+    <div className="check-ghosts small">
+      <button className="link small" onClick={() => hide.mutate(everyVersion(post))}>
+        Hide ghosts
+      </button>
+    </div>
+  );
+}
+
+function Check({ post, ghosts }: { post: ItemView; ghosts: boolean }) {
   const ref = everyVersion(post);
   const check = useCheckGhosts();
   const hide = useHideGhosts();
@@ -45,7 +60,7 @@ function Check({ post }: { post: ItemView }) {
         >
           {check.isPending ? doing : "Check for ghosts"}
         </button>
-        {found !== undefined && !check.isPending && (
+        {(found !== undefined || ghosts) && !check.isPending && (
           <button className="link small" onClick={() => hide.mutate(ref)}>
             Hide ghosts
           </button>

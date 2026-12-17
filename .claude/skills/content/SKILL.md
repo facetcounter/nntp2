@@ -35,6 +35,12 @@ description: Read this when you add a kind of content, change what is stored in 
    in `files/`, as "Files" in the [format](../../../docs/format.md) says. Any
    other kind of file needs a change to the format first.
 
+8. A public response says which thread it is in, with `thread`, as "Threads"
+   in the [format](../../../docs/format.md) says. `reply create` takes it from
+   the item answered as the feed has it, also one found in a ghost's
+   repository, and `editOwnItem` keeps it. Work out none for an item that has
+   none: a guess would place a reply in the wrong thread for every reader.
+
 ## The owner controls it
 
 1. A user may change their own content repository in any way, at any time.
@@ -110,7 +116,8 @@ description: Read this when you add a kind of content, change what is stored in 
 ## Private
 
 1. A response to private content is private, to the same readers, and nobody
-   may make it public: its `ref` would show what it answers. `audienceOf` in
+   may make it public: its `ref` would show what it answers. Nor does it have a
+   `thread`, which would show which thread it is in. `writeItem` refuses one. `audienceOf` in
    `src/private.ts` gives the readers. A new kind of response must use it.
 2. Leave out an item that does not open for the user, with no placeholder and
    no count. `readTree` gives it in `sealed`, apart from `items`. A problem in

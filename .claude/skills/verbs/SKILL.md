@@ -64,7 +64,8 @@ the local app's API are two ways to call them, and a script is a third.
    no verb, because they are about the process that answers, and a command is a
    process of its own: `GET /api/server` says when it started and whether its
    code has changed since, `GET /api/ghost/progress` how far a check has got,
-   and `POST /api/ghost/hide` makes it forget what one found.
+   and `POST /api/ghost/hide` makes it forget what a check of a post found, and
+   what lookups in its thread found.
 4. The command is `nntp2 <thing> <action>`. The action is a word, never an
    option: each action takes its own arguments, and options are for what
    changes how an action runs, such as `--alias`. A thing with no action
