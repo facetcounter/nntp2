@@ -93,6 +93,11 @@ export const VERBS: readonly Verb[] = [
     does: "Lists your connections, each with their verified profile, when their copy was fetched, and any warning.",
   },
   {
+    name: "connection show",
+    changes: false,
+    does: "Says since when you and one connection have followed each other, how well each says they know the other, and how often each answered. It reads only what is on disk.",
+  },
+  {
     name: "connection find",
     changes: false,
     does: "Looks through someone's GitHub account, or at an address, and shows whose verified profile is there. It adds nothing.",
@@ -102,6 +107,12 @@ export const VERBS: readonly Verb[] = [
     changes: true,
     context: "connecting",
     does: "Adds a connection from the line someone gave you, and copies their repository. It shows their public key for you to check, and publishes your profile.",
+  },
+  {
+    name: "connection edit",
+    changes: true,
+    context: "connecting",
+    does: "Says in your profile how well you know a connection, on a scale of five steps, or takes that out, and publishes your profile. Anyone can read it, and so can they.",
   },
   {
     name: "connection remove",
@@ -135,7 +146,7 @@ export const VERBS: readonly Verb[] = [
     name: "ghost list",
     changes: false,
     context: "connecting",
-    does: "Lists the ghosts of one connection: the people they answer or follow, and you do not, with what their profile calls each.",
+    does: "Lists the ghosts of one connection: the people they answer or follow, and you do not, with what their profile calls each, how well they know them and since when.",
   },
   {
     name: "ghost preview",
@@ -218,6 +229,30 @@ export const VERBS: readonly Verb[] = [
     changes: true,
     context: "removing",
     does: "Takes your acknowledgement or your confirmation back by deleting your file. A confirmation of yours that someone else holds keeps its copy.",
+  },
+  {
+    name: "motion create",
+    changes: true,
+    context: "signing",
+    does: "Starts a vote: a question with options, the people who may vote, and when it closes. They have to be connections who added you.",
+  },
+  {
+    name: "motion pull",
+    changes: true,
+    context: "reading",
+    does: "Reads the voters you do not follow, for the votes you are in, until the result is final. For a vote you are not in, it asks first, as their hosts can see who reads them.",
+  },
+  {
+    name: "vote create",
+    changes: true,
+    context: "signing",
+    does: "Signs your vote, once. After it is published you cannot change it or take it back, and the others keep proof of it.",
+  },
+  {
+    name: "result create",
+    changes: true,
+    context: "signing",
+    does: "Signs the whole result of a vote that is over, after showing it. More than half of the voters signing the same one makes it final.",
   },
   {
     name: "item edit",

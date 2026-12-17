@@ -9,6 +9,7 @@ import type {
   AppState,
   Change,
   Check,
+  ConnectionDetails,
   Connections,
   ConnectionView,
   Discarded,
@@ -45,12 +46,14 @@ import type {
   Signed,
   StandInView,
   Status,
+  TheirLine,
   ThreadView,
   Troubleshooting,
   Unacknowledged,
   Unreacted,
   UpdateView,
 } from "../src/views.ts";
+import type { Trust } from "../src/profile.ts";
 
 export type {
   Acknowledged,
@@ -59,6 +62,7 @@ export type {
   AppState,
   Change,
   Check,
+  ConnectionDetails,
   Connections,
   ConnectionView,
   Discarded,
@@ -95,8 +99,10 @@ export type {
   Signed,
   StandInView,
   Status,
+  TheirLine,
   ThreadView,
   Troubleshooting,
+  Trust,
   Unacknowledged,
   Unreacted,
   UpdateView,

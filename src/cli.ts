@@ -24,6 +24,7 @@ import {
   INDEX_NOTE,
   personName,
   PRIVATE_WARNING,
+  VOTE_WARNING,
   PROFILE_PUBLIC,
   acknowledgedLine,
   acknowledgeWarning,
@@ -33,16 +34,21 @@ import {
   sectionOf,
   startsGroup,
   STOP_NOTE,
+  TRUST_PUBLIC,
   whoCanRead,
 } from "./privacy.ts";
+import { trustOf } from "./profile.ts";
+import { knowsThem, knowsYou, TO_CHOOSE } from "./trust.ts";
 import { appCheck, appShow, appUpdate } from "./verbs/app.ts";
 import {
   connectionCreate,
+  connectionEdit,
   connectionFind,
   connectionList,
   connectionMove,
   connectionPull,
   connectionRemove,
+  connectionShow,
   connectionTroubleshoot,
 } from "./verbs/connection.ts";
 import { feedShow } from "./verbs/feed.ts";
@@ -53,7 +59,10 @@ import { groupList, groupPull, groupResume, groupStop } from "./verbs/group.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemRemove } from "./verbs/item.ts";
 import { messageCreate } from "./verbs/message.ts";
+import { motionCreate, motionPull } from "./verbs/motion.ts";
 import { postCreate } from "./verbs/post.ts";
+import { resultCreate } from "./verbs/result.ts";
+import { voteCreate } from "./verbs/vote.ts";
 import { reactionCreate, reactionRemove } from "./verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "./verbs/acknowledgement.ts";
 import { replyCreate } from "./verbs/reply.ts";
@@ -72,6 +81,7 @@ import { publishedUser, Refused, SETUP, type Verb } from "./verbs/verb.ts";
 import type {
   Answers,
   AppState,
+  ConnectionDetails,
   Connections,
   ConnectionView,
   Feed,
@@ -413,6 +423,9 @@ function sayConnections(
   }
 }
 
+/** What `--trust` says, as the verb takes it: "none" is null. Anything else but a number goes on, and the verb refuses it. */
+const trustArg = (text: string): unknown => (text === "none" ? null : /^\d+(\.\d+)?$/.test(text) ? Number(text) : text);
+
 /** Prints your connections, or how to add one. */
 function sayYourConnections(listed: Connections): void {
   if (listed.connections.length === 0) {
@@ -518,6 +531,12 @@ function followsThem(who: string, { handle, alias }: Pick<FollowerView, "handle"
   return `${who} follows them${as}${alias === undefined ? "" : `, and calls them ${alias}`}`;
 }
 
+/** What `who`, who follows a ghost, says about how well they know them, and since when they have followed them. */
+function sayHowWell(who: string, { trust, since }: Pick<FollowerView, "trust" | "since">): void {
+  if (trust !== undefined) say(`  ${knowsThem(who, trust)}`);
+  if (since !== undefined) say(`  ${who} has followed them since ${since}.`);
+}
+
 const span = ({ first, latest }: Answers) => (first === latest ? `on ${latest}` : `from ${first} to ${latest}`);
 
 /** Prints one ghost of the connection called `who`: what is known about them, then what that connection answered. */
@@ -525,8 +544,13 @@ function sayGhost(who: string, ghost: GhostView, width: number): void {
   const { publicKey, line, others, located, answered, answers, threads, copiedFrom, problem } = ghost;
   say(`👻 ${publicKey}`);
   say(line === undefined ? `  ${who} does not follow them` : `  ${followsThem(who, line)}`);
+  if (line !== undefined) sayHowWell(who, line);
   if (line !== undefined) say(`  type ${line.type}, at ${line.location}`);
-  for (const other of others) say(`  ${followsThem(other.name ?? startOf(other.publicKey), other)}`);
+  for (const other of others) {
+    const name = other.name ?? startOf(other.publicKey);
+    say(`  ${followsThem(name, other)}`);
+    sayHowWell(name, other);
+  }
   if (!located) say("  None of your connections says where they publish.");
   if (answered.count > 0) say(`  ${count(answered.count, "answer")} from ${who} to them, ${span(answered)}`);
   if (answers.count > 0) say(`  ${count(answers.count, "answer")} from them to ${who}, ${span(answers)}`);
@@ -538,6 +562,22 @@ function sayGhost(who: string, ghost: GhostView, width: number): void {
         .map((l) => `    ${l}`)
         .join("\n"),
     );
+}
+
+/** Prints what is known about one connection. Times are as each profile and item claims. */
+function sayConnection({ connection: v, since, theirs, answered, answers }: ConnectionDetails): void {
+  const who = v.dir;
+  const trust = trustOf(v.connection);
+  say(who);
+  say(`  public key: ${v.connection.publicKey}`);
+  say(trust === undefined ? "  You say nothing about how well you know them." : `  You say: ${TO_CHOOSE[trust]}.`);
+  if (since !== undefined) say(`  You have followed them since ${since}.`);
+  if (theirs === undefined) say("  Their profile could not be read, so whether they follow you is not known.");
+  else if (!theirs.follows) say(`  ${who} does not follow you.`);
+  else say(theirs.since === undefined ? `  ${who} follows you.` : `  ${who} has followed you since ${theirs.since}.`);
+  if (theirs?.trust !== undefined) say(`  ${knowsYou(who, theirs.trust)}`);
+  if (answered.count > 0) say(`  ${count(answered.count, "answer")} from you to ${who}, ${span(answered)}`);
+  if (answers.count > 0) say(`  ${count(answers.count, "answer")} from ${who} to you, ${span(answers)}`);
 }
 
 /** Prints everyone a connection answers or follows, whom the user does not follow. */
@@ -938,18 +978,43 @@ const COMMANDS: readonly Command[] = [
       if (found.some((f) => f.problem === undefined)) say(`Add one with "nntp2 connection create <location>".`);
     },
   }),
+  command(connectionShow, {
+    does: "say what is known about one connection, from what is on disk",
+    args: ["name"],
+    usage: "<name or public key>",
+    print: sayConnection,
+  }),
   command(connectionCreate, {
     does: "add a pull connection, copy their repository and publish your profile",
     args: ["location"],
-    options: { alias: { type: "string" }, key: { type: "string" } },
-    usage: "<location> [--alias <a>] [--key <public key>]",
+    options: { alias: { type: "string" }, key: { type: "string" }, trust: { type: "string" } },
+    usage: "<location> [--alias <a>] [--key <public key>] [--trust <1-5>]",
+    read: ({ trust, ...request }) =>
+      Promise.resolve({ ...request, ...(trust === undefined ? {} : { trust: trustArg(trust) }) }),
     print({ connections }) {
       const { connection: c, dir } = connections.at(-1)!;
       say(`Connected to ${c.alias ?? c.handle ?? c.publicKey.slice(0, 16)}.`);
       say(`public key: ${c.publicKey}`);
       say(`handle:     ${c.handle ?? "(none)"}`);
       say(`copy:       ${config.connectionsDir}/${dir}`);
+      const trust = trustOf(c);
+      if (trust !== undefined) say(`trust:      ${trust}, ${TO_CHOOSE[trust]}`);
       say(`\n${CONNECT_NOTES}`);
+    },
+  }),
+  command(connectionEdit, {
+    does: "say how well you know a connection, and publish your profile",
+    args: ["name"],
+    options: { trust: { type: "string" } },
+    usage: "<name or public key> --trust <1-5, or none>",
+    read: ({ trust, ...request }) =>
+      Promise.resolve({ ...request, ...(trust === undefined ? {} : { trust: trustArg(trust) }) }),
+    print({ connections }, { name }) {
+      const v = connections.find((c) => c.connection.publicKey === name || c.dir.toLowerCase() === name.toLowerCase());
+      const trust = v && trustOf(v.connection);
+      if (v === undefined) return;
+      say(trust === undefined ? `You say nothing about how well you know ${v.dir}.` : `${v.dir}: ${TO_CHOOSE[trust]}.`);
+      say(TRUST_PUBLIC);
     },
   }),
   command(connectionRemove, {
@@ -1186,6 +1251,118 @@ const COMMANDS: readonly Command[] = [
     unchanged: ({ removed }) => removed === 0,
   }),
 
+  command(motionCreate, {
+    does: "start a vote among connections who follow you; the text is read from stdin without -m",
+    options: {
+      title: { type: "string" },
+      option: { type: "string", multiple: true },
+      voter: { type: "string", multiple: true },
+      closes: { type: "string" },
+      quorum: { type: "string" },
+      pass: { type: "string" },
+      required: { type: "string", multiple: true },
+      private: { type: "boolean" },
+      "not-voting": { type: "boolean" },
+      ...MESSAGE,
+    },
+    usage:
+      "--title <t> --option <o>... --voter <who>... --closes <time> [--quorum <n>] [--pass <n>] [--required <who>...] " +
+      "[--private] [--not-voting] [-m <text>]",
+    read(given, json) {
+      const { title, option = [], voter = [], closes, required = [], message } = given;
+      const whole = (name: "quorum" | "pass") => {
+        const value = given[name];
+        if (value === undefined) return undefined;
+        if (!/^[0-9]+$/.test(value)) throw new UsageError(`--${name} is a whole number`);
+        return Number(value);
+      };
+      const rest = {
+        title,
+        options: option,
+        voters: voter,
+        closes,
+        required,
+        quorum: whole("quorum"),
+        pass: whole("pass"),
+        private: given.private === true,
+        notVoting: given["not-voting"] === true,
+      };
+      // Before anything is typed or signed. With --json, what is printed is for a program.
+      if (given.private === true && !json) say(`${PRIVATE_WARNING}\n`);
+      return withText(motionCreate, rest, message);
+    },
+    print: saySigned,
+  }),
+  command(motionPull, {
+    does: "read the voters you do not follow, of one vote or of each open vote you are in",
+    last: "ref",
+    options: { yes: { type: "boolean" } },
+    usage: "[<motion>] [--yes]",
+    read: ({ ref, yes }) => Promise.resolve({ ...(ref === undefined ? {} : { ref }), confirm: yes === true }),
+    async asks({ question }, { ref }) {
+      // With no terminal, `failed` gives the question.
+      if (question === undefined || !process.stdin.isTTY) return undefined;
+      if (await agrees(question, "read them")) return { ref, confirm: true };
+      say("Nothing was read.");
+      return false;
+    },
+    print({ people, question }) {
+      if (question !== undefined) return;
+      if (people.length === 0) say("There was nobody to read.");
+      for (const { name, problem } of people) say(problem === undefined ? `Read ${name}.` : `${name}: ${problem}`);
+    },
+    failed: ({ question }) =>
+      question === undefined ? undefined : `nothing was read. ${question} Pass --yes to read them.`,
+  }),
+  command(voteCreate, {
+    does: "vote on a motion, once and for good",
+    args: ["ref"],
+    options: { choice: { type: "string" } },
+    usage: "<motion> --choice <n>|abstain",
+    read({ ref, choice }, json) {
+      if (choice === undefined) throw new UsageError("give --choice: the number of an option, or abstain");
+      if (choice !== "abstain" && !/^[0-9]+$/.test(choice)) {
+        throw new UsageError("--choice is the number of an option, or abstain");
+      }
+      if (!json) say(`${VOTE_WARNING}\n`);
+      return Promise.resolve({ ref, choice: choice === "abstain" ? choice : Number(choice) });
+    },
+    print(voted) {
+      if (voted.key === undefined) say("You voted the same already. Nothing was written.");
+      else saySigned({ key: voted.key, ...(voted.notes === undefined ? {} : { notes: voted.notes }) });
+    },
+    unchanged: ({ key }) => key === undefined,
+  }),
+  command(resultCreate, {
+    does: "sign the result of a vote that is over, after it is shown",
+    args: ["ref"],
+    options: { yes: { type: "boolean" } },
+    usage: "<motion> [--yes]",
+    async read({ ref, yes }) {
+      if (yes !== true) return { ref };
+      // What it would sign now, which signs nothing, so that it signs that and nothing else.
+      const { shown } = await resultCreate.run({ ...config, root }, check(resultCreate, { ref }));
+      return { ref, shown };
+    },
+    async asks({ question, shown }, { ref }) {
+      if (question === undefined) return undefined;
+      // With no terminal, `failed` gives the question.
+      if (!process.stdin.isTTY) return undefined;
+      if (await agrees(question, "sign it")) return { ref, shown };
+      say("Nothing was signed.");
+      return false;
+    },
+    print({ key, outcome, question }) {
+      if (question !== undefined) return;
+      say(outcome);
+      if (key === undefined) say("You signed this result already. Nothing was written.");
+      else saySigned({ key });
+    },
+    failed: ({ question }) =>
+      question === undefined ? undefined : `nothing was signed. ${question} Pass --yes to sign it.`,
+    unchanged: ({ key }) => key === undefined,
+  }),
+
   command(itemEdit, {
     does: "sign the next version of your own content",
     args: ["ref"],
@@ -1203,7 +1380,10 @@ const COMMANDS: readonly Command[] = [
     does: "delete your own content, or one version of it",
     args: ["ref"],
     usage: "<content>[/<version>]",
-    print: ({ sent }) => sayRemoved(sent),
+    print({ sent, notes = [] }) {
+      sayRemoved(sent);
+      for (const note of notes) say(note);
+    },
   }),
 
   command(fileGet, {

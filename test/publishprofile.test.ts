@@ -11,12 +11,15 @@ import { updateOwnProfile } from "../src/own/profile.ts";
 import { publish, publishProfile, publishState } from "../src/own/publish.ts";
 import { initRepository } from "../src/own/repository.ts";
 import { formatRef } from "../src/ref.ts";
-import { connectionCreate, connectionMove, connectionRemove } from "../src/verbs/connection.ts";
+import { connectionCreate, connectionEdit, connectionMove, connectionRemove } from "../src/verbs/connection.ts";
 import { fileRemove } from "../src/verbs/file.ts";
 import { identitySet, identityShow } from "../src/verbs/identity.ts";
 import { VERBS } from "../src/verbs/index.ts";
 import { itemEdit, itemRemove } from "../src/verbs/item.ts";
 import { messageCreate } from "../src/verbs/message.ts";
+import { motionCreate } from "../src/verbs/motion.ts";
+import { resultCreate } from "../src/verbs/result.ts";
+import { voteCreate } from "../src/verbs/vote.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "../src/verbs/acknowledgement.ts";
@@ -77,6 +80,21 @@ test("the profile goes out alone, and what waits is on the host in no way until 
   await publish(me, keyFile);
   assert.deepEqual([...indexOnHost(user).items.keys()].sort(), [out.id, waits.id].sort());
   assert.deepEqual((await publishState(me, keyFile)).changes, []);
+});
+
+test("how well the user knows a connection goes out with the profile, and a post that waits does not", async () => {
+  const user = await setUpUser("brianKantor");
+  const paths = pathsOf(user);
+  const phil = await publishedUser("philLapsley");
+  await run(connectionCreate, paths, { location: phil.url });
+  await publishProfile(user.me, user.keyFile);
+  const before = remoteFiles(user.url, user.me);
+  await run(postCreate, paths, { text: "waits" });
+
+  await run(connectionEdit, paths, { name: "philLapsley", trust: 4 });
+  await publishProfile(user.me, user.keyFile);
+  assert.match(onHost(user, "profile.txt"), /^connection: .* handle=philLapsley trust=4$/m);
+  assert.deepEqual(remoteFiles(user.url, user.me), before);
 });
 
 test("the index of a profile published alone is the one that a publish of everything wrote", async () => {
@@ -148,11 +166,18 @@ test("nothing can be written before the profile is out, and all of it can after,
     [acknowledgementCreate, { ref: SOMEONE }],
     [acknowledgementRemove, { ref: SOMEONE }],
     [messageCreate, { with: ["philLapsley"], text: "x" }],
+    [
+      motionCreate,
+      { title: "x", options: ["a", "b"], voters: ["philLapsley"], closes: "2099-01-01T00:00:00Z", text: "" },
+    ],
+    [voteCreate, { ref: SOMEONE, choice: 1 }],
+    [resultCreate, { ref: SOMEONE }],
     [itemEdit, { ref, text: "x" }],
     [itemRemove, { ref }],
     [fileRemove, { name: `${"c".repeat(64)}.png` }],
     [connectionCreate, { location: phil.url }],
     [connectionRemove, { name: "philLapsley" }],
+    [connectionEdit, { name: "philLapsley", trust: 4 }],
     [connectionMove, { name: "philLapsley" }],
     [repositoryUpgrade, {}],
     [repositoryMove, { location: "/nowhere/new.git" }],
@@ -173,6 +198,7 @@ test("nothing can be written before the profile is out, and all of it can after,
     ...[
       "connection pull",
       "group pull",
+      "motion pull",
       "group stop",
       "group resume",
       "ghost preview",

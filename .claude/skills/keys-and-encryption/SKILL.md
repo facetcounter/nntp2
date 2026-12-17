@@ -5,6 +5,9 @@ description: Read this when you change `src/keys.ts`, `src/seal.ts` or `src/priv
 
 # Keys and encryption
 
+The [crypto-review skill](../crypto-review/SKILL.md) checks whether each
+promise below holds. The user can ask for it with `/crypto-review`.
+
 ## Identity
 
 1. A user is an Ed25519 key pair, known by their public key: 64 lowercase

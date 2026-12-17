@@ -13,10 +13,15 @@ description: Read this when you write, edit, split or delete a skill in `.claude
    `description`, one sentence beginning "Read this when" that says which
    files or tasks the skill covers. Claude Code decides from the description
    alone whether to load the skill, so name the files and tasks plainly.
-3. After the frontmatter, give a title, then the rules.
-4. Keep a skill under about 150 lines. If it grows past that, it covers two
+3. Add `disable-model-invocation: true` to a skill that only the user may
+   start, such as a review that is slow or costly. Claude Code then never
+   loads it by itself, and the user starts it with `/<name>`. Its
+   description begins "Runs only when the user asks for it with `/<name>`",
+   then says what it does.
+4. After the frontmatter, give a title, then the rules.
+5. Keep a skill under about 150 lines. If it grows past that, it covers two
    subjects. Split it.
-5. Add the skill to the table in [.claude/skills/README.md](../README.md).
+6. Add the skill to the table in [.claude/skills/README.md](../README.md).
 
 ## Content
 

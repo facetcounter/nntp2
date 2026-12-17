@@ -221,7 +221,7 @@ Built as planned. What it touched:
    each item in `feed show`, `site/verbs.ts`, and the words in `src/privacy.ts`.
 6. The app: `app/web/Acknowledgements.tsx` and `useAcknowledgements.ts`, under
    each item in `Thread.tsx`.
-7. Scenario 37 in `scripts/walkthrough.ts` and `docs/walkthrough.md`.
+7. Scenario 38 in `scripts/walkthrough.ts` and `docs/walkthrough.md`.
 8. Tests: `test/acknowledgements.test.ts`, `app/web/Acknowledgements.test.tsx`,
    and the lists of verbs in the tests that have them.
 
@@ -232,7 +232,7 @@ What differs from the plan, and why:
    only calls them.
 2. A confirmation reads its copy with the same encryption key, and the copy
    may not be a confirmation itself, so a chain of copies is never read.
-3. In the walkthrough, facetcounter-test follows only Phil when scenario 37
+3. In the walkthrough, facetcounter-test follows only Phil when scenario 38
    starts. They first see Brian's acknowledgement from the copy in Phil's
    confirmation, under the start of Brian's key, and then add Brian again and
    see "Acknowledged by brian, confirmed".

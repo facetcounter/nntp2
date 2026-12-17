@@ -19,11 +19,19 @@ export const PRIVATE_WARNING =
   "Only the people you chose can open this. It stays encrypted in public for good. " +
   "If one of their keys ever leaks, it can be read. They can also copy it.";
 
+/** Shown before a vote is signed. Others keep proof of a vote on purpose: see the content skill. */
+export const VOTE_WARNING =
+  "You vote once. After it is published you cannot change it or take it back, and others keep proof of it.";
+
 /** Shown where the user makes or changes their profile, which publishes itself. */
 export const PROFILE_PUBLIC = "Your handle, your bio and your public key become public, for good.";
 
 /** Shown where the user adds a connection, which is in the profile. */
 export const CONNECTION_PUBLIC = "A connection is public: anyone who reads your profile can see whom you pull from.";
+
+/** Beside the choice of how well the user knows a connection: the step is in the profile. */
+export const TRUST_PUBLIC =
+  "Anyone can read this in your profile, and so can they. Older copies of your profile keep it after you change it.";
 
 /** Shown before a publish that commits something. It writes the index, which is not in the list of changes. */
 export const INDEX_NOTE = "The list of what you publish is updated too.";

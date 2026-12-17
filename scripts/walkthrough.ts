@@ -1127,10 +1127,43 @@ async function laterScenarios(
   check("33 Phil has what is published, and nothing else", true);
   await atOnceScenario(brian, phil);
   await threadScenario(facet, brian, phil);
+  await trustScenario(facet, phil);
   await acknowledgementScenario(facet, brian, phil);
 }
 
-/** Scenario 37. facetcounter-test follows only Phil, and Brian and Phil follow each other. */
+/** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
+async function trustScenario(facet: Page, phil: Page): Promise<void> {
+  await phil.press("Details of brianKantor");
+  const list = `${DIALOG}.querySelector("select")`;
+  await phil.until(list, "the list of how well Phil knows Brian");
+  // A list has no box to type in, so the choice is made as the page makes it.
+  await phil.eval(`(() => {
+    const list = ${list};
+    const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set;
+    set.call(list, [...list.options].find((o) => o.text === "I know them well").value);
+    list.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await phil.press("Save and publish", DIALOG);
+  await phil.sees("Saved how well you know them.");
+  await phil.sees("brianKantor has followed you since");
+  const details = await phil.eval<string>(`${DIALOG}.innerText`);
+  check(
+    "37 Phil's details of Brian say since when each has followed the other, and how often each answered",
+    ["You have followed brianKantor since", "brianKantor has followed you since"].every((t) => details.includes(t)) &&
+      /You answered brianKantor \d+ times?/.test(details) &&
+      /brianKantor answered you \d+ times?/.test(details),
+  );
+  await phil.press("Close", DIALOG);
+  await phil.profileOut();
+
+  await facet.fetchAll();
+  await facet.press("phil answers people you do not follow");
+  await facet.sees("phil follows them as brianKantor. phil knows them well. phil has followed them since");
+  check("37 facetcounter-test sees on Phil's ghost page how well Phil knows Brian", true);
+  await facet.press("Back to the feed");
+}
+
+/** Scenario 38. facetcounter-test follows only Phil, and Brian and Phil follow each other. */
 async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
   const RULES = "please read the house rules";
   await phil.type(POST, RULES);
@@ -1141,12 +1174,12 @@ async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Pr
   await brian.fetchAll();
   await brian.feedHas(RULES);
   check(
-    "37 opening, replying and reacting acknowledge nothing",
+    "38 opening, replying and reacting acknowledge nothing",
     await brian.eval<boolean>(`!${item(RULES)}.innerText.includes("cknowledged")`),
   );
   await brian.press("Acknowledge", item(RULES));
   check(
-    "37 the first time, Brian is told what it gives away",
+    "38 the first time, Brian is told what it gives away",
     await brian.eval<boolean>(
       `${DIALOG}?.innerText.includes("Everyone who follows you can see that you acknowledged")`,
     ),
@@ -1159,7 +1192,7 @@ async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Pr
   await phil.until(`${item(RULES)}.innerText.includes("Acknowledged by brianKantor")`, "Brian's acknowledgement");
   await phil.press("Confirm brianKantor", item(RULES));
   await phil.until(`${item(RULES)}.innerText.includes("Acknowledged by brianKantor, confirmed")`, "the confirmation");
-  check("37 Phil confirms Brian's acknowledgement", true);
+  check("38 Phil confirms Brian's acknowledgement", true);
   await phil.publish();
 
   await brian.fetchAll();
@@ -1167,17 +1200,17 @@ async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Pr
     `${item(RULES)}.innerText.includes("You acknowledged this, and philLapsley confirmed")`,
     "Phil's confirmation",
   );
-  check("37 Brian sees that Phil confirmed it", true);
+  check("38 Brian sees that Phil confirmed it", true);
 
   // facetcounter-test does not follow Brian: Brian's acknowledgement comes from the copy in Phil's confirmation.
   await facet.fetchAll();
   await facet.until(`${item(RULES)}?.innerText.includes(", confirmed")`, "the acknowledgement in Phil's confirmation");
-  check("37 facetcounter-test, who follows only Phil, sees it from Phil's copy", true);
+  check("38 facetcounter-test, who follows only Phil, sees it from Phil's copy", true);
   // Brian's handle is not the one in the first line any more.
   await facet.add(await brian.share(), "brian");
   await facet.fetchAll();
   await facet.until(`${item(RULES)}?.innerText.includes("Acknowledged by brian, confirmed")`, "Brian by name");
-  check('37 facetcounter-test, who follows both, sees "Acknowledged by brian, confirmed"', true);
+  check('38 facetcounter-test, who follows both, sees "Acknowledged by brian, confirmed"', true);
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */
@@ -1207,7 +1240,8 @@ async function threadScenario(facet: Page, brian: Page, phil: Page): Promise<voi
   check(
     "36 Phil's answer is under the post, below a stand-in for Brian's reply",
     await facet.eval<boolean>(
-      `["Earlier replies may be missing.", "A reply by someone you do not follow: ghost brianKantor, as phil follows them"].every((t) => ${post}.innerText.includes(t))`,
+      // The word "ghost" is out of sight, and `position: absolute` makes it a block, so `innerText` has it on a line of its own.
+      `${js(["Earlier replies may be missing.", "A reply by someone you do not follow: \nghost\nbrianKantor, as phil follows them"])}.every((t) => ${post}.innerText.includes(t))`,
     ),
   );
   check("36 and not Brian's reply", !(await facet.feed()).includes("tin, since forever"));

@@ -20,3 +20,6 @@ Confirmed: no
 5. "This browser could not make it smaller." is not read out (`Images.tsx`).
    Rule 4 of the accessibility skill asks for `ErrorText`.
 6. No test fails when the focus does not move after "Upgrade".
+7. After "Hide ghosts" under a post, the stand-in for a reply that "Look for it"
+   found is back, and "The reply was found, and is in its place." still stands
+   under it (`looked` in `Thread.tsx`). The walkthrough's scenario 36 shows it.

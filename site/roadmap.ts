@@ -4,12 +4,17 @@
  * files itself: `scripts/site.ts` does that when the site is built.
  */
 
-/** The folder a plan is in: `done`, `ready` or `todo`. */
-export type State = "done" | "ready" | "todo";
-export const STATES: readonly State[] = ["done", "ready", "todo"];
+/** The folder a plan is in: `done`, `ready`, `reviews` or `todo`. */
+export type State = "done" | "ready" | "reviews" | "todo";
+export const STATES: readonly State[] = ["done", "ready", "reviews", "todo"];
 
 /** What the site calls each folder. */
-export const STATE_NAME: Record<State, string> = { done: "Built", ready: "Ready to build", todo: "Idea" };
+export const STATE_NAME: Record<State, string> = {
+  done: "Built",
+  ready: "Ready to build",
+  reviews: "Review needed",
+  todo: "Idea",
+};
 
 export interface Plan {
   /** The file's name without `.md`. It stays the same in every folder. */
@@ -83,6 +88,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "member-address-changes": "Groups and community",
   "group-keys": "Groups and community",
   "group-votes": "Groups and community",
+  "group-votes-review": "Groups and community",
   "ranked-choice": "Groups and community",
   "secret-ballots": "Groups and community",
   reputation: "Groups and community",

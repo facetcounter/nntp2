@@ -6,6 +6,21 @@ import {
   sha256Hex,
   withAcknowledgement,
 } from "./acknowledgement.ts";
+import {
+  checkMotion,
+  checkResult,
+  checkVote,
+  isMotion,
+  isResult,
+  isVote,
+  MOTION_TYPE,
+  type MotionFields,
+  RESULT_TYPE,
+  type ResultFields,
+  VOTE_TYPE,
+  type VoteFields,
+  votingHeaders,
+} from "./ballot.ts";
 import { FILE_NAME, MAX_IMAGES } from "./image.ts";
 import { type Bytes, type Identity, toHex } from "./keys.ts";
 import { checkMessage, formatMember, isMessage, type Member, MESSAGE_TYPE } from "./message.ts";
@@ -45,7 +60,7 @@ export interface Item {
   /**
    * The post at the top of the thread this response is in, as its author
    * claims, with no version. Set only on a public response that is not a
-   * reaction or a message. See "Threads" in docs/format.md.
+   * reaction, a message, a vote or a result. See "Threads" in docs/format.md.
    */
   readonly thread?: Ref;
   /** The names of the files it uses, in the author's `files/`. */
@@ -60,6 +75,10 @@ export interface Item {
   readonly members?: readonly Member[];
   /** Set on an acknowledgement or a confirmation. See "Acknowledgements" in docs/format.md. */
   readonly acknowledgement?: Acknowledgement;
+  /** Set on a motion, a vote and a result: what it says besides what any item says. See "Votes" in docs/format.md. */
+  readonly motion?: MotionFields;
+  readonly vote?: VoteFields;
+  readonly result?: ResultFields;
   /** The format version of its file. The rest is as the newest version has it. */
   readonly format: number;
   /** The SHA-256 of the exact bytes of its file, as 64 lowercase hex characters. */
@@ -85,6 +104,10 @@ export interface NewItem {
   readonly readers?: readonly Reader[];
   /** Makes it a message, which has readers and no `type` of its own. One for the author and one for each reader. */
   readonly members?: readonly Member[];
+  /** Makes it a motion, a vote or a result, each of which has its own `type`. See "Votes" in docs/format.md. */
+  readonly motion?: MotionFields;
+  readonly vote?: VoteFields;
+  readonly result?: ResultFields;
 }
 
 /** The `type` of a reaction. See "Reactions" in docs/format.md. */
@@ -136,6 +159,33 @@ function checkReaction(item: {
   if (!isEmoji(text)) throw new InvalidFile("a reaction's body is not one emoji");
 }
 
+/**
+ * Throws unless a motion, a vote or a result about to be signed is one that
+ * readers accept, and unless only one of those has their fields. Signing one
+ * that readers would leave out would publish nothing they can count.
+ */
+function checkVoting(key: ItemKey, type: string, item: NewItem, headers: readonly Header[]): void {
+  const parts = {
+    key,
+    to: item.readers?.map((r) => r.publicKey),
+    title: item.title,
+    refs: item.refs ?? [],
+    files: item.files ?? [],
+    body: item.body,
+    content: { headers, body: item.body },
+  };
+  const kinds = [
+    [isMotion, item.motion, checkMotion],
+    [isVote, item.vote, checkVote],
+    [isResult, item.result, checkResult],
+  ] as const;
+  for (const [is, fields, check] of kinds) {
+    if (is({ type })) check(parts);
+    else if (fields !== undefined)
+      throw new Error(`only a ${is === isMotion ? "motion" : is === isVote ? "vote" : "result"} has those fields`);
+  }
+}
+
 /** A new random content id. */
 export function newContentId(): string {
   return toHex(crypto.getRandomValues(new Uint8Array(16)));
@@ -161,7 +211,17 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (isAcknowledgement({ type: item.type ?? "" }) && item.thread !== undefined) {
     throw new Error("an acknowledgement has no thread");
   }
-  const type = item.type ?? (item.members === undefined ? "text/markdown" : MESSAGE_TYPE);
+  const type =
+    item.type ??
+    (item.members !== undefined
+      ? MESSAGE_TYPE
+      : item.motion !== undefined
+        ? MOTION_TYPE
+        : item.vote !== undefined
+          ? VOTE_TYPE
+          : item.result !== undefined
+            ? RESULT_TYPE
+            : "text/markdown");
   const members = item.members?.map(formatMember) ?? [];
   if (isMessage({ type })) {
     checkMessage({
@@ -181,7 +241,8 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   }
   if (item.thread !== undefined) {
     // Each of these would make a reader ignore it, and a private one would show which thread it is in.
-    if (item.readers !== undefined || isMessage({ type }) || isReaction({ type }) || (item.refs ?? []).length === 0) {
+    const answer = isMessage({ type }) || isReaction({ type }) || isVote({ type }) || isResult({ type });
+    if (item.readers !== undefined || answer || (item.refs ?? []).length === 0) {
       throw new Error("only a public response that is not a reaction names its thread");
     }
     if (item.thread.version !== undefined) throw new Error("a thread names a post, with no version");
@@ -201,6 +262,8 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (item.thread !== undefined) headers.push({ key: "thread", value: formatRef(item.thread) });
   for (const name of files) headers.push({ key: "file", value: name });
   for (const value of members) headers.push({ key: "member", value });
+  headers.push(...votingHeaders(item));
+  checkVoting(key, type, item, headers);
   if (item.readers === undefined) {
     return { raw: await writeSigned(identity, [...outside, ...headers], item.body), key };
   }
@@ -248,21 +311,21 @@ async function readOne(
     format: file.format,
     hash: await sha256Hex(raw),
   };
-  if (!isSealed({ type: one(file, "type") })) return acknowledged({ ...common, ...contentOf(file, key.author) });
+  if (!isSealed({ type: one(file, "type") })) return acknowledged({ ...common, ...contentOf(file, key) });
 
   checkSealed(file);
   const opened = encryption === undefined ? undefined : await openContent(raw, file, formatRef(key), encryption);
   if (opened === undefined) return { ...common, type: PRIVATE_TYPE, refs: [], files: [], body: file.before.body };
   // A `file` header inside has no meaning yet: files are public.
-  return acknowledged({ ...common, ...contentOf(opened, key.author, opened.to), files: [], to: opened.to });
+  return acknowledged({ ...common, ...contentOf(opened, key, opened.to), files: [], to: opened.to });
 }
 
 /** What an item says, wherever it says it: in its file, or sealed in it for `to`. */
 function contentOf(
   content: Content,
-  author: string,
+  key: ItemKey,
   to?: readonly string[],
-): Pick<Item, "type" | "title" | "refs" | "thread" | "files" | "body" | "members"> {
+): Pick<Item, "type" | "title" | "refs" | "thread" | "files" | "body" | "members" | "motion" | "vote" | "result"> {
   const refs = values(content, "ref").map((text) => {
     const ref = parseRef(text);
     if (ref === undefined) throw new InvalidFile(`bad ref ${JSON.stringify(text)}`);
@@ -271,10 +334,10 @@ function contentOf(
   const title = optional(content, "title");
   const type = one(content, "type");
   checkReaction({ type, title, refs, body: content.body });
-  checkAcknowledgement({ author, type, title, refs, files: values(content, "file"), body: content.body });
+  checkAcknowledgement({ author: key.author, type, title, refs, files: values(content, "file"), body: content.body });
   const members = isMessage({ type })
     ? checkMessage({
-        author,
+        author: key.author,
         to,
         title,
         refs,
@@ -283,6 +346,10 @@ function contentOf(
         body: content.body,
       })
     : undefined;
+  const parts = { key, to, title, refs, files: values(content, "file"), body: content.body, content };
+  const motion = isMotion({ type }) ? checkMotion(parts) : undefined;
+  const vote = isVote({ type }) ? checkVote(parts) : undefined;
+  const result = isResult({ type }) ? checkResult(parts) : undefined;
   // Ignored, and never a reason to reject the item, unless it is one post that a public response names.
   const threads = values(content, "thread");
   const thread = threads.length === 1 ? parseRef(threads[0]!) : undefined;
@@ -292,7 +359,10 @@ function contentOf(
     refs.length > 0 &&
     to === undefined &&
     !isMessage({ type }) &&
-    !isReaction({ type });
+    !isReaction({ type }) &&
+    // Votes and results are not in the feed: they belong to their motion.
+    !isVote({ type }) &&
+    !isResult({ type });
   return {
     type,
     ...(title === undefined ? {} : { title }),
@@ -304,5 +374,8 @@ function contentOf(
       .slice(0, MAX_IMAGES),
     body: content.body,
     ...(members === undefined ? {} : { members }),
+    ...(motion === undefined ? {} : { motion }),
+    ...(vote === undefined ? {} : { vote }),
+    ...(result === undefined ? {} : { result }),
   };
 }

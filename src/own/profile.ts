@@ -8,11 +8,13 @@ import { isMissing } from "../files.ts";
 import type { Identity } from "../keys.ts";
 import {
   type Connection,
+  connectionsCalled,
   dirName,
   HANDLE,
   type NewProfile,
   type Profile,
   readProfile,
+  type Trust,
   writeProfile,
 } from "../profile.ts";
 import { encryptionOf } from "../seal.ts";
@@ -175,6 +177,48 @@ export async function moveOwnConnection(
       }
       return { connections: connections.map((c) => (c.publicKey === publicKey ? { ...c, location: to } : c)) };
     });
+    return (await readOwnProfile(meDir, identity.publicKey))!;
+  });
+}
+
+/** A connection that cannot be edited as asked. The message says what to do. */
+export class CannotEdit extends Error {}
+
+/**
+ * Sets the `trust` in the user's `connection` line for `name`, its alias,
+ * handle or public key, or takes it out for `null`. The line keeps its place
+ * and every other field, and the profile gets a new `updated` time. Writes
+ * nothing when the line already says that. Throws `CannotEdit` when there is
+ * no profile, no such connection, or more than one. Returns the profile.
+ */
+export async function editOwnConnection(
+  meDir: string,
+  identity: Identity,
+  name: string,
+  trust: Trust | null,
+): Promise<Profile> {
+  return changing(meDir, async () => {
+    await keepOwnBytes(meDir, identity.publicKey);
+    const current = await readOwnProfile(meDir, identity.publicKey);
+    if (current === undefined)
+      throw new CannotEdit(`you have no profile yet. Run "nntp2 identity set --handle <h>" first.`);
+    const matches = connectionsCalled(current.connections, name);
+    if (matches.length === 0) throw new CannotEdit(`you have no connection called ${name}`);
+    if (matches.length > 1) {
+      throw new CannotEdit(`${matches.length} connections are called ${name}. Give the public key of the one to edit.`);
+    }
+    const { publicKey } = matches[0]!;
+    const value = trust === null ? undefined : String(trust);
+    if (matches[0]!.trust === value) return current;
+    await changeProfile(meDir, identity, () => ({
+      connections: current.connections.map((c) => {
+        if (c.publicKey !== publicKey) return c;
+        const line: { -readonly [K in keyof Connection]: Connection[K] } = { ...c };
+        if (value === undefined) delete line.trust;
+        else line.trust = value;
+        return line;
+      }),
+    }));
     return (await readOwnProfile(meDir, identity.publicKey))!;
   });
 }

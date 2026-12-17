@@ -127,7 +127,7 @@ The body.
 | `id`      | 1     | Content id.                                              |
 | `version` | 1     | Version of this content, starting at 1.                  |
 | `created` | 1     | When this version was made, as claimed by the author. See "Times". |
-| `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, `application/x-nntp2-ack` for an acknowledgement, and `application/x-nntp2-private` for a private item. `application/x-nntp2-message`, for a message, occurs only inside a private item. |
+| `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, `application/x-nntp2-ack` for an acknowledgement, and `application/x-nntp2-private` for a private item. `application/x-nntp2-message`, for a message, occurs only inside a private item. `application/x-nntp2-motion`, `application/x-nntp2-vote` and `application/x-nntp2-result` are under "Votes". |
 | `title`   | 0–1   | Display title.                                           |
 | `ref`     | 0+    | An item this one responds to.                            |
 | `thread`  | 0–1   | The post that started the thread this response is in: `<public key>/<contentid>`. See "Threads". |
@@ -169,7 +169,7 @@ Rules for writers:
 Rules for readers:
 
 1. Ignore it when it is malformed, when there are several, when the item has
-   no `ref`, and on a reaction, an acknowledgement, a message and a private
+   no `ref`, and on a reaction, an acknowledgement, a message, a vote, a result and a private
    item. None of these makes the item invalid.
 2. Use it only while the chain of `ref` headers from the response to a post
    has a gap. Where the chain is whole, the chain decides.
@@ -397,6 +397,195 @@ Rules for readers:
    public key beside it, and verify every file. To find someone the user does
    not have as a connection, use what the user or a connection wrote. Anyone in
    a group can write any address and any time.
+
+### Votes
+
+A **motion** asks a question with several options and names who may vote. A
+**vote** answers it, once and for good. A **result** is one person's signature
+under the whole count. Each is an item in its author's own tree, and every
+reader works out the same count from them.
+
+#### The motion
+
+An item with `type: application/x-nntp2-motion`. Its body explains the
+question in Markdown, as UTF-8, and may be empty.
+
+```
+nntp2: 1
+author: <public key>
+id: <contentid>
+version: 1
+created: 2026-12-18T09:00:00Z
+type: application/x-nntp2-motion
+title: What do we drink at the meeting?
+option: Tea
+option: Coffee
+voter: key=<public key> location=https://github.com/philLapsley/philLapsley-nntp2.git
+voter: key=<public key> location=https://github.com/brianKantor/brianKantor-nntp2.git required=yes
+closes: 2026-12-20T12:00:00Z
+quorum: 2
+pass: 50
+
+Bring a cup.
+```
+
+| Header   | Count | Meaning |
+|----------|-------|---------|
+| `title`  | 1     | The question. Not empty. |
+| `option` | 2–20  | One option, of 1 to 200 Unicode code points. They are numbered from 1, in file order. No two are the same, byte for byte. |
+| `voter`  | 2–100 | One person who may vote. No key is there twice. |
+| `closes` | 1     | When voting ends. A time, as "Times" says. |
+| `quorum` | 1     | How many must vote: a whole number from 1 to the number of voters. |
+| `pass`   | 1     | A whole number from 50 to 99. An option passes with more than this share, in percent, of the votes that are not abstentions. |
+
+A `voter` is fields, written as those of a `member` header are:
+
+| Field      | Count | Meaning |
+|------------|-------|---------|
+| `key`      | 1     | Their public key. |
+| `location` | 1     | Where they publish, as for a `member`. |
+| `required` | 0–1   | `yes` when the vote is worth nothing without them. No other value. |
+
+1. Only version 1 is a motion. A file with another version is treated as
+   missing. A motion cannot be edited, or a vote could end up under other
+   words; its author can remove it and start another.
+2. It is public, or it is private and its author and its `to` are exactly its
+   author and its voters. The author always reads it, and need not vote.
+3. A `location` is the author's claim, as it is in a message, with the same
+   rules for readers.
+
+#### The ballot text
+
+What people vote on is the **ballot text**, written one way only, as UTF-8:
+the line `nntp2 ballot 1`, then these as headers of a signed file, in this
+order, then a blank line and the motion's body:
+
+1. `motion`: the motion's item key, `<public key>/<contentid>/1`.
+2. `closes`, `quorum` and `pass`, as the motion has them.
+3. `voter`: for each voter in file order, the public key, and then
+   ` required` when the voter is.
+4. `title`.
+5. `option`: each option, in file order.
+
+```
+nntp2 ballot 1
+motion: <public key>/<contentid>/1
+closes: 2026-12-20T12:00:00Z
+quorum: 2
+pass: 50
+voter: <public key>
+voter: <public key> required
+title: What do we drink at the meeting?
+option: Tea
+option: Coffee
+
+Bring a cup.
+```
+
+The **ballot hash** is the SHA-256 of the ballot text, as 64 lowercase hex
+characters. The text holds nothing that changes when the motion is sealed again
+or brought to a newer version of the format, so neither changes the hash. A
+reader can read the ballot text back, and anything else, such as another order
+or another header, is not ballot text.
+
+#### The vote
+
+An item with `type: application/x-nntp2-vote`, with no `title`, no `file`, an
+empty body, and one `ref`: the motion, with version 1.
+
+| Header   | Count | Meaning |
+|----------|-------|---------|
+| `choice` | 1     | The number of an option, with no leading zero, or `abstain`. |
+| `proof`  | 1     | The proof of the choice, by the author. |
+| `seen`   | 0–99  | Another person's vote that the author had when they voted: fields `key`, `choice` and `proof`, as for a `member`. |
+
+A **proof** is the Ed25519 signature, as 128 lowercase hex characters, by the
+voter's key, of this ASCII text, where each line ends with a newline:
+`nntp2 vote 1`, the ballot hash, the choice. A signed file starts `nntp2: `, so
+no signature of a file can pass for a proof. Anyone with the ballot text can
+check one, with no file from the voter: so a `seen` line shows what someone
+voted after they removed their vote, and nobody can write one for a vote that
+was never made.
+
+Rules for tools:
+
+1. Put every vote that is known in `seen`, also one known only from someone
+   else's `seen`.
+2. Never write a second vote on a motion after the first is published. Never
+   edit or remove one that is published.
+
+#### The result
+
+An item with `type: application/x-nntp2-result`, with no `title` or `file`, and
+one `ref` as a vote has. Its body is the ballot text.
+
+| Header | Count | Meaning |
+|--------|-------|---------|
+| `vote` | 0–100 | Each vote that counts, written as `seen` is, sorted by key, one for each voter. |
+
+Two results are the same when their `vote` headers and their bodies are.
+
+#### Votes and results that are missing
+
+A reader treats any of these as missing. The first three need nothing but the
+item; the rest need the motion, or the ballot text from a result.
+
+1. A vote or a result that breaks a rule in its table or above, or has a
+   header that does not parse.
+2. A `seen` or a `vote` whose fields do not parse.
+3. A result whose `vote` headers are not sorted by key, or name a key twice.
+4. A vote or a result whose author is not a voter, or whose `ref` is not the
+   motion.
+5. A vote whose choice is not one of the motion's, or whose proof is wrong.
+6. A result whose body is not the ballot text, or one of whose `vote` headers
+   names someone who is not a voter, a choice that is not one of the motion's,
+   or a wrong proof.
+7. A vote or a result that is public on a private motion, private on a public
+   one, or private for other people than the motion.
+
+A reader ignores a `seen` line whose proof is wrong, whose key is the author's,
+or whose key is not a voter's. The rest of the vote stands.
+
+#### Counting
+
+Each reader counts, and stores the count nowhere. What it counts from is the
+votes in the trees of the voters, every `seen` in them, and every result. Two
+readers with the same files count the same, in whatever order they came.
+
+1. A voter **voted twice** when there are right proofs of two choices by them,
+   from anywhere. None of their votes count, and a reader names them. Both
+   proofs are their own signatures, so nobody can do this to somebody else.
+2. A vote is **in time** when a file of it has a `created` that is not after
+   `closes`, when a vote that is in time has it in `seen`, or when a result
+   names it. A voter can write a false `created`. Signing the result ends that.
+3. Voting is **over** at `closes`, or when there is a right proof by every
+   voter.
+4. Of each voter's results only the newest counts: the one with the latest
+   `created`, and of two at one moment the one with the greater item key. A
+   result is **final** when more than half of the voters have this as the same
+   result. Only one can be.
+5. With a final result, the votes in it count, and no others. Otherwise a
+   vote counts when it is in time and its voter did not vote twice.
+6. An option **wins** when at least `quorum` votes count, every required voter
+   has one of them, and it has more than `pass` percent of those that are not
+   abstentions. As `pass` is at least 50, only one can. Otherwise there is no
+   decision, and the reasons are: too few voted, which required voters did not,
+   or that no option had enough. A tie is one of the last. An abstention counts
+   toward `quorum`, and as the vote of someone who is required.
+7. When the motion is gone, the ballot is the text in a result. Of two texts,
+   it is the one that more of its own voters have their own file for: a vote
+   whose proof is over it, or a result whose body it is. Of two with as many,
+   it is the one with the lesser hash. A `seen` or a `vote` line does not count
+   for this, as anyone can make keys and sign with them.
+
+A vote is **broken** when any of these holds. A reader still counts it as
+above, shows what it can, and says why, so that people who disagree can start
+the vote again.
+
+1. A voter signed a result whose body is another ballot text for the same
+   motion.
+2. Someone voted twice.
+3. A final result leaves out a vote that one of its signers had in `seen`.
 
 ### Files
 
@@ -664,6 +853,9 @@ page or thread from showing:
 7. An image that an item names is missing, or is not what its name says.
 8. A private item has a slot for the reader and breaks a rule under "Private
    items", so it counts as missing.
+9. A motion is gone, though votes and results for it are there. A result still
+   holds its ballot text.
+10. A vote is gone, though someone else has it in `seen` or a result names it.
 
 In each case the reader shows a placeholder for what is missing and keeps
 everything it does have, including responses to a missing item.
