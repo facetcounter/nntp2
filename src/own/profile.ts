@@ -142,6 +142,36 @@ export async function addOwnConnection(meDir: string, identity: Identity, connec
   });
 }
 
+/** A `connection` line that is not as it was read. The message says what to do. */
+export class LineChanged extends Error {}
+
+/**
+ * Changes the `location` in the user's `connection` line for `publicKey` to
+ * `to`. Everything else in the line and in the profile stays, and the profile
+ * gets a new `updated` time. Throws if there is no profile, and throws
+ * `LineChanged` unless the line is there and still says `from`. Returns the new profile.
+ */
+export async function moveOwnConnection(
+  meDir: string,
+  identity: Identity,
+  publicKey: string,
+  from: string,
+  to: string,
+): Promise<Profile> {
+  return changing(meDir, async () => {
+    await changeProfile(meDir, identity, (current) => {
+      const connections = connectionsIn(current);
+      if (!connections.some((c) => c.publicKey === publicKey && c.location === from)) {
+        throw new LineChanged(
+          "this connection was changed or removed meanwhile, so nothing was done. Look at it again.",
+        );
+      }
+      return { connections: connections.map((c) => (c.publicKey === publicKey ? { ...c, location: to } : c)) };
+    });
+    return (await readOwnProfile(meDir, identity.publicKey))!;
+  });
+}
+
 /**
  * Takes the `connection` line for `publicKey` out of the user's profile,
  * keeping everything else in it, and signs it with a new `updated` time.

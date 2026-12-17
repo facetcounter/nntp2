@@ -50,6 +50,21 @@ export interface ConnectionView {
   readonly warnings: readonly string[];
   /** Set only in what a fetch returns: they could not be reached. */
   readonly unreachable?: true;
+  /**
+   * Where they publish now, when their profile in the copy says that it is not
+   * the address in your line. Nothing reads it until you ask.
+   */
+  readonly moved?: string;
+  /** Set only beside `unreachable`: other addresses that your other connections read them at. */
+  readonly elsewhere?: readonly Elsewhere[];
+}
+
+/** Where a connection of yours reads someone whom you read at another address. */
+export interface Elsewhere {
+  /** The public key of whoever reads them there, and the name of that connection's copy. */
+  readonly publicKey: string;
+  readonly name: string;
+  readonly location: string;
 }
 
 export interface Connections {
@@ -94,6 +109,20 @@ export interface Check {
 export interface Troubleshooting {
   readonly location: string;
   readonly checks: readonly Check[];
+}
+
+/** What moving a connection to another address gives: the connections as they are now. */
+export interface MovedConnection extends Connections {
+  /** What was changed. Absent when there is a `question`. */
+  readonly changed?: {
+    /** The name of the directory of its copy. */
+    readonly name: string;
+    readonly publicKey: string;
+    readonly from: string;
+    readonly to: string;
+  };
+  /** Set when nothing was changed, because they do not say themselves that they publish there. `confirm` is a yes. */
+  readonly question?: string;
 }
 
 /** What removing a connection gives: the connections left, and the one removed. */

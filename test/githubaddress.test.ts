@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import {
   gitAddress,
@@ -7,11 +8,43 @@ import {
   publicAddress,
   readingAddress,
   readWho,
+  sameAddress,
+  shellWord,
 } from "../src/githubaddress.ts";
 
 const HTTPS = "https://github.com/philLapsley/philLapsley-nntp2.git";
 const SSH = "git@github.com:philLapsley/philLapsley-nntp2.git";
 const WEB = "https://github.com/philLapsley/philLapsley-nntp2";
+
+test("two addresses are the same when people read one repository at both", () => {
+  const https = "https://github.com/philLapsley/philLapsley-nntp2.git";
+  for (const same of [
+    https,
+    "git@github.com:philLapsley/philLapsley-nntp2.git",
+    "ssh://git@github.com/PHILLAPSLEY/phillapsley-nntp2",
+    "https://token@github.com/philLapsley/philLapsley-nntp2",
+  ]) {
+    assert.ok(sameAddress(https, same), same);
+  }
+  assert.ok(sameAddress("https://name:secret@example.com/a.git", "https://example.com/a.git"));
+  for (const [a, b] of [
+    [https, "https://github.com/philLapsley/other.git"],
+    [https, "https://codeberg.org/philLapsley/philLapsley-nntp2.git"],
+    ["https://example.com/a.git", "https://example.com/A.git"],
+    // Nothing says where either is read over HTTPS.
+    ["git@example.com:a.git", "git@example.com:b.git"],
+  ] as const) {
+    assert.ok(!sameAddress(a, b), `${a} ${b}`);
+  }
+});
+
+test("an address in a command to copy is one word, whatever is in it", () => {
+  assert.equal(shellWord("https://example.com/a.git"), "https://example.com/a.git");
+  for (const address of ["https://example.com/$(id);x", "a'b`id`", "~/a", "a&b", "(a)"]) {
+    const { stdout } = spawnSync("sh", ["-c", `printf %s ${shellWord(address)}`], { encoding: "utf8" });
+    assert.equal(stdout, address);
+  }
+});
 
 test("every form of a repository's address names it, and only a web address is changed", () => {
   const web = [

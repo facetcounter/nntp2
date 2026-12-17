@@ -9,7 +9,7 @@ import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { config, root } from "./config.ts";
 import { DISCONNECTED } from "./connections.ts";
-import { separateAddresses } from "./githubaddress.ts";
+import { separateAddresses, shellWord } from "./githubaddress.ts";
 import { keepBytesOf } from "./own/bytes.ts";
 import { edited, REMOVED } from "./own/items.ts";
 import {
@@ -30,6 +30,7 @@ import {
   connectionCreate,
   connectionFind,
   connectionList,
+  connectionMove,
   connectionPull,
   connectionRemove,
   connectionTroubleshoot,
@@ -81,7 +82,9 @@ interface Option {
 type Options = Readonly<Record<string, Option>>;
 
 /** What was given on the command line: each argument by its name, and each option. */
-type Given<Arg extends string, O extends Options> = { readonly [K in Arg]: string } & {
+type Given<Arg extends string, O extends Options, Last extends string = never> = { readonly [K in Arg]: string } & {
+  readonly [K in Last]?: string;
+} & {
   readonly [K in keyof O]?: O[K] extends { type: "boolean" }
     ? boolean
     : O[K] extends { multiple: true }
@@ -102,18 +105,32 @@ interface Command {
  * Makes the command of `verb`. The arguments and options have the names of
  * the fields of the verb's input, unless `read` turns them into one.
  */
-function command<Input, Result, const Arg extends string = never, const O extends Options = Record<never, never>>(
+function command<
+  Input,
+  Result,
+  const Arg extends string = never,
+  const O extends Options = Record<never, never>,
+  const Last extends string = never,
+>(
   verb: Verb<Input, Result>,
   how: {
     readonly does: string;
-    /** The arguments, which are all required. */
+    /** The arguments that are required. */
     readonly args?: readonly Arg[];
+    /** One more argument, which can be left out. */
+    readonly last?: Last;
     readonly options?: O;
     /** The arguments and options as the usage shows them. */
     readonly usage?: string;
     /** Makes the verb's input. Undefined: there is nothing to do, and the user was told. */
-    readonly read?: (given: Given<Arg, O>, json: boolean) => Promise<object | undefined>;
-    readonly print: (result: Result, given: Given<Arg, O>) => void | Promise<void>;
+    readonly read?: (given: Given<Arg, O, Last>, json: boolean) => Promise<object | undefined>;
+    /**
+     * For a verb that can give a question in place of doing something. Asks
+     * it, and gives the input to run the verb with again. Undefined: there was
+     * no question. False: the answer is no, and the user was told.
+     */
+    readonly asks?: (result: Result, given: Given<Arg, O, Last>) => Promise<object | undefined | false>;
+    readonly print: (result: Result, given: Given<Arg, O, Last>) => void | Promise<void>;
     /** Why the command fails although the verb gave a result. */
     readonly failed?: (result: Result) => string | undefined;
   },
@@ -124,10 +141,15 @@ function command<Input, Result, const Arg extends string = never, const O extend
     usage: how.usage === undefined ? name : `${name} ${how.usage}`,
     does: how.does,
     async run(args, json) {
-      const given = parse<Arg, O>(args, how.args ?? [], how.options);
+      const given = parse<Arg, O, Last>(args, how.args ?? [], how.options, how.last);
       const input = how.read === undefined ? given : await how.read(given, json);
       if (input === undefined) return;
-      const result = await verb.run({ ...config, root }, check(verb, input));
+      const paths = { ...config, root };
+      let result = await verb.run(paths, check(verb, input));
+      // With --json nothing is asked, and the question is in what is printed.
+      const again = json ? undefined : await how.asks?.(result, given);
+      if (again === false) return;
+      if (again !== undefined) result = await verb.run(paths, check(verb, again));
       // The bytes of an image are the one result that is not JSON.
       if (json && !(result instanceof Uint8Array)) console.log(JSON.stringify(result));
       else await how.print(result, given);
@@ -157,11 +179,12 @@ async function publishProfile(json: boolean): Promise<void> {
 }
 
 /** The arguments and options, or a `UsageError` if they are not the ones the command takes. */
-function parse<Arg extends string, O extends Options>(
+function parse<Arg extends string, O extends Options, Last extends string>(
   args: string[],
   names: readonly Arg[],
   options: O | undefined,
-): Given<Arg, O> {
+  last: Last | undefined,
+): Given<Arg, O, Last> {
   let parsed;
   try {
     parsed = parseArgs({ args, options: { ...options, json: { type: "boolean" } }, allowPositionals: true });
@@ -171,12 +194,15 @@ function parse<Arg extends string, O extends Options>(
   const { values, positionals } = parsed;
   // How to print, and no part of the input.
   delete values.json;
-  if (positionals.length !== names.length) {
+  const all = [...names, ...(last === undefined ? [] : [last])];
+  if (positionals.length < names.length || positionals.length > all.length) {
+    const most = last === undefined ? "" : `, and ${last} if you like`;
     throw new UsageError(
-      names.length === 0 ? "it takes no arguments, only options" : `give exactly: ${names.join(", ")}`,
+      all.length === 0 ? "it takes no arguments, only options" : `give exactly: ${names.join(", ")}${most}`,
     );
   }
-  return { ...values, ...Object.fromEntries(names.map((name, i) => [name, positionals[i]])) } as Given<Arg, O>;
+  const found = positionals.map((value, i) => [all[i], value]);
+  return { ...values, ...Object.fromEntries(found) } as Given<Arg, O, Last>;
 }
 
 /** The verb's own check of its input. What it refuses is a mistake in the arguments. */
@@ -284,6 +310,14 @@ function sayConnections(
     say(`${v.dir}: ${summary(v)}`);
     for (const p of problems(v)) say(`  ${p}`);
     for (const w of v.warnings) say(`  warning: ${w}`);
+    if (v.moved !== undefined) {
+      say(`  ${v.dir} publishes somewhere else now: ${v.moved}`);
+      say(`  To read them there, run: nntp2 connection move ${v.dir}`);
+    }
+    for (const { name, location } of v.elsewhere ?? []) {
+      say(`  ${name} reads ${v.dir} at ${location}`);
+      say(`  To try there, run: nntp2 connection move ${v.dir} ${shellWord(location)}`);
+    }
   }
   if (listed.strays.length > 0) {
     say(`Not in your profile, not read, and deleted by the next "nntp2 connection pull": ${listed.strays.join(", ")}`);
@@ -710,6 +744,28 @@ const COMMANDS: readonly Command[] = [
   command(connectionPull, {
     does: "fetch every connection, resetting each copy to theirs",
     print: sayYourConnections,
+  }),
+  command(connectionMove, {
+    does: "read a connection at their new address, and publish your profile",
+    args: ["name"],
+    last: "location",
+    options: { yes: { type: "boolean" } },
+    usage: "<name or public key> [<address>] [--yes]",
+    read: ({ yes, ...request }) => Promise.resolve({ ...request, confirm: yes === true }),
+    async asks({ question }, { name, location }) {
+      // With no terminal, `failed` gives the question.
+      if (question === undefined || !process.stdin.isTTY) return undefined;
+      if (await agrees(question, "read them there")) return { name, location, confirm: true };
+      say("Nothing was changed.");
+      return false;
+    },
+    print({ changed }) {
+      if (changed === undefined) return;
+      say(`You read ${changed.name} at ${changed.to} from now on, and not at ${changed.from}.`);
+      say(CONNECTION_PUBLIC);
+    },
+    failed: ({ question }) =>
+      question === undefined ? undefined : `nothing was changed. ${question} Pass --yes to do that.`,
   }),
   command(connectionTroubleshoot, {
     does: "test what fetching a connection needs, and say what to do",

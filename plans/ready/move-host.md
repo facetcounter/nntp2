@@ -231,6 +231,8 @@ one only when that worked and has a valid profile for the key.
 
 ## Steps
 
+Steps 1 to 4 are built. "Built so far" at the end says how.
+
 1. The header in `docs/format.md` and `src/profile.ts`.
 2. `connection pull` makes a copy again when its address is not the line's.
 3. `connection move`, with a function in `src/own/profile.ts` that changes one
@@ -300,3 +302,50 @@ All use local bare repositories.
 2. With Phil's old repository deleted, someone who follows Phil and Brian
    finds Phil through Brian's line.
 3. `npm run check` passes.
+
+## Built so far
+
+Steps 1 to 4: a reader understands the header and can follow someone who moved,
+with the commands. Nothing in nntp2 writes the header yet.
+
+1. **The header:** `location` in `src/profile.ts`, and "Moving" in
+   `docs/format.md`. Every signing keeps it.
+2. **A copy of the wrong address:** `refreshConnections` in
+   `src/connections.ts`.
+3. **`connection move`:** `moveConnection` in `src/connections.ts`,
+   `moveOwnConnection` in `src/own/profile.ts`, `sameAddress` in
+   `src/githubaddress.ts`, and `moved` in `ConnectionView`. `connection list`
+   and `connection pull` name who moved, with the command to run.
+4. **Other people's addresses:** `elsewhere` in `ConnectionView`, beside
+   `unreachable`, and the advice in `src/troubleshoot.ts`.
+5. **Tests:** `test/moves.test.ts` has 7, 8, 9, 10 and 12 under "Tests", and the
+   reader's half of 2. `test/profile.test.ts` has 1.
+
+What the design left open, or where this differs:
+
+1. An address that the user gives is also read over HTTPS only when it is in
+   anyone's profile. The verb cannot tell one that was typed from one that was
+   copied from what it printed.
+2. The second question is `question` in the result, and `confirm: true` in the
+   input is the yes. `--yes` sets it. With no terminal the command gives the
+   question and exits with 1.
+3. The question is also asked for an address that the person sent, when their
+   profile there does not name it.
+4. A copy here in a newer format than this nntp2 reads is not replaced by an
+   older one: its `updated` cannot be compared.
+5. After a move, or when a copy is made again, the copy is a new clone. So the
+   mark for answers to ghosts counts all of them as new until the next fetch.
+6. The rules are in a skill of their own, `moving`, because the connections
+   skill had no room for them.
+7. The people in `test/privateposts.test.ts` go back to the same paths for each
+   test. Their lines named other addresses than their copies came from, which
+   a fetch now puts right.
+
+Left for steps 5 to 7:
+
+1. Everything in the app. Until then it does not say that someone moved, except
+   as a note under "Troubleshoot" and "Test".
+2. The line at the end of `feed show` and `connection pull`, under "Reminding the
+   people who read you".
+3. The scenario in `docs/walkthrough.md`. It needs `repository move` and the
+   buttons. The document only names the command, under "From the command line".

@@ -669,7 +669,7 @@ says how to choose.
 | "Update" | `app update` |
 | The version, at the bottom left | `app show` |
 
-Three things are only there:
+Four things are only there:
 
 1. `repository verify` checks every file of yours and of your connections, and names each
    one that fails.
@@ -677,6 +677,8 @@ Three things are only there:
    does this only for one that cannot be read.
 3. `file get <public key> <name> --out <path>` writes an image from a post to a
    file.
+4. `connection move <name>` reads someone at the address that their profile says they
+   moved to. `connection pull` and `connection list` say who has moved.
 
 ## If something looks wrong
 

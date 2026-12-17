@@ -14,6 +14,7 @@ import {
   connectionCreate,
   connectionFind,
   connectionList,
+  connectionMove,
   connectionPull,
   connectionRemove,
   connectionTroubleshoot,
@@ -559,6 +560,8 @@ test("a command with --json prints what its route sends", async () => {
   const phil = await publishedUser("philLapsley");
   const image = path.join(tempDir("images"), "cat.png");
   fs.writeFileSync(image, IMAGES.png);
+  const place = path.join(tempDir("place"), "phil.git");
+  git(phil.work, "clone", "-q", "--bare", phil.url, place);
 
   /** Something to run on both sides: the arguments of the command, and the body of the request. */
   interface Step {
@@ -591,6 +594,12 @@ test("a command with --json prints what its route sends", async () => {
     { verb: connectionCreate, args: () => [phil.url], body: () => ({ location: phil.url }), reads: connectionList },
     { verb: connectionList, reads: connectionList },
     { verb: connectionPull, reads: connectionList },
+    {
+      verb: connectionMove,
+      args: () => ["philLapsley", place, "--yes"],
+      body: () => ({ name: "philLapsley", location: place, confirm: true }),
+      reads: connectionList,
+    },
     {
       verb: postCreate,
       args: () => ["-m", "Look", "--image", image, "--alt", "a cat"],
@@ -636,8 +645,8 @@ test("a command with --json prints what its route sends", async () => {
 
   /** The result without what only this change gives, which no later read has. */
   const state = (result: Record<string, unknown>) => {
-    const { key, removed, upgraded, feed, ...rest } = result;
-    void [key, removed, upgraded];
+    const { key, removed, upgraded, changed, feed, ...rest } = result;
+    void [key, removed, upgraded, changed];
     return feed ?? rest;
   };
   /** Every field in a result, by its path, with the place in a list left out. */
@@ -818,6 +827,7 @@ test("a thing with no action, or a wrong one, lists that thing's actions", () =>
         "connection create",
         "connection remove",
         "connection pull",
+        "connection move",
         "connection troubleshoot",
       ],
     );

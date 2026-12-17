@@ -11,7 +11,7 @@ import { updateOwnProfile } from "../src/own/profile.ts";
 import { publish, publishProfile, publishState } from "../src/own/publish.ts";
 import { initRepository } from "../src/own/repository.ts";
 import { formatRef } from "../src/ref.ts";
-import { connectionCreate, connectionRemove } from "../src/verbs/connection.ts";
+import { connectionCreate, connectionMove, connectionRemove } from "../src/verbs/connection.ts";
 import { fileRemove } from "../src/verbs/file.ts";
 import { identitySet, identityShow } from "../src/verbs/identity.ts";
 import { VERBS } from "../src/verbs/index.ts";
@@ -144,6 +144,7 @@ test("nothing can be written before the profile is out, and all of it can after,
     [fileRemove, { name: `${"c".repeat(64)}.png` }],
     [connectionCreate, { location: phil.url }],
     [connectionRemove, { name: "philLapsley" }],
+    [connectionMove, { name: "philLapsley" }],
     [repositoryUpgrade, {}],
   ];
   const tree = () => fs.readdirSync(me, { recursive: true }).filter((f) => !String(f).startsWith(".git/"));

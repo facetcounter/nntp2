@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   addOwnConnection,
+  LineChanged,
+  moveOwnConnection,
   readOwnProfile,
   removeOwnConnection,
   updateOwnProfile,
   writeOwnProfile,
 } from "../src/own/profile.ts";
-import type { Connection } from "../src/profile.ts";
-import { newUser } from "./helpers.ts";
+import { type Connection, readProfile, writeProfile } from "../src/profile.ts";
+import { newUser, signedAt } from "./helpers.ts";
 
 const connection = (digit: string, others: Connection["others"] = []): Connection => ({
   publicKey: digit.repeat(64),
@@ -23,7 +25,8 @@ test("every change to the profile keeps the rest, with headers and connection fi
   const added = connection("b");
   const others = [{ key: "from-the-future", value: "x" }];
   const updated = "2026-12-09T00:00:00Z";
-  const start = { handle: "brianKantor", bio: "Hello.", connections: [kept], others };
+  const location = "https://codeberg.org/brianKantor/brianKantor-nntp2.git";
+  const start = { handle: "brianKantor", bio: "Hello.", location, connections: [kept], others };
   const changes = [
     {
       change: () => updateOwnProfile(me, identity, { handle: "brian" }),
@@ -39,6 +42,11 @@ test("every change to the profile keeps the rest, with headers and connection fi
       change: () => removeOwnConnection(me, identity, added.publicKey),
       after: start,
     },
+    {
+      before: { ...start, connections: [kept, added] },
+      change: () => moveOwnConnection(me, identity, kept.publicKey, kept.location, "https://example.com/new.git"),
+      after: { ...start, connections: [{ ...kept, location: "https://example.com/new.git" }, added] },
+    },
   ];
   for (const { before = start, change, after } of changes) {
     await writeOwnProfile(me, identity, { ...before, updated });
@@ -46,11 +54,44 @@ test("every change to the profile keeps the rest, with headers and connection fi
     const {
       handle,
       bio,
+      location: at,
       connections,
       others: headers,
       updated: time,
     } = (await readOwnProfile(me, identity.publicKey))!;
-    assert.deepEqual({ handle, bio, connections, others: headers }, after);
+    assert.deepEqual({ handle, bio, location: at, connections, others: headers }, after);
     assert.ok(time > updated, "a reader keeps the newest profile, so each change has a new time");
   }
+});
+
+test("a line that changed while its new address was read is left alone", async () => {
+  const { me, identity } = await newUser("brianKantor");
+  const line = connection("a");
+  await writeOwnProfile(me, identity, { connections: [line] });
+  const { publicKey, location } = line;
+  await assert.rejects(moveOwnConnection(me, identity, publicKey, "https://example.com/else.git", "x"), LineChanged);
+  await removeOwnConnection(me, identity, publicKey);
+  await assert.rejects(moveOwnConnection(me, identity, publicKey, location, "x"), LineChanged);
+  assert.deepEqual((await readOwnProfile(me, identity.publicKey))!.connections, []);
+});
+
+test("a location that is malformed or there twice is ignored, and the rest of the profile still reads", async () => {
+  const { identity } = await newUser("philLapsley");
+  const good = "https://codeberg.org/philLapsley/philLapsley-nntp2.git";
+  const reads = async (...locations: string[]) => {
+    const headers = [
+      ["handle", "philLapsley"],
+      ["updated", "2026-12-09T00:00:00Z"],
+    ] as [string, string][];
+    const raw = await signedAt(identity, 1, [...headers, ...locations.map((l): [string, string] => ["location", l])]);
+    const { handle, location, others } = await readProfile(raw, identity.publicKey);
+    assert.deepEqual([handle, others], ["philLapsley", []]);
+    return location;
+  };
+  assert.equal(await reads(), undefined);
+  assert.equal(await reads(good), good);
+  for (const bad of [[""], ["two words"], ["https://a.example/\u001b[2J"], [good, good], [good, "two words"]]) {
+    assert.equal(await reads(...bad), undefined, JSON.stringify(bad));
+  }
+  await assert.rejects(writeProfile(identity, { location: "two words" }), /bad location/);
 });

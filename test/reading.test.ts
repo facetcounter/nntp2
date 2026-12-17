@@ -392,7 +392,7 @@ test("troubleshooting tests what reading needs, and nothing about a sign-in", as
 
   // Someone else's profile where theirs was.
   const [connection] = (await own()).connections;
-  const other = await troubleshoot(dir, SSH, { ...connection!, publicKey: "a".repeat(64) });
+  const other = await troubleshoot(dir, SSH, { connection: { ...connection!, publicKey: "a".repeat(64) } });
   assert.equal(results(other)["The repository has their profile"], "problem");
 });
 
