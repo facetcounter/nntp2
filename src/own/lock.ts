@@ -6,7 +6,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { gitPath, isRepository } from "../git.ts";
+import { isRepository, ownGitFile } from "../git.ts";
 
 /** A change that waited too long for another one. Nothing was changed. */
 export class Busy extends Error {}
@@ -42,7 +42,7 @@ export async function changing<T>(meDir: string, work: () => Promise<T>): Promis
   if (!isRepository(dir)) return work();
 
   const letGo = await take(
-    await gitPath(dir, "nntp2-lock"),
+    ownGitFile(dir, "nntp2-lock"),
     "Another change to your content is still being saved. Nothing was changed. Try again in a moment.",
   );
   const lock: Lock = { meDir: dir, held: true };
@@ -63,7 +63,7 @@ export async function changing<T>(meDir: string, work: () => Promise<T>): Promis
 export async function sending<T>(meDir: string, work: () => Promise<T>): Promise<T> {
   if (!isRepository(meDir)) return work();
   const letGo = await take(
-    await gitPath(path.resolve(meDir), "nntp2-sending"),
+    ownGitFile(meDir, "nntp2-sending"),
     "Another publish of yours is still running. Nothing was changed. Try again once it is done.",
   );
   try {
