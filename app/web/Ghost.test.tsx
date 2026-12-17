@@ -189,7 +189,10 @@ describe("a stand-in for a missing reply of a ghost's", () => {
     expect(api.findGhost).toHaveBeenCalledWith(ref);
     const shown = await screen.findByText("The text of reply");
     const entry = shown.closest("li")!;
-    expect(within(entry).getByRole("status").textContent).toBe("The reply was found, and is in its place.");
+    // The item's acknowledgements have a place to speak too, so this finds the thread's by what it says.
+    expect(
+      within(entry).getByText("The reply was found, and is in its place.").closest('[role="status"]'),
+    ).not.toBeNull();
     expect(entry.contains(document.activeElement)).toBe(true);
     expect(within(entry).getByText("The text of answer")).toBeDefined();
     expect(screen.getByRole("button", { name: "Hide ghosts" })).toBeDefined();
