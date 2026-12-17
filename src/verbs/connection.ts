@@ -7,6 +7,8 @@ import {
   DisconnectError,
   findConnections,
   listConnections,
+  moveConnection,
+  type MoveRequest,
   refreshConnections,
 } from "../connections.ts";
 import { deleteCopy } from "../copies.ts";
@@ -14,8 +16,8 @@ import { readingAddress } from "../githubaddress.ts";
 import { GitHubError } from "../github.ts";
 import { dirName } from "../profile.ts";
 import { troubleshoot } from "../troubleshoot.ts";
-import type { Connections, Disconnected, FoundConnections, Troubleshooting } from "../views.ts";
-import { nothing, onlyFields, trimmedField } from "./input.ts";
+import type { Connections, Disconnected, FoundConnections, MovedConnection, Troubleshooting } from "../views.ts";
+import { flagField, nothing, onlyFields, trimmedField } from "./input.ts";
 import { defineVerb, type Paths, publishedUser, readyUser, Refused, refusing } from "./verb.ts";
 
 async function list(paths: Paths): Promise<Connections> {
@@ -102,6 +104,33 @@ export const connectionRemove = defineVerb<{ name: string }, Disconnected>({
   },
 });
 
+/** Reads a connection at another address. Uses the network, at that address alone. */
+export const connectionMove = defineVerb<MoveRequest, MovedConnection>({
+  thing: "connection",
+  action: "move",
+  changes: true,
+  publishes: "profile",
+  input(given) {
+    onlyFields(given, "name", "location", "confirm");
+    const name = trimmedField(given, "name");
+    const location = trimmedField(given, "location");
+    if (name === undefined) throw new Refused("give the name or the public key of the connection that moved");
+    return {
+      name,
+      ...(location === undefined ? {} : { location: readingAddress(location) }),
+      confirm: flagField(given, "confirm"),
+    };
+  },
+  async run(paths, request) {
+    const { identity } = await publishedUser(paths);
+    const done = await refusing(
+      moveConnection(paths.meDir, identity, paths.connectionsDir, request, paths.branch),
+      ConnectError,
+    );
+    return { ...(await list(paths)), ...done };
+  },
+});
+
 export const connectionPull = defineVerb<void, Connections>({
   thing: "connection",
   action: "pull",
@@ -132,6 +161,9 @@ export const connectionTroubleshoot = defineVerb<{ who: string }, Troubleshootin
     if (connection === undefined && !/[/:]/.test(location)) {
       throw new Refused(`you have no connection called ${who}, and it is not an address`);
     }
-    return troubleshoot(paths.connectionsDir, location, connection, paths.branch);
+    return troubleshoot(paths.connectionsDir, location, {
+      ...(connection === undefined ? {} : { connection, connections: profile.connections }),
+      ...(paths.branch === undefined ? {} : { branch: paths.branch }),
+    });
   },
 });

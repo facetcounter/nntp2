@@ -125,8 +125,8 @@ export function anonymousEnv(location: string, env: NodeJS.ProcessEnv = process.
 }
 
 /**
- * As `anonymousEnv`, for an address that a connection's profile gave and the
- * user never saw. Only HTTPS is read. Any other way of reading could reach
+ * As `anonymousEnv`, for an address that someone else's profile gave and the
+ * user did not type. Only HTTPS is read. Any other way of reading could reach
  * this computer's own files or network, or run a program.
  */
 function strangerEnv(location: string): NodeJS.ProcessEnv {
@@ -273,9 +273,10 @@ export async function gitPath(dir: string, name: string): Promise<string> {
  * Clones `url` into `dir`, which must not exist yet or be empty. With
  * `branch`, shows what that branch holds if the repository has it, and the
  * default branch if not. Reads it with no sign-in, also when it is your own.
+ * Set `httpsOnly` for an address that came from someone else's profile.
  */
-export async function clone(url: string, dir: string, branch?: string): Promise<void> {
-  await cloneWith([], anonymousEnv(url), url, dir, branch);
+export async function clone(url: string, dir: string, branch?: string, { httpsOnly = false } = {}): Promise<void> {
+  await cloneWith([], httpsOnly ? strangerEnv(url) : anonymousEnv(url), url, dir, branch);
 }
 
 /** As `clone`, for an address that the user never saw: only over HTTPS, and with no history. */

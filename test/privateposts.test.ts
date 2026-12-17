@@ -48,31 +48,31 @@ const originals = (async () => {
     await publish(who);
   }
   for (const who of all) await run(connectionPull, who);
-  return all;
+  return all.map((who) => {
+    const saved = tempDir("saved");
+    const dirs = [who.url, who.paths.meDir, who.paths.connectionsDir].map((dir, i) => ({
+      dir,
+      saved: path.join(saved, String(i)),
+    }));
+    for (const { dir, saved } of dirs) fs.cpSync(dir, saved, { recursive: true });
+    return { who, dirs };
+  });
 })();
 
-/** A copy of those three for one test, whose repositories fetch from and push to each other. */
+/**
+ * Those three as they were at first, for one test. They go back to the same
+ * paths, because each profile names the addresses of the others, and a fetch
+ * goes by those. So the tests in this file must run one after another, as they do.
+ */
 async function threePeople(): Promise<[phil: Person, brian: Person, tester: Person]> {
-  const dir = tempDir("three");
-  const url = (handle: string) => path.join(dir, handle, "remote");
-  const copies = (await originals).map((who): Person => {
-    const at = path.join(dir, who.handle);
-    const paths = {
-      meDir: path.join(at, "me"),
-      keyFile: path.join(at, "me", "identity.key"),
-      connectionsDir: path.join(at, "connections"),
-    };
-    fs.cpSync(who.url, url(who.handle), { recursive: true });
-    fs.cpSync(who.paths.meDir, paths.meDir, { recursive: true });
-    fs.cpSync(who.paths.connectionsDir, paths.connectionsDir, { recursive: true });
-    git(paths.meDir, "remote", "set-url", "origin", url(who.handle));
-    for (const other of PEOPLE) {
-      if (other === who.handle) continue;
-      git(path.join(paths.connectionsDir, other), "remote", "set-url", "origin", url(other));
+  const people = (await originals).map(({ who, dirs }) => {
+    for (const { dir, saved } of dirs) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.cpSync(saved, dir, { recursive: true });
     }
-    return { ...who, paths, url: url(who.handle) };
+    return who;
   });
-  return copies as [Person, Person, Person];
+  return people as [Person, Person, Person];
 }
 
 const threads = async (who: Person) => (await run(feedShow, who)).threads;

@@ -76,6 +76,22 @@ export function publicAddress(address: string): string | undefined {
   return isSsh(bare) ? undefined : bare;
 }
 
+/**
+ * Whether people read the same repository at both addresses, as far as can be
+ * told without reading them. GitHub does not tell names apart by their case.
+ */
+export function sameAddress(a: string, b: string): boolean {
+  const plain = (address: string): string => {
+    const found = githubRepository(withoutSignIn(address));
+    return found === undefined ? (publicAddress(address) ?? address) : httpsAddress(found).toLowerCase();
+  };
+  return plain(a) === plain(b);
+}
+
+/** `address` as one word of a command to copy. Someone else can have written it, and a shell would run what is in it. */
+export const shellWord = (address: string): string =>
+  /^[\w@%+=:,./~-]+$/.test(address) && !address.startsWith("~") ? address : `'${address.replaceAll("'", "'\\''")}'`;
+
 /** The two addresses of your own repository. */
 export interface OwnAddresses {
   /** Where people read you. */

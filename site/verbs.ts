@@ -103,6 +103,12 @@ export const VERBS: readonly Verb[] = [
     does: "Fetches every connection, so that each copy is what that person publishes now, edits and removals included.",
   },
   {
+    name: "connection move",
+    changes: true,
+    context: "connecting",
+    does: "Reads a connection at another address from now on, such as the one their profile says they moved to. It first checks that what is there is signed by the same key and is not older.",
+  },
+  {
     name: "connection troubleshoot",
     changes: false,
     does: "Tests what fetching a connection needs, from the network to the profile in their repository, and says what to do about what is wrong.",

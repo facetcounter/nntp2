@@ -20,7 +20,7 @@ the local app's API are two ways to call them, and a script is a third.
    all of them, `show` for one, `create`, `set` for changing a thing there
    is only one of, `edit` for a new version, `remove`. A person who knows
    `connection list` can then guess the next one. Give an act its own word
-   only when none of these fit, as with `pull` and `publish`.
+   only when none of these fit, as with `pull`, `move` and `publish`.
 3. Put a verb under the thing it acts on, not the thing it is used with.
    `item edit` works on a post, a reply or a message, so it is not under
    `post`.
@@ -86,6 +86,11 @@ the local app's API are two ways to call them, and a script is a third.
    also have `shown`, the `hash` that `repository changes` gave with the list
    that the user saw. Another program can write while the user reads the list.
    `repository discard` takes the same two, because there is no undo.
+8. A verb that finds out only while it runs that the user has to decide
+   something changes nothing and gives a `question` in its result, as
+   `connection move` does. `confirm: true` in the input is a yes. The command
+   asks through `asks`, and the app shows the question. Do not publish after a
+   result with a question: nothing was changed.
 
 ## Adding a verb
 
