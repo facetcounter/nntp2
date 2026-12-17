@@ -9,105 +9,18 @@ import { test, type TestContext } from "node:test";
 import { handleApi } from "../app/api.ts";
 import { root } from "../src/config.ts";
 import { checksOf, copyGhosts, progressOf } from "../src/ghosts.ts";
-import { type Item, REACTION_TYPE, readItem, writeItem } from "../src/item.ts";
+import { REACTION_TYPE } from "../src/item.ts";
 import type { Identity } from "../src/keys.ts";
-import { type Connection, writeProfile } from "../src/profile.ts";
 import { encryptionOf } from "../src/seal.ts";
-import { connectionCreate, connectionPull } from "../src/verbs/connection.ts";
+import { connectionCreate } from "../src/verbs/connection.ts";
 import { feedOf } from "../src/verbs/feed.ts";
 import { ghostCheck, ghostList, ghostPreview, hideGhosts } from "../src/verbs/ghost.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
-import { type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
-import type { Feed, ThreadView } from "../src/views.ts";
-import { git, publishedUser, type RemoteUser, running, tempDir, setUpUser } from "./helpers.ts";
-
-// The address of a ghost comes from someone else, so git is told to read none that is a path. The people here publish
-// at paths, so these tests allow it, as a user could. One test takes this away again.
-const allowPaths = path.join(tempDir("config"), "gitconfig");
-fs.writeFileSync(allowPaths, '[protocol "file"]\n allow = always\n');
-process.env["GIT_CONFIG_GLOBAL"] = allowPaths;
-
-const bytes = (s: string) => new TextEncoder().encode(s);
-const run = <Input, Result>(verb: Verb<Input, Result>, paths: Paths, given: object = {}) =>
-  verb.run(paths, verb.input(given));
-
-/** A `connection` line for someone. */
-const line = (to: Pick<RemoteUser, "identity" | "url">, names: Partial<Connection> = {}): Connection => ({
-  publicKey: to.identity.publicKey,
-  type: "pull",
-  location: to.url,
-  others: [],
-  ...names,
-});
-
-/** Publishes a profile that follows `connections`. */
-async function follow(user: RemoteUser, handle: string, connections: readonly Connection[]): Promise<void> {
-  const raw = await writeProfile(user.identity, { handle, connections });
-  fs.writeFileSync(path.join(user.work, user.identity.publicKey, "profile.txt"), raw);
-  push(user);
-}
-
-function push(user: RemoteUser): void {
-  git(user.work, "add", "-A");
-  git(user.work, "commit", "-qm", "more", "--allow-empty");
-  git(user.work, "push", "-q", "origin", "main");
-}
-
-let minute = 0;
-/** Signs an item and puts it in the user's working copy. `push` publishes it. Each is a minute after the last. */
-async function write(user: RemoteUser, text: string, to?: Item, more: Partial<Parameters<typeof writeItem>[1]> = {}) {
-  const { raw, key } = await writeItem(user.identity, {
-    created: new Date(Date.parse("2026-12-01T10:00:00Z") + 60_000 * minute++).toISOString(),
-    ...(to === undefined ? {} : { refs: [to.key] }),
-    body: bytes(text),
-    ...more,
-  });
-  const file = path.join(user.work, key.author, key.id, `${key.version}.txt`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, raw);
-  return readItem(raw, key);
-}
-const publish = async (...args: Parameters<typeof write>) => {
-  const item = await write(...args);
-  push(args[0]);
-  return item;
-};
-const refOf = ({ key }: Item) => `${key.author}/${key.id}`;
-
-/** What each thread says, with its replies under it. */
-const outline = (threads: readonly ThreadView[]): unknown[] =>
-  threads.map((t) => {
-    const said = t.item === undefined ? "missing" : `${t.item.ghost ? "ghost: " : ""}${t.item.text}`;
-    return t.replies.length === 0 ? said : [said, ...outline(t.replies)];
-  });
-
-/** Facet follows Phil. Phil follows Brian, whom facet does not follow. */
-async function three() {
-  const [phil, brian] = await Promise.all([publishedUser("philLapsley"), publishedUser("brianKantor")]);
-  await follow(phil, "philLapsley", [line(brian, { handle: "brianKantor", alias: "brian" })]);
-  const me = await setUpUser("facetcounter-test");
-  const paths = {
-    meDir: me.me,
-    keyFile: me.keyFile,
-    connectionsDir: tempDir("connections"),
-    ghostsDir: path.join(tempDir("cache"), "ghosts"),
-  };
-  await run(connectionCreate, paths, { location: phil.url, alias: "phil" });
-  const keyOfPhil = phil.identity.publicKey;
-  return {
-    me,
-    phil,
-    brian,
-    paths,
-    pull: () => run(connectionPull, paths),
-    /** The number beside Phil's name. Undefined when there is no ghost. */
-    mark: async () => (await feedOf(paths)).ghosts[keyOfPhil]?.latest,
-    list: () => run(ghostList, paths, { connection: "phil" }),
-    philCopy: path.join(paths.connectionsDir, "phil"),
-    brianCopy: path.join(paths.ghostsDir, brian.identity.publicKey),
-  };
-}
+import { type Paths, Refused } from "../src/verbs/verb.ts";
+import type { Feed } from "../src/views.ts";
+import { git, publishedUser, type RemoteUser, running, tempDir } from "./helpers.ts";
+import { allowPaths, follow, line, outline, publish, push, refOf, run, three, write } from "./ghosthelpers.ts";
 
 test("the number is what the last fetch brought, and a fetch that brings none empties the ghost", async () => {
   const { phil, brian, pull, mark, philCopy } = await three();
@@ -116,7 +29,7 @@ test("the number is what the last fetch brought, and a fetch that brings none em
   await write(phil, "I'll be there.", post);
   await publish(phil, "👍", undefined, { type: REACTION_TYPE, refs: [{ author: post.key.author, id: post.key.id }] });
   await pull();
-  assert.equal(await mark(), 2);
+  assert.equal(await mark(), 1, "two answers to one person");
   await pull();
   assert.equal(await mark(), 0);
 
@@ -142,6 +55,21 @@ test("the number is what the last fetch brought, and a fetch that brings none em
   assert.equal(git(philCopy, "rev-list", "--count", "HEAD").trim(), "1");
 });
 
+test("the number counts people: three answers to one ghost are 1, and answers to two are 2", async () => {
+  const { phil, brian, pull, mark } = await three();
+  const third = await publishedUser("third");
+  await follow(phil, "philLapsley", [line(brian), line(third)]);
+  const post = await publish(brian, "Lunch?");
+  for (const text of ["Yes.", "At noon.", "Bring cake."]) await write(phil, text, post);
+  push(phil);
+  await pull();
+  assert.equal(await mark(), 1);
+  await write(phil, "And you?", await publish(third, "Dinner?"));
+  await publish(phil, "Or both?", post);
+  await pull();
+  assert.equal(await mark(), 2);
+});
+
 test("a file that moved counts as one that was added", async () => {
   const { phil, brian, pull, mark } = await three();
   const post = await publish(brian, "Lunch?");
@@ -164,7 +92,7 @@ test("a copy that was just made counts all of it, and before-fetch is in the cop
   git(phil.work, "push", "-q", "origin", "main:refs/nntp2/before-fetch");
   fs.rmSync(philCopy, { recursive: true });
   await pull();
-  assert.equal(await mark(), 2);
+  assert.equal(await mark(), 1);
   const refs = (dir: string) => git(dir, "for-each-ref", "--format=%(refname)", "refs/nntp2");
   assert.doesNotMatch(refs(philCopy), /before-fetch/);
   await pull();

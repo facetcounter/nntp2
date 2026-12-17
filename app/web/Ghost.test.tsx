@@ -1,7 +1,7 @@
 /** The ghost beside a name, the check under a post, and the page of ghosts. */
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { Feed as FeedState, GhostView } from "../types.ts";
+import type { Feed as FeedState, GhostView, StandInView, ThreadView } from "../types.ts";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
 import { checkResult } from "./CheckGhosts.tsx";
@@ -54,14 +54,15 @@ beforeEach(() => {
   localStorage.setItem(TOLD, "told");
   vi.mocked(api.ghostProgress).mockResolvedValue({ checked: 0, of: 0 });
   vi.mocked(api.checkGhosts).mockReset();
+  vi.mocked(api.findGhost).mockReset();
   vi.mocked(api.previewGhost).mockReset();
 });
 
 describe("the ghost beside a name", () => {
-  test("says how many answers the last fetch brought, in the feed and in the list of connections", async () => {
+  test("says how many people the last fetch answered, in the feed and in the list of connections", async () => {
     await open({ feed: { ...plain, ghosts: { [PHIL]: { latest: 3 } } } });
     const marks = screen.getAllByRole("link", {
-      name: "phil answered people you do not follow 3 times in the last fetch",
+      name: "phil answered 3 people you do not follow in the last fetch",
     });
     expect(marks.map((m) => [m.textContent, m.getAttribute("href")])).toEqual([
       ["3", ghostsPage(PHIL)],
@@ -80,8 +81,8 @@ describe("the ghost beside a name", () => {
     expect(screen.queryByRole("link", { name: /you do not follow/ })).toBeNull();
   });
 
-  test("its words for one answer", () => {
-    expect(ghostMarkLabel("phil", 1)).toBe("phil answered people you do not follow 1 time in the last fetch");
+  test("its words for one person", () => {
+    expect(ghostMarkLabel("phil", 1)).toBe("phil answered 1 person you do not follow in the last fetch");
   });
 });
 
@@ -142,6 +143,77 @@ describe("checking a post", () => {
 
   test("with nobody to check", () => {
     expect(checkResult("phil", { of: 0, failed: 0, replies: 0 })).toBe("phil follows nobody whom you do not.");
+  });
+});
+
+describe("a stand-in for a missing reply of a ghost's", () => {
+  const ref = `${BRIAN}/reply`;
+  const answer = thread(item(PHIL, "answer", { name: "phil" }));
+  const standIn = (ghost: Partial<StandInView> = {}): ThreadView => ({
+    missing: { ref, author: BRIAN, ghost: { followed, located: true, earlier: true, ...ghost } },
+    replies: [answer],
+    reactions: [],
+  });
+  const standing = (ghost: Partial<StandInView> = {}) => feed(thread(post, [standIn(ghost)]));
+  const found = feed(thread(post, [thread({ ...reply, key: `${ref}/1` }, [answer])]));
+
+  test("says whose it is, that earlier replies may be missing, and which reply it looks for", async () => {
+    await open({ feed: standing() });
+    const entry = within(screen.getByText(/^A reply by someone you do not follow/).closest("li")!);
+    expect(entry.getByText("Earlier replies may be missing.")).toBeDefined();
+    expect(screen.getByText(/^A reply by someone you do not follow/).textContent).toBe(
+      "A reply by someone you do not follow: ghost brianKantor, as phil follows them",
+    );
+    expect(entry.getByRole("link", { name: /^Who this ghost is/ }).getAttribute("href")).toBe(ghostsPage(PHIL, BRIAN));
+    expect(
+      entry.getByRole("button", { name: "Look for it: the reply by brianKantor, as phil follows them" }),
+    ).toBeDefined();
+    expect(entry.getByText("This may read the repositories of several people.")).toBeDefined();
+    expect(entry.getByText("The text of answer")).toBeDefined();
+  });
+
+  test("has no button when nobody says where its author publishes, and says why the last lookup found nothing", async () => {
+    await open({
+      feed: standing({ located: false, problem: "It is not in their repository. They may have removed it." }),
+    });
+    expect(screen.queryByRole("button", { name: /^Look for it/ })).toBeNull();
+    expect(screen.getByText("None of your connections says where they publish.")).toBeDefined();
+    expect(screen.getByText("It is not in their repository. They may have removed it.")).toBeDefined();
+  });
+
+  test("puts what it found in its place, reads out the result, and keeps the focus in the thread", async () => {
+    vi.mocked(api.findGhost).mockResolvedValue(found);
+    const { user } = await open({ feed: standing() });
+    vi.mocked(api.feed).mockResolvedValue(found);
+    await user.click(screen.getByRole("button", { name: /^Look for it/ }));
+    expect(api.findGhost).toHaveBeenCalledWith(ref);
+    const shown = await screen.findByText("The text of reply");
+    const entry = shown.closest("li")!;
+    expect(within(entry).getByRole("status").textContent).toBe("The reply was found, and is in its place.");
+    expect(entry.contains(document.activeElement)).toBe(true);
+    expect(within(entry).getByText("The text of answer")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Hide ghosts" })).toBeDefined();
+  });
+
+  test("says when it found nothing, and the button keeps the focus", async () => {
+    const problem = "It is not in their repository. They may have removed it.";
+    vi.mocked(api.findGhost).mockResolvedValue(standing({ problem }));
+    const { user } = await open({ feed: standing() });
+    vi.mocked(api.feed).mockResolvedValue(standing({ problem }));
+    const look = screen.getByRole("button", { name: /^Look for it/ });
+    await user.click(look);
+    const said = `The reply was not found. ${problem}`;
+    await waitFor(() => expect(screen.getAllByRole("status").some((s) => s.textContent === said)).toBe(true));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Look for it/ }));
+  });
+
+  test("tells the first time who learns of it", async () => {
+    localStorage.clear();
+    const { user } = await open({ feed: standing() });
+    await user.click(screen.getByRole("button", { name: /^Look for it/ }));
+    expect(screen.getByRole("dialog", { name: "Read people you do not follow?" })).toBeDefined();
+    await user.click(button("Cancel"));
+    expect(api.findGhost).not.toHaveBeenCalled();
   });
 });
 

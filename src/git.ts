@@ -305,6 +305,66 @@ async function cloneWith(
 /** The most files that `peek` reads. Each can be a request of its own, and a stranger made the repository. */
 const PEEK_FILES = 10;
 
+/** A repository that is read a file at a time, as it is asked for. Nothing of it is kept once it is closed. */
+export interface Peeked {
+  /** The names in a directory of its tree. None when it is not there. */
+  list(dir: string): Promise<string[]>;
+  /** The bytes of a file, or undefined when it is not there. */
+  read(file: string): Promise<Uint8Array<ArrayBuffer> | undefined>;
+  /** Deletes all that was fetched. */
+  close(): void;
+}
+
+/**
+ * Starts to read the repository at `url` without keeping a copy of it: git
+ * fetches the names of its files, and then each file that is asked for. A host
+ * that cannot send one file at a time sends all of them, at depth 1. `branch`
+ * is as for `clone`. With `stranger`, the address came from someone else, and
+ * only HTTPS is read, as `cloneStranger` does. Call `close` when done.
+ */
+export async function openPeek(url: string, branch?: string, { stranger = false } = {}): Promise<Peeked> {
+  const env = stranger ? strangerEnv(url) : anonymousEnv(url);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-peek-"));
+  const close = () => fs.rmSync(dir, { recursive: true, force: true });
+  try {
+    // The trees alone. Git asks for each file as it is read.
+    const only = ["--no-checkout", "--depth=1", "--no-single-branch", "--filter=blob:none"];
+    await readFrom(url, ["clone", "--quiet", ...only, "--", url, dir], undefined, SHORT, env);
+  } catch (e) {
+    close();
+    throw e;
+  }
+  const empty = !hasCommits(dir);
+  const ref = branch !== undefined && hasRemoteBranch(dir, branch) ? `refs/remotes/origin/${branch}` : "HEAD";
+  /** The paths that `at` names in the tree, or with none, the names at its top. */
+  const names = async (at?: string) =>
+    (
+      await readFrom(
+        url,
+        ["ls-tree", "--name-only", "-z", ref, ...(at === undefined ? [] : ["--", at])],
+        dir,
+        SHORT,
+        env,
+      )
+    )
+      .split("\0")
+      .filter((name) => name !== "");
+  return {
+    async list(at) {
+      if (empty) return [];
+      const prefix = `${at.replace(/\/+$/, "")}/`;
+      if (prefix === "/") return names();
+      return (await names(prefix)).flatMap((name) => (name.startsWith(prefix) ? [name.slice(prefix.length)] : []));
+    },
+    async read(file) {
+      if (empty || (await names(file)).length === 0) return undefined;
+      // As text: a signed file is UTF-8, and one that is not fails its check either way.
+      return new TextEncoder().encode(await readFrom(url, ["cat-file", "blob", `${ref}:${file}`], dir, SHORT, env));
+    },
+    close,
+  };
+}
+
 /**
  * Reads a few files of the repository at `url` without keeping a copy of it.
  * `wanted` gives the path to read for a name at the top of the tree, if any.
@@ -316,27 +376,20 @@ export async function peek(
   wanted: (name: string) => string | undefined,
   branch?: string,
 ): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-peek-"));
+  const peeked = await openPeek(url, branch);
   try {
-    // The trees alone. Git asks for each file as it is read.
-    const only = ["--no-checkout", "--depth=1", "--no-single-branch", "--filter=blob:none"];
-    await readFrom(url, ["clone", "--quiet", ...only, "--", url, dir]);
     const found = new Map<string, Uint8Array<ArrayBuffer>>();
-    if (!hasCommits(dir)) return found;
-    const ref = branch !== undefined && hasRemoteBranch(dir, branch) ? `refs/remotes/origin/${branch}` : "HEAD";
-    const names = (await readFrom(url, ["ls-tree", "--name-only", "-z", ref], dir)).split("\0");
-    const files = names.flatMap((name) => {
+    const files = (await peeked.list("")).flatMap((name) => {
       const file = wanted(name);
       return file === undefined ? [] : [{ name, file }];
     });
     for (const { name, file } of files.slice(0, PEEK_FILES)) {
-      if ((await readFrom(url, ["ls-tree", "--name-only", ref, "--", file], dir)) === "") continue;
-      // As text: a signed file is UTF-8, and one that is not fails its check either way.
-      found.set(name, new TextEncoder().encode(await readFrom(url, ["cat-file", "blob", `${ref}:${file}`], dir)));
+      const bytes = await peeked.read(file);
+      if (bytes !== undefined) found.set(name, bytes);
     }
     return found;
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    peeked.close();
   }
 }
 

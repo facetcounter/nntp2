@@ -396,25 +396,67 @@ people's is fetched or shown until you ask.
 1. A thread whose top is missing, and was written by a ghost, is not in the
    feed. One that holds anything of yours stays, and so does one whose missing
    top is yours or a connection's: that was removed, or is not fetched yet.
-2. A ghost beside a connection's name says that they answer ghosts. The number
-   is how many of those answers the last fetch brought, and there is none when
-   it brought none. It opens a page with each ghost, what your connections'
-   profiles say about them, and what your connection wrote to them.
-3. "Preview their posts", on that page, copies the ghost's repository and shows
+2. A connection's answer to a ghost's reply that you do not have shows in the
+   thread it is in, under a stand-in for the missing reply, when the answer
+   says which thread that is. See "In a thread", below.
+3. A ghost beside a connection's name says that they answer ghosts. The number
+   is how many ghosts they answered in what the last fetch brought, each person
+   once, and there is none when it brought none. Only the author of what is
+   missing counts: an answer to a connection, further down under a stand-in, is
+   no answer to a ghost. It opens a page with each ghost, what your
+   connections' profiles say about them, and what your connection wrote to them,
+   also what is in the feed under a stand-in.
+4. "Preview their posts", on that page, copies the ghost's repository and shows
    their public posts. "Check for ghosts", under a connection's post, copies the
    repository of each ghost that its author follows, and shows their replies in
    the thread, in a colour of their own, until you press "Hide ghosts" or the
    app stops.
-4. The address comes from a `connection` line in a connection's profile, and
+5. The address comes from a `connection` line in a connection's profile, and
    only an `https://` one is read, or one on GitHub, which is read that way.
    With no such line, a ghost cannot be read. Everything is verified against the
    key in the line.
-5. Reading a ghost tells the host of their repository that someone at your
+6. Reading a ghost tells the host of their repository that someone at your
    address read it, as a fetch tells the host of a connection's. The app says so
    the first time.
-6. The copies are in `ghosts/`, and only these features read them. They can be
+7. The copies are in `ghosts/`, and only these features read them. They can be
    deleted at any time. When you add a ghost as a connection, their copy there
    goes.
+
+#### In a thread
+
+Phil posts, Brian replies, and Phil answers Brian. If you follow Phil and not
+Brian, Phil's answer names only Brian's reply, which you do not have. So a reply
+says which thread it is in, with a `thread` header: see "Threads" in the
+[format](docs/format.md). nntp2 writes it on every public reply.
+
+```
+phil   Which newsreader do you use?
+ └ 👻 A reply by someone you do not follow: brianKantor, as phil follows them   [Look for it]
+    └ phil   I tried that one, and it lost my settings.
+```
+
+1. A **stand-in** is the placeholder for a missing reply by a ghost, in the
+   thread that the answers to it name. There is one when you or a connection
+   wrote a public answer to it that names a post, every such answer names the
+   same post, and that post is here, public, starts a thread, and is yours or a
+   connection's. Otherwise the answer is hidden as above.
+2. It stands directly under the post, at the time of the earliest answer to it,
+   and everything public that answers it is under it. A line above it says
+   "Earlier replies may be missing": nobody can say how many there are between
+   it and the post. A private answer stays out of the thread, as ghost content.
+3. "Look for it" reads the missing reply from its author's repository. If that
+   answers another that is missing, it goes on to that, and so on up to the
+   post, so it may read the repositories of several people. It reads only those
+   files, and keeps no copy. The address is as in 5 above. With none for the
+   author of the stand-in there is no button, and it says "None of your
+   connections says where they publish."
+4. It stops at what you have, at what you or a connection wrote, at a reply it
+   cannot read or find, at a loop, and after 20 replies, and keeps what it found.
+   The next missing one is the new stand-in, and says why it was not found.
+5. What it found shows in its place, in the colour of a ghost. If the chain
+   leads to another thread, the answers go there with it: the chain decides,
+   not the header. It stays until "Hide ghosts" on the post, or until the app
+   stops.
 
 ## Implementation plan
 
@@ -454,7 +496,7 @@ src/own/choice.ts when the user chose to publish: on demand, or at once
 src/own/stopped.ts the groups you stopped reading
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
 src/copies.ts    making, updating, reading and deleting a copy of someone you do not follow (Node only)
-src/ghosts.ts    the people your connections answer, and what is known about them (Node only)
+src/ghosts.ts    the people your connections answer, what is known about them, and looking for their missing replies (Node only)
 src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
 src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, names
 src/connections.ts copies of your connections: find, connect, disconnect, list, clone, fetch, verify (Node only)
@@ -526,6 +568,7 @@ nntp2 feed show                                show what you and your connection
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
 nntp2 ghost preview <public key>               copy the repository of one of those, and show their posts
 nntp2 ghost check <ref>                        look for their replies to a connection's post
+nntp2 ghost find <ref>                         read a missing reply of theirs that stands in a thread
 nntp2 group list                               show your messages, by the people they are between
 nntp2 group pull                               read the people in your groups whom you do not follow
 nntp2 group stop --with <who>...               stop reading the group with exactly these people
@@ -784,8 +827,9 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     80 columns, so use `--json` for the exact text. Replies are indented to
     half the width and no further. A private item has a line that says who can
     read it. One that is not for you is left out. `👻` after a connection's name
-    says that they answer people you do not follow, with how many answers the
-    last fetch brought. The last line names the connections who have moved, and
+    says that they answer people you do not follow, with how many of them they
+    answered in the last fetch. A stand-in is a line that starts with `👻` and
+    says whose the missing reply is. The last line names the connections who have moved, and
     `connection pull` ends with it too.
 
     `ghost list` gives those people for one connection, from what is on disk.
@@ -793,7 +837,9 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     [Ghosts](#ghosts) says, and change nothing in `me/` or `connections/`.
     `ghost check` takes a public post of a connection's, says how many
     repositories it could read, and prints the thread with `👻` before the
-    author of each reply it found. Only that run shows them.
+    author of each reply it found. Only that run shows them. `ghost find` takes
+    the missing reply of a stand-in, and prints its thread with what it found,
+    or why it found nothing.
 15. `connection find` shows whom you could add. For an address, it reads the
     profile there. For a GitHub username, it lists the account's repositories
     whose names end in `-nntp2`, and reads the profile in up to 12 of them. It

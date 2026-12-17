@@ -11,7 +11,7 @@ import {
 } from "./connection.ts";
 import { feedShow } from "./feed.ts";
 import { fileGet, fileRemove } from "./file.ts";
-import { ghostCheck, ghostList, ghostPreview } from "./ghost.ts";
+import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./ghost.ts";
 import { groupList, groupPull, groupResume, groupStop } from "./group.ts";
 import { identityCreate, identitySet, identityShow } from "./identity.ts";
 import { itemEdit, itemRemove } from "./item.ts";
@@ -56,6 +56,7 @@ export const VERBS: readonly Verb[] = [
   ghostList,
   ghostPreview,
   ghostCheck,
+  ghostFind,
   groupList,
   groupPull,
   groupStop,

@@ -46,6 +46,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [33. Discard what is not published](#33-phil-discards-what-they-did-not-publish) | Phil | Phil |
 | [34. Publish everything at once](#34-brian-publishes-everything-at-once) | Brian, Phil | Phil |
 | [35. Move to another place](#35-phil-moves-to-another-place) | Phil, Brian | Brian |
+| [36. See an answer to someone you do not follow in its thread](#36-facetcounter-test-sees-phils-answer-to-brian-in-its-thread) | Phil, Brian, facetcounter-test | facetcounter-test |
 
 Two actions come up in every scenario:
 
@@ -167,8 +168,8 @@ one, so each person keeps a copy somewhere safe.
    facetcounter-test presses "Add and publish".
 3. **facetcounter-test** looks at the feed. Nothing is there: Brian's reply
    answers Phil, and facetcounter-test has no connection to Phil. In
-   "Connections" there is a ghost and a 2 beside "brian", for the reply and
-   the reaction. facetcounter-test presses it. The page that opens has the
+   "Connections" there is a ghost and a 1 beside "brian", for the one person
+   that the reply and the reaction answer. facetcounter-test presses it. The page that opens has the
    start of Phil's public key, and says "brian follows them as philLapsley."
    facetcounter-test presses "Back to the feed".
 4. **Phil** gives facetcounter-test the line from "Copy my connection info".
@@ -694,6 +695,26 @@ Brian, with `npm run sim` and no `--branch`. What you do here stays public.
 To put Phil back, move to the old address in the same way, let Brian follow, and
 finish.
 
+## 36. facetcounter-test sees Phil's answer to Brian in its thread
+
+facetcounter-test still follows only Phil, and Phil follows Brian.
+`npm run walkthrough` runs this one straight after 34.
+
+1. **Phil** posts "which newsreader do you use?" and publishes.
+2. **Brian** presses "Fetch", replies "tin, since forever", and publishes.
+3. **Phil** presses "Fetch", replies to Brian's reply "I tried that one, and it
+   lost my settings", and publishes.
+4. **facetcounter-test** presses "Fetch". Under Phil's post is "Earlier replies
+   may be missing.", then "A reply by someone you do not follow: brianKantor, as
+   phil follows them", and Phil's answer under that. Brian's reply is not there.
+   The ghost beside Phil's name has a 1.
+5. **facetcounter-test** presses "Look for it" beside it.
+
+**facetcounter-test sees** Brian's reply in its place, in the colour of a ghost,
+by "brianKantor, as phil follows them", with Phil's answer under it, and "The
+reply was found, and is in its place." "Hide ghosts" under the post takes it out,
+and the stand-in is back.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -733,6 +754,7 @@ says how to choose.
 | The page that a ghost opens | `ghost list <connection>` |
 | "Preview their posts" | `ghost preview <public key>` |
 | "Check for ghosts" | `ghost check <ref>` |
+| "Look for it" | `ghost find <ref>` |
 | The connections | `connection list` |
 | The page of messages | `group list` |
 | "Send" | `message create --with <who> -m <text>`, with `--with` once for each person |
@@ -758,6 +780,8 @@ Three things are only there:
 | Another person's change is missing | Check that they published, then press "Fetch" |
 | Someone's reply never appears | Add them as a connection, or press "Check for ghosts" under the post |
 | A ghost beside a connection's name | They answer people you do not follow. Press it to see whom |
+| "A reply by someone you do not follow" in a thread | A connection answered it. Press "Look for it" to read it from its author's repository |
+| "None of your connections says where they publish" under such a reply | Nobody you follow has a connection line for its author, so it cannot be read |
 | "[image: …]" in place of a picture | The file is missing or was changed, or it is on another site. The app loads nothing from other sites |
 | "another connection is already called …" | Enter another display name |
 | "Something stops a publish" at the top | Press it, fix the problems listed there, then publish. "Remove" beside one deletes the file it names |

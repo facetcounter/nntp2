@@ -245,6 +245,9 @@ What a command is called, what it takes and how it prints are in the
    and code that follows a thread by its depth runs out of stack.
 4. `readTrees` drops problems without a word: a file that fails is missing. Listing
    problems is for `readTree`, which `publish` uses on your own tree.
+5. `peek` and `openPeek` in `src/git.ts` read a repository a file at a time and
+   delete what they fetched when done. `openPeek` keeps it open for several
+   reads, so call `close` in a `finally`.
 
 ## Writing the profile
 

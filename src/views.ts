@@ -369,6 +369,20 @@ export interface MissingView {
   readonly author: string;
   /** What you call the author, if you have a name for them. */
   readonly name?: string;
+  /** Set when it is a stand-in: a reply by a ghost, placed in the thread that the answers to it name. */
+  readonly ghost?: StandInView;
+}
+
+/** What is known about a missing reply by a ghost, which stands in a thread. See "Ghosts" in the README. */
+export interface StandInView {
+  /** Who of your connections follows its author, and as whom. Absent when none does. */
+  readonly followed?: FollowerView;
+  /** Whether any connection says where its author publishes, so that it can be looked for. */
+  readonly located: boolean;
+  /** Whether there may be more missing replies between it and the post. */
+  readonly earlier: boolean;
+  /** Why the last lookup did not find it. */
+  readonly problem?: string;
 }
 
 /** One piece of content, or a placeholder for it, with what responds to it. */
@@ -392,8 +406,8 @@ export interface Feed {
   /** Each post, or placeholder, with its replies under it, the latest activity first. */
   readonly threads: readonly ThreadView[];
   /**
-   * By public key, each connection that answers ghosts, and how many of those
-   * answers came with the last fetch.
+   * By public key, each connection that answers ghosts, and how many ghosts
+   * they answered in what the last fetch brought: each person once.
    */
   readonly ghosts: Readonly<Record<string, { readonly latest: number }>>;
   /** By `<public key>/<contentid>`, each post that was checked for ghosts since this process started. */

@@ -561,6 +561,17 @@ export const useCheckGhosts = () =>
     { doing: "Checking for ghosts…", failed: "Could not check for ghosts.", done: "Checked for ghosts." },
     { mutationKey: GHOSTS },
   );
+/**
+ * Reads a missing reply of a ghost's, and those above it. As a check, it
+ * changes nothing of yours. `then` runs also once the stand-in is out of the page.
+ */
+export const useFindGhost = (then: (feed: Feed) => void) =>
+  useChange(
+    FEED,
+    api.findGhost,
+    { doing: "Looking for the reply…", failed: "Could not look for the reply.", done: "Looked for the reply." },
+    { mutationKey: GHOSTS, then },
+  );
 export const useHideGhosts = () =>
   useChange(
     FEED,

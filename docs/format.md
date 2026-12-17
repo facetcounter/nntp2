@@ -117,6 +117,7 @@ created: 2026-12-09T03:57:46Z
 type: text/markdown
 title: Hello
 ref: <public key>/<contentid>
+thread: <public key>/<contentid>
 
 The body.
 ```
@@ -129,6 +130,7 @@ The body.
 | `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, and `application/x-nntp2-private` for a private item. `application/x-nntp2-message`, for a message, occurs only inside a private item. |
 | `title`   | 0–1   | Display title.                                           |
 | `ref`     | 0+    | An item this one responds to.                            |
+| `thread`  | 0–1   | The post that started the thread this response is in: `<public key>/<contentid>`. See "Threads". |
 | `file`    | 0–4   | An image this item may show: `<sha256>.<ext>`. See "Files". |
 
 The key is inside the signed bytes, so a valid file cannot be passed off as
@@ -147,6 +149,33 @@ A response is an ordinary item with one or more `ref` headers. It belongs to
 the responder, is signed by the responder, and lives in the responder's own
 tree. The author of the original has no say over it and does not need to
 know about it.
+
+### Threads
+
+A response may say which thread it is in, with a `thread` header that names
+the post at its top: `<public key>/<contentid>`, with no version. A thread
+belongs to the post, whichever version. The header is the author's claim, and
+it does not change what the response answers: the first `ref` says that.
+
+Rules for writers:
+
+1. A response to a post names that post.
+2. A response to a response copies the `thread` of what it answers, as the
+   writer has it. With none to copy, it has none.
+3. An edit keeps it, as it keeps each `ref`.
+4. A private item never has it, neither in its file nor sealed inside. It would
+   show which thread a private response is in.
+
+Rules for readers:
+
+1. Ignore it when it is malformed, when there are several, when the item has
+   no `ref`, and on a reaction, a message and a private item. None of these
+   makes the item invalid.
+2. Use it only while the chain of `ref` headers from the response to a post
+   has a gap. Where the chain is whole, the chain decides.
+3. It lets a reader place a response under a post when the item it answers is
+   missing, such as a reply by someone the reader does not follow. Two
+   responses to one missing item that name different posts place neither.
 
 ### Reactions
 
@@ -177,8 +206,8 @@ A private item is one that only the readers its author chose can open. It is
 in the author's repository like any other item, and anyone can check who
 signed it. Its type, title, references and text are sealed inside its body.
 
-The outer item has `type: application/x-nntp2-private` and no `title`, `ref`
-or `file` header. Its body is bytes, in this order:
+The outer item has `type: application/x-nntp2-private` and no `title`, `ref`,
+`thread` or `file` header. Its body is bytes, in this order:
 
 | Part     | Bytes        | What it is |
 |----------|--------------|------------|
@@ -250,6 +279,7 @@ Rules for readers:
 5. A response to a private item is private, to the same readers. Its `ref`
    would otherwise show what it answers.
 6. A private item has no images yet. Ignore an inner `file` header.
+7. A private item has no `thread`. Ignore one, inside or out.
 
 Anyone can still see that the author published something private, when, its
 size to the nearest power of two, and how many can read it. It stays public

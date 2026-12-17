@@ -1,12 +1,15 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { whoCanRead } from "../../src/privacy.ts";
 import type { ItemView, MissingView, ThreadView } from "../types.ts";
 import { CheckGhosts } from "./CheckGhosts.tsx";
-import { PublicKey, when } from "./common.tsx";
+import { Notice, PublicKey, when } from "./common.tsx";
+import { moveFocus } from "./focus.ts";
 import { GhostAuthor, GhostMark } from "./Ghost.tsx";
 import { everyVersion, versionOf } from "./itemKey.ts";
 import { Markdown } from "./Markdown.ts";
 import { Own } from "./Own.tsx";
 import { Respond } from "./Respond.tsx";
+import { StandIn } from "./StandIn.tsx";
 import type { FeedActions } from "./useFeedActions.ts";
 
 /** Replies indent under their parent up to this depth, and no further. */
@@ -32,17 +35,30 @@ export function Thread(props: {
   // Respond to the version shown. A placeholder has no version to give.
   const ref = thread.item?.key ?? thread.missing!.ref;
   const shown = thread.item === undefined ? undefined : versionOf(thread.item);
+  // A stand-in and the reply found in its place have one key, so this stays while one becomes the other.
+  const [looked, setLooked] = useState<string>();
+  const spot = useRef<HTMLDivElement>(null);
+  const isItem = thread.item !== undefined;
+  useLayoutEffect(() => {
+    // The button is gone once the reply is in its place, whichever comes first. The focus stays here, in the thread.
+    if (looked !== undefined && isItem) moveFocus(null, spot.current);
+  }, [looked, isItem]);
   return (
     <li data-testid="thread" hidden={props.hidden}>
-      {thread.item !== undefined ? (
-        <Own item={thread.item} what={depth === 0 ? "post" : "reply"} actions={actions}>
-          <Item item={thread.item} toVersion={thread.toVersion} parentVersion={parentVersion} />
-        </Own>
-      ) : (
-        <Missing missing={thread.missing!} />
-      )}
+      <div ref={spot} tabIndex={-1} className="spot">
+        {thread.item !== undefined ? (
+          <Own item={thread.item} what={depth === 0 ? "post" : "reply"} actions={actions}>
+            <Item item={thread.item} toVersion={thread.toVersion} parentVersion={parentVersion} />
+          </Own>
+        ) : thread.missing!.ghost !== undefined ? (
+          <StandIn missing={thread.missing!} onResult={setLooked} />
+        ) : (
+          <Missing missing={thread.missing!} />
+        )}
+        {(thread.missing?.ghost !== undefined || looked !== undefined) && <Notice className="muted">{looked}</Notice>}
+      </div>
       <Respond reactions={thread.reactions} refKey={ref} isPrivate={thread.item?.private} actions={actions} />
-      {thread.item !== undefined && depth === 0 && <CheckGhosts post={thread.item} />}
+      {thread.item !== undefined && depth === 0 && <CheckGhosts post={thread.item} ghosts={hasGhosts(thread)} />}
       {thread.replies.length > 0 && (
         <ul className={depth < MAX_INDENT ? "replies" : "replies flat"}>
           {thread.replies.map((r) => (
@@ -58,6 +74,17 @@ export function Thread(props: {
       )}
     </li>
   );
+}
+
+/** Whether anything in a thread was found in a ghost's repository. */
+function hasGhosts(thread: ThreadView): boolean {
+  const next = [...thread.replies];
+  for (let t = next.pop(); t !== undefined; t = next.pop()) {
+    if (t.item?.ghost) return true;
+    // Not `push(...)`: a stranger decides how many replies there are.
+    for (const reply of t.replies) next.push(reply);
+  }
+  return false;
 }
 
 /** One item. Other people's text is shown as text or as Markdown, never as HTML. */

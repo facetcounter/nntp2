@@ -10,8 +10,12 @@
 import path from "node:path";
 import { fewAtOnce, makeCopy, problemOf, readCopy } from "./copies.ts";
 import { buildThreads, contentKey, type FeedOptions, followerView, type GhostContent } from "./feed.ts";
-import type { Item } from "./item.ts";
+import { openPeek, type Peeked } from "./git.ts";
+import { isReaction, type Item, readItem } from "./item.ts";
+import { isMessage } from "./message.ts";
+import { isSealed } from "./private.ts";
 import type { Connection, Profile } from "./profile.ts";
+import { VERSION } from "./ref.ts";
 import type { Answers, GhostProgress, Ghosts, GhostView } from "./views.ts";
 
 /** What one check of a post found. */
@@ -44,6 +48,134 @@ export function keepCheck(meDir: string, post: string, check: PostCheck | undefi
   checks.set(dir, of);
   if (check === undefined) of.delete(post);
   else of.set(post, check);
+}
+
+/** What a lookup of a missing reply by a ghost found. See "Look for it" under "Ghosts" in the README. */
+export interface Lookup {
+  /** The post whose thread the missing reply was in: `<public key>/<contentid>`. */
+  readonly post: string;
+  /** What it read, each verified: the newest version of each reply, from the missing one up. */
+  readonly items: readonly Item[];
+  /** The missing reply it stopped at, which stands in the thread now. Absent when nothing is left to stand in. */
+  readonly standIn?: string;
+  /** Why it stopped at the stand-in. */
+  readonly problem?: string;
+}
+
+/** What lookups found, by the user's content repository and then by the missing reply they started at. */
+const lookups = new Map<string, Map<string, Lookup>>();
+
+/** What every lookup since this process started found, by the missing reply it started at. */
+export const lookupsOf = (meDir: string): ReadonlyMap<string, Lookup> => lookups.get(path.resolve(meDir)) ?? new Map();
+
+/** Keeps what a lookup that started at `missing` found. */
+export function keepLookup(meDir: string, missing: string, lookup: Lookup): void {
+  const dir = path.resolve(meDir);
+  const of = lookups.get(dir) ?? new Map<string, Lookup>();
+  lookups.set(dir, of);
+  of.set(missing, lookup);
+}
+
+/** Forgets what every lookup in the thread of `post` found. */
+export function forgetLookups(meDir: string, post: string): void {
+  const of = lookups.get(path.resolve(meDir));
+  for (const [missing, lookup] of of ?? []) if (lookup.post === post) of!.delete(missing);
+}
+
+/** The most replies that one lookup reads. Each is a request or more, and a stranger decides how long a chain is. */
+export const MOST_LOOKED_UP = 20;
+
+/** Why a lookup found nothing where a reply should be. */
+export const NOT_THERE = "It is not in their repository. They may have removed it.";
+export const NO_ADDRESS = "None of your connections says where they publish.";
+
+/** What a lookup needs to know of the user's own library. */
+export interface LookingFrom {
+  /** Whether the user has the content: `<public key>/<contentid>`. */
+  readonly has: (id: string) => boolean;
+  /** Whether someone is a ghost: neither the user nor a connection. */
+  readonly isGhost: (publicKey: string) => boolean;
+  /** Where any connection says that someone publishes. */
+  readonly locations: (publicKey: string) => readonly string[];
+  readonly branch?: string;
+}
+
+/**
+ * Reads the missing reply `missing` from its author's repository, and the one
+ * that it answers if that is missing too, and so on up to the post. Uses the
+ * network, over HTTPS only, and keeps no copy. Stops at what the user has, at
+ * what a connection or the user wrote, at what cannot be read, at a loop, and
+ * after `MOST_LOOKED_UP`, and keeps what it found until then.
+ */
+export async function lookFor(missing: string, post: string, from: LookingFrom): Promise<Lookup> {
+  const items: Item[] = [];
+  const read = new Set<string>();
+  const peeked = new Map<string, Peeked>();
+  const stop = (standIn: string, problem: string): Lookup => ({ post, items, standIn, problem });
+  try {
+    for (let at = missing; ;) {
+      const [author, id] = at.split("/") as [string, string];
+      // The chain is whole, or a loop closes, or what is missing is not a ghost's and shows as any other.
+      if (from.has(at) || read.has(at) || !from.isGhost(author)) return { post, items };
+      if (read.size >= MOST_LOOKED_UP)
+        return stop(at, `It stopped after ${MOST_LOOKED_UP} replies. Look again to go on.`);
+      let repository = peeked.get(author);
+      if (repository === undefined) {
+        const locations = from.locations(author);
+        if (locations.length === 0) return stop(at, NO_ADDRESS);
+        const why: string[] = [];
+        for (const location of locations) {
+          try {
+            repository = await openPeek(location, from.branch, { stranger: true });
+            break;
+          } catch (e) {
+            why.push(`Could not read ${location}: ${e instanceof Error ? e.message : String(e)}`);
+          }
+        }
+        if (repository === undefined) return stop(at, why.join(" "));
+        peeked.set(author, repository);
+      }
+      let item: Item | undefined;
+      try {
+        item = await newestOf(repository, author, id);
+      } catch (e) {
+        return stop(at, `Could not read their repository: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      if (item === undefined) return stop(at, NOT_THERE);
+      items.push(item);
+      read.add(at);
+      if (item.refs.length === 0) return { post, items };
+      at = contentKey(item.refs[0]!);
+    }
+  } finally {
+    for (const repository of peeked.values()) repository.close();
+  }
+}
+
+/**
+ * The highest version of one item in a repository, verified as that item by
+ * that key. Undefined when it is not there, or is not a public reply that
+ * the feed could show: one that fails, is private, a message or a reaction.
+ * Throws when the repository cannot be read.
+ */
+async function newestOf(repository: Peeked, author: string, id: string): Promise<Item | undefined> {
+  const versions = (await repository.list(`${author}/${id}`))
+    .flatMap((name) => {
+      const version = name.endsWith(".txt") ? name.slice(0, -".txt".length) : "";
+      return VERSION.test(version) && Number.isSafeInteger(Number(version)) ? [Number(version)] : [];
+    })
+    .sort((a, b) => b - a);
+  const [version] = versions;
+  if (version === undefined) return undefined;
+  const bytes = await repository.read(`${author}/${id}/${version}.txt`);
+  if (bytes === undefined) return undefined;
+  try {
+    // With no encryption key: nothing private opens, and a private item is not a reply here.
+    const item = await readItem(bytes, { author, id, version });
+    return isSealed(item) || isMessage(item) || isReaction(item) ? undefined : item;
+  } catch {
+    return undefined;
+  }
 }
 
 /** A ghost to read, and where any connection says they publish. */

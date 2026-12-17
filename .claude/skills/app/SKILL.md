@@ -248,7 +248,16 @@ the [connections skill](../connections/SKILL.md).
 3. Mark a ghost's item with the word "ghost" as well as the colour `--ghost`.
    The link beside a name is an icon with a whole sentence as its label.
 4. Say what reading a ghost tells their host, with `TellHost`, before the first
-   preview or check. Do not start either for any other reason than a press.
+   preview, check or lookup. Do not start any of them for any other reason than
+   a press.
+5. Show a stand-in with `StandIn` in `app/web/StandIn.tsx`, and name its ghost as
+   any ghost. Its button says which reply it looks for, and there is none when
+   `located` is false. A stand-in and the reply found in its place have one key,
+   so `Thread` keeps the result in its own `Notice` and moves the focus there
+   once the button is gone.
+6. Offer "Hide ghosts" under any post whose thread has something found in a
+   ghost's repository, also one of yours. It takes out what checks and lookups
+   found.
 
 ## Messages
 

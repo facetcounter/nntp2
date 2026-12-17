@@ -16,6 +16,7 @@ import type {
   ReactionView,
   ReaderView,
   Sent,
+  StandInView,
   ThreadView,
 } from "./views.ts";
 
@@ -57,6 +58,8 @@ interface Next {
   readonly depth: number;
   /** The version shown of what it answers. */
   readonly shownVersion?: number;
+  /** Set when it is a stand-in under its post. Only public answers go under it. */
+  readonly standIn?: true;
 }
 
 /** `<public key>/<contentid>`: one piece of content, whatever the version. */
@@ -76,38 +79,52 @@ export interface FeedOptions {
   readonly roots?: readonly string[];
   /** Tells whether any version of an item of yours was published. */
   readonly sent?: (key: ItemKey) => Sent;
+  /**
+   * More stand-ins, as lookups left them: by the missing item, the post whose
+   * thread it is in. Each is `<public key>/<contentid>`.
+   */
+  readonly placed?: ReadonlyMap<string, string>;
+  /** What to say about a stand-in, by the missing item, and the public key of each who answered it. */
+  readonly standIn?: (ref: string, answeredBy: readonly string[]) => StandInView;
 }
 
 /** The threads, and what connections wrote in a thread whose missing top is by a ghost. */
 export interface Threads {
   readonly threads: ThreadView[];
   readonly ghostContent: readonly GhostContent[];
+  /** Each stand-in in the threads, by the missing item: the post it is under. Each is `<public key>/<contentid>`. */
+  readonly standIns: ReadonlyMap<string, string>;
 }
 
-/** One item of a connection's in a thread that a ghost started and that you do not have the top of. */
+/**
+ * One item of a connection's that answers a ghost: in a thread that a ghost
+ * started and that you do not have the top of, or straight under a stand-in.
+ */
 export interface GhostContent {
   /** The version shown. */
   readonly item: Item;
-  /** The missing content: `<public key>/<contentid>`. */
+  /** The missing content: `<public key>/<contentid>`. Its author is the ghost. */
   readonly top: string;
 }
 
 /**
- * Counts, for each connection, the ghost content that the last fetch brought.
- * `added` has the paths of the files that came with it, by public key. With
- * none for a connection, all of theirs is new.
+ * Counts, for each connection that answers ghosts, the ghosts it answered in
+ * what the last fetch brought: each person once, however often. `added` has
+ * the paths of the files that came with it, by public key. With none for a
+ * connection, all of theirs is new.
  */
 export function countGhosts(
   content: readonly GhostContent[],
   added: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): Feed["ghosts"] {
-  const latest: Record<string, { latest: number }> = {};
-  for (const { item } of content) {
+  const people = new Map<string, Set<string>>();
+  for (const { item, top } of content) {
     const { author } = item.key;
-    const of = (latest[author] ??= { latest: 0 });
-    if (added.get(author)?.has(itemPath(item.key)) ?? true) of.latest++;
+    const of = people.get(author) ?? new Set<string>();
+    people.set(author, of);
+    if (added.get(author)?.has(itemPath(item.key)) ?? true) of.add(top.split("/")[0]!);
   }
-  return latest;
+  return Object.fromEntries([...people].map(([author, of]) => [author, { latest: of.size }]));
 }
 
 const itemPath = (key: ItemKey): string => `${formatRef(key)}.txt`;
@@ -135,6 +152,11 @@ export function buildFeed(
  *
  * A thread whose top is missing and was written by a ghost is left out, unless
  * something in it is yours. What connections wrote in it is in `ghostContent`.
+ *
+ * A missing reply by a ghost is a stand-in under a post instead, when public
+ * answers to it by you or a connection say that it is in the thread of that
+ * post, and none says another. The post must be here, public, and yours or a
+ * connection's. Only public answers go under it. See "Ghosts" in the README.
  *
  * A private item that was not opened is left out, with no placeholder, and so
  * is a message: `groupsOf` in `src/message.ts` has those.
@@ -196,6 +218,15 @@ export function buildThreads(
     }
   }
 
+  const standIns = standInsOf(shown, children, isGhost, options.placed);
+  for (const [missing, post] of standIns) {
+    const replies = children.get(post) ?? [];
+    children.set(post, replies);
+    replies.push(missing);
+  }
+  /** The answers that go under a stand-in: public ones. */
+  const isPublic = (id: string) => shown.get(id)?.latest.to === undefined;
+
   const visited = new Set<string>();
   const roots: { at: number; key: string; thread: ThreadView }[] = [];
   const ghostContent: GhostContent[] = [];
@@ -218,14 +249,32 @@ export function buildThreads(
     return { ...view, ghost: true, ...(followed === undefined ? {} : { followed }) };
   };
 
-  /** The content `id`, or a placeholder for it, with `replies`. `shownVersion` is the version shown of what it answers. */
-  const threadView = (id: string, replies: readonly ThreadView[], shownVersion: number | undefined): ThreadView => {
+  /**
+   * The content `id`, or a placeholder for it, with `replies`. `shownVersion`
+   * is the version shown of what it answers. `answeredBy` is set on a stand-in.
+   */
+  const threadView = (
+    id: string,
+    replies: readonly ThreadView[],
+    shownVersion: number | undefined,
+    answeredBy?: readonly string[],
+  ): ThreadView => {
     const base = { replies, reactions: reactionViews(id) };
     const content = shown.get(id);
     if (content === undefined) {
       const [author] = id.split("/") as [string];
       const name = names.get(author);
-      return { missing: { ref: id, author, ...(name === undefined ? {} : { name }) }, ...base };
+      const ghost =
+        answeredBy === undefined ? undefined : (options.standIn?.(id, answeredBy) ?? { located: false, earlier: true });
+      return {
+        missing: {
+          ref: id,
+          author,
+          ...(name === undefined ? {} : { name }),
+          ...(ghost === undefined ? {} : { ghost }),
+        },
+        ...base,
+      };
     }
     const toVersion = content.latest.refs[0]?.version;
     const other = shownVersion !== undefined && toVersion !== undefined && toVersion !== shownVersion;
@@ -236,14 +285,18 @@ export function buildThreads(
     };
   };
 
+  /** When `id` was first made, or for a stand-in, when the earliest public answer to it was. */
+  const madeAt = (id: string): number => {
+    const content = shown.get(id);
+    if (content !== undefined) return Date.parse(content.earliest.created);
+    return Math.min(...(children.get(id) ?? []).filter(isPublic).map(madeAt));
+  };
+
   /** The replies to `id` that are in no thread yet, oldest first. One that is in a thread is where a loop closes. */
   const repliesTo = (id: string): string[] =>
     (children.get(id) ?? [])
       .filter((child) => !visited.has(child))
-      .sort(
-        (a, b) =>
-          Date.parse(shown.get(a)!.earliest.created) - Date.parse(shown.get(b)!.earliest.created) || compare(a, b),
-      );
+      .sort((a, b) => madeAt(a) - madeAt(b) || compare(a, b));
 
   /**
    * Adds the thread that `root` starts. It keeps its own list of what is next
@@ -255,7 +308,7 @@ export function buildThreads(
     const all: Item[] = [];
     const next: Next[] = [{ id: root, siblings: top, depth: 0 }];
     for (let now = next.pop(); now !== undefined; now = next.pop()) {
-      const { id, siblings, depth, shownVersion } = now;
+      const { id, siblings, depth, shownVersion, standIn } = now;
       visited.add(id);
       const latest = shown.get(id)?.latest;
       at = Math.max(
@@ -266,15 +319,25 @@ export function buildThreads(
       if (latest !== undefined) all.push(latest);
       for (const reaction of reactionItems.get(id) ?? []) all.push(reaction);
       const replies: ThreadView[] = [];
-      siblings.push(threadView(id, replies, shownVersion));
+      // What is private stays with the ghost, out of this thread.
+      const under = standIn ? repliesTo(id).filter(isPublic) : repliesTo(id);
+      const answeredBy = standIn ? [...new Set(under.map((child) => shown.get(child)!.latest.key.author))] : undefined;
+      siblings.push(threadView(id, replies, shownVersion, answeredBy));
+      if (standIn) {
+        for (const child of under) {
+          const answer = shown.get(child)!.latest;
+          if (connections.has(answer.key.author)) ghostContent.push({ item: answer, top: id });
+        }
+      }
       const deeper = depth < MAX_DEPTH;
       // The last one added is taken first, so the oldest goes last.
-      for (const child of repliesTo(id).reverse()) {
+      for (const child of under.reverse()) {
         next.push({
           id: child,
           siblings: deeper ? replies : siblings,
           depth: deeper ? depth + 1 : depth,
           ...(latest === undefined ? {} : { shownVersion: latest.key.version }),
+          ...(standIns.get(child) === id && !visited.has(child) ? { standIn: true } : {}),
         });
       }
     }
@@ -286,7 +349,7 @@ export function buildThreads(
   };
   const finish = (): Threads => {
     roots.sort((a, b) => b.at - a.at || compare(a.key, b.key));
-    return { threads: roots.map((r) => r.thread), ghostContent };
+    return { threads: roots.map((r) => r.thread), ghostContent, standIns };
   };
 
   if (options.roots !== undefined) {
@@ -300,6 +363,8 @@ export function buildThreads(
   }
   for (const id of new Set([...children.keys(), ...reactions.keys()])) {
     if (shown.has(id)) continue;
+    // A stand-in is in its post's thread. What is left of it is private, and starts one as before.
+    if (standIns.has(id) && repliesTo(id).length === 0) continue;
     start(id);
   }
   // What is left is replies in a loop, which no post or placeholder leads to.
@@ -313,6 +378,42 @@ export function buildThreads(
   }
 
   return finish();
+}
+
+/**
+ * The stand-ins: by each missing reply by a ghost, the post whose thread it is
+ * in. Public answers by you or a connection name the post in their `thread`,
+ * and none names another. The post is here, public, starts a thread, and is
+ * yours or a connection's. `placed` adds those that lookups left.
+ */
+function standInsOf(
+  shown: ReadonlyMap<string, Content>,
+  children: ReadonlyMap<string, readonly string[]>,
+  isGhost: (publicKey: string) => boolean,
+  placed: ReadonlyMap<string, string> = new Map(),
+): Map<string, string> {
+  const isPost = (id: string) => {
+    const latest = shown.get(id)?.latest;
+    return latest !== undefined && latest.refs.length === 0 && latest.to === undefined && !isGhost(latest.key.author);
+  };
+  const missing = (id: string) => !shown.has(id) && isGhost(id.split("/")[0]!);
+  const found = new Map<string, string>();
+  for (const [target, replies] of children) {
+    if (!missing(target)) continue;
+    const named = new Set<string>();
+    for (const reply of replies) {
+      const { latest } = shown.get(reply)!;
+      if (latest.thread === undefined || latest.to !== undefined || isGhost(latest.key.author)) continue;
+      named.add(contentKey(latest.thread));
+    }
+    // Two that differ cannot both be right, and nothing says which is.
+    const [post] = named;
+    if (named.size === 1 && isPost(post!)) found.set(target, post!);
+  }
+  for (const [target, post] of placed) {
+    if (!found.has(target) && missing(target) && isPost(post) && children.has(target)) found.set(target, post);
+  }
+  return found;
 }
 
 function compare(a: string, b: string): number {
