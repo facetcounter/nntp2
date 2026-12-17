@@ -144,5 +144,5 @@ What the plan did not say, or says otherwise:
 7. A publish and a discard wait for each other, with `sending` in
    `src/own/lock.ts`.
 
-The walkthrough has a new scenario, 33, and has not been run: it publishes to
-GitHub.
+The walkthrough has a new scenario, 33. All of it was run against GitHub on
+2026-12-16, and passed.

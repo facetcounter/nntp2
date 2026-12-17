@@ -1206,7 +1206,11 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
   await open(phil, "brianKantor and facetcounter-test");
   for (const page of [facet, brian, phil]) await said(page, all);
   check("32 all three have the same messages in the same order", true);
+  // The text of a feed that is hidden behind another page has no line breaks, and differs from one that is shown.
+  await facet.press("nntp2");
+  await facet.until(`${TOP}?.checkVisibility()`, "the feed to show");
   check("32 Brian's posts are still not in the feed of facetcounter-test", (await facet.feed()) === unaware);
+  await open(facet, forFacet);
 
   await facet.press("Stop reading", GROUP);
   await facet.until(`${DIALOG}?.innerText.includes("The others are not told")`, "the question");
