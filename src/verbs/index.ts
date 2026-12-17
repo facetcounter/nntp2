@@ -2,11 +2,13 @@
 import { appCheck, appShow, appUpdate } from "./app.ts";
 import {
   connectionCreate,
+  connectionEdit,
   connectionFind,
   connectionList,
   connectionMove,
   connectionPull,
   connectionRemove,
+  connectionShow,
   connectionTroubleshoot,
 } from "./connection.ts";
 import { feedShow } from "./feed.ts";
@@ -49,8 +51,10 @@ export const VERBS: readonly Verb[] = [
   repositorySet,
   repositoryMove,
   connectionList,
+  connectionShow,
   connectionFind,
   connectionCreate,
+  connectionEdit,
   connectionRemove,
   connectionPull,
   connectionMove,

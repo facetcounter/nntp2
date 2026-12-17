@@ -31,16 +31,21 @@ import {
   sectionOf,
   startsGroup,
   STOP_NOTE,
+  TRUST_PUBLIC,
   whoCanRead,
 } from "./privacy.ts";
+import { trustOf } from "./profile.ts";
+import { knowsThem, knowsYou, TO_CHOOSE } from "./trust.ts";
 import { appCheck, appShow, appUpdate } from "./verbs/app.ts";
 import {
   connectionCreate,
+  connectionEdit,
   connectionFind,
   connectionList,
   connectionMove,
   connectionPull,
   connectionRemove,
+  connectionShow,
   connectionTroubleshoot,
 } from "./verbs/connection.ts";
 import { feedShow } from "./verbs/feed.ts";
@@ -72,6 +77,7 @@ import { publishedUser, Refused, SETUP, type Verb } from "./verbs/verb.ts";
 import type {
   Answers,
   AppState,
+  ConnectionDetails,
   Connections,
   ConnectionView,
   Feed,
@@ -413,6 +419,9 @@ function sayConnections(
   }
 }
 
+/** What `--trust` says, as the verb takes it: "none" is null. Anything else but a number goes on, and the verb refuses it. */
+const trustArg = (text: string): unknown => (text === "none" ? null : /^\d+(\.\d+)?$/.test(text) ? Number(text) : text);
+
 /** Prints your connections, or how to add one. */
 function sayYourConnections(listed: Connections): void {
   if (listed.connections.length === 0) {
@@ -518,6 +527,12 @@ function followsThem(who: string, { handle, alias }: Pick<FollowerView, "handle"
   return `${who} follows them${as}${alias === undefined ? "" : `, and calls them ${alias}`}`;
 }
 
+/** What `who`, who follows a ghost, says about how well they know them, and since when they have followed them. */
+function sayHowWell(who: string, { trust, since }: Pick<FollowerView, "trust" | "since">): void {
+  if (trust !== undefined) say(`  ${knowsThem(who, trust)}`);
+  if (since !== undefined) say(`  ${who} has followed them since ${since}.`);
+}
+
 const span = ({ first, latest }: Answers) => (first === latest ? `on ${latest}` : `from ${first} to ${latest}`);
 
 /** Prints one ghost of the connection called `who`: what is known about them, then what that connection answered. */
@@ -525,8 +540,13 @@ function sayGhost(who: string, ghost: GhostView, width: number): void {
   const { publicKey, line, others, located, answered, answers, threads, copiedFrom, problem } = ghost;
   say(`👻 ${publicKey}`);
   say(line === undefined ? `  ${who} does not follow them` : `  ${followsThem(who, line)}`);
+  if (line !== undefined) sayHowWell(who, line);
   if (line !== undefined) say(`  type ${line.type}, at ${line.location}`);
-  for (const other of others) say(`  ${followsThem(other.name ?? startOf(other.publicKey), other)}`);
+  for (const other of others) {
+    const name = other.name ?? startOf(other.publicKey);
+    say(`  ${followsThem(name, other)}`);
+    sayHowWell(name, other);
+  }
   if (!located) say("  None of your connections says where they publish.");
   if (answered.count > 0) say(`  ${count(answered.count, "answer")} from ${who} to them, ${span(answered)}`);
   if (answers.count > 0) say(`  ${count(answers.count, "answer")} from them to ${who}, ${span(answers)}`);
@@ -538,6 +558,22 @@ function sayGhost(who: string, ghost: GhostView, width: number): void {
         .map((l) => `    ${l}`)
         .join("\n"),
     );
+}
+
+/** Prints what is known about one connection. Times are as each profile and item claims. */
+function sayConnection({ connection: v, since, theirs, answered, answers }: ConnectionDetails): void {
+  const who = v.dir;
+  const trust = trustOf(v.connection);
+  say(who);
+  say(`  public key: ${v.connection.publicKey}`);
+  say(trust === undefined ? "  You say nothing about how well you know them." : `  You say: ${TO_CHOOSE[trust]}.`);
+  if (since !== undefined) say(`  You have followed them since ${since}.`);
+  if (theirs === undefined) say("  Their profile could not be read, so whether they follow you is not known.");
+  else if (!theirs.follows) say(`  ${who} does not follow you.`);
+  else say(theirs.since === undefined ? `  ${who} follows you.` : `  ${who} has followed you since ${theirs.since}.`);
+  if (theirs?.trust !== undefined) say(`  ${knowsYou(who, theirs.trust)}`);
+  if (answered.count > 0) say(`  ${count(answered.count, "answer")} from you to ${who}, ${span(answered)}`);
+  if (answers.count > 0) say(`  ${count(answers.count, "answer")} from ${who} to you, ${span(answers)}`);
 }
 
 /** Prints everyone a connection answers or follows, whom the user does not follow. */
@@ -936,18 +972,43 @@ const COMMANDS: readonly Command[] = [
       if (found.some((f) => f.problem === undefined)) say(`Add one with "nntp2 connection create <location>".`);
     },
   }),
+  command(connectionShow, {
+    does: "say what is known about one connection, from what is on disk",
+    args: ["name"],
+    usage: "<name or public key>",
+    print: sayConnection,
+  }),
   command(connectionCreate, {
     does: "add a pull connection, copy their repository and publish your profile",
     args: ["location"],
-    options: { alias: { type: "string" }, key: { type: "string" } },
-    usage: "<location> [--alias <a>] [--key <public key>]",
+    options: { alias: { type: "string" }, key: { type: "string" }, trust: { type: "string" } },
+    usage: "<location> [--alias <a>] [--key <public key>] [--trust <1-5>]",
+    read: ({ trust, ...request }) =>
+      Promise.resolve({ ...request, ...(trust === undefined ? {} : { trust: trustArg(trust) }) }),
     print({ connections }) {
       const { connection: c, dir } = connections.at(-1)!;
       say(`Connected to ${c.alias ?? c.handle ?? c.publicKey.slice(0, 16)}.`);
       say(`public key: ${c.publicKey}`);
       say(`handle:     ${c.handle ?? "(none)"}`);
       say(`copy:       ${config.connectionsDir}/${dir}`);
+      const trust = trustOf(c);
+      if (trust !== undefined) say(`trust:      ${trust}, ${TO_CHOOSE[trust]}`);
       say(`\n${CONNECT_NOTES}`);
+    },
+  }),
+  command(connectionEdit, {
+    does: "say how well you know a connection, and publish your profile",
+    args: ["name"],
+    options: { trust: { type: "string" } },
+    usage: "<name or public key> --trust <1-5, or none>",
+    read: ({ trust, ...request }) =>
+      Promise.resolve({ ...request, ...(trust === undefined ? {} : { trust: trustArg(trust) }) }),
+    print({ connections }, { name }) {
+      const v = connections.find((c) => c.connection.publicKey === name || c.dir.toLowerCase() === name.toLowerCase());
+      const trust = v && trustOf(v.connection);
+      if (v === undefined) return;
+      say(trust === undefined ? `You say nothing about how well you know ${v.dir}.` : `${v.dir}: ${TO_CHOOSE[trust]}.`);
+      say(TRUST_PUBLIC);
     },
   }),
   command(connectionRemove, {

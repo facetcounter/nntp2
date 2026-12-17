@@ -16,7 +16,7 @@ task matches its `description`. People can read them here.
 | [branches](branches/SKILL.md)                     | Starting work, branches, commits, pull requests, keys and content in a worktree |
 | [changing-the-format](changing-the-format/SKILL.md) | `docs/format.md`, `src/changesets/`, `src/own/upgrade.ts`: changing the file format, and migrating older files |
 | [commands](commands/SKILL.md)                      | `src/cli.ts`, `src/own/`, `src/tree.ts`, `src/git.ts`: writing, publishing and removing content |
-| [connections](connections/SKILL.md)                | `src/connections.ts`: copies of connections, fetching, verifying, disconnecting |
+| [connections](connections/SKILL.md)                | `src/connections.ts`, `src/since.ts`: copies of connections, fetching, verifying, disconnecting, since when |
 | [content](content/SKILL.md)                        | Kinds of content, what a content repository holds, reading other people's content |
 | [crypto-review](crypto-review/SKILL.md)          | Nothing: the user asks for it with `/crypto-review`, to check keys, signing and encryption in code or a plan |
 | [front-end](front-end/SKILL.md)                    | React components and hooks in `app/web/`: state, tests, text, colours and themes |

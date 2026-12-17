@@ -1,10 +1,12 @@
 /** Ghosts: the people your connections answer or follow, and you do not. See "Ghosts" in the connections skill. */
+import path from "node:path";
 import { CopyError, makeCopy, readCopy } from "../copies.ts";
 import { buildThreads, contentKey, repliesUnder } from "../feed.ts";
 import { copyGhosts, forgetLookups, keepCheck, keepLookup, listGhosts, locationsOf, lookFor } from "../ghosts.ts";
 import { isReaction } from "../item.ts";
 import { PUBLIC_KEY } from "../keys.ts";
-import { connectionsCalled } from "../profile.ts";
+import { connectionsCalled, dirName } from "../profile.ts";
+import { followedSince } from "../since.ts";
 import type { Ref } from "../ref.ts";
 import type { Feed, GhostPosts, Ghosts } from "../views.ts";
 import { feedOf, type Library, readLibrary, threadsOf } from "./feed.ts";
@@ -34,7 +36,17 @@ export const ghostList = defineVerb<{ connection: string }, Ghosts>({
     if (found.length > 1) {
       throw new Refused(`${found.length} connections are called ${connection}. Give a public key.`);
     }
-    return listGhosts(ghostsDirOf(paths), found[0]!.publicKey, library.profile.publicKey, library);
+    // Each follower's profile is in the history of their copy: the ghost needs no copy for this.
+    const copies = new Map(library.profile.connections.map((c) => [c.publicKey, dirName(c)]));
+    const known = new Map<string, Promise<ReadonlyMap<string, string>>>();
+    const sinceOf = (follower: string) => {
+      const copy = copies.get(follower);
+      if (copy === undefined) return Promise.resolve(new Map<string, string>());
+      const since = known.get(follower) ?? followedSince(path.join(paths.connectionsDir, copy), follower);
+      known.set(follower, since);
+      return since;
+    };
+    return listGhosts(ghostsDirOf(paths), found[0]!.publicKey, library.profile.publicKey, library, sinceOf);
   },
 });
 

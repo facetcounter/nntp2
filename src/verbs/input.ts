@@ -1,4 +1,5 @@
 /** The checks that the input of several verbs needs. Each throws `Refused`. */
+import type { Trust } from "../profile.ts";
 import { ID, parseRef, type Ref, VERSION } from "../ref.ts";
 import { Refused } from "./verb.ts";
 
@@ -50,6 +51,18 @@ export function flagField(given: unknown, name: string): boolean {
   const value = field(given, name) ?? false;
   if (typeof value !== "boolean") throw new Refused(`"${name}" must be true or false`);
   return value;
+}
+
+/** The `trust`: a whole number from 1 to 5, or undefined if it is absent. `null` too, when `mayBeNull`. */
+export function trustField(given: unknown, mayBeNull: true): Trust | null | undefined;
+export function trustField(given: unknown): Trust | undefined;
+export function trustField(given: unknown, mayBeNull = false): Trust | null | undefined {
+  const value = field(given, "trust");
+  if (value === undefined || (value === null && mayBeNull)) return value;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 5) {
+    throw new Refused(`"trust" must be a whole number from 1 to 5${mayBeNull ? ", or null to take it out" : ""}`);
+  }
+  return value as Trust;
 }
 
 /** The `ref`: content, whoever wrote it. */

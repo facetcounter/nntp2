@@ -1,22 +1,26 @@
 import { useState } from "react";
-import { lineField, lineProblem, setLineField } from "../../src/connectionline.ts";
-import type { Found } from "../types.ts";
+import { lineField, lineProblem, setLineField, withoutTrust } from "../../src/connectionline.ts";
+import type { Found, Trust } from "../types.ts";
 import { handleIn } from "./Profile.tsx";
 
 /**
  * The connection line that someone is filling in, and its fields. The line is
  * the only copy of them, so the line and the boxes always agree. `start` is
- * the line to begin with.
+ * the line to begin with. The one exception is `trust`, which only the list
+ * sets: it is taken out of any text that is typed or pasted, and put back in
+ * the line that is shown.
  */
 export function useConnectionLine(start = "") {
-  const [{ line, nameless }, setState] = useState({
-    line: start,
+  const [trust, setTrust] = useState<Trust | null>(null);
+  const [{ line: typed, nameless }, setState] = useState({
+    line: withoutTrust(start),
     /** Whether the user emptied the display name, which would otherwise show the handle. */
     nameless: false,
     /** The key that was filled in for the user. It belongs to the location, and goes with it. */
     foundKey: "",
   });
-  const handle = handleOf(line);
+  const handle = handleOf(typed);
+  const line = trust === null || typed.trim() === "" ? typed : `${typed.trimEnd()} trust=${trust}`;
 
   const setLocation = (location: string) =>
     setState((s) => {
@@ -26,12 +30,15 @@ export function useConnectionLine(start = "") {
     });
   return {
     line,
-    location: lineField(line, "location"),
-    key: lineField(line, "key"),
+    location: lineField(typed, "location"),
+    key: lineField(typed, "key"),
     /** Your name for them, which is their handle until you change it. */
-    name: lineField(line, "alias") || (nameless ? "" : handle),
-    problem: lineProblem(line),
-    setLine: (text: string) => setState({ line: text, nameless: false, foundKey: "" }),
+    name: lineField(typed, "alias") || (nameless ? "" : handle),
+    /** How well the user says they know them. Only `setTrust` changes it. */
+    trust,
+    setTrust,
+    problem: lineProblem(typed),
+    setLine: (text: string) => setState({ line: withoutTrust(text), nameless: false, foundKey: "" }),
     setLocation,
     setKey: (key: string) => setState((s) => ({ ...s, line: setLineField(s.line, "key", key), foundKey: "" })),
     setName: (name: string) =>

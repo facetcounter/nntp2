@@ -1,7 +1,8 @@
 /** The people one connection answers or follows, and you do not. */
 import { useEffect, useId, useRef, useState } from "react";
 import type { Answers, FollowerView, GhostView } from "../types.ts";
-import { ErrorText, Notice, PublicKey, when } from "./common.tsx";
+import { followedThemSince, knowsThem } from "../../src/trust.ts";
+import { day, ErrorText, Notice, PublicKey, when } from "./common.tsx";
 import { followerName } from "./Ghost.tsx";
 import { everyVersion } from "./itemKey.ts";
 import { shortKey } from "./names.ts";
@@ -20,6 +21,14 @@ export function followsThem(who: string, { handle, alias }: Pick<FollowerView, "
   return alias === undefined
     ? `${who} follows them as ${handle}.`
     : `${who} follows them as ${handle}, and calls them ${alias}.`;
+}
+
+/** What `who` says about a ghost, after whether they follow them: how well they know them, and since when. */
+export function howWell(who: string, { trust, since }: Pick<FollowerView, "trust" | "since">): string[] {
+  return [
+    ...(trust === undefined ? [] : [knowsThem(who, trust)]),
+    ...(since === undefined ? [] : [followedThemSince(who, day(since))]),
+  ];
 }
 
 /** How often `who` answered `whom`, and when, as the items claim. */
@@ -80,9 +89,15 @@ function Ghost(props: {
       <h3 ref={heading} id={id} tabIndex={-1}>
         <PublicKey id={publicKey} />
       </h3>
-      <p>{line === undefined ? `${who} does not follow them.` : followsThem(who, line)}</p>
+      <p>
+        {line === undefined
+          ? `${who} does not follow them.`
+          : [followsThem(who, line), ...howWell(who, line)].join(" ")}
+      </p>
       {others.map((other) => (
-        <p key={other.publicKey}>{followsThem(followerName(other), other)}</p>
+        <p key={other.publicKey}>
+          {[followsThem(followerName(other), other), ...howWell(followerName(other), other)].join(" ")}
+        </p>
       ))}
       {answered.count > 0 && <p>{answersInWords(who, "them", answered)}</p>}
       {answers.count > 0 && <p>{answersInWords("They", who, answers)}</p>}

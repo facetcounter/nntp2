@@ -168,7 +168,10 @@ does is in "The local app" in the [README](../../../README.md).
    the line is the only copy of the fields, and the boxes read and write them
    through `useConnectionLine`. A second copy of a field could disagree
    with the line. Finding someone fills in the line and hides no box, so the
-   user sees what will be added and can change it.
+   user sees what will be added and can change it. The one field kept apart is `trust`: only
+   the list sets it, and `useConnectionLine` takes it out of any text that is
+   typed or pasted. A line that someone sends with `trust=5` in it would
+   otherwise speak for the reader. The line offered for copying has no `trust`.
 13. Show other people's text in a React text node, or as Markdown through
    `app/web/Markdown.ts`. Never put it in HTML with
    `dangerouslySetInnerHTML`, and never add a plugin that lets HTML in

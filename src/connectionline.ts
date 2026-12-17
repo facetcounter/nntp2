@@ -40,6 +40,22 @@ export function setLineField(line: string, name: string, value: string): string 
 }
 
 /**
+ * The line with no `trust` field, and otherwise as it was typed. How well
+ * someone knows a connection is only ever what they chose, so text that is
+ * pasted or typed never sets it: a line that someone sends with `trust=5` in
+ * it would otherwise speak for the reader.
+ */
+export function withoutTrust(line: string): string {
+  const field = /(^|\s)trust=\S*/g;
+  return field.test(line)
+    ? line
+        .replace(field, "$1")
+        .replace(/[ \t]{2,}/g, " ")
+        .trimEnd()
+    : line;
+}
+
+/**
  * What is wrong with a line, or undefined. A field that is not there yet is
  * not a problem: the key is optional when adding a connection.
  */

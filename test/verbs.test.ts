@@ -12,11 +12,13 @@ import { root } from "../src/config.ts";
 import { appCheck, appShow, appUpdate } from "../src/verbs/app.ts";
 import {
   connectionCreate,
+  connectionEdit,
   connectionFind,
   connectionList,
   connectionMove,
   connectionPull,
   connectionRemove,
+  connectionShow,
   connectionTroubleshoot,
 } from "../src/verbs/connection.ts";
 import { feedShow } from "../src/verbs/feed.ts";
@@ -47,6 +49,8 @@ import {
 } from "../src/verbs/repository.ts";
 import { methodOf, NotFound, type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
 import { FORMAT } from "../src/signed.ts";
+import { profilePath, readOwnProfile, writeOwnProfile } from "../src/own/profile.ts";
+import type { Connection } from "../src/profile.ts";
 import {
   emptyRepo,
   git,
@@ -337,6 +341,65 @@ test("a connection is created, pulled, verified and removed by name", async () =
   });
 });
 
+test("connection edit sets, changes and takes out the trust, and keeps everything else in the profile", async () => {
+  const { paths, identity } = await ready("brianKantor");
+  const [phil, other] = [await publishedUser("philLapsley"), await publishedUser("someone")];
+  refusesInputs(
+    connectionCreate,
+    { location: "x", trust: 0 },
+    { location: "x", trust: "3" },
+    { location: "x", trust: null },
+  );
+  refusesInputs(
+    connectionEdit,
+    {},
+    { name: "phil" },
+    ...[0, 6, 2.5, "4", "high", true].map((trust) => ({ name: "phil", trust })),
+    { name: "phil", trust: 4, alias: "x" },
+  );
+  await run(connectionCreate, paths, { location: other.url });
+  const created = await run(connectionCreate, paths, { location: phil.url, trust: 3 });
+  assert.equal(created.connections.at(-1)!.connection.trust, "3");
+
+  // A line that a newer tool wrote, with what this code does not know.
+  const file = profilePath(paths.meDir, identity.publicKey);
+  const profile = (await readOwnProfile(paths.meDir, identity.publicKey))!;
+  const [someone, philLine] = profile.connections as [Connection, Connection];
+  await writeOwnProfile(paths.meDir, identity, {
+    ...profile,
+    connections: [
+      { ...someone, trust: "high" },
+      { ...philLine, others: [["since", "2026"]] },
+    ],
+  });
+  const lines = () =>
+    fs
+      .readFileSync(file, "utf8")
+      .split("\n")
+      .filter((l) => l.startsWith("connection:"));
+  const before = lines();
+
+  await run(connectionEdit, paths, { name: "PHILLAPSLEY", trust: 5 });
+  assert.deepEqual(lines(), [before[0], before[1]!.replace("trust=3", "trust=5")], "in place, with its other fields");
+  const signed = fs.readFileSync(file);
+  await run(connectionEdit, paths, { name: phil.identity.publicKey, trust: 5 });
+  assert.deepEqual(fs.readFileSync(file), signed, "the same step again signs nothing");
+  const listed = await run(connectionEdit, paths, { name: "philLapsley", trust: null });
+  assert.deepEqual(lines(), [before[0], before[1]!.replace(" trust=3", "")]);
+  assert.equal(listed.connections[1]!.connection.trust, undefined);
+  assert.equal(listed.connections[0]!.connection.trust, "high", "text that means nothing is kept");
+  await run(connectionEdit, paths, { name: "someone", trust: 2 });
+  assert.match(lines()[0]!, / handle=someone trust=2$/);
+
+  await assert.rejects(run(connectionEdit, paths, { name: "nobody", trust: 1 }), /no connection called nobody/);
+  const now = (await readOwnProfile(paths.meDir, identity.publicKey))!;
+  await writeOwnProfile(paths.meDir, identity, {
+    ...now,
+    connections: now.connections.map((c, i) => ({ ...c, alias: i === 0 ? "Phil" : "phil" })),
+  });
+  await assert.rejects(run(connectionEdit, paths, { name: "phil", trust: 1 }), /2 connections are called phil/);
+});
+
 test("items are signed, edited and removed, and each verb gives the feed as it then is", async () => {
   const { paths, identity } = await ready("brianKantor");
   const long = "x".repeat(MAX_TEXT + 1);
@@ -603,6 +666,12 @@ test("a command with --json prints what its route sends", async () => {
     },
     { verb: identityShow, reads: identityShow },
     { verb: connectionCreate, args: () => [phil.url], body: () => ({ location: phil.url }), reads: connectionList },
+    {
+      verb: connectionEdit,
+      args: () => ["philLapsley", "--trust", "4"],
+      body: () => ({ name: "philLapsley", trust: 4 }),
+      reads: connectionList,
+    },
     { verb: connectionList, reads: connectionList },
     { verb: connectionPull, reads: connectionList },
     {
@@ -654,7 +723,7 @@ test("a command with --json prints what its route sends", async () => {
   const groups = [groupList, groupPull, groupStop, groupResume, messageCreate];
   // Votes need two people who follow each other, and have tests of their own.
   const votes = [motionCreate, motionPull, voteCreate, resultCreate];
-  const noState = [fileGet, connectionFind, connectionTroubleshoot];
+  const noState = [fileGet, connectionFind, connectionShow, connectionTroubleshoot];
   const apart = [
     ...noState,
     fileRemove,
@@ -766,6 +835,23 @@ test("connection find and connection troubleshoot print what their routes send, 
   assert.deepEqual(await run(connectionList, paths), { connections: [], strays: [] });
 });
 
+test("connection show prints what its route sends, and says how well the user knows them", async () => {
+  const { paths } = await ready("brianKantor");
+  const phil = await publishedUser("philLapsley");
+  refusesInputs(connectionShow, {}, { name: " " }, { name: "phil", trust: 3 });
+  await run(connectionCreate, paths, { location: phil.url, trust: 3 });
+  await withApi(paths, async (call) => {
+    const sent = await call("GET", "connection/show?name=philLapsley");
+    assert.equal(sent.status, 200);
+    const printed = nntp2(paths, "connection", "show", "philLapsley", "--json");
+    assert.deepEqual([printed.status, printed.out], [0, `${await sent.text()}\n`]);
+    assert.equal((await call("GET", "connection/show?name=nobody")).status, 404);
+  });
+  const { out } = nntp2(paths, "connection", "show", "philLapsley");
+  assert.match(out, /You say: I know them solidly\./);
+  assert.match(out, /philLapsley does not follow you\./);
+});
+
 test("app show, app check and app update give the same by command and by route, for someone with nothing set up", async () => {
   refusesInputs(appUpdate, {}, { commit: "main" }, { commit: "abc1234" }, { commit: 1 });
   const code = ownCode();
@@ -867,7 +953,9 @@ test("a thing with no action, or a wrong one, lists that thing's actions", () =>
       [
         "connection list",
         "connection find",
+        "connection show",
         "connection create",
+        "connection edit",
         "connection remove",
         "connection pull",
         "connection move",

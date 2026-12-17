@@ -51,3 +51,18 @@ test("a name that is the handle is no alias, and an emptied one shows again with
   act(() => result.current.setName(".bad"));
   expect(result.current.problem).toMatch(/display name/);
 });
+
+test("a line with trust in it sets none, and keeps the step that the user chose, which the line shows", () => {
+  const { result } = run(useConnectionLine);
+  act(() => result.current.setLine(`connection: key=${PHIL} type=pull location=${LOCATION} trust=5`));
+  expect(result.current.trust).toBe(null);
+  expect(result.current.line).toBe(`connection: key=${PHIL} type=pull location=${LOCATION}`);
+
+  act(() => result.current.setTrust(2));
+  expect(result.current.line).toBe(`connection: key=${PHIL} type=pull location=${LOCATION} trust=2`);
+  act(() => result.current.setLine(`connection: trust=5 key=${PHIL} type=pull location=${LOCATION}`));
+  expect(result.current.trust, "pasting does not change it").toBe(2);
+  expect(result.current.line).toBe(`connection: key=${PHIL} type=pull location=${LOCATION} trust=2`);
+  act(() => result.current.setTrust(null));
+  expect(result.current.line).toBe(`connection: key=${PHIL} type=pull location=${LOCATION}`);
+});

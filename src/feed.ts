@@ -5,7 +5,7 @@
 import { type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
 import { isMessage } from "./message.ts";
 import { audienceOf, isSealed } from "./private.ts";
-import type { Connection, Profile } from "./profile.ts";
+import { type Connection, type Profile, trustOf } from "./profile.ts";
 import { formatRef, type Ref } from "./ref.ts";
 import type {
   Feed,
@@ -448,15 +448,17 @@ export function repliesUnder(post: string, items: readonly Item[], theirs: reado
 /** What a follower's profile calls someone, from the `connection` line it has for them. */
 export function followerView(
   publicKey: string,
-  line: Pick<Connection, "handle" | "alias">,
+  line: Pick<Connection, "handle" | "alias" | "trust">,
   names: ReadonlyMap<string, string>,
 ): FollowerView {
   const name = names.get(publicKey);
+  const trust = trustOf(line);
   return {
     publicKey,
     ...(name === undefined ? {} : { name }),
     ...(line.handle === undefined ? {} : { handle: line.handle }),
     ...(line.alias === undefined ? {} : { alias: line.alias }),
+    ...(trust === undefined ? {} : { trust }),
   };
 }
 

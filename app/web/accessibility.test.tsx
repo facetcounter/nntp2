@@ -271,6 +271,16 @@ test.each([
   await expectAccessible(container);
 });
 
+test("the details of a connection, with what is known about them and how well the user knows them", async () => {
+  const answers = { count: 2, first: "2026-05-03T10:00:00Z", latest: "2026-06-03T10:00:00Z" };
+  const known = { since: answers.first, theirs: { follows: true, trust: 4 as const }, answered: answers, answers };
+  const { user, container } = await open({ known });
+  await user.click(press("Details of brian"));
+  await screen.findByText("brian knows you well.");
+  await user.selectOptions(screen.getByRole("combobox", { name: "How well you know them" }), "I know them solidly");
+  await expectAccessible(container);
+});
+
 test("the question before a connection is removed", async () => {
   const { user, container } = await open();
   await user.click(press("Details of brian"));

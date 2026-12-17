@@ -11,7 +11,16 @@ import { clone, isRepository, peek, remoteUrl, update } from "./git.ts";
 import { readingAddress, readWho, sameAddress } from "./githubaddress.ts";
 import { contentRepositories } from "./github.ts";
 import { type Bytes, type Identity, PUBLIC_KEY } from "./keys.ts";
-import { type Connection, connectionsCalled, dirName, HANDLE, type Profile, readProfile } from "./profile.ts";
+import {
+  type Connection,
+  connectionsCalled,
+  dirName,
+  HANDLE,
+  type Profile,
+  readProfile,
+  type Trust,
+  TRUST,
+} from "./profile.ts";
 import { NewerFormat } from "./signed.ts";
 import { keepOwnBytes } from "./own/bytes.ts";
 import {
@@ -240,6 +249,8 @@ export interface ConnectRequest {
   readonly alias?: string;
   /** The public key they gave you. When given, their profile must match it. */
   readonly key?: string;
+  /** How far you know and trust them, as `trust` in the line. */
+  readonly trust?: Trust;
 }
 
 /** What to say about a user whose files are in a newer format than this code reads. */
@@ -337,12 +348,13 @@ export async function connect(
   request: ConnectRequest,
   branch?: string,
 ): Promise<ConnectionView> {
-  const { location, alias, key } = request;
+  const { location, alias, key, trust } = request;
   if (location === "" || /\s/.test(location)) throw new ConnectError("a location is a git URL with no spaces");
   if (alias !== undefined && !HANDLE.test(alias)) {
     throw new ConnectError("an alias is 1 to 64 letters, digits, '.', '_' or '-', and does not start with a dot");
   }
   if (key !== undefined && !PUBLIC_KEY.test(key)) throw new ConnectError("a public key is 64 lowercase hex digits");
+  if (trust !== undefined && !TRUST.test(String(trust))) throw new ConnectError("trust is a whole number from 1 to 5");
   await keepOwnBytes(meDir, identity.publicKey);
   const own = await readOwnProfile(meDir, identity.publicKey);
   if (own === undefined)
@@ -360,6 +372,7 @@ export async function connect(
       location,
       ...(profile.handle === undefined ? {} : { handle: profile.handle }),
       ...(alias === undefined || alias === profile.handle ? {} : { alias }),
+      ...(trust === undefined ? {} : { trust: String(trust) }),
       others: [],
     };
     const name = dirName(connection);

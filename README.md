@@ -123,6 +123,13 @@ all" there tests whether you can read each of them, and says what is wrong and
 what to do. If a fetch does not work, "Troubleshoot" beside the connection opens
 that page and tests that one.
 
+"How well you know them", when you add someone and in their details, says it
+in your profile, on a scale of five steps: from "I know them slightly" to "I
+have known and trusted them for a long time". It is optional, and public for
+good, as [Trust](#trust) says. The details, which "⋯" beside a connection opens,
+also say since when each of you has followed the other, and how often each
+answered the other.
+
 ### When someone you read has moved
 
 Someone can move their repository to another host. Their profile then says where
@@ -361,6 +368,39 @@ There are three separate questions, and they have different answers.
 A connection is public: anyone who reads your profile sees whom you pull
 from.
 
+#### How well you know someone
+
+A `connection` line can have a `trust` from 1 to 5, as "Connections" in the
+[format](docs/format.md) defines. It says how far the owner of the profile
+knows and trusts the person, and not what kind of relationship it is. It is no
+proof that anyone checked a public key, and it changes nothing else: not what is
+fetched, not the order of the feed, and not who can read a private post.
+
+1. Nothing is chosen for you, and saying nothing is no low step. No step is a
+   bad word about anyone.
+2. It is public and signed. The person it is about can read it, and can
+   neither refuse it nor take it down. Each change is a commit, so anyone can
+   see when it went up or down, and older copies of your profile keep it.
+3. Only you set it. A line that someone sends you with a `trust` in it sets
+   none: "Add connection" takes it out.
+4. The app shows it in words, from `src/trust.ts`, and the file holds the
+   number, so the words can change and the numbers keep their meaning.
+5. The reader shows the step of each of your connections, what a connection says
+   about you, and on the page of a ghost what each of your connections who
+   follows them says.
+
+Since when someone has followed someone is worked out from the history of the
+profile, with `src/since.ts`, and stored nowhere: the `updated` time of the
+oldest version in the unbroken run of versions with the line. Someone removed
+and added again counts from the last time. It is a claim and no proof: the owner
+can sign any time and rewrite their history, and a lost history gives a later
+day. The history of a connection's profile is in their copy, so this works for
+a ghost too, with no copy of the ghost. At most 1,000 versions are read.
+
+How often you and a connection answered each other is plain counts of replies
+and reactions, the private ones you can open too, but no group messages. Only
+you see them, and they are never written.
+
 Names come from your own connections, never from what anyone else claims.
 The reader shows a connection by your alias for them, else by the handle
 your connection recorded. Anyone else, such as the author of a placeholder,
@@ -404,8 +444,9 @@ people's is fetched or shown until you ask.
    once, and there is none when it brought none. Only the author of what is
    missing counts: an answer to a connection, further down under a stand-in, is
    no answer to a ghost. It opens a page with each ghost, what your
-   connections' profiles say about them, and what your connection wrote to them,
-   also what is in the feed under a stand-in.
+   connections' profiles say about them, with how well and since when each
+   follows them, and what your connection wrote to them, also what is in the
+   feed under a stand-in.
 4. "Preview their posts", on that page, copies the ghost's repository and shows
    their public posts. "Check for ghosts", under a connection's post, copies the
    repository of each ghost that its author follows, and shows their replies in
@@ -499,6 +540,9 @@ src/copies.ts    making, updating, reading and deleting a copy of someone you do
 src/ghosts.ts    the people your connections answer, what is known about them, and looking for their missing replies (Node only)
 src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
 src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, names
+src/answers.ts   how often one person answered another: counts of replies and reactions
+src/since.ts     since when someone has followed each connection, from the history of their profile (Node only)
+src/trust.ts     the words for each step of how well someone knows a connection
 src/connections.ts copies of your connections: find, connect, disconnect, list, clone, fetch, verify (Node only)
 src/troubleshoot.ts tests what fetching one connection needs, and says what to do (Node only)
 src/update.ts    bringing this copy of the code up to date, and why it cannot be (Node only)
@@ -554,10 +598,13 @@ nntp2 repository move <git-url> [--push <git-url>] [--yes]
                                                publish at another address from now on, and at the old one too
 nntp2 repository move --finish [--yes]         stop publishing at the old address
 nntp2 connection list                          list your connections and their copies
+nntp2 connection show <name or public key>     say since when, how well and how often, from what is on disk
 nntp2 connection find <GitHub username or address>
                                                see whose profile is there, and add nothing
-nntp2 connection create <location> [--alias <a>] [--key <public key>]
+nntp2 connection create <location> [--alias <a>] [--key <public key>] [--trust <1-5>]
                                                add a pull connection, copy their repository and publish your profile
+nntp2 connection edit <name or public key> --trust <1-5, or none>
+                                               say how well you know a connection, and publish your profile
 nntp2 connection remove <name or public key>   remove a connection and its copy, and publish your profile
 nntp2 connection pull                          fetch every connection, resetting each copy to theirs
 nntp2 connection move <name or public key> [<address>] [--yes]
@@ -648,8 +695,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    **Your profile comes first, and publishes itself.** Nothing that changes
    what you wrote or whom you follow runs until your profile is published, so
    nobody can find a post and not who wrote it. After that, each command that
-   signs your profile, which are `identity set`, `connection create` and
-   `connection remove`, publishes it at once, and leaves your posts to wait
+   signs your profile, which are `identity set`, `connection create`,
+   `connection edit` and `connection remove`, publishes it at once, and leaves your posts to wait
    for `repository publish`. If publishing fails, as with no network, the
    change is saved, the command says why on standard error, and it still exits
    0, because it did what you asked. `repository publish --only profile` tries
@@ -937,6 +984,13 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     showed. With `--yes` it does not ask. Signing again replaces your earlier
     signature. More than half of the voters signing the same result makes it
     final. See "Votes" in the [format](docs/format.md).
+22. `connection edit` sets the `trust` in a connection's line, which says how
+    well you know them, from 1 to 5, or takes it out with `--trust none`. It
+    keeps the place of the line and everything else in it, and signs nothing
+    when the line says that already. `connection show` says since when each of
+    you has followed the other, what their profile says about you, and how often
+    each answered the other. It reads only what is on disk. See
+    [How well you know someone](#how-well-you-know-someone).
 
 ### The local app
 
@@ -1146,13 +1200,17 @@ Pulling from your connections:
    against the one they gave you. If you have only their address, "Show their
    public key" reads it first. "Add and publish" then runs the same code as
    `nntp2 connection create`, and publishes your profile. Beside it, the form
-   says that a connection is public.
+   says that a connection is public. "How well you know them" is optional and
+   starts at "Not said". A `trust` in a line that you paste is taken out.
 2. For each connection in your profile, "Fetch" copies their
    repository into `connections/` if there is no copy, and fetches it and
    resets it to theirs if there is, as `nntp2 connection pull` does.
 3. "⋯" beside a connection shows their verified profile, their public key
-   and when the copy was last fetched. It is on the page of
-   connections too. Under their name is a warning if the profile is missing,
+   and when the copy was last fetched, and what `nntp2 connection show` says:
+   since when each of you has followed the other, how well they say they know
+   you, and how often each answered. "How well you know them" there starts at
+   what is saved, and "Save and publish" runs the same code as
+   `nntp2 connection edit`. It is on the page of connections too. Under their name is a warning if the profile is missing,
    fails verification, or is signed by a different public key than your
    connection names, or if any file in their tree fails verification.
 4. "Remove", under "⋯" and on the page of connections, asks first. "Remove and
@@ -1166,7 +1224,7 @@ Pulling from your connections:
    the form cannot read an address, and then shows the checks
    in the form.
 7. **The page of connections**, which "Connections" at the top opens, is a table
-   of the people you read: their name, their address, when they were last
+   of the people you read: their name, how well you know them, their address, when they were last
    fetched, and a result, which is empty until you test them. "Test" runs the
    same code as `nntp2 connection troubleshoot` and shows its checks under the
    row. "Test all" tests them one at a time. What is wrong shows under its row
