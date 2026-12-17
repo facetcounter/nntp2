@@ -5,6 +5,7 @@ import fs from "node:fs";
 import type http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Running } from "../app/api.ts";
 import { root } from "../src/config.ts";
 import { type Bytes, type Identity, newIdentity } from "../src/keys.ts";
@@ -16,6 +17,14 @@ import { publishProfile as publishOwnProfile } from "../src/own/publish.ts";
 export function tempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), `nntp2-${prefix}-`));
 }
+
+/** `file` quoted as an address that `import` takes on every system. On Windows a path such as `D:\x` is not one. */
+export const importable = (file: string): string => JSON.stringify(pathToFileURL(file).href);
+
+/** Options for a test that needs what Windows does not have, such as `sh`: it is skipped there, with the reason. */
+export const notOnWindows = (reason: string): { skip: string | false } => ({
+  skip: process.platform === "win32" && reason,
+});
 
 export function git(dir: string, ...args: string[]): string {
   const result = spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {

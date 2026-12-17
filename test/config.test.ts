@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { resolvePath, root } from "../src/config.ts";
-import { git, ownCode, tempDir } from "./helpers.ts";
+import { git, importable, ownCode, tempDir } from "./helpers.ts";
 
 test("relative paths resolve against the base, not the current directory", () => {
   assert.equal(resolvePath("/repo", "me"), path.join("/repo", "me"));
@@ -27,7 +27,7 @@ function load(env: Record<string, string>, cwd: string): Record<string, string> 
 }
 
 function loading(env: Record<string, string>, cwd = os.tmpdir()) {
-  const script = `import { config } from ${JSON.stringify(path.join(root, "src/config.ts"))};
+  const script = `import { config } from ${importable(path.join(root, "src/config.ts"))};
     console.log(JSON.stringify(config));`;
   return spawnSync(process.execPath, ["--input-type=module", "-e", script], {
     cwd,
@@ -219,7 +219,7 @@ test("a fetch with an empty connections.dir deletes nothing", () => {
 
 // What the server and the scripts ask for, in a fresh process as above.
 function serverSettings(env: Record<string, string>): unknown {
-  const script = `import * as c from ${JSON.stringify(path.join(root, "src/config.ts"))};
+  const script = `import * as c from ${importable(path.join(root, "src/config.ts"))};
     console.log(JSON.stringify([c.appPort(), c.walkthroughPort(), c.chromeSetting() ?? null,
       c.simulationDirIn("/beside"), c.experimentsDirIn("/beside")]));`;
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
