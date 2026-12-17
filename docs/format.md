@@ -491,6 +491,20 @@ readers with the same files count the same, in whatever order they came.
    decision, and the reasons are: too few voted, which required voters did not,
    or that no option had enough. A tie is one of the last. An abstention counts
    toward `quorum`, and as the vote of someone who is required.
+7. When the motion is gone, the ballot is the text in a result. Of two texts,
+   it is the one that more of its own voters have their own file for: a vote
+   whose proof is over it, or a result whose body it is. Of two with as many,
+   it is the one with the lesser hash. A `seen` or a `vote` line does not count
+   for this, as anyone can make keys and sign with them.
+
+A vote is **broken** when any of these holds. A reader still counts it as
+above, shows what it can, and says why, so that people who disagree can start
+the vote again.
+
+1. A voter signed a result whose body is another ballot text for the same
+   motion.
+2. Someone voted twice.
+3. A final result leaves out a vote that one of its signers had in `seen`.
 
 ### Files
 

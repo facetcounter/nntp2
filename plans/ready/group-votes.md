@@ -118,6 +118,28 @@ trees of the voters, and from every `seen` and every result that the reader has.
       the last.
    3. An abstention counts toward `quorum`, and as the vote of someone who is
       required.
+5. A tie is a tie. Nothing in the count depends on when a reader received
+   what it has, only on the files themselves.
+
+### Broken
+
+A vote can go wrong in ways that the count alone does not settle. The reader
+then marks it **broken**, still shows whatever it can count, and says why. In
+many cases people can take the outcome and move on. When they disagree, they
+can start the vote again.
+
+1. **Two texts of the question.** A voter signed a result over another ballot
+   text for the same motion. With the motion there, its author rewrote version
+   1 after people voted. With the motion gone, someone may have made a text up.
+2. **Someone voted twice.** Their votes do not count, and the app names them.
+3. **A known vote was left out.** A final result leaves out a vote that one of
+   its own signers had in their `seen`.
+
+When the motion is gone, the question shown is the ballot text that more of
+its own voters have their own file for: a vote whose proof is over it, or a
+result whose body it is. Of two with as many, the one with the lesser hash. A
+`seen` or a `vote` line does not count for this: anyone can make many keys and
+sign with them, and a reader has only the files of people it reads.
 
 ### Signing the result
 
@@ -287,6 +309,11 @@ them before the rest is built on them.
 11. **The app:** the card in each state, what is said before voting, and the
     accessibility tests. The options are a `fieldset` with a `legend`, and the
     counts do not rely on colour.
+12. **Broken:** each of the three reasons marks the vote broken, and the count
+    stands. A vote with nothing wrong is not broken. With the motion gone, the
+    real text is shown over a made-up one, also one whose result names many
+    keys made for it. The card says why it is broken, and still shows the
+    count.
 
 ## Docs and skills
 

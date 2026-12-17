@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   type Ballot,
   ballotHash,
+  ballotFrom,
   ballotIn,
   ballotOf,
   type Choice,
@@ -754,4 +755,88 @@ test("with the motion removed, a result still shows the question, and a false te
   const forgedBallot = ballotIn(forged);
   assert.ok(forgedBallot);
   assert.deepEqual((await count(forgedBallot, [forged], AFTER)).results, []);
+});
+
+// Broken: the app shows what it can, and says why, so that people can start again.
+
+test("a vote with nothing wrong is not broken", async () => {
+  const m = await motion();
+  const votes = [await proofOf(phil, m, 1), await proofOf(brian, m, 1), await proofOf(tester, m, 2)];
+  const items = [
+    await vote(phil, m, 1),
+    await vote(brian, m, 1, { seen: [votes[0]!] }),
+    await vote(tester, m, 2, { seen: votes.slice(0, 2) }),
+    await result(phil, m, votes),
+    await result(brian, m, votes),
+  ];
+  assert.deepEqual((await count(m.ballot, items, AFTER)).broken, []);
+});
+
+test("a voter who signed another text of the question breaks the vote, and the count stands", async () => {
+  const m = await motion();
+  // Phil rewrote version 1 after Brian signed: the same motion key, another question.
+  const rewritten = await motion({ title: "What do we eat at the meeting?" });
+  const items = [await vote(phil, m, 1), await vote(tester, m, 1)];
+  const before = await count(m.ballot, items, AFTER);
+  const other = await result(brian, rewritten, [await proofOf(brian, rewritten, 2)]);
+  const after = await count(m.ballot, [...items, other], AFTER);
+  assert.deepEqual(after.broken, [{ why: "two texts", hashes: [rewritten.hash] }]);
+  assert.deepEqual([counted(after), after.outcome], [counted(before), before.outcome]);
+  // From someone who may not vote, it breaks nothing.
+  const fromStranger = await result(stranger, rewritten, []);
+  assert.deepEqual((await count(m.ballot, [...items, fromStranger], AFTER)).broken, []);
+});
+
+test("with the motion gone, the text with proofs from the most voters is shown, and the vote is broken", async () => {
+  const m = await motion();
+  const real = [await proofOf(phil, m, 1), await proofOf(brian, m, 1), await proofOf(tester, m, 2)];
+  // Tester makes up a text for the same motion that names Tester and a stranger.
+  const madeUp = await motion({ title: "Do we cancel the meeting?", voters: [tester, stranger] });
+  const items = [
+    await vote(phil, m, 1),
+    await vote(brian, m, 1),
+    await result(phil, m, real),
+    await result(tester, madeUp, [await proofOf(tester, madeUp, 1), await proofOf(stranger, madeUp, 1)]),
+  ];
+  const shown = await ballotFrom(m.item.key, items);
+  assert.equal(shown?.title, m.ballot.title);
+  const c = await count(shown, items, AFTER);
+  assert.deepEqual(c.broken, [{ why: "two texts", hashes: [madeUp.hash] }]);
+  // Phil's result names Tester's real vote, so it counts.
+  assert.deepEqual(counted(c), ["brian=1", "phil=1", "tester=2"]);
+  // Keys made up for it, with proofs in its result, add nothing: nobody reads their trees.
+  const socks = await Promise.all([newIdentity(), newIdentity(), newIdentity(), newIdentity()]);
+  const many = await motion({ title: "Do we cancel the meeting?", voters: [tester, ...socks] });
+  const stuffed = await result(tester, many, await Promise.all([tester, ...socks].map((w) => proofOf(w, many, 1))));
+  assert.equal((await ballotFrom(m.item.key, [...items, stuffed]))?.title, m.ballot.title);
+  // In any order, and with no result at all there is nothing to show.
+  assert.equal((await ballotFrom(m.item.key, [...items].reverse()))?.title, m.ballot.title);
+  assert.equal(await ballotFrom(m.item.key, items.slice(0, 2)), undefined);
+});
+
+test("someone who voted twice breaks the vote", async () => {
+  const m = await motion();
+  const c = await count(m.ballot, [await vote(brian, m, 1), await vote(brian, m, 2), await vote(phil, m, 1)], BEFORE);
+  assert.deepEqual(c.broken, [{ why: "voted twice", publicKey: brian.publicKey }]);
+});
+
+test("a final result that leaves out a vote one of its signers had breaks the vote", async () => {
+  const m = await motion();
+  const [p, b, t] = [await proofOf(phil, m, 1), await proofOf(brian, m, 2), await proofOf(tester, m, 2)];
+  const files = [await vote(phil, m, 1), await vote(tester, m, 2, { seen: [b] })];
+  const knew = await count(m.ballot, [...files, await result(phil, m, [p, t]), await result(tester, m, [p, t])], AFTER);
+  assert.deepEqual(knew.broken, [{ why: "left out", publicKey: brian.publicKey, seenBy: [tester.publicKey] }]);
+  // When no signer had it, it is only shown as left out.
+  const unknown = await count(
+    m.ballot,
+    [
+      await vote(phil, m, 1),
+      await vote(tester, m, 2),
+      await vote(brian, m, 2),
+      await result(phil, m, [p, t]),
+      await result(tester, m, [p, t]),
+    ],
+    AFTER,
+  );
+  assert.deepEqual([unknown.broken, names(unknown.left.map((l) => l.publicKey))], [[], ["brian"]]);
 });

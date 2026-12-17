@@ -402,7 +402,21 @@ export interface Count {
    * which of its signers had that vote in a `seen`. Sorted.
    */
   readonly left: readonly { readonly publicKey: string; readonly seenBy: readonly string[] }[];
+  /**
+   * Why the vote is broken, if it is. The rest of the count still stands, and
+   * people who disagree can start the vote again.
+   */
+  readonly broken: readonly Broken[];
 }
+
+/** One reason that a vote is broken. */
+export type Broken =
+  /** A voter signed a result over another text of the question. Gives the hash of each other text, sorted. */
+  | { readonly why: "two texts"; readonly hashes: readonly string[] }
+  /** Someone has proofs of two choices. */
+  | { readonly why: "voted twice"; readonly publicKey: string }
+  /** A final result leaves out a vote that some of its signers had in a `seen`. */
+  | { readonly why: "left out"; readonly publicKey: string; readonly seenBy: readonly string[] };
 
 const sorted = <T>(list: Iterable<T>, by: (t: T) => string): T[] =>
   [...list].sort((a, b) => (by(a) < by(b) ? -1 : by(a) > by(b) ? 1 : 0));
@@ -452,8 +466,14 @@ export async function count(ballot: Ballot, items: readonly Item[], now: string)
   }
 
   const signed: { item: Item; votes: readonly Proof[] }[] = [];
+  const otherTexts = new Set<string>();
   for (const item of items.filter((i) => fits(i, isResult) && i.result !== undefined)) {
-    if (!same(item.body, ballot.text)) continue;
+    if (!same(item.body, ballot.text)) {
+      // The signature covers the body: this voter signed another question.
+      const other = ballotIn(item);
+      if (other !== undefined && formatRef(other.motion) === motion) otherTexts.add(await ballotHash(other));
+      continue;
+    }
     const { votes } = item.result!;
     if (!(await all(votes.map(right)))) continue;
     votes.forEach(add);
@@ -535,6 +555,12 @@ export async function count(ballot: Ballot, items: readonly Item[], now: string)
         }))
     : [];
 
+  const broken: Broken[] = [
+    ...(otherTexts.size > 0 ? [{ why: "two texts" as const, hashes: [...otherTexts].sort() }] : []),
+    ...twice.map((publicKey) => ({ why: "voted twice" as const, publicKey })),
+    ...left.filter((l) => l.seenBy.length > 0).map((l) => ({ why: "left out" as const, ...l })),
+  ];
+
   return {
     over: Date.parse(now) >= Date.parse(ballot.closes) || byVoter.size === voters.size,
     votes,
@@ -546,7 +572,43 @@ export async function count(ballot: Ballot, items: readonly Item[], now: string)
     results,
     ...(final === undefined ? {} : { final }),
     left,
+    broken,
   };
+}
+
+/**
+ * The ballot of the motion `motion` when the motion itself is gone, from the
+ * ballot text in the results in `items`. Of two texts, it is the one that
+ * more of its own voters have their own file for: a vote whose proof is over
+ * it, or a result whose body it is. Then the one with the lesser hash. A
+ * `seen` or a `vote` line does not count here, as anyone can make keys and
+ * sign with them, and a reader only has the files of people it reads.
+ * `count` says the vote is broken when there is more than one text.
+ */
+export async function ballotFrom(motion: ItemKey, items: readonly Item[]): Promise<Ballot | undefined> {
+  const id = formatRef({ ...motion, version: 1 });
+  const answers = items.filter(
+    (i) => (isVote(i) || isResult(i)) && i.refs.length === 1 && formatRef(i.refs[0]!) === id,
+  );
+  const own: Proof[] = answers.flatMap((i) =>
+    i.vote ? [{ publicKey: i.key.author, choice: i.vote.choice, proof: i.vote.proof }] : [],
+  );
+  const texts = new Map<string, Ballot>();
+  for (const item of answers.filter(isResult)) {
+    const ballot = ballotIn(item);
+    if (ballot !== undefined && formatRef(ballot.motion) === id) texts.set(await ballotHash(ballot), ballot);
+  }
+  const scored = await Promise.all(
+    [...texts].map(async ([hash, ballot]) => {
+      const voters = new Set(ballot.voters.map((v) => v.publicKey));
+      const right = await Promise.all(own.map(async (p) => voters.has(p.publicKey) && (await proves(hash, p))));
+      const signers = answers.filter((i) => isResult(i) && voters.has(i.key.author) && same(i.body, ballot.text));
+      const people = [...own.filter((_, i) => right[i]).map((p) => p.publicKey), ...signers.map((i) => i.key.author)];
+      return { hash, ballot, score: new Set(people).size };
+    }),
+  );
+  scored.sort((a, b) => b.score - a.score || (a.hash < b.hash ? -1 : 1));
+  return scored[0]?.ballot;
 }
 
 const nodeOf = (p: Pick<Proof, "publicKey" | "choice">) => `${p.publicKey} ${formatChoice(p.choice)}`;
