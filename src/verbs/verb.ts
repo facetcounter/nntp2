@@ -3,6 +3,7 @@
  * and the one definition of what it does. A command in `src/cli.ts` and a
  * route in `app/api.ts` both call it. See the verbs skill.
  */
+import { readingElsewhere } from "../connections.ts";
 import { isPublished, isRepository } from "../git.ts";
 import type { Identity } from "../keys.ts";
 import type { Profile } from "../profile.ts";
@@ -10,9 +11,10 @@ import { NewerFormat } from "../signed.ts";
 import { keepBytesOf } from "../own/bytes.ts";
 import { loadKeyFile } from "../own/keyfile.ts";
 import { Busy } from "../own/lock.ts";
+import { movingNow, toldOldPlace } from "../own/place.ts";
 import { readOwnProfile } from "../own/profile.ts";
 import { ownStatus } from "../own/repository.ts";
-import type { Stage, Status } from "../views.ts";
+import type { MovingView, Stage, Status } from "../views.ts";
 
 /** Where the user's files are. */
 export interface Paths {
@@ -47,7 +49,8 @@ export interface Verb<Input = unknown, Result = unknown> {
   /**
    * Set on one that signs the user's profile again. The verb only saves, so a
    * slow network never holds up a save. Whoever calls it for the user then
-   * runs `repository publish` with `only: "profile"`.
+   * runs `repository publish` with `only: "profile"`. `repository move` does not
+   * sign it when it ends a move, and then there is nothing to publish.
    */
   readonly publishes?: "profile";
   /** Checks a plain object that came from JSON or from a command's arguments. Throws `Refused`. */
@@ -99,8 +102,30 @@ export const SETUP: Readonly<Record<Exclude<Stage, "ready">, string>> = {
 };
 
 /** Who the user is, and how far setting up has got. */
-export async function statusOf({ meDir, keyFile, branch }: Paths): Promise<Status> {
-  return { ...(await refusing(ownStatus(meDir, keyFile), NewerFormat)), ...(branch === undefined ? {} : { branch }) };
+export async function statusOf(paths: Paths): Promise<Status> {
+  const status = await refusing(ownStatus(paths.meDir, paths.keyFile), NewerFormat);
+  const moving = await movingOf(paths, status);
+  return {
+    ...status,
+    ...(paths.branch === undefined ? {} : { branch: paths.branch }),
+    ...(moving === undefined ? {} : { moving }),
+  };
+}
+
+/** The move that is going on, with who still reads the user at the old place, as far as the copies here say. */
+async function movingOf(
+  { meDir, connectionsDir }: Paths,
+  { profile, location }: Status,
+): Promise<MovingView | undefined> {
+  if (profile === undefined || location === undefined) return undefined;
+  const moving = movingNow(meDir);
+  if (moving === undefined) return undefined;
+  const { publicKey, connections } = profile;
+  return {
+    from: moving.from,
+    told: await toldOldPlace(meDir, publicKey),
+    stillThere: await readingElsewhere(connectionsDir, connections, publicKey, location),
+  };
 }
 
 /** The user's identity. Refuses before there is a content repository with a key. Does not read the profile. */

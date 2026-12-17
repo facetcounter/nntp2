@@ -15,6 +15,7 @@ import {
   currentBranch,
   headCommit,
   push,
+  signInHint,
   unpushed,
   unpushedFiles,
 } from "../git.ts";
@@ -31,6 +32,7 @@ import type { Change, PublishState, Removable } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
 import { keyInUnpushed, keyState, loadKeyFile } from "./keyfile.ts";
 import { changing } from "./lock.ts";
+import { movedAway, movingNow, publishOldPlace, wrongPlace } from "./place.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
 import { replaceFile } from "./write.ts";
 
@@ -92,6 +94,14 @@ async function stateAndTree(
     problems.push(problem);
     if (spare.has(name)) removable.push({ problem, kind: "image", ref: name, path: file });
   }
+  problems.push(...wrongPlace(meDir, tree.profile));
+  const moving = movingNow(meDir);
+  if (moving?.behind === true) {
+    warnings.push(
+      `Your old place, ${moving.from}, does not have all that you published. The next publish tries it again. ` +
+        `If it is gone, stop publishing there: "nntp2 repository move --finish", or the button on your profile page.`,
+    );
+  }
   if (tree.size > LARGE_TREE) {
     warnings.push(
       `Everything you publish comes to ${sizeText(tree.size)}. Everyone who reads you copies all of it, ` +
@@ -120,6 +130,7 @@ async function stateAndTree(
     warnings,
     older: formats.filter((format) => format < FORMAT).length,
     upgrades: changesSince(Math.min(FORMAT, ...formats)),
+    ...(moving === undefined ? {} : { moving }),
   };
   return { state, tree };
 }
@@ -228,6 +239,8 @@ export interface Published {
  * has a problem, or if a commit that it would push holds the key. A failed
  * push leaves the commit, and the next publish pushes it. Never pulls, merges
  * or forces. Other changes wait for the commit, and not for the push.
+ * While the user is moving, the same goes to their old place after that. When
+ * it cannot, the publish has still worked, and `moving` in the state says so.
  *
  * `shown` is the `hash` of the state that the user saw. When something else
  * would be published by now, nothing is. Without it, whatever is there is
@@ -279,18 +292,20 @@ export async function publish(
       await push(meDir, tip);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      // Signed in to `gh` is not yet signed in for git.
-      const signIn = /could not read Username for 'https:\/\/github\.com/.test(message)
-        ? `\nGit is not signed in to GitHub. Run "gh auth login", then "gh auth setup-git".`
-        : "";
+      const { publicKey } = await loadKeyFile(keyFile);
       throw new PublishError(
-        `the push failed: ${message}${signIn}\n` +
-          `Your changes are committed. Run "nntp2 repository publish" again to push them.`,
+        `the push failed: ${message}${signInHint(message)}\n` +
+          ((await movedAway(meDir, publicKey, message)) ??
+            `Your changes are committed. Run "nntp2 repository publish" again to push them.`),
       );
     }
     pushed = true;
   }
-  return { committed, pushed, state: await publishState(meDir, keyFile, branch) };
+  // While the user moves, the old place gets the same. One that cannot be reached is a warning in the state.
+  const missed = tip === undefined ? undefined : await publishOldPlace(meDir, tip);
+  const state = await publishState(meDir, keyFile, branch);
+  if (missed === undefined) return { committed, pushed, state };
+  return { committed, pushed, state: { ...state, warnings: [...state.warnings, `The old place: ${missed}`] } };
 }
 
 /** Publishes the user's profile, and commits that an earlier publish could not push, and nothing else. */
@@ -315,6 +330,7 @@ async function commitProfile(meDir: string, keyFile: string, branch?: string): P
   if (profile === undefined && problems.length === 0) {
     problems.push(`you have no profile yet. Make one with "nntp2 identity set --handle <h>".`);
   }
+  problems.push(...wrongPlace(meDir, profile));
   if (await holdsRemoved(meDir, publicKey)) {
     problems.push(
       "an earlier publish did not arrive, and it holds something that you removed since. Your profile waits for you " +

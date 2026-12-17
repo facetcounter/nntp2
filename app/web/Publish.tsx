@@ -38,7 +38,7 @@ export function SyncBar() {
   const [removing, setRemoving] = useState<Removable>();
   // The dialog closes the list, and "Remove" with it, so the focus goes back to what opens the list.
   const { opener } = usePanelFocus(removing !== undefined);
-  const pending = state !== undefined && state.changes.length + state.unpushed > 0;
+  const pending = state !== undefined && (state.changes.length + state.unpushed > 0 || state.moving?.behind === true);
   const stopped = state !== undefined && state.problems.length > 0;
   const last = list && lastFetched(list);
 
@@ -205,6 +205,11 @@ function Confirm(props: {
         );
       })}
       {state.changes.length > 0 && <p className="muted small">{INDEX_NOTE}</p>}
+      {state.moving !== undefined && (
+        <p className="small">
+          You are moving, so it goes to both places: <code>{state.moving.to}</code> and <code>{state.moving.from}</code>
+        </p>
+      )}
       {stop.length > 0 && (
         <p className="muted small">
           From then on "Publish" does not ask about it. You can turn this back on under "Preferences".
@@ -361,5 +366,6 @@ export function summary(state: PublishState): string {
   const n = state.changes.length;
   if (n > 0) return `${n} change${n === 1 ? "" : "s"} not published`;
   if (state.unpushed > 0) return `${state.unpushed} commit${state.unpushed === 1 ? "" : "s"} not pushed`;
+  if (state.moving?.behind) return "Your old place is behind";
   return "Everything is published";
 }

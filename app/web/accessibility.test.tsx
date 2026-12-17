@@ -114,6 +114,39 @@ test("an image that is chosen", async () => {
   await expectAccessible(container);
 });
 
+test("someone who moved: the line over the feed, their row, their details and the question", async () => {
+  const elsewhere = [{ publicKey: BRIAN, name: "brian", location: "https://example.com/other.git" }];
+  const phil = connection(PHIL, "phil", { moved: "https://example.com/phil.git", elsewhere });
+  const { user, container } = await open({ connections: connections([connection(BRIAN, "brian"), phil]) });
+  expect(await screen.findByTestId("moved")).toBeDefined();
+  await expectAccessible(container);
+
+  await user.click(screen.getByRole("link", { name: "phil has moved: see what to do" }));
+  await screen.findByTestId("follow");
+  await user.click(press("Details of phil"));
+  await user.click(screen.getByText("Their address changed"));
+  await expectAccessible(container);
+  await user.click(press("Close"));
+
+  vi.mocked(api.moveConnection).mockResolvedValue({ ...connections([phil]), question: "Read them here anyway?" });
+  await user.click(press(/^Try there/));
+  await screen.findByRole("dialog");
+  await expectAccessible(container);
+});
+
+test("moving your own repository: the form, the move that goes on, and a post about it", async () => {
+  const { user, container, unmount } = await open();
+  location.hash = PAGES.profile;
+  await user.click(await screen.findByText("Move to another place"));
+  await expectAccessible(container);
+  unmount();
+
+  const moving = { from: "https://example.com/old.git", told: false, stillThere: [{ publicKey: PHIL, name: "phil" }] };
+  const again = await open({ status: status({ moving }) });
+  await again.user.click(await screen.findByRole("button", { name: "Tell everyone" }));
+  await expectAccessible(again.container);
+});
+
 test("the profile, and the form that changes it", async () => {
   const { user, container } = await open({
     status: status({ otherProfiles: [BRIAN] }),

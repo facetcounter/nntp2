@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { githubRepository, httpsAddress } from "./githubaddress.ts";
+import { githubRepository, httpsAddress, type OwnAddresses } from "./githubaddress.ts";
 import type { Change } from "./views.ts";
 
 /**
@@ -504,6 +504,73 @@ export async function setPushUrl(dir: string, url: string): Promise<void> {
   await gitAsync(["remote", "set-url", "--push", "--", "origin", url], dir);
 }
 
+/** Makes `location` the address that the clone at `dir` reads from, and `push`, if it is another one, the one it pushes to. */
+export async function setOrigin(dir: string, { location, push }: OwnAddresses): Promise<void> {
+  // This one first. A move that is stopped after it is seen, because the profile does not name the new address yet.
+  await gitAsync(["remote", "set-url", "--", "origin", location], dir);
+  if (push !== undefined) await setPushUrl(dir, push);
+  else if (pushUrl(dir) !== undefined) await gitAsync(["config", "--unset-all", "remote.origin.pushurl"], dir);
+}
+
+/** The remote that keeps the address from before a move, until the user ends the move. */
+const BEFORE_MOVE = "nntp2-before-move";
+
+const beforeMoveRef = (dir: string): string => `refs/remotes/${BEFORE_MOVE}/${currentBranch(dir) ?? ""}`;
+
+/** The address that people read before the move that is going on, or undefined when none is. */
+export function beforeMove(dir: string): string | undefined {
+  const { status, stdout } = git(dir, ["config", "--local", "--get", `remote.${BEFORE_MOVE}.url`]);
+  return status === 0 ? stdout.trim() : undefined;
+}
+
+/** Keeps the addresses that `origin` has now as those from before a move. `commit` is the last that was published there. */
+export async function keepBeforeMove(dir: string, commit: string): Promise<void> {
+  const location = remoteUrl(dir);
+  if (location === undefined) throw new Error(`${dir} has no origin`);
+  await dropBeforeMove(dir);
+  await gitAsync(["remote", "add", "--", BEFORE_MOVE, location], dir);
+  const push = pushUrl(dir);
+  if (push !== undefined) await gitAsync(["remote", "set-url", "--push", "--", BEFORE_MOVE, push], dir);
+  await gitAsync(["update-ref", beforeMoveRef(dir), commit], dir);
+}
+
+/** Forgets the addresses from before a move. It changes nothing there. */
+export async function dropBeforeMove(dir: string): Promise<void> {
+  if (beforeMove(dir) !== undefined) await gitAsync(["remote", "remove", BEFORE_MOVE], dir);
+}
+
+/** The newest commit that the place from before the move is known to have. No network. */
+export function commitBeforeMove(dir: string): string | undefined {
+  return commitAt(dir, beforeMoveRef(dir))?.commit;
+}
+
+/** Pushes `commit` to the place from before the move, to the branch named as the current one. */
+export async function pushBeforeMove(dir: string, commit: string): Promise<void> {
+  await pushTo(dir, BEFORE_MOVE, commit);
+}
+
+/** The newest commit of the upstream branch, or undefined with none. No network. */
+export const upstreamCommit = (dir: string): string | undefined => commitAt(dir, "@{upstream}")?.commit;
+
+/** Notes that `origin` has `commit` on the branch named as the current one, and makes that the upstream. No network. */
+export async function noteOnOrigin(dir: string, commit: string): Promise<void> {
+  const branch = currentBranch(dir);
+  if (branch === undefined) throw new Error(`${dir} is on no branch`);
+  await gitAsync(["update-ref", `refs/remotes/origin/${branch}`, commit], dir);
+  await follow(dir, branch);
+}
+
+/** The commit of each branch and tag at `location`, by its name, and of `HEAD`. Read with no sign-in. */
+export async function refsAt(location: string): Promise<Map<string, string>> {
+  const out = await readFrom(location, ["ls-remote", "--quiet", "--", location]);
+  const lines = out.split("\n").filter((line) => line !== "");
+  return new Map(lines.map((line) => line.split("\t") as [string, string]).map(([commit, name]) => [name, commit]));
+}
+
+/** Whether the clone at `dir` has `commit`. */
+export const hasCommit = (dir: string, commit: string): boolean =>
+  git(dir, ["cat-file", "-e", `${commit}^{commit}`]).status === 0;
+
 /**
  * The paths under `paths` that differ from what is committed: changed,
  * added, deleted or untracked, each relative to the repository. Ignored
@@ -715,16 +782,33 @@ const GIVE_UP = ["-c", "http.lowSpeedLimit=1", "-c", "http.lowSpeedTime=120"] as
  * now, so that what is pushed is what the caller checked.
  */
 export async function push(dir: string, commit: string): Promise<void> {
+  await follow(dir, await pushTo(dir, "origin", commit));
+}
+
+/**
+ * Pushes `commit` to `to`, a remote or an address, on the branch named as
+ * the current one. Never forces. Returns the name of the branch.
+ */
+export async function pushTo(dir: string, to: string, commit: string): Promise<string> {
   const branch = currentBranch(dir);
   if (branch === undefined) throw new Error(`${dir} is on no branch`);
-  const ref = `refs/heads/${branch}`;
   // Over HTTPS git prints nothing while it sends, so silence does not say that a push has stopped.
   const settings = ["-c", `http.postBuffer=${POST_BUFFER}`, ...GIVE_UP];
-  await gitAsync([...settings, "push", "--quiet", "origin", `${commit}:${ref}`], dir, undefined, LONG);
-  // What `push -u` does. It does nothing when it is given a hash.
-  await gitAsync(["config", `branch.${branch}.remote`, "origin"], dir);
-  await gitAsync(["config", `branch.${branch}.merge`, ref], dir);
+  await gitAsync([...settings, "push", "--quiet", "--", to, `${commit}:refs/heads/${branch}`], dir, undefined, LONG);
+  return branch;
 }
+
+/** Makes `branch` of `origin` the upstream of the one here, as `push -u` does. That does nothing when it is given a hash. */
+async function follow(dir: string, branch: string): Promise<void> {
+  await gitAsync(["config", `branch.${branch}.remote`, "origin"], dir);
+  await gitAsync(["config", `branch.${branch}.merge`, `refs/heads/${branch}`], dir);
+}
+
+/** What to do about a push that failed with `message`, after it, or nothing. Signed in to `gh` is not yet signed in for git. */
+export const signInHint = (message: string): string =>
+  /could not read Username for 'https:\/\/github\.com/.test(message)
+    ? `\nGit is not signed in to GitHub. Run "gh auth login", then "gh auth setup-git".`
+    : "";
 
 /**
  * Deletes `branch` from `origin`, if it is there. Refuses the default

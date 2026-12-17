@@ -9,6 +9,7 @@ import {
   followerView,
   repliesUnder,
 } from "../feed.ts";
+import { movedNames } from "../connections.ts";
 import { checksOf, type PostCheck } from "../ghosts.ts";
 import { addedByFetch } from "../git.ts";
 import type { Item } from "../item.ts";
@@ -106,5 +107,10 @@ export const feedShow = defineVerb<void, Feed>({
   action: "show",
   changes: false,
   input: nothing,
-  run: feedOf,
+  async run(paths) {
+    const feed = await feedOf(paths);
+    const { profile } = await readyUser(paths);
+    const moved = await movedNames(paths.connectionsDir, profile.connections);
+    return { ...feed, ...(moved.length === 0 ? {} : { moved }) };
+  },
 });

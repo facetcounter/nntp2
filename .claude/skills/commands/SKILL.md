@@ -120,13 +120,16 @@ What a command is called, what it takes and how it prints are in the
 | `repository.ts`    | `initRepository`, `claimDir`, `ownStatus` |
 | `items.ts`         | `writeOwnItem`, `writeOwnPost`, edits, removals, reactions |
 | `upgrade.ts`       | `upgradeOwn` |
+| `place.ts`         | Where the user publishes, and the old place while they move |
 | `publish.ts`       | `publishState`, `publish`, `publishProfile` |
+| `move.ts`          | `moveRepository`, `finishMove` |
 | `stopped.ts`       | `stoppedGroups` and `setStopped`, the groups the user does not read |
 
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
    file may import them. `keyfile.ts`, `bytes.ts` and `profile.ts` each import
-   only from those above them in the table. The other five import from those
-   and never from each other, so there is no loop.
+   only from those above them in the table. `place.ts` does too, and
+   `publish.ts` and `move.ts` import it. The others import
+   from the first five and never from each other, so there is no loop.
 2. Import a function from the file it is in. Do not add an `index.ts` that
    passes everything on: the imports then no longer say what a file depends
    on.
@@ -280,6 +283,8 @@ What a command is called, what it takes and how it prints are in the
    and `.gitignore`. It does not read the posts, so a broken one does not stop
    it. It still pushes what an earlier publish committed, and `holdsRemoved`
    stops it when that has something the user has since removed.
+10. While the user moves, a publish also goes to the old place. The
+   [moving skill](../moving/SKILL.md) has the rules.
 
 ## Messages
 

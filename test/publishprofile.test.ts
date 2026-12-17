@@ -20,7 +20,7 @@ import { messageCreate } from "../src/verbs/message.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
-import { repositoryPublish, repositoryUpgrade } from "../src/verbs/repository.ts";
+import { repositoryMove, repositoryPublish, repositoryUpgrade } from "../src/verbs/repository.ts";
 import type { Paths, Verb } from "../src/verbs/verb.ts";
 import { git, newUser, type NewUser, publishedUser, remoteFiles, setUpUser, tempDir } from "./helpers.ts";
 import { IMAGES } from "./images.ts";
@@ -146,6 +146,7 @@ test("nothing can be written before the profile is out, and all of it can after,
     [connectionRemove, { name: "philLapsley" }],
     [connectionMove, { name: "philLapsley" }],
     [repositoryUpgrade, {}],
+    [repositoryMove, { location: "/nowhere/new.git" }],
   ];
   const tree = () => fs.readdirSync(me, { recursive: true }).filter((f) => !String(f).startsWith(".git/"));
   const before = tree();

@@ -10,6 +10,7 @@ import { parseArgs } from "node:util";
 import { config, root } from "./config.ts";
 import { DISCONNECTED } from "./connections.ts";
 import { separateAddresses, shellWord } from "./githubaddress.ts";
+import { hasMoved, MOVE_NOTE, OLD_PLACE_NOTE, OTHERS_NOTE } from "./moving.ts";
 import { keepBytesOf } from "./own/bytes.ts";
 import { edited, REMOVED } from "./own/items.ts";
 import {
@@ -49,6 +50,7 @@ import {
   repositoryChanges,
   repositoryCreate,
   repositoryInit,
+  repositoryMove,
   repositoryPublish,
   repositoryUpgrade,
   repositoryVerify,
@@ -66,6 +68,7 @@ import type {
   Groups,
   GroupView,
   ItemView,
+  MovingView,
   PublishState,
   Status,
   ThreadView,
@@ -131,6 +134,8 @@ function command<
      */
     readonly asks?: (result: Result, given: Given<Arg, O, Last>) => Promise<object | undefined | false>;
     readonly print: (result: Result, given: Given<Arg, O, Last>) => void | Promise<void>;
+    /** For a verb that does not sign the profile each time: whether it did. */
+    readonly signed?: (given: Given<Arg, O, Last>) => boolean;
     /** Why the command fails although the verb gave a result. */
     readonly failed?: (result: Result) => string | undefined;
   },
@@ -155,7 +160,7 @@ function command<
       else await how.print(result, given);
       const failure = how.failed?.(result);
       if (failure !== undefined) throw new Error(failure);
-      if (verb.publishes === "profile") await publishProfile(json);
+      if (verb.publishes === "profile" && how.signed?.(given) !== false) await publishProfile(json);
     },
   };
 }
@@ -166,8 +171,8 @@ function command<
  */
 async function publishProfile(json: boolean): Promise<void> {
   try {
-    await repositoryPublish.run(config, { confirm: true, only: "profile" });
-    if (!json) say("Published.");
+    const state = await repositoryPublish.run(config, { confirm: true, only: "profile" });
+    if (!json) sayPublished("Published.", state);
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
     if (json) console.error(JSON.stringify({ notPublished: why }));
@@ -176,6 +181,12 @@ async function publishProfile(json: boolean): Promise<void> {
       console.error(`"${SETUP["not-published"]}" tries again, and so does your next change to your profile.`);
     }
   }
+}
+
+/** Says `done`, and what to know when the old place of a user who is moving did not get it. */
+function sayPublished(done: string, { moving, warnings }: PublishState): void {
+  say(done);
+  if (moving?.behind === true) for (const w of warnings) say(`warning: ${w}`);
 }
 
 /** The arguments and options, or a `UsageError` if they are not the ones the command takes. */
@@ -289,14 +300,36 @@ function sayStatus(status: Status): void {
   if (status.stage !== "no-repo") {
     say(`repository: ${meDir}, published to ${location ?? unreadableOrigin ?? "nowhere: it has no origin"}`);
   }
+  if (status.moving !== undefined) say(`moving:     what you publish goes to ${status.moving.from} too`);
   if (branch !== undefined) say(`branch:     ${branch}`);
   if (profile !== undefined) say(`updated:    ${profile.updated}`);
   if (profile !== undefined && profile.bio !== "") say(`\n${profile.bio}`);
+  if (status.moving !== undefined) sayMoving(status.moving);
   if (unreadableOrigin !== undefined) {
     say("\nPeople read you over HTTPS, and that is an SSH address. To give them one, run:");
     say(separateAddresses(meDir, unreadableOrigin));
   }
   sayNext(status);
+}
+
+/** Prints who still reads the user at the old place, and how to end the move. */
+function sayMoving({ told, stillThere }: MovingView): void {
+  if (!told) say("\nYour old place does not have your new address yet.");
+  say(
+    `\nOf your connections, still reading you at the old place: ${stillThere.map((c) => c.name).join(", ") || "nobody"}`,
+  );
+  say(OTHERS_NOTE);
+  say('To stop publishing there, run "nntp2 repository move --finish".');
+}
+
+/** Says who has moved, in one line, with what to run. Nothing when nobody has. */
+function sayMoved(names: readonly string[]): void {
+  if (names.length === 0) return;
+  const next =
+    names.length === 1
+      ? `To read them there, run: nntp2 connection move ${names[0]}`
+      : '"nntp2 connection list" says how to read each of them there.';
+  say(`\n${hasMoved(names)} ${next}`);
 }
 
 /** Prints each connection with a summary, its problems and its warnings, then the strays. */
@@ -332,7 +365,8 @@ function sayYourConnections(listed: Connections): void {
   sayConnections(listed);
 }
 
-const isPublished = (state: PublishState) => state.changes.length === 0 && state.unpushed === 0;
+const isPublished = (state: PublishState) =>
+  state.changes.length === 0 && state.unpushed === 0 && state.moving?.behind !== true;
 
 /** The warning of each section of what is not published. */
 const WARNINGS: Readonly<Record<Section, string>> = { public: WARNING, private: PRIVATE_WARNING };
@@ -354,6 +388,9 @@ function sayChanges(state: PublishState, warn = false): void {
     if (warn) say(`\n${WARNINGS[section]}`);
   }
   if (!isPublished(state)) say("");
+  if (!isPublished(state) && state.moving !== undefined) {
+    say(`You are moving, so it goes to both places: ${state.moving.to} and ${state.moving.from}`);
+  }
   if (config.branch !== undefined) say(`On the branch ${config.branch}.`);
   for (const w of state.warnings) say(`warning: ${w}`);
   if (state.older > 0) {
@@ -693,7 +730,41 @@ const COMMANDS: readonly Command[] = [
       say("Nothing was published.");
       return undefined;
     },
-    print: () => say("Pushed. It is published."),
+    print: (state) => sayPublished("Pushed. It is published.", state),
+  }),
+  command(repositoryMove, {
+    does: "move your content repository to another address, or end the move",
+    last: "location",
+    options: { push: { type: "string" }, finish: { type: "boolean" }, yes: { type: "boolean" } },
+    usage: "<git-url> [--push <git-url>] [--yes] | --finish [--yes]",
+    async read({ yes, ...request }, json) {
+      const input = { ...request, confirm: yes === true };
+      check(repositoryMove, input);
+      if (request.finish === true || yes === true) return input;
+      if (json) throw new UsageError("--json does not ask. Pass --yes to move.");
+      say(MOVE_NOTE);
+      if (await agrees("Move?", "move")) return input;
+      say("Nothing was changed.");
+      return undefined;
+    },
+    async asks({ question }) {
+      // With no terminal, `failed` gives the question.
+      if (question === undefined || !process.stdin.isTTY) return undefined;
+      if (await agrees(question, "stop publishing there")) return { finish: true, confirm: true };
+      say("Nothing was changed.");
+      return false;
+    },
+    signed: ({ finish }) => finish !== true,
+    print({ location, moving, question }) {
+      if (question !== undefined) return;
+      if (moving === undefined) say(`What you publish goes to ${location} alone from now on. ${OLD_PLACE_NOTE}`);
+      else {
+        say(`You publish at ${location} now, and at ${moving.from} too until you end the move.`);
+        say('"nntp2 identity show" says who still reads you there.');
+      }
+    },
+    failed: ({ question }) =>
+      question === undefined ? undefined : `nothing was changed. ${question} Pass --yes to do that.`,
   }),
 
   command(connectionList, { does: "list your connections and their copies", print: sayYourConnections }),
@@ -743,7 +814,10 @@ const COMMANDS: readonly Command[] = [
   }),
   command(connectionPull, {
     does: "fetch every connection, resetting each copy to theirs",
-    print: sayYourConnections,
+    print(listed) {
+      sayYourConnections(listed);
+      sayMoved(listed.connections.filter((v) => v.moved !== undefined).map((v) => v.dir));
+    },
   }),
   command(connectionMove, {
     does: "read a connection at their new address, and publish your profile",
@@ -783,11 +857,12 @@ const COMMANDS: readonly Command[] = [
 
   command(feedShow, {
     does: "show what you and your connections wrote",
-    print({ threads, ghosts }) {
+    print({ threads, ghosts, moved = [] }) {
       if (threads.length === 0) say(`Nothing here yet. Write something with "nntp2 post create".`);
       else {
         say(threads.map((t) => threadLines(t, widthOf(), ghosts).join("\n")).join("\n\n"));
       }
+      sayMoved(moved);
     },
   }),
 

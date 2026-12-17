@@ -34,6 +34,8 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 15. Send a message to two people, answer in the group, edit and remove a message,
     and stop reading the group. Press "Fetch" while you are typing a message: the
     focus stays, and how many messages came is read out.
+16. Press "!" beside a connection that could not be reached. On your profile page,
+    open "Move to another place" and close it again.
 
 With the keyboard, look for these:
 

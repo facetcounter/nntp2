@@ -71,6 +71,12 @@ export const VERBS: readonly Verb[] = [
     does: "Verifies your tree, then commits and pushes it. It asks first, every time, because publishing is permanent. Your profile needs no asking again: it goes out by itself each time you change it.",
   },
   {
+    name: "repository move",
+    changes: true,
+    context: "publishing",
+    does: "Copies what you have published to another address, and signs that address into your profile, so that people can follow you. What you publish goes to both places until you end the move.",
+  },
+  {
     name: "connection list",
     changes: false,
     does: "Lists your connections, each with their verified profile, when their copy was fetched, and any warning.",

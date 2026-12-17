@@ -35,6 +35,7 @@ import {
   repositoryChanges,
   repositoryCreate,
   repositoryInit,
+  repositoryMove,
   repositoryPublish,
   repositoryUpgrade,
   repositoryVerify,
@@ -575,6 +576,8 @@ test("a command with --json prints what its route sends", async () => {
   git(url, "init", "-q", "--bare");
   const other = tempDir("remote");
   git(other, "init", "-q", "--bare");
+  const next = new Map([url, other].map((from) => [from, tempDir("remote")]));
+  for (const to of next.values()) git(to, "init", "-q", "--bare");
   const steps = (remote: string): Step[] => [
     { verb: repositoryInit, args: () => [remote], body: () => ({ location: remote }), reads: identityShow },
     { verb: identityCreate, reads: identityShow },
@@ -613,6 +616,12 @@ test("a command with --json prints what its route sends", async () => {
     { verb: repositoryVerify, reads: repositoryVerify },
     { verb: repositoryUpgrade, reads: repositoryChanges },
     { verb: repositoryPublish, args: () => ["--yes"], body: () => shownNow(byRoute), reads: repositoryChanges },
+    {
+      verb: repositoryMove,
+      args: () => [next.get(remote)!, "--yes"],
+      body: () => ({ location: next.get(remote) }),
+      reads: identityShow,
+    },
     { verb: reactionRemove, args: (k) => [k, "👍"], body: (ref) => ({ ref, emoji: "👍" }), reads: feedShow },
     { verb: itemEdit, args: (k) => [k, "-m", "More"], body: (ref) => ({ ref, text: "More" }), reads: feedShow },
     { verb: itemRemove, args: (k) => [k], body: (ref) => ({ ref }), reads: feedShow },
@@ -683,7 +692,13 @@ test("a command with --json prints what its route sends", async () => {
       const plain = (result: unknown) => JSON.parse(JSON.stringify(result)) as unknown;
       const now = plain(await run(reads, byCommand)) as object;
       // The command prints what the save gave, and publishes the profile after that.
-      const then = verb === identitySet ? { ...now, stage: "not-published" } : now;
+      const unpublished =
+        verb === identitySet
+          ? { stage: "not-published" }
+          : verb === repositoryMove
+            ? { moving: { ...(now as { moving: object }).moving, told: false } }
+            : {};
+      const then = { ...now, ...unpublished };
       assert.deepEqual(state(command), then, `${name}: the command`);
       assert.deepEqual(state(route), plain(await run(reads, byRoute)), `${name}: the route`);
       if (!verb.changes) {

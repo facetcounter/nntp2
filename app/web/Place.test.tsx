@@ -1,0 +1,135 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import type { MovingView, Status } from "../types.ts";
+import { api } from "./api.ts";
+import { Place } from "./Place.tsx";
+import { SyncBar } from "./Publish.tsx";
+import { useStatus } from "./queries.ts";
+import {
+  BRIAN,
+  connection,
+  connections,
+  feed,
+  ME,
+  PHIL,
+  profileOf,
+  serve,
+  show,
+  signed,
+  status,
+  unpublished,
+} from "./testing.tsx";
+
+vi.mock("./api.ts");
+
+const OLD = status().location!;
+const NEW = "https://codeberg.org/facetcounter-test/nntp2.git";
+const still = { publicKey: PHIL, name: "phil" };
+const at = (moving: Partial<MovingView> = {}): Status =>
+  status({ location: NEW, moving: { from: OLD, told: true, stillThere: [], ...moving } });
+
+function Here() {
+  const { data } = useStatus();
+  return data === undefined ? null : <Place status={data} />;
+}
+const open = (now: Status, list = connections()) => {
+  serve({ status: now, connections: list });
+  return show(<Here />);
+};
+const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+
+test("a move takes both addresses, publishes the profile, and then shows both places", async () => {
+  const { user } = open(status());
+  await user.click(await screen.findByText("Move to another place"));
+  await user.type(screen.getByRole("textbox", { name: "New address" }), NEW);
+  await user.type(screen.getByRole("textbox", { name: /^Address to push to/ }), "git@codeberg.org:f/nntp2.git");
+  vi.mocked(api.moveRepository).mockRejectedValueOnce(new Error("nobody could read you there"));
+  await user.click(button("Move and publish"));
+  expect((await screen.findByRole("alert")).textContent).toBe("nobody could read you there");
+  expect(api.publishProfile).not.toHaveBeenCalled();
+
+  vi.mocked(api.moveRepository).mockResolvedValue(at());
+  vi.mocked(api.status).mockResolvedValue(at());
+  await user.click(button("Move and publish"));
+  expect(api.moveRepository).toHaveBeenLastCalledWith({ location: NEW, push: "git@codeberg.org:f/nntp2.git" });
+  await screen.findByText(OLD);
+  expect(screen.getByText(NEW)).toBeDefined();
+  await waitFor(() => expect(api.publishProfile).toHaveBeenCalledOnce());
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Where you publish" }));
+});
+
+test('"Remind them" writes a private post to those on the list who can be reached, and posts nothing by itself', async () => {
+  const list = connections([
+    connection(PHIL, "phil", { profile: profileOf(PHIL) }),
+    connection(BRIAN, "brian", { profile: profileOf(BRIAN, [ME], false) }),
+  ]);
+  const { user } = open(at({ stillThere: [still, { publicKey: BRIAN, name: "brian" }] }), list);
+  await user.click(await screen.findByRole("button", { name: "Remind them" }));
+  const box = within(screen.getByRole("group", { name: "Remind them" }));
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Remind them" }));
+  expect(box.getByText(/too old: brian$/)).toBeDefined();
+  const text = box.getByRole<HTMLTextAreaElement>("textbox", { name: "Post" });
+  for (const part of [NEW, OLD, `nntp2 connection move ${ME}`]) expect(text.value).toContain(part);
+  expect(box.getByRole<HTMLInputElement>("checkbox", { name: "phil" }).checked).toBe(true);
+  expect(box.getByRole<HTMLInputElement>("checkbox", { name: "brian" }).checked).toBe(false);
+  expect(api.post).not.toHaveBeenCalled();
+
+  vi.mocked(api.post).mockResolvedValue(signed(...feed().threads));
+  await user.click(box.getByRole("button", { name: "Post" }));
+  expect(vi.mocked(api.post).mock.lastCall![0]).toMatchObject({ private: true, to: [PHIL] });
+  await waitFor(() => expect(document.activeElement).toBe(button("Remind them")));
+  expect(api.publish).not.toHaveBeenCalled();
+});
+
+test('"Tell everyone" writes a public post, and can be closed with nothing posted', async () => {
+  const { user } = open(at());
+  await user.click(await screen.findByRole("button", { name: "Tell everyone" }));
+  expect(screen.queryByRole("button", { name: "Remind them" })).toBeNull();
+  expect(screen.getByRole<HTMLInputElement>("radio", { name: "Public" }).checked).toBe(true);
+  await user.click(button("Close without posting"));
+  expect(document.activeElement).toBe(button("Tell everyone"));
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+test("ending the move asks when someone is still there, and says to leave the old repository", async () => {
+  const { user } = open(at({ stillThere: [still] }));
+  const stop = await screen.findByRole("button", { name: "Stop publishing to the old place" });
+  const question = "Of your connections, these still read you there: phil. Stop publishing there anyway?";
+  vi.mocked(api.finishMove).mockResolvedValueOnce({ ...at({ stillThere: [still] }), question });
+  await user.click(stop);
+  expect(api.finishMove).toHaveBeenLastCalledWith(false);
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(question)).toBeDefined();
+
+  vi.mocked(api.finishMove).mockResolvedValueOnce(status({ location: NEW }));
+  vi.mocked(api.status).mockResolvedValue(status({ location: NEW }));
+  await user.click(dialog.getByRole("button", { name: "Stop publishing there" }));
+  expect(api.finishMove).toHaveBeenLastCalledWith(true);
+  expect(await screen.findByText(/^Leave the old repository where it is/)).toBeDefined();
+  expect(screen.getByText("Move to another place")).toBeDefined();
+  expect(api.publishProfile).not.toHaveBeenCalled();
+});
+
+test("on a branch there is no way to move", async () => {
+  open(status({ branch: "try-1" }));
+  expect(await screen.findByText(/only from the default branch/)).toBeDefined();
+  expect(screen.queryByText("Move to another place")).toBeNull();
+});
+
+test("what the old place lacks can be published with nothing else, and the question names both places", async () => {
+  const moving = { from: OLD, to: NEW, behind: true };
+  serve({ publish: unpublished({ moving }) });
+  const first = show(<SyncBar />);
+  expect(await screen.findByText(/^Your old place is behind/)).toBeDefined();
+  vi.mocked(api.publish).mockResolvedValue(unpublished());
+  await first.user.click(button("Publish"));
+  expect(api.publish).toHaveBeenCalledOnce();
+  first.unmount();
+
+  const changes = [{ path: "a", kind: "new", what: "your post", private: false }] as const;
+  serve({ publish: unpublished({ changes, moving }) });
+  const { user } = show(<SyncBar />);
+  await screen.findByText(/^1 change not published/);
+  await user.click(button("Publish"));
+  expect(screen.getByRole("dialog").textContent).toContain(`it goes to both places: ${NEW} and ${OLD}`);
+});

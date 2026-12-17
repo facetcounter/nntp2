@@ -59,7 +59,7 @@ and publishes nothing that is not public yet:
 6. Sign the profile with the new `location`.
 
 The profile then publishes itself, as
-[publish-first-profile](../done/publish-first-profile.md) says. The move is now in its
+[publish-first-profile](publish-first-profile.md) says. The move is now in its
 **transition**: `repository publish` pushes to `origin`, and then the same
 commit to the old place, also with `only: "profile"`. People at both places get everything new, and the
 profile at the old one says where the user went.
@@ -95,7 +95,7 @@ Two more rules:
 
 In the app, the profile page gets "Move to another place": a box for the
 address, one for the address to push to, and what will happen, in three
-sentences. [where-you-publish](where-you-publish.md) puts it on its
+sentences. [where-you-publish](../ready/where-you-publish.md) puts it on its
 card, if that is built first.
 
 ### Reminding the people who read you
@@ -164,7 +164,7 @@ takes the one in `moved`:
 6. On any failure, the line and the old copy stay, and it says why.
 
 The line is in the profile, so it is public, and is published as every change to
-the profile is: [publish-first-profile](../done/publish-first-profile.md).
+the profile is: [publish-first-profile](publish-first-profile.md).
 
 An address that came from a profile is read over HTTPS only, as a ghost's is.
 One that the user typed is read as `connection create` reads it.
@@ -221,8 +221,8 @@ one only when that worked and has a valid profile for the key.
 1. Publishing to more than two places, or to two for any reason but a move.
 2. Following a move without asking.
 3. Making the new repository for the user. They make it, or
-   [git-hosts](git-hosts.md) does once it is built.
-4. Moving to a static host. [static-hosting](static-hosting.md) adds
+   [git-hosts](../ready/git-hosts.md) does once it is built.
+4. Moving to a static host. [static-hosting](../ready/static-hosting.md) adds
    the pushing. The header and the reader's side need no change for it.
 5. Changing the key. A new key is a new user.
 6. Using the header for ghosts and for people in a group who are not
@@ -230,8 +230,6 @@ one only when that worked and has a valid profile for the key.
    messages already.
 
 ## Steps
-
-Steps 1 to 4 are built. "Built so far" at the end says how.
 
 1. The header in `docs/format.md` and `src/profile.ts`.
 2. `connection pull` makes a copy again when its address is not the line's.
@@ -303,10 +301,10 @@ All use local bare repositories.
    finds Phil through Brian's line.
 3. `npm run check` passes.
 
-## Built so far
+## Result
 
-Steps 1 to 4: a reader understands the header and can follow someone who moved,
-with the commands. Nothing in nntp2 writes the header yet.
+All seven steps are built, in one pull request: nobody uses nntp2 yet who would
+have to update before step 5.
 
 1. **The header:** `location` in `src/profile.ts`, and "Moving" in
    `docs/format.md`. Every signing keeps it.
@@ -318,8 +316,14 @@ with the commands. Nothing in nntp2 writes the header yet.
    and `connection pull` name who moved, with the command to run.
 4. **Other people's addresses:** `elsewhere` in `ConnectionView`, beside
    `unreachable`, and the advice in `src/troubleshoot.ts`.
-5. **Tests:** `test/moves.test.ts` has 7, 8, 9, 10 and 12 under "Tests", and the
-   reader's half of 2. `test/profile.test.ts` has 1.
+5. **`repository move`:** `src/own/move.ts`, `src/own/place.ts` for the old place,
+   `src/own/publish.ts` for the second push, and the words in `src/moving.ts`.
+6. **The app:** `app/web/Follow.tsx` and `app/web/useFollow.ts` for following
+   someone, `app/web/Place.tsx` for the profile page, and "!" beside a connection
+   in `app/web/Connections.tsx`.
+7. **Tests:** `test/profile.test.ts`, `test/moves.test.ts`,
+   `test/moverepository.test.ts`, `app/web/Follow.test.tsx` and
+   `app/web/Place.test.tsx`.
 
 What the design left open, or where this differs:
 
@@ -340,12 +344,10 @@ What the design left open, or where this differs:
 7. The people in `test/privateposts.test.ts` go back to the same paths for each
    test. Their lines named other addresses than their copies came from, which
    a fetch now puts right.
-
-Left for steps 5 to 7:
-
-1. Everything in the app. Until then it does not say that someone moved, except
-   as a note under "Troubleshoot" and "Test".
-2. The line at the end of `feed show` and `connection pull`, under "Reminding the
-   people who read you".
-3. The scenario in `docs/walkthrough.md`. It needs `repository move` and the
-   buttons. The document only names the command, under "From the command line".
+8. The plan had no "!" in the left column. The user asked for it: without it
+   nothing on the other pages says that a connection waits for something to be
+   done. It is also there for someone who could not be reached or has no copy.
+9. The app says that nobody on the list is left only as of the last fetch.
+10. `npm run walkthrough` cannot run the scenario in `docs/walkthrough.md`: it
+   publishes to a branch, where a move is refused. Nothing was tried against a
+   real host.

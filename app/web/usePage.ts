@@ -22,7 +22,10 @@ export const ADD_CONNECTION = `${PAGES.connections}/add`;
 /** The address that opens the page of connections and tests one of them, by its public key. */
 export const testConnection = (publicKey: string): string => `${PAGES.connections}/${publicKey}`;
 
-const ASKED = /^#\/connections\/(add|[0-9a-f]{64})$/;
+/** The address that opens the page of connections at one of them, by its public key, and does nothing else. */
+export const seeConnection = (publicKey: string): string => `${testConnection(publicKey)}/see`;
+
+const ASKED = /^#\/connections\/(add|[0-9a-f]{64}(?:\/see)?)$/;
 
 /** The address of the page of one connection's ghosts, or of one ghost on it. Each is a public key. */
 export const ghostsPage = (connection: string, ghost?: string): string =>
@@ -63,7 +66,10 @@ export function useGhostsPage(): { readonly connection: string; readonly ghost?:
 /** The id of the group that is open. Undefined when none is. */
 export const useOpenGroup = (): string | undefined => GROUP.exec(useHash())?.[1];
 
-/** What the link to the page of connections asked of it: "add", or the public key of the one to test. */
+/**
+ * What the link to the page of connections asked of it: "add", or the public
+ * key of the one to test, with `/see` after it when it is only to be shown.
+ */
 export const useAskedOfConnections = (): string | undefined => ASKED.exec(useHash())?.[1];
 
 /**

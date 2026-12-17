@@ -2,11 +2,11 @@ import { MAX_IMAGES } from "../../src/image.ts";
 import { ErrorText } from "./common.tsx";
 import { AddImage, Chosen } from "./Images.tsx";
 import { ChooseReaders } from "./Readers.tsx";
-import { useCompose } from "./useCompose.ts";
+import { type Draft, useCompose } from "./useCompose.ts";
 
-/** The box that writes a post. `onPosted` is called once it is saved. */
-export function Compose({ onPosted }: { onPosted: () => void }) {
-  const { title, setTitle, text, setText, images, readers, ...post } = useCompose(onPosted);
+/** The box that writes a post, which can start as `draft`. `onPosted` is called once it is saved. */
+export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Draft }) {
+  const { title, setTitle, text, setText, images, readers, ...post } = useCompose(onPosted, draft);
   return (
     <form
       className="card compose"
@@ -29,7 +29,7 @@ export function Compose({ onPosted }: { onPosted: () => void }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         readOnly={post.saving}
-        rows={3}
+        rows={draft === undefined ? 3 : 12}
         placeholder="Write a post. Markdown works."
       />
       {images.map((image) => (

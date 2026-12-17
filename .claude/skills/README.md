@@ -20,7 +20,7 @@ task matches its `description`. People can read them here.
 | [content](content/SKILL.md)                        | Kinds of content, what a content repository holds, reading other people's content |
 | [front-end](front-end/SKILL.md)                    | React components and hooks in `app/web/`: state, tests, text, colours and themes |
 | [keys-and-encryption](keys-and-encryption/SKILL.md) | Keys, signing, verifying, encryption, key files    |
-| [moving](moving/SKILL.md)                         | Following someone whose repository has another address now, and the `location` header |
+| [moving](moving/SKILL.md)                         | Moving a repository to another address, following someone who moved, and the `location` header |
 | [plans](plans/SKILL.md)                            | Anything in `plans/` or `issues/`: adding work or a fault, planning it, finishing it |
 | [site](site/SKILL.md)                              | The pages on GitHub Pages in `site/`, and what they may say |
 | [structure](structure/SKILL.md)                    | Where a file, setting or piece of state belongs; backward compatibility in alpha |
