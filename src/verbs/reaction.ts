@@ -26,6 +26,7 @@ export const reactionCreate = defineVerb<Reaction, Reacted>({
   thing: "reaction",
   action: "create",
   changes: true,
+  publishes: "content",
   input,
   async run(paths, { ref, emoji }) {
     const user = await publishedUser(paths);
@@ -40,6 +41,7 @@ export const reactionRemove = defineVerb<Reaction, Unreacted>({
   thing: "reaction",
   action: "remove",
   changes: true,
+  publishes: "content",
   input,
   async run(paths, { ref, emoji }) {
     const { identity } = await publishedUser(paths);

@@ -9,6 +9,7 @@ import type {
   GhostProgress,
   Ghosts,
   Groups,
+  Publishes,
   PublishState,
   Reacted,
   RemovedFile,
@@ -36,6 +37,11 @@ export interface PostImage {
   readonly data: string;
   readonly alt: string;
 }
+
+/** When to publish. "At once" needs a yes, and the `hash` of the state that the user saw. */
+export type Choice =
+  | { readonly publish: Extract<Publishes, "on-demand"> }
+  | { readonly publish: Extract<Publishes, "at-once">; readonly confirm: true; readonly shown: string };
 
 /** One call for each verb the app uses, at the route with the verb's name, and one for each route that is no verb. */
 export const api = {
@@ -95,6 +101,10 @@ export const api = {
   upgrade: () => call<PublishState>("POST", "repository/upgrade"),
   /** `shown` is the `hash` of the state that the user saw. Anything else is refused. */
   publish: (shown: string) => call<PublishState>("POST", "repository/publish", { confirm: true, shown }),
+  /** Publishes everything that is saved, for someone who chose to publish at once. Refused for anyone else. */
+  publishAtOnce: () => call<PublishState>("POST", "repository/publish", { atOnce: true }),
+  /** Chooses when to publish. Publishes nothing by itself. */
+  choosePublish: (choice: Choice) => call<Status>("POST", "repository/set", choice),
   /** Publishes your profile, and leaves everything else that waits. */
   publishProfile: () => call<PublishState>("POST", "repository/publish", { confirm: true, only: "profile" }),
   /** Puts everything back to what is published. `shown` is as for `publish`. */

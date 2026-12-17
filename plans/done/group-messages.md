@@ -252,7 +252,7 @@ headers:
 
 1. Reactions to messages, images in them, and a title.
 2. Fetching and publishing without being asked. The setting will come out of
-   other plans: [publish-modes](../ready/publish-modes.md).
+   other plans: [publish-modes](publish-modes.md).
 3. Which messages are new since the user last looked, and telling them that
    one has come.
 

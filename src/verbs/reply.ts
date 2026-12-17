@@ -12,6 +12,7 @@ export const replyCreate = defineVerb<{ ref: Ref; text: string }, Signed>({
   thing: "reply",
   action: "create",
   changes: true,
+  publishes: "content",
   input: (given) => ({ ref: refField(given), text: textField(given) }),
   async run(paths, { ref, text }) {
     const user = await publishedUser(paths);

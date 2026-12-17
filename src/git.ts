@@ -499,6 +499,19 @@ export function pushUrl(dir: string): string | undefined {
   return status === 0 ? stdout.trim() : undefined;
 }
 
+/** The setting `name` in the clone's own settings, whatever the user's other settings say. */
+export function localSetting(dir: string, name: string): string | undefined {
+  const { status, stdout } = git(dir, ["config", "--local", "--get", name]);
+  return status === 0 ? stdout.trim() : undefined;
+}
+
+/** Puts `value` in the clone's own settings, or takes the setting out. */
+export async function setLocalSetting(dir: string, name: string, value: string | undefined): Promise<void> {
+  if (value !== undefined) await gitAsync(["config", "--local", "--replace-all", name, value], dir);
+  // Git refuses to take out one that is not there.
+  else if (localSetting(dir, name) !== undefined) await gitAsync(["config", "--local", "--unset-all", name], dir);
+}
+
 /** Makes the clone at `dir` push to `url`, and leaves where it is read from. */
 export async function setPushUrl(dir: string, url: string): Promise<void> {
   await gitAsync(["remote", "set-url", "--push", "--", "origin", url], dir);

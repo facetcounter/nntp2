@@ -182,7 +182,7 @@ What this does not protect against, and the app says where it matters:
    for what, who has not voted, the outcome, who signed, what is odd, and what
    the user can do now.
 4. These are published as anything else is: with "Publish", or
-   [at once](publish-modes.md) when that is built and chosen.
+   [at once](../done/publish-modes.md) when that is built and chosen.
 
 ### The app
 

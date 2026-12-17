@@ -37,6 +37,7 @@ import {
   repositoryDiscard,
   repositoryInit,
   repositoryPublish,
+  repositorySet,
   repositoryUpgrade,
   repositoryVerify,
 } from "../src/verbs/repository.ts";
@@ -617,6 +618,12 @@ test("a command with --json prints what its route sends", async () => {
     { verb: repositoryVerify, reads: repositoryVerify },
     { verb: repositoryUpgrade, reads: repositoryChanges },
     { verb: repositoryPublish, args: () => ["--yes"], body: () => shownNow(byRoute), reads: repositoryChanges },
+    {
+      verb: repositorySet,
+      args: () => ["--publish", "on-demand"],
+      body: () => ({ publish: "on-demand" }),
+      reads: identityShow,
+    },
     { verb: reactionRemove, args: (k) => [k, "👍"], body: (ref) => ({ ref, emoji: "👍" }), reads: feedShow },
     { verb: itemEdit, args: (k) => [k, "-m", "More"], body: (ref) => ({ ref, text: "More" }), reads: feedShow },
     { verb: repositoryDiscard, args: () => ["--yes"], body: () => shownNow(byRoute), reads: repositoryChanges },

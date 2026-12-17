@@ -38,6 +38,7 @@ export const fileRemove = defineVerb<{ name: string }, RemovedFile>({
   thing: "file",
   action: "remove",
   changes: true,
+  publishes: "content",
   input(given) {
     onlyFields(given, "name");
     const name = stringField(given, "name") ?? "";

@@ -9,11 +9,11 @@ and what others wrote since comes in. Nothing asks first.
 ## Design
 
 Where it is published is another matter, in
-[where-you-publish](where-you-publish.md). This choice is the same for every
+[where-you-publish](../ready/where-you-publish.md). This choice is the same for every
 destination.
 
 The profile and the connections in it are not part of the choice: they publish
-themselves, as [publish-first-profile](../done/publish-first-profile.md) says.
+themselves, as [publish-first-profile](publish-first-profile.md) says.
 This plan adds to what that one built.
 
 ### The choice
@@ -172,3 +172,39 @@ This plan adds to what that one built.
 2. With the network off, Brian's next post is saved and waits, and goes out
    with the one after it.
 3. `npm run check` passes.
+
+## Result
+
+Built as planned. `src/own/choice.ts` keeps the choice, `repositorySet` and
+`atOnce` are in `src/verbs/repository.ts`. `publishAtOnce` in `src/cli.ts`
+publishes and fetches after a command. In the app, `useContentChange` in
+`app/web/queries.ts` does, `SyncBar` in `app/web/Publish.tsx` says what waits,
+and `app/web/WhenToPublish.tsx` holds the choice and its question. The tests are
+in `test/publishatonce.test.ts` and beside the front end's code.
+
+What differs from the plan, or was not in it:
+
+1. The verbs for messages, `file remove` and `repository set` have
+   `publishes: "content"` too. With the last one, what waits when "at once" is
+   chosen goes out the same way as everything after it.
+2. `identity show` says when everything is published at once, so that the choice
+   can be seen from the command line.
+3. A command that changed nothing, such as a reaction that was there already,
+   does not print "Published."
+4. A command fetches with `connection pull`, as the plan says, and so does not
+   bring new messages from people who are only in a group. The app does, because
+   its "Fetch" does. `group pull` is there for the commands.
+5. "Saved, and not published yet" does not show when only the profile waits.
+   The profile has a notice of its own.
+6. Nothing looks on the host after a push fails, as step 6 of the design
+   says. unpublished-changes, built at the same time, made every publish on one
+   computer wait for the one before, with a lock in `src/own/lock.ts`, so the
+   older of two pushes is never the last. The test shows two publishes at the
+   same moment, and both work.
+7. `repository discard`, also from unpublished-changes, has
+   `publishes: "nothing"`: what it leaves is what is published.
+8. The two boxes under "Ask before publishing" are still for one browser, while
+   the choice above them is for the computer.
+
+The walkthrough has a new scenario, 34, and has not been run: it publishes to
+GitHub.

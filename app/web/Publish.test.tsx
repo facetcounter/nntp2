@@ -4,7 +4,19 @@ import type { PublishState } from "../types.ts";
 import { api } from "./api.ts";
 import { when } from "./common.tsx";
 import { summary, SyncBar } from "./Publish.tsx";
-import { BRIAN, connection, connections, ME, MONDAY, PHIL, serve, show, TUESDAY, unpublished } from "./testing.tsx";
+import {
+  BRIAN,
+  connection,
+  connections,
+  ME,
+  MONDAY,
+  PHIL,
+  serve,
+  show,
+  status,
+  TUESDAY,
+  unpublished,
+} from "./testing.tsx";
 
 vi.mock("./api.ts");
 
@@ -102,6 +114,67 @@ describe("the bar", () => {
     show(<SyncBar />);
     expect((await screen.findByRole("alert")).textContent).toBe("not a repository");
     expect(enabled()).toEqual(["Fetch"]);
+  });
+});
+
+describe("the bar of someone who publishes at once", () => {
+  async function drawAtOnce(publish: PublishState) {
+    serve({ publish, status: status({ publishes: "at-once" }) });
+    vi.mocked(api.refresh).mockResolvedValue(connections());
+    const { user } = show(<SyncBar />);
+    await screen.findByText("What you write is published at once");
+    await screen.findByTestId("publish-summary");
+    return user;
+  }
+  const shown = () => screen.getAllByRole("button").map((b) => b.textContent.replace(/ ▾$/, ""));
+
+  test("has only the fetch while nothing waits", async () => {
+    await drawAtOnce(unpublished());
+    expect(shown()).toEqual(["Fetch", "Everything is published"]);
+    expect(screen.queryByText("Saved, and not published yet.")).toBeNull();
+  });
+
+  test("says when something waits, and publishes it with no question", async () => {
+    const user = await drawAtOnce(PENDING);
+    expect(shown()).toEqual(["Fetch and publish", "Fetch", "Publish", "1 change not published"]);
+    expect(screen.getByText("Saved, and not published yet.").closest('[role="status"]')).not.toBeNull();
+
+    vi.mocked(api.publish).mockRejectedValue(new Error("no network"));
+    await user.click(button("Publish"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement, "the button went while it ran").toBe(screen.getByTestId("publish-summary"));
+    expect((await screen.findByRole("alert")).textContent).toBe("no network");
+
+    vi.mocked(api.publish).mockResolvedValue(unpublished());
+    await user.click(button("Publish"));
+    await waitFor(() => expect(shown()).toEqual(["Fetch", "Everything is published"]));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("Saved, and not published yet.")).toBeNull();
+  });
+
+  test("says it also of a commit that did not arrive before the page was loaded", async () => {
+    await drawAtOnce(unpublished({ unpushed: 1, unpushedPublic: 1 }));
+    expect(screen.getByText("Saved, and not published yet.")).toBeDefined();
+  });
+
+  test("says nothing about what was written when only the profile waits", async () => {
+    await drawAtOnce(unpublished({ unpushed: 1, unpushedPublic: 1, unpushedProfile: true }));
+    expect(screen.getByText(/^Your profile is saved/)).toBeDefined();
+    expect(screen.queryByText("Saved, and not published yet.")).toBeNull();
+  });
+
+  test("shows a problem, with the button that removes it", async () => {
+    const what = {
+      problem: "a/1.txt: no signature line",
+      kind: "item",
+      ref: "a/1",
+      path: "a/1.txt",
+      sent: "no",
+    } as const;
+    const user = await drawAtOnce({ ...PENDING, problems: [what.problem], removable: [what] });
+    expect(enabled()).toEqual(["Fetch"]);
+    await user.click(screen.getByTestId("publish-summary"));
+    expect(within(screen.getByTestId("unpublished")).getByRole("button", { name: "Remove" })).toBeDefined();
   });
 });
 

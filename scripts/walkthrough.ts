@@ -247,6 +247,9 @@ class Page {
       "the profile to be published by itself",
     );
 
+  /** Waits until nothing is left to publish, for someone who publishes at once. */
+  allOut = () => this.untilChanges("state.changes.length + state.unpushed === 0", "everything to be published");
+
   /** Waits until `expression` is true of `state`, which is what the app says is not published. */
   private async untilChanges(expression: string, what: string): Promise<void> {
     const end = Date.now() + TIMEOUT;
@@ -1122,6 +1125,43 @@ async function laterScenarios(
   await phil.sees("Everything is published");
   await phil.until(`${FEED} === ${js(published)}`, "the feed as it was published");
   check("33 Phil has what is published, and nothing else", true);
+  await atOnceScenario(brian, phil);
+}
+
+/** Scenario 34. Brian and Phil are connected. */
+async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
+  for (const page of [brian, phil]) await page.click(`document.querySelector("a.wordmark")`, "the way to the feed");
+  await phil.type(POST, "who has butter?");
+  await phil.press("Post", COMPOSE);
+  await phil.feedHas("who has butter?");
+  await phil.publish();
+  await brian.fetchAll();
+  await brian.feedHas("who has butter?");
+
+  await brian.press("Preferences");
+  await brian.click(option("At once"), "the choice to publish at once");
+  await brian.until(`${DIALOG}?.innerText.includes("You will not be asked again.")`, "what it means");
+  await brian.press("Publish at once from now on", DIALOG);
+  await brian.sees("What you write is published at once");
+  check(
+    "34 nothing asks before a publish any more",
+    await brian.eval<boolean>(`!${PAGE}.innerText.includes("Ask before publishing")`),
+  );
+  await brian.press("Back to the feed");
+  await brian.press("Reply", item("who has butter?"));
+  await brian.type(REPLY, "I have butter");
+  await brian.press("Reply", formOf(REPLY));
+  await brian.feedHas("I have butter");
+  await brian.allOut();
+  check("34 the reply is published with no question", await brian.eval<boolean>(`${DIALOG} === null`));
+  await phil.fetchAll();
+  await phil.feedHas("I have butter");
+  check("34 Phil sees it", true);
+
+  await brian.press("Preferences");
+  await brian.click(option("When I press Publish"), "the choice to publish on demand");
+  await brian.until(`!document.body.innerText.includes("What you write is published at once")`, "the bar as it was");
+  await brian.press("Back to the feed");
 }
 
 /** Scenarios 31 and 32. Phil is connected with both others, and facetcounter-test not with Brian. */

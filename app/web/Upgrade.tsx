@@ -1,11 +1,12 @@
 /** Offers to bring your files forward, when the format has changed since they were signed. */
 import { ErrorText } from "./common.tsx";
 import { content, moveFocus } from "./focus.ts";
-import { usePublishState, useUpgrade } from "./queries.ts";
+import { useAtOnce, usePublishState, useUpgrade } from "./queries.ts";
 
 export function Upgrade() {
   const { data: state } = usePublishState();
   const upgrade = useUpgrade();
+  const atOnce = useAtOnce();
   if (state === undefined || state.older === 0) return null;
   return (
     <section className="card" role="status" aria-label="A newer format">
@@ -18,8 +19,9 @@ export function Upgrade() {
       </ul>
       <p>Your files in an older format: {state.older.toLocaleString()}</p>
       <p>
-        Your content still works as it is. After you upgrade and publish, people who have not updated nntp2 cannot read
-        it until they do.
+        {atOnce
+          ? "Your content still works as it is. An upgrade is published at once, and people who have not updated nntp2 cannot read it until they do."
+          : "Your content still works as it is. After you upgrade and publish, people who have not updated nntp2 cannot read it until they do."}
       </p>
       <ErrorText error={upgrade.error} />
       <div className="row">

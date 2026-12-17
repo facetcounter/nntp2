@@ -12,8 +12,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { AppState, Connections, Feed, Groups, SentMessage, Troubleshooting } from "../types.ts";
-import { api } from "./api.ts";
+import type { AppState, Connections, Feed, Groups, SentMessage, Status, Troubleshooting } from "../types.ts";
+import { api, type Choice } from "./api.ts";
 import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
@@ -23,8 +23,12 @@ const STATUS = ["status"];
 const CONNECTIONS = ["connections"];
 /** The key of a fetch, which is one kind of change to the connections. */
 const FETCH = [...CONNECTIONS, "fetch"];
+const PULL_GROUPS = [...CONNECTIONS, "groups"];
 const FEED = ["feed"];
 const PUBLISH = ["publish"];
+/** The key of publishing what the user wrote, and of doing it because they chose to publish at once. */
+const PUBLISH_CONTENT = [...PUBLISH, "content"];
+const PUBLISH_AT_ONCE = [...PUBLISH_CONTENT, "at-once"];
 /** The key of publishing the profile alone, which is one way to publish. */
 const PUBLISH_PROFILE = [...PUBLISH, "profile"];
 const APP = ["app"];
@@ -134,8 +138,95 @@ function useProfileChange<Result, Input>(key: QueryKey, call: (input: Input) => 
   return useChange(key, call, words, { then: () => mutate() });
 }
 
+/**
+ * A change to what you wrote. Once it is saved, and you chose to publish at
+ * once, it is published, and then what others wrote is fetched.
+ */
+function useContentChange<Result, Input>(key: QueryKey, call: (input: Input) => Promise<Result>, words: Words<Result>) {
+  const client = useQueryClient();
+  const publish = usePublishAtOnce();
+  return useChange(key, call, words, { then: () => isAtOnce(client) && publish() });
+}
+
+/** Whether everything is published as you do it. */
+export const useAtOnce = () => useStatus().data?.publishes === "at-once";
+/** The same, for what runs when a change has ended and the component that started it may be gone. */
+const isAtOnce = (client: QueryClient) => client.getQueryData<Status>(STATUS)?.publishes === "at-once";
+
 /** Two pushes at the same moment would get in each other's way. */
 const ONE_PUBLISH = { id: "publish" };
+/** A fetch, and then the groups that it made known, one after the other. */
+const ONE_FETCH = { id: "fetch" };
+
+/**
+ * Whether a change of the kind `mutationKey` waits for another to end. It then
+ * takes along everything that is saved until it starts, so there is no need
+ * for a second.
+ */
+const oneWaits = (client: QueryClient, mutationKey: QueryKey) =>
+  client.isMutating({ mutationKey, exact: true, predicate: ({ state }) => state.isPaused }) > 0;
+
+/**
+ * Publishes everything that is saved, and then fetches, also when publishing
+ * failed. While one publish runs, at most one more waits, and it is the same
+ * with fetches.
+ */
+function usePublishAtOnce() {
+  const client = useQueryClient();
+  const { mutate: fetchAll } = useFetchAll();
+  const fetchNext = () => {
+    if (!oneWaits(client, FETCH)) fetchAll();
+  };
+  const { mutate } = useChange(
+    PUBLISH,
+    () => api.publishAtOnce(),
+    { doing: "Publishing…", failed: "Saved, and not published yet.", done: "Published." },
+    {
+      mutationKey: PUBLISH_AT_ONCE,
+      scope: ONE_PUBLISH,
+      // Why it failed shows for as long as something waits.
+      gcTime: Infinity,
+      then: fetchNext,
+      onError: () => {
+        void client.invalidateQueries({ queryKey: PUBLISH });
+        fetchNext();
+      },
+    },
+  );
+  return () => {
+    if (!oneWaits(client, PUBLISH_AT_ONCE)) mutate();
+  };
+}
+
+/** Why the last publish of what you wrote failed, or null when it did not. */
+export const usePublishError = (): Error | null =>
+  useMutationState({
+    filters: { mutationKey: PUBLISH_CONTENT, predicate: ({ state }) => state.status !== "pending" },
+    select: ({ state }) => state.error,
+  }).at(-1) ?? null;
+
+/** Chooses when what you write is published. "At once" starts with what waits now. */
+export function useChoosePublish() {
+  const client = useQueryClient();
+  const publish = usePublishAtOnce();
+  return useChange(
+    STATUS,
+    (choice: Choice) => api.choosePublish(choice),
+    {
+      doing: "Saving your choice…",
+      failed: "Could not change when you publish.",
+      done: ({ publishes }) =>
+        publishes === "at-once"
+          ? "What you write is published at once from now on."
+          : 'What you write waits until you press "Publish".',
+    },
+    {
+      then: () => isAtOnce(client) && publish(),
+      // It is refused when there is something else to publish than was shown.
+      onError: () => void client.invalidateQueries({ queryKey: PUBLISH }),
+    },
+  );
+}
 
 /** Publishes your profile and nothing else that waits. */
 export function usePublishProfile() {
@@ -243,7 +334,8 @@ export function useFetchAll() {
       void checkQuietly(client);
       const before = client.getQueryData<Groups>(GROUPS);
       const fetched = await api.refresh();
-      groups.mutate(before);
+      // One that waits has the groups from before both fetches, so it counts the messages of both.
+      if (!oneWaits(client, PULL_GROUPS)) groups.mutate(before);
       return fetched;
     },
     {
@@ -252,7 +344,7 @@ export function useFetchAll() {
       done: fetchResult,
       partly: (fetched) => fetched.connections.some((c) => c.unreachable),
     },
-    { mutationKey: FETCH },
+    { mutationKey: FETCH, scope: ONE_FETCH },
   );
 }
 
@@ -269,7 +361,8 @@ function usePullGroups() {
     done: ({ said }) => said,
   };
   return useMutation({
-    mutationKey: [...CONNECTIONS, "groups"],
+    mutationKey: PULL_GROUPS,
+    scope: ONE_FETCH,
     meta: { ...words },
     mutationFn: async (before: Groups | undefined) => {
       const groups = await api.pullGroups();
@@ -346,7 +439,7 @@ const feedFrom =
     (await call(input)).feed;
 
 export const usePost = () =>
-  useChange(
+  useContentChange(
     FEED,
     feedFrom(async ({ images, to, ...post }: NewPost) =>
       api.post({
@@ -358,38 +451,38 @@ export const usePost = () =>
     { doing: "Saving your post…", failed: "Could not save your post.", done: "Saved your post." },
   );
 export const useReply = () =>
-  useChange(FEED, feedFrom(api.reply), {
+  useContentChange(FEED, feedFrom(api.reply), {
     doing: "Saving your reply…",
     failed: "Could not save your reply.",
     done: "Saved your reply.",
   });
 export const useReact = () =>
-  useChange(FEED, feedFrom(api.react), {
+  useContentChange(FEED, feedFrom(api.react), {
     doing: "Saving your reaction…",
     failed: "Could not save your reaction.",
     done: "Saved your reaction.",
   });
 export const useUnreact = () =>
-  useChange(FEED, api.unreact, {
+  useContentChange(FEED, api.unreact, {
     doing: "Taking back your reaction…",
     failed: "Could not take back your reaction.",
     done: "Took back your reaction.",
   });
 export const useEdit = () =>
-  useChange(FEED, feedFrom(api.edit), {
+  useContentChange(FEED, feedFrom(api.edit), {
     doing: "Saving your edit…",
     failed: "Could not save your edit.",
     done: "Saved your edit.",
   });
 export const useRemove = () =>
-  useChange(FEED, api.remove, {
+  useContentChange(FEED, api.remove, {
     doing: "Removing it…",
     failed: "Could not remove it.",
     done: "Removed it from your repository.",
   });
 /** Removes an image that no post uses. */
 export const useRemoveFile = () =>
-  useChange(PUBLISH, api.removeFile, {
+  useContentChange(PUBLISH, api.removeFile, {
     doing: "Removing it…",
     failed: "Could not remove it.",
     done: "Removed it from your repository.",
@@ -452,14 +545,16 @@ const TO_GROUP = {
 export const useStopGroup = () => useChange(GROUPS, api.stopGroup, TO_GROUP.stop);
 export const useResumeGroup = () => useChange(GROUPS, api.resumeGroup, TO_GROUP.resume);
 
-export const useSend = () =>
-  useChange(GROUPS, ({ to, text }: { to: readonly string[]; text: string }) => api.send(to, text), {
+export function useSend() {
+  const client = useQueryClient();
+  return useContentChange(GROUPS, ({ to, text }: { to: readonly string[]; text: string }) => api.send(to, text), {
     doing: "Saving your message…",
     failed: "Could not save your message.",
-    done: sentResult,
+    done: (sent) => sentResult(sent, isAtOnce(client)),
   });
-function sentResult({ started, group, groups }: SentMessage): string {
-  const saved = "Saved your message. It is not published yet.";
+}
+function sentResult({ started, group, groups }: SentMessage, atOnce: boolean): string {
+  const saved = atOnce ? "Saved your message." : "Saved your message. It is not published yet.";
   const its = started ? groups.find((g) => g.id === group) : undefined;
   return its === undefined ? saved : `${saved} ${startsGroup(its)}`;
 }
@@ -470,13 +565,13 @@ const groupsFrom =
   async (input: Input): Promise<Groups> => ({ groups: (await call(input)).groups ?? [] });
 
 export const useEditMessage = () =>
-  useChange(GROUPS, groupsFrom(api.edit), {
+  useContentChange(GROUPS, groupsFrom(api.edit), {
     doing: "Saving your edit…",
     failed: "Could not save your edit.",
     done: "Saved your edit.",
   });
 export const useRemoveMessage = () =>
-  useChange(
+  useContentChange(
     GROUPS,
     async (ref: string) => {
       const { groups = [], sent } = await api.remove(ref);
@@ -490,12 +585,14 @@ export const useGroupsBusy = () => useIsMutating({ mutationKey: GROUPS }) > 0;
 /** Whether a change to your own content is running. */
 export const useFeedBusy = () => useIsMutating({ mutationKey: FEED }) > 0;
 
-export const useUpgrade = () =>
-  useChange(PUBLISH, api.upgrade, {
+export function useUpgrade() {
+  const client = useQueryClient();
+  return useContentChange(PUBLISH, api.upgrade, {
     doing: "Upgrading your content…",
     failed: "Could not upgrade your content.",
-    done: "Upgraded your content. It is not published yet.",
+    done: () => (isAtOnce(client) ? "Upgraded your content." : "Upgraded your content. It is not published yet."),
   });
+}
 /**
  * Publishes what has the `hash` it is given, which is that of the state on
  * the screen. One that fails can mean that the state is out of date, so it is
@@ -507,7 +604,12 @@ export function usePublish() {
     PUBLISH,
     (shown: string) => api.publish(shown),
     { doing: "Publishing…", failed: "Could not publish.", done: "Published." },
-    { scope: ONE_PUBLISH, onError: () => void client.invalidateQueries({ queryKey: PUBLISH }) },
+    {
+      mutationKey: PUBLISH_CONTENT,
+      scope: ONE_PUBLISH,
+      gcTime: Infinity,
+      onError: () => void client.invalidateQueries({ queryKey: PUBLISH }),
+    },
   );
 }
 

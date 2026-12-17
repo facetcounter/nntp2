@@ -25,6 +25,7 @@ import {
   repositoryDiscard,
   repositoryInit,
   repositoryPublish,
+  repositorySet,
   repositoryUpgrade,
   repositoryVerify,
 } from "./repository.ts";
@@ -41,6 +42,7 @@ export const VERBS: readonly Verb[] = [
   repositoryUpgrade,
   repositoryPublish,
   repositoryDiscard,
+  repositorySet,
   connectionList,
   connectionFind,
   connectionCreate,

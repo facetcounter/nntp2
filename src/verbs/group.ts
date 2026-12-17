@@ -85,6 +85,7 @@ export const groupPull = defineVerb<void, Groups>({
   thing: "group",
   action: "pull",
   changes: true,
+  publishes: "nothing",
   input: (given) => onlyFields(given),
   async run(paths) {
     if (paths.membersDir === undefined) throw new Error("group pull needs the directory of the copies it makes");
@@ -98,6 +99,7 @@ const choose = (stopped: boolean) =>
     thing: "group",
     action: stopped ? "stop" : "resume",
     changes: true,
+    publishes: "nothing",
     input(given) {
       onlyFields(given, "with");
       return { with: withField(given) };
