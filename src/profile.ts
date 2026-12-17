@@ -67,6 +67,12 @@ export interface Profile {
    */
   readonly encryptKey?: string;
   /**
+   * Where they say they publish now, which they write when they move. Absent
+   * when they never did, or wrote one that is malformed. A stranger wrote it:
+   * never read it unless the user asks, and then only over HTTPS.
+   */
+  readonly location?: string;
+  /**
    * Headers this code does not know, in file order. A newer tool may have
    * written them. Pass them back to `writeProfile` to keep them.
    */
@@ -85,10 +91,12 @@ export interface NewProfile {
   readonly others?: readonly Header[];
   /** The public half of the user's encryption key. Without it, nobody can seal anything to them. */
   readonly encryptKey?: string;
+  /** Where the user publishes now, once they have moved. */
+  readonly location?: string;
 }
 
 /** Headers a profile is read and written with, or must not have. */
-const KNOWN = new Set(["nntp2", "author", "handle", "updated", "connection", "encrypt", "id"]);
+const KNOWN = new Set(["nntp2", "author", "handle", "updated", "connection", "encrypt", "location", "id"]);
 
 /** The value of an `encrypt` header. The number is the one the key was derived with. */
 export const encryptHeader = (encryptKey: string): Header => ({ key: "encrypt", value: `1 ${encryptKey}` });
@@ -98,6 +106,15 @@ async function encryptKeyIn(headers: readonly Header[]): Promise<string | undefi
   const [value, ...more] = values({ headers }, "encrypt");
   const key = value?.startsWith("1 ") === true ? value.slice(2) : "";
   return more.length === 0 && (await isUsable(key)) ? key : undefined;
+}
+
+/** The address in a `location` header is one word. Whether anything is there is not known until it is read. */
+const LOCATION = /^[^\s\p{Cc}]+$/u;
+
+/** Where a profile says its owner publishes now, unless the header is malformed or there twice. */
+function locationIn(headers: readonly Header[]): string | undefined {
+  const [value, ...more] = values({ headers }, "location");
+  return value !== undefined && more.length === 0 && LOCATION.test(value) ? value : undefined;
 }
 
 /** Fields of a `connection` header, in the order they are written. */
@@ -115,6 +132,10 @@ export async function writeProfile(identity: Identity, profile: NewProfile): Pro
   if (profile.encryptKey !== undefined) {
     if (!ENCRYPT_KEY.test(profile.encryptKey)) throw new Error("bad encryption key");
     headers.push(encryptHeader(profile.encryptKey));
+  }
+  if (profile.location !== undefined) {
+    if (!LOCATION.test(profile.location)) throw new Error(`bad location ${JSON.stringify(profile.location)}`);
+    headers.push({ key: "location", value: profile.location });
   }
   const seen = new Set<string>();
   for (const connection of profile.connections ?? []) {
@@ -219,6 +240,7 @@ export async function readProfile(raw: Bytes, expected?: string): Promise<Profil
     throw new InvalidFile("bio is not valid UTF-8");
   }
   const encryptKey = await encryptKeyIn(file.headers);
+  const location = locationIn(file.headers);
   return {
     publicKey: file.author,
     ...(handle === undefined ? {} : { handle }),
@@ -226,6 +248,7 @@ export async function readProfile(raw: Bytes, expected?: string): Promise<Profil
     connections,
     bio,
     ...(encryptKey === undefined ? {} : { encryptKey }),
+    ...(location === undefined ? {} : { location }),
     others: file.headers.filter((h) => !KNOWN.has(h.key)),
     format: file.format,
   };

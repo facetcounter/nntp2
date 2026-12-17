@@ -122,6 +122,23 @@ all" there tests whether you can read each of them, and says what is wrong and
 what to do. If a fetch does not work, "Troubleshoot" beside the connection opens
 that page and tests that one.
 
+### When someone you read has moved
+
+Someone can move their repository to another host. Their profile then says where
+they publish now, signed with the same key. `nntp2 connection pull` and
+`nntp2 connection list` tell you, and nothing changes until you say so:
+
+```
+nntp2 connection move philLapsley
+```
+
+This reads them at the new address, keeps the name you gave them, and publishes
+your profile, where the address is. The app has no button for it yet.
+
+If the old address is gone before you have heard, `nntp2 connection pull` names
+any other address that your connections read them at. Or ask them, and give the
+address they send you: `nntp2 connection move philLapsley <address>`.
+
 ## The idea
 
 1. A **user** is a key pair, known by their **public key**. A **handle** is
@@ -301,7 +318,10 @@ There are three separate questions, and they have different answers.
    get someone's location or public key from them directly, once. Your
    connection records the public key, and the reader reads only what that
    key signed. If the location later holds another key's profile,
-   `nntp2 connection troubleshoot` says so.
+   `nntp2 connection troubleshoot` says so. Later locations can come from
+   their own profile, where they are signed, or from the profile of another
+   connection of yours. Neither is read until you ask, and then the key must be
+   the same.
 3. **Do I want to see what this key writes?** Your connections answer it.
    The reader shows your own content and your connections' content, and
    nothing else. It does not fetch the connections of your connections, so
@@ -463,6 +483,8 @@ nntp2 connection create <location> [--alias <a>] [--key <public key>]
                                                add a pull connection, copy their repository and publish your profile
 nntp2 connection remove <name or public key>   remove a connection and its copy, and publish your profile
 nntp2 connection pull                          fetch every connection, resetting each copy to theirs
+nntp2 connection move <name or public key> [<address>] [--yes]
+                                               read a connection at their new address, and publish your profile
 nntp2 connection troubleshoot <name, public key or address>
                                                test what fetching needs, and say what to do
 nntp2 feed show                                show what you and your connections wrote
@@ -650,6 +672,13 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     on one after two minutes in which nothing came, or after 30 minutes in all.
     `connection list` gives the same list without fetching.
 
+    It names each connection whose profile says that they publish somewhere
+    else now, and does not read that address. For one it cannot reach, it also
+    names other addresses that your connections read them at. When your profile
+    says another address than the one a copy was made from, as after a change
+    on another computer, it makes the copy again. The old one stays until the
+    new one is there and has their profile.
+
     It reads with no sign-in, not even one that git on your computer has, and
     so do `connection create`, `connection find` and `connection troubleshoot`.
     An SSH address on GitHub is read over HTTPS, and the address in your profile
@@ -684,17 +713,30 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     only so many questions an hour from one network. When it stops, the command
     says when to try again, and an address still works. A repository with another
     name is found only by its address.
-16. `connection troubleshoot` tests, one at a time, what fetching from a
+16. `connection move` reads a connection at another address from now on: the one
+    that their profile says they moved to, or the one you give. It copies what
+    is there, and checks that it has one profile, for the public key you have,
+    that is not older than the one in your copy. Then it changes the address in
+    your `connection` line, and nothing else in it, replaces the copy, and
+    publishes your profile. On any failure your line and the copy stay.
+
+    Anyone can keep a copy of what someone signed. When their profile does not
+    name the address you give, the command says so and asks. With `--yes` it
+    does not ask. With `--json`, or no terminal, and no `--yes`, it changes
+    nothing and exits with 1. An address that is in anyone's profile is read
+    over HTTPS only, also when you type it.
+17. `connection troubleshoot` tests, one at a time, what fetching from a
     connection or an address needs: git, whether GitHub can be reached for an
     address there, whether the address can be read without a sign-in, the
     profile there and the copy here. It says what to do about each that fails.
-    One that does not stop a fetch is marked as a note. It exits 1 if something
-    stops a fetch, and changes nothing.
-17. `file get` gives one image from your tree or a connection's, after
+    One that does not stop a fetch is marked as a note, and so is someone who
+    has moved. For a connection that cannot be read, it gives the ways to their
+    new address. It exits 1 if something stops a fetch, and changes nothing.
+18. `file get` gives one image from your tree or a connection's, after
     checking that it is what its name says. `file remove` deletes one of
     yours that no post uses. It refuses while a post that cannot be read could
     be the one that uses it: remove that post first.
-18. `app show` says which commit of nntp2 is checked out and which are new at
+19. `app show` says which commit of nntp2 is checked out and which are new at
     its `origin`, as far as the last check knows. It uses no network.
     `app check` fetches `main` from `origin`, and changes no file.
     `app update` lists the new commits, asks, and moves `main` forward to the
@@ -703,7 +745,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     `package-lock.json` changed, it first installs the packages in `.update/`,
     so a failed download changes nothing. The three work before you are set up,
     and never read or write `me/` or `connections/`.
-19. `message create` signs a message to the people after `--with`, given once
+20. `message create` signs a message to the people after `--with`, given once
     for each, by the name or the public key of a connection, or by the public
     key of anyone in a group of yours. Leave yourself out. When it is the first
     message to exactly those people, it says whom it starts a group with. It

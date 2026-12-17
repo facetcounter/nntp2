@@ -8,7 +8,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { clone, isRepository, peek, remoteUrl, update } from "./git.ts";
-import { readWho } from "./githubaddress.ts";
+import { readingAddress, readWho, sameAddress } from "./githubaddress.ts";
 import { contentRepositories } from "./github.ts";
 import { type Bytes, type Identity, PUBLIC_KEY } from "./keys.ts";
 import { type Connection, connectionsCalled, dirName, HANDLE, type Profile, readProfile } from "./profile.ts";
@@ -17,6 +17,8 @@ import { keepOwnBytes } from "./own/bytes.ts";
 import {
   addOwnConnection,
   CannotAdd,
+  LineChanged,
+  moveOwnConnection,
   profilePath,
   readOwnProfile,
   removeOwnConnection,
@@ -27,8 +29,10 @@ import type {
   ConnectionView,
   Connections,
   Disconnected,
+  Elsewhere,
   Found,
   FoundConnections,
+  MovedConnection,
   Problem,
   VerifiedConnection,
 } from "./views.ts";
@@ -62,7 +66,8 @@ export async function listConnections(dir: string, connections: readonly Connect
 /**
  * Copies each connection that has no copy yet and fetches every other one,
  * then lists them. A connection that cannot be reached keeps its last copy
- * and gets a warning. Deletes every stray. With `branch`, reads that branch
+ * and gets a warning. A copy that was made from another address than the one
+ * in the line is made again. Deletes every stray. With `branch`, reads that branch
  * of each repository that has it.
  */
 export async function refreshConnections(
@@ -87,10 +92,15 @@ export async function refreshConnections(
       const copy = path.join(dir, name);
       const before = await lastFetch(copy);
       try {
-        if (isRepository(copy)) await update(copy, branch);
-        else {
+        if (!isRepository(copy)) {
           await fs.rm(copy, { recursive: true, force: true });
           await clone(c.location, copy, branch);
+        } else if (remoteUrl(copy) === c.location) await update(copy, branch);
+        else {
+          await withIncoming(dir, c.location, { branch }, async (incoming) => {
+            onlyTheirs(await profilesIn(incoming), c.publicKey);
+            await putInPlace(incoming, copy);
+          });
         }
       } catch (e) {
         problems.set(c.publicKey, `could not fetch: ${e instanceof Error ? e.message : String(e)}`);
@@ -103,13 +113,100 @@ export async function refreshConnections(
     }),
   );
   const listed = await listConnections(dir, connections);
+  const read = listed.connections.flatMap((v) =>
+    v.profile === undefined ? [] : [{ name: v.dir, profile: v.profile }],
+  );
   return {
     ...listed,
     connections: listed.connections.map((v) => {
       const problem = problems.get(v.connection.publicKey);
-      return problem === undefined ? v : { ...v, unreachable: true, warnings: [problem, ...v.warnings] };
+      if (problem === undefined) return v;
+      const elsewhere = elsewhereIn(read, v.connection, v.moved);
+      return {
+        ...v,
+        unreachable: true,
+        ...(elsewhere.length === 0 ? {} : { elsewhere }),
+        warnings: [problem, ...v.warnings],
+      };
     }),
   };
+}
+
+/** Copies `location` under a dot name beside the other copies, and deletes whatever of it `use` leaves there. */
+async function withIncoming<T>(
+  dir: string,
+  location: string,
+  { branch, httpsOnly = false }: { readonly branch?: string | undefined; readonly httpsOnly?: boolean },
+  use: (incoming: string) => Promise<T>,
+): Promise<T> {
+  await fs.mkdir(dir, { recursive: true });
+  const incoming = await fs.mkdtemp(path.join(dir, ".incoming-"));
+  try {
+    try {
+      await clone(location, incoming, branch, { httpsOnly });
+    } catch (e) {
+      throw new ConnectError(`could not copy ${location}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    return await use(incoming);
+  } finally {
+    await fs.rm(incoming, { recursive: true, force: true });
+  }
+}
+
+/** Gives a checked copy its name, in place of what has it. */
+async function putInPlace(incoming: string, copy: string): Promise<void> {
+  await fs.rm(copy, { recursive: true, force: true });
+  await fs.rename(incoming, copy);
+}
+
+/** Someone's verified profile, and the name of their copy. */
+interface Read {
+  readonly name: string;
+  readonly profile: Profile;
+}
+
+/** The verified profile in the copy of each of `connections` that has one, and nothing else in it. No network. */
+async function profilesOf(dir: string, connections: readonly Connection[]): Promise<Read[]> {
+  const read = connections.map(async (c): Promise<Read[]> => {
+    const name = dirName(c);
+    const profile = (await profilesIn(path.join(dir, name))).profiles.get(c.publicKey);
+    return profile === undefined ? [] : [{ name, profile }];
+  });
+  return (await Promise.all(read)).flat();
+}
+
+/**
+ * Where `profile` says its owner publishes now, when that is not where `c`
+ * reads them. With no sign-in in it, because it may go in the user's profile.
+ */
+function movedTo(c: Connection, profile: Profile | undefined): string | undefined {
+  if (profile?.location === undefined || sameAddress(profile.location, c.location)) return undefined;
+  return readingAddress(profile.location);
+}
+
+/** The addresses at which those in `read` read `c`, each once, but for the one in `c` and `moved`. */
+function elsewhereIn(read: readonly Read[], c: Connection, moved: string | undefined): Elsewhere[] {
+  const found: Elsewhere[] = [];
+  const known = [c.location, ...(moved === undefined ? [] : [moved])];
+  for (const { name, profile } of read) {
+    if (profile.publicKey === c.publicKey) continue;
+    const line = profile.connections.find((l) => l.publicKey === c.publicKey);
+    if (line === undefined || known.some((k) => sameAddress(k, line.location))) continue;
+    known.push(line.location);
+    found.push({ publicKey: profile.publicKey, name, location: readingAddress(line.location) });
+  }
+  return found;
+}
+
+/** Where else `c` may publish, as the copies here say: their own profile, and those of the other connections. No network. */
+export async function whereElse(
+  dir: string,
+  connections: readonly Connection[],
+  c: Connection,
+): Promise<{ readonly moved?: string; readonly elsewhere: readonly Elsewhere[] }> {
+  const read = await profilesOf(dir, connections);
+  const moved = movedTo(c, read.find((r) => r.profile.publicKey === c.publicKey)?.profile);
+  return { ...(moved === undefined ? {} : { moved }), elsewhere: elsewhereIn(read, c, moved) };
 }
 
 /** A connection that was refused. The message says why, and what to do. */
@@ -146,6 +243,13 @@ function onlyProfile({ profiles, newer }: Profiles): Profile {
     throw new ConnectError("This person publishes with a newer version of nntp2. Update nntp2, then try again.");
   }
   return profile;
+}
+
+/** The one profile of a content repository, when it is for `publicKey`. */
+function onlyTheirs(found: Profiles, publicKey: string): Profile {
+  const profile = onlyProfile(found);
+  if (profile.publicKey === publicKey) return profile;
+  throw new ConnectError(`the profile there is for ${profile.publicKey}, and your connection is to ${publicKey}`);
 }
 
 /** Reads the one profile at `location`, and checks it, without keeping a copy of the repository. */
@@ -223,14 +327,7 @@ export async function connect(
   if (own === undefined)
     throw new ConnectError(`you have no profile yet. Run "nntp2 identity set --handle <h>" first.`);
 
-  await fs.mkdir(dir, { recursive: true });
-  const incoming = await fs.mkdtemp(path.join(dir, ".incoming-"));
-  try {
-    try {
-      await clone(location, incoming, branch);
-    } catch (e) {
-      throw new ConnectError(`could not copy ${location}: ${e instanceof Error ? e.message : String(e)}`);
-    }
+  return withIncoming(dir, location, { branch }, async (incoming) => {
     const profile = onlyProfile(await profilesIn(incoming));
     const publicKey = profile.publicKey;
     if (key !== undefined && key !== publicKey) {
@@ -254,16 +351,108 @@ export async function connect(
       throw e instanceof CannotAdd ? new ConnectError(e.message, { cause: e }) : e;
     }
     try {
-      await fs.rm(path.join(dir, name), { recursive: true, force: true });
-      await fs.rename(incoming, path.join(dir, name));
+      await putInPlace(incoming, path.join(dir, name));
     } catch {
       // The connection is in the profile; it shows as not fetched, and "Fetch" copies it.
     }
     const listed = await listConnections(dir, updated.connections);
     return listed.connections.find((v) => v.connection.publicKey === publicKey)!;
-  } finally {
-    await fs.rm(incoming, { recursive: true, force: true });
+  });
+}
+
+export interface MoveRequest {
+  /** The connection's public key, or its folder's name, compared without case. */
+  readonly name: string;
+  /** Where to read them from now on. Absent: where their own profile says they publish now. */
+  readonly location?: string;
+  /** Whether to go there although they do not say themselves that they publish there. */
+  readonly confirm?: boolean;
+}
+
+/**
+ * Reads a connection at another address from now on: copies the repository
+ * there, checks that it has their profile and no older one than the copy here,
+ * changes `location` in the user's line for them, and replaces the copy. When
+ * neither their profile there nor the one here names that address, it changes
+ * nothing and gives a question, unless the request has `confirm`. On any
+ * failure the line and the copy stay as they were.
+ */
+export async function moveConnection(
+  meDir: string,
+  identity: Identity,
+  dir: string,
+  { name, location, confirm = false }: MoveRequest,
+  branch?: string,
+): Promise<Pick<MovedConnection, "changed" | "question">> {
+  await keepOwnBytes(meDir, identity.publicKey);
+  const own = await readOwnProfile(meDir, identity.publicKey);
+  const c = connectionCalled(own?.connections ?? [], name);
+  const { publicKey, location: from } = c;
+  const called = dirName(c);
+  const here = await profilesIn(path.join(dir, called));
+  const before = here.profiles.get(publicKey);
+
+  const to = location ?? movedTo(c, before);
+  if (to === undefined) {
+    throw new ConnectError(
+      `${called} does not say that they publish anywhere else. Ask them for the address, and give it after their name.`,
+    );
   }
+  if (/\s/.test(to)) throw new ConnectError("a location is a git URL with no spaces");
+  if (sameAddress(to, from)) throw new ConnectError(`you read ${called} at that address already`);
+
+  // One that is in anybody's profile may be there for the user to copy, so only one that is in none was typed.
+  const claimed = [
+    before?.location,
+    ...(await profilesOf(dir, own!.connections)).map(
+      ({ profile }) => profile.connections.find((l) => l.publicKey === publicKey)?.location,
+    ),
+  ];
+  const httpsOnly = claimed.some((l) => l !== undefined && sameAddress(l, to));
+
+  return withIncoming(dir, to, { branch, httpsOnly }, async (incoming) => {
+    const profile = onlyTheirs(await profilesIn(incoming), publicKey);
+    if (here.newer.includes(publicKey)) {
+      throw new ConnectError(
+        `your copy of ${called} is in a newer format than what is there. Update nntp2, then try again.`,
+      );
+    }
+    // Otherwise a host could bring back an old profile.
+    if (before !== undefined && Date.parse(profile.updated) < Date.parse(before.updated)) {
+      throw new ConnectError(`what is there is older than your copy of ${called}, so it is not where they publish now`);
+    }
+    const theySaySo = [before, profile].some((p) => p?.location !== undefined && sameAddress(p.location, to));
+    if (!theySaySo && !confirm) {
+      return {
+        question: `This is signed by ${called}, but ${called} does not say they publish here. Read them here anyway?`,
+      };
+    }
+    let updated: Profile;
+    try {
+      updated = await moveOwnConnection(meDir, identity, publicKey, from, to);
+    } catch (e) {
+      throw e instanceof LineChanged ? new ConnectError(e.message, { cause: e }) : e;
+    }
+    // Another connection can have a folder of the same name, and then the copy may be theirs.
+    const sharing = updated.connections.filter((l) => dirName(l).toLowerCase() === called.toLowerCase());
+    if (sharing.length === 1) {
+      // The line is what counts: if this fails, the next fetch makes the copy from its address.
+      await putInPlace(incoming, path.join(dir, called)).catch(() => undefined);
+    }
+    return { changed: { name: called, publicKey, from, to } };
+  });
+}
+
+/** The one connection that `name` means. */
+function connectionCalled(connections: readonly Connection[], name: string): Connection {
+  const matches = connectionsCalled(connections, name);
+  if (matches.length === 0) throw new ConnectError(`you have no connection called ${name}`);
+  if (matches.length > 1) {
+    throw new ConnectError(
+      `${matches.length} connections are called ${name}. Give the public key of the one you mean.`,
+    );
+  }
+  return matches[0]!;
 }
 
 /** A disconnect that was refused. The message says why, and what to do. */
@@ -361,7 +550,9 @@ async function view(copy: string, name: string, c: Connection): Promise<Connecti
   const warnings: string[] = [];
   const remote = remoteUrl(copy);
   if (remote !== undefined && remote !== c.location) {
-    warnings.push(`the copy fetches from ${remote}, but your connection says ${c.location}`);
+    warnings.push(
+      `the copy is from ${remote}, but your connection says ${c.location}. The next fetch makes it again from there.`,
+    );
   }
   const { profiles, newer } = await profilesIn(copy);
   const profile = profiles.get(c.publicKey);
@@ -384,12 +575,14 @@ async function view(copy: string, name: string, c: Connection): Promise<Connecti
     );
   }
   const fetchedAt = await lastFetch(copy);
+  const moved = movedTo(c, profile);
   return {
     dir: name,
     connection: c,
     cloned: true,
     ...(fetchedAt === undefined ? {} : { fetchedAt }),
     ...(profile === undefined ? {} : { profile }),
+    ...(moved === undefined ? {} : { moved }),
     warnings,
   };
 }

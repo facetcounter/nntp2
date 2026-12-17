@@ -42,8 +42,12 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    inside `me/` or the code, or that contains the key file, because a fetch
    would delete what is there. The default, `connections/`, is the one
    directory inside the code that it accepts.
+   A copy that was made from another address than the one in the line is made
+   again by `refreshConnections`, and replaced only once the new one has their
+   profile.
 7. `connect` is the one place that adds a copy for a new connection. It
-   clones into a directory whose name starts with `.incoming-`, writes the
+   clones with `withIncoming`, into a directory whose name starts with
+   `.incoming-`, writes the
    profile, and only then renames the copy to its real name. A dot name is
    never listed as a stray, so a half-made copy is never shown, and a copy
    always has a line in the profile before it has its name. On any failure
@@ -98,6 +102,9 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    advise a sign-in: reading never uses one. The page of connections puts the
    result beside the connection it is of by `location`, so always give the
    address that was tested.
+16. Never read an address from anyone's profile unasked, and never change one in
+   a line but through `moveConnection`. The [moving skill](../moving/SKILL.md)
+   has the rules for someone who publishes somewhere else now.
 
 ## Ghosts
 

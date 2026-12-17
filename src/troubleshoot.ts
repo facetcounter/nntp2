@@ -4,22 +4,26 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { profileAt } from "./connections.ts";
+import { profileAt, whereElse } from "./connections.ts";
 import { gitVersion, isRepository, readProblem } from "./git.ts";
 import { unreachable } from "./github.ts";
-import { githubRepository } from "./githubaddress.ts";
-import { type Connection, dirName } from "./profile.ts";
+import { githubRepository, readingAddress, sameAddress, shellWord } from "./githubaddress.ts";
+import { type Connection, dirName, type Profile } from "./profile.ts";
 import type { Check, Troubleshooting } from "./views.ts";
 
 /**
  * Tests everything that fetching `location` needs. `connection` is the one it
- * belongs to, if the user has added it. `dir` holds the copies.
+ * belongs to, if the user has added it, and `connections` is all of them.
+ * `dir` holds the copies. Reads no address but `location`.
  */
 export async function troubleshoot(
   dir: string,
   location: string,
-  connection?: Connection,
-  branch?: string,
+  {
+    connection,
+    connections = [],
+    branch,
+  }: { readonly connection?: Connection; readonly connections?: readonly Connection[]; readonly branch?: string } = {},
 ): Promise<Troubleshooting> {
   const reading = readProblem(location);
   const [git, here, gitHub, problem] = await Promise.all([
@@ -28,9 +32,11 @@ export async function troubleshoot(
     githubRepository(location) === undefined ? undefined : checkGitHub(reading),
     reading,
   ]);
-  const checks = [git, ...(gitHub === undefined ? [] : [gitHub]), checkReading(problem)];
+  const moving =
+    problem === undefined || connection === undefined ? [] : await ifTheyMoved(dir, connections, connection);
+  const checks = [git, ...(gitHub === undefined ? [] : [gitHub]), checkReading(problem, moving)];
   // When it cannot be read, this would only fail again.
-  if (problem === undefined) checks.push(await checkProfile(location, connection, branch));
+  if (problem === undefined) checks.push(...(await checkProfile(location, connection, branch)));
   // The same advice once, under the first test that calls for it.
   const given = new Set<string>();
   const once = [...checks, here].map(({ fix, ...check }): Check => {
@@ -64,12 +70,27 @@ async function checkGitHub(reading: Promise<string | undefined>): Promise<Check>
   };
 }
 
-function checkReading(problem: string | undefined): Check {
+/** `moving` is what to do if they publish somewhere else now. */
+function checkReading(problem: string | undefined, moving: readonly string[]): Check {
   const name = "The address can be read without a sign-in";
   if (problem === undefined) return { name, result: "ok", detail: "It can be read." };
-  const fix = fixFor(problem);
-  return { name, result: "problem", detail: problem, ...(fix === undefined ? {} : { fix }) };
+  const fix = [fixFor(problem) ?? [], moving].flat().join(" ");
+  return { name, result: "problem", detail: problem, ...(fix === "" ? {} : { fix }) };
 }
+
+/** The ways to someone's new address when the one in the user's line cannot be read. */
+async function ifTheyMoved(dir: string, connections: readonly Connection[], connection: Connection): Promise<string[]> {
+  const name = dirName(connection);
+  const { moved, elsewhere } = await whereElse(dir, connections, connection);
+  return [
+    ...(moved === undefined ? [] : [`${name} says that they publish at ${moved} now. ${moveThere(name)}`]),
+    ...elsewhere.map((e) => `${e.name} reads ${name} at ${e.location}. ${moveThere(name, e.location)}`),
+    `If ${name} gives you a new address, run "nntp2 connection move ${name} <address>".`,
+  ];
+}
+
+const moveThere = (name: string, location?: string) =>
+  `To read them there, run: nntp2 connection move ${name}${location === undefined ? "" : ` ${shellWord(location)}`}`;
 
 /** What to do about what git said, for the failures that people meet. */
 const FIXES: readonly (readonly [RegExp, string])[] = [
@@ -96,27 +117,43 @@ function fixFor(problem: string): string | undefined {
   return FIXES.find(([said]) => said.test(problem))?.[1];
 }
 
-async function checkProfile(location: string, connection?: Connection, branch?: string): Promise<Check> {
+/** Whether their profile is there, with a note when it says that they publish somewhere else now. */
+async function checkProfile(location: string, connection?: Connection, branch?: string): Promise<Check[]> {
   const name = "The repository has their profile";
+  let profile: Profile;
   try {
-    const { publicKey, handle } = await profileAt(location, branch);
-    if (connection !== undefined && connection.publicKey !== publicKey) {
-      return {
+    profile = await profileAt(location, branch);
+  } catch (e) {
+    const fix = "Only its owner can put this right. Ask them to publish.";
+    return [{ name, result: "problem", detail: message(e), fix }];
+  }
+  const { publicKey, handle, location: now } = profile;
+  if (connection !== undefined && connection.publicKey !== publicKey) {
+    return [
+      {
         name,
         result: "problem",
         detail: `The profile there is for ${publicKey}, and your connection is to ${connection.publicKey}.`,
         fix: "Ask them, some other way than this repository, whether they have a new key. Do not trust it until they say so.",
-      };
-    }
-    return { name, result: "ok", detail: `${handle ?? "No handle"}, ${publicKey}` };
-  } catch (e) {
-    return {
-      name,
-      result: "problem",
-      detail: message(e),
-      fix: "Only its owner can put this right. Ask them to publish.",
-    };
+      },
+    ];
   }
+  const found: Check = { name, result: "ok", detail: `${handle ?? "No handle"}, ${publicKey}` };
+  if (now === undefined || sameAddress(now, location)) return [found];
+  return [
+    found,
+    {
+      name: "They still publish at this address",
+      result: "note",
+      detail: `Their profile says that they publish somewhere else now: ${readingAddress(now)}`,
+      ...(connection === undefined
+        ? {}
+        : {
+            // The move goes by the copy here, which can be older than what was just read.
+            fix: `To read them there, run "nntp2 connection pull" and then "nntp2 connection move ${dirName(connection)}".`,
+          }),
+    },
+  ];
 }
 
 /** Whether a copy can be written here, and whether the one that is here can be fetched into. */

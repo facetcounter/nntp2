@@ -387,6 +387,7 @@ Free text about the user goes in the body.
 | `updated`    | 1     | When this profile was signed. See "Times". A reader prefers the newest profile it has seen. |
 | `connection` | 0+    | A connection. See below.                                   |
 | `encrypt`    | 0–1   | What others encrypt to, for this user to read. See "Encryption keys". |
+| `location`   | 0–1   | Where the user publishes now, once they have moved. See "Moving". |
 
 1. A handle is 1 to 64 letters, digits, `.`, `_` or `-`, and does not start
    with a dot, so it is safe as a directory name.
@@ -422,12 +423,49 @@ so a value may contain `=`.
 6. A reader reads a `location` anonymously, with no sign-in. It reads an
    address on github.com in SSH form, such as `git@github.com:<account>/<name>.git`,
    over HTTPS at `https://github.com/<account>/<name>.git`. The profile keeps
-   the address as it was written.
+   the address as it was written. When the user there has moved, "Moving" says
+   how a line gets the new address.
 7. `trust` is one digit: 1, knows them slightly; 2, casually; 3, solidly;
    4, well; 5, has known and trusted them for a long time. With no `trust`,
    the owner says nothing about it, which is not a low step. A reader ignores
    any other value, and the line stays valid. It is the owner's opinion, and
    no proof of whose key it is.
+
+### Moving
+
+A user is their public key and not an address, so moving to another repository
+breaks no `ref`. People who read the user still have the old address in their
+`connection` lines. A `location` header says "this is where I publish now":
+
+```
+location: https://codeberg.org/philLapsley/philLapsley-nntp2.git
+```
+
+1. Its value is an address as in the `location` of a `connection` header: not
+   empty, with no spaces, and one that anyone can read with no sign-in. It
+   never holds a user name, a password or a token. A user who never moved has
+   no such header.
+2. A reader ignores one that is malformed or is given twice, and keeps the
+   rest of the profile.
+3. A tool keeps it whenever it signs the profile again. The old repository
+   should stay, with the header in it: people who have not read it since the
+   move find the user through it.
+4. A user has moved when the verified profile at the address in a
+   `connection` line names another address. Two addresses on github.com are the
+   same when they name the same repository, in HTTPS or SSH form and without
+   regard to case.
+5. A reader tells its user, and does not read the new address until that user
+   asks. Reading it tells a host that the user did not choose who is reading,
+   and the `connection` line is that user's own signed statement. It then reads
+   the address over HTTPS only: whoever wrote it could otherwise name a file or
+   a program on the reader's computer.
+6. Before it changes a `connection` line, it checks that the new repository has
+   one valid profile, for the public key in the line, whose `updated` is not
+   before that of the profile it has. A host could otherwise bring back an old
+   one. It changes `location` in the line and nothing else.
+7. Anyone can keep a copy of a user's repository, and the signatures in it are
+   valid. An address that the user's own profile does not name is therefore no
+   sign that they publish there.
 
 ### Encryption keys
 
