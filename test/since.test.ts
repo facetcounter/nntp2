@@ -87,3 +87,20 @@ test("a line that is not published yet has a time, and with no history there is 
   assert.deepEqual(await followedSince(plain, phil.publicKey), new Map(), "not a repository");
   assert.deepEqual(await followedSince(tempDir("gone"), phil.publicKey), new Map(), "nothing there");
 });
+
+test("of two versions written in the same second, the one on disk is the newest, and then the one committed last", async () => {
+  const [brian, someone] = [await newIdentity(), await newIdentity()];
+  const { write, commit, since } = await history();
+  const second = "2026-05-03T10:00:00Z";
+  await commit(second, []);
+  await commit(second, [line(brian)]);
+  assert.deepEqual(await since(), new Map([[brian.publicKey, second]]));
+  await write(second, [line(brian), line(someone)]);
+  assert.deepEqual(
+    await since(),
+    new Map([
+      [brian.publicKey, second],
+      [someone.publicKey, second],
+    ]),
+  );
+});
