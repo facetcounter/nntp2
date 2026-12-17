@@ -2,12 +2,13 @@
 import { verifyConnections } from "../connections.ts";
 import { type OwnAddresses, ownAddresses } from "../githubaddress.ts";
 import { createRepository, findRepository, GitHubError, inYourAccount } from "../github.ts";
+import { discard, DiscardError } from "../own/discard.ts";
 import { publish, PublishError, publishProfile, publishState } from "../own/publish.ts";
 import { claimDir, initRepository } from "../own/repository.ts";
 import { UpgradeError, upgradeOwn } from "../own/upgrade.ts";
 import { readTree } from "../tree.ts";
 import type { CreatedRepository, PublishState, Status, Upgraded, Verified } from "../views.ts";
-import { field, nothing, stringField, trimmedField } from "./input.ts";
+import { field, nothing, onlyFields, stringField, trimmedField } from "./input.ts";
 import {
   defineVerb,
   identityOf,
@@ -180,5 +181,29 @@ export const repositoryPublish = defineVerb<PublishRequest, PublishState>({
     const publishing =
       "only" in request ? publishProfile(meDir, keyFile, branch) : publish(meDir, keyFile, branch, request.shown);
     return (await refusing(publishing, PublishError)).state;
+  },
+});
+
+/** Works with a profile or a post that cannot be read, because that may be what the user wants to be rid of. */
+export const repositoryDiscard = defineVerb<{ confirm: true; shown: string }, PublishState>({
+  thing: "repository",
+  action: "discard",
+  changes: true,
+  input(given) {
+    onlyFields(given, "confirm", "shown");
+    if (field(given, "confirm") !== true) {
+      throw new Refused('what is discarded cannot be brought back. It needs "confirm": true.');
+    }
+    const shown = stringField(given, "shown");
+    if (!shown) {
+      throw new Refused('say what you were shown: "shown" is the "hash" that "repository changes" gives.');
+    }
+    return { confirm: true, shown };
+  },
+  async run(paths, { shown }) {
+    const { publicKey } = await identityOf(paths);
+    refuseUnpublished(paths, publicKey);
+    await refusing(discard(paths.meDir, paths.keyFile, shown, paths.branch), DiscardError);
+    return publishState(paths.meDir, paths.keyFile, paths.branch);
   },
 });

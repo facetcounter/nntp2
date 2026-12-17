@@ -491,7 +491,7 @@ async function laterScenarios(
   }
 
   await brian.press("👍 2", TOP);
-  await brian.sees("copies may remain");
+  await brian.sees("Copies may remain.");
   await brian.feedHas("👍 1");
   await brian.publish();
   await phil.fetchAll();
@@ -952,7 +952,7 @@ async function laterScenarios(
   await brian.press("Remove", item("a note to myself"));
   await brian.press("Remove", DIALOG);
   await brian.until(`!${FEED}.includes("a note to myself")`, "the note to go");
-  await brian.sees("copies may remain");
+  await brian.sees("Copies may remain.");
   await brian.until(
     `${UNPUBLISHED}.includes("a private item") && !${UNPUBLISHED}.includes("a note to myself")`,
     "the removed note among what is not published, with nothing of what it said",
@@ -1093,6 +1093,35 @@ async function laterScenarios(
   await brian.press("Back to the feed");
 
   await messageScenarios(facet, brian, phil);
+
+  await phil.openProfile();
+  await phil.press("Back to the feed");
+  await phil.until(`${SUMMARY}.includes("Everything is published")`, "nothing to publish");
+  const published = await phil.feed();
+  await phil.type(POST, "never mind this");
+  await phil.press("Post", COMPOSE);
+  await phil.feedHas("never mind this");
+  await phil.press("Edit", item("who likes soup?"));
+  await phil.type(EDIT, "who likes stew?");
+  await phil.press("Save");
+  await phil.feedHas("who likes stew?");
+  await phil.press("Remove", item("look at this"));
+  await phil.until(`${DIALOG}?.innerText.includes("Copies may remain.")`, "what is said of a post that is published");
+  await phil.press("Remove", DIALOG);
+  await phil.until(`!${FEED}.includes("look at this")`, "the photo to go");
+  await phil.caughtUp();
+  await phil.click(`document.querySelector("[data-testid=publish-summary]")`, "what is not published");
+  await phil.press("Discard all", `document.querySelector("[data-testid=unpublished]")`);
+  check(
+    "33 the question says what becomes of each change",
+    await phil.eval<boolean>(
+      `["deleted", "comes back", "This cannot be undone."].every((t) => ${DIALOG}.innerText.includes(t))`,
+    ),
+  );
+  await phil.press("Discard all", DIALOG);
+  await phil.sees("Everything is published");
+  await phil.until(`${FEED} === ${js(published)}`, "the feed as it was published");
+  check("33 Phil has what is published, and nothing else", true);
 }
 
 /** Scenarios 31 and 32. Phil is connected with both others, and facetcounter-test not with Brian. */
@@ -1177,7 +1206,11 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
   await open(phil, "brianKantor and facetcounter-test");
   for (const page of [facet, brian, phil]) await said(page, all);
   check("32 all three have the same messages in the same order", true);
+  // The text of a feed that is hidden behind another page has no line breaks, and differs from one that is shown.
+  await facet.press("nntp2");
+  await facet.until(`${TOP}?.checkVisibility()`, "the feed to show");
   check("32 Brian's posts are still not in the feed of facetcounter-test", (await facet.feed()) === unaware);
+  await open(facet, forFacet);
 
   await facet.press("Stop reading", GROUP);
   await facet.until(`${DIALOG}?.innerText.includes("The others are not told")`, "the question");

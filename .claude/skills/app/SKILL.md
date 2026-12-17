@@ -100,6 +100,8 @@ does is in "The local app" in the [README](../../../README.md).
    removing a file does: `removable` in `PublishState` lists those, and the
    dialog says where the file is, because it can hold something the user wants.
    Never offer it for a file in a newer format, which needs only an update.
+10. `POST /api/repository/discard` deletes what exists nowhere else. It refuses
+   unless the body has `"confirm": true` and `shown`, as a publish does.
 
 ## The front end
 
@@ -214,6 +216,14 @@ does is in "The local app" in the [README](../../../README.md).
    tells the host who is reading. "Test all" tests one at a time, so that a long
    list does not open many connections to one host at once.
 25. Say "Remove" for taking out a connection, as the verb does.
+26. Say before and after a removal whether the thing was published, with
+   `SENT_NOTE` from `src/privacy.ts` and the `sent` that the server gave. Never
+   write "if you had published it": the user is asking exactly that.
+27. Offer "Discard all" only with the list of what is not published, and ask
+   first, with what becomes of each file in `discards`. Keep those that are
+   `unsure` apart, because an earlier publish may have sent them. Send the
+   `hash` on the screen, as for a publish. The focus goes to the summary over
+   the list, which stays when the list is empty.
 
 ## Ghosts
 

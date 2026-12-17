@@ -11,14 +11,18 @@ import { config, root } from "./config.ts";
 import { DISCONNECTED } from "./connections.ts";
 import { separateAddresses, shellWord } from "./githubaddress.ts";
 import { keepBytesOf } from "./own/bytes.ts";
-import { edited, REMOVED } from "./own/items.ts";
+import { edited } from "./own/items.ts";
 import {
+  BECOMES,
   CONNECTION_PUBLIC,
+  DISCARD_NOTE,
+  DISCARD_UNSURE,
   groupName,
   INDEX_NOTE,
   personName,
   PRIVATE_WARNING,
   PROFILE_PUBLIC,
+  removedNote,
   type Section,
   sectionOf,
   startsGroup,
@@ -48,6 +52,7 @@ import { replyCreate } from "./verbs/reply.ts";
 import {
   repositoryChanges,
   repositoryCreate,
+  repositoryDiscard,
   repositoryInit,
   repositoryPublish,
   repositoryUpgrade,
@@ -67,6 +72,7 @@ import type {
   GroupView,
   ItemView,
   PublishState,
+  Sent,
   Status,
   ThreadView,
 } from "./views.ts";
@@ -532,6 +538,44 @@ async function confirmPublish(yes: boolean, json: boolean): Promise<{ confirm: t
 }
 
 /**
+ * Shows what becomes of each change that is not published, and asks. Returns
+ * the input of the verb, or undefined when there is nothing to discard or the
+ * answer is no.
+ */
+async function confirmDiscard(yes: boolean, json: boolean): Promise<{ confirm: true; shown: string } | undefined> {
+  if (json && !yes) throw new UsageError("--json does not ask. Pass --yes to discard.");
+  await keepBytesOf(config.meDir, config.keyFile);
+  const { hash, discards } = await repositoryChanges.run(config);
+  const agreed = { confirm: true, shown: hash } as const;
+  if (json) return agreed;
+  if (discards.length === 0) {
+    say("Nothing to discard.");
+    return undefined;
+  }
+  const list = (unsure: boolean) => {
+    for (const d of discards.filter((d) => (d.unsure === true) === unsure)) {
+      say(`  ${d.path}  (${d.what}): ${BECOMES[d.becomes]}`);
+    }
+  };
+  say(`To discard, in ${config.meDir}:`);
+  list(false);
+  if (discards.some((d) => d.unsure)) {
+    say(`\n${DISCARD_UNSURE} If not:`);
+    list(true);
+  }
+  say(`\n${DISCARD_NOTE}`);
+  if (yes || (await agrees("Discard all of it?", "discard it"))) return agreed;
+  say("Nothing was discarded.");
+  return undefined;
+}
+
+/** Says what removing something left behind, and how to publish that, unless there is nothing to publish. */
+function sayRemoved(sent: Sent): void {
+  say(removedNote(sent));
+  if (sent !== "no") say(`Run "nntp2 repository publish" to publish the change.`);
+}
+
+/**
  * Asks before the profile is published by itself. The first time makes the
  * public key public, for good. Says whether to go on.
  */
@@ -694,6 +738,13 @@ const COMMANDS: readonly Command[] = [
       return undefined;
     },
     print: () => say("Pushed. It is published."),
+  }),
+  command(repositoryDiscard, {
+    does: "put your content back to what you last published",
+    options: { yes: { type: "boolean" } },
+    usage: "[--yes]",
+    read: ({ yes }, json) => confirmDiscard(yes === true, json),
+    print: ({ discards }) => say(discards.length === 0 ? "Discarded. Everything you have is published." : "Discarded."),
   }),
 
   command(connectionList, { does: "list your connections and their copies", print: sayYourConnections }),
@@ -904,13 +955,12 @@ const COMMANDS: readonly Command[] = [
     does: "take back a reaction of yours",
     args: ["ref", "emoji"],
     usage: "<ref> <emoji>",
-    print({ removed }, { emoji }) {
+    print({ removed, sent }, { emoji }) {
       if (removed === 0) {
         say(`You have no ${emoji} on that. Nothing was removed.`);
         return;
       }
-      say(REMOVED);
-      say(`Run "nntp2 repository publish" to publish the change.`);
+      sayRemoved(sent);
     },
   }),
 
@@ -931,10 +981,7 @@ const COMMANDS: readonly Command[] = [
     does: "delete your own content, or one version of it",
     args: ["ref"],
     usage: "<content>[/<version>]",
-    print() {
-      say(REMOVED);
-      say(`Run "nntp2 repository publish" to publish the change.`);
-    },
+    print: ({ sent }) => sayRemoved(sent),
   }),
 
   command(fileGet, {
@@ -951,9 +998,7 @@ const COMMANDS: readonly Command[] = [
     does: "delete an image of yours that no post uses",
     args: ["name"],
     usage: "<name>",
-    print() {
-      say(REMOVED);
-    },
+    print: ({ sent }) => sayRemoved(sent),
   }),
 
   command(appShow, { does: "show which version of nntp2 this is, and what is new", print: sayApp }),

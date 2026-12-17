@@ -5,16 +5,21 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { exists, isMissing } from "../files.ts";
+import { isMissing } from "../files.ts";
 import {
+  type Author,
   blobs,
+  changedBetween,
   changes,
   commit,
   committedBytes,
   committedFiles,
   currentBranch,
+  fileAt,
   headCommit,
   push,
+  replaceCommits,
+  sentBase,
   unpushed,
   unpushedFiles,
 } from "../git.ts";
@@ -23,14 +28,16 @@ import { buildIndex, INDEX } from "../indexfile.ts";
 import { isReaction, type Item, readItem, reactionEmoji } from "../item.ts";
 import type { Bytes } from "../keys.ts";
 import { isSealed } from "../private.ts";
+import type { Profile } from "../profile.ts";
 import { encryptionOf } from "../seal.ts";
 import { formatRef } from "../ref.ts";
 import { changesSince, FORMAT, NewerFormat, now } from "../signed.ts";
 import { ITEM_PATH, readTree, spareFiles, type Tree } from "../tree.ts";
-import type { Change, PublishState, Removable } from "../views.ts";
+import type { Change, Discarded, PublishState, Removable } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
+import { afterSent, HostError, sentOf } from "./host.ts";
 import { keyInUnpushed, keyState, loadKeyFile } from "./keyfile.ts";
-import { changing } from "./lock.ts";
+import { sending } from "./lock.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
 import { replaceFile } from "./write.ts";
 
@@ -39,7 +46,7 @@ import { replaceFile } from "./write.ts";
  * in the content repository is ever staged, so a stray file is never
  * published by accident.
  */
-function publishPaths(publicKey: string): string[] {
+export function publishPaths(publicKey: string): string[] {
   return [publicKey, ".gitignore"];
 }
 
@@ -69,13 +76,14 @@ async function stateAndTree(
   const { problems, warnings } = await keyState(meDir, keyFile);
   problems.push(...wrongBranch(meDir, branch));
   const tree = await readTree(meDir, publicKey, { checkFiles: true, encryption: await encryptionOf(identity) });
+  const sent = sentOf(meDir, publicKey) ?? (() => "no" as const);
   const removable: Removable[] = [];
   for (const p of tree.problems) {
     const problem = `${p.path}: ${p.reason}`;
     problems.push(problem);
     // Nothing is wrong with a newer one.
     if (ITEM_PATH.test(p.path) && p.newer !== true) {
-      removable.push({ problem, kind: "item", ref: p.path.slice(0, -".txt".length), path: p.path });
+      removable.push({ problem, kind: "item", ref: p.path.slice(0, -".txt".length), path: p.path, sent: sent(p.path) });
     }
   }
   if (tree.profile === undefined && !tree.problems.some((p) => p.path === `${publicKey}/profile.txt`)) {
@@ -90,7 +98,7 @@ async function stateAndTree(
       ? `${file}: no post of yours uses this image. Delete the file.`
       : `${file}: no post of yours that can be read uses this image. Put the posts that cannot be read right first.`;
     problems.push(problem);
-    if (spare.has(name)) removable.push({ problem, kind: "image", ref: name, path: file });
+    if (spare.has(name)) removable.push({ problem, kind: "image", ref: name, path: file, sent: sent(file) });
   }
   if (tree.size > LARGE_TREE) {
     warnings.push(
@@ -111,10 +119,11 @@ async function stateAndTree(
       return { ...c, what: secret ? "a private item" : describe(c.path, items), private: secret };
     }),
   );
-  const state = {
+  const state: PublishState = {
     hash: await hashOf(meDir, head, changed),
     changes: changed,
     ...(await unpushedOf(meDir, publicKey)),
+    discards: await discardsOf(meDir, publicKey, changed, items),
     problems,
     removable,
     warnings,
@@ -122,6 +131,57 @@ async function stateAndTree(
     upgrades: changesSince(Math.min(FORMAT, ...formats)),
   };
   return { state, tree };
+}
+
+/**
+ * What discarding would change: `changed`, and what commits that are not on the
+ * host have. If it turns out that they are there, they stay. Nothing before
+ * the first publish, when there is nothing to go back to.
+ */
+async function discardsOf(
+  meDir: string,
+  publicKey: string,
+  changed: readonly Change[],
+  items: ReadonlyMap<string, Item>,
+): Promise<Discarded[]> {
+  const base = sentBase(meDir);
+  if (base === undefined || fileAt(meDir, base, `${publicKey}/profile.txt`) === undefined) return [];
+  const tops = publishPaths(publicKey);
+  const committed = changedBetween(meDir, base, "HEAD").filter(
+    (c) => tops.includes(c.path.split("/")[0]!) && !INDEX_PATH.test(c.path),
+  );
+  const unsure = new Set(committed.map((c) => c.path));
+  const onDisk = new Map(changed.map((c) => [c.path, c.kind !== "removed"]));
+  const becomes = { new: "deleted", changed: "undone", removed: "back" } as const;
+  return [
+    ...changed
+      .filter((c) => !unsure.has(c.path))
+      .map(({ path: file, what, private: secret, kind }) => ({
+        path: file,
+        what,
+        private: secret,
+        becomes: becomes[kind],
+      })),
+    ...(await Promise.all(
+      committed.map(async ({ path: file, kind }) => {
+        const item = items.get(file);
+        let secret = item !== undefined && (item.to !== undefined || isSealed(item));
+        // Gone from the disk. Git is asked only then: after an upgrade there can be thousands that are not.
+        if (item === undefined && ITEM_PATH.test(file)) {
+          const raw = fileAt(meDir, "HEAD", file) ?? fileAt(meDir, base, file);
+          secret = raw !== undefined && (await isPrivateFile(raw));
+        }
+        const there = onDisk.get(file) ?? kind !== "removed";
+        return {
+          path: file,
+          what: secret ? "a private item" : describe(file, items),
+          private: secret,
+          becomes: kind === "new" ? becomes.new : there ? becomes.changed : becomes.removed,
+          unsure: true as const,
+        };
+      }),
+    )),
+  ];
 }
 
 /** What is wrong when the checkout is not on the branch that the configuration names. */
@@ -226,8 +286,11 @@ export interface Published {
  * Verifies the user's tree, writes its index, commits both and `.gitignore`
  * as the user's handle and public key, and pushes. Commits nothing if any file
  * has a problem, or if a commit that it would push holds the key. A failed
- * push leaves the commit, and the next publish pushes it. Never pulls, merges
- * or forces. Other changes wait for the commit, and not for the push.
+ * push leaves the commit. The next publish asks the host whether it arrived,
+ * and if not, replaces it with one of what there is now, so that nothing goes
+ * out that was removed or changed since. Never pulls, merges or forces. Other
+ * changes wait for the commit, and not for the network. Other publishes wait
+ * for all of it.
  *
  * `shown` is the `hash` of the state that the user saw. When something else
  * would be published by now, nothing is. Without it, whatever is there is
@@ -242,9 +305,23 @@ export async function publish(
   shown?: string,
   only?: "profile",
 ): Promise<Published> {
-  const { committed, tip } = await changing(meDir, async () => {
+  return sending(meDir, () => publishNow(meDir, keyFile, branch, shown, only));
+}
+
+async function publishNow(
+  meDir: string,
+  keyFile: string,
+  branch?: string,
+  shown?: string,
+  only?: "profile",
+): Promise<Published> {
+  const not = `${only === "profile" ? "your profile was not" : "nothing was"} published:`;
+  // Before the host is asked: a key in a commit matters more than a host that cannot be read.
+  const key = await keyInUnpushed(meDir, keyFile);
+  if (key !== undefined) throw new PublishError(`${not}\n  ${key}`);
+  const { committed, tip } = await afterSent(meDir, async (base) => {
     if (only === "profile") {
-      return { committed: await commitProfile(meDir, keyFile, branch), tip: headCommit(meDir) };
+      return { committed: await commitProfile(meDir, keyFile, base, branch), tip: headCommit(meDir) };
     }
     await keepBytesOf(meDir, keyFile);
     const { state: before, tree } = await stateAndTree(meDir, keyFile, branch);
@@ -258,17 +335,20 @@ export async function publish(
     }
     const { publicKey } = await loadKeyFile(keyFile);
     const committed = before.changes.map((c) => c.path);
-    if (committed.length > 0) {
+    // With commits that did not arrive, also when nothing changed: one that was stopped can have left an old index.
+    const waiting = headCommit(meDir) !== base;
+    if (committed.length > 0 || waiting) {
       const index = `${publicKey}/${INDEX}`;
       await replaceFile(meDir, path.join(meDir, index), buildIndex(publicKey, tree));
       committed.push(...changes(meDir, [index]).map((c) => c.path));
-      const profile = await readOwnProfile(meDir, publicKey);
-      commit(meDir, committed, `Publish ${now()}`, {
-        name: profile?.handle ?? publicKey.slice(0, 16),
-        email: `${publicKey}@nntp2.invalid`,
-      });
+      const author = authorOf(publicKey, await readOwnProfile(meDir, publicKey));
+      if (committed.length > 0) commit(meDir, committed, `Publish ${now()}`, author);
+      if (waiting) replaceCommits(meDir, base, [], `Publish ${now()}`, author);
     }
     return { committed, tip: headCommit(meDir) };
+  }).catch((e: unknown) => {
+    if (!(e instanceof HostError)) throw e;
+    throw new PublishError(`${not} ${e.message}`, { cause: e });
   });
   let pushed = false;
   if (tip !== undefined && unpushed(meDir, tip) > 0) {
@@ -293,16 +373,29 @@ export async function publish(
   return { committed, pushed, state: await publishState(meDir, keyFile, branch) };
 }
 
-/** Publishes the user's profile, and commits that an earlier publish could not push, and nothing else. */
+/** Who a publish is by: never the user's own git name and email, which may be private. */
+const authorOf = (publicKey: string, profile: Profile | undefined): Author => ({
+  name: profile?.handle ?? publicKey.slice(0, 16),
+  email: `${publicKey}@nntp2.invalid`,
+});
+
+/** As `publish`, for the profile alone, with what an earlier publish could not push and the user still has. */
 export const publishProfile = (meDir: string, keyFile: string, branch?: string): Promise<Published> =>
   publish(meDir, keyFile, branch, undefined, "profile");
 
 /**
  * Commits the user's profile, `.gitignore` and an index of what is committed,
  * and returns their paths: none when neither of the first two changed. Nothing
- * wrong with a post stops it, because no post is committed.
+ * wrong with a post stops it, because no post is committed. Commits since
+ * `base` did not arrive. What they have goes along, except what the user has
+ * removed or changed since.
  */
-async function commitProfile(meDir: string, keyFile: string, branch?: string): Promise<string[]> {
+async function commitProfile(
+  meDir: string,
+  keyFile: string,
+  base: string | undefined,
+  branch?: string,
+): Promise<string[]> {
   await keepBytesOf(meDir, keyFile);
   const { publicKey } = await loadKeyFile(keyFile);
   const { problems } = await keyState(meDir, keyFile);
@@ -315,40 +408,36 @@ async function commitProfile(meDir: string, keyFile: string, branch?: string): P
   if (profile === undefined && problems.length === 0) {
     problems.push(`you have no profile yet. Make one with "nntp2 identity set --handle <h>".`);
   }
-  if (await holdsRemoved(meDir, publicKey)) {
-    problems.push(
-      "an earlier publish did not arrive, and it holds something that you removed since. Your profile waits for you " +
-        `to publish everything: "Publish" in the app, or "nntp2 repository publish".`,
-    );
-  }
   if (problems.length > 0) throw new PublishError(`your profile was not published:\n  ${problems.join("\n  ")}`);
 
+  const author = authorOf(publicKey, profile);
+  const waiting = headCommit(meDir) !== base;
+  // Before the index is made, which names what is committed.
+  if (waiting) replaceCommits(meDir, base, changedSince(meDir, base, publicKey), `Publish ${now()}`, author);
   const committed = changes(meDir, [own, ".gitignore"]).map((c) => c.path);
-  if (committed.length === 0) return [];
+  if (committed.length === 0 && !waiting) return [];
   const index = `${publicKey}/${INDEX}`;
   const listed = await committedItems(meDir, publicKey);
   listed.hashes.set(own, await contentHash(profilePath(meDir, publicKey)));
   await replaceFile(meDir, path.join(meDir, index), buildIndex(publicKey, listed));
   committed.push(...changes(meDir, [index]).map((c) => c.path));
-  commit(meDir, committed, `Publish ${now()}`, {
-    name: profile?.handle ?? publicKey.slice(0, 16),
-    email: `${publicKey}@nntp2.invalid`,
-  });
+  if (committed.length > 0) commit(meDir, committed, `Publish ${now()}`, author);
+  if (waiting) replaceCommits(meDir, base, [], `Publish ${now()}`, author);
   return committed;
 }
 
 /**
- * Whether a commit that is not pushed has a file of the user's that is gone
- * from the disk. Publishing the profile would send it, and nobody asked for
- * that: the user took it back. "Publish" at least sends the removal too.
+ * The path of each post, reply, reaction and image that the commits since
+ * `base` have, and that is another on disk by now, or gone. The profile and the
+ * index are not in it: both are committed again.
  */
-async function holdsRemoved(meDir: string, publicKey: string): Promise<boolean> {
-  const held = unpushedFiles(meDir).flat();
-  for (const { path: file, removed } of held) {
-    if (removed || !file.startsWith(`${publicKey}/`) || INDEX_PATH.test(file)) continue;
-    if (!(await exists(path.join(meDir, file)))) return true;
-  }
-  return false;
+function changedSince(meDir: string, base: string | undefined, publicKey: string): string[] {
+  const sinceBase =
+    base === undefined
+      ? [...committedFiles(meDir, publicKey).keys()]
+      : changedBetween(meDir, base, "HEAD").map((c) => c.path);
+  const now = new Set(changes(meDir, [publicKey]).map((c) => c.path));
+  return sinceBase.filter((file) => now.has(file) && !INDEX_PATH.test(file) && file !== `${publicKey}/profile.txt`);
 }
 
 /**

@@ -5,7 +5,7 @@ import { everyVersion } from "./itemKey.ts";
 import type { FeedActions } from "./useFeedActions.ts";
 
 /** What of the user's own can be edited and removed: a post, a reply or a message. */
-export type OwnItem = Pick<ItemView, "key" | "mine" | "title" | "text" | "private">;
+export type OwnItem = Pick<ItemView, "key" | "mine" | "title" | "text" | "private" | "sent">;
 /** What doing that takes. */
 export type OwnActions = Pick<FeedActions, "busy" | "isEditing" | "edit" | "remove">;
 

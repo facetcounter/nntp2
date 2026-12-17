@@ -143,8 +143,9 @@ What differs from the plan:
 4. The profile is held back when an earlier publish failed and its commit has
    something that the user removed since. Publishing the profile would
    otherwise send it, without a press of "Publish". This is only a guard: the
-   fault is the issue removed-post-published, and its fix can take
-   `holdsRemoved` out.
+   fault is the issue
+   [removed-post-published](../../issues/fixed/removed-post-published.md), and
+   its fix has taken `holdsRemoved` out.
 5. The command has `repository publish --only profile`, so that there is a way
    to try again without publishing the posts that wait.
 6. `PublishState` has `unpushedProfile`, so that the app knows that a profile

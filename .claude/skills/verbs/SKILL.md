@@ -85,6 +85,7 @@ the local app's API are two ways to call them, and a script is a third.
    permanent, so no way of calling the verb may publish by default. It must
    also have `shown`, the `hash` that `repository changes` gave with the list
    that the user saw. Another program can write while the user reads the list.
+   `repository discard` takes the same two, because there is no undo.
 8. A verb that finds out only while it runs that the user has to decide
    something changes nothing and gives a `question` in its result, as
    `connection move` does. `confirm: true` in the input is a yes. The command

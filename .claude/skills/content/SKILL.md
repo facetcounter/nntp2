@@ -51,9 +51,12 @@ description: Read this when you add a kind of content, change what is stored in 
    already fetched, copied or quoted.
 2. Never tell a user that removing or editing content makes it gone. Say
    what the command did: it changed what their repository serves from now on.
-3. A command that removes or edits content must say that copies may remain.
-   That includes the content repository's own git history, which still
-   holds every version ever pushed.
+3. A command that removes or edits content must say that copies may remain,
+   unless it was never in a publish. Take the words for a removal from
+   `SENT_NOTE` in `src/privacy.ts`, by what `sentOf` in `src/own/host.ts`
+   says. A publish that failed may have arrived, so never say then that nobody
+   has it. What remains includes the content repository's own git history,
+   which still holds every version ever pushed.
 4. Tell the user this in plain words before every publish, and do not
    publish until they have seen it. The tools keep no record of what a user
    has seen, so the warning is shown each time. For the profile, which is

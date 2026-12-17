@@ -15,6 +15,7 @@ import type {
   PrivateView,
   ReactionView,
   ReaderView,
+  Sent,
   ThreadView,
 } from "./views.ts";
 
@@ -73,6 +74,8 @@ export interface FeedOptions {
   readonly followed?: (item: Item) => FollowerView | undefined;
   /** Builds only the threads that these start, each `<public key>/<contentid>`, and leaves none out. */
   readonly roots?: readonly string[];
+  /** Tells whether any version of an item of yours was published. */
+  readonly sent?: (key: ItemKey) => Sent;
 }
 
 /** The threads, and what connections wrote in a thread whose missing top is by a ghost. */
@@ -209,7 +212,7 @@ export function buildThreads(
       .sort((a, b) => b.count - a.count || compare(a.emoji, b.emoji));
 
   const viewOf = ({ latest, earliest }: Content): ItemView => {
-    const view = itemView(latest, earliest.created, me, names, options.encryptKeys);
+    const view = itemView(latest, earliest.created, me, names, options);
     if (!isGhost(latest.key.author)) return view;
     const followed = options.followed?.(latest);
     return { ...view, ghost: true, ...(followed === undefined ? {} : { followed }) };
@@ -377,7 +380,7 @@ function itemView(
   created: string,
   me: string,
   names: ReadonlyMap<string, string>,
-  encryptKeys: ReadonlyMap<string, string> = new Map(),
+  { encryptKeys = new Map(), sent }: FeedOptions = {},
 ): ItemView {
   const name = names.get(item.key.author);
   const text = asText(item);
@@ -393,6 +396,7 @@ function itemView(
     ...(text === undefined ? {} : { text }),
     files: item.files,
     ...(item.to === undefined ? {} : { private: privateView({ key: item.key, to: item.to }, me, names, encryptKeys) }),
+    ...(item.key.author === me && sent !== undefined ? { sent: sent(item.key) } : {}),
   };
 }
 

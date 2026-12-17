@@ -5,6 +5,7 @@ import { isMessage } from "../message.ts";
 import type { Profile } from "../profile.ts";
 import { formatRef } from "../ref.ts";
 import { editOwnItem, removeOwnItem, removeOwnVersion } from "../own/items.ts";
+import { sentOf } from "../own/host.ts";
 import { encryptionOf } from "../seal.ts";
 import { readVersions } from "../tree.ts";
 import type { RemovedItem, Signed } from "../views.ts";
@@ -100,6 +101,11 @@ export const itemRemove = defineVerb<{ ref: OwnRef }, RemovedItem>({
         ? await removeOwnItem(paths.meDir, publicKey, id)
         : await removeOwnVersion(paths.meDir, publicKey, id, version);
     if (!found) throw new Refused(`you have no content ${version === undefined ? id : `${id}/${version}`}`);
-    return { ...(await feedOf(paths)), ...(message === undefined ? {} : await groupsNow(paths)) };
+    const removed = version === undefined ? `${publicKey}/${id}/` : `${publicKey}/${id}/${version}.txt`;
+    return {
+      ...(await feedOf(paths)),
+      ...(message === undefined ? {} : await groupsNow(paths)),
+      sent: sentOf(paths.meDir, publicKey)!(removed),
+    };
   },
 });

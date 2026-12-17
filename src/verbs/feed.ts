@@ -14,6 +14,7 @@ import { addedByFetch } from "../git.ts";
 import type { Item } from "../item.ts";
 import { dirName, type Profile } from "../profile.ts";
 import { formatRef } from "../ref.ts";
+import { sentOf } from "../own/host.ts";
 import { encryptionOf } from "../seal.ts";
 import { readProfiles, readTrees } from "../tree.ts";
 import type { Feed, GhostCheck } from "../views.ts";
@@ -54,7 +55,12 @@ export async function feedOf(paths: Paths): Promise<Feed> {
   const library = await readLibrary(paths);
   const { profile, names, options } = library;
   const { items, followed, checks } = withReplies(library, checksOf(paths.meDir));
-  const { threads, ghostContent } = buildThreads(items, profile.publicKey, names, { ...options, followed });
+  const sent = sentOf(paths.meDir, profile.publicKey);
+  const { threads, ghostContent } = buildThreads(items, profile.publicKey, names, {
+    ...options,
+    followed,
+    ...(sent === undefined ? {} : { sent: ({ author, id }) => sent(`${author}/${id}/`) }),
+  });
   const authors = new Set(ghostContent.map(({ item }) => item.key.author));
   const added = new Map<string, ReadonlySet<string>>();
   await Promise.all(

@@ -1,12 +1,23 @@
 import { useId, useState } from "react";
-import { INDEX_NOTE, PRIVATE_WARNING, type Section, sectionOf, type SectionState } from "../../src/privacy.ts";
-import type { PublishState, Removable } from "../types.ts";
+import {
+  BECOMES,
+  DISCARD_NOTE,
+  DISCARD_UNSURE,
+  INDEX_NOTE,
+  PRIVATE_WARNING,
+  type Section,
+  sectionOf,
+  type SectionState,
+  SENT_NOTE,
+} from "../../src/privacy.ts";
+import type { Discarded, PublishState, Removable } from "../types.ts";
 import { Dialog, ErrorText, Notice, when } from "./common.tsx";
 import { lastFetched } from "./fetches.ts";
 import { usePanelFocus } from "./focus.ts";
 import {
   useConnections,
   useConnectionsBusy,
+  useDiscard,
   useFeedBusy,
   useFetchAll,
   useProfilePublish,
@@ -36,8 +47,10 @@ export function SyncBar() {
   const ask = useAsk();
   const [asking, setAsking] = useState<Kind>();
   const [removing, setRemoving] = useState<Removable>();
-  // The dialog closes the list, and "Remove" with it, so the focus goes back to what opens the list.
-  const { opener } = usePanelFocus(removing !== undefined);
+  const [discarding, setDiscarding] = useState(false);
+  const discard = useDiscard();
+  // Each dialog closes the list, and what was pressed in it, so the focus goes back to what opens the list.
+  const { opener } = usePanelFocus(removing !== undefined || discarding);
   const pending = state !== undefined && state.changes.length + state.unpushed > 0;
   const stopped = state !== undefined && state.problems.length > 0;
   const last = list && lastFetched(list);
@@ -96,10 +109,21 @@ export function SyncBar() {
           {SECTIONS.map((s) => (
             <Unpublished key={s} section={s} state={sectionOf(state, s)} profile={hasProfile(state, s)} />
           ))}
+          <DiscardAll state={state} disabled={publishing} onPress={() => setDiscarding(true)} />
         </div>
       )}
       {/* Outside the list, which the browser hides when a dialog opens. */}
       {removing && <ConfirmRemove what={removing} onClose={() => setRemoving(undefined)} />}
+      {discarding && state !== undefined && (
+        <ConfirmDiscard
+          state={state}
+          onYes={() => {
+            setDiscarding(false);
+            discard.mutate(state.hash);
+          }}
+          onClose={() => setDiscarding(false)}
+        />
+      )}
       {asking && state !== undefined && (
         <Confirm
           state={state}
@@ -109,6 +133,10 @@ export function SyncBar() {
             for (const s of stop) ask[s].set(false);
             setAsking(undefined);
             go(asking, state);
+          }}
+          onDiscard={() => {
+            setAsking(undefined);
+            setDiscarding(true);
           }}
           onClose={() => setAsking(undefined)}
         />
@@ -172,9 +200,11 @@ function Confirm(props: {
   asked: readonly Section[];
   /** Called with the sections not to ask about again. */
   onYes: (stop: readonly Section[]) => void;
+  /** Called when the user would rather discard all of it, which asks first. */
+  onDiscard: () => void;
   onClose: () => void;
 }) {
-  const { state, kind, asked, onYes, onClose } = props;
+  const { state, kind, asked, onYes, onDiscard, onClose } = props;
   const [stop, setStop] = useState<readonly Section[]>([]);
   const both = kind === "both";
   return (
@@ -205,6 +235,7 @@ function Confirm(props: {
         );
       })}
       {state.changes.length > 0 && <p className="muted small">{INDEX_NOTE}</p>}
+      <DiscardAll state={state} onPress={onDiscard} />
       {stop.length > 0 && (
         <p className="muted small">
           From then on "Publish" does not ask about it. You can turn this back on under "Preferences".
@@ -218,6 +249,62 @@ function Confirm(props: {
         <button onClick={() => onYes(stop)}>{both ? "Fetch and publish now" : "Publish now"}</button>
       </div>
     </Dialog>
+  );
+}
+
+/** "Discard all", under a list of what is not published. Not there when there is nothing to discard. */
+function DiscardAll(props: { state: PublishState; disabled?: boolean; onPress: () => void }) {
+  if (props.state.discards.length === 0) return null;
+  return (
+    <p>
+      <button type="button" className="link small" disabled={props.disabled} onClick={props.onPress}>
+        Discard all
+      </button>
+    </p>
+  );
+}
+
+/**
+ * Asks before everything that is not published is discarded, with what becomes
+ * of each. Those that an earlier publish had are apart: that can have arrived.
+ */
+function ConfirmDiscard(props: { state: PublishState; onYes: () => void; onClose: () => void }) {
+  const { discards } = props.state;
+  const [sure, unsure] = [discards.filter((d) => !d.unsure), discards.filter((d) => d.unsure)];
+  return (
+    <Dialog title="Discard all changes?" onClose={props.onClose}>
+      <Discards list={sure} />
+      {unsure.length > 0 && (
+        <>
+          <p>{DISCARD_UNSURE} If it did not:</p>
+          <Discards list={unsure} />
+        </>
+      )}
+      <p className="warning">{DISCARD_NOTE}</p>
+      <div className="row end">
+        {/* It has the focus, so a second Enter discards nothing. */}
+        <button className="secondary" onClick={props.onClose} ref={(button) => button?.setAttribute("autofocus", "")}>
+          Cancel
+        </button>
+        <button onClick={props.onYes}>Discard all</button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** What becomes of each file. */
+function Discards({ list }: { list: readonly Discarded[] }) {
+  if (list.length === 0) return null;
+  return (
+    <ul className="changes small">
+      {list.map((d) => (
+        <li key={d.path}>
+          {d.what}: <span className="type">{BECOMES[d.becomes]}</span>
+          <br />
+          <code className="muted">{d.path}</code>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -251,11 +338,8 @@ function ConfirmRemove({ what, onClose }: { what: Removable; onClose: () => void
       <p>
         <code>{what.path}</code>
       </p>
-      <p>
-        {image
-          ? "If you had published it, copies may remain."
-          : "Other versions of it stay. If you had published this one, copies may remain."}
-      </p>
+      {!image && <p>Other versions of it stay.</p>}
+      <p>{SENT_NOTE[what.sent]}</p>
       <div className="row end">
         {/* It has the focus, so a second Enter removes nothing. */}
         <button className="secondary" onClick={onClose} ref={(button) => button?.setAttribute("autofocus", "")}>

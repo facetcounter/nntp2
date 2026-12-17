@@ -71,6 +71,11 @@ export const VERBS: readonly Verb[] = [
     does: "Verifies your tree, then commits and pushes it. It asks first, every time, because publishing is permanent. Your profile needs no asking again: it goes out by itself each time you change it.",
   },
   {
+    name: "repository discard",
+    changes: true,
+    does: "Puts your content back to what you last published: new posts go, edits are undone, and what you removed is back. It asks first, because there is no undo.",
+  },
+  {
     name: "connection list",
     changes: false,
     does: "Lists your connections, each with their verified profile, when their copy was fetched, and any warning.",
@@ -182,7 +187,7 @@ export const VERBS: readonly Verb[] = [
     name: "reaction remove",
     changes: true,
     context: "removing",
-    does: "Takes your emoji back by deleting your file. Copies that others fetched may remain.",
+    does: "Takes your emoji back by deleting your file. It says whether it was ever published: then copies may remain.",
   },
   {
     name: "item edit",
@@ -194,7 +199,7 @@ export const VERBS: readonly Verb[] = [
     name: "item remove",
     changes: true,
     context: "removing",
-    does: "Deletes your own content from your tree, every version or one. Copies that others fetched may remain.",
+    does: "Deletes your own content from your tree, every version or one. It says whether it was ever published: then copies may remain.",
   },
   {
     name: "file get",

@@ -57,7 +57,8 @@ nntp2 is in alpha.
    first.
 8. The lock that changes to `me/` wait for is the file `nntp2-lock` in git's
    own directory for `me/`. It is empty, is never published, and says nothing
-   about the content. See "Changing it" in the
+   about the content. The file `nntp2-sending` beside it is the one that
+   publishes wait for. See "Changing it" in the
    [commands skill](../commands/SKILL.md).
 9. The groups that the user stopped reading are in the file `nntp2-stopped`
    beside that lock, one id on each line. `src/own/stopped.ts` reads and writes

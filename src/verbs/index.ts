@@ -22,6 +22,7 @@ import { replyCreate } from "./reply.ts";
 import {
   repositoryChanges,
   repositoryCreate,
+  repositoryDiscard,
   repositoryInit,
   repositoryPublish,
   repositoryUpgrade,
@@ -39,6 +40,7 @@ export const VERBS: readonly Verb[] = [
   repositoryChanges,
   repositoryUpgrade,
   repositoryPublish,
+  repositoryDiscard,
   connectionList,
   connectionFind,
   connectionCreate,
