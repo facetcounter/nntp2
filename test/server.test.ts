@@ -691,8 +691,11 @@ test("the front end's imports are served, and other files in the repository are 
   assert.ok(imported, "Profile.tsx imports the format code");
   assert.equal((await fetch(base + imported)).status, 200);
   // A file beside me/, so what holds for it holds for me/identity.key.
+  // Written as Vite writes a path, with `/`, and on Windows as `/@fs/D:/…`.
+  const beside = path.join(root, "config/default.json").replaceAll(path.sep, "/");
+  const address = `/@fs${beside.startsWith("/") ? "" : "/"}${beside}`;
   for (const query of ["", "?raw", "?url", "?import&raw"]) {
-    const res = await fetch(`${base}/@fs${path.join(root, "config/default.json")}${query}`);
+    const res = await fetch(`${base}${address}${query}`);
     assert.equal(res.status, 403, `config/default.json${query}`);
   }
 });

@@ -12,6 +12,7 @@ import {
   git,
   type NewUser,
   newUser,
+  notOnWindows,
   publishedUser,
   publishProfile,
   remoteFiles,
@@ -40,10 +41,12 @@ test("any number of files is listed and committed", () => {
 
 test("a commit takes only the paths it is given, whatever else is staged", () => {
   const dir = emptyRepo();
-  for (const name of ["mine", "*", "other"]) fs.writeFileSync(path.join(dir, name), "x");
+  // Windows allows no `*` in a name, and `[mo]ther` is a pattern too, which matches `other`.
+  const pattern = process.platform === "win32" ? "[mo]ther" : "*";
+  for (const name of ["mine", pattern, "other"]) fs.writeFileSync(path.join(dir, name), "x");
   git(dir, "add", "other");
-  commit(dir, ["*"], "one", AUTHOR);
-  assert.equal(git(dir, "ls-tree", "--name-only", "HEAD"), "*\n", "a name is never a pattern");
+  commit(dir, [pattern], "one", AUTHOR);
+  assert.equal(git(dir, "ls-tree", "--name-only", "HEAD"), `${pattern}\n`, "a name is never a pattern");
   assert.equal(git(dir, "diff", "--cached", "--name-only"), "other\n");
 });
 
@@ -192,63 +195,79 @@ eval "\${@: -1}"
   };
 }
 
-test("a clone goes on for as long as something comes", async (t) => {
-  const brian = await publishedUser("brianKantor");
-  const host = slowHost(t);
-  const copy = path.join(tempDir("copy"), "brian");
-  const cloning = clone(`ssh://stand-in${brian.url}`, copy);
-  await host.started();
-  for (let i = 0; i < 4; i++) {
-    host.tick(1.5 * MINUTE);
+test(
+  "a clone goes on for as long as something comes",
+  notOnWindows("the stand-in for an SSH host is a bash script"),
+  async (t) => {
+    const brian = await publishedUser("brianKantor");
+    const host = slowHost(t);
+    const copy = path.join(tempDir("copy"), "brian");
+    const cloning = clone(`ssh://stand-in${brian.url}`, copy);
+    await host.started();
+    for (let i = 0; i < 4; i++) {
+      host.tick(1.5 * MINUTE);
+      await host.say();
+    }
+    host.finish();
+    await cloning;
+    assert.ok(fs.existsSync(path.join(copy, brian.identity.publicKey, "profile.txt")));
+  },
+);
+
+test(
+  "a clone that stops says so, and so does one that never ends",
+  notOnWindows("the stand-in for an SSH host is a bash script"),
+  async (t) => {
+    const brian = await publishedUser("brianKantor");
+    const host = slowHost(t);
+    const cloning = () => clone(`ssh://stand-in${brian.url}`, path.join(tempDir("copy"), "brian"));
+    const silent = assert.rejects(cloning(), { message: "timed out: nothing came for 2 minutes" });
+    await host.started();
+    host.tick(2 * MINUTE);
+    await silent;
+
+    const endless = assert.rejects(cloning(), { message: "timed out: it was not done after 30 minutes" });
+    for (let i = 0; i < 20; i++) {
+      await host.say();
+      host.tick(1.5 * MINUTE);
+    }
+    await endless;
+  },
+);
+
+test(
+  "a push may take longer than a minute",
+  notOnWindows("the stand-in for an SSH host is a bash script"),
+  async (t) => {
+    const user = await newUser("philLapsley");
+    await publish(user.me, user.keyFile);
+    git(user.me, "commit", "-q", "--allow-empty", "-m", "more");
+    git(user.me, "remote", "set-url", "origin", `ssh://stand-in${user.url}`);
+    const host = slowHost(t);
+    const tip = git(user.me, "rev-parse", "HEAD").trim();
+    const pushing = push(user.me, tip);
+    await host.started();
+    host.tick(10 * MINUTE);
+    host.finish();
+    await pushing;
+    assert.equal(git(user.url, "rev-parse", "main").trim(), tip);
+  },
+);
+
+test(
+  "what git says went wrong has no progress in it",
+  notOnWindows("the stand-in for an SSH host is a bash script"),
+  async (t) => {
+    const host = slowHost(t);
+    const missing = path.join(tempDir("missing"), "none");
+    const failing = assert.rejects(clone(`ssh://stand-in${missing}`, path.join(tempDir("copy"), "x")), (e: Error) => {
+      assert.match(e.message, /does not appear to be a git repository/);
+      assert.doesNotMatch(e.message, /50%/);
+      return true;
+    });
+    await host.started();
     await host.say();
-  }
-  host.finish();
-  await cloning;
-  assert.ok(fs.existsSync(path.join(copy, brian.identity.publicKey, "profile.txt")));
-});
-
-test("a clone that stops says so, and so does one that never ends", async (t) => {
-  const brian = await publishedUser("brianKantor");
-  const host = slowHost(t);
-  const cloning = () => clone(`ssh://stand-in${brian.url}`, path.join(tempDir("copy"), "brian"));
-  const silent = assert.rejects(cloning(), { message: "timed out: nothing came for 2 minutes" });
-  await host.started();
-  host.tick(2 * MINUTE);
-  await silent;
-
-  const endless = assert.rejects(cloning(), { message: "timed out: it was not done after 30 minutes" });
-  for (let i = 0; i < 20; i++) {
-    await host.say();
-    host.tick(1.5 * MINUTE);
-  }
-  await endless;
-});
-
-test("a push may take longer than a minute", async (t) => {
-  const user = await newUser("philLapsley");
-  await publish(user.me, user.keyFile);
-  git(user.me, "commit", "-q", "--allow-empty", "-m", "more");
-  git(user.me, "remote", "set-url", "origin", `ssh://stand-in${user.url}`);
-  const host = slowHost(t);
-  const tip = git(user.me, "rev-parse", "HEAD").trim();
-  const pushing = push(user.me, tip);
-  await host.started();
-  host.tick(10 * MINUTE);
-  host.finish();
-  await pushing;
-  assert.equal(git(user.url, "rev-parse", "main").trim(), tip);
-});
-
-test("what git says went wrong has no progress in it", async (t) => {
-  const host = slowHost(t);
-  const missing = path.join(tempDir("missing"), "none");
-  const failing = assert.rejects(clone(`ssh://stand-in${missing}`, path.join(tempDir("copy"), "x")), (e: Error) => {
-    assert.match(e.message, /does not appear to be a git repository/);
-    assert.doesNotMatch(e.message, /50%/);
-    return true;
-  });
-  await host.started();
-  await host.say();
-  host.finish();
-  await failing;
-});
+    host.finish();
+    await failing;
+  },
+);

@@ -62,8 +62,8 @@ for (const published of [false, true]) {
   for (const removal of ["is not committed", "is committed"]) {
     test(`a key committed ${when} and removed, where the removal ${removal}, is not sent, and the command puts it right`, async () => {
       const made = await newUser("philLapsley");
-      // A path that a shell would take apart.
-      const me = path.join(path.dirname(made.me), `Phil's "own" me`);
+      // A path that a shell would take apart. Windows allows no `"` in a name.
+      const me = path.join(path.dirname(made.me), process.platform === "win32" ? "Phil's own me" : `Phil's "own" me`);
       fs.renameSync(made.me, me);
       const user = { ...made, me, keyFile: path.join(me, "identity.key") };
       if (published) await publish(user.me, user.keyFile);

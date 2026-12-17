@@ -5,6 +5,7 @@ import fs from "node:fs";
 import type http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { test, type TestFn, type TestOptions } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { Running } from "../app/api.ts";
 import { root } from "../src/config.ts";
@@ -25,6 +26,14 @@ export const importable = (file: string): string => JSON.stringify(pathToFileURL
 export const notOnWindows = (reason: string): { skip: string | false } => ({
   skip: process.platform === "win32" && reason,
 });
+
+/** `test` for a file whose tests all need what Windows does not have. A skip a test gives of its own still holds. */
+export function testsNotOnWindows(reason: string) {
+  return (name: string, ...rest: [TestFn] | [TestOptions, TestFn]): void => {
+    const [options, fn]: [TestOptions, TestFn] = rest.length === 1 ? [{}, rest[0]] : rest;
+    void test(name, { ...options, skip: notOnWindows(reason).skip || options.skip }, fn);
+  };
+}
 
 export function git(dir: string, ...args: string[]): string {
   const result = spawnSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args], {

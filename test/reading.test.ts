@@ -28,6 +28,11 @@ const HTTPS = "https://github.com/philLapsley/philLapsley-nntp2.git";
 const SSH = "git@github.com:philLapsley/philLapsley-nntp2.git";
 const NO_SIGN_IN = /^This repository asks for a sign-in\. Content repositories must be public\.$/;
 
+/** `value` as it is written in a gitconfig, where a `\` begins an escape. */
+const inConfig = (value: string) => JSON.stringify(value);
+/** A program in a gitconfig. Git runs it with sh, which takes a `\` for an escape too, and Windows takes `/`. */
+const programInConfig = (file: string) => inConfig(file.replaceAll(path.sep, "/"));
+
 /** Changes the environment until the test ends. Undefined takes a variable out. */
 function setEnv(t: TestContext, set: Readonly<Record<string, string | undefined>>): void {
   const put = (values: Readonly<Record<string, string | undefined>>) => {
@@ -82,7 +87,7 @@ test("a repository that asks for a sign-in fails at once, and no helper or progr
   const config = path.join(dir, "gitconfig");
   fs.writeFileSync(
     config,
-    `[core]\n askPass = ${ask}\n[credential]\n helper = ${ask}\n[credential "${host}"]\n helper = ${ask}\n`,
+    `[core]\n askPass = ${programInConfig(ask)}\n[credential]\n helper = ${programInConfig(ask)}\n[credential "${host}"]\n helper = ${programInConfig(ask)}\n`,
   );
   setEnv(t, { GIT_ASKPASS: ask, SSH_ASKPASS: ask, GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: "1" });
 
@@ -139,9 +144,9 @@ function computer(t: TestContext) {
   );
   for (const name of ["gh", "ssh", "helper"]) script(bin, name, `echo "${name} $*" >> '${log}'; exit 1`);
   const config = path.join(bin, "gitconfig");
-  fs.writeFileSync(config, `[credential]\n helper = ${path.join(bin, "helper")}\n`);
+  fs.writeFileSync(config, `[credential]\n helper = ${programInConfig(path.join(bin, "helper"))}\n`);
   setEnv(t, {
-    PATH: `${bin}:${process.env["PATH"]}`,
+    PATH: `${bin}${path.delimiter}${process.env["PATH"]}`,
     GIT_EXEC_PATH: programs,
     GIT_SSH_COMMAND: undefined,
     GIT_CONFIG_GLOBAL: config,
@@ -239,7 +244,7 @@ test("a rule of the user's own for addresses gives a connection no warning", asy
   const phil = await publishedUser("philLapsley");
   const { me: meDir, identity, dir } = await me();
   const config = path.join(tempDir("config"), "gitconfig");
-  fs.writeFileSync(config, `[url "/elsewhere/"]\n insteadOf = ${path.dirname(phil.url)}/\n`);
+  fs.writeFileSync(config, `[url "/elsewhere/"]\n insteadOf = ${inConfig(path.dirname(phil.url) + path.sep)}\n`);
   setEnv(t, { GIT_CONFIG_GLOBAL: config });
   assert.deepEqual((await connect(meDir, identity, dir, { location: phil.url })).warnings, []);
 });

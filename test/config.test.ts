@@ -5,17 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { resolvePath, root } from "../src/config.ts";
-import { git, importable, ownCode, tempDir } from "./helpers.ts";
+import { git, importable, notOnWindows, ownCode, tempDir } from "./helpers.ts";
 
 test("relative paths resolve against the base, not the current directory", () => {
-  assert.equal(resolvePath("/repo", "me"), path.join("/repo", "me"));
-  assert.equal(resolvePath("/repo", "/elsewhere/me"), "/elsewhere/me");
+  assert.equal(resolvePath("/repo", "me"), path.resolve("/repo", "me"));
+  assert.equal(resolvePath("/repo", "/elsewhere/me"), path.resolve("/elsewhere/me"));
 });
 
 test("a leading ~ means the home directory", () => {
   assert.equal(resolvePath("/repo", "~/keys/id.key"), path.join(os.homedir(), "keys/id.key"));
   assert.equal(resolvePath("/repo", "~"), os.homedir());
-  assert.equal(resolvePath("/repo", "~user/x"), path.join("/repo", "~user/x"));
+  assert.equal(resolvePath("/repo", "~user/x"), path.resolve("/repo", "~user/x"));
 });
 
 // Loads the config in a fresh process, so the test controls the environment
@@ -68,14 +68,14 @@ test("environment variables override the files", () => {
     { NODE_CONFIG_DIR: committed(), NNTP2_ME_DIR: "/tmp/elsewhere", NNTP2_KEY_FILE: "~/id.key" },
     os.tmpdir(),
   );
-  assert.equal(config["meDir"], "/tmp/elsewhere");
+  assert.equal(config["meDir"], path.resolve("/tmp/elsewhere"));
   assert.equal(config["keyFile"], path.join(os.homedir(), "id.key"));
   assert.equal(config["connectionsDir"], path.join(root, "connections"));
 });
 
 test("the key file follows your content repository", () => {
   const config = load({ NODE_CONFIG_DIR: committed(), NNTP2_ME_DIR: "/tmp/elsewhere" }, os.tmpdir());
-  assert.equal(config["keyFile"], "/tmp/elsewhere/identity.key");
+  assert.equal(config["keyFile"], path.resolve("/tmp/elsewhere/identity.key"));
   assert.equal(config["connectionsDir"], path.join(root, "connections"));
 });
 
@@ -232,10 +232,12 @@ function serverSettings(env: Record<string, string>): unknown {
 }
 
 test("the server and the scripts have defaults, and the environment overrides them", () => {
-  assert.deepEqual(serverSettings({}), [4000, 4200, null, "/beside/nntp2-sim", "/beside/nntp2-experiments"]);
+  // The settings are read in a process that runs in the temp directory, which on Windows can be on another drive.
+  const at = (p: string) => path.resolve(os.tmpdir(), p);
+  assert.deepEqual(serverSettings({}), [4000, 4200, null, at("/beside/nntp2-sim"), at("/beside/nntp2-experiments")]);
   assert.deepEqual(
     serverSettings({ PORT: "4100", CHROME: "/chrome", NNTP2_SIM_DIR: "/sim", NNTP2_EXPERIMENTS_DIR: "/experiments" }),
-    [4100, 4100, "/chrome", "/sim", "/experiments"],
+    [4100, 4100, "/chrome", at("/sim"), at("/experiments")],
   );
 });
 
@@ -247,7 +249,7 @@ test("a bad port stops what uses it, and no other command", () => {
 });
 
 // Neither run gets as far as starting a server.
-test("sim.sh takes its settings from the same files", () => {
+test("sim.sh takes its settings from the same files", notOnWindows("sim.sh is a bash script"), () => {
   const dir = committed();
   fs.writeFileSync(path.join(dir, "local.json"), JSON.stringify({ simulation: { dir: "/no/such/sim" } }));
   const sim = (env: Record<string, string>) =>

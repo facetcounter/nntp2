@@ -39,7 +39,7 @@ function snapshot(root: string): Record<string, string> {
   for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
     const file = path.join(entry.parentPath, entry.name);
     const name = path.relative(root, file);
-    if (entry.isFile() && !name.startsWith(".git/")) all[name] = fs.readFileSync(file, "utf8");
+    if (entry.isFile() && !name.startsWith(`.git${path.sep}`)) all[name] = fs.readFileSync(file, "utf8");
   }
   return all;
 }
@@ -59,7 +59,7 @@ function fakeNpm(fails = false) {
     { mode: 0o755 },
   );
   return {
-    env: { PATH: `${bin}:${process.env["PATH"]}`, NNTP2_GITHUB_TOKEN: "the-token" },
+    env: { PATH: `${bin}${path.delimiter}${process.env["PATH"]}`, NNTP2_GITHUB_TOKEN: "the-token" },
     calls: () => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""),
   };
 }

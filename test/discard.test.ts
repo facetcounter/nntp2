@@ -25,7 +25,9 @@ const head = (user: NewUser) => git(user.me, "rev-parse", "HEAD").trim();
 
 /** Everything in `me/` but git's own directory: each file with its bytes, and each directory. */
 function disk(user: NewUser): Record<string, string> {
-  const names = fs.readdirSync(user.me, { recursive: true, encoding: "utf8" }).filter((n) => !/^\.git(\/|$)/.test(n));
+  const names = fs
+    .readdirSync(user.me, { recursive: true, encoding: "utf8" })
+    .filter((n) => !/^\.git([\\/]|$)/.test(n));
   return Object.fromEntries(
     names.sort().map((name) => {
       const file = path.join(user.me, name);

@@ -159,7 +159,11 @@ second does this.
    wait for those steps.
 2. "Git" and "Files and folders".
 3. The key file.
-4. `shell`, `commands.ts` and the message in `src/cli.ts`.
+4. `shell`, `commands.ts` and the message in `src/cli.ts`, then "Updating
+   from the app": the update plan is built, so this plan does that part. On
+   Windows, `process.execve` is missing and `execFile("npm")` cannot start
+   `npm.cmd`, so the app counts Windows as a reason it cannot update by
+   itself, and shows its commands.
 5. `install.cmd`, `install.ps1`, `start.cmd` and `nntp2.cmd`.
 6. The docs, then "Done when" on a real Windows computer.
 
