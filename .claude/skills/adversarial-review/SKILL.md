@@ -5,6 +5,12 @@ description: Read this when you are asked for an adversarial review, or to look 
 
 # Adversarial review
 
+This review finds what breaks. Two other reviews exist, and only the user
+starts them: `/nit-review` finds small things to tidy, in the
+[nit-review skill](../nit-review/SKILL.md), and `/crypto-review` checks keys,
+signing and encryption against a fixed list of questions, in the
+[crypto-review skill](../crypto-review/SKILL.md).
+
 An adversarial review tries to break the code. It starts from the belief that
 there are faults in it, and ends with a list of those that are shown to be
 real. It changes no code: fixing comes after the user has seen the list.
@@ -60,6 +66,9 @@ look forgotten.
    under "The secret" and "Signing and verifying" in the
    [keys-and-encryption skill](../keys-and-encryption/SKILL.md) against the
    code, one by one.
+5. A fuller check of keys, signing and encryption is in the
+   [crypto-review skill](../crypto-review/SKILL.md). The user can ask for it
+   with `/crypto-review`.
 
 ### Conventions
 
@@ -126,7 +135,9 @@ it, and the app has to match both.
    are in, and what goes wrong. For a convention, what goes wrong is the rule
    that is broken. Drop anything without all three.
 2. Taste is not a finding. If no skill asks for it and nothing breaks, leave
-   it out.
+   it out. Small things that break nothing are for the
+   [nit-review skill](../nit-review/SKILL.md), which the user can ask for with
+   `/nit-review`.
 3. Try to prove each finding wrong before you report it: read the caller that
    may already check, and run it. When you can start other agents, give this to
    one that did not find it. Say which findings you ran and which you only
