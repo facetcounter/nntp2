@@ -951,6 +951,14 @@ button.link {
 .stand-in .row {
   flex-wrap: wrap;
 }
+.acknowledgements .row {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.acknowledgements p {
+  margin: 4px 0 0;
+}
 .check-ghosts .row {
   flex-wrap: wrap;
 }

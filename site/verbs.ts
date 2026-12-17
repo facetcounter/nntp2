@@ -219,6 +219,18 @@ export const VERBS: readonly Verb[] = [
     does: "Takes your emoji back by deleting your file. It says whether it was ever published: then copies may remain.",
   },
   {
+    name: "acknowledgement create",
+    changes: true,
+    context: "signing",
+    does: "Tells the author, and everyone who follows you, that you read one version of their item: it signs the hash of that file's exact bytes. Given an acknowledgement of your own item, it confirms it, with a signed copy.",
+  },
+  {
+    name: "acknowledgement remove",
+    changes: true,
+    context: "removing",
+    does: "Takes your acknowledgement or your confirmation back by deleting your file. A confirmation of yours that someone else holds keeps its copy.",
+  },
+  {
     name: "motion create",
     changes: true,
     context: "signing",

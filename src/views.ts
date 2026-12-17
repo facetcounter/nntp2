@@ -389,6 +389,26 @@ export interface ReactionView {
   readonly people: readonly string[];
 }
 
+/** Someone who acknowledged one piece of content. See "Acknowledgements" in docs/format.md. */
+export interface AcknowledgementView {
+  /** Who acknowledged it. */
+  readonly publicKey: string;
+  /** What you call them, if you have a name for them. */
+  readonly name?: string;
+  /** Whether it is you. */
+  readonly mine: boolean;
+  /** `<public key>/<contentid>/<version>` of the acknowledgement, which "Confirm" confirms. */
+  readonly key: string;
+  /** The version they acknowledged. */
+  readonly version: number;
+  /** Set when that version is earlier than the one shown. */
+  readonly earlier?: true;
+  /** Set when you have that version and its file is not the one they read: its author changed it in place. */
+  readonly otherText?: true;
+  /** Set when the author of the content confirmed it. */
+  readonly confirmed?: true;
+}
+
 /** Content that something here responds to, and that is not here. */
 export interface MissingView {
   /** `<public key>/<contentid>` of the missing content. */
@@ -428,6 +448,8 @@ export interface ThreadView {
   readonly replies: readonly ThreadView[];
   /** Reactions, most added first. */
   readonly reactions: readonly ReactionView[];
+  /** Who acknowledged it, each person once, the earliest first. Absent when nobody did. */
+  readonly acknowledgements?: readonly AcknowledgementView[];
 }
 
 export interface Feed {
@@ -625,6 +647,14 @@ export interface Signed {
 
 /** What reacting gives. There is no `key` when you already had that emoji there, and nothing was written. */
 export type Reacted = Partial<Pick<Signed, "key">> & Pick<Signed, "feed" | "notes">;
+
+/** What acknowledging gives. There is no `key` when you had already acknowledged or confirmed that version. */
+export type Acknowledged = Reacted;
+
+/** What taking an acknowledgement back gives. `confirmed` is set when one that was removed had been confirmed. */
+export interface Unacknowledged extends Unreacted {
+  readonly confirmed?: true;
+}
 
 /** What taking a reaction back gives: the feed, how many reactions were removed, and whether one was published. */
 export interface Unreacted extends Feed {

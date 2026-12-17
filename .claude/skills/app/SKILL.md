@@ -236,6 +236,13 @@ does is in "The local app" in the [README](../../../README.md).
    `unsure` apart, because an earlier publish may have sent them. Send the
    `hash` on the screen, as for a publish. The focus goes to the summary over
    the list, which stays when the list is empty.
+29. Acknowledge only when the user presses "Acknowledge", or "Confirm" on their
+   own item: `app/web/Acknowledgements.tsx`. Never on opening, scrolling,
+   replying or reacting, because an acknowledgement tells everyone who follows
+   them, for good. Ask first the first time, with `acknowledgeWarning` from
+   `src/privacy.ts`, and take the line under an item from `acknowledgedLine`,
+   which the command line uses too. Say no more than the two signatures show:
+   never that the reader saw the confirmation.
 
 ## Ghosts
 

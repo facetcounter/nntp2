@@ -26,6 +26,9 @@ import {
   PRIVATE_WARNING,
   VOTE_WARNING,
   PROFILE_PUBLIC,
+  acknowledgedLine,
+  acknowledgeWarning,
+  CONFIRMED_COPY,
   removedNote,
   type Section,
   sectionOf,
@@ -61,6 +64,7 @@ import { postCreate } from "./verbs/post.ts";
 import { resultCreate } from "./verbs/result.ts";
 import { voteCreate } from "./verbs/vote.ts";
 import { reactionCreate, reactionRemove } from "./verbs/reaction.ts";
+import { acknowledgementCreate, acknowledgementRemove } from "./verbs/acknowledgement.ts";
 import { replyCreate } from "./verbs/reply.ts";
 import {
   repositoryChanges,
@@ -623,7 +627,7 @@ const widthOf = () => process.stdout.columns || 80;
  * answers people you do not follow.
  */
 function threadLines(
-  { item, missing, toVersion, reactions, replies }: ThreadView,
+  { item, missing, toVersion, reactions, acknowledgements = [], replies }: ThreadView,
   width: number,
   ghosts: Feed["ghosts"] = {},
   depth = 0,
@@ -653,6 +657,8 @@ function threadLines(
     }
   }
   if (reactions.length > 0) lines.push(reactions.map((r) => `${r.emoji} ${r.count}`).join("  "));
+  const acknowledged = acknowledgedLine(acknowledgements);
+  if (acknowledged !== undefined) lines.push(acknowledged);
   const all = lines.map((line) => indent + line);
   // Not `push(...)`: a long text has more lines than a call can have arguments.
   for (const reply of replies) for (const line of threadLines(reply, width, ghosts, depth + 1)) all.push(line);
@@ -1212,6 +1218,35 @@ const COMMANDS: readonly Command[] = [
         return;
       }
       sayRemoved(sent);
+    },
+    unchanged: ({ removed }) => removed === 0,
+  }),
+  command(acknowledgementCreate, {
+    does: `tell the author of ${REF} that you read that version, or confirm an acknowledgement of yours`,
+    args: ["ref"],
+    usage: "<ref>",
+    read(given, json) {
+      // Before anything is signed. With --json, what is printed is for a program.
+      if (!json) say(`${acknowledgeWarning()}\n`);
+      return Promise.resolve(given);
+    },
+    print({ key, notes = [] }) {
+      if (key === undefined) say("You already acknowledged or confirmed that version. Nothing was written.");
+      else saySigned({ key, notes });
+    },
+    unchanged: ({ key }) => key === undefined,
+  }),
+  command(acknowledgementRemove, {
+    does: "take back your acknowledgement or your confirmation",
+    args: ["ref"],
+    usage: "<ref>",
+    print({ removed, sent, confirmed }) {
+      if (removed === 0) {
+        say("You have not acknowledged or confirmed that. Nothing was removed.");
+        return;
+      }
+      sayRemoved(sent);
+      if (confirmed) say(CONFIRMED_COPY);
     },
     unchanged: ({ removed }) => removed === 0,
   }),

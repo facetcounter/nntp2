@@ -189,7 +189,8 @@ test("an upgrade signs every older file again in place, and replies still find t
   );
 
   const now = await read();
-  const plain = (items: typeof now.items) => items.map((item) => ({ ...item, format: 0 }));
+  // Signing again changes the bytes, so the format and the hash of each file change, and nothing else.
+  const plain = (items: typeof now.items) => items.map((item) => ({ ...item, format: 0, hash: "" }));
   assert.deepEqual(plain(now.items), plain(before.items), "each reads as it did");
   assert.ok([now.profile!, ...now.items].every((f) => f.format === 3));
   assert.ok(Date.parse(now.profile!.updated) > Date.parse(WHEN), "the profile is the newest there is");
@@ -367,8 +368,9 @@ test("an old private post reads the same before and after an upgrade, to the sam
   const user = await oldUser();
   const { file, read, parts } = await putPrivate(user, [["x-mood", "calm"]]);
   const plain = async (who: typeof brian) => {
+    // Signing again changes the bytes, so the hash changes with the format.
     const { format, ...item } = await read(who);
-    return [format, { ...item, body: text(item.body) }] as const;
+    return [format, { ...item, hash: "", body: text(item.body) }] as const;
   };
   const readers = [user.identity, brian];
   const before = await Promise.all(readers.map(plain));

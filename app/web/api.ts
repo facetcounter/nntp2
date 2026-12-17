@@ -1,5 +1,6 @@
 /** Calls the local app's server. Every call returns parsed JSON or throws. */
 import type {
+  Acknowledged,
   ApiError,
   AppState,
   ConnectionDetails,
@@ -23,6 +24,7 @@ import type {
   Status,
   Troubleshooting,
   Trust,
+  Unacknowledged,
   Unreacted,
 } from "../types.ts";
 
@@ -111,6 +113,9 @@ export const api = {
   reply: (request: { ref: string; text: string }) => call<Signed>("POST", "reply/create", request),
   react: (request: { ref: string; emoji: string }) => call<Reacted>("POST", "reaction/create", request),
   unreact: (request: { ref: string; emoji: string }) => call<Unreacted>("POST", "reaction/remove", request),
+  /** Acknowledges the version `ref` names, or confirms it when it is an acknowledgement of your own item. */
+  acknowledge: (ref: string) => call<Acknowledged>("POST", "acknowledgement/create", { ref }),
+  unacknowledge: (ref: string) => call<Unacknowledged>("POST", "acknowledgement/remove", { ref }),
   /** `leaveOut` signs a private one again although some of its readers cannot be reached. */
   edit: (request: { ref: string; title?: string; text: string; leaveOut?: boolean }) =>
     call<Signed>("POST", "item/edit", request),

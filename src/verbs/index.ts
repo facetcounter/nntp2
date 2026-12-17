@@ -21,6 +21,7 @@ import { messageCreate } from "./message.ts";
 import { motionCreate, motionPull } from "./motion.ts";
 import { postCreate } from "./post.ts";
 import { reactionCreate, reactionRemove } from "./reaction.ts";
+import { acknowledgementCreate, acknowledgementRemove } from "./acknowledgement.ts";
 import { replyCreate } from "./reply.ts";
 import { resultCreate } from "./result.ts";
 import {
@@ -73,6 +74,8 @@ export const VERBS: readonly Verb[] = [
   replyCreate,
   reactionCreate,
   reactionRemove,
+  acknowledgementCreate,
+  acknowledgementRemove,
   motionCreate,
   motionPull,
   voteCreate,
