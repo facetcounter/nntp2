@@ -25,6 +25,9 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    # The check takes a few minutes. One that hangs, such as git waiting for
+    # a sign-in, stops here instead of after GitHub's six hours.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5

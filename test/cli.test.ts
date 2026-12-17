@@ -46,7 +46,7 @@ const git = (dir: string, ...args: string[]) => spawnSync("git", ["-C", dir, ...
 /** An empty bare repository, standing in for a new repository on GitHub. */
 function bare(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-remote-"));
-  assert.equal(spawnSync("git", ["init", "-q", "--bare", dir]).status, 0);
+  assert.equal(spawnSync("git", ["init", "-q", "--bare", "-b", "main", dir]).status, 0);
   return dir;
 }
 

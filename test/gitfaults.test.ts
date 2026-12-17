@@ -138,7 +138,7 @@ test("a repository that was empty when it was copied is filled by a later fetch"
   await clone(url, copy);
   await update(copy);
   git(brian.work, "remote", "set-url", "origin", url);
-  await publishProfile(brian, "brianKantor");
+  await publishProfile(brian, "brianKantor", "a later profile");
   await update(copy);
   assert.ok(fs.existsSync(path.join(copy, brian.identity.publicKey, "profile.txt")));
 });
