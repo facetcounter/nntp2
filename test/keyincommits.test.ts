@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -247,4 +248,31 @@ test("a file has the name that git gives it, in both kinds of repository", () =>
     return git(dir, "hash-object", "--no-filters", "file").trim();
   });
   assert.deepEqual(blobNames(bytes), names);
+});
+
+test("a key file that git does not ignore stops a publish, which commits and sends nothing", async () => {
+  const user = await newUser("philLapsley");
+  fs.writeFileSync(path.join(user.me, ".gitignore"), "");
+  await post(user, "First.");
+  const { problems } = await publishState(user.me, user.keyFile);
+  assert.equal(problems.length, 1, problems.join("\n"));
+  assert.match(problems[0]!, /git does not ignore .*identity\.key\. Add it to .*\.gitignore/);
+  const before = git(user.me, "rev-list", "--all");
+  await assert.rejects(publish(user.me, user.keyFile), /git does not ignore/);
+  assert.equal(git(user.me, "rev-list", "--all"), before, "a refused publish commits nothing");
+  assert.ok(!wasSent(user));
+});
+
+test("a key file that appears while another is made is kept, and the second fails", async (t) => {
+  const keyFile = path.join(tempDir("keys"), "brian", "identity.key");
+  const other = (await newIdentity()).secret + "\n";
+  const mkdir = fsp.mkdir;
+  // Another `identity create` writes its key just after this one looked for one.
+  t.mock.method(fsp, "mkdir", async (dir: string, options: fs.MakeDirectoryOptions) => {
+    const made = await mkdir.call(fsp, dir, options);
+    if (dir === path.dirname(keyFile)) fs.writeFileSync(keyFile, other);
+    return made;
+  });
+  await assert.rejects(createKeyFile(tempDir("me"), keyFile), /EEXIST/);
+  assert.equal(fs.readFileSync(keyFile, "utf8"), other);
 });

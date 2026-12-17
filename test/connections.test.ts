@@ -177,6 +177,21 @@ test("a tampered profile is treated as missing", async () => {
   assert.match(view?.warnings.join(" ") ?? "", /no valid profile/);
 });
 
+test("someone else's profile, put in a connection's directory, is treated as missing", async () => {
+  const [phil, brian] = await Promise.all([publishedUser("philLapsley"), publishedUser("brianKantor")]);
+  const dir = tempDir("connections");
+  const connections = [pull(phil, { alias: "phil" })];
+  await refreshConnections(dir, connections);
+
+  const brians = path.join(brian.work, brian.identity.publicKey, "profile.txt");
+  fs.copyFileSync(brians, path.join(dir, "phil", phil.identity.publicKey, "profile.txt"));
+  const {
+    connections: [view],
+  } = await listConnections(dir, connections);
+  assert.equal(view?.profile, undefined);
+  assert.match(view?.warnings.join(" ") ?? "", /no valid profile/);
+});
+
 test("a profile that is a link is not followed, and is a warning on that connection alone", async () => {
   const [phil, brian] = await Promise.all([publishedUser("philLapsley"), publishedUser("brianKantor")]);
   const dir = tempDir("connections");

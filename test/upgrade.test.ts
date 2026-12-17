@@ -26,7 +26,11 @@ const isEmoji = ({ headers }: Content) => headers.some((h) => h.key === "type" &
 /** Version 2 calls `subject` `title`, and `x-colour` `x-color`. */
 const two: Changeset = {
   what: "A subject is called a title.",
-  profile: (content) => rename(content, "x-colour", "x-color"),
+  profile(content) {
+    // What a test does to see a changeset whose profile does not read.
+    if (has(content, "x-unhandle")) return { ...content, headers: [...content.headers, { key: "handle", value: "!" }] };
+    return rename(content, "x-colour", "x-color");
+  },
   item(content) {
     // What a test does to see a changeset that breaks a rule.
     if (has(content, "x-renumber")) return rename(content, "version", "number");
@@ -212,6 +216,21 @@ test("when one file cannot be upgraded, none is, and the message names it", asyn
   await assert.rejects(
     upgradeOwn(user.me, user.identity),
     (e) => e instanceof UpgradeError && /nothing was upgraded.*f{32}\/1\.txt: a bug/.test(e.message),
+  );
+  assert.deepEqual(bytesIn(user.me), before);
+});
+
+test("a profile that would not read after its upgrade stops it, and nothing is written", async () => {
+  const user = await oldUser();
+  const headers: [string, string][] = [
+    ["updated", WHEN],
+    ["x-unhandle", "yes"],
+  ];
+  fs.writeFileSync(user.profile, await signedAt(user.identity, 1, headers, "I count."));
+  const before = bytesIn(user.me);
+  await assert.rejects(
+    upgradeOwn(user.me, user.identity),
+    (e) => e instanceof UpgradeError && /nothing was upgraded.*profile\.txt: bad handle/.test(e.message),
   );
   assert.deepEqual(bytesIn(user.me), before);
 });
