@@ -1,4 +1,15 @@
 /** Items: one version of one piece of content, signed by its author. */
+import {
+  checkMotion,
+  checkResult,
+  checkVote,
+  isMotion,
+  isResult,
+  isVote,
+  type MotionFields,
+  type ResultFields,
+  type VoteFields,
+} from "./ballot.ts";
 import { FILE_NAME, MAX_IMAGES } from "./image.ts";
 import { type Bytes, type Identity, toHex } from "./keys.ts";
 import { checkMessage, formatMember, isMessage, type Member, MESSAGE_TYPE } from "./message.ts";
@@ -45,6 +56,10 @@ export interface Item {
   readonly to?: readonly string[];
   /** Set on a message: where its author and each person in `to` publish, as the author says. */
   readonly members?: readonly Member[];
+  /** Set on a motion, a vote and a result: what it says besides what any item says. See "Votes" in docs/format.md. */
+  readonly motion?: MotionFields;
+  readonly vote?: VoteFields;
+  readonly result?: ResultFields;
   /** The format version of its file. The rest is as the newest version has it. */
   readonly format: number;
 }
@@ -191,21 +206,21 @@ export async function readItem(raw: Bytes, expected?: ItemKey, encryption?: Encr
     throw new InvalidFile(`file is ${formatRef(key)}, not ${formatRef(expected)}`);
   }
   const common = { key, created: time(one(file, "created"), "created"), format: file.format };
-  if (!isSealed({ type: one(file, "type") })) return { ...common, ...contentOf(file, key.author) };
+  if (!isSealed({ type: one(file, "type") })) return { ...common, ...contentOf(file, key) };
 
   checkSealed(file);
   const opened = encryption === undefined ? undefined : await openContent(raw, file, formatRef(key), encryption);
   if (opened === undefined) return { ...common, type: PRIVATE_TYPE, refs: [], files: [], body: file.before.body };
   // A `file` header inside has no meaning yet: files are public.
-  return { ...common, ...contentOf(opened, key.author, opened.to), files: [], to: opened.to };
+  return { ...common, ...contentOf(opened, key, opened.to), files: [], to: opened.to };
 }
 
 /** What an item says, wherever it says it: in its file, or sealed in it for `to`. */
 function contentOf(
   content: Content,
-  author: string,
+  key: ItemKey,
   to?: readonly string[],
-): Pick<Item, "type" | "title" | "refs" | "files" | "body" | "members"> {
+): Pick<Item, "type" | "title" | "refs" | "files" | "body" | "members" | "motion" | "vote" | "result"> {
   const refs = values(content, "ref").map((text) => {
     const ref = parseRef(text);
     if (ref === undefined) throw new InvalidFile(`bad ref ${JSON.stringify(text)}`);
@@ -216,7 +231,7 @@ function contentOf(
   checkReaction({ type, title, refs, body: content.body });
   const members = isMessage({ type })
     ? checkMessage({
-        author,
+        author: key.author,
         to,
         title,
         refs,
@@ -225,6 +240,10 @@ function contentOf(
         body: content.body,
       })
     : undefined;
+  const parts = { key, to, title, refs, files: values(content, "file"), body: content.body, content };
+  const motion = isMotion({ type }) ? checkMotion(parts) : undefined;
+  const vote = isVote({ type }) ? checkVote(parts) : undefined;
+  const result = isResult({ type }) ? checkResult(parts) : undefined;
   return {
     type,
     ...(title === undefined ? {} : { title }),
@@ -235,5 +254,8 @@ function contentOf(
       .slice(0, MAX_IMAGES),
     body: content.body,
     ...(members === undefined ? {} : { members }),
+    ...(motion === undefined ? {} : { motion }),
+    ...(vote === undefined ? {} : { vote }),
+    ...(result === undefined ? {} : { result }),
   };
 }
