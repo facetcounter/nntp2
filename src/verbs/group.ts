@@ -2,6 +2,7 @@
 import { type Circle, groupViews, peopleOf, pullMembers, readCircle } from "../groups.ts";
 import { PUBLIC_KEY } from "../keys.ts";
 import { groupId, type Group } from "../message.ts";
+import { votersToRead } from "../motions.ts";
 import { setStopped } from "../own/stopped.ts";
 import { groupName } from "../privacy.ts";
 import { connectionsCalled } from "../profile.ts";
@@ -89,7 +90,10 @@ export const groupPull = defineVerb<void, Groups>({
   input: (given) => onlyFields(given),
   async run(paths) {
     if (paths.membersDir === undefined) throw new Error("group pull needs the directory of the copies it makes");
-    await pullMembers(await circleOf(paths), paths.membersDir, paths.branch);
+    const circle = await circleOf(paths);
+    const { profile, items, encryption } = circle;
+    const motions = await votersToRead(profile, items, paths.membersDir, encryption, new Date().toISOString());
+    await pullMembers(circle, paths.membersDir, paths.branch, motions);
     return groupsNow(paths);
   },
 });

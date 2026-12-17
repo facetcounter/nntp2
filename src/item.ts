@@ -6,9 +6,13 @@ import {
   isMotion,
   isResult,
   isVote,
+  MOTION_TYPE,
   type MotionFields,
+  RESULT_TYPE,
   type ResultFields,
+  VOTE_TYPE,
   type VoteFields,
+  votingHeaders,
 } from "./ballot.ts";
 import { FILE_NAME, MAX_IMAGES } from "./image.ts";
 import { type Bytes, type Identity, toHex } from "./keys.ts";
@@ -89,6 +93,10 @@ export interface NewItem {
   readonly readers?: readonly Reader[];
   /** Makes it a message, which has readers and no `type` of its own. One for the author and one for each reader. */
   readonly members?: readonly Member[];
+  /** Makes it a motion, a vote or a result, each of which has its own `type`. See "Votes" in docs/format.md. */
+  readonly motion?: MotionFields;
+  readonly vote?: VoteFields;
+  readonly result?: ResultFields;
 }
 
 /** The `type` of a reaction. See "Reactions" in docs/format.md. */
@@ -140,6 +148,33 @@ function checkReaction(item: {
   if (!isEmoji(text)) throw new InvalidFile("a reaction's body is not one emoji");
 }
 
+/**
+ * Throws unless a motion, a vote or a result about to be signed is one that
+ * readers accept, and unless only one of those has their fields. Signing one
+ * that readers would leave out would publish nothing they can count.
+ */
+function checkVoting(key: ItemKey, type: string, item: NewItem, headers: readonly Header[]): void {
+  const parts = {
+    key,
+    to: item.readers?.map((r) => r.publicKey),
+    title: item.title,
+    refs: item.refs ?? [],
+    files: item.files ?? [],
+    body: item.body,
+    content: { headers, body: item.body },
+  };
+  const kinds = [
+    [isMotion, item.motion, checkMotion],
+    [isVote, item.vote, checkVote],
+    [isResult, item.result, checkResult],
+  ] as const;
+  for (const [is, fields, check] of kinds) {
+    if (is({ type })) check(parts);
+    else if (fields !== undefined)
+      throw new Error(`only a ${is === isMotion ? "motion" : is === isVote ? "vote" : "result"} has those fields`);
+  }
+}
+
 /** A new random content id. */
 export function newContentId(): string {
   return toHex(crypto.getRandomValues(new Uint8Array(16)));
@@ -154,7 +189,17 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   };
   // Signing a reaction that readers would reject would publish nothing they can show.
   checkReaction({ type: item.type ?? "text/markdown", title: item.title, refs: item.refs ?? [], body: item.body });
-  const type = item.type ?? (item.members === undefined ? "text/markdown" : MESSAGE_TYPE);
+  const type =
+    item.type ??
+    (item.members !== undefined
+      ? MESSAGE_TYPE
+      : item.motion !== undefined
+        ? MOTION_TYPE
+        : item.vote !== undefined
+          ? VOTE_TYPE
+          : item.result !== undefined
+            ? RESULT_TYPE
+            : "text/markdown");
   const members = item.members?.map(formatMember) ?? [];
   if (isMessage({ type })) {
     checkMessage({
@@ -174,7 +219,8 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   }
   if (item.thread !== undefined) {
     // Each of these would make a reader ignore it, and a private one would show which thread it is in.
-    if (item.readers !== undefined || isMessage({ type }) || isReaction({ type }) || (item.refs ?? []).length === 0) {
+    const answer = isMessage({ type }) || isReaction({ type }) || isVote({ type }) || isResult({ type });
+    if (item.readers !== undefined || answer || (item.refs ?? []).length === 0) {
       throw new Error("only a public response that is not a reaction names its thread");
     }
     if (item.thread.version !== undefined) throw new Error("a thread names a post, with no version");
@@ -194,6 +240,8 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (item.thread !== undefined) headers.push({ key: "thread", value: formatRef(item.thread) });
   for (const name of files) headers.push({ key: "file", value: name });
   for (const value of members) headers.push({ key: "member", value });
+  headers.push(...votingHeaders(item));
+  checkVoting(key, type, item, headers);
   if (item.readers === undefined) {
     return { raw: await writeSigned(identity, [...outside, ...headers], item.body), key };
   }

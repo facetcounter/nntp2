@@ -17,6 +17,9 @@ import { identitySet, identityShow } from "../src/verbs/identity.ts";
 import { VERBS } from "../src/verbs/index.ts";
 import { itemEdit, itemRemove } from "../src/verbs/item.ts";
 import { messageCreate } from "../src/verbs/message.ts";
+import { motionCreate } from "../src/verbs/motion.ts";
+import { resultCreate } from "../src/verbs/result.ts";
+import { voteCreate } from "../src/verbs/vote.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
@@ -145,6 +148,12 @@ test("nothing can be written before the profile is out, and all of it can after,
     [reactionCreate, { ref: SOMEONE, emoji: "👍" }],
     [reactionRemove, { ref: SOMEONE, emoji: "👍" }],
     [messageCreate, { with: ["philLapsley"], text: "x" }],
+    [
+      motionCreate,
+      { title: "x", options: ["a", "b"], voters: ["philLapsley"], closes: "2099-01-01T00:00:00Z", text: "" },
+    ],
+    [voteCreate, { ref: SOMEONE, choice: 1 }],
+    [resultCreate, { ref: SOMEONE }],
     [itemEdit, { ref, text: "x" }],
     [itemRemove, { ref }],
     [fileRemove, { name: `${"c".repeat(64)}.png` }],
@@ -170,6 +179,7 @@ test("nothing can be written before the profile is out, and all of it can after,
     ...[
       "connection pull",
       "group pull",
+      "motion pull",
       "group stop",
       "group resume",
       "ghost preview",

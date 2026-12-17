@@ -138,6 +138,37 @@ export function parseProof(value: string): Proof | undefined {
   return { publicKey, choice, proof };
 }
 
+/** The headers that a motion, a vote or a result has besides those of any item, in the order a tool writes them. */
+export function votingHeaders({
+  motion,
+  vote,
+  result,
+}: {
+  readonly motion?: MotionFields | undefined;
+  readonly vote?: VoteFields | undefined;
+  readonly result?: ResultFields | undefined;
+}): Header[] {
+  return [
+    ...(motion === undefined
+      ? []
+      : [
+          ...motion.options.map((value) => ({ key: "option", value })),
+          ...motion.voters.map((v) => ({ key: "voter", value: formatVoter(v) })),
+          { key: "closes", value: motion.closes },
+          { key: "quorum", value: String(motion.quorum) },
+          { key: "pass", value: String(motion.pass) },
+        ]),
+    ...(vote === undefined
+      ? []
+      : [
+          { key: "choice", value: formatChoice(vote.choice) },
+          { key: "proof", value: vote.proof },
+          ...vote.seen.map((p) => ({ key: "seen", value: formatProof(p) })),
+        ]),
+    ...(result?.votes.map((p) => ({ key: "vote", value: formatProof(p) })) ?? []),
+  ];
+}
+
 /** What a motion, a vote and a result share with any item, for the checks below. */
 interface Parts {
   readonly key: ItemKey;
@@ -351,6 +382,15 @@ export const proofText = (hash: string, choice: Choice): Bytes =>
 export const prove = (identity: Identity, hash: string, choice: Choice): Promise<string> =>
   identity.sign(proofText(hash, choice));
 
+/**
+ * What identifies a result to sign: the SHA-256 of its `vote` headers and its
+ * body, in lowercase hex. Two results are the same when this is.
+ */
+export async function resultHash(votes: readonly Proof[], ballot: Pick<Ballot, "text">): Promise<string> {
+  const lines = new TextEncoder().encode(votes.map((p) => `vote: ${formatProof(p)}\n`).join("") + "\n");
+  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", concat(lines, ballot.text))));
+}
+
 /** Whether a proof is right for the ballot with this hash. Never throws. */
 export const proves = (hash: string, { publicKey, choice, proof }: Proof): Promise<boolean> =>
   verify(publicKey, proofText(hash, choice), proof);
@@ -407,6 +447,8 @@ export interface Count {
    * people who disagree can start the vote again.
    */
   readonly broken: readonly Broken[];
+  /** Every right proof that is known, late, twice or not, with the first of each voter first, each part sorted. */
+  readonly proofs: readonly Proof[];
 }
 
 /** One reason that a vote is broken. */
@@ -573,6 +615,7 @@ export async function count(ballot: Ballot, items: readonly Item[], now: string)
     ...(final === undefined ? {} : { final }),
     left,
     broken,
+    proofs: [...[...byVoter.values()].map((ps) => ps[0]!), ...[...byVoter.values()].flatMap((ps) => ps.slice(1))],
   };
 }
 

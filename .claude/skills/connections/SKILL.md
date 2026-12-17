@@ -150,9 +150,9 @@ What a group is is under "Messages" in the [README](../../../README.md#messages)
 with the same `src/copies.ts`, so rules 2 and 3 under "Ghosts" hold here too.
 
 1. Keep these copies in `members.dir`, and never in `ghosts.dir`.
-   `pullMembers` deletes each copy that no group needs, and would delete the
-   ghosts that the user asked to read. A preview of a ghost can also move a copy
-   to another address.
+   `pullMembers` deletes each copy that no group and no vote needs, and would
+   delete the ghosts that the user asked to read. A preview of a ghost can also
+   move a copy to another address.
 2. Take where to read someone from `locationOf`: the profile for a connection,
    else the address of the copy that is there, else `firstLocation`. The address
    in git's own settings for the copy is the only record of where someone was
@@ -168,3 +168,18 @@ with the same `src/copies.ts`, so rules 2 and 3 under "Ghosts" hold here too.
    never an error. Keep why in memory, as for a ghost.
 7. Run `connection pull` before `group pull`. A group becomes known through the
    copy of a connection.
+
+## Votes
+
+`src/motions.ts` says which voters who are not connections to read, and the
+copies are those of groups, so the rules under "Groups" hold here too.
+
+1. Only a motion by the user or a connection makes its voters known, and the
+   address to read is its `voter` line, unless there is a copy already.
+2. Read nothing from such a copy but its profile, and votes and results on
+   motions that are known without it.
+3. Read the voters of a motion that names the user until its result is final
+   or `READ_FOR` after it closed. Read those of any other only when the user
+   asks, after saying that their hosts can see it.
+4. `group pull` reads them after the groups' people, within the same
+   `MOST_READ`, and keeps the copy of each voter of a motion that is still read.

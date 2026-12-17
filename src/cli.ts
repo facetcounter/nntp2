@@ -24,6 +24,7 @@ import {
   INDEX_NOTE,
   personName,
   PRIVATE_WARNING,
+  VOTE_WARNING,
   PROFILE_PUBLIC,
   removedNote,
   type Section,
@@ -50,7 +51,10 @@ import { groupList, groupPull, groupResume, groupStop } from "./verbs/group.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemRemove } from "./verbs/item.ts";
 import { messageCreate } from "./verbs/message.ts";
+import { motionCreate, motionPull } from "./verbs/motion.ts";
 import { postCreate } from "./verbs/post.ts";
+import { resultCreate } from "./verbs/result.ts";
+import { voteCreate } from "./verbs/vote.ts";
 import { reactionCreate, reactionRemove } from "./verbs/reaction.ts";
 import { replyCreate } from "./verbs/reply.ts";
 import {
@@ -1151,6 +1155,118 @@ const COMMANDS: readonly Command[] = [
     unchanged: ({ removed }) => removed === 0,
   }),
 
+  command(motionCreate, {
+    does: "start a vote among connections who follow you; the text is read from stdin without -m",
+    options: {
+      title: { type: "string" },
+      option: { type: "string", multiple: true },
+      voter: { type: "string", multiple: true },
+      closes: { type: "string" },
+      quorum: { type: "string" },
+      pass: { type: "string" },
+      required: { type: "string", multiple: true },
+      private: { type: "boolean" },
+      "not-voting": { type: "boolean" },
+      ...MESSAGE,
+    },
+    usage:
+      "--title <t> --option <o>... --voter <who>... --closes <time> [--quorum <n>] [--pass <n>] [--required <who>...] " +
+      "[--private] [--not-voting] [-m <text>]",
+    read(given, json) {
+      const { title, option = [], voter = [], closes, required = [], message } = given;
+      const whole = (name: "quorum" | "pass") => {
+        const value = given[name];
+        if (value === undefined) return undefined;
+        if (!/^[0-9]+$/.test(value)) throw new UsageError(`--${name} is a whole number`);
+        return Number(value);
+      };
+      const rest = {
+        title,
+        options: option,
+        voters: voter,
+        closes,
+        required,
+        quorum: whole("quorum"),
+        pass: whole("pass"),
+        private: given.private === true,
+        notVoting: given["not-voting"] === true,
+      };
+      // Before anything is typed or signed. With --json, what is printed is for a program.
+      if (given.private === true && !json) say(`${PRIVATE_WARNING}\n`);
+      return withText(motionCreate, rest, message);
+    },
+    print: saySigned,
+  }),
+  command(motionPull, {
+    does: "read the voters you do not follow, of one vote or of each open vote you are in",
+    last: "ref",
+    options: { yes: { type: "boolean" } },
+    usage: "[<motion>] [--yes]",
+    read: ({ ref, yes }) => Promise.resolve({ ...(ref === undefined ? {} : { ref }), confirm: yes === true }),
+    async asks({ question }, { ref }) {
+      // With no terminal, `failed` gives the question.
+      if (question === undefined || !process.stdin.isTTY) return undefined;
+      if (await agrees(question, "read them")) return { ref, confirm: true };
+      say("Nothing was read.");
+      return false;
+    },
+    print({ people, question }) {
+      if (question !== undefined) return;
+      if (people.length === 0) say("There was nobody to read.");
+      for (const { name, problem } of people) say(problem === undefined ? `Read ${name}.` : `${name}: ${problem}`);
+    },
+    failed: ({ question }) =>
+      question === undefined ? undefined : `nothing was read. ${question} Pass --yes to read them.`,
+  }),
+  command(voteCreate, {
+    does: "vote on a motion, once and for good",
+    args: ["ref"],
+    options: { choice: { type: "string" } },
+    usage: "<motion> --choice <n>|abstain",
+    read({ ref, choice }, json) {
+      if (choice === undefined) throw new UsageError("give --choice: the number of an option, or abstain");
+      if (choice !== "abstain" && !/^[0-9]+$/.test(choice)) {
+        throw new UsageError("--choice is the number of an option, or abstain");
+      }
+      if (!json) say(`${VOTE_WARNING}\n`);
+      return Promise.resolve({ ref, choice: choice === "abstain" ? choice : Number(choice) });
+    },
+    print(voted) {
+      if (voted.key === undefined) say("You voted the same already. Nothing was written.");
+      else saySigned({ key: voted.key, ...(voted.notes === undefined ? {} : { notes: voted.notes }) });
+    },
+    unchanged: ({ key }) => key === undefined,
+  }),
+  command(resultCreate, {
+    does: "sign the result of a vote that is over, after it is shown",
+    args: ["ref"],
+    options: { yes: { type: "boolean" } },
+    usage: "<motion> [--yes]",
+    async read({ ref, yes }) {
+      if (yes !== true) return { ref };
+      // What it would sign now, which signs nothing, so that it signs that and nothing else.
+      const { shown } = await resultCreate.run({ ...config, root }, check(resultCreate, { ref }));
+      return { ref, shown };
+    },
+    async asks({ question, shown }, { ref }) {
+      if (question === undefined) return undefined;
+      // With no terminal, `failed` gives the question.
+      if (!process.stdin.isTTY) return undefined;
+      if (await agrees(question, "sign it")) return { ref, shown };
+      say("Nothing was signed.");
+      return false;
+    },
+    print({ key, outcome, question }) {
+      if (question !== undefined) return;
+      say(outcome);
+      if (key === undefined) say("You signed this result already. Nothing was written.");
+      else saySigned({ key });
+    },
+    failed: ({ question }) =>
+      question === undefined ? undefined : `nothing was signed. ${question} Pass --yes to sign it.`,
+    unchanged: ({ key }) => key === undefined,
+  }),
+
   command(itemEdit, {
     does: "sign the next version of your own content",
     args: ["ref"],
@@ -1168,7 +1284,10 @@ const COMMANDS: readonly Command[] = [
     does: "delete your own content, or one version of it",
     args: ["ref"],
     usage: "<content>[/<version>]",
-    print: ({ sent }) => sayRemoved(sent),
+    print({ sent, notes = [] }) {
+      sayRemoved(sent);
+      for (const note of notes) say(note);
+    },
   }),
 
   command(fileGet, {
