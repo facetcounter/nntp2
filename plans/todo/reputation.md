@@ -3,7 +3,7 @@
 Let a reader judge a key it has never dealt with, from what the people it
 already trusts say about that key. The first step is the `trust` field of a
 connection, which says how far its owner knows and trusts the person:
-[connection-qualifiers](../ready/connection-qualifiers.md).
+[connection-qualifiers](../done/connection-qualifiers.md).
 
 A connection is already a public, signed statement: "I pull from this
 key." With something about its quality, it becomes the raw material for

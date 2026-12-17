@@ -32,6 +32,12 @@ export interface Connection {
   /** A name the profile's owner gives them. */
   readonly alias?: string;
   /**
+   * How far the profile's owner knows and trusts them, as it was written.
+   * `trustOf` gives the step. Any text is kept, because a newer tool may have
+   * written it.
+   */
+  readonly trust?: string;
+  /**
    * Fields this code does not know, in order. A newer tool may have written
    * them. Pass them back to keep them.
    */
@@ -118,7 +124,16 @@ function locationIn(headers: readonly Header[]): string | undefined {
 }
 
 /** Fields of a `connection` header, in the order they are written. */
-export const FIELDS: readonly string[] = ["key", "type", "location", "handle", "alias"];
+export const FIELDS: readonly string[] = ["key", "type", "location", "handle", "alias", "trust"];
+
+/** A step of `trust`: how far the owner of a profile knows and trusts a connection. See "Connections" in docs/format.md. */
+export type Trust = 1 | 2 | 3 | 4 | 5;
+export const TRUST = /^[1-5]$/;
+
+/** The step a connection's `trust` says, or undefined when it says none or one this code does not know. */
+export function trustOf(c: { readonly trust?: string }): Trust | undefined {
+  return c.trust !== undefined && TRUST.test(c.trust) ? (Number(c.trust) as Trust) : undefined;
+}
 export const FIELD_NAME = /^[a-z0-9-]+$/;
 
 /** Signs a profile. Returns the file's bytes. */
@@ -161,6 +176,7 @@ export function formatConnection(c: Connection): string {
   ];
   if (c.handle !== undefined) fields.push(["handle", c.handle]);
   if (c.alias !== undefined) fields.push(["alias", c.alias]);
+  if (c.trust !== undefined) fields.push(["trust", c.trust]);
   for (const [name, value] of c.others) {
     if (FIELDS.includes(name)) throw new Error(`"${name}" is not an unknown field`);
     fields.push([name, value]);
@@ -195,6 +211,8 @@ export function parseConnection(value: string): Connection | undefined {
   const location = fields.get("location");
   const handle = fields.get("handle");
   const alias = fields.get("alias");
+  // Any text in `trust` is kept and means nothing: `trustOf` reads it.
+  const trust = fields.get("trust");
   if (publicKey === undefined || !PUBLIC_KEY.test(publicKey)) return undefined;
   if (type === undefined || !TYPE.test(type) || location === undefined) return undefined;
   if (handle !== undefined && !HANDLE.test(handle)) return undefined;
@@ -205,6 +223,7 @@ export function parseConnection(value: string): Connection | undefined {
     location,
     ...(handle === undefined ? {} : { handle }),
     ...(alias === undefined ? {} : { alias }),
+    ...(trust === undefined ? {} : { trust }),
     others: [...fields].filter(([name]) => !FIELDS.includes(name)),
   };
 }

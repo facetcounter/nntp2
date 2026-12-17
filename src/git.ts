@@ -1063,6 +1063,23 @@ export function blobs(dir: string, names: readonly string[]): Map<string, Uint8A
 }
 
 /**
+ * The names of the bytes that `file` had in the commits that `HEAD` reaches,
+ * newest first, from at most `most` commits that changed it, with none for one
+ * that removed it. Read them with `blobs`. Throws when there is no `HEAD`.
+ */
+export function versionsOf(dir: string, file: string, most: number): string[] {
+  const args = ["log", `-n${most}`, "--format=", "--raw", "--no-abbrev", "--no-renames", "-z", "HEAD", "--"];
+  const out = gitOn(dir, [...args, `:(literal)${file}`], "", IN_ENGLISH()).toString("utf8");
+  // For each commit, `:<modes> <before> <after> <status>` and the path.
+  return out
+    .split("\0")
+    .filter((part) => part.startsWith(":"))
+    .map((part) => part.split(" ") as [string, string, string, string, string])
+    .filter(([, , , , status]) => status !== "D")
+    .map(([, , , after]) => after);
+}
+
+/**
  * The largest push, in bytes, that git sends over HTTPS with its length given
  * first. Git's own limit is 1 MiB, which one image can pass. It sends more than
  * that in chunks, and a server or a proxy on the way can refuse those with

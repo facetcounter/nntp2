@@ -1,9 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import type { Connections, FoundConnections } from "../types.ts";
-import { CONNECTION_PUBLIC } from "../../src/privacy.ts";
+import { CONNECTION_PUBLIC, TRUST_PUBLIC } from "../../src/privacy.ts";
 import { api } from "./api.ts";
 import { AddConnection, ConnectionsBar } from "./Connections.tsx";
+import { day } from "./common.tsx";
+import { answersInWords } from "./GhostPage.tsx";
 import { BRIAN, connection, connections, ME, PHIL, serve, show } from "./testing.tsx";
 import { ADD_CONNECTION, testConnection } from "./usePage.ts";
 
@@ -89,6 +91,57 @@ describe("the details", () => {
     expect(dialog.getByText("I route.")).toBeDefined();
     await user.click(dialog.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("say since when each has followed the other, how well they know you, and how often each answered", async () => {
+    const answered = { count: 12, first: "2026-05-03T10:00:00Z", latest: "2026-12-09T10:00:00Z" };
+    const answers = { count: 1, first: "2026-06-01T10:00:00Z", latest: "2026-06-01T10:00:00Z" };
+    const since = "2026-05-03T10:00:00Z";
+    serve({
+      connections: connections([brian]),
+      known: { since, theirs: { follows: true, trust: 4, since: "2026-05-09T10:00:00Z" }, answered, answers },
+    });
+    const { user } = show(<ConnectionsBar filter={{ chosen: [], toggle: vi.fn(), clear: vi.fn() }} />);
+    await user.click(await screen.findByRole("button", { name: "Details of brian" }));
+    const dialog = within(screen.getByRole("dialog", { name: "brian" }));
+    expect(await dialog.findByText(`You have followed brian since ${day(since)}.`)).toBeDefined();
+    expect(dialog.getByText(`brian has followed you since ${day("2026-05-09T10:00:00Z")}.`)).toBeDefined();
+    expect(dialog.getByText("brian knows you well.")).toBeDefined();
+    expect(dialog.getByText(answersInWords("You", "brian", answered))).toBeDefined();
+    expect(dialog.getByText(answersInWords("brian", "you", answers))).toBeDefined();
+  });
+
+  test("say that they do not follow you, and nothing about how well they know you when they say nothing", async () => {
+    serve({ connections: connections([brian]), known: { theirs: { follows: false } } });
+    const { user } = show(<ConnectionsBar filter={{ chosen: [], toggle: vi.fn(), clear: vi.fn() }} />);
+    await user.click(await screen.findByRole("button", { name: "Details of brian" }));
+    expect(await screen.findByText("brian does not follow you.")).toBeDefined();
+    expect(screen.queryByText(/knows you|answered/)).toBeNull();
+  });
+
+  test("the choice of how well you know them starts at what is saved, and saves only once it differs", async () => {
+    const saved = { ...brian, connection: { ...brian.connection, trust: "3" } };
+    const { user } = await draw(connections([saved]));
+    const answer = Promise.withResolvers<Connections>();
+    vi.mocked(api.editConnection).mockReturnValue(answer.promise);
+    await user.click(button("Details of brian"));
+    const dialog = within(screen.getByRole("dialog", { name: "brian" }));
+    const list = dialog.getByRole<HTMLSelectElement>("combobox", { name: "How well you know them" });
+    expect(list.value).toBe("3");
+    expect(dialog.getByText(TRUST_PUBLIC)).toBeDefined();
+    const save = dialog.getByRole<HTMLButtonElement>("button", { name: "Save and publish" });
+    expect(save.disabled).toBe(true);
+    await user.selectOptions(list, "I know them well");
+    expect(save.disabled).toBe(false);
+    await user.click(save);
+    expect(api.editConnection).toHaveBeenCalledExactlyOnceWith({ name: BRIAN, trust: 4 });
+    answer.reject(new Error("could not save"));
+    expect(await dialog.findByRole("alert")).toHaveProperty("textContent", "could not save");
+    expect(screen.getByRole("dialog", { name: "brian" }), "it stays open").toBeDefined();
+    await user.selectOptions(list, "Not said");
+    vi.mocked(api.editConnection).mockResolvedValue(connections([brian]));
+    await user.click(dialog.getByRole("button", { name: "Save and publish" }));
+    expect(api.editConnection).toHaveBeenLastCalledWith({ name: BRIAN, trust: null });
   });
 
   test('"Remove" asks first, then says what may remain', async () => {
@@ -262,6 +315,22 @@ describe("adding one", () => {
     expect(box(CONNECTION).value).toBe(LINE.replace("alias=phil", "alias=philLapsley"));
     await user.clear(box(/^Their public key/));
     expect(box(CONNECTION).value).toBe(`connection: type=pull location=${LOCATION} alias=philLapsley`);
+  });
+
+  test("a pasted line with trust in it sets none, and the step chosen in the list is sent and shown in the line", async () => {
+    const { user, submit } = open();
+    vi.mocked(api.connect).mockResolvedValue(connections([phil]));
+    const list = screen.getByRole<HTMLSelectElement>("combobox", { name: "How well you know them" });
+    expect(list.value, "nothing is chosen for the user").toBe("");
+    expect(screen.getByText(TRUST_PUBLIC)).toBeDefined();
+    await user.click(box(CONNECTION));
+    await user.paste(`${LINE} trust=5`);
+    expect(box(CONNECTION).value).toBe(LINE);
+    expect(list.value).toBe("");
+    await user.selectOptions(list, "I know them casually");
+    expect(box(CONNECTION).value).toBe(`${LINE} trust=2`);
+    await submit();
+    expect(api.connect).toHaveBeenCalledExactlyOnceWith({ location: LOCATION, alias: "phil", key: PHIL, trust: 2 });
   });
 
   test("a line that is wrong says why and cannot be sent", async () => {

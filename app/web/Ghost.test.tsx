@@ -5,7 +5,7 @@ import type { Feed as FeedState, GhostView, StandInView, ThreadView } from "../t
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
 import { checkResult } from "./CheckGhosts.tsx";
-import { when } from "./common.tsx";
+import { day, when } from "./common.tsx";
 import { ghostMarkLabel, nameOfGhost } from "./Ghost.tsx";
 import { answersInWords, followsThem } from "./GhostPage.tsx";
 import { TOLD } from "./TellHost.tsx";
@@ -235,8 +235,15 @@ describe("an item of a ghost's", () => {
 
 describe("the page", () => {
   const brian: GhostView = ghost(BRIAN, {
-    line: { type: "pull", location: "https://example.com/brian.git", handle: "brianKantor", alias: "brian" },
-    others: [{ publicKey: ANOTHER, name: "another", handle: "phil" }],
+    line: {
+      type: "pull",
+      location: "https://example.com/brian.git",
+      handle: "brianKantor",
+      alias: "brian",
+      trust: 4,
+      since: MONDAY,
+    },
+    others: [{ publicKey: ANOTHER, name: "another", handle: "phil", trust: 1 }],
     answered: { count: 2, first: MONDAY, latest: TUESDAY },
     answers: { count: 1, first: MONDAY, latest: MONDAY },
     threads: [
@@ -259,8 +266,8 @@ describe("the page", () => {
     const [first, second] = sections;
     expect(first!.getByRole("heading").textContent).toBe("bbbbbbbb…bbbb");
     for (const text of [
-      "phil follows them as brianKantor, and calls them brian.",
-      "another follows them as phil.",
+      `phil follows them as brianKantor, and calls them brian. phil knows them well. phil has followed them since ${day(MONDAY)}.`,
+      "another follows them as phil. another knows them slightly.",
       `phil answered them 2 times, between ${when(MONDAY)} and ${when(TUESDAY)}.`,
       `They answered phil 1 time, on ${when(MONDAY)}.`,
       "https://example.com/brian.git",

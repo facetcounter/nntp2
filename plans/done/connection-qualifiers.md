@@ -1,7 +1,5 @@
 # Say how well you know a connection
 
-After: publish-first-profile
-
 ## Goal
 
 A user can say in their profile how far they know and trust a connection, on
@@ -234,3 +232,43 @@ which must stay quick.
 2. Phil's details of Brian show since when each has followed the other, and how
    often each answered.
 3. `npm run check` and `npm run walkthrough` pass.
+
+## Result
+
+1. `trust` is a known field of a `connection` line, kept as the text it was
+   written, in `src/profile.ts`, with `trustOf` and `Trust`. The words for each
+   step are in `src/trust.ts`, which the app and the command line share, and
+   the sentence about who can read it is `TRUST_PUBLIC` in `src/privacy.ts`.
+2. `connection edit` and `--trust` on `connection create` are in
+   `src/verbs/connection.ts` and `src/cli.ts`, through `editOwnConnection` in
+   `src/own/profile.ts`. `trustField` in `src/verbs/input.ts` checks the input.
+3. `followedSince` is in `src/since.ts`. `blobs` was in `src/git.ts` already;
+   `versionsOf` is new there, and lists the versions of one file in one run of
+   git.
+4. `tally` and `latestOf` moved to `src/answers.ts`, with `answersBetween`.
+   `connection show` gives `ConnectionDetails`, in `src/views.ts`, with
+   `theirs` as a `TheirLine`.
+5. `ghost list` gives `trust` and `since` in `GhostView.line` and in each
+   `FollowerView` of `others`. `followerView` in `src/feed.ts` gives `trust`
+   too, so the feed's `followed` has it; only `ghost list` gives `since`.
+6. The app: `app/web/Trust.tsx` has the list, `app/web/ConnectionDetails.tsx`
+   the details and the form, `app/web/useTrustChoice.ts` the choice, and
+   `useConnectionLine` keeps `trust` apart from the typed line, with
+   `withoutTrust` in `src/connectionline.ts`. The page of connections has the
+   column, and the ghost page the sentences. `day` in `app/web/common.tsx`
+   formats a day with no time.
+7. Scenario 37 in `docs/walkthrough.md` and `scripts/walkthrough.ts`.
+
+What differs from the plan:
+
+1. `theirs.trust`, `GhostView.line.trust` and `FollowerView.trust` are the
+   step, and absent for text that means no step, so the page needs no
+   `trustOf`. The line in `ConnectionView` keeps the text.
+2. The counts in the details use `answersInWords` from the ghost page, which
+   gives a date and a time, so that both pages say it in the same words.
+3. A group message has no `ref`, so it never answers anyone. `answersBetween`
+   leaves messages out all the same.
+4. In the walkthrough facetcounter-test calls Phil "phil", so the ghost page says
+   "phil knows them well." and not "philLapsley knows them well."
+5. The connections skill is past 150 lines with its new section. It could be
+   split, with ghosts and groups in a skill of their own.

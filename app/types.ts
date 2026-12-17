@@ -7,6 +7,7 @@ import type {
   AppState,
   Change,
   Check,
+  ConnectionDetails,
   Connections,
   ConnectionView,
   Discarded,
@@ -43,17 +44,20 @@ import type {
   Signed,
   StandInView,
   Status,
+  TheirLine,
   ThreadView,
   Troubleshooting,
   Unreacted,
   UpdateView,
 } from "../src/views.ts";
+import type { Trust } from "../src/profile.ts";
 
 export type {
   Answers,
   AppState,
   Change,
   Check,
+  ConnectionDetails,
   Connections,
   ConnectionView,
   Discarded,
@@ -90,8 +94,10 @@ export type {
   Signed,
   StandInView,
   Status,
+  TheirLine,
   ThreadView,
   Troubleshooting,
+  Trust,
   Unreacted,
   UpdateView,
 };

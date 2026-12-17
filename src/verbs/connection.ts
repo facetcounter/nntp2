@@ -1,4 +1,6 @@
 /** The user's connections, and the copies of their repositories. */
+import path from "node:path";
+import { answersBetween } from "../answers.ts";
 import {
   connect,
   ConnectError,
@@ -14,11 +16,22 @@ import {
 import { deleteCopy } from "../copies.ts";
 import { readingAddress } from "../githubaddress.ts";
 import { GitHubError } from "../github.ts";
-import { dirName } from "../profile.ts";
+import { CannotEdit, editOwnConnection } from "../own/profile.ts";
+import { connectionsCalled, dirName, type Trust, trustOf } from "../profile.ts";
+import { encryptionOf } from "../seal.ts";
+import { followedSince } from "../since.ts";
+import { readTrees } from "../tree.ts";
 import { troubleshoot } from "../troubleshoot.ts";
-import type { Connections, Disconnected, FoundConnections, MovedConnection, Troubleshooting } from "../views.ts";
-import { flagField, nothing, onlyFields, trimmedField } from "./input.ts";
-import { defineVerb, type Paths, publishedUser, readyUser, Refused, refusing } from "./verb.ts";
+import type {
+  ConnectionDetails,
+  Connections,
+  Disconnected,
+  FoundConnections,
+  MovedConnection,
+  Troubleshooting,
+} from "../views.ts";
+import { flagField, nothing, onlyFields, trimmedField, trustField } from "./input.ts";
+import { defineVerb, NotFound, type Paths, publishedUser, readyUser, Refused, refusing } from "./verb.ts";
 
 async function list(paths: Paths): Promise<Connections> {
   return listConnections(paths.connectionsDir, (await readyUser(paths)).profile.connections);
@@ -50,21 +63,66 @@ export const connectionFind = defineVerb<{ who: string }, FoundConnections>({
 });
 
 /** The new connection is the last in the list. */
+/** What is known about one connection, with no network. Apart from `connection list`, which must stay quick. */
+export const connectionShow = defineVerb<{ name: string }, ConnectionDetails>({
+  thing: "connection",
+  action: "show",
+  changes: false,
+  input(given) {
+    onlyFields(given, "name");
+    const name = trimmedField(given, "name");
+    if (name === undefined) throw new Refused("give the name or the public key of a connection");
+    return { name };
+  },
+  async run(paths, { name }) {
+    const { identity, profile } = await readyUser(paths);
+    const found = connectionsCalled(profile.connections, name);
+    if (found.length === 0) throw new NotFound(`you have no connection called ${name}`);
+    if (found.length > 1) throw new Refused(`${found.length} connections are called ${name}. Give a public key.`);
+    const me = profile.publicKey;
+    const line = found[0]!;
+    const [view] = (await listConnections(paths.connectionsDir, [line])).connections;
+    const items = await readTrees(paths.meDir, me, paths.connectionsDir, [line], await encryptionOf(identity));
+    const since = (await followedSince(paths.meDir, me)).get(line.publicKey);
+    const theirs = view!.profile?.connections.find((c) => c.publicKey === me);
+    const theirSince =
+      theirs && (await followedSince(path.join(paths.connectionsDir, view!.dir), line.publicKey)).get(me);
+    const trust = theirs && trustOf(theirs);
+    return {
+      connection: view!,
+      ...(since === undefined ? {} : { since }),
+      ...(view!.profile === undefined
+        ? {}
+        : {
+            theirs: {
+              follows: theirs !== undefined,
+              ...(trust === undefined ? {} : { trust }),
+              ...(theirSince === undefined ? {} : { since: theirSince }),
+            },
+          }),
+      answered: answersBetween(items, me, line.publicKey),
+      answers: answersBetween(items, line.publicKey, me),
+    };
+  },
+});
+
 export const connectionCreate = defineVerb<ConnectRequest, Connections>({
   thing: "connection",
   action: "create",
   changes: true,
   publishes: "profile",
   input(given) {
-    onlyFields(given, "location", "alias", "key");
+    onlyFields(given, "location", "alias", "key", "trust");
     const location = trimmedField(given, "location");
     const alias = trimmedField(given, "alias");
     const key = trimmedField(given, "key");
+    const trust = trustField(given);
     if (location === undefined) throw new Refused("give the location of their content repository");
     return {
       location: readingAddress(location),
       ...(alias === undefined ? {} : { alias }),
       ...(key === undefined ? {} : { key }),
+      ...(trust === undefined ? {} : { trust }),
     };
   },
   async run(paths, request) {
@@ -78,6 +136,27 @@ export const connectionCreate = defineVerb<ConnectRequest, Connections>({
     // Put last here: another one can have been added since, and the user checks the key of this one.
     const others = connections.filter((c) => c.connection.publicKey !== added.connection.publicKey);
     return { connections: [...others, added], strays };
+  },
+});
+
+/** Changes how far the user says they know and trust a connection. The line keeps its place and its other fields. */
+export const connectionEdit = defineVerb<{ name: string; trust: Trust | null }, Connections>({
+  thing: "connection",
+  action: "edit",
+  changes: true,
+  publishes: "profile",
+  input(given) {
+    onlyFields(given, "name", "trust");
+    const name = trimmedField(given, "name");
+    if (name === undefined) throw new Refused("give the name or the public key of the connection to edit");
+    const trust = trustField(given, true);
+    if (trust === undefined) throw new Refused('give "trust": a whole number from 1 to 5, or null to take it out');
+    return { name, trust };
+  },
+  async run(paths, { name, trust }) {
+    const { identity } = await publishedUser(paths);
+    const profile = await refusing(editOwnConnection(paths.meDir, identity, name, trust), CannotEdit);
+    return listConnections(paths.connectionsDir, profile.connections);
   },
 });
 

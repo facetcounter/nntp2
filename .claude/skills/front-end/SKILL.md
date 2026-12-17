@@ -116,6 +116,10 @@ There are three places for state. Choose by where the state comes from.
    zone: see the [timestamps skill](../timestamps/SKILL.md).
 7. Never translate or restyle what someone else wrote: a post, a handle, an
    alias. It is theirs, and it is signed.
+8. Take the words for each step of `trust` from `src/trust.ts`, which the
+   command line uses too. The file holds only the number, so the words can
+   change, but a new word must not change what a number means: people signed
+   them.
 
 ## Tests and tools
 

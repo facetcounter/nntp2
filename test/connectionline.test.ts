@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatConnectionLine, lineField, lineProblem, setLineField } from "../src/connectionline.ts";
+import { formatConnectionLine, lineField, lineProblem, setLineField, withoutTrust } from "../src/connectionline.ts";
 import { parseConnection, readProfile, writeProfile } from "../src/profile.ts";
 import { loadIdentity } from "../src/keys.ts";
 
@@ -65,4 +65,12 @@ test("a line says what is wrong with it", () => {
   assert.match(lineProblem("connection: location=")!, /"location" has no value/);
   assert.match(lineProblem("connection: key=abc")!, /public key/);
   assert.match(lineProblem("connection: alias=../x")!, /alias/);
+});
+
+test("trust is taken out of a line that was typed or pasted, and nothing else is changed", () => {
+  assert.equal(withoutTrust(`${full} trust=5`), full);
+  assert.equal(withoutTrust(`connection: trust=5  key=${key}`), `connection: key=${key}`);
+  assert.equal(withoutTrust("trust=1 type=pull"), " type=pull");
+  assert.equal(withoutTrust(`${full}  `), `${full}  `, "with none, it is as it was");
+  assert.equal(withoutTrust(`${full} untrust=5`), `${full} untrust=5`);
 });

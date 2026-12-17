@@ -9,7 +9,7 @@ import { useConnectionLine } from "./useConnectionLine.ts";
  */
 export function useAddConnection(start: string | undefined, onDone: () => void) {
   const fields = useConnectionLine(start);
-  const { location, name, key } = fields;
+  const { location, name, key, trust } = fields;
   const connect = useConnect();
   const look = useFind();
   const address = readingAddress(location);
@@ -33,7 +33,10 @@ export function useAddConnection(start: string | undefined, onDone: () => void) 
         });
         return;
       }
-      connect.mutate({ location: address, ...(name ? { alias: name } : {}), key }, { onSuccess: onDone });
+      connect.mutate(
+        { location: address, ...(name ? { alias: name } : {}), key, ...(trust === null ? {} : { trust }) },
+        { onSuccess: onDone },
+      );
     },
   };
 }

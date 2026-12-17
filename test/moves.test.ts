@@ -77,7 +77,7 @@ async function brianReadsPhil() {
   await run(connectionCreate, paths, { location: phil.url, alias: "phil" });
   const profile = async () => (await readOwnProfile(brian.me, brian.identity.publicKey))!;
   const now = await profile();
-  const connections = now.connections.map((c): Connection => ({ ...c, others: [["trust", "4"]] }));
+  const connections = now.connections.map((c): Connection => ({ ...c, others: [["since", "2026"]] }));
   await writeOwnProfile(brian.me, brian.identity, { ...now, connections });
   const copy = path.join(paths.connectionsDir, "phil");
   return {
@@ -415,7 +415,7 @@ test("the commands say who moved and what to run, and the move publishes the pro
   assert.equal(moved.status, 0, moved.err);
   assert.match(moved.out, /^You read phil at .* from now on, and not at .*\n[^]*^Published\.$/m);
   const published = git(brian.url, "show", `main:${brian.identity.publicKey}/profile.txt`);
-  assert.ok(published.includes(` location=${place} handle=philLapsley alias=phil trust=4\n`), published);
+  assert.ok(published.includes(` location=${place} handle=philLapsley alias=phil since=2026\n`), published);
   assert.equal(nntp2(paths, "connection", "move").status, 2);
   assert.equal(nntp2(paths, "connection", "move", "phil", place, "more").status, 2);
 

@@ -15,6 +15,10 @@ export const PROFILE_PUBLIC = "Your handle, your bio and your public key become 
 /** Shown where the user adds a connection, which is in the profile. */
 export const CONNECTION_PUBLIC = "A connection is public: anyone who reads your profile can see whom you pull from.";
 
+/** Beside the choice of how well the user knows a connection: the step is in the profile. */
+export const TRUST_PUBLIC =
+  "Anyone can read this in your profile, and so can they. Older copies of your profile keep it after you change it.";
+
 /** Shown before a publish that commits something. It writes the index, which is not in the list of changes. */
 export const INDEX_NOTE = "The list of what you publish is updated too.";
 

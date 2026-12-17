@@ -1127,6 +1127,39 @@ async function laterScenarios(
   check("33 Phil has what is published, and nothing else", true);
   await atOnceScenario(brian, phil);
   await threadScenario(facet, brian, phil);
+  await trustScenario(facet, phil);
+}
+
+/** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
+async function trustScenario(facet: Page, phil: Page): Promise<void> {
+  await phil.press("Details of brianKantor");
+  const list = `${DIALOG}.querySelector("select")`;
+  await phil.until(list, "the list of how well Phil knows Brian");
+  // A list has no box to type in, so the choice is made as the page makes it.
+  await phil.eval(`(() => {
+    const list = ${list};
+    const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set;
+    set.call(list, [...list.options].find((o) => o.text === "I know them well").value);
+    list.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await phil.press("Save and publish", DIALOG);
+  await phil.sees("Saved how well you know them.");
+  await phil.sees("brianKantor has followed you since");
+  const details = await phil.eval<string>(`${DIALOG}.innerText`);
+  check(
+    "37 Phil's details of Brian say since when each has followed the other, and how often each answered",
+    ["You have followed brianKantor since", "brianKantor has followed you since"].every((t) => details.includes(t)) &&
+      /You answered brianKantor \d+ times?/.test(details) &&
+      /brianKantor answered you \d+ times?/.test(details),
+  );
+  await phil.press("Close", DIALOG);
+  await phil.profileOut();
+
+  await facet.fetchAll();
+  await facet.press("phil answers people you do not follow");
+  await facet.sees("phil follows them as brianKantor. phil knows them well. phil has followed them since");
+  check("37 facetcounter-test sees on Phil's ghost page how well Phil knows Brian", true);
+  await facet.press("Back to the feed");
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */
@@ -1156,7 +1189,8 @@ async function threadScenario(facet: Page, brian: Page, phil: Page): Promise<voi
   check(
     "36 Phil's answer is under the post, below a stand-in for Brian's reply",
     await facet.eval<boolean>(
-      `["Earlier replies may be missing.", "A reply by someone you do not follow: ghost brianKantor, as phil follows them"].every((t) => ${post}.innerText.includes(t))`,
+      // The word "ghost" is out of sight, and `position: absolute` makes it a block, so `innerText` has it on a line of its own.
+      `${js(["Earlier replies may be missing.", "A reply by someone you do not follow: \nghost\nbrianKantor, as phil follows them"])}.every((t) => ${post}.innerText.includes(t))`,
     ),
   );
   check("36 and not Brian's reply", !(await facet.feed()).includes("tin, since forever"));
