@@ -1127,6 +1127,57 @@ async function laterScenarios(
   check("33 Phil has what is published, and nothing else", true);
   await atOnceScenario(brian, phil);
   await threadScenario(facet, brian, phil);
+  await acknowledgementScenario(facet, brian, phil);
+}
+
+/** Scenario 37. facetcounter-test follows only Phil, and Brian and Phil follow each other. */
+async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  const RULES = "please read the house rules";
+  await phil.type(POST, RULES);
+  await phil.press("Post", COMPOSE);
+  await phil.feedHas(RULES);
+  await phil.publish();
+
+  await brian.fetchAll();
+  await brian.feedHas(RULES);
+  check(
+    "37 opening, replying and reacting acknowledge nothing",
+    await brian.eval<boolean>(`!${item(RULES)}.innerText.includes("cknowledged")`),
+  );
+  await brian.press("Acknowledge", item(RULES));
+  check(
+    "37 the first time, Brian is told what it gives away",
+    await brian.eval<boolean>(
+      `${DIALOG}?.innerText.includes("Everyone who follows you can see that you acknowledged")`,
+    ),
+  );
+  await brian.press("Acknowledge", DIALOG);
+  await brian.until(`${item(RULES)}.innerText.includes("You acknowledged this")`, "Brian's acknowledgement");
+  await brian.publish();
+
+  await phil.fetchAll();
+  await phil.until(`${item(RULES)}.innerText.includes("Acknowledged by brianKantor")`, "Brian's acknowledgement");
+  await phil.press("Confirm brianKantor", item(RULES));
+  await phil.until(`${item(RULES)}.innerText.includes("Acknowledged by brianKantor, confirmed")`, "the confirmation");
+  check("37 Phil confirms Brian's acknowledgement", true);
+  await phil.publish();
+
+  await brian.fetchAll();
+  await brian.until(
+    `${item(RULES)}.innerText.includes("You acknowledged this, and philLapsley confirmed")`,
+    "Phil's confirmation",
+  );
+  check("37 Brian sees that Phil confirmed it", true);
+
+  // facetcounter-test does not follow Brian: Brian's acknowledgement comes from the copy in Phil's confirmation.
+  await facet.fetchAll();
+  await facet.until(`${item(RULES)}?.innerText.includes(", confirmed")`, "the acknowledgement in Phil's confirmation");
+  check("37 facetcounter-test, who follows only Phil, sees it from Phil's copy", true);
+  // Brian's handle is not the one in the first line any more.
+  await facet.add(await brian.share(), "brian");
+  await facet.fetchAll();
+  await facet.until(`${item(RULES)}?.innerText.includes("Acknowledged by brian, confirmed")`, "Brian by name");
+  check('37 facetcounter-test, who follows both, sees "Acknowledged by brian, confirmed"', true);
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

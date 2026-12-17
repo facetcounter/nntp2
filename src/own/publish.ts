@@ -26,6 +26,7 @@ import {
 } from "../git.ts";
 import { FILE_NAME, sizeText } from "../image.ts";
 import { buildIndex, INDEX } from "../indexfile.ts";
+import { isAcknowledgement } from "../acknowledgement.ts";
 import { isReaction, type Item, readItem, reactionEmoji } from "../item.ts";
 import type { Bytes } from "../keys.ts";
 import { isSealed } from "../private.ts";
@@ -273,6 +274,8 @@ function describe(file: string, items: ReadonlyMap<string, Item>): string {
   // Removed, or it fails verification and is listed as a problem.
   if (item === undefined) return "a post, reply or reaction";
   if (isReaction(item)) return `your reaction ${reactionEmoji(item)}`;
+  if (isAcknowledgement(item))
+    return item.acknowledgement?.confirms === undefined ? "your acknowledgement" : "your confirmation";
   const text = (item.title ?? new TextDecoder().decode(item.body))
     .replace(/!\[(.*?)\]\(files\/[^)]*\)/g, (_, alt: string) => `[image: ${alt || "no description"}]`)
     .trim()

@@ -127,7 +127,7 @@ The body.
 | `id`      | 1     | Content id.                                              |
 | `version` | 1     | Version of this content, starting at 1.                  |
 | `created` | 1     | When this version was made, as claimed by the author. See "Times". |
-| `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, and `application/x-nntp2-private` for a private item. `application/x-nntp2-message`, for a message, occurs only inside a private item. |
+| `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, `application/x-nntp2-ack` for an acknowledgement, and `application/x-nntp2-private` for a private item. `application/x-nntp2-message`, for a message, occurs only inside a private item. |
 | `title`   | 0–1   | Display title.                                           |
 | `ref`     | 0+    | An item this one responds to.                            |
 | `thread`  | 0–1   | The post that started the thread this response is in: `<public key>/<contentid>`. See "Threads". |
@@ -169,8 +169,8 @@ Rules for writers:
 Rules for readers:
 
 1. Ignore it when it is malformed, when there are several, when the item has
-   no `ref`, and on a reaction, a message and a private item. None of these
-   makes the item invalid.
+   no `ref`, and on a reaction, an acknowledgement, a message and a private
+   item. None of these makes the item invalid.
 2. Use it only while the chain of `ref` headers from the response to a post
    has a gap. Where the chain is whole, the chain decides.
 3. It lets a reader place a response under a post when the item it answers is
@@ -199,6 +199,57 @@ Rules for readers:
    the `ref` gives.
 4. To take a reaction back, the user removes the item. As with any
    removal, copies may remain.
+
+### Acknowledgements
+
+An acknowledgement tells the author of an item, and everyone who follows the
+one who acknowledges, that they read one version of it. The author can sign
+it back with a confirmation. It is an item with:
+
+1. `type: application/x-nntp2-ack`.
+2. Exactly one `ref`, which names a version: `<public key>/<contentid>/<version>`.
+3. No `title` and no `file`. A `thread` is ignored, as "Threads" says.
+4. A body that is the SHA-256 of the exact bytes of the file that the `ref`
+   names, as 64 lowercase hex characters and nothing else. In a
+   confirmation, the body is those 64 characters, an empty line, and then
+   the exact bytes of the acknowledgement it confirms: the hash, `\n\n`, and
+   the copy.
+
+What it acknowledges decides what kind it is:
+
+| Kind | Its `ref` names | Its body |
+|------|-----------------|----------|
+| An acknowledgement | An item that is not an acknowledgement, by someone else | The hash |
+| A confirmation | Someone else's acknowledgement of an item by the confirmer | The hash, an empty line, and that acknowledgement's file |
+
+Rules for readers:
+
+1. An item of this type that breaks any rule above is missing. It is not
+   shown as a reply, and it does not make a thread or move one.
+2. In a confirmation, the copy has to be a valid signed file: the
+   acknowledgement that the `ref` names, signed by its author, whose own
+   `ref` names an item by the confirmer, and whose SHA-256 is the first
+   line. If not, the confirmation is missing. If the copy is valid, the
+   confirmation stands even when the acknowledgement is no longer in its
+   author's tree.
+3. Any other chain is missing: an acknowledgement of your own item, a
+   confirmation of a confirmation, or a confirmation of an acknowledgement
+   of someone else's item. A reader that has the item an acknowledgement
+   names, and finds an acknowledgement there, ignores it.
+4. A user acknowledges one version at most once. If a tree holds two, the
+   reader counts one.
+5. When the reader has the version that an acknowledgement names, and the
+   SHA-256 of its file is not the one in the acknowledgement, the author has
+   changed that version in place. The reader says that it was another text
+   of this version that was acknowledged.
+6. An acknowledgement of an earlier version stays, and the reader says that
+   it is of an earlier version. An edit takes no acknowledgement away.
+7. To take one back, the user removes the item. Copies may remain, and a
+   confirmation holds one.
+
+An acknowledgement of a private item is private, to the same readers, as any
+response to one is. So is a confirmation of a private acknowledgement. The
+hash and the copy are sealed inside.
 
 ### Private items
 
@@ -662,6 +713,8 @@ everything it does have, including responses to a missing item.
 3. **Pinning exact content.** A version number does not prove the content is
    unchanged. A reference could also carry a hash of the version it was
    written against, so a reader can tell when the original was rewritten.
+   An acknowledgement is the first to carry one: its body is the SHA-256 of
+   the file it names. See "Acknowledgements". A `ref` itself still has none.
 4. **Lost or stolen keys.** There is no rotation or revocation. The key is
    the account.
 5. **Finding strangers.** Your connections' profiles say where their

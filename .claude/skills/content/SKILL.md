@@ -17,7 +17,8 @@ description: Read this when you add a kind of content, change what is stored in 
    `application/x-nntp2-reaction`, defined under "Reactions" in the format.
    `REACTION_TYPE` and `isEmoji` in `src/item.ts` hold its rules, so the
    writer and the reader share them. A message has its type, its rules and its
-   group in `src/message.ts`, for the same reason.
+   group in `src/message.ts`, and an acknowledgement and a confirmation theirs
+   in `src/acknowledgement.ts`, for the same reason.
 4. Do not add a feature that stores one user's content in another user's
    repository. That includes reply lists, reaction counts and mentions. The
    reader works these out from the repositories it has.
@@ -95,6 +96,11 @@ description: Read this when you add a kind of content, change what is stored in 
 6. Do not dig removed content out of a clone's git history to show it.
 7. When a connection's repository cannot be reached, keep showing the last copy
    fetched, and say when it was fetched.
+8. Hash what an acknowledgement names from the bytes on disk, which
+   `readContentFiles` in `src/tree.ts` gives, and never from bytes written
+   again. The hash is of the exact file, and only that tells a reader when the
+   author changed the version in place. Nothing may acknowledge for the user:
+   only `acknowledgement create`, which "Acknowledge" and "Confirm" run, signs one.
 
 ## Signed
 

@@ -11,6 +11,7 @@ import path from "node:path";
 import { fewAtOnce, makeCopy, problemOf, readCopy } from "./copies.ts";
 import { buildThreads, contentKey, type FeedOptions, followerView, type GhostContent } from "./feed.ts";
 import { openPeek, type Peeked } from "./git.ts";
+import { isAcknowledgement } from "./acknowledgement.ts";
 import { isReaction, type Item, readItem } from "./item.ts";
 import { isMessage } from "./message.ts";
 import { isSealed } from "./private.ts";
@@ -155,7 +156,8 @@ export async function lookFor(missing: string, post: string, from: LookingFrom):
 /**
  * The highest version of one item in a repository, verified as that item by
  * that key. Undefined when it is not there, or is not a public reply that
- * the feed could show: one that fails, is private, a message or a reaction.
+ * the feed could show: one that fails, is private, a message, a reaction or an
+ * acknowledgement.
  * Throws when the repository cannot be read.
  */
 async function newestOf(repository: Peeked, author: string, id: string): Promise<Item | undefined> {
@@ -172,7 +174,7 @@ async function newestOf(repository: Peeked, author: string, id: string): Promise
   try {
     // With no encryption key: nothing private opens, and a private item is not a reply here.
     const item = await readItem(bytes, { author, id, version });
-    return isSealed(item) || isMessage(item) || isReaction(item) ? undefined : item;
+    return isSealed(item) || isMessage(item) || isReaction(item) || isAcknowledgement(item) ? undefined : item;
   } catch {
     return undefined;
   }

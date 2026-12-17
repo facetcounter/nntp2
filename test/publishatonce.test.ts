@@ -125,6 +125,8 @@ test("every verb that changes something says what is published after it, and no 
     [],
   );
   assert.deepEqual(named("content"), [
+    "acknowledgement create",
+    "acknowledgement remove",
     "file remove",
     "item edit",
     "item remove",

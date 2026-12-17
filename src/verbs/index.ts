@@ -18,6 +18,7 @@ import { itemEdit, itemRemove } from "./item.ts";
 import { messageCreate } from "./message.ts";
 import { postCreate } from "./post.ts";
 import { reactionCreate, reactionRemove } from "./reaction.ts";
+import { acknowledgementCreate, acknowledgementRemove } from "./acknowledgement.ts";
 import { replyCreate } from "./reply.ts";
 import {
   repositoryChanges,
@@ -66,6 +67,8 @@ export const VERBS: readonly Verb[] = [
   replyCreate,
   reactionCreate,
   reactionRemove,
+  acknowledgementCreate,
+  acknowledgementRemove,
   itemEdit,
   itemRemove,
   fileGet,

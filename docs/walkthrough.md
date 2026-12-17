@@ -47,6 +47,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [34. Publish everything at once](#34-brian-publishes-everything-at-once) | Brian, Phil | Phil |
 | [35. Move to another place](#35-phil-moves-to-another-place) | Phil, Brian | Brian |
 | [36. See an answer to someone you do not follow in its thread](#36-facetcounter-test-sees-phils-answer-to-brian-in-its-thread) | Phil, Brian, facetcounter-test | facetcounter-test |
+| [37. Acknowledge a post, and confirm that](#37-brian-acknowledges-phils-post-and-phil-confirms-it) | Phil, Brian, facetcounter-test | All three |
 
 Two actions come up in every scenario:
 
@@ -715,6 +716,29 @@ by "brianKantor, as phil follows them", with Phil's answer under it, and "The
 reply was found, and is in its place." "Hide ghosts" under the post takes it out,
 and the stand-in is back.
 
+## 37. Brian acknowledges Phil's post, and Phil confirms it
+
+Brian and Phil follow each other, and facetcounter-test follows only Phil.
+`npm run walkthrough` runs this one straight after 36.
+
+1. **Phil** posts "please read the house rules" and publishes.
+2. **Brian** presses "Fetch". Nothing under the post says that anyone
+   acknowledged it: reading it does not. Brian presses "Acknowledge" under it.
+   The first time, the app says that everyone who follows Brian can see this,
+   and that Phil would keep a signed copy. Brian presses "Acknowledge" in it,
+   sees "You acknowledged this", and publishes.
+3. **Phil** presses "Fetch", sees "Acknowledged by brianKantor" under the post,
+   presses "Confirm brianKantor", and publishes. The line now says
+   "Acknowledged by brianKantor, confirmed".
+4. **Brian** presses "Fetch".
+5. **facetcounter-test** presses "Fetch", then adds Brian again, as in scenario
+   4, with Brian's line from now, and presses "Fetch".
+
+**Brian sees** "You acknowledged this, and philLapsley confirmed".
+**facetcounter-test sees**, before adding Brian, the acknowledgement with ",
+confirmed", from the copy in Phil's confirmation, under the start of Brian's key.
+After adding Brian, it says "Acknowledged by brian, confirmed".
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -733,6 +757,7 @@ says how to choose.
 | "Post", with "Private" | `post create --to <connection> -m <text>`, or `--private` for only you |
 | "Reply" | `reply create <ref> -m <text>` |
 | A reaction, and taking it back | `reaction create <ref> <emoji>`, `reaction remove <ref> <emoji>` |
+| "Acknowledge", "Confirm", and "Take back" | `acknowledgement create <ref>`, the same with the acknowledgement's key, `acknowledgement remove <ref>` |
 | "Edit" | `item edit <content> --title <t> -m <text>` |
 | "Remove" | `item remove <content>` |
 | "Remove", in the list of what stops a publish | `item remove <content>/<version>`, or `file remove <name>` for an image |

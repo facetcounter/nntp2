@@ -30,6 +30,9 @@ import { MAX_TEXT } from "../src/verbs/input.ts";
 import { itemEdit, itemRemove } from "../src/verbs/item.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
+import { acknowledgementCreate, acknowledgementRemove } from "../src/verbs/acknowledgement.ts";
+import { writeItem } from "../src/item.ts";
+import { formatRef } from "../src/ref.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
 import {
   repositoryChanges,
@@ -342,6 +345,8 @@ test("items are signed, edited and removed, and each verb gives the feed as it t
   refusesInputs(replyCreate, { ref: "nope", text: "x" }, { ref: SOMEONE }, { ref: SOMEONE, text: long });
   refusesInputs(reactionCreate, { ref: SOMEONE }, { ref: SOMEONE, emoji: "👍🎉" }, { emoji: "👍" });
   refusesInputs(reactionRemove, { ref: SOMEONE, emoji: "no" });
+  refusesInputs(acknowledgementCreate, {}, { ref: "nope" });
+  refusesInputs(acknowledgementRemove, {}, { ref: `${SOMEONE}/0` });
   refusesInputs(itemEdit, { text: "x" }, { ref: SOMEONE }, { ref: SOMEONE, text: " " }, { ref: "nope", text: "x" });
   refusesInputs(itemRemove, {}, { ref: "nope" }, { ref: `${"b".repeat(32)}/0` });
 
@@ -567,6 +572,14 @@ test("a command with --json prints what its route sends", async () => {
   const image = path.join(tempDir("images"), "cat.png");
   fs.writeFileSync(image, IMAGES.png);
   const place = path.join(tempDir("place"), "phil.git");
+  // A post of Phil's, to acknowledge.
+  const { raw, key: philKey } = await writeItem(phil.identity, { body: new TextEncoder().encode("Read this.") });
+  const philPost = formatRef(philKey);
+  fs.mkdirSync(path.join(phil.work, philKey.author, philKey.id), { recursive: true });
+  fs.writeFileSync(path.join(phil.work, `${philPost}.txt`), raw);
+  git(phil.work, "add", "-A");
+  git(phil.work, "commit", "-qm", "post");
+  git(phil.work, "push", "-q", "origin", "main");
   git(phil.work, "clone", "-q", "--bare", phil.url, place);
 
   /** Something to run on both sides: the arguments of the command, and the body of the request. */
@@ -616,6 +629,7 @@ test("a command with --json prints what its route sends", async () => {
     },
     { verb: replyCreate, args: (k) => [k, "-m", "Yes"], body: (ref) => ({ ref, text: "Yes" }), reads: feedShow },
     { verb: reactionCreate, args: (k) => [k, "👍"], body: (ref) => ({ ref, emoji: "👍" }), reads: feedShow },
+    { verb: acknowledgementCreate, args: () => [philPost], body: () => ({ ref: philPost }), reads: feedShow },
     { verb: feedShow, reads: feedShow },
     { verb: repositoryChanges, reads: repositoryChanges },
     { verb: repositoryVerify, reads: repositoryVerify },
@@ -628,6 +642,7 @@ test("a command with --json prints what its route sends", async () => {
       reads: identityShow,
     },
     { verb: reactionRemove, args: (k) => [k, "👍"], body: (ref) => ({ ref, emoji: "👍" }), reads: feedShow },
+    { verb: acknowledgementRemove, args: () => [philPost], body: () => ({ ref: philPost }), reads: feedShow },
     { verb: itemEdit, args: (k) => [k, "-m", "More"], body: (ref) => ({ ref, text: "More" }), reads: feedShow },
     { verb: repositoryDiscard, args: () => ["--yes"], body: () => shownNow(byRoute), reads: repositoryChanges },
     // After the discard: the route publishes nothing by itself, and a discard would take back the profile that the move signed.

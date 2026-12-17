@@ -512,6 +512,24 @@ export const useUnreact = () =>
     failed: "Could not take back your reaction.",
     done: "Took back your reaction.",
   });
+export const useAcknowledge = () =>
+  useContentChange(FEED, feedFrom(api.acknowledge), {
+    doing: "Saving your acknowledgement…",
+    failed: "Could not save your acknowledgement.",
+    done: "Saved your acknowledgement.",
+  });
+export const useConfirm = () =>
+  useContentChange(FEED, feedFrom(api.acknowledge), {
+    doing: "Saving your confirmation…",
+    failed: "Could not save your confirmation.",
+    done: "Saved your confirmation.",
+  });
+export const useUnacknowledge = () =>
+  useContentChange(FEED, api.unacknowledge, {
+    doing: "Taking back your acknowledgement…",
+    failed: "Could not take back your acknowledgement.",
+    done: "Took back your acknowledgement.",
+  });
 export const useEdit = () =>
   useContentChange(FEED, feedFrom(api.edit), {
     doing: "Saving your edit…",

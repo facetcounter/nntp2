@@ -40,11 +40,18 @@ async function open(change: Parameters<typeof serve>[0] = {}) {
       ["stray"],
     ),
     feed: feed(
-      thread(
-        item(ME, "mine", { title: "Hello", text: `A cat: ![A cat](files/${image.name})`, files: [image.name] }),
-        [thread(item(BRIAN, "answer"))],
-        [{ emoji: "👍", count: 2, mine: true, names: ["brian"], people: [ME, BRIAN] }],
-      ),
+      {
+        ...thread(
+          item(ME, "mine", { title: "Hello", text: `A cat: ![A cat](files/${image.name})`, files: [image.name] }),
+          [thread(item(BRIAN, "answer"))],
+          [{ emoji: "👍", count: 2, mine: true, names: ["brian"], people: [ME, BRIAN] }],
+        ),
+        // One to confirm, and one that is confirmed.
+        acknowledgements: [
+          { publicKey: BRIAN, name: "brian", mine: false, key: `${BRIAN}/ack/1`, version: 1 },
+          { publicKey: PHIL, name: "phil", mine: false, key: `${PHIL}/ack/1`, version: 1, confirmed: true },
+        ],
+      },
       { missing: { ref: `${PHIL}/gone`, author: PHIL }, replies: [thread(item(ME, "reply"))], reactions: [] },
     ),
     publish: unpublished({
@@ -78,8 +85,13 @@ test("the feed and the connections, with an image, a placeholder and a warning",
   await expectAccessible(container);
 });
 
-test("an open edit, an open reply and the emoji to add", async () => {
+test("an open edit, an open reply, the emoji to add, and acknowledgements", async () => {
   const { user, container } = await open();
+  expect(press("Confirm brian")).toBeDefined();
+  await user.click(press("Acknowledge"));
+  expect(screen.getByRole("dialog", { name: "Acknowledge this?" })).toBeDefined();
+  await expectAccessible(container);
+  await user.click(press("Cancel"));
   await user.click(press("Edit"));
   await user.click(press("Reply"));
   await user.click(press("Add a reaction"));

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { whoCanRead } from "../../src/privacy.ts";
 import type { ItemView, MissingView, ThreadView } from "../types.ts";
+import { Acknowledgements } from "./Acknowledgements.tsx";
 import { CheckGhosts } from "./CheckGhosts.tsx";
 import { Notice, PublicKey, when } from "./common.tsx";
 import { moveFocus } from "./focus.ts";
@@ -58,6 +59,7 @@ export function Thread(props: {
         {(thread.missing?.ghost !== undefined || looked !== undefined) && <Notice className="muted">{looked}</Notice>}
       </div>
       <Respond reactions={thread.reactions} refKey={ref} isPrivate={thread.item?.private} actions={actions} />
+      {thread.item !== undefined && <Acknowledgements item={thread.item} acknowledgements={thread.acknowledgements} />}
       {thread.item !== undefined && depth === 0 && <CheckGhosts post={thread.item} ghosts={hasGhosts(thread)} />}
       {thread.replies.length > 0 && (
         <ul className={depth < MAX_INDENT ? "replies" : "replies flat"}>

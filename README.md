@@ -234,6 +234,32 @@ was signed before there were private posts cannot be chosen until they sign it
 again, which the app offers them. "Private items" in the
 [format](docs/format.md) has the encryption.
 
+### Acknowledgements
+
+Brian can tell Phil, with a signature, that they read one version of
+Phil's post: Brian **acknowledges** it. Phil can then sign that back: Phil
+**confirms** it.
+Afterwards Phil knows from Brian's signature that Brian read exactly that
+text, and Brian knows from Phil's that Phil has seen it. Each is an item in
+its signer's own tree, as a reaction is. "Acknowledgements" in the
+[format](docs/format.md) has the rules.
+
+1. **It tells everyone who follows you, for good.** A public acknowledgement
+   says that you read the post, and when. One of a private post is sealed to
+   its readers, as a reply is.
+2. **Nothing acknowledges by itself.** Opening, scrolling past, replying and
+   reacting do not. Only "Acknowledge" and "Confirm" do.
+3. **A confirmation keeps a copy.** It holds Brian's acknowledgement, signed
+   by Brian. If Brian takes it back, anyone with Phil's tree can still check
+   both signatures.
+4. **It stops at two steps.** Phil cannot know that Brian saw the
+   confirmation without a third, which would need a fourth, without end.
+   Each has signed, and each knows that the other has. The app says no more.
+5. **It names the exact text.** It holds the SHA-256 of the file it
+   acknowledges. If the author changes that version in place, the reader says
+   that another text of the version was acknowledged. An edit is a new
+   version, and an acknowledgement of an earlier one stays.
+
 ### Messages
 
 A message is a private item for a fixed list of people. It is not a post: it
@@ -377,7 +403,10 @@ verifies the items it shows and builds threads by matching `ref` headers
 against the keys it has seen. A response shows up for a reader only if
 that reader pulls from the responder. Reactions are counted from the
 reactions in those trees, each person once for each emoji. The count is
-worked out when the feed is built and is stored nowhere.
+worked out when the feed is built and is stored nowhere. Acknowledgements are
+found the same way, with each person counted once, and a confirmation adds
+the acknowledgement it holds a copy of. They are in no thread, and they do not
+move one up the feed.
 
 Content can be missing at any time. The reader shows a placeholder for what
 is missing and keeps everything else. The cases are listed under "What a
@@ -487,7 +516,7 @@ src/own/keyfile.ts the key file, and keeping it out of git
 src/own/bytes.ts keeping the exact bytes of your signed files, whatever git is set up to do
 src/own/profile.ts your profile and its connections
 src/own/repository.ts cloning me/, and your status
-src/own/items.ts new items, images, edits, removals, reactions
+src/own/items.ts new items, images, edits, removals, reactions, acknowledgements
 src/own/upgrade.ts signing your files again in the newest format
 src/own/host.ts  what of yours your repository has, after a push that failed
 src/own/publish.ts what is not published yet, writing the index, and publishing
@@ -498,7 +527,8 @@ src/tree.ts      reads and verifies one user's tree, or yours and your connectio
 src/copies.ts    making, updating, reading and deleting a copy of someone you do not follow (Node only)
 src/ghosts.ts    the people your connections answer, what is known about them, and looking for their missing replies (Node only)
 src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
-src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, names
+src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, acknowledgements, names
+src/acknowledgement.ts the rules of an acknowledgement and a confirmation, for the writer and the reader
 src/connections.ts copies of your connections: find, connect, disconnect, list, clone, fetch, verify (Node only)
 src/troubleshoot.ts tests what fetching one connection needs, and says what to do (Node only)
 src/update.ts    bringing this copy of the code up to date, and why it cannot be (Node only)
@@ -582,6 +612,9 @@ nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>]
 nntp2 reply create <ref> [-m <text>]           respond to an item
 nntp2 reaction create <ref> <emoji>            add a reaction
 nntp2 reaction remove <ref> <emoji>            take back a reaction of yours
+nntp2 acknowledgement create <ref>             tell the author you read that version, or confirm
+                                               an acknowledgement of your own item
+nntp2 acknowledgement remove <ref>             take back your acknowledgement or your confirmation
 nntp2 item edit <content> [--title <t>] [-m <text>] [--leave-out]
                                                sign the next version of your own content
 nntp2 item remove <content>[/<version>]        delete your own content, or one version of it
@@ -776,6 +809,19 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    `reaction remove` deletes every reaction of yours with that emoji on that
    content, from your own tree, and says whether one was published, as
    `item remove` does. Neither publishes.
+
+   `acknowledgement create` acknowledges the version `<ref>` names, or the
+   latest you have when it names none, as "Acknowledgements" in the
+   [format](docs/format.md) defines it. It reads that file from your tree or a
+   connection's copy and signs the SHA-256 of its exact bytes, so the file has
+   to be on this machine. Given the key of someone's acknowledgement of your own
+   item, it confirms it, with a copy. It refuses your own item, a confirmation,
+   and a message, and writes nothing when you already acknowledged that
+   version. It says first what an acknowledgement tells everyone.
+   `acknowledgement remove` deletes yours of that content, of the version given
+   or of every version, and says when one was confirmed: the confirmation keeps
+   a copy. `feed show` prints who acknowledged each item under it, as in
+   "Acknowledged by brianKantor, confirmed".
 9. `item edit` signs the next version of your own content. `<content>` is a
    content id, or a reference with your public key. It keeps the earlier
    versions, the `type` and every `ref`, each image that the new text still
@@ -1053,6 +1099,14 @@ The feed:
    same code as `nntp2 reply create` and `nntp2 reaction create`, and the top of the page
    then shows there is something to publish. Taking a reaction back says
    whether others may have it.
+   Below them is who acknowledged the item, as in "Acknowledged by brianKantor
+   and philLapsley", with ", confirmed" after each that its author confirmed.
+   Someone else's item has "Acknowledge". The first time, it says what that
+   tells everyone who follows you. It then says "You acknowledged this", and
+   "You acknowledged this, and philLapsley confirmed" once they have, with
+   "Take back". Your own item has "Confirm" and the name for each that you have
+   not confirmed, and "Confirm all" when there are more. These run the same
+   code as `nntp2 acknowledgement create` and `remove`.
 5. Your own posts and replies have "Edit", which opens the text, and for a
    post the title, in place, and "Remove", which asks in a dialog and removes
    every version. The dialog says whether it was ever published. They run the

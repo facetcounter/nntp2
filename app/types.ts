@@ -3,6 +3,8 @@
  * end, so it imports types only, never Node code.
  */
 import type {
+  Acknowledged,
+  AcknowledgementView,
   Answers,
   AppState,
   Change,
@@ -45,11 +47,14 @@ import type {
   Status,
   ThreadView,
   Troubleshooting,
+  Unacknowledged,
   Unreacted,
   UpdateView,
 } from "../src/views.ts";
 
 export type {
+  Acknowledged,
+  AcknowledgementView,
   Answers,
   AppState,
   Change,
@@ -92,6 +97,7 @@ export type {
   Status,
   ThreadView,
   Troubleshooting,
+  Unacknowledged,
   Unreacted,
   UpdateView,
 };

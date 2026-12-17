@@ -254,22 +254,37 @@ export async function readContent(
   connections: readonly Connection[],
   encryption: Encryption,
 ): Promise<Item[]> {
+  return (await readContentFiles(ref, meDir, publicKey, connectionsDir, connections, encryption)).map((f) => f.item);
+}
+
+/** As `readContent`, with the exact bytes of each file, for what names a file by its hash. */
+export async function readContentFiles(
+  ref: Ref,
+  meDir: string,
+  publicKey: string,
+  connectionsDir: string,
+  connections: readonly Connection[],
+  encryption: Encryption,
+): Promise<{ item: Item; raw: Bytes }[]> {
   const source = sources(meDir, publicKey, connectionsDir, connections).find(([, key]) => key === ref.author);
-  return source === undefined ? [] : readVersions(source[0], ref, encryption);
+  return source === undefined ? [] : versionFiles(source[0], ref, encryption);
 }
 
 /** As `readContent`, from the tree of `ref`'s author inside `repo`. */
 export async function readVersions(repo: string, ref: Ref, encryption: Encryption): Promise<Item[]> {
-  const found: Item[] = [];
+  return (await versionFiles(repo, ref, encryption)).map((f) => f.item);
+}
+
+async function versionFiles(repo: string, ref: Ref, encryption: Encryption): Promise<{ item: Item; raw: Bytes }[]> {
+  const found: { item: Item; raw: Bytes }[] = [];
   for (const { path: file, key } of await signedPaths(repo, ref.author)) {
     if (key?.id !== ref.id) continue;
     // One that fails is treated as missing.
-    const item = await read(path.join(repo, file))
-      .then((raw) => readItem(raw, key, encryption))
-      .catch(() => undefined);
-    if (item !== undefined) found.push(item);
+    const raw = await read(path.join(repo, file)).catch(() => undefined);
+    const item = raw === undefined ? undefined : await readItem(raw, key, encryption).catch(() => undefined);
+    if (item !== undefined) found.push({ item, raw: raw! });
   }
-  return found.sort((a, b) => a.key.version - b.key.version);
+  return found.sort((a, b) => a.item.key.version - b.item.key.version);
 }
 
 /** The verified profile in each connection's copy, by public key. One that is missing or fails is left out. */

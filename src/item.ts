@@ -1,4 +1,11 @@
 /** Items: one version of one piece of content, signed by its author. */
+import {
+  type Acknowledgement,
+  checkAcknowledgement,
+  isAcknowledgement,
+  sha256Hex,
+  withAcknowledgement,
+} from "./acknowledgement.ts";
 import { FILE_NAME, MAX_IMAGES } from "./image.ts";
 import { type Bytes, type Identity, toHex } from "./keys.ts";
 import { checkMessage, formatMember, isMessage, type Member, MESSAGE_TYPE } from "./message.ts";
@@ -51,8 +58,12 @@ export interface Item {
   readonly to?: readonly string[];
   /** Set on a message: where its author and each person in `to` publish, as the author says. */
   readonly members?: readonly Member[];
+  /** Set on an acknowledgement or a confirmation. See "Acknowledgements" in docs/format.md. */
+  readonly acknowledgement?: Acknowledgement;
   /** The format version of its file. The rest is as the newest version has it. */
   readonly format: number;
+  /** The SHA-256 of the exact bytes of its file, as 64 lowercase hex characters. */
+  readonly hash: string;
 }
 
 export interface NewItem {
@@ -139,6 +150,17 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   };
   // Signing a reaction that readers would reject would publish nothing they can show.
   checkReaction({ type: item.type ?? "text/markdown", title: item.title, refs: item.refs ?? [], body: item.body });
+  checkAcknowledgement({
+    author: key.author,
+    type: item.type ?? "",
+    title: item.title,
+    refs: item.refs ?? [],
+    files: item.files ?? [],
+    body: item.body,
+  });
+  if (isAcknowledgement({ type: item.type ?? "" }) && item.thread !== undefined) {
+    throw new Error("an acknowledgement has no thread");
+  }
   const type = item.type ?? (item.members === undefined ? "text/markdown" : MESSAGE_TYPE);
   const members = item.members?.map(formatMember) ?? [];
   if (isMessage({ type })) {
@@ -198,6 +220,20 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
  * `isSealed`.
  */
 export async function readItem(raw: Bytes, expected?: ItemKey, encryption?: Encryption): Promise<Item> {
+  return readOne(raw, expected, encryption, false);
+}
+
+/** As `readItem`. `inCopy` is set for the copy in a confirmation. */
+async function readOne(
+  raw: Bytes,
+  expected: ItemKey | undefined,
+  encryption: Encryption | undefined,
+  inCopy: boolean,
+): Promise<Item> {
+  const acknowledged = async (item: Item): Promise<Item> =>
+    isAcknowledgement(item)
+      ? withAcknowledgement(item, inCopy, (copy, key) => readOne(copy, key, encryption, true))
+      : item;
   const file = await readSigned(raw, expected?.author);
 
   const self = parseRef(`${file.author}/${one(file, "id")}/${one(file, "version")}`);
@@ -206,14 +242,19 @@ export async function readItem(raw: Bytes, expected?: ItemKey, encryption?: Encr
   if (expected !== undefined && formatRef(expected) !== formatRef(key)) {
     throw new InvalidFile(`file is ${formatRef(key)}, not ${formatRef(expected)}`);
   }
-  const common = { key, created: time(one(file, "created"), "created"), format: file.format };
-  if (!isSealed({ type: one(file, "type") })) return { ...common, ...contentOf(file, key.author) };
+  const common = {
+    key,
+    created: time(one(file, "created"), "created"),
+    format: file.format,
+    hash: await sha256Hex(raw),
+  };
+  if (!isSealed({ type: one(file, "type") })) return acknowledged({ ...common, ...contentOf(file, key.author) });
 
   checkSealed(file);
   const opened = encryption === undefined ? undefined : await openContent(raw, file, formatRef(key), encryption);
   if (opened === undefined) return { ...common, type: PRIVATE_TYPE, refs: [], files: [], body: file.before.body };
   // A `file` header inside has no meaning yet: files are public.
-  return { ...common, ...contentOf(opened, key.author, opened.to), files: [], to: opened.to };
+  return acknowledged({ ...common, ...contentOf(opened, key.author, opened.to), files: [], to: opened.to });
 }
 
 /** What an item says, wherever it says it: in its file, or sealed in it for `to`. */
@@ -230,6 +271,7 @@ function contentOf(
   const title = optional(content, "title");
   const type = one(content, "type");
   checkReaction({ type, title, refs, body: content.body });
+  checkAcknowledgement({ author, type, title, refs, files: values(content, "file"), body: content.body });
   const members = isMessage({ type })
     ? checkMessage({
         author,

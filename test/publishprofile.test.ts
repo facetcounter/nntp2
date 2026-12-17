@@ -19,6 +19,7 @@ import { itemEdit, itemRemove } from "../src/verbs/item.ts";
 import { messageCreate } from "../src/verbs/message.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
+import { acknowledgementCreate, acknowledgementRemove } from "../src/verbs/acknowledgement.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
 import {
   repositoryDiscard,
@@ -144,6 +145,8 @@ test("nothing can be written before the profile is out, and all of it can after,
     [replyCreate, { ref: SOMEONE, text: "x" }],
     [reactionCreate, { ref: SOMEONE, emoji: "👍" }],
     [reactionRemove, { ref: SOMEONE, emoji: "👍" }],
+    [acknowledgementCreate, { ref: SOMEONE }],
+    [acknowledgementRemove, { ref: SOMEONE }],
     [messageCreate, { with: ["philLapsley"], text: "x" }],
     [itemEdit, { ref, text: "x" }],
     [itemRemove, { ref }],
