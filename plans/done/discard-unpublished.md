@@ -67,7 +67,7 @@ One that was cut short can be run again, and ends the same.
    back as well, and the list says "your profile". The copy of a connection
    that is gone is deleted at the next fetch, and one that is back is copied
    again.
-4. With "at once" under [when to publish](../ready/publish-modes.md), something waits
+4. With "at once" under [when to publish](publish-modes.md), something waits
    only after a publish that failed. It works the same then.
 5. Git may keep what was committed and not pushed in its own files for some
    weeks. The tool does not offer it, and the README says so, because someone

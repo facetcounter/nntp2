@@ -41,6 +41,7 @@ export const postCreate = defineVerb<NewPost, Signed>({
   thing: "post",
   action: "create",
   changes: true,
+  publishes: "content",
   input(given) {
     const title = titleField(given) || undefined;
     const images = imagesField(given);

@@ -93,6 +93,7 @@ export const messageCreate = defineVerb<{ with: string[]; text: string }, SentMe
   thing: "message",
   action: "create",
   changes: true,
+  publishes: "content",
   input(given) {
     onlyFields(given, "with", "text");
     return { with: withField(given), text: textField(given) };

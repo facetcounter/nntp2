@@ -115,6 +115,7 @@ What a command is called, what it takes and how it prints are in the
 |--------------------|---------------|
 | `lock.ts`          | `changing`, which lets one change finish before the next begins, and `sending`, which does that for publishes |
 | `write.ts`         | `replaceFile`, which puts a file in place whole |
+| `choice.ts`        | `publishesWhen`, `setPublishesWhen`: whether the user publishes at once |
 | `keyfile.ts`       | `createKeyFile`, `loadKeyFile`, and keeping the key file out of git |
 | `bytes.ts`         | `keepOwnBytes`, `keepBytesOf` |
 | `profile.ts`       | The profile and its `connection` lines |
@@ -127,7 +128,7 @@ What a command is called, what it takes and how it prints are in the
 | `stopped.ts`       | `stoppedGroups` and `setStopped`, the groups the user does not read |
 
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
-   file may import them. `keyfile.ts`, `bytes.ts` and `profile.ts` each import
+   file may import them. `choice.ts`, `keyfile.ts`, `bytes.ts` and `profile.ts` each import
    only from those above them in the table, and `host.ts` only from `lock.ts`.
    The others import from those and never from each other, so there is no
    loop. The one exception is `discard.ts`, which imports from `publish.ts`:
@@ -328,8 +329,10 @@ may be published, and nobody knows until the host is asked.
 1. Print an error to stderr as `nntp2 <thing> <action>: <message>`. The
    [verbs skill](../verbs/SKILL.md) says which exit code it has.
 2. Say in the message what to do next, such as which command to run first.
-3. A command that writes what the user wrote says that nothing is published
-   until you run `nntp2 repository publish`. One that signs the profile says
+3. A command that changes what the user wrote says that nothing is published
+   until you run `nntp2 repository publish`, through `sayWaits` in
+   `src/cli.ts`, which says nothing when the user publishes at once. The command
+   then publishes, and says "Published." One that signs the profile says
    what becomes public, then publishes it and says so. `identity set` asks first
    until the profile is out, because that makes the public key public.
 4. `repository publish` shows the files it will publish, public and private

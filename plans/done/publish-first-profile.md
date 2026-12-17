@@ -16,7 +16,7 @@ finds one. Posts still wait for "Publish".
    adds. A connection is a line in the profile, and the profile is one file, so
    its parts cannot go out apart from each other.
 2. It holds for everyone, whatever they chose under
-   [when to publish](../ready/publish-modes.md).
+   [when to publish](publish-modes.md).
 3. Such a verb has `publishes: "profile"` in its definition. The verb itself
    saves, as now. The app and the command then run `repository publish` with
    `{ only: "profile", confirm: true }`. So a slow network never holds up
@@ -70,7 +70,7 @@ and the index, and pushes. Posts that wait stay where they are.
 ### Left out
 
 1. Publishing the handle, the bio and the connections apart from each other.
-2. Anything about when posts are published: [publish-modes](../ready/publish-modes.md).
+2. Anything about when posts are published: [publish-modes](publish-modes.md).
 
 ## Steps
 

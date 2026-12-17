@@ -390,6 +390,10 @@ form .row {
 .look .check {
   margin-top: 6px;
 }
+/* What belongs to the choice above it, under its words and not under its button. */
+.look .under {
+  margin-left: 24px;
+}
 .readers fieldset {
   margin: 8px 0 0;
   padding: 0;

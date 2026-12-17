@@ -204,18 +204,20 @@ describe("your profile", () => {
   });
 
   test("with no origin there is nothing to copy, and it says why", () => {
-    const { stage, meDir, keyFile, profile } = status();
+    const { stage, publishes, meDir, keyFile, profile } = status();
     serve();
-    show(<Profile status={{ stage, meDir, keyFile, profile: profile! }} />);
+    show(<Profile status={{ stage, publishes, meDir, keyFile, profile: profile! }} />);
     expect(screen.queryByRole("button", { name: "Copy my connection info" })).toBeNull();
     expect(screen.getByText(/so no one can add you as a connection yet/)).toBeDefined();
   });
 
   test("with only an SSH address there is nothing to copy, and the commands that give people one are shown", () => {
-    const { stage, meDir, keyFile, profile } = status();
+    const { stage, publishes, meDir, keyFile, profile } = status();
     serve();
     const { container } = show(
-      <Profile status={{ stage, meDir, keyFile, profile: profile!, unreadableOrigin: "git@gitlab.com:a/b.git" }} />,
+      <Profile
+        status={{ stage, publishes, meDir, keyFile, profile: profile!, unreadableOrigin: "git@gitlab.com:a/b.git" }}
+      />,
     );
     expect(screen.queryByRole("button", { name: "Copy my connection info" })).toBeNull();
     expect(screen.getByText(/^No one can add you as a connection yet\. People read you over HTTPS/)).toBeDefined();

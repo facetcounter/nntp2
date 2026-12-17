@@ -9,6 +9,7 @@ export const identityCreate = defineVerb<void, Status>({
   thing: "identity",
   action: "create",
   changes: true,
+  publishes: "nothing",
   input: nothing,
   async run(paths) {
     const { stage } = await statusOf(paths);

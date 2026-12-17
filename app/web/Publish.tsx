@@ -15,6 +15,7 @@ import { Dialog, ErrorText, Notice, when } from "./common.tsx";
 import { lastFetched } from "./fetches.ts";
 import { usePanelFocus } from "./focus.ts";
 import {
+  useAtOnce,
   useConnections,
   useConnectionsBusy,
   useDiscard,
@@ -22,6 +23,7 @@ import {
   useFetchAll,
   useProfilePublish,
   usePublish,
+  usePublishError,
   usePublishing,
   usePublishProfile,
   usePublishState,
@@ -44,6 +46,7 @@ export function SyncBar() {
   const publish = usePublish();
   const publishing = usePublishing();
   const fetching = useConnectionsBusy();
+  const atOnce = useAtOnce();
   const ask = useAsk();
   const [asking, setAsking] = useState<Kind>();
   const [removing, setRemoving] = useState<Removable>();
@@ -54,6 +57,9 @@ export function SyncBar() {
   const pending = state !== undefined && state.changes.length + state.unpushed > 0;
   const stopped = state !== undefined && state.problems.length > 0;
   const last = list && lastFetched(list);
+  // Published at once, something waits only after a publish that did not work. Not while one runs, or
+  // the buttons would come and go with each thing the user does.
+  const canPublish = !atOnce || (pending && !publishing);
 
   // `Operations` shows how each is going and how it came out. Both start at
   // once: neither needs the other, and something the user writes during a long
@@ -63,28 +69,37 @@ export function SyncBar() {
     publish.mutate(shown);
     if (kind === "both") fetchAll.mutate();
   };
-  const mustAsk = state !== undefined && SECTIONS.some((s) => ask[s].on && !sectionOf(state, s).empty);
+  const mustAsk = !atOnce && state !== undefined && SECTIONS.some((s) => ask[s].on && !sectionOf(state, s).empty);
   const start = (kind: Kind) => {
     if (mustAsk) setAsking(kind);
-    else if (state !== undefined) go(kind, state);
+    else if (state !== undefined) {
+      // The button goes while it publishes.
+      if (atOnce) opener.current?.focus();
+      go(kind, state);
+    }
   };
   return (
     <div className="sync-bar">
       <div className="row">
         {/* With nothing to publish there is nothing to ask, and fetching is all there is to do. */}
-        <button
-          onClick={() => (pending ? start("both") : fetchAll.mutate())}
-          disabled={fetching || publishing || stopped || state === undefined}
-        >
-          Fetch and publish
-        </button>
+        {canPublish && (
+          <button
+            onClick={() => (pending ? start("both") : fetchAll.mutate())}
+            disabled={fetching || publishing || stopped || state === undefined}
+          >
+            Fetch and publish
+          </button>
+        )}
         <button className="secondary" onClick={() => fetchAll.mutate()} disabled={fetching}>
           {fetchAll.isPending ? "Fetching…" : "Fetch"}
         </button>
-        <button className="secondary" onClick={() => start("publish")} disabled={publishing || !pending || stopped}>
-          {publish.isPending ? "Publishing…" : "Publish"}
-        </button>
+        {canPublish && (
+          <button className="secondary" onClick={() => start("publish")} disabled={publishing || !pending || stopped}>
+            {publish.isPending ? "Publishing…" : "Publish"}
+          </button>
+        )}
         <div className="sync-state">
+          {atOnce && <span>What you write is published at once</span>}
           <span className="muted">{last === undefined ? "Nothing fetched yet" : `Last fetched ${when(last)}`}</span>
           {state !== undefined && (
             <span role="status">
@@ -101,6 +116,7 @@ export function SyncBar() {
         </div>
       </div>
       <ErrorText error={error} />
+      {atOnce && state !== undefined && <ContentWaits state={state} />}
       {state !== undefined && <ProfileWaits state={state} />}
       {state !== undefined && (
         <div id="unpublished" popover="auto" data-testid="unpublished">
@@ -145,6 +161,26 @@ export function SyncBar() {
   );
 }
 
+/**
+ * Says that something is saved and was not published at once, and why. There
+ * is no timer: the next thing the user does tries again, and so does "Publish".
+ */
+function ContentWaits({ state }: { state: PublishState }) {
+  const publishing = usePublishing();
+  const error = usePublishError();
+  // A profile that waits alone has a notice of its own. After the page is loaded again there is no
+  // error, and commits with the profile in them are then taken to have nothing else.
+  const changed = state.changes.some((c) => !c.path.endsWith("/profile.txt"));
+  const committed = state.unpushed > 0 && (!state.unpushedProfile || error !== null);
+  const waits = !publishing && (changed || committed);
+  return (
+    <>
+      <Notice className="warning">{waits && "Saved, and not published yet."}</Notice>
+      {waits && <ErrorText error={error} />}
+    </>
+  );
+}
+
 /** Says that the profile, which publishes itself, did not get through, and why, with a button to try again. */
 function ProfileWaits({ state }: { state: PublishState }) {
   const publish = usePublishProfile();
@@ -175,11 +211,12 @@ function useAsk(): Readonly<Record<Section, { readonly on: boolean; readonly set
 }
 
 /** Whether commits that were not pushed have your profile, which is public. */
-const hasProfile = (state: PublishState, section: Section) => section === "public" && state.unpushedProfile;
+export const hasProfile = (state: PublishState, section: Section) => section === "public" && state.unpushedProfile;
 
-const SECTIONS: readonly Section[] = ["public", "private"];
+export const SECTIONS: readonly Section[] = ["public", "private"];
 const TITLES: Readonly<Record<Section, string>> = { public: "Public", private: "Private" };
-const WARNINGS: Readonly<Record<Section, string>> = {
+/** What to know before something in each section is published. */
+export const WARNINGS: Readonly<Record<Section, string>> = {
   public:
     "Publishing is permanent. Anyone can copy what you publish, and you cannot take those copies back. Removing " +
     "something later only changes what your own repository serves from then on.",
@@ -362,7 +399,7 @@ function ConfirmRemove({ what, onClose }: { what: Removable; onClose: () => void
  * What stops a publish, or is worth knowing first, whichever section it is
  * about. With `onRemove`, a file that can be removed has a button for it.
  */
-function Stopping({ state, onRemove }: { state: PublishState; onRemove?: (what: Removable) => void }) {
+export function Stopping({ state, onRemove }: { state: PublishState; onRemove?: (what: Removable) => void }) {
   const busy = useFeedBusy();
   const list = useId();
   return (
@@ -405,7 +442,7 @@ function Stopping({ state, onRemove }: { state: PublishState; onRemove?: (what: 
 }
 
 /** Each file in one section that is not published, then `children`. Nothing when the section is empty. */
-function Unpublished(props: {
+export function Unpublished(props: {
   section: Section;
   state: SectionState;
   /** Whether a commit that was not pushed has your profile. */

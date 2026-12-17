@@ -5,7 +5,7 @@ import type { GroupView } from "../types.ts";
 import { ErrorText, when } from "./common.tsx";
 import { content, moveFocus } from "./focus.ts";
 import { Group } from "./Group.tsx";
-import { useGroups } from "./queries.ts";
+import { useAtOnce, useGroups } from "./queries.ts";
 import { PersonBox } from "./Readers.tsx";
 import { useNewMessage } from "./useNewMessage.ts";
 import { groupPage, PAGES } from "./usePage.ts";
@@ -86,6 +86,7 @@ function GroupList(props: { groups: readonly GroupView[]; open: string | undefin
 
 /** Choosing whom to write to, and the first message to them. */
 function NewMessage() {
+  const atOnce = useAtOnce();
   const { people, toggle, text, setText, known, error, saving, canSend, send } = useNewMessage();
   return (
     <form
@@ -140,7 +141,9 @@ function NewMessage() {
         <button type="submit" disabled={!canSend}>
           {saving ? "Saving…" : "Send"}
         </button>
-        <span className="muted small">Signed and saved. They get it once you press "Publish".</span>
+        <span className="muted small">
+          {atOnce ? "Signed, saved and published at once." : 'Signed and saved. They get it once you press "Publish".'}
+        </span>
       </div>
     </form>
   );

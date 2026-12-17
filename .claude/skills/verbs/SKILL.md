@@ -80,7 +80,7 @@ the local app's API are two ways to call them, and a script is a third.
    in the path, `/api/file/get/<public key>/<name>`, so that an `img` can name
    it.
 7. `repository publish` must have `confirm: true` in its input, and refuses
-   without. The route takes it from the body. The command sets it after
+   without, except with `atOnce: true`, as under the next rule. The route takes it from the body. The command sets it after
    `--yes` or after the user answers at the terminal. Publishing is
    permanent, so no way of calling the verb may publish by default. It must
    also have `shown`, the `hash` that `repository changes` gave with the list
@@ -91,6 +91,11 @@ the local app's API are two ways to call them, and a script is a third.
    `connection move` does. `confirm: true` in the input is a yes. The command
    asks through `asks`, and the app shows the question. Do not publish after a
    result with a question: nothing was changed.
+9. `atOnce: true` in place of `confirm` and `shown` publishes everything that is
+   saved. It is refused unless the user chose "at once", which is in `me/`, so a
+   stray request cannot publish for someone who did not. That choice was their yes
+   to each publish after it, so `repository set` needs `confirm` and `shown`
+   itself. Send `atOnce` only after a verb that `publishes` content.
 
 ## Adding a verb
 
@@ -103,11 +108,20 @@ the local app's API are two ways to call them, and a script is a third.
    verb that only reads must write nothing, because a `GET` runs it. Set
    `network` on one that changes nothing and uses the network, such as
    `connection find`. It is then a `POST`, and runs only when the user asks.
-3. Set `publishes: "profile"` on one that signs the user's profile. The verb
-   only saves, so a slow network never holds up a save, and a script that runs
-   it publishes nothing by surprise. The app and the command publish the
-   profile next, with `only: "profile"`. `repository upgrade` is the one
-   exception: it signs the posts too, so all of it waits for "Publish".
+3. Say what it `publishes`, when it changes something. The verb only saves, so a
+   slow network never holds up a save, and a script that runs it publishes
+   nothing by surprise. The app and the command do the rest.
+   1. `"profile"` is for one that signs the user's profile. The profile is
+      published next, with `only: "profile"`, whatever the user chose.
+   2. `"content"` is for one that changes what the user wrote. Only when they
+      chose "at once", `repository publish` runs next, with `atOnce`, and then
+      `connection pull`. The order is always that one, so that a connection that
+      does not answer never holds up the user's post. `repository upgrade` is one
+      of these, although it signs the profile, because it signs the posts too.
+      So is `repository set`, so that choosing "at once" sends what waits.
+   3. `"nothing"` is for the rest, such as setting up and fetching.
+
+   In the app, make the change with `useProfileChange` or `useContentChange` to match.
 4. Give it a command in `src/cli.ts` with `command`: its arguments, its
    options, and how to print its result.
 5. Add it to the commands in the [README](../../../README.md) and to
@@ -115,7 +129,8 @@ the local app's API are two ways to call them, and a script is a third.
 6. Test what it gives and what it refuses in `test/verbs.test.ts`. The tests
    there also fail for a verb with no command, and for one that is not in the
    test that compares `--json` with the route. `test/publishprofile.test.ts` fails
-   for one that changes something and is in neither of its lists.
+   for one that changes something and is in neither of its lists, and
+   `test/publishatonce.test.ts` for one that does not say what it `publishes`.
 
 ## Refusing
 
@@ -146,6 +161,6 @@ the local app's API are two ways to call them, and a script is a third.
 3. With `--json`, print nothing on standard output but the result, and ask
    nothing. An error is `{ "error": "<message>" }` on standard error, with
    the same exit code. A result that the command counts as a failure, such as
-   problems found by `repository verify`, is still printed. A profile that was
+   problems found by `repository verify`, is still printed. Something that was
    saved and could not be published is no failure: the command exits with 0,
    and `{ "notPublished": "<why>" }` is on standard error.

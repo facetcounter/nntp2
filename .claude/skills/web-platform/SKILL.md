@@ -28,7 +28,7 @@ MDN teams. How the front end's own code is built is in the
    `useId()`.
 5. Never copy a script or a style address from a guide, such as one at
    `unpkg.com` or `esm.sh`. The app loads nothing from another site, as
-   rule 13 under "The front end" in the [app skill](../app/SKILL.md) says.
+   rule 14 under "The front end" in the [app skill](../app/SKILL.md) says.
 6. Where a guide and a skill in this repository disagree, the skill wins.
    A guide does not know what this app must never do.
 

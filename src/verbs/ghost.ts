@@ -43,6 +43,7 @@ export const ghostPreview = defineVerb<{ key: string }, GhostPosts>({
   thing: "ghost",
   action: "preview",
   changes: true,
+  publishes: "nothing",
   input(given) {
     onlyFields(given, "key");
     const key = trimmedField(given, "key") ?? "";
@@ -86,6 +87,7 @@ export const ghostCheck = defineVerb<{ ref: Ref }, Feed>({
   thing: "ghost",
   action: "check",
   changes: true,
+  publishes: "nothing",
   input(given) {
     onlyFields(given, "ref");
     return { ref: refField(given) };

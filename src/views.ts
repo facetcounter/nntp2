@@ -7,10 +7,15 @@ import type { Connection, Profile } from "./profile.ts";
 /** How far a user has got with setting up their content repository. */
 export type Stage = "no-repo" | "no-key" | "no-profile" | "not-published" | "ready";
 
+/** When what the user writes is published: when they ask for it, or with each thing they do. */
+export type Publishes = "on-demand" | "at-once";
+
 export interface Status {
   /** The branch published to and read from, when the configuration names one. */
   readonly branch?: string;
   readonly stage: Stage;
+  /** The user's choice on this computer. Their profile publishes itself with either. */
+  readonly publishes: Publishes;
   readonly meDir: string;
   readonly keyFile: string;
   readonly publicKey?: string;

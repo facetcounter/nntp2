@@ -53,6 +53,7 @@ test("it opens before the user is set up, without what belongs to an identity, a
   expect(await screen.findByRole("group", { name: "Look" })).toBeDefined();
   expect(location.hash).toBe("#/preferences");
   expect(within(screen.getByRole("main")).queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("group", { name: "When to publish" })).toBeNull();
   await user.click(link("Back to setting up"));
   expect(await screen.findByRole("heading", { name: "Set up your key" })).toBeDefined();
 });

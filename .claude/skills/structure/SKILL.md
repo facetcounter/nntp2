@@ -63,6 +63,12 @@ nntp2 is in alpha.
 9. The groups that the user stopped reading are in the file `nntp2-stopped`
    beside that lock, one id on each line. `src/own/stopped.ts` reads and writes
    it.
+10. A choice that the app and the commands both follow, and that may differ on
+   another computer, is in git's own settings for `me/`, under `nntp2.`.
+   `nntp2.publish`, which `src/own/choice.ts` reads and writes, is the only one.
+   It is never published, and a change needs no restart. Not in
+   `config/local.json`, which the tools only read. One that only the page
+   follows stays in the browser.
 
 ## Settings and secrets
 

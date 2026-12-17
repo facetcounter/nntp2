@@ -26,6 +26,7 @@ export const appCheck: Verb<void, AppState> = {
   thing: "app",
   action: "check",
   changes: true,
+  publishes: "nothing",
   input: nothing,
   run: (paths) => refusing(checkForUpdate(rootOf(paths)), UpdateError),
 };
@@ -37,6 +38,7 @@ export const appUpdate: Verb<{ commit: string }, AppState> = {
   thing: "app",
   action: "update",
   changes: true,
+  publishes: "nothing",
   input(given) {
     const commit = stringField(given, "commit") ?? "";
     if (!COMMIT.test(commit)) throw new Refused('"commit" must be the whole hash that "target" gives in app show');

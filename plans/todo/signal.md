@@ -43,7 +43,7 @@ does not do".
 8. **Who reads whom, and when.** The host sees each fetch. A fetch straight
    after someone publishes, or straight before a reply, is a signal too.
 
-[publish-modes](../ready/publish-modes.md) bears on 1, 2 and 8: continuous mode
+[publish-modes](../done/publish-modes.md) bears on 1, 2 and 8: continuous mode
 publishes and pulls at the moment the user acts, which makes the times
 exact. On demand blurs them without trying to.
 

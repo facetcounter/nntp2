@@ -52,6 +52,7 @@ export const itemEdit = defineVerb<{ ref: OwnRef; title?: string; text: string; 
   thing: "item",
   action: "edit",
   changes: true,
+  publishes: "content",
   input(given) {
     const title = titleField(given);
     return {
@@ -90,6 +91,7 @@ export const itemRemove = defineVerb<{ ref: OwnRef }, RemovedItem>({
   thing: "item",
   action: "remove",
   changes: true,
+  publishes: "content",
   input: (given) => ({ ref: ownRefField(given) }),
   async run(paths, { ref }) {
     const { identity } = await ownerOf(paths, ref);

@@ -55,7 +55,8 @@ GitHub before.
    your profile: your handle, what you say about yourself and your public key.
 4. Back up `me/identity.key` somewhere private. It is your identity, and
    nobody can reset it.
-5. Write a post and press "Publish". Publishing is permanent: you can remove
+5. Write a post and press "Publish", or choose under "Preferences" to publish
+   everything at once as you do it. Publishing is permanent: you can remove
    your own copy later, but not the copies other people made.
 
 To start the app another day, open a terminal and run:
@@ -424,6 +425,7 @@ src/own/upgrade.ts signing your files again in the newest format
 src/own/host.ts  what of yours your repository has, after a push that failed
 src/own/publish.ts what is not published yet, writing the index, and publishing
 src/own/discard.ts putting your content back to what you last published
+src/own/choice.ts when the user chose to publish: on demand, or at once
 src/own/stopped.ts the groups you stopped reading
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
 src/copies.ts    making, updating, reading and deleting a copy of someone you do not follow (Node only)
@@ -479,6 +481,8 @@ nntp2 repository upgrade                       sign your older files again in th
 nntp2 repository publish [--only profile] [--yes]
                                                verify, commit and push me/
 nntp2 repository discard [--yes]               put your content back to what you last published
+nntp2 repository set --publish <at-once | on-demand> [--yes]
+                                               choose when what you write is published
 nntp2 connection list                          list your connections and their copies
 nntp2 connection find <GitHub username or address>
                                                see whose profile is there, and add nothing
@@ -615,12 +619,27 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    that git ignores. What a publish committed and could not push, git can keep
    in its own directory in `me/` for some weeks, also after you discard it. So
    this is no way to wipe something from your disk.
+   **`repository set --publish at-once`** publishes everything you do from then
+   on, as you do it. It shows what waits now, which goes out too, says that the
+   time of each thing you do can be seen by anyone, and asks once; `--yes` skips
+   the question, and `--json` needs it. It refuses before your profile is
+   published, and when something stops a publish. After that, each command that
+   changes what you wrote publishes everything that is saved, and then fetches
+   as `connection pull` does, with no question. It prints "Published." If
+   publishing fails, the change is saved, the command says why on standard
+   error, and it still exits 0. The next thing you do tries again, and so does
+   `repository publish`. A connection that cannot be reached is a warning, and
+   never holds up what you wrote. `--publish on-demand` goes back to waiting for
+   `repository publish`, and asks nothing. The choice is `nntp2.publish` in
+   git's own settings for `me/`. The app uses the same one, it is never
+   published, and another computer has its own. Your profile publishes itself
+   with either.
 
    `repository upgrade` signs those again in the newest version, at the same
    paths and with the same ids, versions and times, so replies to them still
    find them. It changes all of them or, if one cannot be changed, none. It
    publishes nothing, not even your profile, which waits for `repository
-   publish` with the rest. You never have to: people with the newest nntp2 read
+   publish` with the rest, unless you publish at once. You never have to: people with the newest nntp2 read
    older files as they are. After you upgrade and publish, people who have not
    updated cannot read them until they do. Your profile moves forward by
    itself the next time it changes.
@@ -641,7 +660,9 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    or with standard input when there is no `-m`, and an optional title. It
    writes it to `<public key>/<contentid>/1.txt` and never over a file
    that is there. It refuses an empty post and a text over 65,536 characters,
-   and needs a published profile first. It prints the key. It does not publish.
+   and needs a published profile first. It prints the key. It does not publish,
+   unless you chose to publish at once, as under `repository publish`. That
+   holds for each command below that says it does not publish.
 
    `--image` puts a JPEG, PNG, GIF or WebP image after the text, up to four
    times, each with an `--alt` that says what it shows. The text may then be
@@ -872,11 +893,22 @@ The page has three parts:
    change it, or add or remove a connection. If that fails, the bar says so
    and why, with "Try again". A post, reply or reaction of yours that cannot
    be read, and an image that no post uses, have "Remove" beside them there. A
-   program that is killed while it saves a post can leave either. Below the
-   bar is the box for a new post, then the feed.
+   program that is killed while it saves a post can leave either.
 
-**Preferences** holds how the app behaves in this browser. A choice there
-takes effect at once and is never published:
+   With "At once" chosen under "Preferences", the bar says "What you write is
+   published at once". Each thing you do is saved and shows, then is published,
+   and then the app fetches. The box in the left column says how that goes.
+   "Publish" and "Fetch and publish" are there only while something waits,
+   which is after a publish that failed, and they do not ask. The bar then says
+   "Saved, and not published yet", and why. The next thing you do tries again.
+   Nothing is published or fetched by a timer. Several things done close
+   together share a publish.
+
+
+   Below the bar is the box for a new post, then the feed.
+
+**Preferences** holds how the app behaves. A choice there is kept on this
+computer, takes effect at once and is never published:
 
 1. **Look.** "Match the system", which is the choice at first, "Light" or
    "Dark". "More themes" has twelve light and twelve dark themes, one of each
@@ -884,8 +916,12 @@ takes effect at once and is never published:
    are all easy to read: text has the contrast that
    [WCAG 2.2](https://www.w3.org/TR/WCAG22/) asks for at level AA.
    `app/web/themes/NOTICE.md` says whose they are.
-2. **Publishing.** Whether "Publish" asks first, with one choice for what is
-   public and one for what is private. It shows once you are set up.
+2. **Publishing.** "When to publish" is "When I press Publish", which is the
+   choice at first, or "At once". "At once" asks one time, with what waits now
+   and what it means, and runs the same code as `nntp2 repository set`. Under the
+   first is whether "Publish" asks, with one choice for what is public and one
+   for what is private. That one is for this browser alone. All of it shows once
+   you are set up.
 
 Pressing a connection shows only the threads they are part of: those where
 they posted, replied or reacted. Pressing more than one shows the threads
@@ -896,7 +932,7 @@ The feed:
 
 1. A box above the feed takes an optional title and the text. "Post" runs
    the same code as `nntp2 post create`, and the top of the page then shows a
-   change not published. "Add image" adds up to four images, each with a box for a
+   change not published, unless you publish at once. "Add image" adds up to four images, each with a box for a
    description. An image stays in the page until you post, so one you drop
    is never in `me/`. For an image over 5 MB, the app offers to make it
    smaller. "Private" lists your connections with a box for each, and says what
