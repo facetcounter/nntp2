@@ -476,11 +476,14 @@ export const useEditMessage = () =>
     done: "Saved your edit.",
   });
 export const useRemoveMessage = () =>
-  useChange(GROUPS, groupsFrom(api.remove), {
-    doing: "Removing it…",
-    failed: "Could not remove it.",
-    done: "Removed it from your repository.",
-  });
+  useChange(
+    GROUPS,
+    async (ref: string) => {
+      const { groups = [], sent } = await api.remove(ref);
+      return { groups, sent };
+    },
+    { doing: "Removing it…", failed: "Could not remove it.", done: "Removed it from your repository." },
+  );
 /** Whether a change to a group or to a message of yours is running. A fetch is not one: you can write meanwhile. */
 export const useGroupsBusy = () => useIsMutating({ mutationKey: GROUPS }) > 0;
 
@@ -508,5 +511,20 @@ export function usePublish() {
   );
 }
 
-/** Whether anything is being published. */
+/** Discards what is not published, when that has the `hash` it is given. It waits for a publish, and is read again as one. */
+export function useDiscard() {
+  const client = useQueryClient();
+  return useChange(
+    PUBLISH,
+    (shown: string) => api.discard(shown),
+    {
+      doing: "Discarding your changes…",
+      failed: "Could not discard your changes.",
+      done: "Discarded what you had not published.",
+    },
+    { scope: ONE_PUBLISH, onError: () => void client.invalidateQueries({ queryKey: PUBLISH }) },
+  );
+}
+
+/** Whether anything is being published or discarded. */
 export const usePublishing = () => useIsMutating({ mutationKey: PUBLISH }) > 0;

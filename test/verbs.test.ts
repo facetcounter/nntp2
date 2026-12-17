@@ -33,6 +33,7 @@ import { replyCreate } from "../src/verbs/reply.ts";
 import {
   repositoryChanges,
   repositoryCreate,
+  repositoryDiscard,
   repositoryInit,
   repositoryPublish,
   repositoryUpgrade,
@@ -234,6 +235,7 @@ test("repository changes lists what publish then publishes, and publish needs co
     unpushedPrivate: 0,
     unpushedPublic: 0,
     unpushedProfile: false,
+    discards: [],
     problems: [],
     removable: [],
     warnings: [],
@@ -370,7 +372,7 @@ test("items are signed, edited and removed, and each verb gives the feed as it t
   await assert.rejects(run(itemRemove, paths, { ref: edited.key }), /you have no content/);
   const all = await run(itemRemove, paths, { ref: `${author}/${id}` });
   assert.equal(all.threads[0]!.item, undefined);
-  assert.deepEqual(await run(feedShow, paths), all);
+  assert.deepEqual({ ...(await run(feedShow, paths)), sent: "no" }, all);
 });
 
 test("an image is cleaned into a post, and file get gives its bytes", async () => {
@@ -406,13 +408,15 @@ test("what a killed save leaves stops a publish, and can be removed: first the i
   const broken = await run(repositoryChanges, paths);
   assert.equal(broken.problems.length, 2, "the image looks unused as well");
   assert.match(broken.problems[1]!, /Put the posts that cannot be read right first/);
-  assert.deepEqual(broken.removable, [{ problem: broken.problems[0], kind: "item", ref: key, path: `${key}.txt` }]);
+  assert.deepEqual(broken.removable, [
+    { problem: broken.problems[0], kind: "item", ref: key, path: `${key}.txt`, sent: "no" },
+  ]);
   await assert.rejects(run(fileRemove, paths, { name }), Refused, "the broken post could be the one that uses it");
 
   await run(itemRemove, paths, { ref: key });
   const left = await run(repositoryChanges, paths);
   assert.deepEqual(left.removable, [
-    { problem: left.problems[0], kind: "image", ref: name, path: `${pk}/files/${name}` },
+    { problem: left.problems[0], kind: "image", ref: name, path: `${pk}/files/${name}`, sent: "no" },
   ]);
   const clean = await run(fileRemove, paths, { name });
   assert.deepEqual([clean.problems, clean.removable], [[], []]);
@@ -443,7 +447,7 @@ test("file remove as a command deletes an image that no post uses", async () => 
   fs.rmSync(path.join(paths.meDir, path.dirname(key)), { recursive: true });
   const done = nntp2(paths, "file", "remove", name);
   assert.equal(done.status, 0, done.err);
-  assert.match(done.out, /copies may remain/);
+  assert.match(done.out, /never published, so nobody has it/);
   assert.ok(!fs.existsSync(path.join(paths.meDir, identity.publicKey, "files", name)));
 });
 
@@ -606,6 +610,7 @@ test("a command with --json prints what its route sends", async () => {
     { verb: repositoryPublish, args: () => ["--yes"], body: () => shownNow(byRoute), reads: repositoryChanges },
     { verb: reactionRemove, args: (k) => [k, "👍"], body: (ref) => ({ ref, emoji: "👍" }), reads: feedShow },
     { verb: itemEdit, args: (k) => [k, "-m", "More"], body: (ref) => ({ ref, text: "More" }), reads: feedShow },
+    { verb: repositoryDiscard, args: () => ["--yes"], body: () => shownNow(byRoute), reads: repositoryChanges },
     { verb: itemRemove, args: (k) => [k], body: (ref) => ({ ref }), reads: feedShow },
     {
       verb: connectionRemove,
@@ -636,8 +641,8 @@ test("a command with --json prints what its route sends", async () => {
 
   /** The result without what only this change gives, which no later read has. */
   const state = (result: Record<string, unknown>) => {
-    const { key, removed, upgraded, feed, ...rest } = result;
-    void [key, removed, upgraded];
+    const { key, removed, sent, upgraded, feed, ...rest } = result;
+    void [key, removed, sent, upgraded];
     return feed ?? rest;
   };
   /** Every field in a result, by its path, with the place in a list left out. */

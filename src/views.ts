@@ -150,6 +150,21 @@ export interface Change {
   readonly private: boolean;
 }
 
+/**
+ * Whether something of yours was published, as far as this computer knows.
+ * With `maybe` it was in a publish that failed, and can have arrived all the
+ * same: the host has not been asked.
+ */
+export type Sent = "no" | "yes" | "maybe";
+
+/** One file that discarding would change. */
+export interface Discarded extends Pick<Change, "path" | "what" | "private"> {
+  /** `deleted`: it was never published. `undone`: it goes back to what is published. `back`: it was removed. */
+  readonly becomes: "deleted" | "undone" | "back";
+  /** Set when an earlier publish that failed had it. If that arrived, what it sent stays. */
+  readonly unsure?: true;
+}
+
 /** A file that stops a publish and can be deleted from your tree. */
 export interface Removable {
   /** What `problems` says about it. */
@@ -160,6 +175,7 @@ export interface Removable {
   readonly ref: string;
   /** Relative to the repository, with `/` between parts. */
   readonly path: string;
+  readonly sent: Sent;
 }
 
 /** What is saved in your content repository and not published yet. */
@@ -180,6 +196,8 @@ export interface PublishState {
   readonly unpushedPublic: number;
   /** Whether any of them changed the profile. It publishes itself, so an earlier publish of it failed. */
   readonly unpushedProfile: boolean;
+  /** What discarding everything that is not published would change. */
+  readonly discards: readonly Discarded[];
   /** What would stop a publish. A publish needs this to be empty. */
   readonly problems: readonly string[];
   /** Those of them that deleting one file puts right. Never a file that only needs a newer nntp2. */
@@ -190,6 +208,11 @@ export interface PublishState {
   readonly older: number;
   /** What changed in the format since the oldest of those, one sentence for each version. */
   readonly upgrades: readonly string[];
+}
+
+/** What removing an image gives: what is not published now, and whether the image was. */
+export interface RemovedFile extends PublishState {
+  readonly sent: Sent;
 }
 
 /** What upgrading gives: what is not published now, and what the upgrade did. */
@@ -224,6 +247,8 @@ export interface ItemView {
   readonly files: readonly string[];
   /** Set when only some people can read it. */
   readonly private?: PrivateView;
+  /** Whether any version of it was published. Only on your own. */
+  readonly sent?: Sent;
   /** Set when the author is a ghost: neither you nor a connection. It was found in their repository when you asked. */
   readonly ghost?: true;
   /** What the author of the post it was found under calls a ghost, when that person follows them. */
@@ -399,6 +424,8 @@ export interface MessageView {
   readonly text: string;
   /** Set on one of yours that you have not published, or whose last edit you have not. */
   readonly unpublished?: true;
+  /** Whether any version of it was published. Only on your own. */
+  readonly sent?: Sent;
 }
 
 /** Everyone that some messages are between. See "Messages" in docs/format.md. */
@@ -434,7 +461,7 @@ export interface SentMessage extends Groups {
 }
 
 /** What removing an item gives. `groups` is there when it was a message. */
-export type RemovedItem = Feed & Partial<Groups>;
+export type RemovedItem = Feed & Partial<Groups> & { readonly sent: Sent };
 
 /** What signing an item gives. */
 export interface Signed {
@@ -450,9 +477,10 @@ export interface Signed {
 /** What reacting gives. There is no `key` when you already had that emoji there, and nothing was written. */
 export type Reacted = Partial<Pick<Signed, "key">> & Pick<Signed, "feed" | "notes">;
 
-/** What taking a reaction back gives: the feed, and how many reactions were removed. */
+/** What taking a reaction back gives: the feed, how many reactions were removed, and whether one was published. */
 export interface Unreacted extends Feed {
   readonly removed: number;
+  readonly sent: Sent;
 }
 
 /** A commit of the code that this copy does not have yet. */

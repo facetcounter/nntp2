@@ -530,6 +530,14 @@ export interface Author {
   readonly email: string;
 }
 
+const authorEnv = ({ name, email }: Author): NodeJS.ProcessEnv => ({
+  ...process.env,
+  GIT_AUTHOR_NAME: name,
+  GIT_AUTHOR_EMAIL: email,
+  GIT_COMMITTER_NAME: name,
+  GIT_COMMITTER_EMAIL: email,
+});
+
 /**
  * Commits exactly `paths`, as they are in the working tree, and nothing else
  * that may be staged. It finishes what one that was stopped had staged. The
@@ -537,13 +545,7 @@ export interface Author {
  * configuration says.
  */
 export function commit(dir: string, paths: readonly string[], message: string, author: Author): void {
-  const env = {
-    ...process.env,
-    GIT_AUTHOR_NAME: author.name,
-    GIT_AUTHOR_EMAIL: author.email,
-    GIT_COMMITTER_NAME: author.name,
-    GIT_COMMITTER_EMAIL: author.email,
-  };
+  const env = authorEnv(author);
   // On standard input, because there can be more paths than fit in the arguments of a program.
   const run = (args: readonly string[], input: readonly string[]) =>
     gitOn(dir, ["-c", "commit.gpgsign=false", ...args], input.map((p) => `${p}\0`).join(""), env).toString("utf8");
@@ -603,6 +605,11 @@ export function publishedBase(dir: string): string | undefined {
 function publishedRefs(dir: string): string[] {
   const [from] = published(dir);
   if (from === "@{upstream}") return [from];
+  return originRefs(dir);
+}
+
+/** Every branch of `origin`, as last fetched or pushed to. */
+function originRefs(dir: string): string[] {
   const refs = gitOn(dir, ["for-each-ref", "--format=%(refname)", "refs/remotes/origin"], "").toString("utf8");
   return refs.split("\n").filter((line) => line !== "");
 }
@@ -610,6 +617,142 @@ function publishedRefs(dir: string): string[] {
 /** Whether `origin` had `file`, a path relative to the repository, when it was last fetched or pushed to. No network. */
 export function isPublished(dir: string, file: string): boolean {
   return publishedRefs(dir).some((ref) => git(dir, ["cat-file", "-e", `${ref}:${file}`]).status === 0);
+}
+
+/**
+ * The commits that `HEAD` has and no branch of `origin` is known to have had,
+ * newest first. Stricter than `unpushed`, which looks at one branch: a commit
+ * that is on any of them reached the host, and must never be replaced. No network.
+ */
+export function unsentCommits(dir: string): string[] {
+  return hasCommits(dir) ? listCommits(dir, ["HEAD", "--not", "--remotes=origin"]) : [];
+}
+
+/** The newest commit of `HEAD` that `origin` is known to have had, or undefined when there is none. No network. */
+export function sentBase(dir: string): string | undefined {
+  const refs = originRefs(dir);
+  if (refs.length === 0 || !hasCommits(dir)) return undefined;
+  const { status, stdout } = git(dir, ["merge-base", "HEAD", ...refs]);
+  if (status !== 0 && status !== 1) throw new Error(`could not compare ${dir} with what is published`);
+  return status === 0 ? stdout.trim() : undefined;
+}
+
+/** The path of every file under `under` that a commit which `origin` is known to have had changed. No network. */
+export function everSent(dir: string, under: string): Set<string> {
+  return namesIn(dir, ["--remotes=origin"], under);
+}
+
+/** The path of every file under `under` that one of `unsentCommits` changed. */
+export function inUnsent(dir: string, under: string): Set<string> {
+  return hasCommits(dir) ? namesIn(dir, ["HEAD", "--not", "--remotes=origin"], under) : new Set();
+}
+
+function namesIn(dir: string, range: readonly string[], under: string): Set<string> {
+  // With no such branch, `--remotes` names nothing, and `git log` would fall back to `HEAD`.
+  if (range[0] !== "HEAD" && originRefs(dir).length === 0) return new Set();
+  const args = ["-c", "log.showSignature=false", "log", "--format=", "--name-only", "--no-renames", "-m", "-z"];
+  const out = gitOn(dir, [...args, ...range, "--", `:(literal)${under}`], "").toString("utf8");
+  return new Set(out.split("\0").filter((name) => name !== ""));
+}
+
+/** Where `fetchOwnBranch` keeps the commit that it found. It is never pushed. */
+const ON_HOST = "refs/nntp2/on-host";
+
+/**
+ * Asks the host which commit it has on the branch that is checked out at
+ * `dir`, with no sign-in, and fetches it. Returns undefined when it has no
+ * such branch. Changes no file and not `HEAD`. What `origin` is known to have
+ * is brought up to date, and never goes back to an older commit: one that was
+ * there once was published. Throws when the host cannot be read.
+ */
+export async function fetchOwnBranch(dir: string): Promise<string | undefined> {
+  const branch = currentBranch(dir);
+  if (branch === undefined) throw new Error(`${dir} is on no branch`);
+  const location = remoteUrl(dir);
+  if (location === undefined) throw new Error(`${dir} has no origin`);
+  // An empty `--refmap` keeps git from moving its own note of the branch, also to an older commit.
+  const args = ["fetch", "--quiet", "--progress", "--no-tags", "--refmap=", "origin"];
+  try {
+    await readFrom(location, [...args, `+refs/heads/${branch}:${ON_HOST}`], dir, TRANSFER);
+  } catch (e) {
+    if (e instanceof Error && /couldn't find remote ref/i.test(e.message)) return undefined;
+    throw e;
+  }
+  const found = (await gitAsync(["rev-parse", "--verify", ON_HOST], dir)).trim();
+  const known = `refs/remotes/origin/${branch}`;
+  if (!hasRemoteBranch(dir, branch) || isAhead(dir, known, found)) await gitAsync(["update-ref", known, found], dir);
+  return found;
+}
+
+/** Whether `commit` was checked out at `dir` at some time, as far as git remembers. */
+export function wasHere(dir: string, commit: string): boolean {
+  const { status, stdout } = git(dir, ["rev-list", "--walk-reflogs", "HEAD"]);
+  return status === 0 && stdout.split("\n").includes(commit);
+}
+
+/**
+ * Makes one commit of what `HEAD` has, straight after `base`, and puts the
+ * branch on it, in place of the commits since. Each path in `back` is as it
+ * is in `base`. With nothing that differs from `base`, the branch goes back to
+ * that. Changes no file. The caller makes sure that the host has no commit
+ * that this takes away. One that is stopped leaves the old commits or the new one.
+ */
+export function replaceCommits(
+  dir: string,
+  base: string | undefined,
+  back: readonly string[],
+  message: string,
+  author: Author,
+): void {
+  const head = headCommit(dir);
+  if (head === undefined || head === base) return;
+  const [, ...parents] = gitOn(dir, ["rev-list", "--parents", "-n", "1", head], "").toString("utf8").trim().split(" ");
+  // It is one commit already.
+  if (back.length === 0 && parents.join() === (base ?? "")) return;
+
+  const was = base === undefined ? new Map<string, string>() : filesAt(dir, base);
+  // Each is `<mode> <name>`, a tab and the path. The mode 0 takes the path out.
+  const entries = back.map((file) => `${was.get(file) ?? `0 ${"0".repeat(head.length)}`}\t${file}\0`).join("");
+  const own = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-index-")), "index");
+  const env = { ...authorEnv(author), GIT_INDEX_FILE: own };
+  const ask = (args: readonly string[], input = "") => gitOn(dir, args, input, env).toString("utf8").trim();
+  try {
+    ask(["read-tree", head]);
+    ask(["update-index", "-z", "--index-info"], entries);
+    const tree = ask(["write-tree"]);
+    const same = base !== undefined && tree === ask(["rev-parse", `${base}^{tree}`]);
+    const after = base === undefined ? [] : ["-p", base];
+    const next = same ? base : ask(["-c", "commit.gpgsign=false", "commit-tree", tree, ...after], `${message}\n`);
+    ask(["update-ref", "-m", "nntp2: replace what was not published", "HEAD", next, head]);
+  } finally {
+    fs.rmSync(path.dirname(own), { recursive: true, force: true });
+  }
+  // Or git would go on listing them as staged.
+  gitOn(dir, ["update-index", "-z", "--index-info"], entries);
+}
+
+/** The mode and the name of the bytes of each file in `commit`, by its path. */
+function filesAt(dir: string, commit: string): Map<string, string> {
+  const lines = gitOn(dir, ["ls-tree", "-r", "-z", commit], "").toString("utf8").split("\0");
+  return new Map(
+    lines
+      .filter((line) => line !== "")
+      .map((line) => {
+        const tab = line.indexOf("\t");
+        const [mode, , name] = line.slice(0, tab).split(" ");
+        return [line.slice(tab + 1), `${mode} ${name}`];
+      }),
+  );
+}
+
+/** Puts the branch checked out at `dir` on `commit`. Changes no file, and nothing that is staged. */
+export async function moveBranch(dir: string, commit: string): Promise<void> {
+  await gitAsync(["update-ref", "-m", "nntp2: discard what was not published", "HEAD", commit], dir);
+}
+
+/** Takes back what is staged under `paths`. Changes no file. */
+export async function unstage(dir: string, paths: readonly string[]): Promise<void> {
+  await gitAsync(["reset", "--quiet", "HEAD", "--", ...paths.map((p) => `:(literal)${p}`)], dir, undefined, LONG);
 }
 
 /** Runs git on `input`, and gives the bytes it prints. */

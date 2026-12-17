@@ -182,14 +182,14 @@ describe("responding", () => {
       thread(item(BRIAN, "post"), [], [reaction("🎉", [PHIL], { names: ["phil"] }), reaction("👍", [ME, PHIL])]),
     ]);
     vi.mocked(api.react).mockResolvedValue(signed(thread(item(BRIAN, "post"), [], [reaction("👍", [ME])])));
-    vi.mocked(api.unreact).mockResolvedValue(feed(thread(item(BRIAN, "post"))));
+    vi.mocked(api.unreact).mockResolvedValue({ ...feed(thread(item(BRIAN, "post"))), removed: 1, sent: "yes" });
     expect(press("🎉 1, phil").title).toBe("phil");
     await user.click(press("🎉 1, phil"));
     expect(api.react).toHaveBeenCalledExactlyOnceWith({ ref: `${BRIAN}/post/1`, emoji: "🎉" });
     expect(api.unreact).not.toHaveBeenCalled();
     await user.click(await screen.findByRole("button", { name: "👍 1" }));
     expect(api.unreact).toHaveBeenCalledExactlyOnceWith({ ref: `${BRIAN}/post/1`, emoji: "👍" });
-    expect(await screen.findByText(/copies may remain/)).toBeDefined();
+    expect(await screen.findByText(/Copies may remain\./)).toBeDefined();
   });
 
   test("an emoji that is already there is not offered again", async () => {
@@ -219,11 +219,11 @@ describe("responding", () => {
 
   test("what was done is said in a place that was there before", async () => {
     const { user } = await draw([thread(item(BRIAN, "post"), [], [reaction("👍", [ME])])]);
-    vi.mocked(api.unreact).mockResolvedValue(feed(thread(item(BRIAN, "post"))));
+    vi.mocked(api.unreact).mockResolvedValue({ ...feed(thread(item(BRIAN, "post"))), removed: 1, sent: "yes" });
     const places = screen.getAllByRole("status");
     expect(said()).toBe("");
     await user.click(press("👍 1"));
-    expect(places).toContain((await screen.findByText(/copies may remain/)).closest('[role="status"]'));
+    expect(places).toContain((await screen.findByText(/Copies may remain\./)).closest('[role="status"]'));
   });
 
   test("nothing can be typed in a reply while it is saved, and one that fails can be changed again", async () => {
@@ -313,10 +313,11 @@ describe("your own", () => {
 
   test("a removal asks first, and says that copies may remain", async () => {
     const { user } = await draw([thread(item(ME, "mine"))]);
-    vi.mocked(api.remove).mockResolvedValue(feed());
+    vi.mocked(api.remove).mockResolvedValue({ ...feed(), sent: "yes" });
     const dialog = () => within(screen.getByRole("dialog", { name: "Remove this post?" }));
     await user.click(press("Remove"));
     expect(dialog().getByText(/every version of it/)).toBeDefined();
+    expect(dialog().getByText("Copies may remain.")).toBeDefined();
     expect(dialog().getAllByRole("button")[0]!.textContent, "the first button gets the focus").toBe("Cancel");
     await user.click(press("Cancel", dialog()));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -326,9 +327,23 @@ describe("your own", () => {
     await user.click(press("Remove", dialog()));
     expect(screen.queryByRole("dialog"), "it closes at once").toBeNull();
     expect(api.remove).toHaveBeenCalledExactlyOnceWith(`${ME}/mine`);
-    expect((await screen.findByText(/copies may remain/)).textContent).toMatch(/^Removed from your repository\./);
+    expect((await screen.findByText(/Copies may remain\./)).textContent).toMatch(/^Removed from your repository\./);
     expect(screen.getByText("No posts yet.")).toBeDefined();
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Feed" }));
+  });
+
+  test.each([
+    ["no", "This was never published, so nobody has it."],
+    ["maybe", "An earlier publish may have sent it."],
+  ] as const)("a removal of what was published: %s, says so before and after", async (sent, words) => {
+    const { user } = await draw([thread(item(ME, "mine", { sent }))]);
+    vi.mocked(api.remove).mockResolvedValue({ ...feed(), sent });
+    await user.click(press("Remove"));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(words)).toBeDefined();
+    await user.click(press("Remove", dialog));
+    expect(await screen.findByText(`Removed from your repository. ${words}`)).toBeDefined();
+    expect(screen.queryByText(/Copies may remain/)).toBeNull();
   });
 
   test("a removal that fails says so above the feed, and the reply stays", async () => {

@@ -169,6 +169,7 @@ export const item = (author: string, id: string, change: Partial<ItemView> = {})
   type: "text/markdown",
   text: `The text of ${id}`,
   files: [],
+  ...(author === ME ? { sent: "yes" } : {}),
   ...change,
 });
 
@@ -213,6 +214,7 @@ export const message = (author: string, id: string, change: Partial<MessageView>
   created: MONDAY,
   edited: false,
   text: `The text of ${id}`,
+  ...(author === ME ? { sent: "yes" } : {}),
   ...change,
 });
 
@@ -248,6 +250,7 @@ export const unpublished = (change: Partial<PublishState> = {}): PublishState =>
   unpushedPrivate: 0,
   unpushedPublic: 0,
   unpushedProfile: false,
+  discards: [],
   problems: [],
   removable: [],
   warnings: [],

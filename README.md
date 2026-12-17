@@ -401,7 +401,9 @@ src/own/profile.ts your profile and its connections
 src/own/repository.ts cloning me/, and your status
 src/own/items.ts new items, images, edits, removals, reactions
 src/own/upgrade.ts signing your files again in the newest format
+src/own/host.ts  what of yours your repository has, after a push that failed
 src/own/publish.ts what is not published yet, writing the index, and publishing
+src/own/discard.ts putting your content back to what you last published
 src/own/stopped.ts the groups you stopped reading
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
 src/copies.ts    making, updating, reading and deleting a copy of someone you do not follow (Node only)
@@ -456,6 +458,7 @@ nntp2 repository changes                       list what is not published yet
 nntp2 repository upgrade                       sign your older files again in the newest format
 nntp2 repository publish [--only profile] [--yes]
                                                verify, commit and push me/
+nntp2 repository discard [--yes]               put your content back to what you last published
 nntp2 connection list                          list your connections and their copies
 nntp2 connection find <GitHub username or address>
                                                see whose profile is there, and add nothing
@@ -548,8 +551,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    0, because it did what you asked. `repository publish --only profile` tries
    again, and so does your next change to your profile. It sends the profile,
    `.gitignore`, a list of what you had published, and whatever an earlier
-   publish committed and could not push. If that holds something you have
-   removed since, the profile waits for a whole `repository publish`.
+   publish committed and could not push, without what you have removed or
+   changed since.
 4. `repository publish` checks that git ignores the key file and does not
    track it, and that no commit it would push holds your key, even one that a
    later commit removed it from. If one does, it publishes nothing and gives
@@ -562,8 +565,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    changed or removed, in two lists, "Public" and "Private". Each has a
    warning of its own: that publishing is permanent, and what a private post
    does not protect. It asks once, before it does anything; `--yes` skips the question,
-   and `--json` needs it. A push that fails leaves the commit, and the next
-   `repository publish` pushes it. It never pulls, merges or forces. It
+   and `--json` needs it. It never pulls, merges or forces. It
    writes `index.json`, the list of what you publish, and commits it with the
    rest. A list that is missing or out of date is not a change by itself: the
    next publish of anything brings it up to date. It refuses an image that is
@@ -571,6 +573,26 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    everything in your tree comes to more than 500 MB. `repository changes`
    shows the same list, and what would stop a publish, and publishes nothing. It
    also says how many of your files are in an older version of the format.
+
+   **When a push fails**, the commit stays on this computer. It may have
+   arrived all the same, so the next publish first reads your repository. What
+   arrived is published, and stays. What did not is replaced by one commit of
+   what you have now, so something you removed or changed in the meantime is
+   never sent. If your repository cannot be read, or has commits that this
+   computer does not, nothing is published, and the command says why. One
+   publish waits up to 10 seconds for another that is still being sent.
+
+   `repository discard` puts everything back to what you last published. What
+   is new is deleted, every edit is undone, and what you removed is back. It
+   lists each change with what becomes of it, and asks; `--yes` skips the
+   question, and `--json` needs it. **There is no undo, and no copy is kept.**
+   After a push that failed it reads your repository first, as a publish does,
+   and what arrived stays. If it cannot read it, it discards nothing.
+   Otherwise it uses no network. It changes nothing in `me/` but `.gitignore`
+   and the files in `<public key>/`, and leaves your key file and the files
+   that git ignores. What a publish committed and could not push, git can keep
+   in its own directory in `me/` for some weeks, also after you discard it. So
+   this is no way to wipe something from your disk.
 
    `repository upgrade` signs those again in the newest version, at the same
    paths and with the same ids, versions and times, so replies to them still
@@ -623,8 +645,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    "Reactions" in the [format](docs/format.md) defines it. If you already
    have that emoji on that content, in any version, it writes nothing.
    `reaction remove` deletes every reaction of yours with that emoji on that
-   content, from your own tree, and says that copies may remain. Neither
-   publishes.
+   content, from your own tree, and says whether one was published, as
+   `item remove` does. Neither publishes.
 9. `item edit` signs the next version of your own content. `<content>` is a
    content id, or a reference with your public key. It keeps the earlier
    versions, the `type` and every `ref`, each image that the new text still
@@ -635,9 +657,11 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    refuses, unless you give `--leave-out`. To change who can read a post,
    remove it and write another.
 10. `item remove` deletes every version of your own content, or only the one
-    version given, from your tree, and says that copies may remain. Images
-    that nothing else of yours uses go too. Git keeps every image ever
-    pushed, so this does not make your repository smaller.
+    version given, from your tree. It then says which of three is so: it was
+    never published, so nobody has it; it was, and copies may remain; or it
+    was in a publish that failed, which may have sent it. Images that nothing
+    else of yours uses go too. Git keeps every image ever pushed, so this does
+    not make your repository smaller.
 11. `connection remove` takes a connection's line out of your profile and
     deletes its copy. Name it by its public key or the name of its copy. It
     says that the line was public while it was there.
@@ -786,25 +810,28 @@ The page has three parts:
    updates", or, when there is a new version, "Update". "Fetch" looks for one
    too. Until you are set up, that box is under the step you are on.
 3. **The main column** starts with a bar that stays in view as you scroll:
-   "Fetch and publish", "Fetch" and "Publish". "Publish" shows each file
-   that is not published, what it is and whether it is new, changed or
-   removed, with the warning, and publishes when you confirm. "Fetch and
-   publish" asks the same, then does both. With nothing to publish it only
-   fetches. The question closes when you answer, and you can go on while
-   it runs. Something you write after that waits for the next publish. If
-   something else changed what there is to publish since you were shown it, such
-   as a command in a terminal, nothing is published and you are shown it again.
-   "Don't show this again" makes both publish at once from then on. It is
-   kept in the browser, for one identity on one branch, and "Ask before
-   publishing" under "Preferences" turns the question back on. At the right of the buttons is when you last fetched, and
-   under it how much is not published, such as "2 changes not published".
-   Pressing that shows the list without publishing, and what stops a
-   publish if something does. Your profile does not wait for "Publish": it is
-   published by itself when you change it, or add or remove a connection. If
-   that fails, the bar says so and why, with "Try again". A post, reply or reaction of yours that cannot be
-   read, and an image that no post uses, have "Remove" beside them there. A
-   program that is killed while it saves a post can leave either. Below the bar is the box for a new post, then
-   the feed.
+   "Fetch and publish", "Fetch" and "Publish". "Publish" shows each file that
+   is not published, what it is and whether it is new, changed or removed,
+   with the warning, and publishes when you confirm. "Fetch and publish" asks
+   the same, then does both. With nothing to publish it only fetches. The
+   question closes when you answer, and you can go on while it runs. Something
+   you write after that waits for the next publish. If something else changed
+   what there is to publish since you were shown it, such as a command in a
+   terminal, nothing is published and you are shown it again. "Don't show this
+   again" makes both publish at once from then on. It is kept in the browser,
+   for one identity on one branch, and "Ask before publishing" under
+   "Preferences" turns the question back on. At the right of the buttons is
+   when you last fetched, and under it how much is not published, such as "2
+   changes not published". Pressing that shows the list without publishing,
+   and what stops a publish if something does. "Discard all", there and in the
+   question before a publish, asks and then runs the same code as
+   `nntp2 repository discard`. Text that you typed and have not posted stays. Your
+   profile does not wait for "Publish": it is published by itself when you
+   change it, or add or remove a connection. If that fails, the bar says so
+   and why, with "Try again". A post, reply or reaction of yours that cannot
+   be read, and an image that no post uses, have "Remove" beside them there. A
+   program that is killed while it saves a post can leave either. Below the
+   bar is the box for a new post, then the feed.
 
 **Preferences** holds how the app behaves in this browser. A choice there
 takes effect at once and is never published:
@@ -850,12 +877,13 @@ The feed:
    count, with yours marked. Pressing one adds or takes back yours. "+"
    offers 👍 ❤️ 😂 🎉 😮 😢, and "Reply" opens a box in place. These run the
    same code as `nntp2 reply create` and `nntp2 reaction create`, and the top of the page
-   then shows there is something to publish. Taking a reaction back says that
-   copies may remain.
+   then shows there is something to publish. Taking a reaction back says
+   whether others may have it.
 5. Your own posts and replies have "Edit", which opens the text, and for a
    post the title, in place, and "Remove", which asks in a dialog and removes
-   every version. They run the same code as `nntp2 item edit` and
-   `nntp2 item remove`. A removed post's replies stay, under a placeholder.
+   every version. The dialog says whether it was ever published. They run the
+   same code as `nntp2 item edit` and `nntp2 item remove`. A removed post's
+   replies stay, under a placeholder.
 6. Each item shows the author's name by the rules under "Trust", or the
    start of their public key when you have no name for them. Markdown is
    rendered, with its line breaks kept. A text that would take too long to

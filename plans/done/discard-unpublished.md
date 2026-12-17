@@ -9,7 +9,7 @@ and everything they removed is back.
 ## Design
 
 The profile publishes itself, as
-[publish-first-profile](../done/publish-first-profile.md) says, and nobody can
+[publish-first-profile](publish-first-profile.md) says, and nobody can
 post before it is out. So there is always something published to go back to, and
 the profile and the connections are not part of this, except when publishing
 them failed, or after `repository upgrade`, which signs the profile with the
@@ -67,7 +67,7 @@ One that was cut short can be run again, and ends the same.
    back as well, and the list says "your profile". The copy of a connection
    that is gone is deleted at the next fetch, and one that is back is copied
    again.
-4. With "at once" under [when to publish](publish-modes.md), something waits
+4. With "at once" under [when to publish](../ready/publish-modes.md), something waits
    only after a publish that failed. It works the same then.
 5. Git may keep what was committed and not pushed in its own files for some
    weeks. The tool does not offer it, and the README says so, because someone
@@ -116,3 +116,33 @@ One that was cut short can be run again, and ends the same.
 1. Phil writes a post, edits another and removes a third, presses "Discard
    all", and sees what Brian sees.
 2. `npm run check` passes.
+
+## Result
+
+Built as planned. `discard` is in `src/own/discard.ts`, and the look at the host
+in `src/own/host.ts`, which `publish` uses too, as the issue
+[removed-post-published](../../issues/fixed/removed-post-published.md) says. The
+verb is `repositoryDiscard` in `src/verbs/repository.ts`. "Discard all" and its
+question are in `app/web/Publish.tsx`. The tests are in `test/discard.test.ts`
+and `app/web/Publish.test.tsx`.
+
+What the plan did not say, or says otherwise:
+
+1. `PublishState` has `discards`: each file, and whether it is deleted, goes
+   back or comes back. The list of changes could not say it, because it has
+   only a number for what is in commits that were not pushed.
+2. Whether those arrived is not known when the question is asked. They are in a
+   list of their own, which says that what did arrive stays.
+3. A file in `<public key>/` that git ignores stays. It is in no list that the
+   user saw, and the key file can be one.
+4. The key file is read, for the public key, as every verb does. It is never
+   changed, moved or deleted.
+5. When what is published does not make git ignore the key file, the line is put
+   back in `.gitignore`, and is then a change that waits.
+6. It is refused until the profile has been published, as everything that
+   changes what the user wrote is.
+7. A publish and a discard wait for each other, with `sending` in
+   `src/own/lock.ts`.
+
+The walkthrough has a new scenario, 33, and has not been run: it publishes to
+GitHub.

@@ -285,7 +285,7 @@ test("a change does not wait for itself, and work that outlives one has to wait"
   const key = await writeOwnPost(me, identity, { text: "one", images: [image] });
   await editOwnItem(me, identity, key.id, { body: bytes("two") });
   await react(me, identity, key, "👍");
-  assert.equal(await unreact(me, identity, key, "👍"), 1);
+  assert.equal((await unreact(me, identity, key, "👍")).length, 1);
 
   const start = Promise.withResolvers<void>();
   let late: Promise<unknown> | undefined;

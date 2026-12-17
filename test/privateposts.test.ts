@@ -284,13 +284,13 @@ test("a commit that was not pushed counts where its files do", async () => {
   assert.deepEqual(await counts(), [1, 0, 1]);
   await run(postCreate, phil, { text: "Hello" });
   await assert.rejects(publish(phil), /push failed/);
-  assert.deepEqual(await counts(), [2, 1, 1]);
+  assert.deepEqual(await counts(), [1, 1, 1], "one commit takes the place of both");
   await run(itemRemove, phil, { ref: post.key });
   await run(postCreate, phil, { text: "Hello again" });
   await assert.rejects(publish(phil), /push failed/);
-  assert.deepEqual(await counts(), [3, 2, 2], "one that removed something private and added something public is both");
+  assert.deepEqual(await counts(), [1, 1, 0], "the private one is in no commit any more");
   git(phil.paths.meDir, "commit", "-q", "--allow-empty", "-m", "by hand");
-  assert.deepEqual(await counts(), [4, 3, 2]);
+  assert.deepEqual(await counts(), [2, 2, 0]);
   git(phil.paths.meDir, "remote", "set-url", "--push", "origin", phil.url);
   await publish(phil);
   assert.deepEqual(await counts(), [0, 0, 0]);

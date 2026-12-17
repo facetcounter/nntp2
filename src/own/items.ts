@@ -314,18 +314,15 @@ export async function react(
 
 /**
  * Removes every one of the user's reactions `emoji` to the content `ref`
- * names, from their own tree. Returns how many it removed. Copies may remain.
+ * names, from their own tree. Returns the id of each that it removed. Copies may remain.
  */
-export async function unreact(meDir: string, identity: Identity, ref: Ref, emoji: string): Promise<number> {
+export async function unreact(meDir: string, identity: Identity, ref: Ref, emoji: string): Promise<string[]> {
   return changing(meDir, async () => {
     if (!isEmoji(emoji)) throw new Error(`${JSON.stringify(emoji)} is not one emoji`);
     await keepOwnBytes(meDir, identity.publicKey);
     const found = await ownReactions(meDir, identity, ref, emoji);
     const ids = new Set(found.map((item) => item.key.id));
     for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
-    return ids.size;
+    return [...ids];
   });
 }
-
-/** What to say after a reaction is taken back. See "Published is permanent" in the content skill. */
-export const REMOVED = "Removed from your repository. If you had published it, copies may remain.";

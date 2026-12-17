@@ -7,6 +7,7 @@ import { useFeedActions } from "./useFeedActions.ts";
 vi.mock("./api.ts");
 afterEach(() => document.body.replaceChildren());
 
+const REMOVED = { ...feed(), removed: 1, sent: "yes" } as const;
 const REF = `${BRIAN}/post/1`;
 const start = () => run(useFeedActions).result;
 
@@ -19,7 +20,7 @@ async function finish(change: () => Promise<boolean>) {
 
 test("each change goes to its own route, and says that it worked", async () => {
   for (const call of [api.reply, api.react, api.edit]) vi.mocked(call).mockResolvedValue(signed());
-  for (const call of [api.unreact, api.remove]) vi.mocked(call).mockResolvedValue(feed());
+  for (const call of [api.unreact, api.remove]) vi.mocked(call).mockResolvedValue(REMOVED);
   const result = start();
   const { actions } = result.current;
   expect(await finish(() => actions.reply(REF, "Yes"))).toBe(true);
@@ -37,16 +38,16 @@ test("each change goes to its own route, and says that it worked", async () => {
 });
 
 test("what may remain is said after something is taken back, until the next change", async () => {
-  vi.mocked(api.unreact).mockResolvedValue(feed());
-  vi.mocked(api.remove).mockResolvedValue(feed());
+  vi.mocked(api.unreact).mockResolvedValue(REMOVED);
+  vi.mocked(api.remove).mockResolvedValue({ ...REMOVED, sent: "no" });
   vi.mocked(api.reply).mockResolvedValueOnce(signed()).mockRejectedValueOnce(new Error("the disk is full"));
   const result = start();
   await finish(() => result.current.actions.react(REF, "👍", true));
-  expect(result.current.notice).toMatch(/copies may remain/);
+  expect(result.current.notice).toMatch(/Copies may remain/);
   await finish(() => result.current.actions.reply(REF, "Yes"));
   expect(result.current.notice).toBeUndefined();
   await finish(() => result.current.actions.remove(`${ME}/mine`, null));
-  expect(result.current.notice).toMatch(/copies may remain/);
+  expect(result.current.notice).toMatch(/never published, so nobody has it/);
   await finish(() => result.current.actions.reply(REF, "Yes"));
   expect(result.current.notice, "nor beside an error").toBeUndefined();
 });
@@ -98,7 +99,7 @@ test("it says which item a reply or an edit is being saved for, in any version",
 });
 
 test("the heading gets the focus after a removal, and not when it fails", async () => {
-  vi.mocked(api.remove).mockRejectedValueOnce(new Error("no")).mockResolvedValueOnce(feed());
+  vi.mocked(api.remove).mockRejectedValueOnce(new Error("no")).mockResolvedValueOnce(REMOVED);
   const result = start();
   const heading = document.createElement("h2");
   heading.tabIndex = -1;

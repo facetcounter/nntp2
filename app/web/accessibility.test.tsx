@@ -263,11 +263,31 @@ test.each([
 });
 
 test("a file that stops a publish, and the question before it is removed", async () => {
-  const what = { problem: "a/1.txt: no signature line", kind: "item", ref: "a/1", path: "a/1.txt" } as const;
+  const what = {
+    problem: "a/1.txt: no signature line",
+    kind: "item",
+    ref: "a/1",
+    path: "a/1.txt",
+    sent: "no",
+  } as const;
   const { user, container } = await open({ publish: unpublished({ problems: [what.problem], removable: [what] }) });
   await user.click(screen.getByTestId("publish-summary"));
   await expectAccessible(container);
   await user.click(press("Remove", screen.getByTestId("unpublished")));
   expect(screen.getByRole("dialog", { name: "Remove this file?" })).toBeDefined();
+  await expectAccessible(container);
+});
+
+test("the question before everything is discarded", async () => {
+  const of = { what: "your post", private: false, becomes: "deleted" } as const;
+  const discards = [
+    { ...of, path: "a/1.txt" },
+    { ...of, path: "b/1.txt", unsure: true },
+  ] as const;
+  const changes = [{ path: "a/1.txt", kind: "new", what: "your post", private: false }] as const;
+  const { user, container } = await open({ publish: unpublished({ changes, discards }) });
+  await user.click(screen.getByTestId("publish-summary"));
+  await user.click(press("Discard all", screen.getByTestId("unpublished")));
+  expect(screen.getByRole("dialog", { name: "Discard all changes?" })).toBeDefined();
   await expectAccessible(container);
 });

@@ -12,6 +12,7 @@ import { personName } from "./privacy.ts";
 import type { Profile } from "./profile.ts";
 import { formatRef } from "./ref.ts";
 import type { Encryption } from "./seal.ts";
+import { sentOf } from "./own/host.ts";
 import { stoppedGroups } from "./own/stopped.ts";
 import type { GroupView, MessageView, PersonView } from "./views.ts";
 
@@ -110,7 +111,9 @@ export async function pullMembers(circle: Circle, membersDir: string, branch?: s
 
 /** What to show of each group. */
 export function groupViews(circle: Circle): GroupView[] {
-  const unpublished = unpublishedPaths(circle.meDir, circle.profile.publicKey);
+  const me = circle.profile.publicKey;
+  const unpublished = unpublishedPaths(circle.meDir, me);
+  const sent = sentOf(circle.meDir, me);
   return circle.groups.map((group) => {
     const reading = !circle.stopped.has(group.id);
     const people = peopleOf(circle, group.people);
@@ -118,7 +121,7 @@ export function groupViews(circle: Circle): GroupView[] {
       id: group.id,
       people,
       reading,
-      messages: reading ? group.messages.map((m) => messageView(m, circle.profile.publicKey, unpublished)) : [],
+      messages: reading ? group.messages.map((m) => messageView(m, me, unpublished, sent)) : [],
       warnings: reading ? people.flatMap((person) => warningsOf(circle, person)) : [],
     };
   });
@@ -185,7 +188,12 @@ function unpublishedPaths(meDir: string, publicKey: string): ReadonlySet<string>
   ]);
 }
 
-function messageView({ latest, earliest }: GroupMessage, me: string, unpublished: ReadonlySet<string>): MessageView {
+function messageView(
+  { latest, earliest }: GroupMessage,
+  me: string,
+  unpublished: ReadonlySet<string>,
+  sent: ReturnType<typeof sentOf>,
+): MessageView {
   const key = formatRef(latest.key);
   const mine = latest.key.author === me;
   return {
@@ -196,5 +204,6 @@ function messageView({ latest, earliest }: GroupMessage, me: string, unpublished
     edited: latest.key.version !== 1,
     text: new TextDecoder().decode(latest.body),
     ...(mine && unpublished.has(`${key}.txt`) ? { unpublished: true } : {}),
+    ...(mine && sent !== undefined ? { sent: sent(`${me}/${latest.key.id}/`) } : {}),
   };
 }

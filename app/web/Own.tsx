@@ -1,3 +1,4 @@
+import { SENT_NOTE } from "../../src/privacy.ts";
 import { Dialog } from "./common.tsx";
 import { SameReaders } from "./Readers.tsx";
 import { type OwnActions, type OwnItem, useOwn } from "./useOwn.ts";
@@ -72,7 +73,8 @@ export function Own(props: { item: OwnItem; what: keyof typeof ASK; actions: Own
       </div>
       {mode === "remove" && (
         <Dialog title={ASK[what]} onClose={own.cancel}>
-          <p>Remove this from your repository, every version of it? If you had published it, copies may remain.</p>
+          <p>Remove this from your repository, every version of it?</p>
+          <p>{SENT_NOTE[item.sent ?? "maybe"]}</p>
           <div className="row end">
             <button className="secondary" onClick={own.cancel}>
               Cancel
