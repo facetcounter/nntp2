@@ -108,6 +108,22 @@ What a command is called, what it takes and how it prints are in the
    `src/troubleshoot.ts`, `src/update.ts`, `src/github.ts` and `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
    builds the feed from items already read, must still run in a browser. See the
    [structure skill](../structure/SKILL.md).
+19. Each run of git costs about 30 ms to start, and most block the whole
+   process, so look at the disk where it says the same thing. `isRepository`
+   looks for `.git` in the directory itself. `ownGitFile` gives where nntp2's
+   own files, `nntp2-lock`, `nntp2-sending` and `nntp2-stopped`, go, and
+   `keepBytes` finds `info/attributes` through `commondir`, as git does. Ask
+   git, with `gitPath` or a command, for anything else in its directory: git
+   decides what a worktree shares, and settings can move its files.
+20. Ask git the question that matters and read its failure, in place of first
+   asking whether it can be asked. `unpushedCommits`, `unsentCommits` and
+   `inUnsent` run `rev-list` or `log` on `HEAD` straight away, and `orNone`
+   turns git's message about a missing `HEAD` into "none", and throws any
+   other. Run a git whose message is read with `IN_ENGLISH`: git speaks the
+   user's language, and a message that is not matched is thrown. `originOf`
+   gives the upstream and every branch of `origin` from one `for-each-ref`.
+   Do not keep git's answers from one question to the next: one that is
+   stale could make a publish send the wrong thing.
 
 ## The user's own content
 

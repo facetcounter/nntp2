@@ -29,11 +29,58 @@ function git(dir: string, args: readonly string[]): { status: number | null; std
   return { status: result.status, stdout: result.stdout };
 }
 
-/** Reports whether `dir` is the top of a git working tree. */
+/**
+ * Where git's directory is for the working tree at `dir`, from its own `.git`:
+ * that directory in a clone, or the one that a worktree's `.git` file names.
+ * Undefined when `dir` has neither. Runs no git, and does not look in the
+ * directories above: one there is not this tree's.
+ */
+function gitDirOf(dir: string): string | undefined {
+  const dotGit = path.resolve(dir, ".git");
+  const stat = fs.statSync(dotGit, { throwIfNoEntry: false });
+  if (stat === undefined) return undefined;
+  if (stat.isDirectory()) return dotGit;
+  if (!stat.isFile()) return undefined;
+  const first = fs.readFileSync(dotGit, "utf8").split(/\r?\n/, 1)[0] ?? "";
+  if (!first.startsWith(GITDIR)) return undefined;
+  return path.resolve(dir, first.slice(GITDIR.length).trim());
+}
+
+const GITDIR = "gitdir: ";
+
+/**
+ * Reports whether `dir` is the top of a git working tree: whether it has a
+ * `.git` of its own. Runs no git. A `.git` that is broken still counts, and
+ * the next git command fails with git's own message.
+ */
 export function isRepository(dir: string): boolean {
-  const { status, stdout } = git(dir, ["rev-parse", "--show-toplevel"]);
-  // `native` gives the name as the disk has it, where case does not tell two names apart.
-  return status === 0 && fs.realpathSync.native(stdout.trim()) === fs.realpathSync.native(dir);
+  return gitDirOf(dir) !== undefined;
+}
+
+/**
+ * Where nntp2 keeps its own file `name` beside git's, for the working tree at
+ * `dir`: in a worktree's own git directory, and never in one it shares. It is
+ * where `git rev-parse --git-path` puts a name that git does not know. Runs no
+ * git. Use `gitPath` for git's own files.
+ */
+export function ownGitFile(dir: string, name: string): string {
+  const gitDir = gitDirOf(dir);
+  if (gitDir === undefined) throw new Error(`${dir} is not a git repository`);
+  return path.join(gitDir, name);
+}
+
+/**
+ * Where git keeps `info/attributes` for the working tree at `dir`: in the
+ * directory that a worktree shares with its clone, which the `commondir` file
+ * of its own git directory names. It is where `git rev-parse --git-path`
+ * puts it. Runs no git.
+ */
+function attributesFile(dir: string): string {
+  const gitDir = gitDirOf(dir);
+  if (gitDir === undefined) throw new Error(`${dir} is not a git repository`);
+  const commonDir = path.join(gitDir, "commondir");
+  const common = fs.existsSync(commonDir) ? path.resolve(gitDir, fs.readFileSync(commonDir, "utf8").trim()) : gitDir;
+  return path.join(common, "info", "attributes");
 }
 
 /** Reports whether git ignores `file`, a path relative to the repository at `dir`. */
@@ -252,7 +299,7 @@ const KEEP_BYTES = "* -text -filter -ident -working-tree-encoding";
  */
 export async function keepBytes(dir: string): Promise<boolean> {
   // `info/attributes` outranks every other attributes file and `core.autocrlf`, and is never published.
-  const attributes = await gitPath(dir, "info/attributes");
+  const attributes = attributesFile(dir);
   const before = fs.existsSync(attributes) ? fs.readFileSync(attributes, "utf8") : "";
   if (before.split(/\r?\n/).includes(KEEP_BYTES)) return false;
   const gap = before === "" || before.endsWith("\n") ? "" : "\n";
@@ -640,13 +687,34 @@ export function commit(dir: string, paths: readonly string[], message: string, a
   run(["--literal-pathspecs", "commit", "--quiet", "--no-verify", "-m", message, ...from], changed);
 }
 
+/** What is known of `origin`, from one run of git. No network: it is as last fetched or pushed. */
+interface Origin {
+  /** The full name of the upstream branch of the one checked out, or undefined when it has none, or that branch is not here. */
+  readonly upstream: string | undefined;
+  /** Every branch of `origin`, by its full name. */
+  readonly branches: readonly string[];
+}
+
+function originOf(dir: string): Origin {
+  // `%(HEAD)` marks the branch that is checked out. Its upstream counts only when that branch is here, as `@{upstream}`.
+  const format = "--format=%(HEAD)%00%(refname)%00%(upstream)";
+  const out = gitOn(dir, ["for-each-ref", format, "refs/heads", "refs/remotes"], "").toString("utf8");
+  const lines = out.split("\n").filter((line) => line !== "");
+  const refs = lines.map((line) => line.split("\0") as [string, string, string]);
+  const names = new Set(refs.map(([, name]) => name));
+  const wanted = refs.find(([head]) => head === "*")?.[2];
+  return {
+    upstream: wanted !== undefined && names.has(wanted) ? wanted : undefined,
+    branches: [...names].filter((name) => name.startsWith("refs/remotes/origin/")),
+  };
+}
+
 /**
  * The commits that `origin` has, as arguments for `git rev-list`: those of the upstream branch, or with no
  * upstream yet, of every branch of `origin`. No network: they are as last fetched or pushed.
  */
 function published(dir: string): string[] {
-  const hasUpstream = git(dir, ["rev-parse", "--verify", "--quiet", "@{upstream}"]).status === 0;
-  return [hasUpstream ? "@{upstream}" : "--remotes=origin"];
+  return [originOf(dir).upstream ?? "--remotes=origin"];
 }
 
 /** How many commits that `tip` has are not published. No network. */
@@ -655,11 +723,33 @@ export function unpushed(dir: string, tip = "HEAD"): number {
 }
 
 function unpushedCommits(dir: string, tip = "HEAD"): string[] {
-  return hasCommits(dir) ? listCommits(dir, [tip, "--not", ...published(dir)]) : [];
+  if (tip !== "HEAD" && !hasCommits(dir)) return [];
+  return orNone(() => listCommits(dir, [tip, "--not", ...published(dir)]), []);
 }
 
+/**
+ * What `ask` gives, or `none` when it failed because `HEAD` has no commit.
+ * Asking straight away is one run of git, where asking first whether there is
+ * a commit is two. Any other failure is thrown. `ask` runs git with
+ * `IN_ENGLISH`, so that the message can be read.
+ */
+function orNone<T>(ask: () => T, none: T): T {
+  try {
+    return ask();
+  } catch (e) {
+    if (e instanceof Error && NO_HEAD.test(e.message)) return none;
+    throw e;
+  }
+}
+
+/** What `git rev-list` and `git log` say, with `IN_ENGLISH`, when `HEAD` has no commit. */
+const NO_HEAD = /bad revision 'HEAD'|argument 'HEAD': unknown revision/;
+
+/** Git's messages in English, whatever language the user's are in. It changes no output that is read. */
+const IN_ENGLISH = (): NodeJS.ProcessEnv => ({ ...process.env, ...NEVER_ASK, LC_ALL: "C" });
+
 function listCommits(dir: string, range: readonly string[]): string[] {
-  const out = gitOn(dir, ["rev-list", ...range], "").toString("utf8");
+  const out = gitOn(dir, ["rev-list", ...range], "", IN_ENGLISH()).toString("utf8");
   return out.split("\n").filter((line) => line !== "");
 }
 
@@ -683,16 +773,14 @@ export function publishedBase(dir: string): string | undefined {
 }
 
 /** The names that `published` stands for: the upstream branch, or every branch of `origin`. */
-function publishedRefs(dir: string): string[] {
-  const [from] = published(dir);
-  if (from === "@{upstream}") return [from];
-  return originRefs(dir);
+function publishedRefs(dir: string): readonly string[] {
+  const { upstream, branches } = originOf(dir);
+  return upstream !== undefined ? [upstream] : branches;
 }
 
 /** Every branch of `origin`, as last fetched or pushed to. */
-function originRefs(dir: string): string[] {
-  const refs = gitOn(dir, ["for-each-ref", "--format=%(refname)", "refs/remotes/origin"], "").toString("utf8");
-  return refs.split("\n").filter((line) => line !== "");
+function originRefs(dir: string): readonly string[] {
+  return originOf(dir).branches;
 }
 
 /** Whether `origin` had `file`, a path relative to the repository, when it was last fetched or pushed to. No network. */
@@ -706,7 +794,7 @@ export function isPublished(dir: string, file: string): boolean {
  * that is on any of them reached the host, and must never be replaced. No network.
  */
 export function unsentCommits(dir: string): string[] {
-  return hasCommits(dir) ? listCommits(dir, ["HEAD", "--not", "--remotes=origin"]) : [];
+  return orNone(() => listCommits(dir, ["HEAD", "--not", "--remotes=origin"]), []);
 }
 
 /** The newest commit of `HEAD` that `origin` is known to have had, or undefined when there is none. No network. */
@@ -725,14 +813,14 @@ export function everSent(dir: string, under: string): Set<string> {
 
 /** The path of every file under `under` that one of `unsentCommits` changed. */
 export function inUnsent(dir: string, under: string): Set<string> {
-  return hasCommits(dir) ? namesIn(dir, ["HEAD", "--not", "--remotes=origin"], under) : new Set();
+  return orNone(() => namesIn(dir, ["HEAD", "--not", "--remotes=origin"], under), new Set<string>());
 }
 
 function namesIn(dir: string, range: readonly string[], under: string): Set<string> {
   // With no such branch, `--remotes` names nothing, and `git log` would fall back to `HEAD`.
   if (range[0] !== "HEAD" && originRefs(dir).length === 0) return new Set();
   const args = ["-c", "log.showSignature=false", "log", "--format=", "--name-only", "--no-renames", "-m", "-z"];
-  const out = gitOn(dir, [...args, ...range, "--", `:(literal)${under}`], "").toString("utf8");
+  const out = gitOn(dir, [...args, ...range, "--", `:(literal)${under}`], "", IN_ENGLISH()).toString("utf8");
   return new Set(out.split("\0").filter((name) => name !== ""));
 }
 

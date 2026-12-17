@@ -115,3 +115,36 @@ every change.
 
 The test above runs git at least 40% fewer times, `npm test` is faster than on
 `main`, and `npm run check` passes.
+
+## Result
+
+1. `isRepository` in `src/git.ts` looks for `.git` in the directory and runs
+   no git. `ownGitFile` gives where `nntp2-lock`, `nntp2-sending` and
+   `nntp2-stopped` go, and `src/own/lock.ts` and `src/own/stopped.ts` use it.
+2. `originOf` gives the upstream and every branch of `origin` from one
+   `for-each-ref`, for `published`, `publishedRefs` and `originRefs`.
+   `unpushedCommits`, `unsentCommits` and `inUnsent` run git on `HEAD` straight
+   away, and `orNone` reads a missing `HEAD` in git's message as "none".
+3. More than the plan: `keepBytes` finds `info/attributes` from the disk,
+   through the `commondir` file of a worktree, as git does. It ran 52 times in
+   the test, not rarely as the design said. `gitPath` stays for `index` and
+   `FETCH_HEAD`.
+4. More than the plan: the git runs whose message is read have `LC_ALL=C`
+   (`IN_ENGLISH`). Git speaks the user's language, and a missing `HEAD` would
+   otherwise be thrown. Asking `hasCommits` after a failure instead cost 24 runs
+   in the test.
+5. Tests are in `test/askinggit.test.ts`. The commit cases passed on the code
+   before the change.
+6. Measured on "without everyone's encryption key, nothing is sent or edited".
+   Before the merge of #96 it ran git 1,069 times. After it, and before this
+   work, 1,132 times in 36 s: #96 added 91 reads of `git config`. Now it runs
+   git 757 times in 22 s. That is 33% fewer, short of the 40% in "Done when",
+   and the user agreed to stop there. The rest is the same question asked again
+   within one action, which "Left out" rules out: 134 `for-each-ref` in
+   `originOf`, 74 `rev-parse --verify HEAD` and 45 reads of
+   `remote.nntp2-before-move.url` in `oldPlace`. The stub
+   git-answers-per-action has them.
+7. `npm test`: before #96, 569 node tests took 660 s, and 678 s in all. After
+   this work, 603 node tests, with #96's own, took 646 s, and `npm run check`
+   695 s in all. The suite is about as long as the slowest files, so
+   splitting `test/groups.test.ts` is worth looking at again, in the same stub.
