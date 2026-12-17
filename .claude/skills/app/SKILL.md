@@ -306,3 +306,8 @@ What a user sees is under "The page of messages" in the
    `scripts/walkthrough.ts` and the document with it. `npm run smoke` is
    scenarios 2 and 3 of the same script, for a quick look. Keep it that short:
    put a new scenario after them, in `laterScenarios`.
+4. Start each new scenario in the script with `await scenario(39, "…")`, with
+   the number and the title of its heading in the document. That is where the
+   log of the run starts timing it. A heading with no `scenario()` stops the
+   walkthrough before it starts, and fails `npm test`, unless the document
+   says "Only by hand" under it.

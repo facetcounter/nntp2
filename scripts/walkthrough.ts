@@ -13,15 +13,32 @@
  * window over its DevTools protocol. `--keep` leaves the branch and the
  * checkouts to look at. A failed run keeps them too. Set `CHROME`, or
  * `walkthrough.chrome` in `config/local.json`, if Chrome is not in its usual place.
+ *
+ * `await scenario(number, title)` starts each scenario, with the number and the title
+ * of its heading in docs/walkthrough.md. Before anything else, the script
+ * checks those calls against the headings. Each run writes a log, in
+ * `walkthrough.log`, and prints its slowest scenarios at the end.
  */
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { chromeSetting, root, walkthroughPort } from "../src/config.ts";
+import { chromeSetting, root, walkthroughLogDir, walkthroughPort } from "../src/config.ts";
 import { githubRepository } from "../src/githubaddress.ts";
 import { IMAGES, SECRET, SVG, TAGGED } from "../test/images.ts";
+import {
+  type Call,
+  headings,
+  mismatches,
+  newLogFile,
+  RunLog,
+  scenariosIn,
+  summary,
+  wrongName,
+  writeLog,
+} from "./walkthrough-log.ts";
 
 /** How long to wait for anything, with a push or a fetch from GitHub in it. */
 const TIMEOUT = 60_000;
@@ -32,8 +49,23 @@ const js = (value: unknown) => JSON.stringify(value);
 let failures = 0;
 function check(what: string, passed: boolean): void {
   if (!passed) failures++;
+  log.check(what, passed);
   console.log(`${passed ? "ok  " : "FAIL"} ${what}`);
 }
+
+/**
+ * Runs in each page before its own code, and keeps every call it makes to the
+ * API. The browser's own list is cleared by `fetchAll` and holds at most 250.
+ */
+const OBSERVER = `window.walkthroughCalls = [];
+new PerformanceObserver((list) => {
+  for (const e of list.getEntries()) {
+    const url = new URL(e.name);
+    if (url.origin !== location.origin || !url.pathname.startsWith("/api/")) continue;
+    const route = url.pathname.split("/").slice(2, 4).join("/");
+    window.walkthroughCalls.push({ route, seconds: e.duration / 1000 });
+  }
+}).observe({ type: "resource", buffered: true });`;
 
 /** Where things are on the page, as code that finds them. */
 // The feed hides the threads that its filter leaves out, and `innerText` has the text of a hidden one too.
@@ -91,6 +123,8 @@ interface Reply {
 class Page {
   readonly name: string;
   readonly errors: string[] = [];
+  /** Calls taken from the page that no scenario has yet. */
+  private readonly gathered: Call[] = [];
   private readonly socket: WebSocket;
   private readonly waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   private last = 0;
@@ -123,6 +157,7 @@ class Page {
     const page = new Page(name, socket);
     await page.send("Runtime.enable");
     await page.send("Page.enable");
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: OBSERVER });
     await page.send("Emulation.setDeviceMetricsOverride", {
       width: 820,
       height: 1300,
@@ -135,7 +170,22 @@ class Page {
   }
 
   async go(url: string): Promise<void> {
+    await this.gather();
     await this.send("Page.navigate", { url });
+  }
+
+  /** Takes the calls the page has kept, before it goes to another page or reloads, which would lose them. */
+  async gather(): Promise<void> {
+    const taken = await this.eval<{ route: string; seconds: number }[]>(
+      "window.walkthroughCalls?.splice(0) ?? []",
+    ).catch(() => []);
+    this.gathered.push(...taken.map((c) => ({ who: this.name, ...c })));
+  }
+
+  /** The calls the page made since the last time. */
+  async calls(): Promise<Call[]> {
+    await this.gather();
+    return this.gathered.splice(0);
   }
 
   private send(method: string, params: object = {}): Promise<unknown> {
@@ -387,6 +437,7 @@ interface Lines {
  * so `everyone` can be the two of them.
  */
 async function firstScenarios(everyone: readonly Page[], brian: Page, phil: Page): Promise<Lines> {
+  await scenario(1, "Everyone publishes their profile");
   for (const p of everyone) {
     await p.sees("Everything is published");
     await p.sees("No posts yet.");
@@ -394,6 +445,7 @@ async function firstScenarios(everyone: readonly Page[], brian: Page, phil: Page
   }
   check("1 everyone starts published, with no posts and no connections", true);
 
+  await scenario(2, "Phil posts, and Brian follows Phil");
   await phil.type(field("Title", COMPOSE), "First post");
   await phil.type(POST, "original text with **bold words**");
   await phil.press("Post");
@@ -407,6 +459,7 @@ async function firstScenarios(everyone: readonly Page[], brian: Page, phil: Page
     await brian.eval<boolean>(`[...${TOP}.querySelectorAll("strong")].some((s) => s.innerText === "bold words")`),
   );
 
+  await scenario(3, "Brian responds, and Phil sees it");
   await brian.press("Reply", item("original text"));
   await brian.type(REPLY, "reply from brian");
   await brian.press("Reply", formOf(REPLY));
@@ -440,6 +493,7 @@ async function laterScenarios(
 ): Promise<void> {
   const everyone = [facet, brian, phil];
 
+  await scenario(4, "facetcounter-test finds the conversation");
   await facet.add(brianLine, "brian");
   // Brian's reply and Brian's reaction, both to Phil's post: one person.
   const BRIANS_GHOST = "brian answered 1 person you do not follow in the last fetch";
@@ -457,6 +511,7 @@ async function laterScenarios(
     /\bphil\b/.test(joined) && /\bbrian\b/.test(joined) && !joined.includes("not here"),
   );
 
+  await scenario(5, "facetcounter-test joins in");
   await facet.press("Reply", item("reply from brian"));
   await facet.type(REPLY, "answer from facetcounter-test");
   await facet.press("Reply", formOf(REPLY));
@@ -472,6 +527,7 @@ async function laterScenarios(
   const unconnected = await phil.feed();
   check("5 Phil does not", !unconnected.includes("answer from facetcounter-test") && unconnected.includes("👍 1"));
 
+  await scenario(6, "Phil edits the post");
   await phil.press("Edit", TOP);
   await phil.type(field("Title", formOf(EDIT)), "Changed title");
   await phil.type(EDIT, "changed text");
@@ -493,6 +549,7 @@ async function laterScenarios(
     );
   }
 
+  await scenario(7, "Brian takes back a reaction");
   await brian.press("👍 2", TOP);
   await brian.sees("Copies may remain.");
   await brian.feedHas("👍 1");
@@ -500,6 +557,7 @@ async function laterScenarios(
   await phil.fetchAll();
   check("7 Phil sees no reaction", !(await phil.feed()).includes("👍"));
 
+  await scenario(8, "Brian changes their profile");
   await brian.openProfile();
   await brian.press("Edit");
   await brian.type(field("Handle"), "brianK");
@@ -524,6 +582,7 @@ async function laterScenarios(
     await p.press("Close", DIALOG);
   }
 
+  await scenario(9, "Phil removes the post");
   await phil.press("Remove", TOP);
   await phil.press("Remove", DIALOG);
   await phil.feedHas("that is not here");
@@ -540,6 +599,7 @@ async function laterScenarios(
     );
   }
 
+  await scenario(10, "Brian removes facetcounter-test");
   const before = await facet.feed();
   await brian.press("Details of facetcounter-test");
   await brian.press("Remove", DIALOG);
@@ -555,6 +615,7 @@ async function laterScenarios(
   await facet.fetchAll();
   check("10 facetcounter-test's feed is as it was", (await facet.feed()) === before);
 
+  await scenario(11, "Phil posts a photo");
   await phil.look();
   await phil.type(POST, "look at this");
   await phil.choose(files.photo);
@@ -580,6 +641,7 @@ async function laterScenarios(
     await brian.eval<boolean>(`!window.served.includes(${js(SECRET)})`),
   );
 
+  await scenario(12, "Phil posts pictures with no text");
   const cannotPost = `${COMPOSE}.querySelector("button[type=submit]").disabled`;
   const pictures = `[...${TOP}.querySelectorAll("img")]`;
   const shown = (...alts: string[]) =>
@@ -608,6 +670,7 @@ async function laterScenarios(
   await brian.until(shown("a tall square", "a small square"), "both pictures");
   check("12 Brian sees both pictures in order", true);
 
+  await scenario(13, "Phil takes a picture out of the post");
   await phil.look();
   await phil.press("Edit", TOP);
   const lines = await phil.value(EDIT);
@@ -626,6 +689,7 @@ async function laterScenarios(
   await brian.until(shown("a tall square"), "one picture");
   check("13 Brian sees one picture, marked edited", await brian.eval<boolean>(`${TOP}.innerText.includes("edited")`));
 
+  await scenario(14, "Phil removes the post with the picture");
   await phil.look();
   await phil.press("Remove", TOP);
   await phil.press("Remove", DIALOG);
@@ -640,6 +704,7 @@ async function laterScenarios(
     await brian.eval<boolean>(`${TOP}.innerText.includes("look at this")`),
   );
 
+  await scenario(15, "Phil mentions a picture on another site");
   await phil.type(POST, "![a cat](https://example.com/cat.png)");
   await phil.press("Post");
   await phil.feedHas("[image: a cat]");
@@ -654,6 +719,7 @@ async function laterScenarios(
     );
   }
 
+  await scenario(16, "Brian edits a reply, then removes it");
   await brian.press("Reply", item("look at this"));
   await brian.type(REPLY, "nice foto");
   await brian.press("Reply", formOf(REPLY));
@@ -677,6 +743,7 @@ async function laterScenarios(
   const left = await phil.feed();
   check("16 Phil sees the photo and no reply", left.includes("look at this") && !left.includes("nice photo"));
 
+  await scenario(17, "Brian adds facetcounter-test again, and makes mistakes");
   const facetLine = await facet.share();
   await brian.press("Add");
   await brian.type(LINE, facetLine.line);
@@ -693,6 +760,7 @@ async function laterScenarios(
   await brian.feedHas("answer from facetcounter-test");
   check("17 the answer is back for Brian", true);
 
+  await scenario(18, "facetcounter-test reads one person at a time");
   await facet.fetchAll();
   await facet.type(POST, "talking to myself");
   await facet.press("Post");
@@ -719,6 +787,7 @@ async function laterScenarios(
   await facet.press("Show all");
   check("18 everything again", (await facet.feed()) === everything);
 
+  await scenario(19, "facetcounter-test fetches and publishes at once");
   await phil.type(POST, "one more thing");
   await phil.press("Post");
   await phil.publish();
@@ -728,6 +797,7 @@ async function laterScenarios(
   await facet.feedHas("one more thing");
   check("19 one press fetched Phil's post and published facetcounter-test's", true);
 
+  await scenario(20, "Phil finds facetcounter-test by a GitHub username");
   const account = githubRepository(facetLine.location)?.account;
   if (account === undefined) throw new Error(`not a repository on GitHub: ${facetLine.location}`);
   const WHO = field("GitHub address or username");
@@ -756,6 +826,7 @@ async function laterScenarios(
   for (const text of ["talking to myself", "answer from facetcounter-test", "🎉 1"]) await phil.feedHas(text);
   check("20 Phil sees what facetcounter-test wrote", true);
 
+  await scenario(21, "Phil types a wrong address, and troubleshoots");
   const settled = await phil.feed();
   const people = `[...document.querySelectorAll("[data-testid=connection-row]")].map((r) => r.innerText).join()`;
   const connected = await phil.eval<string>(people);
@@ -784,6 +855,7 @@ async function laterScenarios(
     (await phil.feed()) === settled && (await phil.eval<string>(people)) === connected,
   );
 
+  await scenario(22, "Phil publishes without being asked");
   const ASK_PUBLIC = "Ask before publishing something public, and show what will be published.";
   const post = async (text: string) => {
     await phil.type(POST, text);
@@ -815,6 +887,7 @@ async function laterScenarios(
   for (const text of ["a first note", "a second note", "a third note"]) await brian.feedHas(text);
   check("22 Brian sees all three", true);
 
+  await scenario(23, "Brian changes how the app looks");
   const background = "getComputedStyle(document.documentElement).backgroundColor";
   await brian.press("Preferences");
   await brian.click(option("Light"), "the light look");
@@ -835,6 +908,7 @@ async function laterScenarios(
   await brian.sees("Showing now: TokyoNight Night");
   const chosenTheme = await brian.eval<string>(background);
   check("23 a theme shows at once", chosenTheme !== dark && chosenTheme !== light);
+  await brian.gather();
   await brian.eval("(() => { window.old = true; location.reload(); })()");
   await brian.until(`!window.old && document.body.innerText.includes("Showing now: TokyoNight Night")`, "the reload");
   check("23 and after a reload", (await brian.eval<string>(background)) === chosenTheme);
@@ -844,6 +918,7 @@ async function laterScenarios(
   await brian.sees("Everything is published");
   check("23 it is not content", true);
 
+  await scenario(24, "Phil writes to Brian alone");
   const WARNING = "Only the people you chose can open this.";
   /** Posts something that only the connections in `to` can read. */
   const postPrivately = async (page: Page, text: string, to: readonly string[]) => {
@@ -892,6 +967,7 @@ async function laterScenarios(
     unaware.includes("a third note") && (await facet.feed()) === unaware,
   );
 
+  await scenario(25, "Brian writes to both, and keeps a note");
   await brian.press("Preferences");
   await brian.click(option(ASK_PUBLIC), "the box that stops the question about public posts");
   await brian.press("Back to the feed");
@@ -928,6 +1004,7 @@ async function laterScenarios(
   await brian.click(option(ASK_PUBLIC), "the box that asks about public posts again");
   await brian.press("Back to the feed");
 
+  await scenario(26, "Brian and Phil change what is private");
   await facet.fetchAll();
   const before26 = await facet.feed();
   await brian.press("Add a reaction", item(SECRETLY));
@@ -965,6 +1042,7 @@ async function laterScenarios(
   await facet.fetchAll();
   check("26 facetcounter-test sees none of this", (await facet.feed()) === before26);
 
+  await scenario(27, "Phil moves to a newer format");
   const AHEAD = "They publish with a newer version of nntp2.";
   await brian.fetchAll();
   await brian.feedHas("one more thing");
@@ -1011,6 +1089,7 @@ async function laterScenarios(
   check("27 Brian did not have to upgrade for that, and can", true);
   await brian.press("Back to the feed");
 
+  await scenario(28, "facetcounter-test finds out whom Phil answers");
   await facet.press("Details of brian");
   await facet.press("Remove", DIALOG);
   await facet.press("Remove and publish", DIALOG);
@@ -1051,6 +1130,7 @@ async function laterScenarios(
   );
   check("28 the number is of the last fetch alone", true);
 
+  await scenario(29, "facetcounter-test checks a post for ghosts");
   await phil.type(POST, "who likes soup?");
   await phil.press("Post", COMPOSE);
   await phil.feedHas("who likes soup?");
@@ -1074,6 +1154,7 @@ async function laterScenarios(
   await facet.until(`!${FEED}.includes("anyone with sense")`, "the reply to go");
   check("29 and hiding takes it out again", (await facet.feed()).includes("who likes soup?"));
 
+  await scenario(30, "Brian tests the people they read");
   await brian.press("Connections");
   await brian.press("Test all", PAGE);
   const results = `[...document.querySelectorAll("[data-testid=connection-entry] [role=status]")].map((s) => s.textContent)`;
@@ -1097,6 +1178,7 @@ async function laterScenarios(
 
   await messageScenarios(facet, brian, phil);
 
+  await scenario(33, "Phil discards what they did not publish");
   await phil.openProfile();
   await phil.press("Back to the feed");
   await phil.until(`${SUMMARY}.includes("Everything is published")`, "nothing to publish");
@@ -1126,6 +1208,7 @@ async function laterScenarios(
   await phil.until(`${FEED} === ${js(published)}`, "the feed as it was published");
   check("33 Phil has what is published, and nothing else", true);
   await atOnceScenario(brian, phil);
+  // Scenario 35 is done only by hand: it needs everyone's real repository, and no branch.
   await threadScenario(facet, brian, phil);
   await trustScenario(facet, phil);
   await acknowledgementScenario(facet, brian, phil);
@@ -1133,6 +1216,7 @@ async function laterScenarios(
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
 async function trustScenario(facet: Page, phil: Page): Promise<void> {
+  await scenario(37, "Phil says how well they know Brian");
   await phil.press("Details of brianKantor");
   const list = `${DIALOG}.querySelector("select")`;
   await phil.until(list, "the list of how well Phil knows Brian");
@@ -1165,6 +1249,7 @@ async function trustScenario(facet: Page, phil: Page): Promise<void> {
 
 /** Scenario 38. facetcounter-test follows only Phil, and Brian and Phil follow each other. */
 async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(38, "Brian acknowledges Phil's post, and Phil confirms it");
   const RULES = "please read the house rules";
   await phil.type(POST, RULES);
   await phil.press("Post", COMPOSE);
@@ -1215,6 +1300,7 @@ async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Pr
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */
 async function threadScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(36, "facetcounter-test sees Phil's answer to Brian in its thread");
   for (const page of [facet, brian, phil])
     await page.click(`document.querySelector("a.wordmark")`, "the way to the feed");
   await phil.type(POST, "which newsreader do you use?");
@@ -1269,6 +1355,7 @@ async function threadScenario(facet: Page, brian: Page, phil: Page): Promise<voi
 
 /** Scenario 34. Brian and Phil are connected. */
 async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
+  await scenario(34, "Brian publishes everything at once");
   for (const page of [brian, phil]) await page.click(`document.querySelector("a.wordmark")`, "the way to the feed");
   await phil.type(POST, "who has butter?");
   await phil.press("Post", COMPOSE);
@@ -1329,6 +1416,7 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
     await said(page, [text]);
   };
 
+  await scenario(31, "Phil and Brian send each other messages");
   await facet.fetchAll();
   const unaware = await facet.feed();
   await start(phil, "soup on Friday?", ["brianKantor"]);
@@ -1356,6 +1444,7 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
   await facet.sees("No messages yet.");
   check("31 and there is no message", true);
 
+  await scenario(32, "Phil starts a group of three");
   await brian.press("Details of facetcounter-test");
   await brian.press("Remove", DIALOG);
   await brian.press("Remove and publish", DIALOG);
@@ -1469,6 +1558,15 @@ const { values } = parseArgs({
     keep: { type: "boolean", default: false },
   },
 });
+
+// Before anything else: each scenario() is a heading of docs/walkthrough.md, and each heading has one.
+const HEADINGS = headings(fs.readFileSync(path.join(root, "docs/walkthrough.md"), "utf8"));
+const named = mismatches(HEADINGS, scenariosIn(fs.readFileSync(fileURLToPath(import.meta.url), "utf8")));
+if (named.length > 0) {
+  for (const wrong of named) console.log(`FAIL ${wrong}`);
+  process.exit(1);
+}
+
 // Each has a branch of its own, so that one that failed and was kept does not stop the other.
 const branch = values.branch ?? (values.smoke ? "smoke" : "walkthrough");
 const experiment = (...args: string[]) =>
@@ -1483,6 +1581,14 @@ if (fs.existsSync(where.stdout.trim())) {
   console.error(`There is already an experiment ${branch}. Run "npm run experiment -- reset ${branch}" first.`);
   process.exit(1);
 }
+
+const git = (...args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" }).stdout.trim();
+const log = new RunLog({
+  branch: git("rev-parse", "--abbrev-ref", "HEAD"),
+  commit: git("rev-parse", "HEAD"),
+  smoke: values.smoke,
+});
+const logFile = newLogFile(walkthroughLogDir(), new Date(log.record().started));
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-walkthrough-"));
 /** Everyone's apps. */
@@ -1504,11 +1610,32 @@ function stopAll(): void {
 }
 process.on("SIGINT", () => {
   stopAll();
+  log.finish("stopped");
+  writeLog(logFile, log.record());
   process.exit(130);
 });
 
 const USERS = values.smoke ? ["brianKantor", "philLapsley"] : ["me", "brianKantor", "philLapsley"];
 const pages: Page[] = [];
+
+/** The calls every page made since the last time. */
+async function everyonesCalls(): Promise<Call[]> {
+  const calls: Call[] = [];
+  for (const page of pages) calls.push(...(await page.calls()));
+  return calls;
+}
+
+/**
+ * Starts the scenario with this number and title in docs/walkthrough.md, and
+ * ends the one before it. The log is written each time, so that a run that is
+ * killed leaves what it had.
+ */
+async function scenario(number: number, title: string): Promise<void> {
+  const wrong = wrongName(HEADINGS, { number, title });
+  if (wrong !== undefined) throw new Error(wrong);
+  log.begin(number, title, await everyonesCalls());
+  writeLog(logFile, log.record());
+}
 
 async function restart(newer: readonly string[]): Promise<void> {
   // A page left open would keep asking for a server that is gone.
@@ -1531,15 +1658,18 @@ try {
   const [phil, brian, facet] = pages.toReversed() as [Page, Page, Page?];
   const lines = await firstScenarios(pages, brian, phil);
   if (facet !== undefined) await laterScenarios(facet, brian, phil, lines, writeFiles(temp), restart);
+  // The last scenario ends here. The errors in the pages are of the whole run.
+  log.end(await everyonesCalls());
   for (const page of pages)
     check(
       `${page.name}: no errors in the page${page.errors.map((e) => `\n     ${e}`).join("")}`,
       page.errors.length === 0,
     );
 } catch (e) {
-  failures++;
-  console.log(`FAIL ${e instanceof Error ? e.message : String(e)}`);
+  check(e instanceof Error ? e.message : String(e), false);
 }
+log.end(await everyonesCalls());
+writeLog(logFile, log.record());
 if (failures > 0) {
   for (const page of pages) {
     const file = path.join(temp, `${page.name}.png`);
@@ -1562,4 +1692,9 @@ if (failures === 0 && !values.keep) {
 } else if (fs.existsSync(where.stdout.trim())) {
   console.log(`Kept. To delete it: npm run experiment -- reset ${branch}`);
 }
+log.finish(failures === 0 ? "passed" : "failed");
+writeLog(logFile, log.record());
+const shown = path.relative(process.cwd(), logFile);
+console.log(`\nLog: ${shown.startsWith("..") ? logFile : shown}`);
+for (const line of summary(log.record())) console.log(line);
 process.exit(failures === 0 ? 0 : 1);
