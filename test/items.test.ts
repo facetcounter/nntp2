@@ -111,3 +111,36 @@ test("an edit keeps the images its text still shows, and the file stays while an
   assert.deepEqual(files(user), []);
   assert.deepEqual((await publishState(user.me, user.keyFile)).problems, []);
 });
+
+test("writing a version that is there already fails, and leaves its text", async () => {
+  const user = await newUser("brianKantor");
+  const key = await writeOwnItem(user.me, user.identity, { body: text("one") });
+  const file = path.join(user.me, key.author, key.id, "1.txt");
+  const before = fs.readFileSync(file);
+  await assert.rejects(writeOwnItem(user.me, user.identity, { id: key.id, version: 1, body: text("two") }), /EEXIST/);
+  assert.deepEqual(fs.readFileSync(file), before);
+});
+
+test("a post that fails keeps an image that another post already has", async () => {
+  const user = await newUser("philLapsley");
+  const images = [{ bytes: IMAGES.png, alt: "" }];
+  await writeOwnPost(user.me, user.identity, { text: "one", images });
+  const kept = files(user);
+  await assert.rejects(writeOwnPost(user.me, user.identity, { title: "two\nlines", text: "two", images }));
+  assert.deepEqual(files(user), kept);
+  assert.deepEqual((await publishState(user.me, user.keyFile)).problems, []);
+});
+
+test("removing content by an id that is not one deletes nothing, and least of all the key", async () => {
+  const user = await newUser("brianKantor");
+  const pk = user.identity.publicKey;
+  await writeOwnItem(user.me, user.identity, { body: text("kept") });
+  // A file where `..` as an id would find version 1.
+  fs.writeFileSync(path.join(user.me, "1.txt"), "not content");
+  const tree = () => fs.readdirSync(user.me, { recursive: true }).sort();
+  const before = tree();
+  await assert.rejects(removeOwnItem(user.me, pk, ".."), /bad content id/);
+  await assert.rejects(removeOwnVersion(user.me, pk, "..", 1), /bad content id/);
+  assert.deepEqual(tree(), before);
+  assert.ok(fs.existsSync(user.keyFile));
+});
