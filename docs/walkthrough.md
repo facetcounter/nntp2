@@ -43,7 +43,9 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [30. Test everyone you read](#30-brian-tests-the-people-they-read) | Brian | Brian |
 | [31. Send each other messages](#31-phil-and-brian-send-each-other-messages) | Phil, Brian | Phil and Brian, not facetcounter-test |
 | [32. Write in a group](#32-phil-starts-a-group-of-three) | All three | All three |
-| [33. Move to another place](#33-phil-moves-to-another-place) | Phil, Brian | Brian |
+| [33. Discard what is not published](#33-phil-discards-what-they-did-not-publish) | Phil | Phil |
+| [34. Publish everything at once](#34-brian-publishes-everything-at-once) | Brian, Phil | Phil |
+| [35. Move to another place](#35-phil-moves-to-another-place) | Phil, Brian | Brian |
 
 Two actions come up in every scenario:
 
@@ -57,7 +59,8 @@ Two actions come up in every scenario:
    words, or "1 change not published", shows the same list at any time.
    "Don't show this again" makes "Publish" publish at once from then on.
    Leave it alone until scenario 22: the steps before it say what each
-   question shows.
+   question shows. Someone who chose "At once", as in scenario 34, presses
+   nothing.
 2. **Fetch** gets what others published. In the same bar, press "Fetch". The
    app does not fetch by itself. The box says when it is done, and whom it
    could not reach.
@@ -86,7 +89,7 @@ When you are done, stop the app and run `npm run experiment -- reset try-1`
 to delete the branch. See "Experiments on a branch" in the
 [README](../README.md#experiments-on-a-branch).
 
-`npm run walkthrough` runs scenarios 2 to 32 in Chrome by itself. It checks
+`npm run walkthrough` runs scenarios 2 to 34 in Chrome by itself. It checks
 that scenario 1 is done, and does not do it. `npm run smoke` stops after
 scenario 3, and needs only Brian and Phil.
 
@@ -205,7 +208,7 @@ Neither has "Edit" under the post: only its author can change it.
 ## 7. Brian takes back a reaction
 
 1. **Brian** presses their marked 👍 on Phil's post. The count drops to 1,
-   and a message says copies may remain.
+   and a message says that copies may remain.
 2. **Brian** publishes.
 3. **Phil** presses "Fetch".
 
@@ -628,7 +631,43 @@ connection".
 **facetcounter-test sees** no messages while the group is under "Not reading",
 and then all four.
 
-## 33. Phil moves to another place
+## 33. Phil discards what they did not publish
+
+1. **Phil** goes back to the feed, posts "never mind this", edits "who likes
+   soup?" and saves it, and presses "Remove" under the post with the photo. The
+   question says "Copies may remain.", because that post is published. Under a
+   post that was never published it would say that nobody has it. Phil presses
+   "Remove" again, and publishes nothing.
+2. **Phil** presses the number of changes not published at the top, then
+   "Discard all". The app lists each change with what becomes of it: the new
+   post and the edit are deleted, and what was removed comes back. It says
+   that this cannot be undone.
+3. **Phil** presses "Discard all" in the question.
+
+**Phil sees** the feed as it was before, with the photo and without the new
+post, and "Everything is published". Nobody else sees any of this.
+
+## 34. Brian publishes everything at once
+
+1. **Phil** posts "who has butter?" and publishes. **Brian** presses "Fetch".
+2. **Brian** opens "Preferences" and chooses "At once" under "When to publish".
+   The app says that everything is published from now on without asking, and
+   that anyone can see the time of each thing Brian does. Brian presses "Publish
+   at once from now on". The two boxes that start "Ask before publishing" go.
+3. **Brian** goes back to the feed. The bar says "What you write is published at
+   once", and has "Fetch" and no "Publish".
+4. **Brian** replies "I have butter" to Phil's post, and presses nothing else. No
+   question comes. The box at the foot of the left column says "Publishing…",
+   then "Published.", and then that it fetched.
+5. **Phil** presses "Fetch".
+6. **Brian** opens "Preferences" again and chooses "When I press Publish". Nothing
+   is asked, and "Publish" is back in the bar.
+
+**Phil sees** Brian's reply. With no network, Brian's reply would be saved, the
+bar would say "Saved, and not published yet" and why, and the next thing that
+Brian does would send both.
+
+## 35. Phil moves to another place
 
 Only by hand: `npm run walkthrough` does not run this one. nntp2 refuses to move
 while it publishes to a branch, so it needs the real repositories of Phil and
@@ -682,6 +721,8 @@ says how to choose.
 | "Fetch" | `connection pull`, then `group pull` |
 | "Troubleshoot", and "Test" on the page of connections | `connection troubleshoot <name or address>` |
 | "Publish" | `repository publish` |
+| "Discard all" | `repository discard` |
+| "When to publish", on the Preferences page | `repository set --publish at-once`, or `on-demand` |
 | "Move and publish", on your profile page | `repository move <git-url>`, with `--push <git-url>` if you push to another address |
 | "Stop publishing to the old place" | `repository move --finish` |
 | "Read them there" | `connection move <name>` |
@@ -722,7 +763,10 @@ Three things are only there:
 | "Something stops a publish" at the top | Press it, fix the problems listed there, then publish. "Remove" beside one deletes the file it names |
 | "the profile there is for …" when adding a connection | The key and the location do not belong together. Ask the person for their line again |
 | "nothing was published: what there is to publish changed after you were shown it" | Something else changed your content while the question was open, such as a command in a terminal. Read the list again, then publish |
+| "an earlier publish may have arrived" when publishing or discarding | Connect to the network and try again. The app has to look at what your repository has before it replaces anything |
+| "your repository has commits that this computer does not have" | You published from another computer. Bring this one up to date with git |
 | "could not copy …" when adding a connection | Press "Troubleshoot" under the error |
+| "Saved, and not published yet" | Read why, and put it right. The next thing you do tries again, and so does "Publish" |
 | "Your profile is saved, and not published yet" | Read why, put it right, and press "Try again" |
 | "… has no repository on GitHub whose name ends in -nntp2" after "Find" | Ask them for the address of their repository, and find that |
 | "this repository has no profile yet" | Ask its owner to publish |

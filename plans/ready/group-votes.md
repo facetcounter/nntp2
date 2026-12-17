@@ -182,7 +182,7 @@ What this does not protect against, and the app says where it matters:
    for what, who has not voted, the outcome, who signed, what is odd, and what
    the user can do now.
 4. These are published as anything else is: with "Publish", or
-   [at once](publish-modes.md) when that is built and chosen.
+   [at once](../done/publish-modes.md) when that is built and chosen.
 
 ### The app
 
@@ -209,7 +209,7 @@ What this does not protect against, and the app says where it matters:
 1. `item edit` refuses all three kinds. `item remove` refuses a vote and a
    result that are published. It removes a motion, after saying that votes
    already made stay.
-2. [Discard](discard-unpublished.md) and "Remove" treat an unpublished vote as
+2. [Discard](../done/discard-unpublished.md) and "Remove" treat an unpublished vote as
    any other item. After a publish that failed, a vote may have gone out, so
    neither removes it until the host has been asked.
 3. An nntp2 from before this shows the three as items of a type it cannot show.

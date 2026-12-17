@@ -41,7 +41,10 @@ export async function changing<T>(meDir: string, work: () => Promise<T>): Promis
   if (outer?.held === true && outer.meDir === dir) return work();
   if (!isRepository(dir)) return work();
 
-  const letGo = await take(await gitPath(dir, "nntp2-lock"));
+  const letGo = await take(
+    await gitPath(dir, "nntp2-lock"),
+    "Another change to your content is still being saved. Nothing was changed. Try again in a moment.",
+  );
   const lock: Lock = { meDir: dir, held: true };
   try {
     return await holding.run(lock, work);
@@ -52,11 +55,31 @@ export async function changing<T>(meDir: string, work: () => Promise<T>): Promis
 }
 
 /**
+ * As `changing`, for what sends commits to the host or replaces those that it
+ * does not have. It lasts as long as the network does, so other changes do not
+ * wait for it. Without it, one publish could replace the commit that another
+ * is sending. Take it before `changing`, and never inside.
+ */
+export async function sending<T>(meDir: string, work: () => Promise<T>): Promise<T> {
+  if (!isRepository(meDir)) return work();
+  const letGo = await take(
+    await gitPath(path.resolve(meDir), "nntp2-sending"),
+    "Another publish of yours is still running. Nothing was changed. Try again once it is done.",
+  );
+  try {
+    return await work();
+  } finally {
+    letGo();
+  }
+}
+
+/**
  * Takes the lock on `file`, and returns what lets go of it. The lock is a
  * transaction that writes nothing. The operating system ends it with the
- * program, so one that is killed leaves nothing to clear.
+ * program, so one that is killed leaves nothing to clear. Throws `Busy` with
+ * `busy` when the wait is too long.
  */
-async function take(file: string): Promise<() => void> {
+async function take(file: string, busy: string): Promise<() => void> {
   const end = Date.now() + patience.limit;
   for (;;) {
     // No waiting in SQLite: that would stop everything else this program does.
@@ -69,9 +92,7 @@ async function take(file: string): Promise<() => void> {
       if (!(e instanceof Error && "errcode" in e && e.errcode === SQLITE_BUSY)) throw e;
     }
     if (Date.now() >= end) {
-      throw new Busy(
-        "Another change to your content is still being saved. Nothing was changed. Try again in a moment.",
-      );
+      throw new Busy(busy);
     }
     // At random, so that two that wait do not keep trying at the same moment.
     await new Promise((resolve) => setTimeout(resolve, 20 + Math.random() * 30));

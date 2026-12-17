@@ -57,11 +57,18 @@ nntp2 is in alpha.
    first.
 8. The lock that changes to `me/` wait for is the file `nntp2-lock` in git's
    own directory for `me/`. It is empty, is never published, and says nothing
-   about the content. See "Changing it" in the
+   about the content. The file `nntp2-sending` beside it is the one that
+   publishes wait for. See "Changing it" in the
    [commands skill](../commands/SKILL.md).
 9. The groups that the user stopped reading are in the file `nntp2-stopped`
    beside that lock, one id on each line. `src/own/stopped.ts` reads and writes
    it.
+10. A choice that the app and the commands both follow, and that may differ on
+   another computer, is in git's own settings for `me/`, under `nntp2.`.
+   `nntp2.publish`, which `src/own/choice.ts` reads and writes, is the only one.
+   It is never published, and a change needs no restart. Not in
+   `config/local.json`, which the tools only read. One that only the page
+   follows stays in the browser.
 
 ## Settings and secrets
 

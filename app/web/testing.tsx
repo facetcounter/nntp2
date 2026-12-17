@@ -100,6 +100,7 @@ export const TUESDAY = "2026-12-08T10:00:00.000Z";
 
 export const status = (change: Partial<Status> = {}): Status => ({
   stage: "ready",
+  publishes: "on-demand",
   meDir: "/home/facet/nntp2/me",
   keyFile: "/home/facet/keys/nntp2.key",
   publicKey: ME,
@@ -120,8 +121,8 @@ export const status = (change: Partial<Status> = {}): Status => ({
 /** A status before the profile is published. Before it is made, there is none to show. */
 export const unready = (stage: Exclude<Status["stage"], "ready">): Status => {
   if (stage === "not-published") return status({ stage });
-  const { meDir, keyFile } = status();
-  return { stage, meDir, keyFile };
+  const { publishes, meDir, keyFile } = status();
+  return { stage, publishes, meDir, keyFile };
 };
 
 export const connection = (
@@ -169,6 +170,7 @@ export const item = (author: string, id: string, change: Partial<ItemView> = {})
   type: "text/markdown",
   text: `The text of ${id}`,
   files: [],
+  ...(author === ME ? { sent: "yes" } : {}),
   ...change,
 });
 
@@ -213,6 +215,7 @@ export const message = (author: string, id: string, change: Partial<MessageView>
   created: MONDAY,
   edited: false,
   text: `The text of ${id}`,
+  ...(author === ME ? { sent: "yes" } : {}),
   ...change,
 });
 
@@ -248,6 +251,7 @@ export const unpublished = (change: Partial<PublishState> = {}): PublishState =>
   unpushedPrivate: 0,
   unpushedPublic: 0,
   unpushedProfile: false,
+  discards: [],
   problems: [],
   removable: [],
   warnings: [],
@@ -315,6 +319,7 @@ export function serve(disk: Partial<Disk & Code & { readonly ghosts: Ghosts } & 
   vi.mocked(api.pullGroups).mockResolvedValue(groups(...(disk.groups ?? [])));
   vi.mocked(api.publishState).mockResolvedValue(disk.publish ?? unpublished());
   vi.mocked(api.publishProfile).mockResolvedValue(disk.publish ?? unpublished());
+  vi.mocked(api.publishAtOnce).mockResolvedValue(unpublished());
   vi.mocked(api.app).mockResolvedValue(disk.app ?? appState());
   vi.mocked(api.server).mockResolvedValue(disk.server ?? server());
 }

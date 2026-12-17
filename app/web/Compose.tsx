@@ -2,11 +2,13 @@ import { MAX_IMAGES } from "../../src/image.ts";
 import { ErrorText } from "./common.tsx";
 import { AddImage, Chosen } from "./Images.tsx";
 import { ChooseReaders } from "./Readers.tsx";
+import { useAtOnce } from "./queries.ts";
 import { type Draft, useCompose } from "./useCompose.ts";
 
 /** The box that writes a post, which can start as `draft`. `onPosted` is called once it is saved. */
 export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Draft }) {
   const { title, setTitle, text, setText, images, readers, ...post } = useCompose(onPosted, draft);
+  const atOnce = useAtOnce();
   return (
     <form
       className="card compose"
@@ -53,7 +55,11 @@ export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Dra
           {post.saving ? "Saving…" : "Post"}
         </button>
         {images.length < MAX_IMAGES && !readers.isPrivate && <AddImage onAdd={post.addImage} disabled={post.saving} />}
-        <span className="muted small">Signed and saved. Nothing is published until you press "Publish".</span>
+        <span className="muted small">
+          {atOnce
+            ? "Signed, saved and published at once."
+            : 'Signed and saved. Nothing is published until you press "Publish".'}
+        </span>
       </div>
     </form>
   );

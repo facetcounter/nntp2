@@ -81,7 +81,8 @@ does is in "The local app" in the [README](../../../README.md).
    also needs `shown`, the `hash` of the `PublishState` on the screen, and
    refuses when there is something else to publish by then. With
    `"only": "profile"` in place of `shown` it can add nothing but the profile,
-   so there is nothing to have been shown.
+   so there is nothing to have been shown. `"atOnce": true` needs neither, and
+   is refused unless the choice in `me/` is "at once".
 5. Serve an image only through `file get`, which gives one only for the user
    or someone in their profile, and keep every header `sendFile` sets. A stranger made the file,
    and the headers stop a browser from running it or another site from
@@ -100,6 +101,8 @@ does is in "The local app" in the [README](../../../README.md).
    removing a file does: `removable` in `PublishState` lists those, and the
    dialog says where the file is, because it can hold something the user wants.
    Never offer it for a file in a newer format, which needs only an update.
+10. `POST /api/repository/discard` deletes what exists nowhere else. It refuses
+   unless the body has `"confirm": true` and `shown`, as a publish does.
 
 ## The front end
 
@@ -115,7 +118,7 @@ does is in "The local app" in the [README](../../../README.md).
 3. Say when something is saved but not published. `SyncBar`, above
    the feed and the profile, does this. Commit and push what they wrote only when the user
    presses "Publish" or "Fetch and publish", never as a side effect of
-   saving. Show the files and the warning first, unless the user has turned
+   saving. The one exception is rule 5. Show the files and the warning first, unless the user has turned
    the question off. There are two questions, one for what is public and one
    for what is private, because the warnings differ: someone tired of one has
    not yet read the other. Turning one off leaves the other on, and the dialog
@@ -133,32 +136,40 @@ does is in "The local app" in the [README](../../../README.md).
    publish" is, put beside it what becomes public, from `src/privacy.ts`, and
    open no dialog after it. A publish that fails leaves the change saved:
    `SyncBar`, or the setup step, says why and offers to try again.
-5. Show someone's public key, to check with them, before the button that adds
+5. With "at once" chosen, in `me/` and not in the browser, publish after every
+   change to what the user wrote, and then fetch. `useContentChange` in
+   `app/web/queries.ts` does both, once the change is saved, and no dialog opens.
+   Keep at most one publish and one fetch waiting behind one that runs: it takes
+   along all that is saved by then. `SyncBar` shows "Publish" only while something
+   waits, and says why it does. Nothing may publish or fetch on a timer.
+   Choosing it asks, in `app/web/WhenToPublish.tsx`, because it is the yes to
+   every publish after it.
+6. Show someone's public key, to check with them, before the button that adds
    them. Adding them publishes it, and after that it cannot be taken back.
-6. Show warnings about a connection beside that connection, never as an
+7. Show warnings about a connection beside that connection, never as an
    error for the whole page.
-7. Show strays by name only, under "Not in your profile". Never show a
+8. Show strays by name only, under "Not in your profile". Never show a
    profile or content from a stray: nothing in your profile says whose it
    is.
-8. Name an author in the feed only by the rules under "Trust" in the
+9. Name an author in the feed only by the rules under "Trust" in the
    [README](../../../README.md): `name` from `src/feed.ts`, else the start
    of the public key. Never show the handle a stranger's profile claims.
-9. Show a placeholder where content that something refers to is missing,
+10. Show a placeholder where content that something refers to is missing,
    and keep its replies and reactions under it. Name its author by the
    same rule as any author. A thread under a ghost's missing post is not in
    the feed: see "Ghosts" below. A missing post is normal, not an error. See
    "Reading other people's content" in the [content skill](../content/SKILL.md).
-10. Respond to the version the user was looking at: send `item.key`, which
+11. Respond to the version the user was looking at: send `item.key`, which
    is versioned, as the `ref`. A placeholder has only the unversioned
    `missing.ref`. To remove an item, leave the version out: `item remove`
    with a version removes that one, and the one before it then shows.
-11. Show a connection to copy or paste as the `connection` line in the
+12. Show a connection to copy or paste as the `connection` line in the
    [format](../../../docs/format.md), not as a command. In "Add connection"
    the line is the only copy of the fields, and the boxes read and write them
    through `useConnectionLine`. A second copy of a field could disagree
    with the line. Finding someone fills in the line and hides no box, so the
    user sees what will be added and can change it.
-12. Show other people's text in a React text node, or as Markdown through
+13. Show other people's text in a React text node, or as Markdown through
    `app/web/Markdown.ts`. Never put it in HTML with
    `dangerouslySetInnerHTML`, and never add a plugin that lets HTML in
    Markdown through, such as `rehype-raw`. A script in a post could use the
@@ -167,53 +178,61 @@ does is in "The local app" in the [README](../../../README.md).
    of the text finds all of it, so a worker that can be stopped tries it first.
    The worker has no `document`, so what `app/web/parse.ts` imports must not
    need one.
-13. Never load anything from another site when showing a post, such as an
+14. Never load anything from another site when showing a post, such as an
    image. It tells that site who is reading. `safeUrl` decides what can be
    a link, and `imageUrl` what can be loaded: only a file that the item names
    in a header, from this app's own server.
-14. Filter the feed in the page, with `involves` in `app/web/involves.ts`,
+15. Filter the feed in the page, with `involves` in `app/web/involves.ts`,
    by public key and never by name: two people can have the same name. Show
    a thread whole or not at all, so that a reply keeps what it answers, and
    say above the feed that it is filtered. Hide a thread that is left out and
    do not take it out, or a reply or an edit being written in it is lost.
-15. Keep a chosen image in the page until the post is sent. A publish commits
+16. Keep a chosen image in the page until the post is sent. A publish commits
    everything in `me/`, so an image saved there and then dropped could be
    published.
-16. Do not take the handle to match the name of the repository or of the
+17. Do not take the handle to match the name of the repository or of the
    GitHub account, and say so wherever the page shows two of them together.
    `handleIn` reads a handle out of a repository's name only to fill in a box
    that the user can change: the handle when the profile is made, and the
    display name in "Add connection" until their profile is read.
-17. Call an alias "Display name" in the page. Someone who does not know the
+18. Call an alias "Display name" in the page. Someone who does not know the
    format knows what that is.
-18. Offer no choice of how to sign in or how to reach a repository. Reading has
+19. Offer no choice of how to sign in or how to reach a repository. Reading has
    one way, with no sign-in, and publishing is signed in however git is.
-19. Put a choice about how the app behaves in this browser on the
+20. Put a choice about how the app behaves on the
    Preferences page, `app/web/Preferences.tsx`, in a section of its own. It
-   takes effect at once, with no "Save". What is content or is published, such
+   is kept in the browser, unless the commands need it too, and takes effect at once, with no "Save". What is content or is published, such
    as the handle, goes on the profile page. Leave a section out before the user
    is set up when what it keeps belongs to an identity.
-20. Say beside any box that writes something private who can read it, and who
+21. Say beside any box that writes something private who can read it, and who
    is left out: `ChooseReaders` and `SameReaders` in `app/web/Readers.tsx`.
    Take the words from `src/privacy.ts`, which the command line uses too.
-21. Look for a new version of nntp2 only with a fetch or when the user presses
+22. Look for a new version of nntp2 only with a fetch or when the user presses
    "Check for updates", and never when the app opens: that would tell the host
    each time someone opens it. One that fails with a fetch is no error.
-22. Keep the box of `app/web/Update.tsx` on every screen, also before the user
+23. Keep the box of `app/web/Update.tsx` on every screen, also before the user
    is set up and under an error of the status. A profile in a newer format
    leaves nothing else that works, and an update is what puts it right.
-23. Put a way to test a repository wherever the page says that it could not be
+24. Put a way to test a repository wherever the page says that it could not be
    read. The message says what failed, and the user needs what to do. For a
    connection, link to `testConnection` in `app/web/usePage.ts`, which opens
    the page of connections and tests it. For an address that is no connection
    yet, put `Troubleshoot` beside it. Both show `Checks` from
    `app/web/Troubleshoot.tsx`.
-24. Keep the page of connections, `app/web/ConnectionsPage.tsx`, about other
+25. Keep the page of connections, `app/web/ConnectionsPage.tsx`, about other
    people. Say what is known about one of them in the row under their own, where
    the warnings and the checks are. Test nobody until the user presses: a test
    tells the host who is reading. "Test all" tests one at a time, so that a long
    list does not open many connections to one host at once.
-25. Say "Remove" for taking out a connection, as the verb does.
+26. Say "Remove" for taking out a connection, as the verb does.
+27. Say before and after a removal whether the thing was published, with
+   `SENT_NOTE` from `src/privacy.ts` and the `sent` that the server gave. Never
+   write "if you had published it": the user is asking exactly that.
+28. Offer "Discard all" only with the list of what is not published, and ask
+   first, with what becomes of each file in `discards`. Keep those that are
+   `unsure` apart, because an earlier publish may have sent them. Send the
+   `hash` on the screen, as for a publish. The focus goes to the summary over
+   the list, which stays when the list is empty.
 
 ## Ghosts
 

@@ -9,7 +9,7 @@ import { moveFocus } from "./focus.ts";
 import { everyVersion } from "./itemKey.ts";
 import { Markdown } from "./Markdown.ts";
 import { Own } from "./Own.tsx";
-import { useGroupsBusy, useResumeGroup, useSend, useStopGroup } from "./queries.ts";
+import { useAtOnce, useGroupsBusy, useResumeGroup, useSend, useStopGroup } from "./queries.ts";
 import { useMessageActions } from "./useMessageActions.ts";
 
 /** `shown` is false while something else is open. It is then hidden, and what is being written in it stays. */
@@ -163,6 +163,7 @@ function Write({ to, shown }: { to: readonly string[]; shown: boolean }) {
   const [text, setText] = useState("");
   const send = useSend();
   const busy = useGroupsBusy();
+  const atOnce = useAtOnce();
   const form = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
     if (shown) form.current?.scrollIntoView({ block: "nearest" });
@@ -190,7 +191,9 @@ function Write({ to, shown }: { to: readonly string[]; shown: boolean }) {
         <button type="submit" disabled={busy || text.trim() === ""}>
           {send.isPending ? "Saving…" : "Send"}
         </button>
-        <span className="muted small">Signed and saved. They get it once you press "Publish".</span>
+        <span className="muted small">
+          {atOnce ? "Signed, saved and published at once." : 'Signed and saved. They get it once you press "Publish".'}
+        </span>
       </div>
     </form>
   );

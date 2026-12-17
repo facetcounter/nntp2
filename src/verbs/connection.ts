@@ -135,6 +135,7 @@ export const connectionPull = defineVerb<void, Connections>({
   thing: "connection",
   action: "pull",
   changes: true,
+  publishes: "nothing",
   input: (given) => onlyFields(given),
   async run(paths) {
     const { profile } = await readyUser(paths);

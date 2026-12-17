@@ -247,6 +247,9 @@ class Page {
       "the profile to be published by itself",
     );
 
+  /** Waits until nothing is left to publish, for someone who publishes at once. */
+  allOut = () => this.untilChanges("state.changes.length + state.unpushed === 0", "everything to be published");
+
   /** Waits until `expression` is true of `state`, which is what the app says is not published. */
   private async untilChanges(expression: string, what: string): Promise<void> {
     const end = Date.now() + TIMEOUT;
@@ -491,7 +494,7 @@ async function laterScenarios(
   }
 
   await brian.press("👍 2", TOP);
-  await brian.sees("copies may remain");
+  await brian.sees("Copies may remain.");
   await brian.feedHas("👍 1");
   await brian.publish();
   await phil.fetchAll();
@@ -952,7 +955,7 @@ async function laterScenarios(
   await brian.press("Remove", item("a note to myself"));
   await brian.press("Remove", DIALOG);
   await brian.until(`!${FEED}.includes("a note to myself")`, "the note to go");
-  await brian.sees("copies may remain");
+  await brian.sees("Copies may remain.");
   await brian.until(
     `${UNPUBLISHED}.includes("a private item") && !${UNPUBLISHED}.includes("a note to myself")`,
     "the removed note among what is not published, with nothing of what it said",
@@ -1093,6 +1096,72 @@ async function laterScenarios(
   await brian.press("Back to the feed");
 
   await messageScenarios(facet, brian, phil);
+
+  await phil.openProfile();
+  await phil.press("Back to the feed");
+  await phil.until(`${SUMMARY}.includes("Everything is published")`, "nothing to publish");
+  const published = await phil.feed();
+  await phil.type(POST, "never mind this");
+  await phil.press("Post", COMPOSE);
+  await phil.feedHas("never mind this");
+  await phil.press("Edit", item("who likes soup?"));
+  await phil.type(EDIT, "who likes stew?");
+  await phil.press("Save");
+  await phil.feedHas("who likes stew?");
+  await phil.press("Remove", item("look at this"));
+  await phil.until(`${DIALOG}?.innerText.includes("Copies may remain.")`, "what is said of a post that is published");
+  await phil.press("Remove", DIALOG);
+  await phil.until(`!${FEED}.includes("look at this")`, "the photo to go");
+  await phil.caughtUp();
+  await phil.click(`document.querySelector("[data-testid=publish-summary]")`, "what is not published");
+  await phil.press("Discard all", `document.querySelector("[data-testid=unpublished]")`);
+  check(
+    "33 the question says what becomes of each change",
+    await phil.eval<boolean>(
+      `["deleted", "comes back", "This cannot be undone."].every((t) => ${DIALOG}.innerText.includes(t))`,
+    ),
+  );
+  await phil.press("Discard all", DIALOG);
+  await phil.sees("Everything is published");
+  await phil.until(`${FEED} === ${js(published)}`, "the feed as it was published");
+  check("33 Phil has what is published, and nothing else", true);
+  await atOnceScenario(brian, phil);
+}
+
+/** Scenario 34. Brian and Phil are connected. */
+async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
+  for (const page of [brian, phil]) await page.click(`document.querySelector("a.wordmark")`, "the way to the feed");
+  await phil.type(POST, "who has butter?");
+  await phil.press("Post", COMPOSE);
+  await phil.feedHas("who has butter?");
+  await phil.publish();
+  await brian.fetchAll();
+  await brian.feedHas("who has butter?");
+
+  await brian.press("Preferences");
+  await brian.click(option("At once"), "the choice to publish at once");
+  await brian.until(`${DIALOG}?.innerText.includes("You will not be asked again.")`, "what it means");
+  await brian.press("Publish at once from now on", DIALOG);
+  await brian.sees("What you write is published at once");
+  check(
+    "34 nothing asks before a publish any more",
+    await brian.eval<boolean>(`!${PAGE}.innerText.includes("Ask before publishing")`),
+  );
+  await brian.press("Back to the feed");
+  await brian.press("Reply", item("who has butter?"));
+  await brian.type(REPLY, "I have butter");
+  await brian.press("Reply", formOf(REPLY));
+  await brian.feedHas("I have butter");
+  await brian.allOut();
+  check("34 the reply is published with no question", await brian.eval<boolean>(`${DIALOG} === null`));
+  await phil.fetchAll();
+  await phil.feedHas("I have butter");
+  check("34 Phil sees it", true);
+
+  await brian.press("Preferences");
+  await brian.click(option("When I press Publish"), "the choice to publish on demand");
+  await brian.until(`!document.body.innerText.includes("What you write is published at once")`, "the bar as it was");
+  await brian.press("Back to the feed");
 }
 
 /** Scenarios 31 and 32. Phil is connected with both others, and facetcounter-test not with Brian. */
@@ -1177,7 +1246,11 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
   await open(phil, "brianKantor and facetcounter-test");
   for (const page of [facet, brian, phil]) await said(page, all);
   check("32 all three have the same messages in the same order", true);
+  // The text of a feed that is hidden behind another page has no line breaks, and differs from one that is shown.
+  await facet.press("nntp2");
+  await facet.until(`${TOP}?.checkVisibility()`, "the feed to show");
   check("32 Brian's posts are still not in the feed of facetcounter-test", (await facet.feed()) === unaware);
+  await open(facet, forFacet);
 
   await facet.press("Stop reading", GROUP);
   await facet.until(`${DIALOG}?.innerText.includes("The others are not told")`, "the question");

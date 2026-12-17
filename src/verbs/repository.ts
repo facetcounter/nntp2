@@ -2,13 +2,24 @@
 import { verifyConnections } from "../connections.ts";
 import { type OwnAddresses, ownAddresses } from "../githubaddress.ts";
 import { createRepository, findRepository, GitHubError, inYourAccount } from "../github.ts";
+import { discard, DiscardError } from "../own/discard.ts";
+import { publishesWhen, setPublishesWhen } from "../own/choice.ts";
+import { changing } from "../own/lock.ts";
 import { finishQuestion } from "../moving.ts";
 import { finishMove, MoveError, moveRepository } from "../own/move.ts";
 import { publish, PublishError, publishProfile, publishState } from "../own/publish.ts";
 import { claimDir, initRepository } from "../own/repository.ts";
 import { UpgradeError, upgradeOwn } from "../own/upgrade.ts";
 import { readTree } from "../tree.ts";
-import type { CreatedRepository, MovedRepository, PublishState, Status, Upgraded, Verified } from "../views.ts";
+import type {
+  CreatedRepository,
+  MovedRepository,
+  Publishes,
+  PublishState,
+  Status,
+  Upgraded,
+  Verified,
+} from "../views.ts";
 import { field, flagField, nothing, onlyFields, stringField, trimmedField } from "./input.ts";
 import {
   defineVerb,
@@ -57,6 +68,7 @@ export const repositoryCreate = defineVerb<{ name: string }, CreatedRepository>(
   thing: "repository",
   action: "create",
   changes: true,
+  publishes: "nothing",
   input(given) {
     const name = trimmedField(given, "name") ?? "";
     if (!REPOSITORY_NAME.test(name)) {
@@ -103,6 +115,7 @@ export const repositoryInit = defineVerb<OwnAddresses, Status>({
   thing: "repository",
   action: "init",
   changes: true,
+  publishes: "nothing",
   input(given) {
     const location = trimmedField(given, "location");
     if (location === undefined) throw new Refused("give the git URL of your content repository");
@@ -192,6 +205,7 @@ export const repositoryUpgrade = defineVerb<void, Upgraded>({
   thing: "repository",
   action: "upgrade",
   changes: true,
+  publishes: "content",
   input: nothing,
   async run(paths) {
     const identity = await identityOf(paths);
@@ -201,34 +215,128 @@ export const repositoryUpgrade = defineVerb<void, Upgraded>({
   },
 });
 
-type PublishRequest = { readonly confirm: true } & ({ readonly shown: string } | { readonly only: "profile" });
+type Choice =
+  { readonly publish: "on-demand" } | { readonly publish: "at-once"; readonly confirm: true; readonly shown: string };
 
-/** With `only`, publishes the profile and leaves the rest. It needs no `shown`, because the profile is all it can add. */
+const WHEN: readonly Publishes[] = ["on-demand", "at-once"];
+
+/**
+ * Chooses when what the user writes is published. "At once" is a yes to every
+ * publish after it, so it needs what a publish needs. It publishes nothing
+ * itself: whoever calls it does, as after every verb that `publishes` content.
+ */
+export const repositorySet = defineVerb<Choice, Status>({
+  thing: "repository",
+  action: "set",
+  changes: true,
+  publishes: "content",
+  input(given) {
+    onlyFields(given, "publish", "confirm", "shown");
+    const when = WHEN.find((one) => one === stringField(given, "publish"));
+    if (when === undefined) throw new Refused('"publish" must be "at-once" or "on-demand"');
+    if (when === "on-demand") return { publish: when };
+    if (field(given, "confirm") !== true) {
+      throw new Refused('from then on everything is published without asking. It needs "confirm": true.');
+    }
+    return { publish: when, confirm: true, shown: shownField(given) };
+  },
+  async run(paths, choice) {
+    await publishedUser(paths);
+    const { meDir, keyFile, branch } = paths;
+    // In one change, so that nothing is written between the check and the choice.
+    await changing(meDir, async () => {
+      if (choice.publish === "at-once") {
+        const { problems, hash } = await publishState(meDir, keyFile, branch);
+        if (problems.length > 0) {
+          throw new Refused(`nothing was changed, because this stops a publish:\n  ${problems.join("\n  ")}`);
+        }
+        if (hash !== choice.shown) {
+          throw new Refused(
+            "nothing was changed: what there is to publish changed after you were shown it. Look at it again, then choose.",
+          );
+        }
+      }
+      await setPublishesWhen(meDir, choice.publish);
+    });
+    return statusOf(paths);
+  },
+});
+
+type PublishRequest =
+  | { readonly confirm: true; readonly shown: string }
+  | { readonly confirm: true; readonly only: "profile" }
+  | { readonly atOnce: true };
+
+/** The `hash` of the state that the user saw. */
+function shownField(given: unknown): string {
+  const shown = stringField(given, "shown");
+  if (shown) return shown;
+  throw new Refused('say what you were shown: "shown" is the "hash" that "repository changes" gives.');
+}
+
+/**
+ * With `only`, publishes the profile and leaves the rest. It needs no `shown`,
+ * because the profile is all it can add. With `atOnce`, publishes everything
+ * that is saved, for a user who chose that: the choice was their yes.
+ */
 export const repositoryPublish = defineVerb<PublishRequest, PublishState>({
   thing: "repository",
   action: "publish",
   changes: true,
+  publishes: "nothing",
   input(given) {
+    if (field(given, "atOnce") !== undefined) {
+      onlyFields(given, "atOnce");
+      if (field(given, "atOnce") !== true) throw new Refused('"atOnce" can be true and nothing else');
+      return { atOnce: true };
+    }
     if (field(given, "confirm") !== true) {
       throw new Refused('publishing is permanent. It needs "confirm": true.');
     }
-    const shown = stringField(given, "shown");
     const only = stringField(given, "only");
     if (only !== undefined) {
       if (only !== "profile") throw new Refused('"only" can be "profile" and nothing else');
-      if (shown !== undefined) throw new Refused('give "shown" or "only", and not both');
+      if (stringField(given, "shown") !== undefined) throw new Refused('give "shown" or "only", and not both');
       return { confirm: true, only };
     }
+    return { confirm: true, shown: shownField(given) };
+  },
+  async run(paths, request) {
+    await identityOf(paths);
+    const { meDir, keyFile, branch } = paths;
+    if ("atOnce" in request && publishesWhen(meDir) !== "at-once") {
+      throw new Refused(
+        'nothing was published: you did not choose to publish at once. Run "nntp2 repository publish".',
+      );
+    }
+    const shown = "shown" in request ? request.shown : undefined;
+    const publishing =
+      "only" in request ? publishProfile(meDir, keyFile, branch) : publish(meDir, keyFile, branch, shown);
+    return (await refusing(publishing, PublishError)).state;
+  },
+});
+
+/** Works with a profile or a post that cannot be read, because that may be what the user wants to be rid of. */
+export const repositoryDiscard = defineVerb<{ confirm: true; shown: string }, PublishState>({
+  thing: "repository",
+  action: "discard",
+  changes: true,
+  publishes: "nothing",
+  input(given) {
+    onlyFields(given, "confirm", "shown");
+    if (field(given, "confirm") !== true) {
+      throw new Refused('what is discarded cannot be brought back. It needs "confirm": true.');
+    }
+    const shown = stringField(given, "shown");
     if (!shown) {
       throw new Refused('say what you were shown: "shown" is the "hash" that "repository changes" gives.');
     }
     return { confirm: true, shown };
   },
-  async run(paths, request) {
-    await identityOf(paths);
-    const { meDir, keyFile, branch } = paths;
-    const publishing =
-      "only" in request ? publishProfile(meDir, keyFile, branch) : publish(meDir, keyFile, branch, request.shown);
-    return (await refusing(publishing, PublishError)).state;
+  async run(paths, { shown }) {
+    const { publicKey } = await identityOf(paths);
+    refuseUnpublished(paths, publicKey);
+    await refusing(discard(paths.meDir, paths.keyFile, shown, paths.branch), DiscardError);
+    return publishState(paths.meDir, paths.keyFile, paths.branch);
   },
 });

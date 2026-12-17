@@ -2,7 +2,7 @@
  * What the command and the app both say about what is private, and how they
  * divide what is not published. Words and types only, so that a page can use it.
  */
-import type { Change, GroupView, ItemView, PersonView, PublishState, ReaderView } from "./views.ts";
+import type { Change, Discarded, GroupView, ItemView, PersonView, PublishState, ReaderView, Sent } from "./views.ts";
 
 /** Shown before a private post is signed, and before one is published. */
 export const PRIVATE_WARNING =
@@ -17,6 +17,39 @@ export const CONNECTION_PUBLIC = "A connection is public: anyone who reads your 
 
 /** Shown before a publish that commits something. It writes the index, which is not in the list of changes. */
 export const INDEX_NOTE = "The list of what you publish is updated too.";
+
+/** What removing something of the user's own leaves behind. See "Published is permanent" in the content skill. */
+export const SENT_NOTE: Readonly<Record<Sent, string>> = {
+  no: "This was never published, so nobody has it.",
+  yes: "Copies may remain.",
+  maybe: "An earlier publish may have sent it.",
+};
+
+/** What to say after something is removed. */
+export const removedNote = (sent: Sent): string => `Removed from your repository. ${SENT_NOTE[sent]}`;
+
+/** What becomes of a file when the user discards what is not published. */
+export const BECOMES: Readonly<Record<Discarded["becomes"], string>> = {
+  deleted: "deleted",
+  undone: "goes back to what you published",
+  back: "comes back",
+};
+
+/** Shown before anything is discarded. */
+export const DISCARD_NOTE = "This cannot be undone. What you never published exists nowhere else.";
+
+/** Shown with what an earlier publish had, where the user is asked whether to discard. */
+export const DISCARD_UNSURE =
+  "An earlier publish of these failed, and may have arrived all the same. This is looked up first. What did arrive " +
+  "stays published, and you get it back as it was sent.";
+
+/** Shown before the user chooses to publish at once, which is their yes to every publish after it. */
+export const AT_ONCE_NOTES: readonly string[] = [
+  "From now on, everything you do here is published at once: posts, replies, reactions, edits and removals. " +
+    "You will not be asked again.",
+  "The time of each thing you do can be seen by anyone, also for private posts. Two people who write to each other " +
+    "privately, minutes apart, can be seen to be talking.",
+];
 
 /** What to say where the user chose nobody. */
 export const ONLY_YOU = "Only you can read this.";

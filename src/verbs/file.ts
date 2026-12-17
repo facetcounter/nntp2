@@ -2,9 +2,10 @@
 import { FILE_NAME } from "../image.ts";
 import { type Bytes, PUBLIC_KEY } from "../keys.ts";
 import { readFileOf } from "../tree.ts";
+import { sentOf } from "../own/host.ts";
 import { removeOwnFile } from "../own/items.ts";
 import { publishState } from "../own/publish.ts";
-import type { PublishState } from "../views.ts";
+import type { RemovedFile } from "../views.ts";
 import { onlyFields, stringField } from "./input.ts";
 import { defineVerb, identityOf, NotFound, readyUser, Refused, refuseUnpublished, refusing } from "./verb.ts";
 
@@ -33,10 +34,11 @@ export const fileGet = defineVerb<{ author: string; name: string }, Bytes>({
 });
 
 /** Removes an image that no item of the user's uses. One that is used goes with its item. */
-export const fileRemove = defineVerb<{ name: string }, PublishState>({
+export const fileRemove = defineVerb<{ name: string }, RemovedFile>({
   thing: "file",
   action: "remove",
   changes: true,
+  publishes: "content",
   input(given) {
     onlyFields(given, "name");
     const name = stringField(given, "name") ?? "";
@@ -47,6 +49,7 @@ export const fileRemove = defineVerb<{ name: string }, PublishState>({
     const { publicKey } = await identityOf(paths);
     refuseUnpublished(paths, publicKey);
     if (!(await refusing(removeOwnFile(paths.meDir, publicKey, name)))) throw new Refused(`you have no image ${name}`);
-    return publishState(paths.meDir, paths.keyFile, paths.branch);
+    const sent = sentOf(paths.meDir, publicKey)!(`${publicKey}/files/${name}`);
+    return { ...(await publishState(paths.meDir, paths.keyFile, paths.branch)), sent };
   },
 });

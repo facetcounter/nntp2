@@ -16,7 +16,7 @@ finds one. Posts still wait for "Publish".
    adds. A connection is a line in the profile, and the profile is one file, so
    its parts cannot go out apart from each other.
 2. It holds for everyone, whatever they chose under
-   [when to publish](../ready/publish-modes.md).
+   [when to publish](publish-modes.md).
 3. Such a verb has `publishes: "profile"` in its definition. The verb itself
    saves, as now. The app and the command then run `repository publish` with
    `{ only: "profile", confirm: true }`. So a slow network never holds up
@@ -70,7 +70,7 @@ and the index, and pushes. Posts that wait stay where they are.
 ### Left out
 
 1. Publishing the handle, the bio and the connections apart from each other.
-2. Anything about when posts are published: [publish-modes](../ready/publish-modes.md).
+2. Anything about when posts are published: [publish-modes](publish-modes.md).
 
 ## Steps
 
@@ -143,8 +143,9 @@ What differs from the plan:
 4. The profile is held back when an earlier publish failed and its commit has
    something that the user removed since. Publishing the profile would
    otherwise send it, without a press of "Publish". This is only a guard: the
-   fault is the issue removed-post-published, and its fix can take
-   `holdsRemoved` out.
+   fault is the issue
+   [removed-post-published](../../issues/fixed/removed-post-published.md), and
+   its fix has taken `holdsRemoved` out.
 5. The command has `repository publish --only profile`, so that there is a way
    to try again without publishing the posts that wait.
 6. `PublishState` has `unpushedProfile`, so that the app knows that a profile

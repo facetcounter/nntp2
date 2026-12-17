@@ -158,7 +158,7 @@ export const CONTEXTS: readonly Context[] = [
   {
     id: "removing",
     label: "Edit or remove",
-    sees: "You press “Edit” or “Remove” on a post of your own. The app says that copies may remain.",
+    sees: "You press “Edit” or “Remove” on a post of your own. The app says whether it was published: then copies may remain.",
     keys: [
       {
         key: "secret",

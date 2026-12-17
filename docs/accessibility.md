@@ -25,7 +25,9 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 7. Remove a post. Cancel a removal.
 8. Add a connection, look at its details, and remove it.
 9. Publish, and look at the list of what is not published.
-10. Change the look and the theme on the Preferences page.
+10. Change the look and the theme on the Preferences page. Choose "At once" under
+    "When to publish", cancel, choose it again and say yes. Then add a reaction:
+    "Published" is read out. Go back to "When I press Publish".
 11. Press "Check for updates".
 12. Press the ghost beside a connection's name, preview someone's posts, and go
     back to the feed.

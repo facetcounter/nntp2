@@ -71,6 +71,17 @@ export const VERBS: readonly Verb[] = [
     does: "Verifies your tree, then commits and pushes it. It asks first, every time, because publishing is permanent. Your profile needs no asking again: it goes out by itself each time you change it.",
   },
   {
+    name: "repository discard",
+    changes: true,
+    does: "Puts your content back to what you last published: new posts go, edits are undone, and what you removed is back. It asks first, because there is no undo.",
+  },
+  {
+    name: "repository set",
+    changes: true,
+    context: "publishing",
+    does: "Chooses when what you write is published: when you say so, or at once, as you write it. At once asks one time, because it is a yes to every publish after it, and because anyone can then see when you do each thing.",
+  },
+  {
     name: "repository move",
     changes: true,
     context: "publishing",
@@ -170,7 +181,7 @@ export const VERBS: readonly Verb[] = [
     name: "post create",
     changes: true,
     context: "signing",
-    does: "Signs a new post, with a title if you like and up to four images. Nothing is published until you publish.",
+    does: "Signs a new post, with a title if you like and up to four images. Nothing is published until you publish, unless you chose to publish at once.",
   },
   {
     name: "reply create",
@@ -188,7 +199,7 @@ export const VERBS: readonly Verb[] = [
     name: "reaction remove",
     changes: true,
     context: "removing",
-    does: "Takes your emoji back by deleting your file. Copies that others fetched may remain.",
+    does: "Takes your emoji back by deleting your file. It says whether it was ever published: then copies may remain.",
   },
   {
     name: "item edit",
@@ -200,7 +211,7 @@ export const VERBS: readonly Verb[] = [
     name: "item remove",
     changes: true,
     context: "removing",
-    does: "Deletes your own content from your tree, every version or one. Copies that others fetched may remain.",
+    does: "Deletes your own content from your tree, every version or one. It says whether it was ever published: then copies may remain.",
   },
   {
     name: "file get",

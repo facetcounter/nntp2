@@ -12,14 +12,20 @@ import { DISCONNECTED } from "./connections.ts";
 import { separateAddresses, shellWord } from "./githubaddress.ts";
 import { hasMoved, MOVE_NOTE, OLD_PLACE_NOTE, OTHERS_NOTE } from "./moving.ts";
 import { keepBytesOf } from "./own/bytes.ts";
-import { edited, REMOVED } from "./own/items.ts";
+import { publishesWhen } from "./own/choice.ts";
+import { edited } from "./own/items.ts";
 import {
+  AT_ONCE_NOTES,
+  BECOMES,
   CONNECTION_PUBLIC,
+  DISCARD_NOTE,
+  DISCARD_UNSURE,
   groupName,
   INDEX_NOTE,
   personName,
   PRIVATE_WARNING,
   PROFILE_PUBLIC,
+  removedNote,
   type Section,
   sectionOf,
   startsGroup,
@@ -49,13 +55,15 @@ import { replyCreate } from "./verbs/reply.ts";
 import {
   repositoryChanges,
   repositoryCreate,
+  repositoryDiscard,
   repositoryInit,
   repositoryMove,
   repositoryPublish,
+  repositorySet,
   repositoryUpgrade,
   repositoryVerify,
 } from "./verbs/repository.ts";
-import { Refused, SETUP, type Verb } from "./verbs/verb.ts";
+import { publishedUser, Refused, SETUP, type Verb } from "./verbs/verb.ts";
 import type {
   Answers,
   AppState,
@@ -70,6 +78,7 @@ import type {
   ItemView,
   MovingView,
   PublishState,
+  Sent,
   Status,
   ThreadView,
 } from "./views.ts";
@@ -138,6 +147,8 @@ function command<
     readonly signed?: (given: Given<Arg, O, Last>) => boolean;
     /** Why the command fails although the verb gave a result. */
     readonly failed?: (result: Result) => string | undefined;
+    /** Whether there was nothing to change, so that nothing is said about publishing it. */
+    readonly unchanged?: (result: Result) => boolean;
   },
 ): Command {
   const name = `${verb.thing} ${verb.action}`;
@@ -161,6 +172,8 @@ function command<
       const failure = how.failed?.(result);
       if (failure !== undefined) throw new Error(failure);
       if (verb.publishes === "profile" && how.signed?.(given) !== false) await publishProfile(json);
+      // Also when nothing changed: something can still wait from the last time.
+      if (verb.publishes === "content" && isAtOnce()) await publishAtOnce(json, how.unchanged?.(result) === true);
     },
   };
 }
@@ -174,12 +187,7 @@ async function publishProfile(json: boolean): Promise<void> {
     const state = await repositoryPublish.run(config, { confirm: true, only: "profile" });
     if (!json) sayPublished("Published.", state);
   } catch (e) {
-    const why = e instanceof Error ? e.message : String(e);
-    if (json) console.error(JSON.stringify({ notPublished: why }));
-    else {
-      console.error(clean(`Saved, and not published yet: ${why}`));
-      console.error(`"${SETUP["not-published"]}" tries again, and so does your next change to your profile.`);
-    }
+    sayNotPublished(e, `"${SETUP["not-published"]}" tries again, and so does your next change to your profile.`, json);
   }
 }
 
@@ -188,6 +196,44 @@ function sayPublished(done: string, { moving, warnings }: PublishState): void {
   say(done);
   if (moving?.behind === true) for (const w of warnings) say(`warning: ${w}`);
 }
+
+/**
+ * Publishes what the command just saved, and everything else that waits, then
+ * fetches. Fetching comes second, so that a connection that does not answer
+ * holds up nothing of the user's. Neither failing is a failure of the command.
+ */
+async function publishAtOnce(json: boolean, unchanged: boolean): Promise<void> {
+  try {
+    const state = await repositoryPublish.run(config, { atOnce: true });
+    if (!json && !unchanged) sayPublished("Published.", state);
+  } catch (e) {
+    sayNotPublished(e, `"nntp2 repository publish" tries again, and so does the next thing you do.`, json);
+  }
+  try {
+    const { connections } = await connectionPull.run(config);
+    if (json) return;
+    for (const { dir, unreachable, warnings } of connections) {
+      // The first is why. The others are there with every list.
+      if (unreachable) console.error(clean(`warning: ${dir}: ${warnings[0]}`));
+    }
+  } catch (e) {
+    if (!json) console.error(clean(`warning: could not fetch: ${e instanceof Error ? e.message : String(e)}`));
+  }
+}
+
+/** Says on standard error that what was saved is not published, why, and what `triesAgain`. */
+function sayNotPublished(e: unknown, triesAgain: string, json: boolean): void {
+  const why = e instanceof Error ? e.message : String(e);
+  if (json) {
+    console.error(JSON.stringify({ notPublished: why }));
+    return;
+  }
+  console.error(clean(`Saved, and not published yet: ${why}`));
+  console.error(triesAgain);
+}
+
+/** Whether the user chose to publish everything as they do it. */
+const isAtOnce = () => publishesWhen(config.meDir) === "at-once";
 
 /** The arguments and options, or a `UsageError` if they are not the ones the command takes. */
 function parse<Arg extends string, O extends Options, Last extends string>(
@@ -262,14 +308,18 @@ function say(text: string): void {
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 const NOT_PUBLISHED = `Nothing is published until you run "nntp2 repository publish".`;
-const SIGNED = `Signed and saved. ${NOT_PUBLISHED}`;
+/** Says that a change waits to be published, unless it is about to be. */
+function sayWaits(what = NOT_PUBLISHED): void {
+  if (!isAtOnce()) say(what);
+}
+const PUBLISH_CHANGE = `Run "nntp2 repository publish" to publish the change.`;
 const SIGNED_PROFILE = `Signed and saved. ${PROFILE_PUBLIC}`;
 
-/** Says what was signed: its key, what to know about who can read it, and that it is not published. */
+/** Says what was signed: its key, what to know about who can read it, and whether it is published. */
 function saySigned({ key, notes = [] }: { readonly key: string; readonly notes?: readonly string[] }): void {
   say(key);
   for (const note of notes) say(note);
-  say(SIGNED);
+  say(isAtOnce() ? "Signed and saved." : `Signed and saved. ${NOT_PUBLISHED}`);
 }
 
 /** Shown before every publish. See "Published is permanent" in the content skill. */
@@ -302,6 +352,7 @@ function sayStatus(status: Status): void {
   }
   if (status.moving !== undefined) say(`moving:     what you publish goes to ${status.moving.from} too`);
   if (branch !== undefined) say(`branch:     ${branch}`);
+  if (status.publishes === "at-once") say("publishes:  everything you do, at once");
   if (profile !== undefined) say(`updated:    ${profile.updated}`);
   if (profile !== undefined && profile.bio !== "") say(`\n${profile.bio}`);
   if (status.moving !== undefined) sayMoving(status.moving);
@@ -569,6 +620,68 @@ async function confirmPublish(yes: boolean, json: boolean): Promise<{ confirm: t
 }
 
 /**
+ * Shows what becomes of each change that is not published, and asks. Returns
+ * the input of the verb, or undefined when there is nothing to discard or the
+ * answer is no.
+ */
+async function confirmDiscard(yes: boolean, json: boolean): Promise<{ confirm: true; shown: string } | undefined> {
+  if (json && !yes) throw new UsageError("--json does not ask. Pass --yes to discard.");
+  await keepBytesOf(config.meDir, config.keyFile);
+  const { hash, discards } = await repositoryChanges.run(config);
+  const agreed = { confirm: true, shown: hash } as const;
+  if (json) return agreed;
+  if (discards.length === 0) {
+    say("Nothing to discard.");
+    return undefined;
+  }
+  const list = (unsure: boolean) => {
+    for (const d of discards.filter((d) => (d.unsure === true) === unsure)) {
+      say(`  ${d.path}  (${d.what}): ${BECOMES[d.becomes]}`);
+    }
+  };
+  say(`To discard, in ${config.meDir}:`);
+  list(false);
+  if (discards.some((d) => d.unsure)) {
+    say(`\n${DISCARD_UNSURE} If not:`);
+    list(true);
+  }
+  say(`\n${DISCARD_NOTE}`);
+  if (yes || (await agrees("Discard all of it?", "discard it"))) return agreed;
+  say("Nothing was discarded.");
+  return undefined;
+}
+
+/**
+ * Shows what publishing at once means, and what would go out now, and asks.
+ * Returns the input of the verb, or undefined when the answer is no.
+ */
+async function confirmAtOnce(
+  yes: boolean,
+  json: boolean,
+): Promise<{ publish: string; confirm: true; shown: string } | undefined> {
+  if (json && !yes) throw new UsageError("--json does not ask. Pass --yes to publish at once from now on.");
+  // Before anything is asked: it is refused until setting up is done.
+  await publishedUser(config);
+  await keepBytesOf(config.meDir, config.keyFile);
+  const state = await repositoryChanges.run(config);
+  const agreed = { publish: "at-once", confirm: true, shown: state.hash } as const;
+  if (json) return agreed;
+  // The verb says what stops it.
+  if (state.problems.length > 0) return agreed;
+  sayChanges(state, true);
+  for (const note of AT_ONCE_NOTES) say(`\n${note}`);
+  if (yes || (await agrees("Publish everything at once from now on?", "choose it"))) return agreed;
+  say("Nothing was changed.");
+  return undefined;
+}
+
+/** Says what removing something left behind, and how to publish that, unless there is nothing to publish. */
+function sayRemoved(sent: Sent): void {
+  say(removedNote(sent));
+  if (sent !== "no") sayWaits(PUBLISH_CHANGE);
+}
+
+/**
  * Asks before the profile is published by itself. The first time makes the
  * public key public, for good. Says whether to go on.
  */
@@ -715,8 +828,9 @@ const COMMANDS: readonly Command[] = [
       say(`Signed ${count(files, "file")} again in the newest format. What changed in it:`);
       for (const what of changes) say(`  ${what}`);
       say("Once you publish, people who have not updated nntp2 cannot read them until they do.");
-      say(NOT_PUBLISHED);
+      sayWaits();
     },
+    unchanged: ({ upgraded }) => upgraded.files === 0,
   }),
   command(repositoryPublish, {
     does: "verify, commit and push your content repository",
@@ -765,6 +879,22 @@ const COMMANDS: readonly Command[] = [
     },
     failed: ({ question }) =>
       question === undefined ? undefined : `nothing was changed. ${question} Pass --yes to do that.`,
+  }),
+  command(repositoryDiscard, {
+    does: "put your content back to what you last published",
+    options: { yes: { type: "boolean" } },
+    usage: "[--yes]",
+    read: ({ yes }, json) => confirmDiscard(yes === true, json),
+    print: ({ discards }) => say(discards.length === 0 ? "Discarded. Everything you have is published." : "Discarded."),
+  }),
+  command(repositorySet, {
+    does: "choose when what you write is published: when you run repository publish, or at once",
+    options: { publish: { type: "string" }, yes: { type: "boolean" } },
+    usage: "--publish <at-once | on-demand> [--yes]",
+    read: async ({ publish, yes }, json) =>
+      publish === "at-once" ? confirmAtOnce(yes === true, json) : { ...(publish === undefined ? {} : { publish }) },
+    print: ({ publishes }) =>
+      say(publishes === "at-once" ? "Everything you do is published at once from now on." : NOT_PUBLISHED),
   }),
 
   command(connectionList, { does: "list your connections and their copies", print: sayYourConnections }),
@@ -974,19 +1104,20 @@ const COMMANDS: readonly Command[] = [
       if (key === undefined) say(`You already have ${emoji} on that. Nothing was written.`);
       else saySigned({ key, notes });
     },
+    unchanged: ({ key }) => key === undefined,
   }),
   command(reactionRemove, {
     does: "take back a reaction of yours",
     args: ["ref", "emoji"],
     usage: "<ref> <emoji>",
-    print({ removed }, { emoji }) {
+    print({ removed, sent }, { emoji }) {
       if (removed === 0) {
         say(`You have no ${emoji} on that. Nothing was removed.`);
         return;
       }
-      say(REMOVED);
-      say(`Run "nntp2 repository publish" to publish the change.`);
+      sayRemoved(sent);
     },
+    unchanged: ({ removed }) => removed === 0,
   }),
 
   command(itemEdit, {
@@ -999,17 +1130,14 @@ const COMMANDS: readonly Command[] = [
       say(key);
       for (const note of notes) say(note);
       say(edited(Number(key.split("/")[2])));
-      say(NOT_PUBLISHED);
+      sayWaits();
     },
   }),
   command(itemRemove, {
     does: "delete your own content, or one version of it",
     args: ["ref"],
     usage: "<content>[/<version>]",
-    print() {
-      say(REMOVED);
-      say(`Run "nntp2 repository publish" to publish the change.`);
-    },
+    print: ({ sent }) => sayRemoved(sent),
   }),
 
   command(fileGet, {
@@ -1026,9 +1154,7 @@ const COMMANDS: readonly Command[] = [
     does: "delete an image of yours that no post uses",
     args: ["name"],
     usage: "<name>",
-    print() {
-      say(REMOVED);
-    },
+    print: ({ sent }) => sayRemoved(sent),
   }),
 
   command(appShow, { does: "show which version of nntp2 this is, and what is new", print: sayApp }),

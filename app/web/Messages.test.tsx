@@ -180,12 +180,12 @@ describe("a group", () => {
 
     await user.click(button("Remove"));
     const empty = groups({ ...CHAT, messages: [message(PHIL, "hello")] });
-    vi.mocked(api.remove).mockResolvedValue({ threads: [], ghosts: {}, groups: empty.groups });
+    vi.mocked(api.remove).mockResolvedValue({ threads: [], ghosts: {}, groups: empty.groups, sent: "yes" });
     vi.mocked(api.groups).mockResolvedValue(empty);
     await user.click(
       within(screen.getByRole("dialog", { name: "Remove this message?" })).getByRole("button", { name: "Remove" }),
     );
-    expect(await screen.findByText(/copies may remain\.$/)).toBeDefined();
+    expect(await screen.findByText(/Copies may remain\.$/)).toBeDefined();
     expect(vi.mocked(api.remove).mock.calls[0]![0]).toBe(`${ME}/answer`);
     expect(texts()).toEqual(["The text of hello"]);
   });

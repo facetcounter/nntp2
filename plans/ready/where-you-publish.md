@@ -109,7 +109,7 @@ nothing on the host:
 1. Publishing to more than one place at once.
 2. Changing where you publish: [move-host](../done/move-host.md). The card
    says where it is and has nothing to edit.
-3. When to publish: [publish-modes](publish-modes.md).
+3. When to publish: [publish-modes](../done/publish-modes.md).
 
 ## Steps
 

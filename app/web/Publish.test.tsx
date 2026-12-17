@@ -4,7 +4,19 @@ import type { PublishState } from "../types.ts";
 import { api } from "./api.ts";
 import { when } from "./common.tsx";
 import { summary, SyncBar } from "./Publish.tsx";
-import { BRIAN, connection, connections, ME, MONDAY, PHIL, serve, show, TUESDAY, unpublished } from "./testing.tsx";
+import {
+  BRIAN,
+  connection,
+  connections,
+  ME,
+  MONDAY,
+  PHIL,
+  serve,
+  show,
+  status,
+  TUESDAY,
+  unpublished,
+} from "./testing.tsx";
 
 vi.mock("./api.ts");
 
@@ -105,9 +117,82 @@ describe("the bar", () => {
   });
 });
 
+describe("the bar of someone who publishes at once", () => {
+  async function drawAtOnce(publish: PublishState) {
+    serve({ publish, status: status({ publishes: "at-once" }) });
+    vi.mocked(api.refresh).mockResolvedValue(connections());
+    const { user } = show(<SyncBar />);
+    await screen.findByText("What you write is published at once");
+    await screen.findByTestId("publish-summary");
+    return user;
+  }
+  const shown = () => screen.getAllByRole("button").map((b) => b.textContent.replace(/ ▾$/, ""));
+
+  test("has only the fetch while nothing waits", async () => {
+    await drawAtOnce(unpublished());
+    expect(shown()).toEqual(["Fetch", "Everything is published"]);
+    expect(screen.queryByText("Saved, and not published yet.")).toBeNull();
+  });
+
+  test("says when something waits, and publishes it with no question", async () => {
+    const user = await drawAtOnce(PENDING);
+    expect(shown()).toEqual(["Fetch and publish", "Fetch", "Publish", "1 change not published"]);
+    expect(screen.getByText("Saved, and not published yet.").closest('[role="status"]')).not.toBeNull();
+
+    vi.mocked(api.publish).mockRejectedValue(new Error("no network"));
+    await user.click(button("Publish"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement, "the button went while it ran").toBe(screen.getByTestId("publish-summary"));
+    expect((await screen.findByRole("alert")).textContent).toBe("no network");
+
+    vi.mocked(api.publish).mockResolvedValue(unpublished());
+    await user.click(button("Publish"));
+    await waitFor(() => expect(shown()).toEqual(["Fetch", "Everything is published"]));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("Saved, and not published yet.")).toBeNull();
+  });
+
+  test("says it also of a commit that did not arrive before the page was loaded", async () => {
+    await drawAtOnce(unpublished({ unpushed: 1, unpushedPublic: 1 }));
+    expect(screen.getByText("Saved, and not published yet.")).toBeDefined();
+  });
+
+  test("says nothing about what was written when only the profile waits", async () => {
+    await drawAtOnce(unpublished({ unpushed: 1, unpushedPublic: 1, unpushedProfile: true }));
+    expect(screen.getByText(/^Your profile is saved/)).toBeDefined();
+    expect(screen.queryByText("Saved, and not published yet.")).toBeNull();
+  });
+
+  test("shows a problem, with the button that removes it", async () => {
+    const what = {
+      problem: "a/1.txt: no signature line",
+      kind: "item",
+      ref: "a/1",
+      path: "a/1.txt",
+      sent: "no",
+    } as const;
+    const user = await drawAtOnce({ ...PENDING, problems: [what.problem], removable: [what] });
+    expect(enabled()).toEqual(["Fetch"]);
+    await user.click(screen.getByTestId("publish-summary"));
+    expect(within(screen.getByTestId("unpublished")).getByRole("button", { name: "Remove" })).toBeDefined();
+  });
+});
+
 describe("a file that stops a publish", () => {
-  const item = { problem: "a/1.txt: no signature line", kind: "item", ref: "a/1", path: "a/1.txt" } as const;
-  const image = { problem: "files/b.png: not used", kind: "image", ref: "b.png", path: "files/b.png" } as const;
+  const item = {
+    problem: "a/1.txt: no signature line",
+    kind: "item",
+    ref: "a/1",
+    path: "a/1.txt",
+    sent: "yes",
+  } as const;
+  const image = {
+    problem: "files/b.png: not used",
+    kind: "image",
+    ref: "b.png",
+    path: "files/b.png",
+    sent: "yes",
+  } as const;
   const other = "A secret is in the folder.";
   const stopped = unpublished({ problems: [item.problem, other, image.problem], removable: [item, image] });
   const list = () => within(screen.getByTestId("unpublished"));
@@ -124,14 +209,14 @@ describe("a file that stops a publish", () => {
     ["Remove this file?", 0, item, () => vi.mocked(api.remove)],
     ["Remove this image?", 1, image, () => vi.mocked(api.removeFile)],
   ] as const)("%s is asked first, and only yes removes it", async (title, at, what, call) => {
-    vi.mocked(api.remove).mockResolvedValue({ threads: [], ghosts: {} });
-    vi.mocked(api.removeFile).mockResolvedValue(unpublished());
+    vi.mocked(api.remove).mockResolvedValue({ threads: [], ghosts: {}, sent: "yes" });
+    vi.mocked(api.removeFile).mockResolvedValue({ ...unpublished(), sent: "yes" });
     const user = await draw(stopped);
     await user.click(screen.getByTestId("publish-summary"));
     await user.click(removeButtons()[at]!);
     const dialog = () => within(screen.getByRole("dialog", { name: title }));
     expect(dialog().getByText(what.path)).toBeDefined();
-    expect(dialog().getByText(/copies may remain/)).toBeDefined();
+    expect(dialog().getByText(/^Copies may remain\./)).toBeDefined();
     expect(dialog().getAllByRole("button")[0]!.textContent, "the first button gets the focus").toBe("Cancel");
     expect(screen.getByTestId("unpublished").contains(screen.getByRole("dialog")), "the list is hidden").toBe(false);
     await user.click(dialog().getByRole("button", { name: "Cancel" }));
@@ -219,6 +304,89 @@ describe("publishing", () => {
     expect(calls()).toEqual({ publish: 1, fetch: 1 });
     expect(await screen.findByText("Everything is published", { exact: false })).toBeDefined();
     expect(button("Fetching…").disabled).toBe(true);
+  });
+});
+
+describe("discarding", () => {
+  const of = (n: number, becomes: "deleted" | "undone" | "back") =>
+    ({ path: `items/${n}`, what: `post ${n}`, private: false, becomes }) as const;
+  const ALL = unpublished({
+    changes: [change(1), change(2), change(3)],
+    discards: [of(1, "deleted"), of(2, "undone"), of(3, "back")],
+  });
+  const asked = () => within(screen.getByRole("dialog", { name: "Discard all changes?" }));
+  const press = async (user: Awaited<ReturnType<typeof draw>>) => {
+    await user.click(screen.getByTestId("publish-summary"));
+    await user.click(within(screen.getByTestId("unpublished")).getByRole("button", { name: "Discard all" }));
+  };
+
+  test("is not offered when there is nothing to discard", async () => {
+    await draw(unpublished());
+    expect(screen.queryByRole("button", { name: "Discard all" })).toBeNull();
+  });
+
+  test("asks first, says what becomes of each change, and does nothing on the way out", async () => {
+    const user = await draw(ALL);
+    await press(user);
+    expect(
+      asked()
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "post 1: deleteditems/1",
+      "post 2: goes back to what you publisheditems/2",
+      "post 3: comes backitems/3",
+    ]);
+    expect(asked().getByText(/^This cannot be undone\. What you never published exists nowhere else\.$/)).toBeDefined();
+    expect(asked().queryByText(/An earlier publish/)).toBeNull();
+    expect(asked().getAllByRole("button")[0]!.textContent, "the first button gets the focus").toBe("Cancel");
+    await user.click(asked().getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.discard).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByTestId("publish-summary"));
+  });
+
+  test("sends what was shown, and leaves the focus on the summary when the list is empty", async () => {
+    const user = await draw(ALL);
+    vi.mocked(api.discard).mockResolvedValue(unpublished());
+    await press(user);
+    vi.mocked(api.publishState).mockResolvedValue(unpublished());
+    await user.click(asked().getByRole("button", { name: "Discard all" }));
+    expect(api.discard).toHaveBeenCalledExactlyOnceWith("shown");
+    expect(await screen.findByText("Everything is published", { exact: false })).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByTestId("publish-summary"));
+    expect(screen.queryByRole("button", { name: "Discard all" })).toBeNull();
+    expect(calls().publish).toBe(0);
+  });
+
+  test("that is refused shows what there is now", async () => {
+    const user = await draw(ALL);
+    vi.mocked(api.discard).mockRejectedValue(new Error("it changed"));
+    await press(user);
+    vi.mocked(api.publishState).mockResolvedValue(unpublished({ changes: [change(1)] }));
+    await user.click(asked().getByRole("button", { name: "Discard all" }));
+    expect(await screen.findByText("1 change not published", { exact: false })).toBeDefined();
+  });
+
+  test("is also in the question before a publish, and asks in place of it", async () => {
+    const user = await draw(ALL);
+    await user.click(button("Publish"));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Publish" })).getByRole("button", { name: "Discard all" }),
+    );
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(asked().getByText("items/1")).toBeDefined();
+    expect(calls().publish).toBe(0);
+  });
+
+  test("keeps apart what an earlier publish may have sent, and works when a problem stops a publish", async () => {
+    const discards = [of(1, "deleted"), { ...of(2, "deleted"), unsure: true as const }];
+    const user = await draw(unpublished({ changes: [change(1)], unpushed: 1, discards, problems: ["A broken file."] }));
+    await press(user);
+    const [sure, unsure] = asked().getAllByRole("list");
+    expect(sure!.textContent).toMatch(/post 1/);
+    expect(unsure!.textContent).toMatch(/post 2/);
+    expect(asked().getByText(/^An earlier publish of these failed/)).toBeDefined();
   });
 });
 

@@ -22,6 +22,7 @@ import { readProfile } from "../profile.ts";
 import { NewerFormat } from "../signed.ts";
 import type { Status } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
+import { publishesWhen } from "./choice.ts";
 import { ignoreKeyFile, loadKeyFile } from "./keyfile.ts";
 import { readOwnProfile } from "./profile.ts";
 
@@ -150,10 +151,13 @@ export async function claimDir(meDir: string, url: string): Promise<"created" | 
  * person to look at it, not a fresh start.
  */
 export async function ownStatus(meDir: string, keyFile: string): Promise<Status> {
-  if (!(await exists(meDir)) || !isRepository(meDir)) return { stage: "no-repo", meDir, keyFile };
+  if (!(await exists(meDir)) || !isRepository(meDir)) {
+    return { stage: "no-repo", publishes: "on-demand", meDir, keyFile };
+  }
   const origin = remoteUrl(meDir);
   const location = origin === undefined ? undefined : publicAddress(origin);
   const base = {
+    publishes: publishesWhen(meDir),
     meDir,
     keyFile,
     ...(location === undefined ? {} : { location }),

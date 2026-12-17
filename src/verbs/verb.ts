@@ -47,12 +47,18 @@ export interface Verb<Input = unknown, Result = unknown> {
   /** Set on one that changes nothing and uses the network, so it runs only when the user asks for it. */
   readonly network?: true;
   /**
-   * Set on one that signs the user's profile again. The verb only saves, so a
-   * slow network never holds up a save. Whoever calls it for the user then
-   * runs `repository publish` with `only: "profile"`. `repository move` does not
-   * sign it when it ends a move, and then there is nothing to publish.
+   * What is published after it. Every verb that `changes` something says. The
+   * verb only saves, so a slow network never holds up a save, and whoever calls
+   * it for the user does the rest:
+   *
+   * - `profile`: it signs the user's profile again. Next is `repository
+   *   publish` with `only: "profile"`. `repository move` signs nothing when it
+   *   ends a move, and then there is nothing to publish.
+   * - `content`: it changes what the user wrote. With "at once" chosen, next is
+   *   `repository publish` with `atOnce`, and then `connection pull`.
+   * - `nothing`: it changes neither, or publishes by itself.
    */
-  readonly publishes?: "profile";
+  readonly publishes?: "profile" | "content" | "nothing";
   /** Checks a plain object that came from JSON or from a command's arguments. Throws `Refused`. */
   input(given: unknown): Input;
   run(paths: Paths, input: Input): Promise<Result>;

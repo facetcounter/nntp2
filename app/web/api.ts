@@ -11,14 +11,17 @@ import type {
   Groups,
   MovedConnection,
   MovedRepository,
+  Publishes,
   PublishState,
   Reacted,
+  RemovedFile,
   RemovedItem,
   SentMessage,
   ServerState,
   Signed,
   Status,
   Troubleshooting,
+  Unreacted,
 } from "../types.ts";
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
@@ -36,6 +39,11 @@ export interface PostImage {
   readonly data: string;
   readonly alt: string;
 }
+
+/** When to publish. "At once" needs a yes, and the `hash` of the state that the user saw. */
+export type Choice =
+  | { readonly publish: Extract<Publishes, "on-demand"> }
+  | { readonly publish: Extract<Publishes, "at-once">; readonly confirm: true; readonly shown: string };
 
 /** One call for each verb the app uses, at the route with the verb's name, and one for each route that is no verb. */
 export const api = {
@@ -93,21 +101,27 @@ export const api = {
   }) => call<Signed>("POST", "post/create", request),
   reply: (request: { ref: string; text: string }) => call<Signed>("POST", "reply/create", request),
   react: (request: { ref: string; emoji: string }) => call<Reacted>("POST", "reaction/create", request),
-  unreact: (request: { ref: string; emoji: string }) => call<Feed>("POST", "reaction/remove", request),
+  unreact: (request: { ref: string; emoji: string }) => call<Unreacted>("POST", "reaction/remove", request),
   /** `leaveOut` signs a private one again although some of its readers cannot be reached. */
   edit: (request: { ref: string; title?: string; text: string; leaveOut?: boolean }) =>
     call<Signed>("POST", "item/edit", request),
   /** Removes every version when `ref` names none, and otherwise only the one it names. */
   remove: (ref: string) => call<RemovedItem>("POST", "item/remove", { ref }),
   /** Removes an image of yours that no post uses. */
-  removeFile: (name: string) => call<PublishState>("POST", "file/remove", { name }),
+  removeFile: (name: string) => call<RemovedFile>("POST", "file/remove", { name }),
   publishState: () => call<PublishState>("GET", "repository/changes"),
   /** Signs your files in an older format again, in the newest. Publishes nothing. */
   upgrade: () => call<PublishState>("POST", "repository/upgrade"),
   /** `shown` is the `hash` of the state that the user saw. Anything else is refused. */
   publish: (shown: string) => call<PublishState>("POST", "repository/publish", { confirm: true, shown }),
+  /** Publishes everything that is saved, for someone who chose to publish at once. Refused for anyone else. */
+  publishAtOnce: () => call<PublishState>("POST", "repository/publish", { atOnce: true }),
+  /** Chooses when to publish. Publishes nothing by itself. */
+  choosePublish: (choice: Choice) => call<Status>("POST", "repository/set", choice),
   /** Publishes your profile, and leaves everything else that waits. */
   publishProfile: () => call<PublishState>("POST", "repository/publish", { confirm: true, only: "profile" }),
+  /** Puts everything back to what is published. `shown` is as for `publish`. */
+  discard: (shown: string) => call<PublishState>("POST", "repository/discard", { confirm: true, shown }),
   /** Which version of nntp2 this is, and what is new as far as it knows. */
   app: () => call<AppState>("GET", "app/show"),
   /** Asks where nntp2 came from whether there is anything new. */

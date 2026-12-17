@@ -51,7 +51,8 @@ What a command is called, what it takes and how it prints are in the
    `repository publish` before it shows what it will publish.
 7. `keepOwnBytes` restores a file only when it fails verification and the
    committed one verifies. Anything else may be work that is not published,
-   so never reset `me/`. A file that gives `NewerFormat` is one that a newer
+   so never reset `me/`. The one exception is `discard`, as "Commits that were
+   not pushed" below says. A file that gives `NewerFormat` is one that a newer
    nntp2 upgraded, and putting back the committed one would undo that.
 8. Git must never ask for anything. Run it with `NEVER_ASK` in `src/git.ts`,
    as `git` and `quietEnv` do. A stranger chooses a connection's host, and
@@ -112,24 +113,30 @@ What a command is called, what it takes and how it prints are in the
 
 | File in `src/own/` | What it holds |
 |--------------------|---------------|
-| `lock.ts`          | `changing`, which lets one change finish before the next begins |
+| `lock.ts`          | `changing`, which lets one change finish before the next begins, and `sending`, which does that for publishes |
 | `write.ts`         | `replaceFile`, which puts a file in place whole |
+| `choice.ts`        | `publishesWhen`, `setPublishesWhen`: whether the user publishes at once |
 | `keyfile.ts`       | `createKeyFile`, `loadKeyFile`, and keeping the key file out of git |
 | `bytes.ts`         | `keepOwnBytes`, `keepBytesOf` |
 | `profile.ts`       | The profile and its `connection` lines |
 | `repository.ts`    | `initRepository`, `claimDir`, `ownStatus` |
 | `items.ts`         | `writeOwnItem`, `writeOwnPost`, edits, removals, reactions |
 | `upgrade.ts`       | `upgradeOwn` |
+| `host.ts`          | `afterSent`, which asks what the host has, and `sentOf` |
 | `place.ts`         | Where the user publishes, and the old place while they move |
 | `publish.ts`       | `publishState`, `publish`, `publishProfile` |
+| `discard.ts`       | `discard` |
 | `move.ts`          | `moveRepository`, `finishMove` |
 | `stopped.ts`       | `stoppedGroups` and `setStopped`, the groups the user does not read |
 
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
-   file may import them. `keyfile.ts`, `bytes.ts` and `profile.ts` each import
-   only from those above them in the table. `place.ts` does too, and
-   `publish.ts` and `move.ts` import it. The others import
-   from the first five and never from each other, so there is no loop.
+   file may import them. `choice.ts`, `keyfile.ts`, `bytes.ts` and `profile.ts` each import
+   only from those above them in the table, `host.ts` only from `lock.ts`, and
+   `place.ts` only from `lock.ts`, `write.ts` and `profile.ts`.
+   The others import from those and never from each other, so there is no
+   loop. The exceptions are `discard.ts`, which imports from `publish.ts`:
+   both go by the same list and the same `hash`, and `publish.ts` and `move.ts`,
+   which import from `place.ts`.
 2. Import a function from the file it is in. Do not add an `index.ts` that
    passes everything on: the imports then no longer say what a file depends
    on.
@@ -216,9 +223,10 @@ What a command is called, what it takes and how it prints are in the
    `file remove` goes through `removeOwnFile` there, and only for an image that
    `spareFiles` in `src/tree.ts` gives. That is none while an item cannot be
    read: it could use any of them, and a newer nntp2 may read it.
-2. After a removal, say: "Removed from your repository. If you had
-   published it, copies may remain." That is `REMOVED` in `src/own/items.ts`.
-   Never say the content is gone. See "Published is permanent" in the
+2. After a removal, print `removedNote` from `src/privacy.ts`, with the `sent`
+   in the verb's result. Work that out with `sentOf`: from every commit that
+   the host is known to have had, and not from the newest alone. Never say
+   that published content is gone. See "Published is permanent" in the
    [content skill](../content/SKILL.md).
 3. `item edit` writes the next version with `editOwnItem` and keeps the earlier
    ones. It says that anyone who fetched them may keep them.
@@ -261,7 +269,8 @@ What a command is called, what it takes and how it prints are in the
    the public key.
 4. Never pull, merge or force in a publish. A push that fails leaves the
    commit in place, and the message says to run
-   `nntp2 repository publish` again.
+   `nntp2 repository publish` again. What becomes of that commit is under
+   "Commits that were not pushed".
 5. With the `branch` setting, refuse to publish from a checkout on any other
    branch. Switching it would mix an experiment with real content.
 6. Compare `shown` with the `hash` of the state inside `changing`, just before
@@ -281,18 +290,55 @@ What a command is called, what it takes and how it prints are in the
    user that it goes along.
 9. `only: "profile"` adds nothing to what the user published but the profile
    and `.gitignore`. It does not read the posts, so a broken one does not stop
-   it. It still pushes what an earlier publish committed, and `holdsRemoved`
-   stops it when that has something the user has since removed.
+   it. What an earlier publish committed goes along, without what the user has
+   removed or changed since: `changedSince` finds that, and the index is made
+   after it is taken out.
 10. While the user moves, a publish also goes to the old place. The
    [moving skill](../moving/SKILL.md) has the rules.
+
+## Commits that were not pushed
+
+A push can arrive and still report a failure. So a commit that was not pushed
+may be published, and nobody knows until the host is asked.
+
+1. Replace or discard a commit only inside `afterSent` in `src/own/host.ts`,
+   and only those after the `base` that it gives. It asks the host when `HEAD`
+   has a commit that no branch of `origin` is known to have had. Anything else
+   could rewrite a commit that others have, and the next push would be
+   refused.
+2. Treat a host that cannot be read as unknown. Commit, replace and discard
+   nothing, and say why. Never guess from the error of a push.
+3. Refuse when the host has a commit that was never here: it came from another
+   computer. One that was here before, by `wasHere`, arrived after it was
+   replaced or discarded. What is new goes after it.
+4. Ask with `fetchOwnBranch`. It never moves the note of what `origin` has back
+   to an older commit, because a commit that was there once was published. It
+   has no sign-in, as any other reading.
+5. Wrap everything from the question to the end of the push in `sending`.
+   Without it, one publish could replace the commit that another is sending.
+   Take it before `changing`, and never inside: it lasts as long as the
+   network does.
+6. Replace commits with `replaceCommits` in `src/git.ts`, which makes the new
+   one first and then moves the branch in one step. It keeps what those
+   commits have outside the user's tree. Write the index again whenever
+   commits are replaced, or it could name a post that is in none.
+7. `discard` in `src/own/discard.ts` is the one thing that puts files back or
+   deletes them by what is published. It moves the branch first, and then goes
+   by what differs, so one that is cut short can be run again. It touches only
+   `.gitignore` and `<public key>/`, and never the key file. Never use
+   `git clean` or `git reset --hard` for it: they reach the user's other files.
+8. `discards` in `PublishState` is what the user is shown before that. Put there
+   anything new that a discard would change.
 
 ## Messages
 
 1. Print an error to stderr as `nntp2 <thing> <action>: <message>`. The
    [verbs skill](../verbs/SKILL.md) says which exit code it has.
 2. Say in the message what to do next, such as which command to run first.
-3. A command that writes what the user wrote says that nothing is published
-   until you run `nntp2 repository publish`. One that signs the profile says
+3. A command that changes what the user wrote says that nothing is published
+   until you run `nntp2 repository publish`, through `sayWaits` in
+   `src/cli.ts`, which says nothing when the user publishes at once. The command
+   then publishes, and says "Published." One that signs the profile says
    what becomes public, then publishes it and says so. `identity set` asks first
    until the profile is out, because that makes the public key public.
 4. `repository publish` shows the files it will publish, public and private

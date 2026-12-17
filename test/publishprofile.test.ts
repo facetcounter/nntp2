@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { root } from "../src/config.ts";
 import { readIndex } from "../src/indexfile.ts";
-import { editOwnItem, removeOwnItem, writeOwnItem, writeOwnPost } from "../src/own/items.ts";
+import { editOwnItem, writeOwnItem, writeOwnPost } from "../src/own/items.ts";
 import { updateOwnProfile } from "../src/own/profile.ts";
 import { publish, publishProfile, publishState } from "../src/own/publish.ts";
 import { initRepository } from "../src/own/repository.ts";
@@ -20,7 +20,13 @@ import { messageCreate } from "../src/verbs/message.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
-import { repositoryMove, repositoryPublish, repositoryUpgrade } from "../src/verbs/repository.ts";
+import {
+  repositoryDiscard,
+  repositoryMove,
+  repositoryPublish,
+  repositorySet,
+  repositoryUpgrade,
+} from "../src/verbs/repository.ts";
 import type { Paths, Verb } from "../src/verbs/verb.ts";
 import { git, newUser, type NewUser, publishedUser, remoteFiles, setUpUser, tempDir } from "./helpers.ts";
 import { IMAGES } from "./images.ts";
@@ -147,6 +153,8 @@ test("nothing can be written before the profile is out, and all of it can after,
     [connectionMove, { name: "philLapsley" }],
     [repositoryUpgrade, {}],
     [repositoryMove, { location: "/nowhere/new.git" }],
+    [repositoryDiscard, { confirm: true, shown: "x" }],
+    [repositorySet, { publish: "on-demand" }],
   ];
   const tree = () => fs.readdirSync(me, { recursive: true }).filter((f) => !String(f).startsWith(".git/"));
   const before = tree();
@@ -211,25 +219,6 @@ test("once it was out, a change to it that is not pushed does not stop you from 
   assert.equal((await run(identitySet, paths, { bio: "Hi" })).stage, "ready");
   await assert.rejects(publishProfile(user.me, user.keyFile), /the push failed/);
   await run(postCreate, paths, { text: "x" });
-});
-
-test("a post that you removed after a push failed is not sent with your profile", async () => {
-  const user = await setUpUser("brianKantor");
-  const { me, keyFile, identity } = user;
-  const key = await writeOwnItem(me, identity, { body: bytes("regretted") });
-  pushTo(user, NOWHERE);
-  await assert.rejects(publish(me, keyFile), /the push failed/);
-  await removeOwnItem(me, identity.publicKey, key.id);
-  pushTo(user, user.url);
-
-  await updateOwnProfile(me, identity, { bio: "new" });
-  const before = commits(user);
-  await assert.rejects(publishProfile(me, keyFile), /something that you removed since/);
-  assert.equal(commits(user), before);
-  assert.ok(!remoteFiles(user.url, me).some((f) => f.includes(key.id)));
-
-  await publish(me, keyFile);
-  assert.match(onHost(user, "profile.txt"), /new/, "publishing everything sends it");
 });
 
 test("a commit of posts that a push left behind goes with the profile, and its index names them", async () => {
@@ -298,7 +287,7 @@ test("a command whose publishing fails did what it was asked, so it exits 0 and 
   const json = nntp2(paths, "identity", "set", "--bio", "two", "--json");
   assert.equal(json.status, 0, json.err);
   assert.equal((JSON.parse(json.out) as { profile: { bio: string } }).profile.bio, "two");
-  assert.match((JSON.parse(json.err) as { notPublished: string }).notPublished, /the push failed/);
+  assert.match((JSON.parse(json.err) as { notPublished: string }).notPublished, /may have arrived/, "it has to ask");
   assert.match(nntp2(paths, "repository", "changes").out, /your profile is in what was not pushed/);
   assert.equal(nntp2(paths, "repository", "publish", "--only", "profile", "--yes").status, 1);
 

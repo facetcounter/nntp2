@@ -5,13 +5,16 @@ import type { PublishState, Status } from "../types.ts";
 import { api } from "./api.ts";
 import {
   useAppState,
+  useAtOnce,
   useCheckForUpdate,
+  useChoosePublish,
   useConnect,
   useConnections,
   useConnectionsBusy,
   useCreateRepository,
   useDisconnect,
   useEdit,
+  useEditMessage,
   useFeed,
   useFeedBusy,
   useFetchAll,
@@ -21,12 +24,16 @@ import {
   usePost,
   useProfilePublish,
   usePublish,
+  usePublishError,
   usePublishing,
   usePublishProfile,
   usePublishState,
   useReact,
   useRemove,
+  useRemoveFile,
+  useRemoveMessage,
   useReply,
+  useSend,
   useSetProfile,
   useStatus,
   useTroubleshoot,
@@ -240,6 +247,149 @@ describe("publishing the profile", () => {
     expect(api.publishProfile).not.toHaveBeenCalled();
     sent.resolve(unpublished());
     await waitFor(() => expect(api.publishProfile).toHaveBeenCalledOnce());
+  });
+});
+
+describe("publishing at once", () => {
+  const AT_ONCE = status({ publishes: "at-once" });
+  const order: string[] = [];
+  beforeEach(() => {
+    order.length = 0;
+    serve({ ...before, status: AT_ONCE });
+    vi.mocked(api.publishAtOnce).mockImplementation(() => {
+      order.push("publish");
+      return Promise.resolve(unpublished());
+    });
+    vi.mocked(api.refresh).mockImplementation(() => {
+      order.push("fetch");
+      return Promise.resolve(connections());
+    });
+  });
+  const use = () => ({
+    react: useReact(),
+    publish: usePublish(),
+    choose: useChoosePublish(),
+    error: usePublishError(),
+    atOnce: useAtOnce(),
+    fetching: useConnectionsBusy(),
+    publishing: usePublishing(),
+  });
+  async function ready(atOnce = true) {
+    const { result } = run(use);
+    await waitFor(() => expect(api.status).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.atOnce).toBe(atOnce));
+    return result;
+  }
+  const idle = (result: { current: ReturnType<typeof use> }) =>
+    waitFor(() => expect([result.current.publishing, result.current.fetching]).toEqual([false, false]));
+  const REACTION = { ref: `${BRIAN}/1/1`, emoji: "👍" };
+
+  const CONTENT = [
+    ["usePost", usePost, api.post, { text: "All", images: [] }],
+    ["useReply", useReply, api.reply, { ref: "x", text: "Yes" }],
+    ["useReact", useReact, api.react, REACTION],
+    ["useUnreact", useUnreact, api.unreact, REACTION],
+    ["useEdit", useEdit, api.edit, { ref: "x", text: "Yes" }],
+    ["useRemove", useRemove, api.remove, "x"],
+    ["useRemoveFile", useRemoveFile, api.removeFile, "x"],
+    ["useSend", useSend, api.send, { to: [PHIL], text: "Yes" }],
+    ["useEditMessage", useEditMessage, api.edit, { ref: "x", text: "Yes" }],
+    ["useRemoveMessage", useRemoveMessage, api.remove, "x"],
+    ["useUpgrade", useUpgrade, api.upgrade, undefined],
+  ] as const;
+
+  test.each(CONTENT)("%s publishes once it is saved, and then fetches, and only for who chose it", async (...row) => {
+    const [, useIt, call, input] = row;
+    vi.mocked(call as () => Promise<unknown>).mockImplementation(() => {
+      order.push("save");
+      return Promise.resolve({ key: "x", feed: feed(), groups: [], group: "x", started: false });
+    });
+    const useBoth = () => ({
+      change: (useIt as () => UseMutationResult<unknown, Error, unknown>)(),
+      atOnce: useAtOnce(),
+      groups: useConnectionsBusy(),
+    });
+    const { result } = run(useBoth);
+    await waitFor(() => expect(result.current.atOnce).toBe(true));
+    act(() => result.current.change.mutate(input));
+    await waitFor(() => expect(order).toEqual(["save", "publish", "fetch"]));
+
+    order.length = 0;
+    serve(before);
+    const other = run(useBoth);
+    await waitFor(() => expect(other.result.current.atOnce).toBe(false));
+    act(() => other.result.current.change.mutate(input));
+    await waitFor(() => expect(other.result.current.change.isSuccess).toBe(true));
+    expect(order).toEqual(["save"]);
+  });
+
+  test("five at the same time share a publish: one runs, and one more takes the rest along", async () => {
+    const result = await ready();
+    const saved: string[] = [];
+    const sent: (readonly string[])[] = [];
+    const first = Promise.withResolvers<PublishState>();
+    vi.mocked(api.react).mockImplementation(({ emoji }) => {
+      saved.push(emoji);
+      return Promise.resolve(SIGNED);
+    });
+    vi.mocked(api.publishAtOnce).mockImplementation(() => {
+      sent.push([...saved]);
+      return sent.length === 1 ? first.promise : Promise.resolve(unpublished());
+    });
+    act(() => result.current.react.mutate({ ref: "x", emoji: "1" }));
+    await waitFor(() => expect(sent).toEqual([["1"]]));
+    for (const emoji of ["2", "3", "4", "5"]) act(() => result.current.react.mutate({ ref: "x", emoji }));
+    await waitFor(() => expect(saved).toHaveLength(5));
+    await waitFor(() => expect(result.current.react.isSuccess).toBe(true));
+    expect(sent).toHaveLength(1);
+    first.resolve(unpublished());
+    await waitFor(() => expect(sent).toEqual([["1"], ["1", "2", "3", "4", "5"]]));
+    await idle(result);
+    expect(sent).toHaveLength(2);
+  });
+
+  test("a fetch that never ends holds up no publish, and at most one more waits for it", async () => {
+    const result = await ready();
+    vi.mocked(api.react).mockResolvedValue(SIGNED);
+    const slow = Promise.withResolvers<typeof before.connections>();
+    vi.mocked(api.refresh).mockReturnValueOnce(slow.promise).mockResolvedValue(connections());
+    for (let n = 1; n <= 4; n++) {
+      act(() => result.current.react.mutate(REACTION));
+      await waitFor(() => expect(api.publishAtOnce).toHaveBeenCalledTimes(n));
+      await waitFor(() => expect(result.current.publishing).toBe(false));
+    }
+    expect(api.refresh).toHaveBeenCalledTimes(1);
+    slow.resolve(connections());
+    await idle(result);
+    expect(api.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  test("one that fails leaves the change saved, gives the reason, fetches, and the next change tries again", async () => {
+    const result = await ready();
+    vi.mocked(api.react).mockResolvedValue(SIGNED);
+    vi.mocked(api.publishAtOnce).mockRejectedValueOnce(new Error("no network"));
+    act(() => result.current.react.mutate(REACTION));
+    await waitFor(() => expect(result.current.error).toEqual(new Error("no network")));
+    expect(result.current.react.isSuccess).toBe(true);
+    await waitFor(() => expect(api.refresh).toHaveBeenCalledOnce());
+    act(() => result.current.react.mutate(REACTION));
+    await waitFor(() => expect(result.current.error).toBeNull());
+    expect(api.publishAtOnce).toHaveBeenCalledTimes(2);
+  });
+
+  test("choosing it publishes what waits, and choosing the other publishes nothing", async () => {
+    vi.mocked(api.status).mockResolvedValue(before.status);
+    const result = await ready(false);
+    vi.mocked(api.choosePublish).mockImplementation(({ publish }) => Promise.resolve(status({ publishes: publish })));
+    vi.mocked(api.status).mockResolvedValue(AT_ONCE);
+    act(() => result.current.choose.mutate({ publish: "at-once", confirm: true, shown: "shown" }));
+    await waitFor(() => expect(order).toEqual(["publish", "fetch"]));
+    expect(result.current.atOnce).toBe(true);
+    vi.mocked(api.status).mockResolvedValue(before.status);
+    act(() => result.current.choose.mutate({ publish: "on-demand" }));
+    await waitFor(() => expect(result.current.atOnce).toBe(false));
+    await idle(result);
+    expect(order).toEqual(["publish", "fetch"]);
   });
 });
 

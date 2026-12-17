@@ -557,7 +557,7 @@ test("reply create with a bad ref or no text exits 2 and writes nothing", async 
   assert.deepEqual(contentIds(user.me, user.identity.publicKey), []);
 });
 
-test("reaction create twice leaves one reaction, and reaction remove leaves none and says copies may remain", async () => {
+test("reaction create twice leaves one reaction, and reaction remove leaves none and says it was never published", async () => {
   const user = await helpers.setUpUser("philLapsley");
   const first = nntp2(user.me, "reaction", "create", someone, "👍");
   assert.equal(first.status, 0, first.err);
@@ -573,7 +573,7 @@ test("reaction create twice leaves one reaction, and reaction remove leaves none
 
   const removed = nntp2(user.me, "reaction", "remove", someone, "👍");
   assert.equal(removed.status, 0, removed.err);
-  assert.match(removed.out, /Removed from your repository\. If you had published it, copies may remain\./);
+  assert.match(removed.out, /Removed from your repository\. This was never published, so nobody has it\./);
   assert.equal(contentIds(user.me, user.identity.publicKey).length, 1, "the 🎉 stays");
   assert.match(nntp2(user.me, "reaction", "remove", someone, "👍").out, /Nothing was removed/);
 });
@@ -676,7 +676,7 @@ test("item edit refuses someone else's content, unknown content, a reaction and 
   assert.equal(nntp2(user.me, "item", "edit", "nope", "-m", "x").status, 2);
 });
 
-test("item remove deletes one version or all of them, and says copies may remain", async () => {
+test("item remove deletes one version or all of them, and says it was never published", async () => {
   const user = await helpers.setUpUser("brianKantor");
   const key = nntp2(user.me, "post", "create", "-m", "First").out.split("\n")[0]!;
   const id = key.split("/")[1]!;
@@ -684,7 +684,7 @@ test("item remove deletes one version or all of them, and says copies may remain
 
   const one = nntp2(user.me, "item", "remove", `${id}/2`);
   assert.equal(one.status, 0, one.err);
-  assert.match(one.out, /copies may remain/);
+  assert.match(one.out, /Removed from your repository\. This was never published, so nobody has it\./);
   assert.deepEqual(fs.readdirSync(path.join(user.me, user.identity.publicKey, id)), ["1.txt"]);
 
   const all = nntp2(user.me, "item", "remove", `${user.identity.publicKey}/${id}`);
