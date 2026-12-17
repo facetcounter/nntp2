@@ -1,5 +1,6 @@
 import type { ThreadView } from "../types.ts";
 import { ErrorText, Notice } from "./common.tsx";
+import { Moved } from "./Follow.tsx";
 import { involves } from "./involves.ts";
 import { connectionName } from "./names.ts";
 import { useFeed } from "./queries.ts";
@@ -20,6 +21,7 @@ export function Feed({ filter }: { filter: ConnectionFilter }) {
       <h2 ref={heading} tabIndex={-1}>
         Feed
       </h2>
+      <Moved />
       <Filtered filter={filter} />
       <ErrorText error={refused ?? error} />
       <Notice>{notice}</Notice>

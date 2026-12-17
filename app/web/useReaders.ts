@@ -17,12 +17,15 @@ export function noteOn({ profile }: ConnectionView, me: string | undefined): Cho
   return profile.connections.some((c) => c.publicKey === me) ? undefined : "one-way";
 }
 
-/** Who the post being written is for: everyone, or the connections that are chosen, or only the user. */
-export function useReaders() {
+/**
+ * Who the post being written is for: everyone, or the connections that are
+ * chosen, or only the user. It starts as private for `first`, if given.
+ */
+export function useReaders(first?: readonly string[]) {
   const { data: status } = useStatus();
   const { data: list } = useConnections();
-  const [isPrivate, setPrivate] = useState(false);
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [isPrivate, setPrivate] = useState(first !== undefined);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set(first));
   const choices = (list?.connections ?? []).map((view): Choice => {
     const { publicKey } = view.connection;
     const note = noteOn(view, status?.publicKey);

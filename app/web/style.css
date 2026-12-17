@@ -668,6 +668,48 @@ button.summary.stopped {
 .checks .problem {
   border-left-color: var(--err);
 }
+/* Beside a connection that waits for the user. The mark is a sign and not only a colour. */
+.needs-you {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  border-radius: 50%;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-weight: 700;
+  text-decoration: none;
+}
+.needs-you:hover {
+  outline: 1px solid var(--warn);
+}
+/* What to do about someone who moved, or who may have. */
+.follow p {
+  margin: 4px 0;
+}
+.follow > li + li {
+  margin-top: 8px;
+}
+.follow {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+}
+.moved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+}
+.moved p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
 .add {
   display: inline-block;
   min-height: 1.5rem;

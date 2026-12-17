@@ -54,7 +54,7 @@ export function SyncBar() {
   const discard = useDiscard();
   // Each dialog closes the list, and what was pressed in it, so the focus goes back to what opens the list.
   const { opener } = usePanelFocus(removing !== undefined || discarding);
-  const pending = state !== undefined && state.changes.length + state.unpushed > 0;
+  const pending = state !== undefined && (state.changes.length + state.unpushed > 0 || state.moving?.behind === true);
   const stopped = state !== undefined && state.problems.length > 0;
   const last = list && lastFetched(list);
   // Published at once, something waits only after a publish that did not work. Not while one runs, or
@@ -272,6 +272,11 @@ function Confirm(props: {
         );
       })}
       {state.changes.length > 0 && <p className="muted small">{INDEX_NOTE}</p>}
+      {state.moving !== undefined && (
+        <p className="small">
+          You are moving, so it goes to both places: <code>{state.moving.to}</code> and <code>{state.moving.from}</code>
+        </p>
+      )}
       <DiscardAll state={state} onPress={onDiscard} />
       {stop.length > 0 && (
         <p className="muted small">
@@ -482,5 +487,6 @@ export function summary(state: PublishState): string {
   const n = state.changes.length;
   if (n > 0) return `${n} change${n === 1 ? "" : "s"} not published`;
   if (state.unpushed > 0) return `${state.unpushed} commit${state.unpushed === 1 ? "" : "s"} not pushed`;
+  if (state.moving?.behind) return "Your old place is behind";
   return "Everything is published";
 }

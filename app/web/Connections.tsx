@@ -4,13 +4,14 @@ import type { ConnectionView } from "../types.ts";
 import { Dialog, ErrorText, Notice, when } from "./common.tsx";
 import { FindConnection } from "./FindConnection.tsx";
 import { GhostMark } from "./Ghost.tsx";
+import { ChangeAddress } from "./Follow.tsx";
 import { connectionName } from "./names.ts";
 import { useConnections, useConnectionsBusy, useDisconnect } from "./queries.ts";
 import { Troubleshoot } from "./Troubleshoot.tsx";
 import { useAddConnection } from "./useAddConnection.ts";
 import { useConnectionDialog } from "./useConnectionDialog.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
-import { ADD_CONNECTION, testConnection } from "./usePage.ts";
+import { ADD_CONNECTION, seeConnection, testConnection } from "./usePage.ts";
 
 /** Shown after a connection is removed. Matches `DISCONNECTED` in src/connections.ts. */
 const DISCONNECTED =
@@ -71,6 +72,25 @@ export function ConnectionsBar({ filter }: { filter: ConnectionFilter }) {
 /** What to say once the connection whose copy is `dir` is removed. */
 export const removedText = (dir: string): string => `Removed ${dir} from your profile. ${DISCONNECTED}`;
 
+/** Why a connection waits for the user to do something, in a sentence, or undefined when it does not. */
+export function needsYou(c: ConnectionView): string | undefined {
+  const name = connectionName(c);
+  if (c.moved !== undefined) return `${name} has moved: see what to do`;
+  if (c.unreachable) return `${name} could not be reached: see what to do`;
+  return c.cloned ? undefined : `${name} has not been fetched: see what to do`;
+}
+
+/** A mark beside the name of a connection that waits for the user, which leads to it on the page of connections. */
+function NeedsYou({ c }: { c: ConnectionView }) {
+  const label = needsYou(c);
+  if (label === undefined) return null;
+  return (
+    <a className="needs-you" href={seeConnection(c.connection.publicKey)} aria-label={label} title={label}>
+      <span aria-hidden="true">!</span>
+    </a>
+  );
+}
+
 /** One connection: a button that filters the feed to it, its details, and its warnings. */
 function ConnectionRow(props: {
   c: ConnectionView;
@@ -86,6 +106,7 @@ function ConnectionRow(props: {
         <button className="choose" aria-pressed={chosen} title="Show only threads they are part of" onClick={onToggle}>
           {name}
         </button>
+        <NeedsYou c={c} />
         <GhostMark publicKey={c.connection.publicKey} name={name} />
         <button className="link" aria-label={`Details of ${name}`} onClick={(e) => onDetails(e.currentTarget)}>
           <span aria-hidden="true">⋯</span>
@@ -163,6 +184,7 @@ export function ConnectionDialog(props: {
         <dt>Last fetched</dt>
         <dd>{c.fetchedAt ? when(c.fetchedAt) : "Never"}</dd>
       </dl>
+      <ChangeAddress c={c} />
       <div className="row end">
         <button className="secondary" onClick={onClose}>
           Close

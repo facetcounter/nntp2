@@ -181,7 +181,7 @@ The README says these where it describes the choice:
 ### Left out
 
 1. Moving from git to here, or back, without losing readers:
-   [move-host](move-host.md).
+   [move-host](../done/move-host.md).
 2. Publishing in both places at once.
 3. Larger media: [blob-storage](../todo/blob-storage.md).
 

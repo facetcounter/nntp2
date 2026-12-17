@@ -82,6 +82,12 @@ export const VERBS: readonly Verb[] = [
     does: "Chooses when what you write is published: when you say so, or at once, as you write it. At once asks one time, because it is a yes to every publish after it, and because anyone can then see when you do each thing.",
   },
   {
+    name: "repository move",
+    changes: true,
+    context: "publishing",
+    does: "Copies what you have published to another address, and signs that address into your profile, so that people can follow you. What you publish goes to both places until you end the move.",
+  },
+  {
     name: "connection list",
     changes: false,
     does: "Lists your connections, each with their verified profile, when their copy was fetched, and any warning.",

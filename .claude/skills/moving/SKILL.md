@@ -1,12 +1,14 @@
 ---
 name: moving
-description: Read this when you change how nntp2 follows someone whose repository has another address now, in `moveConnection` and `whereElse` in `src/connections.ts`, `moveOwnConnection` in `src/own/profile.ts`, `sameAddress` in `src/githubaddress.ts`, or the `location` header of a profile.
+description: Read this when you change how a user moves their repository, in `src/own/move.ts`, `src/own/place.ts` or `src/moving.ts`, how nntp2 follows someone whose repository has another address now, in `moveConnection` and `whereElse` in `src/connections.ts` or `app/web/Follow.tsx`, `sameAddress` in `src/githubaddress.ts`, or the `location` header of a profile.
 ---
 
 # Moving
 
 How a profile says that its owner moved, and what a reader must do, is under
 "Moving" in the [format](../../../docs/format.md#moving).
+
+## Following someone
 
 1. Never call an address from anyone's profile unless the user asked for that
    one. `moved` and `elsewhere` in `ConnectionView` are offers, worked out from
@@ -34,8 +36,33 @@ How a profile says that its owner moved, and what a reader must do, is under
 8. Give `elsewhere` only when a fetch failed. Someone who can be read says
    themselves where they publish.
 
-## Not built yet
+## Moving the user's own repository
 
-A user cannot move their own repository with nntp2, and the app does not show
-that someone has moved. The steps are in
-[move-host](../../../plans/ready/move-host.md).
+1. Copy to the new place only the commit that was last published, from
+   `upstreamCommit`, and never `HEAD`. A commit that was never pushed may hold
+   what the user does not want public.
+2. Change nothing in `me/` before the new place was read again with no sign-in
+   and has that commit. A private repository, or a wrong address, would otherwise
+   lose every reader.
+3. Keep the old place first, as the remote `nntp2-before-move`, then change
+   `origin`, then sign the profile. Each step can be the last one before a crash,
+   and running the same move again goes on from there. Store no other record of
+   a move.
+4. Push to `origin` first and to the old place after it. A failure at the old
+   place is a warning and `moving.behind`, and never fails the publish: its host
+   may be the reason for the move.
+5. Only the user ends a move. The tool cannot know who still reads the old place,
+   so it sets no time limit, and asks when it knows of someone.
+6. Never post a reminder. `reminder` is what a post starts as, and the user posts
+   and publishes it.
+7. Put words that the command and the app both say in `src/moving.ts`, which a
+   browser can load.
+
+## In the app
+
+1. `needsYou` in `app/web/Connections.tsx` decides who has "!" in the left
+   column. Give it only to someone for whom the page of connections offers
+   something to do, or nobody looks at it any more.
+2. The "!" opens their row and starts no test: a test calls their host.
+3. "Not now" over the feed is kept as the public key and the time of the fetch, so
+   the next fetch brings the line back. The "!" stays.

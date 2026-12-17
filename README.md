@@ -134,11 +134,36 @@ nntp2 connection move philLapsley
 ```
 
 This reads them at the new address, keeps the name you gave them, and publishes
-your profile, where the address is. The app has no button for it yet.
+your profile, where the address is. In the app, "!" beside someone under
+"Connections" says that there is something for you to do, and leads to it. For
+someone who moved, press "Read them there".
 
 If the old address is gone before you have heard, `nntp2 connection pull` names
 any other address that your connections read them at. Or ask them, and give the
-address they send you: `nntp2 connection move philLapsley <address>`.
+address they send you: `nntp2 connection move philLapsley <address>`, or "Their
+address changed" under "⋯" in the app.
+
+### Moving to another place
+
+You can move your repository to another host, or rename it, and keep the people
+who read you. Make the new repository first, public and empty. Then give its
+address under "Move to another place" on your profile page, or run:
+
+```
+nntp2 repository move <git-url>
+```
+
+1. **It copies what you published** to the new place, and signs your new address
+   into your profile. What you have not published yet stays on your computer.
+2. **What you publish then goes to both places**, so people who still read the
+   old one miss nothing, and their nntp2 tells them where you went. If the old
+   one cannot be reached, you are told, and the next publish tries again.
+3. **Your profile page lists who still reads you there**, of your connections.
+   "Remind them" writes a private post to them, and "Tell everyone" a public
+   one. Nothing is sent until you post and publish it.
+4. **You end it** with "Stop publishing to the old place", or
+   `nntp2 repository move --finish`. Leave the old repository where it is:
+   people who have not fetched since you moved find you through it.
 
 ## The idea
 
@@ -483,6 +508,9 @@ nntp2 repository publish [--only profile] [--yes]
 nntp2 repository discard [--yes]               put your content back to what you last published
 nntp2 repository set --publish <at-once | on-demand> [--yes]
                                                choose when what you write is published
+nntp2 repository move <git-url> [--push <git-url>] [--yes]
+                                               publish at another address from now on, and at the old one too
+nntp2 repository move --finish [--yes]         stop publishing at the old address
 nntp2 connection list                          list your connections and their copies
 nntp2 connection find <GitHub username or address>
                                                see whose profile is there, and add nothing
@@ -643,6 +671,21 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    older files as they are. After you upgrade and publish, people who have not
    updated cannot read them until they do. Your profile moves forward by
    itself the next time it changes.
+
+   `repository move` reads the new address with no sign-in, and refuses one
+   that holds anything but your own commits. It pushes the last commit you
+   published, reads the address again to see that others can, and only then
+   gives `origin` the new address and signs it into your profile as
+   `location`. If any of that fails, `me/` is as it was, and a move that was
+   cut short can be run again. The old address stays in `me/` as the git remote
+   `nntp2-before-move`, and every publish goes there after `origin`. A publish
+   that does not reach it still succeeds, with a warning. `--finish` removes
+   that remote. It asks first when the old place never got your new address, or
+   when a connection of yours still reads you there. Another move has to wait
+   until this one is finished. It refuses with the `branch` setting on, and
+   other branches are not moved. `repository changes` has a problem when your
+   profile names another address than `origin`, as on another computer of
+   yours after a move, and says what to run.
 5. `connection create` copies the repository at `<location>` into
    `connections/`, reads the one profile in it, and adds a `connection` line
    for that public key to your profile, with the handle it found and your
@@ -742,7 +785,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     half the width and no further. A private item has a line that says who can
     read it. One that is not for you is left out. `👻` after a connection's name
     says that they answer people you do not follow, with how many answers the
-    last fetch brought.
+    last fetch brought. The last line names the connections who have moved, and
+    `connection pull` ends with it too.
 
     `ghost list` gives those people for one connection, from what is on disk.
     `ghost preview` and `ghost check` read their repositories, as
@@ -854,6 +898,10 @@ the Preferences page can be opened before then:
    Its address is always one they can read with no sign-in, whichever you push
    to. If `me/` has only an SSH address that says nothing about that one, the
    page shows the commands that add it.
+   Under that is where you publish, with "Move to another place", as
+   [Moving to another place](#moving-to-another-place) says. While you move, it
+   shows both addresses, who still reads the old one, and "Stop publishing to
+   the old place".
    From then on the app opens on the feed. If your content repository also
    has a profile for another public key, no one can connect to it, so the
    page warns you and shows the commands that remove it. When the format has
@@ -865,7 +913,9 @@ The page has three parts:
 
 1. **The top** has your name, which is a link to your profile page, then
    "Messages", and at the right "Connections" and "Preferences".
-2. **The left column** has your connections, with "Add" below them. At its
+2. **The left column** has your connections, with "Add" below them. "!" beside
+   someone says that they moved, could not be reached or have not been fetched,
+   and leads to their row on the page of connections. At its
    foot is the branch you publish to, when it is not the default one, and a
    box that says what the app is doing now and how the last three things
    you did came out, such as "Fetched. Could not reach brian." Under that is
@@ -1036,6 +1086,14 @@ Pulling from your connections:
    row. "Test all" tests them one at a time. What is wrong shows under its row
    by itself, and "Checks" shows or closes the rest. Nothing is tested until you
    ask, and the results are gone when you load the page again.
+8. **Someone who moved** has their new address under their row, with "Read them
+   there", which runs the same code as `nntp2 connection move` and publishes
+   your profile. Over the feed is a line that says so. "Not now" hides it until
+   the next fetch. When someone cannot be reached and a connection of yours reads
+   them at another address, that address is under their row with "Try there". An
+   address that they sent you goes in "Their address changed", under "⋯". If what
+   is there does not name that address itself, the app asks first. It calls none
+   of these addresses until you press.
 
 Rules for the app:
 

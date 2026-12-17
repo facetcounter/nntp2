@@ -5,12 +5,22 @@ import { createRepository, findRepository, GitHubError, inYourAccount } from "..
 import { discard, DiscardError } from "../own/discard.ts";
 import { publishesWhen, setPublishesWhen } from "../own/choice.ts";
 import { changing } from "../own/lock.ts";
+import { finishQuestion } from "../moving.ts";
+import { finishMove, MoveError, moveRepository } from "../own/move.ts";
 import { publish, PublishError, publishProfile, publishState } from "../own/publish.ts";
 import { claimDir, initRepository } from "../own/repository.ts";
 import { UpgradeError, upgradeOwn } from "../own/upgrade.ts";
 import { readTree } from "../tree.ts";
-import type { CreatedRepository, Publishes, PublishState, Status, Upgraded, Verified } from "../views.ts";
-import { field, nothing, onlyFields, stringField, trimmedField } from "./input.ts";
+import type {
+  CreatedRepository,
+  MovedRepository,
+  Publishes,
+  PublishState,
+  Status,
+  Upgraded,
+  Verified,
+} from "../views.ts";
+import { field, flagField, nothing, onlyFields, stringField, trimmedField } from "./input.ts";
 import {
   defineVerb,
   identityOf,
@@ -114,6 +124,53 @@ export const repositoryInit = defineVerb<OwnAddresses, Status>({
   async run(paths, addresses) {
     await refuseUnlessFree(paths);
     await refusing(initRepository(paths.meDir, paths.keyFile, addresses, paths.branch));
+    return statusOf(paths);
+  },
+});
+
+type MoveRequest = { readonly to: OwnAddresses } | { readonly finish: true; readonly confirm: boolean };
+
+/**
+ * Moves the user's repository to another address, or with `finish` ends that
+ * move. Until then every publish goes to both. Uses the network, but for
+ * `finish`.
+ */
+export const repositoryMove = defineVerb<MoveRequest, MovedRepository>({
+  thing: "repository",
+  action: "move",
+  changes: true,
+  publishes: "profile",
+  input(given) {
+    onlyFields(given, "location", "push", "finish", "confirm");
+    const location = trimmedField(given, "location");
+    const push = trimmedField(given, "push");
+    if (flagField(given, "finish")) {
+      if (location !== undefined || push !== undefined) throw new Refused("give an address or finish, and not both");
+      return { finish: true, confirm: flagField(given, "confirm") };
+    }
+    if (location === undefined) throw new Refused("give the git URL of the place you move to");
+    if (/\s/.test(location) || /\s/.test(push ?? "")) throw new Refused("a git URL has no spaces");
+    return { to: addressesFrom(location, push) };
+  },
+  async run(paths, request) {
+    const { identity } = await publishedUser(paths);
+    if ("to" in request) {
+      if (paths.branch !== undefined) {
+        throw new Refused(`only the default branch can move, and the branch setting is ${paths.branch}`);
+      }
+      await refusing(moveRepository(paths.meDir, identity, request.to), MoveError);
+      return statusOf(paths);
+    }
+    const status = await statusOf(paths);
+    if (status.moving !== undefined && !request.confirm) {
+      const { told, stillThere } = status.moving;
+      const question = finishQuestion(
+        told,
+        stillThere.map((c) => c.name),
+      );
+      if (question !== undefined) return { ...status, question };
+    }
+    await refusing(finishMove(paths.meDir), MoveError);
     return statusOf(paths);
   },
 });

@@ -123,16 +123,20 @@ What a command is called, what it takes and how it prints are in the
 | `items.ts`         | `writeOwnItem`, `writeOwnPost`, edits, removals, reactions |
 | `upgrade.ts`       | `upgradeOwn` |
 | `host.ts`          | `afterSent`, which asks what the host has, and `sentOf` |
+| `place.ts`         | Where the user publishes, and the old place while they move |
 | `publish.ts`       | `publishState`, `publish`, `publishProfile` |
 | `discard.ts`       | `discard` |
+| `move.ts`          | `moveRepository`, `finishMove` |
 | `stopped.ts`       | `stoppedGroups` and `setStopped`, the groups the user does not read |
 
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
    file may import them. `choice.ts`, `keyfile.ts`, `bytes.ts` and `profile.ts` each import
-   only from those above them in the table, and `host.ts` only from `lock.ts`.
+   only from those above them in the table, `host.ts` only from `lock.ts`, and
+   `place.ts` only from `lock.ts`, `write.ts` and `profile.ts`.
    The others import from those and never from each other, so there is no
-   loop. The one exception is `discard.ts`, which imports from `publish.ts`:
-   both go by the same list and the same `hash`.
+   loop. The exceptions are `discard.ts`, which imports from `publish.ts`:
+   both go by the same list and the same `hash`, and `publish.ts` and `move.ts`,
+   which import from `place.ts`.
 2. Import a function from the file it is in. Do not add an `index.ts` that
    passes everything on: the imports then no longer say what a file depends
    on.
@@ -289,6 +293,8 @@ What a command is called, what it takes and how it prints are in the
    it. What an earlier publish committed goes along, without what the user has
    removed or changed since: `changedSince` finds that, and the index is made
    after it is taken out.
+10. While the user moves, a publish also goes to the old place. The
+   [moving skill](../moving/SKILL.md) has the rules.
 
 ## Commits that were not pushed
 

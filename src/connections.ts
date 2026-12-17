@@ -34,6 +34,7 @@ import type {
   FoundConnections,
   MovedConnection,
   Problem,
+  StillThere,
   VerifiedConnection,
 } from "./views.ts";
 
@@ -207,6 +208,26 @@ export async function whereElse(
   const read = await profilesOf(dir, connections);
   const moved = movedTo(c, read.find((r) => r.profile.publicKey === c.publicKey)?.profile);
   return { ...(moved === undefined ? {} : { moved }), elsewhere: elsewhereIn(read, c, moved) };
+}
+
+/** What the user calls each of `connections` whose copy here says that they publish somewhere else now. No network. */
+export async function movedNames(dir: string, connections: readonly Connection[]): Promise<string[]> {
+  const profiles = new Map((await profilesOf(dir, connections)).map(({ profile }) => [profile.publicKey, profile]));
+  return connections.filter((c) => movedTo(c, profiles.get(c.publicKey)) !== undefined).map(dirName);
+}
+
+/** Those of `connections` whose own profile, in the copy here, reads `publicKey` at another address than `location`. No network. */
+export async function readingElsewhere(
+  dir: string,
+  connections: readonly Connection[],
+  publicKey: string,
+  location: string,
+): Promise<StillThere[]> {
+  return (await profilesOf(dir, connections)).flatMap(({ name, profile }) =>
+    profile.connections.some((l) => l.publicKey === publicKey && !sameAddress(l.location, location))
+      ? [{ publicKey: profile.publicKey, name }]
+      : [],
+  );
 }
 
 /** A connection that was refused. The message says why, and what to do. */
