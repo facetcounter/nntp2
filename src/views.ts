@@ -542,8 +542,43 @@ export interface SentMessage extends Groups {
   readonly notes?: readonly string[];
 }
 
-/** What removing an item gives. `groups` is there when it was a message. */
-export type RemovedItem = Feed & Partial<Groups> & { readonly sent: Sent };
+/**
+ * What removing an item gives. `groups` is there when it was a message, and
+ * `notes` when it was a motion: the votes on it stay.
+ */
+export type RemovedItem = Feed & Partial<Groups> & { readonly sent: Sent; readonly notes?: readonly string[] };
+
+/** What reading the voters of motions gives. With a `question`, nothing was read, and `confirm` is a yes. */
+export interface PulledVoters {
+  readonly question?: string;
+  /** Each voter who is not a connection and was to be read, with why they could not be. */
+  readonly people: readonly { readonly publicKey: string; readonly name: string; readonly problem?: string }[];
+}
+
+/** What voting gives. There is no `key` when the user had voted the same already, and nothing was written. */
+export interface Voted {
+  readonly key?: string;
+  readonly feed: Feed;
+  /** What to know about who can read it. Only on a private vote. */
+  readonly notes?: readonly string[];
+}
+
+/**
+ * What signing a result gives. With a `question`, nothing was signed: it
+ * shows the result, and `shown` is what to sign it with. Without one and
+ * without a `key`, the user had signed this result already.
+ */
+export interface SignedResult {
+  /** The hash of the result: give it back as `shown`. */
+  readonly shown: string;
+  /** The outcome in words. */
+  readonly outcome: string;
+  /** Each vote in it, sorted by key. */
+  readonly votes: readonly { readonly publicKey: string; readonly name: string; readonly choice: number | "abstain" }[];
+  readonly question?: string;
+  readonly key?: string;
+  readonly feed?: Feed;
+}
 
 /** What signing an item gives. */
 export interface Signed {

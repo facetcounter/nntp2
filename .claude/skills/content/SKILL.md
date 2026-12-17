@@ -17,10 +17,14 @@ description: Read this when you add a kind of content, change what is stored in 
    `application/x-nntp2-reaction`, defined under "Reactions" in the format.
    `REACTION_TYPE` and `isEmoji` in `src/item.ts` hold its rules, so the
    writer and the reader share them. A message has its type, its rules and its
-   group in `src/message.ts`, for the same reason.
+   group in `src/message.ts`, for the same reason, and a motion, a vote and a
+   result have theirs and the count in `src/ballot.ts`.
 4. Do not add a feature that stores one user's content in another user's
    repository. That includes reply lists, reaction counts and mentions. The
-   reader works these out from the repositories it has.
+   reader works these out from the repositories it has. The one exception is
+   a vote: the `seen` lines of a vote and the `vote` lines of a result keep
+   other people's proofs on purpose, so that a vote stays for good. See
+   "Votes" in the [format](../../../docs/format.md).
 5. A reader counts reactions when it builds the feed and never stores the
    count, not even in the reader's own tree. A stored count would be wrong
    the moment anyone adds or removes one.
