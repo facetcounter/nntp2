@@ -214,6 +214,11 @@ export function chromeSetting(): string | undefined {
   return file === "" ? undefined : resolvePath(root, file);
 }
 
+/** The folder that holds a log of each walkthrough run. */
+export function walkthroughLogDir(): string {
+  return resolvePath(root, raw.get<string>("walkthrough.log"));
+}
+
 /**
  * Holds a directory for each simulated user. `beside` is the directory that
  * holds the main checkout: a relative path starts there, so that every

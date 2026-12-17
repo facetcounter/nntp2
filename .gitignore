@@ -29,3 +29,6 @@ node_modules/
 
 # Folder settings that macOS writes.
 .DS_Store
+
+# A log of each walkthrough run, unless walkthrough.log puts it elsewhere.
+/walkthrough-runs/
