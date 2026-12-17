@@ -14,7 +14,7 @@ reader that runs in a browser with nothing installed is not written yet.
 | [docs/format.md](docs/format.md)         | The file format: what is in a content repository |
 | [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the verbs, the cryptography, groups and the roadmap |
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
-| [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, finished work in `done/` |
+| [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
 | [issues/](issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
 
 ## Getting started
@@ -1164,7 +1164,8 @@ such as a `git pull` in a terminal, every page says to stop the app and run
 `npm start`.
 
 What to build next is in [plans/](plans/): stubs in `plans/todo/`,
-implementable plans in `plans/ready/`, finished work in `plans/done/`.
+implementable plans in `plans/ready/`, finished work in `plans/done/`. Reviews
+of what is built are in `plans/reviews/`.
 
 ## Development
 
