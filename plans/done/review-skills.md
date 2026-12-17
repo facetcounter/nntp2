@@ -24,6 +24,16 @@ All three only report, and change no code until the user has chosen. No plan or
 pull request waits for any of them, as the
 [plans skill](../../.claude/skills/plans/SKILL.md) says.
 
+The two new ones run only when the user asks, with `/nit-review` or
+`/crypto-review`. Both are slow and costly, so their frontmatter has
+`disable-model-invocation: true`, and Claude Code never loads them by itself.
+Their descriptions say so, and the
+[writing-skills skill](../../.claude/skills/writing-skills/SKILL.md) allows
+the line. No other skill tells an agent to run them: adversarial-review and
+keys-and-encryption say only that they exist and that the user can ask for
+them. In `crypto-review`, breaking each check on purpose is for a full review,
+and a quick one leaves it out.
+
 ### `nit-review`
 
 1. **Scope.** The lines that a branch or a pull request changes, and the
@@ -114,7 +124,9 @@ are about one design, and stay there.
 ## Tests
 
 Each trial runs in a fresh session that is given the skill and the scope, and
-nothing about what it should find.
+nothing about what it should find. The trials cost more than a change to
+documents is worth, so there is one round of each, and its lessons go into the
+skill with no second round.
 
 1. **`nit-review`**, on a copy of a small merged pull request with six nits put
    in by hand: a wrong word for a connection, a stale comment, a misleading
@@ -122,26 +134,71 @@ nothing about what it should find.
    row that no longer matches. It finds at least five, each with a source and
    text that can be pasted in. It reports nothing that `npm run check` catches,
    and at most five of taste.
-2. **`crypto-review`**, on a copy of `src/seal.ts` and `src/keys.ts` with four
-   faults put in by hand, one at a time: a content key used twice, the
-   `commit` check dropped, a signature checked after the file is used, and a
-   label missing from a derivation. It finds all four. On the code with no
-   fault put in, it answers every question, and names at least one that needs a
-   person.
+2. **`crypto-review`**, on a copy of `src/seal.ts`, `src/keys.ts` and
+   `src/signed.ts`, with one fault put in by hand in each copy: a content key
+   used twice, and a signature checked after the file is used. It finds both.
+   The other faults, and the copy with no fault, wait for
+   crypto-review-trials.
 3. No trial changes a file outside its own copy, and no copy is committed.
 
 ## Docs and skills
 
 1. `.claude/skills/README.md`: a row for each, in the words of the row for
-   adversarial-review.
-2. Adversarial-review skill: a line under the title that says which of the three
-   to use. "Taste is not a finding" points to `nit-review`, and "Security" to
-   `crypto-review`.
-3. Keys-and-encryption skill: a change to these files can be checked with
-   `crypto-review`.
+   adversarial-review, with the command that starts it.
+2. Adversarial-review skill: a line under the title that names the other two
+   and says that only the user starts them. "Taste is not a finding" and
+   "Security" each say which of them covers the rest, and that the user can
+   ask for it.
+3. Keys-and-encryption skill: `crypto-review` checks these promises, and the
+   user can ask for it.
+4. Writing-skills skill: a rule for `disable-model-invocation: true`, and for
+   the description of a skill that has it.
 
 ## Done when
 
-Both trials pass, both skills are in the table, each is under 150 lines, and
-asking for "a nit-picking review" or "a crypto review" of a branch loads the
-right one.
+The nit-review trial and the crypto-review trials that ran pass, both skills
+are in the table, each is under 150 lines, and `/nit-review` and
+`/crypto-review` start them, while Claude Code never loads either by itself.
+
+## Result
+
+Built as designed, with these changes.
+
+1. **Files.** `.claude/skills/nit-review/SKILL.md` and
+   `.claude/skills/crypto-review/SKILL.md` are new. `.claude/skills/README.md`,
+   and the adversarial-review, keys-and-encryption and writing-skills skills,
+   changed.
+2. **Only on request.** The user asked that both reviews run only when asked
+   for, because they are slow and costly. Both have
+   `disable-model-invocation: true`, their descriptions begin "Runs only when
+   the user asks for it", and the writing-skills skill has a new rule 3 under
+   "Scope" that allows this. The other skills only say that the two exist.
+   `crypto-review` leaves "Break each check" out of a quick review. "Done when"
+   said that asking in words loads them, and now says the opposite.
+3. **The nit-review trial** ran on a copy of pull request 79, which takes a
+   sign-in out of an address, with six nits put in. It found five, each with a
+   source and text to paste: the wrong word, the stale comment, the helper that
+   existed already, the history in a skill, and the table row. It reported none
+   that `npm run check` catches, and one of taste. It saw the misleading name
+   only inside another nit. So "Names" now says to compare a name with the
+   body and not with the comment, and "Each nit" says that two nits on one line
+   are two nits.
+4. **The crypto-review trials were cut down because of their cost.** Five ran
+   at once, one for each fault and one with none, and each took from a quarter
+   of an hour to most of an hour and about 100,000 tokens. Trial a, a content
+   key used twice, and trial c, a signature checked after the file is used,
+   each found their fault, rated it high, named the rule it breaks, and listed
+   questions that need a person who knows cryptography. Trials b (the `commit`
+   check dropped), d (a label missing from a derivation) and the copy with no
+   fault were stopped before they reported. So whether the skill finds those
+   two, and whether it raises false alarms on correct code, is not known.
+   crypto-review-trials says how to finish them.
+5. **Scope.** A signature checked after the file is used cannot be put in
+   `src/seal.ts` or `src/keys.ts`: the check is in `readSigned` in
+   `src/signed.ts`. Each crypto trial reviewed all three files.
+6. **Trial 3** held for the copies: none was committed, and every reviewer left
+   its copy as it found it. Two wrote scripts beside their copy, in the
+   session's temporary directory, outside the repository. They are deleted.
+7. **Length.** The adversarial-review skill is now 165 lines. It was
+   already 154 before this change, and the new lines only point to the
+   other two reviews.

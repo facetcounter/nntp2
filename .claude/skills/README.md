@@ -18,9 +18,11 @@ task matches its `description`. People can read them here.
 | [commands](commands/SKILL.md)                      | `src/cli.ts`, `src/own/`, `src/tree.ts`, `src/git.ts`: writing, publishing and removing content |
 | [connections](connections/SKILL.md)                | `src/connections.ts`: copies of connections, fetching, verifying, disconnecting |
 | [content](content/SKILL.md)                        | Kinds of content, what a content repository holds, reading other people's content |
+| [crypto-review](crypto-review/SKILL.md)          | Nothing: the user asks for it with `/crypto-review`, to check keys, signing and encryption in code or a plan |
 | [front-end](front-end/SKILL.md)                    | React components and hooks in `app/web/`: state, tests, text, colours and themes |
 | [keys-and-encryption](keys-and-encryption/SKILL.md) | Keys, signing, verifying, encryption, key files    |
 | [moving](moving/SKILL.md)                         | Moving a repository to another address, following someone who moved, and the `location` header |
+| [nit-review](nit-review/SKILL.md)                 | Nothing: the user asks for it with `/nit-review`, to find small things to tidy in code that is already written |
 | [plans](plans/SKILL.md)                            | Anything in `plans/` or `issues/`: adding work or a fault, planning it, finishing it |
 | [site](site/SKILL.md)                              | The pages on GitHub Pages in `site/`, and what they may say |
 | [structure](structure/SKILL.md)                    | Where a file, setting or piece of state belongs; backward compatibility in alpha |
