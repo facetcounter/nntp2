@@ -327,7 +327,8 @@ label {
   color: var(--public);
   background: var(--public-bg);
 }
-.badge.ready {
+.badge.ready,
+.badge.reviews {
   color: var(--ink);
   background: var(--raised);
 }

@@ -237,8 +237,8 @@ What this does not protect against, and the app says where it matters:
 6. The app.
 7. The documents, the skills and the site.
 
-Steps 1 and 2 hold the rules, and get a review by someone who did not write
-them before the rest is built on them.
+Steps 1 and 2 hold the rules. Their review is
+[group-votes-review](../reviews/group-votes-review.md), and no step waits for it.
 
 ## Tests
 
