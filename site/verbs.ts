@@ -219,6 +219,30 @@ export const VERBS: readonly Verb[] = [
     does: "Takes your emoji back by deleting your file. It says whether it was ever published: then copies may remain.",
   },
   {
+    name: "motion create",
+    changes: true,
+    context: "signing",
+    does: "Starts a vote: a question with options, the people who may vote, and when it closes. They have to be connections who added you.",
+  },
+  {
+    name: "motion pull",
+    changes: true,
+    context: "reading",
+    does: "Reads the voters you do not follow, for the votes you are in, until the result is final. For a vote you are not in, it asks first, as their hosts can see who reads them.",
+  },
+  {
+    name: "vote create",
+    changes: true,
+    context: "signing",
+    does: "Signs your vote, once. After it is published you cannot change it or take it back, and the others keep proof of it.",
+  },
+  {
+    name: "result create",
+    changes: true,
+    context: "signing",
+    does: "Signs the whole result of a vote that is over, after showing it. More than half of the voters signing the same one makes it final.",
+  },
+  {
     name: "item edit",
     changes: true,
     context: "removing",

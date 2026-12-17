@@ -91,20 +91,44 @@ export const profileOf = ({ profiles, copies }: Circle, publicKey: string): Prof
 
 /**
  * Reads everyone in a group from the network who is not a connection, and
- * deletes the copies that no group needs. It reads no more than `MOST_READ`:
+ * then the voters in `motions.read`, and deletes the copies that neither a
+ * group nor `motions.keep` needs. It reads no more than `MOST_READ` in all:
  * one person must not be able to keep the user's computer busy.
  */
-export async function pullMembers(circle: Circle, membersDir: string, branch?: string): Promise<void> {
+export async function pullMembers(
+  circle: Circle,
+  membersDir: string,
+  branch?: string,
+  motions: { readonly read: ReadonlyMap<string, string>; readonly keep: ReadonlySet<string> } = {
+    read: new Map(),
+    keep: new Set(),
+  },
+): Promise<void> {
   const strangers = strangersIn(circle, circle.groups, circle.stopped);
-  const needed = new Set(strangers);
+  const needed = new Set([...strangers, ...motions.keep]);
   for (const key of await copiesIn(membersDir)) if (!needed.has(key)) await deleteCopy(membersDir, key);
-  await fewAtOnce(strangers.slice(0, MOST_READ), async (key) => {
-    const location = locationOf(circle, key);
+  const reading = [
+    ...strangers.map((key) => [key, locationOf(circle, key)] as const),
+    ...[...motions.read].filter(([key]) => !strangers.includes(key)),
+  ];
+  await readStrangers(membersDir, reading, branch);
+}
+
+/**
+ * Makes or updates the copy of each of `people`, at most `MOST_READ`, from the
+ * address beside them, and notes why for each that was not read.
+ */
+export async function readStrangers(
+  membersDir: string,
+  people: readonly (readonly [string, string | undefined])[],
+  branch?: string,
+): Promise<void> {
+  await fewAtOnce(people.slice(0, MOST_READ), async ([key, location]) => {
     if (location === undefined) return;
-    // `problemOf` has why, for the warning on each group they are in.
+    // `problemOf` has why, for the warning on each group or vote they are in.
     await makeCopy(membersDir, key, [location], branch).catch(() => undefined);
   });
-  for (const key of strangers.slice(MOST_READ)) {
+  for (const [key] of people.slice(MOST_READ)) {
     noteProblem(membersDir, key, `A fetch reads at most ${MOST_READ} people whom you do not follow.`);
   }
 }

@@ -14,7 +14,7 @@ reader that runs in a browser with nothing installed is not written yet.
 | [docs/format.md](docs/format.md)         | The file format: what is in a content repository |
 | [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the verbs, the cryptography, groups and the roadmap |
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
-| [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, finished work in `done/` |
+| [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
 | [issues/](issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
 
 ## Getting started
@@ -629,6 +629,13 @@ nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>]
 nntp2 reply create <ref> [-m <text>]           respond to an item
 nntp2 reaction create <ref> <emoji>            add a reaction
 nntp2 reaction remove <ref> <emoji>            take back a reaction of yours
+nntp2 motion create --title <t> --option <o>... --voter <who>... --closes <time> [--quorum <n>] [--pass <n>]
+      [--required <who>...] [--private] [--not-voting] [-m <text>]
+                                               start a vote among connections who follow you
+nntp2 motion pull [<motion>] [--yes]           read the voters you do not follow
+nntp2 vote create <motion> --choice <n>|abstain
+                                               vote, once and for good
+nntp2 result create <motion> [--yes]           sign the result of a vote that is over, after it is shown
 nntp2 item edit <content> [--title <t>] [-m <text>] [--leave-out]
                                                sign the next version of your own content
 nntp2 item remove <content>[/<version>]        delete your own content, or one version of it
@@ -944,7 +951,40 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     connection. `group stop` hides a group and stops reading the people you
     know only through it, and `group resume` undoes that. Which groups you
     stopped is kept on this computer alone, in git's own directory for `me/`.
-21. `connection edit` sets the `trust` in a connection's line, which says how
+21. `motion create` signs a vote: the question after `--title`, an option after
+    each `--option`, from 2 to 20, and the time after `--closes`, in UTC. The
+    people after `--voter` may vote, and so do you, unless you pass
+    `--not-voting`. Each has to be a connection of yours who has you as one.
+    `--quorum` is how many must vote, half of the voters rounded up if you
+    leave it out. `--pass` is the share in percent, from 50 to 99, that an
+    option needs of the votes that are not abstentions, 50 if you leave it out.
+    The vote is worth nothing without each one after `--required`. With
+    `--private`, only the voters can read it, and their votes and results.
+    `item edit` refuses a motion. `item remove` removes it, and says that
+    the votes on it stay.
+
+    `vote create` signs your choice, by the number of an option or
+    `abstain`, with every other vote you have in it. It says first that a
+    vote is for good. Once there is a vote of yours, it writes nothing for the
+    same choice and refuses another, and so does it after `--closes`.
+    `item edit` refuses a vote, and `item remove` refuses one that may have
+    been published.
+
+    `motion pull` reads the voters whom you do not follow, as `group pull`
+    reads people in a group, and keeps their copies in the same place. Without
+    a motion it reads those of each vote that names you, until the result is
+    final or 30 days after it closed. `group pull` reads them too, within the
+    same 100, and deletes a copy only when neither a group nor a vote needs it.
+    From a copy it takes only votes and results on votes you can see. With a
+    motion it reads that one's voters, and when you may not vote on it, it asks
+    first, as their hosts can see who reads them.
+
+    `result create` refuses until voting is over: at `--closes`, or when
+    everyone has voted. It shows the result and asks, and signs exactly what it
+    showed. With `--yes` it does not ask. Signing again replaces your earlier
+    signature. More than half of the voters signing the same result makes it
+    final. See "Votes" in the [format](docs/format.md).
+22. `connection edit` sets the `trust` in a connection's line, which says how
     well you know them, from 1 to 5, or takes it out with `--trust none`. It
     keeps the place of the line and everything else in it, and signs nothing
     when the line says that already. `connection show` says since when each of
@@ -1222,7 +1262,8 @@ such as a `git pull` in a terminal, every page says to stop the app and run
 `npm start`.
 
 What to build next is in [plans/](plans/): stubs in `plans/todo/`,
-implementable plans in `plans/ready/`, finished work in `plans/done/`.
+implementable plans in `plans/ready/`, finished work in `plans/done/`. Reviews
+of what is built are in `plans/reviews/`.
 
 ## Development
 

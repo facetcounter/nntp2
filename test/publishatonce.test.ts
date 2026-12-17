@@ -129,12 +129,15 @@ test("every verb that changes something says what is published after it, and no 
     "item edit",
     "item remove",
     "message create",
+    "motion create",
     "post create",
     "reaction create",
     "reaction remove",
     "reply create",
     "repository set",
     "repository upgrade",
+    "result create",
+    "vote create",
   ]);
 });
 

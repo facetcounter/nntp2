@@ -26,6 +26,9 @@ import { fileGet, fileRemove } from "../src/verbs/file.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "../src/verbs/ghost.ts";
 import { groupList, groupPull, groupResume, groupStop } from "../src/verbs/group.ts";
 import { messageCreate } from "../src/verbs/message.ts";
+import { motionCreate, motionPull } from "../src/verbs/motion.ts";
+import { resultCreate } from "../src/verbs/result.ts";
+import { voteCreate } from "../src/verbs/vote.ts";
 import { identityCreate, identitySet, identityShow } from "../src/verbs/identity.ts";
 import { VERBS } from "../src/verbs/index.ts";
 import { MAX_TEXT } from "../src/verbs/input.ts";
@@ -718,8 +721,20 @@ test("a command with --json prints what its route sends", async () => {
   // a post that was cut short, the ones for ghosts and for groups, and the ones that are about the code and not about what the user wrote.
   const ghosts = [ghostList, ghostPreview, ghostCheck, ghostFind];
   const groups = [groupList, groupPull, groupStop, groupResume, messageCreate];
+  // Votes need two people who follow each other, and have tests of their own.
+  const votes = [motionCreate, motionPull, voteCreate, resultCreate];
   const noState = [fileGet, connectionFind, connectionShow, connectionTroubleshoot];
-  const apart = [...noState, fileRemove, repositoryCreate, appShow, appCheck, appUpdate, ...ghosts, ...groups];
+  const apart = [
+    ...noState,
+    fileRemove,
+    repositoryCreate,
+    appShow,
+    appCheck,
+    appUpdate,
+    ...ghosts,
+    ...groups,
+    ...votes,
+  ];
   const done = new Set<unknown>([...steps(url).map((s) => s.verb), ...apart]);
   assert.deepEqual(
     VERBS.filter((v) => !done.has(v)).map((v) => `${v.thing} ${v.action}`),

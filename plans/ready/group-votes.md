@@ -40,13 +40,17 @@ the body, which may be empty, explains it in Markdown.
    location.
 3. Only version 1 counts. A motion cannot be edited, or somebody's vote could
    end up under other words. Its author can remove it and start another.
-4. The **ballot text** is what people vote on, written one way: the lines
-   `nntp2 ballot 1`, the motion's item key, `closes`, `quorum`, `pass`, each
-   `voter` in file order as its key and then ` required` if so, `title`, and
-   each `option` in file order, every one with its name, a colon and a space
-   before it and a newline after it, and then the body. The **ballot hash** is
-   the SHA-256 of it in lowercase hex. It stays the same when the motion is
-   sealed again or brought to a newer version of the format.
+4. The **ballot text** is what people vote on, written one way: the line
+   `nntp2 ballot 1`, then as headers the motion's item key as `motion`,
+   `closes`, `quorum`, `pass`, each `voter` in file order as its key and then
+   ` required` if so, `title`, and each `option` in file order, and then a
+   blank line and the body. The blank line keeps a body that starts with
+   `option: ` from passing for one more option, so a result's body reads back
+   one way. The **ballot hash** is the SHA-256 of it in lowercase hex. It
+   stays the same when the motion is sealed again or brought to a newer
+   version of the format.
+5. The title is not empty. An option has 1 to 200 Unicode code points, and two
+   are the same when they are the same bytes.
 
 ### The vote
 
@@ -67,8 +71,13 @@ one `ref`: the motion, with version 1.
    voter. So a `seen` line shows what someone voted, also after they removed
    the vote, and nobody can write one for a vote that was never made.
 3. The tool puts every vote it knows in `seen`, also those that it has only from
-   somebody else's `seen`. A reader ignores a line whose proof is wrong.
+   somebody else's `seen`. A reader ignores a line whose proof is wrong, whose
+   key is the voter's own, or whose key is not a voter's. A line that does not
+   parse leaves the whole vote out.
 4. Abstaining is always possible.
+5. A vote and a result on a public motion are public. On a private one they
+   are private, and their author and `to` are exactly the motion's author and
+   voters. Any other is left out.
 
 ### A vote is for good
 
@@ -95,8 +104,10 @@ trees of the voters, and from every `seen` and every result that the reader has.
    there is no proof of another choice by the same person.
 2. It must also be in time. One whose file is there is in time when its
    `created` is not after `closes`. One known only from somebody else is in time
-   when that person's vote is, or when a result names it. A voter can put a
-   false date on a late vote. Signing the result ends that.
+   when that person's vote is, or when a result names it. Any one of these is
+   enough, so a file dated after `closes` is in time when a vote in time has it
+   in `seen`. A voter can put a false date on a late vote. Signing the result
+   ends that.
 3. With a final result, the votes in it count, and no others.
 4. The outcome is one of these:
    1. An option **wins** when at least `quorum` people voted, everyone who is
@@ -107,6 +118,28 @@ trees of the voters, and from every `seen` and every result that the reader has.
       the last.
    3. An abstention counts toward `quorum`, and as the vote of someone who is
       required.
+5. A tie is a tie. Nothing in the count depends on when a reader received
+   what it has, only on the files themselves.
+
+### Broken
+
+A vote can go wrong in ways that the count alone does not settle. The reader
+then marks it **broken**, still shows whatever it can count, and says why. In
+many cases people can take the outcome and move on. When they disagree, they
+can start the vote again.
+
+1. **Two texts of the question.** A voter signed a result over another ballot
+   text for the same motion. With the motion there, its author rewrote version
+   1 after people voted. With the motion gone, someone may have made a text up.
+2. **Someone voted twice.** Their votes do not count, and the app names them.
+3. **A known vote was left out.** A final result leaves out a vote that one of
+   its own signers had in their `seen`.
+
+When the motion is gone, the question shown is the ballot text that more of
+its own voters have their own file for: a vote whose proof is over it, or a
+result whose body it is. Of two with as many, the one with the lesser hash. A
+`seen` or a `vote` line does not count for this: anyone can make many keys and
+sign with them, and a reader has only the files of people it reads.
 
 ### Signing the result
 
@@ -114,7 +147,8 @@ An item with `type: application/x-nntp2-result`, with no title or file, one
 `ref` as a vote has, and one `vote` header for each vote that counts, written
 as `seen` is and sorted by key. Its body is the ballot text.
 
-1. Voting is **over** at `closes`, or when everyone who may vote has. As a vote
+1. Voting is **over** at `closes`, or when everyone who may vote has: when
+   there is a right proof by each, also by someone who voted twice. As a vote
    is for good, there is nothing to wait for then. It is not over early for any
    other reason.
 2. After that, each person who may vote can press "Sign this result", whether
@@ -136,6 +170,10 @@ as `seen` is and sorted by key. Its body is the ballot text.
    sign again.
 7. The body keeps the question. The proofs are over its hash, so if the motion
    is removed, a result still shows what was asked, with proof.
+8. A reader leaves out a result signed by someone who is not a voter, one whose
+   body is not the ballot text, and one with a `vote` line that does not parse,
+   is not sorted by key, names a key twice or someone who is not a voter, or
+   has a wrong proof. It does not check when a result was signed.
 
 What this does not protect against, and the app says where it matters:
 
@@ -237,8 +275,8 @@ What this does not protect against, and the app says where it matters:
 6. The app.
 7. The documents, the skills and the site.
 
-Steps 1 and 2 hold the rules, and get a review by someone who did not write
-them before the rest is built on them.
+Steps 1 and 2 hold the rules. Their review is
+[group-votes-review](../reviews/group-votes-review.md), and no step waits for it.
 
 ## Tests
 
@@ -271,6 +309,11 @@ them before the rest is built on them.
 11. **The app:** the card in each state, what is said before voting, and the
     accessibility tests. The options are a `fieldset` with a `legend`, and the
     counts do not rely on colour.
+12. **Broken:** each of the three reasons marks the vote broken, and the count
+    stands. A vote with nothing wrong is not broken. With the motion gone, the
+    real text is shown over a made-up one, also one whose result names many
+    keys made for it. The card says why it is broken, and still shows the
+    count.
 
 ## Docs and skills
 

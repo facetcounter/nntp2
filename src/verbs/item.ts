@@ -1,4 +1,5 @@
 /** The user's own posts and replies, once they are written. */
+import { isMotion, isResult, isVote } from "../ballot.ts";
 import type { Item } from "../item.ts";
 import type { Identity } from "../keys.ts";
 import { isMessage } from "../message.ts";
@@ -25,12 +26,21 @@ async function ownerOf(paths: Paths, ref: OwnRef): Promise<{ identity: Identity;
   return user;
 }
 
+/** The latest version of the user's own content that `id` names. */
+async function ownLatest(paths: Paths, identity: Identity, id: string): Promise<Item | undefined> {
+  const ref = { author: identity.publicKey, id };
+  return (await readVersions(paths.meDir, ref, await encryptionOf(identity))).at(-1);
+}
+
 /** The message of the user's own that `id` names, or undefined when it is anything else. */
 async function ownMessage(paths: Paths, identity: Identity, id: string): Promise<Item | undefined> {
-  const ref = { author: identity.publicKey, id };
-  const latest = (await readVersions(paths.meDir, ref, await encryptionOf(identity))).at(-1);
+  const latest = await ownLatest(paths, identity, id);
   return latest !== undefined && isMessage(latest) ? latest : undefined;
 }
+
+/** What a vote or a result is called, or undefined for anything else. */
+const castName = (item: Item | undefined) =>
+  item === undefined ? undefined : isVote(item) ? "vote" : isResult(item) ? "signature under a result" : undefined;
 
 /** Signs the next version of a message, for the whole group or not at all, with where each person in it is now. */
 async function editMessage(paths: Paths, identity: Identity, message: Item, text: string): Promise<Signed> {
@@ -64,6 +74,14 @@ export const itemEdit = defineVerb<{ ref: OwnRef; title?: string; text: string; 
   },
   async run(paths, { ref, title, text, leaveOut }) {
     const user = await ownerOf(paths, ref);
+    const latest = await ownLatest(paths, user.identity, ref.id);
+    if (latest !== undefined && (isMotion(latest) || castName(latest) !== undefined)) {
+      throw new Refused(
+        isMotion(latest)
+          ? "a vote cannot be edited, or a vote on it could end up under other words. Remove it and start another."
+          : `a ${castName(latest)} cannot be edited.`,
+      );
+    }
     const message = await ownMessage(paths, user.identity, ref.id);
     if (message !== undefined) {
       if (title !== undefined) throw new Refused("a message has no title");
@@ -98,6 +116,18 @@ export const itemRemove = defineVerb<{ ref: OwnRef }, RemovedItem>({
     const { publicKey } = identity;
     const { id, version } = ref;
     const message = await ownMessage(paths, identity, id);
+    const latest = await ownLatest(paths, identity, id);
+    const cast = castName(latest);
+    const sent = sentOf(paths.meDir, publicKey)?.(`${publicKey}/${id}/`) ?? "no";
+    if (cast !== undefined && sent === "yes") {
+      throw new Refused(`your ${cast} is published, and it is for good: it cannot be removed.`);
+    }
+    if (cast !== undefined && sent === "maybe") {
+      throw new Refused(
+        `a publish of your ${cast} failed, and it may have arrived. Publish again, which asks your host, and it is ` +
+          "for good if it is there, or discard what is not published.",
+      );
+    }
     const found =
       version === undefined
         ? await removeOwnItem(paths.meDir, publicKey, id)
@@ -108,6 +138,9 @@ export const itemRemove = defineVerb<{ ref: OwnRef }, RemovedItem>({
       ...(await feedOf(paths)),
       ...(message === undefined ? {} : await groupsNow(paths)),
       sent: sentOf(paths.meDir, publicKey)!(removed),
+      ...(latest !== undefined && isMotion(latest)
+        ? { notes: ["The votes and results that people made on it stay in their repositories."] }
+        : {}),
     };
   },
 });

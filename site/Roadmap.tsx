@@ -5,7 +5,12 @@ import { REPO, Ticks } from "./common.tsx";
 import { type Plan, planUrl, type State, STATE_NAME, STATES, THEME_ORDER } from "./roadmap.ts";
 
 /** What each filter button says. */
-const FILTER_NAME: Record<State, string> = { done: "Built", ready: "Ready to build", todo: "Ideas" };
+const FILTER_NAME: Record<State, string> = {
+  done: "Built",
+  ready: "Ready to build",
+  reviews: "Reviews needed",
+  todo: "Ideas",
+};
 
 export function Roadmap() {
   const [only, setOnly] = useState<State>();

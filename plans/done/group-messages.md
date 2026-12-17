@@ -245,7 +245,7 @@ headers:
 3. Each message has a slot of 1,168 bytes for each person, as a private post
    does. [Group keys](../todo/group-keys.md) is for large groups.
 4. The cryptography is that of private posts, which nobody has reviewed yet:
-   [private-posts-review](../ready/private-posts-review.md). This plan does not wait
+   [private-posts-review](../reviews/private-posts-review.md). This plan does not wait
    for it.
 
 ### Left out

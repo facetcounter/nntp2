@@ -12,6 +12,7 @@ folder a file is in says how far along it is.
 plans/
   todo/     stubs: work we know we want, not yet thought through
   ready/    implementable plans: someone could build it from the file alone
+  reviews/  reviews needed: work that only checks what is built or designed
   done/     finished work, with what was built
 ```
 
@@ -74,6 +75,18 @@ build it without asking anything. It has these sections, in this order:
 Ask the user before moving a plan from `todo/` to `ready/` when the open
 questions need their decision. Do not start building a plan that is still
 in `todo/`.
+
+## A review, in `reviews/`
+
+1. A plan whose work is only to review something goes here, whether it is a
+   stub or ready. Name it after what is reviewed, such as
+   `group-votes-review.md`. It moves to `done/` like any other plan.
+2. No plan waits for a review. Do not name one in an `After:` line, and do not
+   write a step that stops until somebody has reviewed the work. Build the
+   whole plan, and add the review here.
+3. Say in the review what a fault would cost once people use the work, such as
+   a format that cannot change after it is published. That is what decides
+   which review to do first.
 
 ## An issue, in `issues/open/`
 

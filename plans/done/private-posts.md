@@ -300,5 +300,5 @@ What differs from the plan:
 
 1. Steps 1 and 10, the two reviews by someone who knows cryptography, were
    not done, and it was merged without them. They are still to do, as
-   [private-posts-review](../ready/private-posts-review.md). No other plan
+   [private-posts-review](../reviews/private-posts-review.md). No other plan
    waits for them.

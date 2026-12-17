@@ -84,7 +84,7 @@ export async function envelopeOf(
 }
 
 /** An address to give the group, with no user name, password or token in it. Undefined when nobody could read there. */
-function addressOf(location: string | undefined): string | undefined {
+export function addressOf(location: string | undefined): string | undefined {
   const address = location === undefined ? undefined : publicAddress(location);
   return address === undefined || /\s/.test(address) ? undefined : address;
 }
