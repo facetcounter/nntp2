@@ -16,6 +16,7 @@ reader that runs in a browser with nothing installed is not written yet.
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
 | [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
 | [issues/](issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
+| [LICENSE](LICENSE), [LICENSE-docs](LICENSE-docs) | What you may do with the code and with the documents: see [Licence](#licence) |
 
 ## Getting started
 
@@ -597,6 +598,8 @@ scripts/web-guides.ts  copies the guides of Modern Web Guidance into the web-pla
 scripts/themes.ts      makes the app's themes from terminal colour schemes
 scripts/site.ts        serves or builds the site in site/
 test/
+LICENSE          the licence of the code: the GNU Affero General Public License, version 3
+LICENSE-docs     the licence of the documents: Creative Commons Attribution 4.0 International
 ```
 
 The format code (`keys`, `signed`, `changesets`, `item`, `message`, `profile`, `connectionline`, `image`, `ref`) and `feed`
@@ -1572,6 +1575,38 @@ cp .env.example .env
 
 The command-line tool, the app's server and the scripts read configuration,
 through `src/config.ts`. The rest of the code takes paths as arguments, so it can also run in a browser.
+
+## Licence
+
+Copyright (C) 2026 Nathan Young.
+
+nntp2 is a protocol and not a company, and it is not for profit. The licences
+are chosen to hold it to that: the code stays open, whoever changes it, and
+the format is free for anyone to build.
+
+1. **The code** is free software under the GNU Affero General Public License,
+   version 3 or any later version (`AGPL-3.0-or-later`). The text is in
+   [LICENSE](LICENSE). You may use it, change it, share it and charge for it.
+   If you give a changed version to others, or let others use one over a
+   network, you must offer them its source under the same licence. It comes
+   with no warranty.
+2. **The documents** are under Creative Commons Attribution 4.0 International
+   (`CC-BY-4.0`). The text is in [LICENSE-docs](LICENSE-docs). They are this
+   README, everything in `docs/`, `plans/` and `issues/`, the words of the
+   site, and the skills in `.claude/skills/` that were written here. You may
+   copy and change them for any purpose, if you say where they come from.
+3. **The format** is for anyone to implement. You may write software that
+   reads or writes what [docs/format.md](docs/format.md) describes, under any
+   licence, and owe nothing for it. The licence of the code covers this
+   implementation, and not the format.
+4. **What others wrote** keeps its own licence. The guides in
+   `.claude/skills/web-platform/guides/` are by the Modern Web Guidance
+   authors, as their [NOTICE](.claude/skills/web-platform/guides/NOTICE.md)
+   says. The colours of the themes are from the projects that
+   [app/web/themes/NOTICE.md](app/web/themes/NOTICE.md) names. Each package
+   that `npm ci` installs has its licence in its own folder.
+5. **Content is not covered.** What a person publishes in their own content
+   repository is theirs, and nothing here says what others may do with it.
 
 ## Open questions
 
