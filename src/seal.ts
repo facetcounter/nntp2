@@ -193,7 +193,11 @@ export function partsOf(bytes: Bytes): Parts {
   const salt = first + count * SLOT_BYTES;
   const sealed = salt + SALT_BYTES;
   if (count === 0) throw new InvalidFile("a private item has at least one reader");
-  if (bytes.length < sealed + LEAST_PADDED + TAG_BYTES) throw new InvalidFile("a private item is cut short");
+  const padded = bytes.length - sealed - TAG_BYTES;
+  if (padded < LEAST_PADDED) throw new InvalidFile("a private item is cut short");
+  let size = LEAST_PADDED;
+  while (size < padded) size *= 2;
+  if (size !== padded) throw new InvalidFile("a private item's sealed text is not padded to a power of two");
   return {
     commit: bytes.slice(0, KEY_BYTES),
     slots: Array.from({ length: count }, (_, i) => bytes.slice(first + i * SLOT_BYTES, first + (i + 1) * SLOT_BYTES)),

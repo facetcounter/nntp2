@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { isEmoji, newContentId, REACTION_TYPE, readItem, writeItem } from "../src/item.ts";
 import { type Bytes, loadIdentity, newIdentity, verify } from "../src/keys.ts";
 import { parseConnection, readProfile, trustOf, writeProfile } from "../src/profile.ts";
@@ -36,6 +36,21 @@ test("verify returns false for garbage instead of throwing", async () => {
   assert.equal(await verify("not a key", text("hi"), sig), false);
   assert.equal(await verify(id.publicKey, text("hi"), "not a signature"), false);
   assert.equal(await verify("0".repeat(64), text("hi"), sig), false);
+});
+
+test("an error while verifying counts as not verified", async () => {
+  // Node verifies a key that is not a point as false. Another WebCrypto may throw instead.
+  const id = await newIdentity();
+  const sig = await id.sign(text("hi"));
+  for (const method of ["importKey", "verify"] as const) {
+    const broken = mock.method(crypto.subtle, method, () => Promise.reject(new Error(`${method} failed`)));
+    try {
+      assert.equal(await verify(id.publicKey, text("hi"), sig), false, method);
+    } finally {
+      broken.mock.restore();
+    }
+  }
+  assert.equal(await verify(id.publicKey, text("hi"), sig), true);
 });
 
 test("a private key must be 64 hex characters", async () => {
