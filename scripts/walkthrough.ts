@@ -1226,6 +1226,7 @@ async function laterScenarios(
   await trustScenario(facet, phil);
   await acknowledgementScenario(facet, brian, phil);
   await voteScenario(facet, brian, phil);
+  await trustmarkScenario(facet, brian, phil);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -1407,6 +1408,63 @@ async function voteScenario(facet: Page, brian: Page, phil: Page): Promise<void>
     );
   }
   for (const page of [facet, brian, phil]) await page.press("Posts");
+}
+
+/** Scenario 40. Brian and Phil follow each other, and facetcounter-test follows both. */
+async function trustmarkScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(40, "Brian marks Phil's post as trustworthy");
+  const [SUNDAY, MONDAY] = ["the bridge is closed on Sunday", "the bridge is closed on Monday"];
+  await phil.type(POST, SUNDAY);
+  await phil.press("Post", COMPOSE);
+  await phil.feedHas(SUNDAY);
+  await phil.publish();
+
+  await brian.fetchAll();
+  await brian.feedHas(SUNDAY);
+  await brian.press("Mark as trustworthy", item(SUNDAY));
+  check(
+    "40 Brian is told what a mark says and who can see it",
+    await brian.eval<boolean>(
+      `["you believe what this post says", "Everyone who follows you can see it", "stays with the text you read"]
+        .every((t) => ${DIALOG}?.innerText.includes(t))`,
+    ),
+  );
+  await brian.press("Cancel", DIALOG);
+  await brian.until(`document.activeElement?.innerText === "Mark as trustworthy"`, "the focus on the button");
+  check("40 Cancel marks nothing, and gives the focus back to the button", true);
+  await brian.press("Mark as trustworthy", item(SUNDAY));
+  await brian.press("Mark as trustworthy", DIALOG);
+  await brian.until(`${item(SUNDAY)}.innerText.includes("You marked this as trustworthy")`, "Brian's mark");
+  await brian.publish();
+
+  await facet.fetchAll();
+  await facet.until(`${item(SUNDAY)}?.innerText.includes("brian marked this as trustworthy")`, "Brian's mark");
+  check("40 facetcounter-test sees that Brian marked Phil's post", true);
+
+  await phil.press("Edit", item(SUNDAY));
+  await phil.type(EDIT, MONDAY);
+  await phil.press("Save");
+  await phil.feedHas(MONDAY);
+  await phil.publish();
+
+  await facet.fetchAll();
+  await facet.until(
+    `${item(MONDAY)}?.innerText.includes("brian marked a different version of this as trustworthy")`,
+    "Brian's mark on the other text",
+  );
+  check(
+    "40 after the edit, Brian's mark is not shown as one on the new text",
+    await facet.eval<boolean>(`!${item(MONDAY)}.innerText.includes("marked this as trustworthy")`),
+  );
+
+  await brian.fetchAll();
+  await brian.until(`${item(MONDAY)}?.innerText.includes("You marked a different version")`, "Brian's old mark");
+  await brian.press("Mark this version as trustworthy", item(MONDAY));
+  await brian.press("Mark as trustworthy", DIALOG);
+  await brian.until(`${item(MONDAY)}.innerText.includes("You marked this as trustworthy")`, "the new mark");
+  await brian.press("Take back your mark", item(MONDAY));
+  await brian.until(`${item(MONDAY)}.innerText.includes("Removed from your repository.")`, "the mark to be gone");
+  check("40 Brian takes the mark back", await brian.eval<boolean>(`!${item(MONDAY)}.innerText.includes("You marked")`));
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

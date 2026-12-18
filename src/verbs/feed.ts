@@ -21,6 +21,7 @@ import { formatRef, type Ref } from "../ref.ts";
 import { sentOf } from "../own/host.ts";
 import { type Encryption, encryptionOf } from "../seal.ts";
 import { readProfiles, readTrees } from "../tree.ts";
+import { markedTexts } from "../trustmark.ts";
 import type { Feed, GhostCheck, StandInView } from "../views.ts";
 import { nothing } from "./input.ts";
 import { defineVerb, type Paths, readyUser } from "./verb.ts";
@@ -84,6 +85,7 @@ export async function threadsOf(
     placed,
     standIn: standInOf(library, problems),
     motions,
+    texts: await markedTexts(items),
     ...(sent === undefined ? {} : { sent: ({ author, id }) => sent(`${author}/${id}/`) }),
   });
   return { library, built, checks };

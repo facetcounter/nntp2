@@ -12,6 +12,7 @@ import { Motion } from "./Motion.tsx";
 import { Own } from "./Own.tsx";
 import { Respond } from "./Respond.tsx";
 import { StandIn } from "./StandIn.tsx";
+import { Trustmark, TrustmarkLines } from "./Trustmarks.tsx";
 import type { FeedActions } from "./useFeedActions.ts";
 
 /** Replies indent under their parent up to this depth, and no further. */
@@ -71,7 +72,13 @@ export function Thread(props: {
         )}
         {(thread.missing?.ghost !== undefined || looked !== undefined) && <Notice className="muted">{looked}</Notice>}
       </div>
-      <Respond reactions={thread.reactions} refKey={ref} isPrivate={thread.item?.private} actions={actions} />
+      <TrustmarkLines marks={thread.trustmarks} />
+      <Respond reactions={thread.reactions} refKey={ref} isPrivate={thread.item?.private} actions={actions}>
+        {/* A ghost's file is in no copy here, and a vote has an answer of its own. */}
+        {thread.item !== undefined && !thread.item.mine && !thread.item.ghost && thread.motion === undefined && (
+          <Trustmark item={thread.item} what={depth === 0 ? "post" : "reply"} marks={thread.trustmarks} />
+        )}
+      </Respond>
       {thread.item !== undefined && <Acknowledgements item={thread.item} acknowledgements={thread.acknowledgements} />}
       {thread.replies.length > 0 && (
         <ul className={depth < MAX_INDENT ? "replies" : "replies flat"}>

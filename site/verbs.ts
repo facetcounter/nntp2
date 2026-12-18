@@ -231,6 +231,18 @@ export const VERBS: readonly Verb[] = [
     does: "Takes your acknowledgement or your confirmation back by deleting your file. A confirmation of yours that someone else holds keeps its copy.",
   },
   {
+    name: "trustmark create",
+    changes: true,
+    context: "signing",
+    does: "Says, to everyone who follows you, that you believe what one version of someone's post or reply says: it signs a hash of that text. If the author changes the text, your mark does not carry over.",
+  },
+  {
+    name: "trustmark remove",
+    changes: true,
+    context: "removing",
+    does: "Takes your mark back by deleting your file, whichever version it is for. It says whether it was ever published: then copies may remain.",
+  },
+  {
     name: "motion create",
     changes: true,
     context: "signing",

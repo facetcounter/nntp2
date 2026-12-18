@@ -11,6 +11,7 @@ import type {
   GhostProgress,
   Ghosts,
   Groups,
+  Marked,
   MovedConnection,
   MovedRepository,
   PulledVoters,
@@ -27,6 +28,7 @@ import type {
   Troubleshooting,
   Trust,
   Unacknowledged,
+  Unmarked,
   Unreacted,
   Voted,
 } from "../types.ts";
@@ -134,6 +136,9 @@ export const api = {
   /** Acknowledges the version `ref` names, or confirms it when it is an acknowledgement of your own item. */
   acknowledge: (ref: string) => call<Acknowledged>("POST", "acknowledgement/create", { ref }),
   unacknowledge: (ref: string) => call<Unacknowledged>("POST", "acknowledgement/remove", { ref }),
+  /** Marks the version `ref` names as trustworthy, in place of a mark of yours on another text of it. */
+  trust: (ref: string) => call<Marked>("POST", "trustmark/create", { ref }),
+  untrust: (ref: string) => call<Unmarked>("POST", "trustmark/remove", { ref }),
   /** `leaveOut` signs a private one again although some of its readers cannot be reached. */
   edit: (request: { ref: string; title?: string; text: string; leaveOut?: boolean }) =>
     call<Signed>("POST", "item/edit", request),

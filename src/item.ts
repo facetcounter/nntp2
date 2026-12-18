@@ -39,6 +39,7 @@ import {
   values,
   writeSigned,
 } from "./signed.ts";
+import { checkTrustmark, isTrustmark } from "./trustmark.ts";
 
 /** The full key of one version of an item. */
 export interface ItemKey {
@@ -60,7 +61,7 @@ export interface Item {
   /**
    * The post at the top of the thread this response is in, as its author
    * claims, with no version. Set only on a public response that is not a
-   * reaction, a message, a vote or a result. See "Threads" in docs/format.md.
+   * reaction, a trust mark, a message, a vote or a result. See "Threads" in docs/format.md.
    */
   readonly thread?: Ref;
   /** The names of the files it uses, in the author's `files/`. */
@@ -130,6 +131,22 @@ export function isEmoji(text: string): boolean {
 /** Whether an item's type is the reaction type, ignoring case and parameters. */
 export function isReaction(item: { readonly type: string }): boolean {
   return item.type.split(";")[0]!.trim().toLowerCase() === REACTION_TYPE;
+}
+
+/**
+ * Whether an item can have a trust mark: a post or a reply. A motion cannot,
+ * because what it asks is also in headers, which the text hash leaves out.
+ */
+export function canBeMarked(item: { readonly type: string }): boolean {
+  return !(
+    isReaction(item) ||
+    isAcknowledgement(item) ||
+    isTrustmark(item) ||
+    isMessage(item) ||
+    isMotion(item) ||
+    isVote(item) ||
+    isResult(item)
+  );
 }
 
 /** The emoji a reaction holds. Only for an item `readItem` accepted. */
@@ -208,6 +225,13 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
     files: item.files ?? [],
     body: item.body,
   });
+  checkTrustmark({
+    type: item.type ?? "",
+    title: item.title,
+    refs: item.refs ?? [],
+    files: item.files ?? [],
+    body: item.body,
+  });
   if (isAcknowledgement({ type: item.type ?? "" }) && item.thread !== undefined) {
     throw new Error("an acknowledgement has no thread");
   }
@@ -241,8 +265,9 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   }
   if (item.thread !== undefined) {
     // Each of these would make a reader ignore it, and a private one would show which thread it is in.
-    const answer = isMessage({ type }) || isReaction({ type }) || isVote({ type }) || isResult({ type });
-    if (item.readers !== undefined || answer || (item.refs ?? []).length === 0) {
+    const apart =
+      isMessage({ type }) || isReaction({ type }) || isTrustmark({ type }) || isVote({ type }) || isResult({ type });
+    if (item.readers !== undefined || apart || (item.refs ?? []).length === 0) {
       throw new Error("only a public response that is not a reaction names its thread");
     }
     if (item.thread.version !== undefined) throw new Error("a thread names a post, with no version");
@@ -335,6 +360,7 @@ function contentOf(
   const type = one(content, "type");
   checkReaction({ type, title, refs, body: content.body });
   checkAcknowledgement({ author: key.author, type, title, refs, files: values(content, "file"), body: content.body });
+  checkTrustmark({ type, title, refs, files: values(content, "file"), body: content.body });
   const members = isMessage({ type })
     ? checkMessage({
         author: key.author,
@@ -360,6 +386,7 @@ function contentOf(
     to === undefined &&
     !isMessage({ type }) &&
     !isReaction({ type }) &&
+    !isTrustmark({ type }) &&
     // Votes and results are not in the feed: they belong to their motion.
     !isVote({ type }) &&
     !isResult({ type });

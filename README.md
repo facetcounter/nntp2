@@ -269,6 +269,32 @@ its signer's own tree, as a reaction is. "Acknowledgements" in the
    that another text of the version was acknowledged. An edit is a new
    version, and an acknowledgement of an earlier one stays.
 
+### Trust marks
+
+Brian can mark a post or a reply of Phil's as trustworthy: Brian says, with a
+signature, that they believe what it says. Everyone who follows Brian then sees
+"Brian marked this as trustworthy" under it. It is an item in Brian's own tree,
+as a reaction is. "Trust marks" in the [format](docs/format.md) has the rules.
+
+1. **It is a claim, and no proof.** The reader always names who made it, and
+   never says that an item "is trustworthy".
+2. **It is about one text, and not about its author.** How well you know a
+   person is under [Trust](#trust). An acknowledgement says only that you read
+   something.
+3. **It stays with the text that was read.** It holds a hash of that text. If
+   Phil edits the post, or changes that version in place, the reader says that
+   Brian marked a different version. Brian can mark the new one.
+4. **You see only yours and those of your connections.** Anyone can make many
+   keys and mark their own posts with them. There are names and no score, and
+   marks change nothing else: not the order of the feed, and not what is
+   fetched or hidden.
+5. **Nothing is marked by itself.** Reading, replying, reacting and
+   acknowledging do not.
+6. **It tells everyone who follows you, for good,** that you read this, when you
+   marked it, and that you believed it. Taking it back leaves it in copies and
+   in the history of your repository. One on a private item is sealed to that
+   item's readers.
+
 ### Messages
 
 A message is a private item for a fixed list of people. It is not a post: it
@@ -458,8 +484,12 @@ day. The history of a connection's profile is in their copy, so this works for
 a ghost too, with no copy of the ghost. At most 1,000 versions are read.
 
 How often you and a connection answered each other is plain counts of replies
-and reactions, the private ones you can open too, but no group messages. Only
-you see them, and they are never written.
+and reactions, the private ones you can open too, but no group messages and no
+trust marks. Only you see them, and they are never written.
+
+A [trust mark](#trust-marks) is about one text and not about a person. It says
+that someone you follow believes what that text says. It does not say that it is
+true, and nothing is worked out from it about its author.
 
 Names come from your own connections, never from what anyone else claims.
 The reader shows a connection by your alias for them, else by the handle
@@ -480,7 +510,8 @@ reactions in those trees, each person once for each emoji. The count is
 worked out when the feed is built and is stored nowhere. Acknowledgements are
 found the same way, with each person counted once, and a confirmation adds
 the acknowledgement it holds a copy of. They are in no thread, and they do not
-move one up the feed.
+move one up the feed. Nor do trust marks, which it shows only from you and your
+connections, apart from those on another text.
 
 Content can be missing at any time. The reader shows a placeholder for what
 is missing and keeps everything else. The cases are listed under "What a
@@ -598,7 +629,7 @@ src/own/keyfile.ts the key file, and keeping it out of git
 src/own/bytes.ts keeping the exact bytes of your signed files, whatever git is set up to do
 src/own/profile.ts your profile and its connections
 src/own/repository.ts cloning me/, and your status
-src/own/items.ts new items, images, edits, removals, reactions, acknowledgements
+src/own/items.ts new items, images, edits, removals, reactions, acknowledgements, trust marks
 src/own/upgrade.ts signing your files again in the newest format
 src/own/host.ts  what of yours your repository has, after a push that failed
 src/own/publish.ts what is not published yet, writing the index, and publishing
@@ -609,8 +640,9 @@ src/tree.ts      reads and verifies one user's tree, or yours and your connectio
 src/copies.ts    making, updating, reading and deleting a copy of someone you do not follow (Node only)
 src/ghosts.ts    the people your connections answer, what is known about them, and looking for their missing replies (Node only)
 src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
-src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, acknowledgements, names
+src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, acknowledgements, trust marks, names
 src/acknowledgement.ts the rules of an acknowledgement and a confirmation, for the writer and the reader
+src/trustmark.ts the rules of a trust mark and the text hash, for the writer and the reader
 src/ballot.ts    votes: the rules of a motion, a vote and a result, the ballot text, proofs, and counting
 src/votes.ts     each vote as the reader shows it, counted from what the user has
 src/motions.ts   the voters of each vote whom you do not follow, and what to take from their copies (Node only)
@@ -708,6 +740,8 @@ nntp2 reaction remove <ref> <emoji>            take back a reaction of yours
 nntp2 acknowledgement create <ref>             tell the author you read that version, or confirm
                                                an acknowledgement of your own item
 nntp2 acknowledgement remove <ref>             take back your acknowledgement or your confirmation
+nntp2 trustmark create <ref>                   say that you believe what that version says
+nntp2 trustmark remove <ref>                   take back your mark, whichever version it is for
 nntp2 motion create --title <t> --option <o>... --voter <who>... --closes <time> [--quorum <n>] [--pass <n>]
       [--required <who>...] [--private] [--not-voting] [-m <text>]
                                                start a vote among connections who follow you
@@ -923,6 +957,17 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    or of every version, and says when one was confirmed: the confirmation keeps
    a copy. `feed show` prints who acknowledged each item under it, as in
    "Acknowledged by brianKantor, confirmed".
+
+   `trustmark create` marks the version `<ref>` names as trustworthy, or the
+   latest you have when it names none, as "Trust marks" in the
+   [format](docs/format.md) defines it. The version has to be in a connection's
+   copy on this machine, because the mark holds a hash of its text. It refuses
+   anything but a post or a reply by someone else. It writes nothing when you
+   already marked that text, and it removes your mark on another text of the same
+   content. It says first what a mark tells others. `trustmark remove` deletes
+   your marks on that content, whichever version they are for, and says how many.
+   `feed show` prints who marked each item under it, and on a second line who
+   marked a different version.
 9. `item edit` signs the next version of your own content. `<content>` is a
    content id, or a reference with your public key. It keeps the earlier
    versions, the `type` and every `ref`, each image that the new text still
@@ -1285,6 +1330,13 @@ The feed:
    "Take back". Your own item has "Confirm" and the name for each that you have
    not confirmed, and "Confirm all" when there are more. These run the same
    code as `nntp2 acknowledgement create` and `remove`.
+   Above the reactions is who marked the item as trustworthy, as in "You and
+   brianKantor marked this as trustworthy", and on a second line who marked a
+   different version. With no marks there is no line. Beside "Reply", someone
+   else's item has "Mark as trustworthy", which says each time what that means
+   and who can see it. It then is "Take back your mark", or "Mark this version as
+   trustworthy" once the text is another. These run the same code as `nntp2
+   trustmark create` and `remove`.
 5. Your own posts and replies have "Edit", which opens the text, and for a
    post the title, in place, and "Remove", which asks in a dialog and removes
    every version. The dialog says whether it was ever published. They run the
