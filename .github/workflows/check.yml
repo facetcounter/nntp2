@@ -33,3 +33,8 @@ jobs:
       - uses: jdx/mise-action@v5
       - run: npm ci
       - run: npm run check
+      # The check stops at the first part that fails. Then the front-end tests
+      # run here anyway, so that one run shows what fails in them too.
+      - name: Front-end tests, when the check failed
+        if: failure()
+        run: npx vitest run

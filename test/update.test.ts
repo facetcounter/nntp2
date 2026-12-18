@@ -218,7 +218,12 @@ test("an update moves to the commit, and leaves the user's files as they are", a
   const before = snapshot(c.root);
   const npm = fakeNpm();
   await update(c.root, commit, npm.env);
-  const after: Record<string, string> = { ...before, HEAD: `${commit}\n`, "main.ts": "two", "old.ts/inside.ts": "new" };
+  const after: Record<string, string> = {
+    ...before,
+    HEAD: `${commit}\n`,
+    "main.ts": "two",
+    [path.join("old.ts", "inside.ts")]: "new",
+  };
   delete after["old.ts"];
   assert.deepEqual(snapshot(c.root), after);
   assert.equal(npm.calls(), "", "the same packages are not installed again");

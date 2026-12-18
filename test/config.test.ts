@@ -237,7 +237,7 @@ test("the server and the scripts have defaults, and the environment overrides th
   assert.deepEqual(serverSettings({}), [4000, 4200, null, at("/beside/nntp2-sim"), at("/beside/nntp2-experiments")]);
   assert.deepEqual(
     serverSettings({ PORT: "4100", CHROME: "/chrome", NNTP2_SIM_DIR: "/sim", NNTP2_EXPERIMENTS_DIR: "/experiments" }),
-    [4100, 4100, "/chrome", at("/sim"), at("/experiments")],
+    [4100, 4100, path.resolve(root, "/chrome"), at("/sim"), at("/experiments")],
   );
 });
 
