@@ -245,7 +245,7 @@ test("the server and the scripts have defaults, and the environment overrides th
 function walkthroughLog(env: Record<string, string>, local?: object): string {
   const dir = committed();
   if (local !== undefined) fs.writeFileSync(path.join(dir, "local.json"), JSON.stringify(local));
-  const script = `import { walkthroughLogDir } from ${JSON.stringify(path.join(root, "src/config.ts"))};
+  const script = `import { walkthroughLogDir } from ${importable(path.join(root, "src/config.ts"))};
     console.log(walkthroughLogDir());`;
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
     cwd: os.tmpdir(),
