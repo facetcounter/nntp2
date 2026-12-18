@@ -409,7 +409,7 @@ describe("changing", () => {
     // Undefined also when it was called with nothing.
     expect(c.call.mock.lastCall?.[0]).toEqual(c.sent);
     // A fetch reads the groups and the voters of votes after it, and those change the feed again.
-    const feed = c.call === api.refresh ? 3 : 2;
+    const feed = c.name === "useFetchAll" ? 3 : 2;
     await waitFor(() => expect(reads()).toEqual({ status: 2, connections: 2, feed, publish: 2, [c.own]: 1 }));
     expect(result.current.error).toBeNull();
   });

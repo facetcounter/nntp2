@@ -1304,6 +1304,7 @@ async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Pr
  * facetcounter-test follows Brian, and Brian does not follow facetcounter-test.
  */
 async function voteScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(39, "Phil starts a vote among three");
   const QUESTION = "Where do we meet next?";
   const card = item(QUESTION);
   const START = `document.querySelector("[data-testid=start-vote]")`;
