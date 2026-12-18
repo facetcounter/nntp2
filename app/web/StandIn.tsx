@@ -3,8 +3,8 @@ import type { Feed, MissingView, StandInView, ThreadView } from "../types.ts";
 import { GhostAuthor, nameOfGhost } from "./Ghost.tsx";
 import { shortKey } from "./names.ts";
 import { useFindGhost } from "./queries.ts";
-import { TellHost, TOLD } from "./TellHost.tsx";
-import { useToldOnce } from "./useToldOnce.ts";
+import { TellHost } from "./AskFirst.tsx";
+import { useAskFirst } from "./useAskFirst.ts";
 
 /** What a lookup of `ref` came to, in words, from the feed it gave. */
 export function lookupResult(feed: Feed, ref: string): string {
@@ -36,7 +36,7 @@ const ghostName = (missing: MissingView, ghost: StandInView) => nameOfGhost(ghos
 export function StandIn({ missing, onResult }: { missing: MissingView; onResult: (said: string) => void }) {
   const ghost = missing.ghost!;
   const find = useFindGhost((feed) => onResult(lookupResult(feed, missing.ref)));
-  const told = useToldOnce(TOLD, () => find.mutate(missing.ref));
+  const told = useAskFirst("ghosts", () => find.mutate(missing.ref));
   const name = ghostName(missing, ghost);
   return (
     <div className="stand-in by-ghost small">
@@ -66,7 +66,7 @@ export function StandIn({ missing, onResult }: { missing: MissingView; onResult:
         <p className="muted">None of your connections says where they publish.</p>
       )}
       {ghost.problem !== undefined && <p className="muted">{ghost.problem}</p>}
-      <TellHost {...told} />
+      <TellHost asked={told} />
     </div>
   );
 }

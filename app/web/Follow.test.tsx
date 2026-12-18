@@ -6,7 +6,7 @@ import { ConnectionsBar } from "./Connections.tsx";
 import { ConnectionsPage } from "./ConnectionsPage.tsx";
 import { Moved } from "./Follow.tsx";
 import { SyncBar } from "./Publish.tsx";
-import { BRIAN, connection, connections, PHIL, serve, show, TUESDAY } from "./testing.tsx";
+import { BRIAN, connection, connections, PHIL, serve, show, TUESDAY, filterOf } from "./testing.tsx";
 import { seeConnection } from "./usePage.ts";
 
 vi.mock("./api.ts");
@@ -18,7 +18,7 @@ const phil = connection(PHIL, "phil");
 const moved = connection(PHIL, "phil", { moved: NEW });
 
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
-const filter = { chosen: [], toggle: vi.fn(), clear: vi.fn() };
+const filter = filterOf();
 /** Answers a move with Phil read at the new address, or with a question. */
 const answer = (question?: string) => {
   const list = connections([brian, question === undefined ? phil : moved]);

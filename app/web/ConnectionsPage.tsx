@@ -7,7 +7,6 @@ import { ErrorText, Notice, when } from "./common.tsx";
 import { AddConnection, ConnectionDialog, removedText } from "./Connections.tsx";
 import { canFollow, Follow } from "./Follow.tsx";
 import { moveFocus } from "./focus.ts";
-import { GhostMark } from "./Ghost.tsx";
 import { connectionName } from "./names.ts";
 import { useConnections } from "./queries.ts";
 import { Checks, stopped } from "./Troubleshoot.tsx";
@@ -110,7 +109,7 @@ function Entry(props: {
     <tbody data-testid="connection-entry">
       <tr>
         <th scope="row" tabIndex={-1} data-key={publicKey}>
-          {name} <GhostMark publicKey={publicKey} name={name} />
+          {name}
         </th>
         <td>{trust === undefined ? "" : SHORT[trust]}</td>
         <td>

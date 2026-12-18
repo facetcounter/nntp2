@@ -84,6 +84,17 @@ There are three places for state. Choose by where the state comes from.
    rule 9. Use it for things outside React, such as
    the object URL of a chosen image in `app/web/Images.tsx`.
 
+## Questions
+
+1. A question that the user may tire of, such as a warning before something
+   that cannot be taken back, asks every time and has a "Don't show this
+   again" box. Never stop asking because the user said yes once.
+2. Add it to `QUESTIONS` in `app/web/useAskFirst.ts`, start it with
+   `useAskFirst`, and show it with `AskFirst` in `app/web/AskFirst.tsx`.
+   "Preferences" then has a box that turns it back on, with no more code.
+3. "Publish" asks about two sections in one dialog, so it has its own boxes
+   and `useAskBeforePublishing`. It works the same way for the user.
+
 ## Words and looks
 
 1. Take every colour, and anything else a theme could change, from a custom

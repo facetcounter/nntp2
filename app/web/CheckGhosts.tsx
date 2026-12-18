@@ -3,9 +3,9 @@ import { Notice } from "./common.tsx";
 import { everyVersion } from "./itemKey.ts";
 import { shortKey } from "./names.ts";
 import { useCheckGhosts, useFeed, useGhostProgress, useHideGhosts } from "./queries.ts";
-import { TellHost, TOLD } from "./TellHost.tsx";
+import { TellHost } from "./AskFirst.tsx";
 import { ghostsPage } from "./usePage.ts";
-import { useToldOnce } from "./useToldOnce.ts";
+import { useAskFirst } from "./useAskFirst.ts";
 
 /** What a check of `who`'s post found, in words. */
 export function checkResult(who: string, { of, failed, replies }: GhostCheck): string {
@@ -45,7 +45,7 @@ function Check({ post, ghosts }: { post: ItemView; ghosts: boolean }) {
   const hide = useHideGhosts();
   const found = useFeed().data?.checks?.[ref];
   const progress = useGhostProgress(ref, check.submittedAt, check.isPending);
-  const told = useToldOnce(TOLD, () => check.mutate(ref));
+  const told = useAskFirst("ghosts", () => check.mutate(ref));
   const doing = progress && progress.of > 0 ? `Checked ${progress.checked} of ${progress.of}` : "Checking…";
   return (
     <div className="check-ghosts small">
@@ -68,7 +68,7 @@ function Check({ post, ghosts }: { post: ItemView; ghosts: boolean }) {
       </div>
       <Notice className="muted">{found && checkResult(post.name ?? shortKey(post.author), found)}</Notice>
       {found !== undefined && found.failed > 0 && <a href={ghostsPage(post.author)}>See why they could not be read</a>}
-      <TellHost {...told} />
+      <TellHost asked={told} />
     </div>
   );
 }

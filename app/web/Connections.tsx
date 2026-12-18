@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { lineField } from "../../src/connectionline.ts";
 import { CONNECTION_PUBLIC } from "../../src/privacy.ts";
 import type { ConnectionView } from "../types.ts";
 import { Dialog, ErrorText, Notice, when } from "./common.tsx";
@@ -203,9 +204,12 @@ export function ConnectionDialog(props: {
 
 /**
 /**
- * The form that adds a connection, once it shows their public key to check.
- * Finding someone fills in the boxes, and each can be changed by hand. `line`
- * is what is in them at first. `onDone` is called when they are added, or when
+ * Adds a connection. Finding someone by their handle on GitHub or an address
+ * shows their profile, with a button that adds them. "More options" has the
+ * boxes for everything else, which finding fills in and which can be changed
+ * by hand: there, they are added once the form shows their public key to
+ * check. `line` is what is in the boxes at first, and its address is in the
+ * box that finds. `onDone` is called when they are added, or when
  * the user presses the button that says `dismiss`.
  */
 export function AddConnection(props: { onDone: () => void; line?: string; dismiss?: string }) {
@@ -221,89 +225,96 @@ export function AddConnection(props: { onDone: () => void; line?: string; dismis
         onLocation={fields.setLocation}
         onFound={fields.fill}
         onLine={fields.setLine}
+        onAdd={adding.add}
+        {...(start === undefined ? {} : { start: lineField(start, "location"), expected: lineField(start, "key") })}
       />
-      <form
-        className="add-connection"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <label>
-          Location
-          <input
-            value={location}
-            onChange={(e) => fields.setLocation(e.target.value)}
-            placeholder="https://github.com/<them>/<handle>-nntp2.git"
-            readOnly={saving}
-            required
-          />
-        </label>
-        <div className="choices">
+      <p className="small">{CONNECTION_PUBLIC}</p>
+      <ErrorText error={error} />
+      <Notice className="warning">{adding.problem}</Notice>
+      {(error !== null || (adding.problem !== undefined && !hasKey)) && location !== "" && (
+        <Troubleshoot key={location} who={location} />
+      )}
+      <details className="more-options">
+        <summary className="small">More options</summary>
+        <form
+          className="add-connection"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
           <label>
-            Display name <span className="muted small">(optional)</span>
+            Location
             <input
-              value={name}
-              onChange={(e) => fields.setName(e.target.value)}
-              placeholder="enter name here"
+              value={location}
+              onChange={(e) => fields.setLocation(e.target.value)}
+              placeholder="https://github.com/<them>/<handle>-nntp2.git"
               readOnly={saving}
+              required
             />
           </label>
+          <div className="choices">
+            <label>
+              Display name <span className="muted small">(optional)</span>
+              <input
+                value={name}
+                onChange={(e) => fields.setName(e.target.value)}
+                placeholder="enter name here"
+                readOnly={saving}
+              />
+            </label>
+            <label>
+              Their public key <span className="muted small">(optional)</span>
+              <input
+                value={key}
+                onChange={(e) => fields.setKey(e.target.value)}
+                placeholder="read from their profile"
+                readOnly={saving}
+              />
+            </label>
+          </div>
+          <p className="muted small">
+            The display name is what you call them. It starts as their handle, and changing it changes nothing for them.
+          </p>
+          <ChooseTrust value={fields.trust} onChange={fields.setTrust} disabled={saving} />
           <label>
-            Their public key <span className="muted small">(optional)</span>
-            <input
-              value={key}
-              onChange={(e) => fields.setKey(e.target.value)}
-              placeholder="read from their profile"
+            Connection
+            <textarea
+              className="line"
+              value={line}
+              onChange={(e) => fields.setLine(e.target.value)}
+              rows={3}
+              spellCheck={false}
               readOnly={saving}
+              placeholder="connection: key=<public key> type=pull location=<git URL>"
             />
           </label>
-        </div>
-        <p className="muted small">
-          The display name is what you call them. It starts as their handle, and changing it changes nothing for them.
-        </p>
-        <ChooseTrust value={fields.trust} onChange={fields.setTrust} disabled={saving} />
-        <label>
-          Connection
-          <textarea
-            className="line"
-            value={line}
-            onChange={(e) => fields.setLine(e.target.value)}
-            rows={3}
-            spellCheck={false}
-            readOnly={saving}
-            placeholder="connection: key=<public key> type=pull location=<git URL>"
-          />
-        </label>
-        <p className="muted small">
-          This line is what goes in your profile. If they sent you theirs, paste it here. The line and the boxes change
-          each other.
-        </p>
-        <Notice className="warning">{problem}</Notice>
-        <ErrorText error={error} />
-        <Notice className="warning">{adding.problem}</Notice>
-        {(error !== null || (adding.problem !== undefined && !hasKey)) && location !== "" && (
-          <Troubleshoot key={location} who={location} />
-        )}
-        {/* In the page before there is a key, so that it is read out once it is found. */}
-        <div role="status">
-          {hasKey && problem === undefined && (
-            <>
-              <p className="warning small">Check that this is the public key they gave you:</p>
-              <pre data-testid="key-to-check">{key}</pre>
-            </>
-          )}
-        </div>
-        <p className="small">{CONNECTION_PUBLIC}</p>
-        <div className="row end">
-          <button type="button" className="secondary" disabled={saving} onClick={onDone}>
-            {dismiss}
-          </button>
-          <button type="submit" disabled={saving || looking || problem !== undefined}>
-            {saving || looking ? "Working…" : hasKey ? "Add and publish" : "Show their public key"}
-          </button>
-        </div>
-      </form>
+          <p className="muted small">
+            This line is what goes in your profile. If they sent you theirs, paste it here. The line and the boxes
+            change each other.
+          </p>
+          <Notice className="warning">{problem}</Notice>
+          {/* In the page before there is a key, so that it is read out once it is found. */}
+          <div role="status">
+            {hasKey && problem === undefined && (
+              <>
+                <p className="warning small">Check that this is the public key they gave you:</p>
+                <pre data-testid="key-to-check">{key}</pre>
+              </>
+            )}
+          </div>
+          <div className="row end">
+            <button type="submit" disabled={saving || looking || problem !== undefined}>
+              {saving || looking ? "Working…" : hasKey ? "Add and publish" : "Show their public key"}
+            </button>
+          </div>
+        </form>
+      </details>
+      <div className="row end">
+        <button type="button" className="secondary" disabled={saving} onClick={onDone}>
+          {dismiss}
+        </button>
+      </div>
     </>
   );
 }

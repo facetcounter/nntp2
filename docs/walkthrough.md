@@ -148,7 +148,8 @@ one, so each person keeps a copy somewhere safe.
    copied. It starts with `connection:` and holds Phil's public key,
    location and handle.
 4. **Brian** presses "Add" under "Connections", which opens the form on the
-   page of connections, and pastes the line into "Connection". The
+   page of connections, opens "More options" and pastes the line into
+   "Connection". The
    "Location", "Display name" and "Their public key" boxes fill in. Changing a
    box changes the line too. Scenario 20 adds someone without a line from them.
 5. **Brian** checks that the public key shown under the boxes is the one Phil
@@ -174,15 +175,18 @@ one, so each person keeps a copy somewhere safe.
 ## 4. facetcounter-test finds the conversation
 
 1. **Brian** gives facetcounter-test the line from "Copy my connection info".
-2. **facetcounter-test** presses "Add", pastes it into "Connection", types
+2. **facetcounter-test** presses "Add", opens "More options", pastes it into
+   "Connection", types
    "brian" into "Display name", and sees `alias=brian` appear in the line. Then
    facetcounter-test presses "Add and publish".
 3. **facetcounter-test** looks at the feed. Nothing is there: Brian's reply
    answers Phil, and facetcounter-test has no connection to Phil. In
    "Connections" there is a ghost and a 1 beside "brian", for the one person
-   that the reply and the reaction answer. facetcounter-test presses it. The page that opens has the
-   start of Phil's public key, and says "brian follows them as philLapsley."
-   facetcounter-test presses "Back to the feed".
+   that the reply and the reaction answer. facetcounter-test presses it, then
+   "All ghosts" in the list that opens. The page
+   that opens has "philLapsley", the start of Phil's public key and, under
+   "Mutual connections", a box for "brian". facetcounter-test presses "Back
+   to the feed".
 4. **Phil** gives facetcounter-test the line from "Copy my connection info".
 5. **facetcounter-test** adds Phil, with "phil" as the display name.
 
@@ -338,8 +342,8 @@ Loading it would tell the other site who is reading.
 
 ## 17. Brian adds facetcounter-test again, and makes mistakes
 
-1. **Brian** presses "Add", pastes the line from facetcounter-test, and
-   changes "Their public key" to Phil's. "Add and publish" refuses: the profile
+1. **Brian** presses "Add", opens "More options", pastes the line from
+   facetcounter-test, and changes "Their public key" to Phil's. "Add and publish" refuses: the profile
    there is for a different public key. This is what Brian would see if the
    location were someone else's.
 2. **Brian** puts the right key back, and types "philLapsley" into "Display name".
@@ -383,17 +387,16 @@ Phil has followed only Brian so far, and adds facetcounter-test without
 getting a line from them.
 
 1. **Phil** presses "Add", types the name of the GitHub account that
-   facetcounter-test's repository is in into "GitHub address or username", and
+   facetcounter-test's repository is in into "GitHub handle", and
    presses "Find". The account is the part before the `/` in an address such as
    `github.com/<account>/facetcounter-test-nntp2`. The whole address
    works there too, and so does a connection line.
-2. The three people's repositories are in one account, so there are several to
-   choose from. Phil's own says "this is your own repository", and Brian's says
-   that Phil already has a connection to them. **Phil** chooses
-   facetcounter-test. "Location", "Display name" and "Their public key" fill in.
+2. The three people's repositories are in one account, so the profile of each
+   shows. Phil's own says "this is your own repository", and Brian's says that
+   Phil already has a connection to them. Neither has a button.
 3. Nobody gave Phil a public key this time, so **Phil** asks facetcounter-test
-   for it, compares it with the one shown under the boxes, and presses "Add and
-   publish".
+   for it, compares it with the one shown in the profile of facetcounter-test,
+   and presses "Add and publish" beside it.
 
 **Phil sees** what facetcounter-test wrote: their post from scenario 18, the 🎉
 under the photo, and the answer to Brian that Phil could not see in scenario 5.
@@ -558,15 +561,16 @@ they like.
 4. **facetcounter-test** presses "Fetch". Phil's reply is not in the feed,
    because it answers someone facetcounter-test does not follow. There is a
    ghost and a 1 beside Phil's name.
-5. **facetcounter-test** presses the ghost. A page opens, "People phil answers
+5. **facetcounter-test** presses the ghost, then "All ghosts". A page opens, "People phil answers
    or follows that you do not".
 6. **facetcounter-test** presses "Show phil's answers", then "Preview their
-   posts". The app says who can see that the posts are read, and
-   facetcounter-test presses "Read them".
+   posts". The app says who can see that the posts are read.
+   facetcounter-test ticks "Don't show this again", so that it does not ask
+   before each read after this one, and presses "Read them".
 7. **facetcounter-test** presses "Back to the feed", then "Fetch".
 
-**facetcounter-test sees**, on the page, "phil follows them as brianKantor.",
-Phil's reply under a placeholder, and Brian's posts once they are read. None of
+**facetcounter-test sees**, on the page, "brianKantor" and, under "Mutual
+connections", a box for "phil", Phil's reply under a placeholder, and Brian's posts once they are read. None of
 it is in the feed. After the last fetch the ghost by Phil's name has no number,
 because that fetch brought no new answer.
 
@@ -576,8 +580,8 @@ because that fetch brought no new answer.
 2. **Brian** presses "Fetch", replies to it, and publishes.
 3. **facetcounter-test** presses "Fetch". The post is there, and Brian's reply
    is not.
-4. **facetcounter-test** presses "Check for ghosts" under the post. The button
-   says how many of the people Phil follows have been read.
+4. **facetcounter-test** presses "Check for ghosts" beside the title of the
+   post. The button says how many of the people Phil follows have been read.
 
 **facetcounter-test sees** Brian's reply under the post, in the colour of a
 ghost, by "brianKantor, as phil follows them". "Hide ghosts" takes it out
@@ -599,9 +603,9 @@ fetch.", with what to do under it, and the other would be as it is.
 
 ## 31. Phil and Brian send each other messages
 
-1. **Phil** presses "Messages" at the top. At the left it says "No messages
-   yet." Under "New message", Phil ticks "brianKantor", writes "soup on Friday?"
-   and presses "Send".
+1. **Phil** presses "Messages", the tab beside "Votes". At the left it says
+   "No messages yet." Under "New message", Phil ticks "brianKantor", writes
+   "soup on Friday?" and presses "Send".
 2. The app opens the group "brianKantor", and the box at the foot of the left
    column says "This starts a group with brianKantor." Beside the message it
    says "Not published yet".
@@ -723,8 +727,8 @@ facetcounter-test still follows only Phil, and Phil follows Brian.
 
 **facetcounter-test sees** Brian's reply in its place, in the colour of a ghost,
 by "brianKantor, as phil follows them", with Phil's answer under it, and "The
-reply was found, and is in its place." "Hide ghosts" under the post takes it out,
-and the stand-in is back.
+reply was found, and is in its place." "Hide ghosts" beside the title of the
+post takes it out, and the stand-in is back.
 
 ## 37. Phil says how well they know Brian
 
@@ -737,11 +741,11 @@ Phil and Brian follow each other. facetcounter-test still follows only Phil.
 2. **Phil** chooses "I know them well" under "How well you know them", reads
    that anyone can read it, Brian too, and presses "Save and publish", then
    "Close".
-3. **facetcounter-test** presses "Fetch", then the ghost beside "phil".
+3. **facetcounter-test** presses "Fetch", then the ghost beside "phil" and
+   "All ghosts".
 
-**facetcounter-test sees**, on the page of people Phil answers or follows, "phil
-follows them as brianKantor. phil knows them well. phil has followed them since",
-and the day. That is what Phil said, and facetcounter-test does not follow Brian.
+**facetcounter-test sees**, on the page of people Phil answers or follows, a
+box for "phil" with "Connected since" and the day, and "phil knows them well." That is what Phil said, and facetcounter-test does not follow Brian.
 
 ## 38. Brian acknowledges Phil's post, and Phil confirms it
 
@@ -751,7 +755,7 @@ Brian and Phil follow each other, and facetcounter-test follows only Phil.
 1. **Phil** posts "please read the house rules" and publishes.
 2. **Brian** presses "Fetch". Nothing under the post says that anyone
    acknowledged it: reading it does not. Brian presses "Acknowledge" under it.
-   The first time, the app says that everyone who follows Brian can see this,
+   The app says first that everyone who follows Brian can see this,
    and that Phil would keep a signed copy. Brian presses "Acknowledge" in it,
    sees "You acknowledged this", and publishes.
 3. **Phil** presses "Fetch", sees "Acknowledged by brianKantor" under the post,
@@ -772,12 +776,12 @@ Phil follows Brian and facetcounter-test, and both follow Phil.
 facetcounter-test follows Brian since 38, and Brian does not follow
 facetcounter-test. `npm run walkthrough` runs this one straight after 38.
 
-1. **Phil** presses "Start a vote", asks "Where do we meet next?" with the
-   options "The library" and "The park", ticks "brianKantor" and
-   "facetcounter-test", sets "Voting closes" to tomorrow, presses "Start the
-   vote" and publishes.
-2. **Brian** presses "Fetch". Above the feed is "A vote waits for you: Where do
-   we meet next?". Brian chooses "2. The park", reads beside "Vote" that a vote
+1. **Everyone** presses "Votes", the tab beside "Posts". **Phil** presses
+   "Start a vote", asks "Where do we meet next?" with the options "The
+   library" and "The park", ticks "brianKantor" and "facetcounter-test", sets
+   "Voting closes" to tomorrow, presses "Start the vote" and publishes.
+2. **Brian** presses "Fetch". Above the votes is "A vote waits for you: Where
+   do we meet next?". Brian chooses "2. The park", reads beside "Vote" that a vote
    is for good, presses "Vote" and publishes.
 3. **facetcounter-test** presses "Fetch", chooses "2. The park", presses "Vote"
    and publishes.
@@ -885,8 +889,8 @@ Three things are only there:
 | What someone sees | What to do |
 |-------------------|------------|
 | Another person's change is missing | Check that they published, then press "Fetch" |
-| Someone's reply never appears | Add them as a connection, or press "Check for ghosts" under the post |
-| A ghost beside a connection's name | They answer people you do not follow. Press it to see whom |
+| Someone's reply never appears | Add them as a connection, or press "Check for ghosts" beside its title |
+| A ghost beside a connection's name | They answer people you do not follow. Press it for the first four, and a link to all of them |
 | "A reply by someone you do not follow" in a thread | A connection answered it. Press "Look for it" to read it from its author's repository |
 | "None of your connections says where they publish" under such a reply | Nobody you follow has a connection line for its author, so it cannot be read |
 | "[image: …]" in place of a picture | The file is missing or was changed, or it is on another site. The app loads nothing from other sites |

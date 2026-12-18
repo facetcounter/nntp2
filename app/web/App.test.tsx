@@ -119,7 +119,7 @@ describe("once you are", () => {
   test("the links at the side open the form, and test the connection they are beside", async () => {
     const { user } = await open({ connections: connections([connection(BRIAN, "brian", { unreachable: true })]) });
     await user.click(screen.getByRole("link", { name: "Add connection" }));
-    const box = await screen.findByRole("textbox", { name: "GitHub address or username" });
+    const box = await screen.findByRole("textbox", { name: "GitHub handle" });
     expect(document.activeElement).toBe(box);
     expect(location.hash).toBe("#/connections");
     expect(api.troubleshoot, "opening the page tests nobody").not.toHaveBeenCalled();

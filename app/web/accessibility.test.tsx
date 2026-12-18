@@ -123,8 +123,12 @@ test("votes: the line over the feed, a card to vote on, a broken one whose motio
       },
     ),
   });
-  expect(screen.getByTestId("waiting")).toBeDefined();
-  expect(screen.getAllByRole("group", { name: "Your vote" })).toHaveLength(1);
+  // One in each home, and the one that shows.
+  const waiting = () => within(screen.getAllByTestId("waiting").find((w) => w.closest("[hidden]") === null)!);
+  expect(waiting().getByRole("link").getAttribute("href"), "from the posts").toBe("#/votes");
+  await user.click(screen.getByRole("link", { name: "Votes" }));
+  await waitFor(() => expect(screen.getAllByRole("group", { name: "Your vote" })).toHaveLength(1));
+  expect(waiting().getByRole("button", { name: "Tea or coffee?" })).toBeDefined();
   await user.click(press("Start a vote"));
   await expectAccessible(container);
 });

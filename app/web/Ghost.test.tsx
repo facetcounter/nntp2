@@ -6,9 +6,10 @@ import { api } from "./api.ts";
 import { App } from "./App.tsx";
 import { checkResult } from "./CheckGhosts.tsx";
 import { day, when } from "./common.tsx";
-import { ghostMarkLabel, nameOfGhost } from "./Ghost.tsx";
-import { answersInWords, followsThem } from "./GhostPage.tsx";
-import { TOLD } from "./TellHost.tsx";
+import { ghostMarkLabel, LISTED, nameOfGhost } from "./Ghost.tsx";
+import { shortKey } from "./names.ts";
+import { QUESTIONS } from "./useAskFirst.ts";
+import { answersInWords, connectedSince } from "./GhostPage.tsx";
 import {
   BRIAN,
   connection,
@@ -51,7 +52,7 @@ async function open(change: Parameters<typeof serve>[0] = {}) {
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 
 beforeEach(() => {
-  localStorage.setItem(TOLD, "told");
+  localStorage.setItem(QUESTIONS.ghosts.key, "told");
   vi.mocked(api.ghostProgress).mockResolvedValue({ checked: 0, of: 0 });
   vi.mocked(api.checkGhosts).mockReset();
   vi.mocked(api.findGhost).mockReset();
@@ -59,26 +60,44 @@ beforeEach(() => {
 });
 
 describe("the ghost beside a name", () => {
-  test("says how many people the last fetch answered, in the feed and in the list of connections", async () => {
+  test("says how many people the last fetch answered, in the left column only", async () => {
     await open({ feed: { ...plain, ghosts: { [PHIL]: { latest: 3 } } } });
-    const marks = screen.getAllByRole("link", {
+    const marks = screen.getAllByRole("button", {
       name: "phil answered 3 people you do not follow in the last fetch",
     });
-    expect(marks.map((m) => [m.textContent, m.getAttribute("href")])).toEqual([
-      ["3", ghostsPage(PHIL)],
-      ["3", ghostsPage(PHIL)],
-    ]);
-    expect(within(screen.getByTestId("connection-row")).getAllByRole("link")).toHaveLength(1);
+    expect(marks.map((m) => m.textContent)).toEqual(["3"]);
+    expect(within(screen.getByTestId("connection-row")).getAllByRole("button")).toContain(marks[0]);
     for (const mark of marks) expect(mark.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  test("opens a list of the first few of their ghosts, under a link to all of them", async () => {
+    const many = ["1", "2", "3", "4", "5"].map((n) => ghost(n.repeat(64)));
+    const { user } = await open({
+      feed: { ...plain, ghosts: { [PHIL]: { latest: 0 } } },
+      ghosts: ghosts(
+        ghost(BRIAN, { line: { type: "pull", location: "https://example.com/brian.git", handle: "brianKantor" } }),
+        ...many,
+      ),
+    });
+    expect(api.ghosts, "nothing is read before it is asked for").not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "phil answers people you do not follow" }));
+    const all = await screen.findByRole("link", { name: "All ghosts" });
+    const list = within(all.parentElement!);
+    await list.findByRole("link", { name: "brianKantor" });
+    expect(list.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual([
+      ghostsPage(PHIL),
+      ghostsPage(PHIL, BRIAN),
+      ...many.slice(0, LISTED - 1).map((g) => ghostsPage(PHIL, g.publicKey)),
+    ]);
   });
 
   test("is empty when the last fetch brought none, and not there when they answer nobody", async () => {
     const { unmount } = await open({ feed: { ...plain, ghosts: { [PHIL]: { latest: 0 } } } });
-    const [mark] = screen.getAllByRole("link", { name: "phil answers people you do not follow" });
+    const [mark] = screen.getAllByRole("button", { name: "phil answers people you do not follow" });
     expect(mark!.textContent).toBe("");
     unmount();
     await open();
-    expect(screen.queryByRole("link", { name: /you do not follow/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /you do not follow/ })).toBeNull();
   });
 
   test("its words for one person", () => {
@@ -110,7 +129,9 @@ describe("checking a post", () => {
     const entry = within(found.closest("li")!);
     expect(entry.getByText("brianKantor, as phil follows them")).toBeDefined();
     expect(found.closest(".by-ghost")!.textContent).toMatch(/^ghost brianKantor, as phil follows them/);
-    expect(entry.getByRole("link", { name: /^Who this ghost is/ }).getAttribute("href")).toBe(ghostsPage(PHIL, BRIAN));
+    expect(
+      entry.getByRole("link", { name: "Add connection: brianKantor, as phil follows them" }).getAttribute("href"),
+    ).toBe(ghostsPage(PHIL, BRIAN));
     expect(entry.getByRole("button", { name: "Reply" })).toBeDefined();
     expect(screen.getByText("Replies from ghosts: 1.")).toBeDefined();
 
@@ -122,7 +143,7 @@ describe("checking a post", () => {
     expect(screen.queryByRole("button", { name: "Hide ghosts" })).toBeNull();
   });
 
-  test("tells the first time who learns of it, and no reads nothing", async () => {
+  test("says who learns of it until it is told not to, and no reads nothing", async () => {
     localStorage.clear();
     vi.mocked(api.checkGhosts).mockResolvedValue(checked);
     const { user } = await open();
@@ -133,6 +154,17 @@ describe("checking a post", () => {
     await user.click(button("Check for ghosts"));
     await user.click(button("Read them"));
     await waitFor(() => expect(api.checkGhosts).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(button("Check for ghosts").getAttribute("aria-disabled")).toBe("false"));
+    await user.click(button("Check for ghosts"));
+    expect(screen.getByRole("checkbox", { name: "Don't show this again" })).toHaveProperty("checked", false);
+    await user.click(screen.getByRole("checkbox", { name: "Don't show this again" }));
+    expect(screen.getByRole("dialog").textContent).toMatch(/You can turn this back on under "Preferences"/);
+    await user.click(button("Read them"));
+    await waitFor(() => expect(api.checkGhosts).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(button("Check for ghosts").getAttribute("aria-disabled")).toBe("false"));
+    await user.click(button("Check for ghosts"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(api.checkGhosts).toHaveBeenCalledTimes(3));
   });
 
   test("links to why some could not be read", async () => {
@@ -162,9 +194,11 @@ describe("a stand-in for a missing reply of a ghost's", () => {
     const entry = within(screen.getByText(/^A reply by someone you do not follow/).closest("li")!);
     expect(entry.getByText("Earlier replies may be missing.")).toBeDefined();
     expect(screen.getByText(/^A reply by someone you do not follow/).textContent).toBe(
-      "A reply by someone you do not follow: ghost brianKantor, as phil follows them",
+      "A reply by someone you do not follow: ghost brianKantor, as phil follows them Add…",
     );
-    expect(entry.getByRole("link", { name: /^Who this ghost is/ }).getAttribute("href")).toBe(ghostsPage(PHIL, BRIAN));
+    expect(
+      entry.getByRole("link", { name: "Add connection: brianKantor, as phil follows them" }).getAttribute("href"),
+    ).toBe(ghostsPage(PHIL, BRIAN));
     expect(
       entry.getByRole("button", { name: "Look for it: the reply by brianKantor, as phil follows them" }),
     ).toBeDefined();
@@ -210,7 +244,7 @@ describe("a stand-in for a missing reply of a ghost's", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Look for it/ }));
   });
 
-  test("tells the first time who learns of it", async () => {
+  test("says first who learns of it", async () => {
     localStorage.clear();
     const { user } = await open({ feed: standing() });
     await user.click(screen.getByRole("button", { name: /^Look for it/ }));
@@ -267,18 +301,25 @@ describe("the page", () => {
     const heading = await screen.findByRole("heading", { name: "People phil answers or follows that you do not" });
     await waitFor(() => expect(document.activeElement).toBe(heading));
     const [first, second] = sections;
-    expect(first!.getByRole("heading").textContent).toBe("bbbbbbbb…bbbb");
-    for (const text of [
-      `phil follows them as brianKantor, and calls them brian. phil knows them well. phil has followed them since ${day(MONDAY)}.`,
-      "another follows them as phil. another knows them slightly.",
-      `phil answered them 2 times, between ${when(MONDAY)} and ${when(TUESDAY)}.`,
-      `They answered phil 1 time, on ${when(MONDAY)}.`,
-      "https://example.com/brian.git",
-      "pull",
-    ]) {
+    expect(first!.getByRole("heading", { level: 3 }).textContent).toBe("brianKantor");
+    expect(first!.queryByText(/calls them/), "what a connection calls them is not said").toBeNull();
+    expect(first!.getByRole("heading", { name: "Mutual connections" })).toBeDefined();
+    expect(first!.getAllByTestId("mutual").map((m) => m.textContent)).toEqual([
+      `phil${connectedSince(MONDAY)}phil knows them well.phil answered them 2 times, between ${when(MONDAY)} and ${when(TUESDAY)}.They answered phil 1 time, on ${when(MONDAY)}.`,
+      "anotheranother knows them slightly.",
+    ]);
+    expect(within(first!.getAllByTestId("mutual")[0]!).getAllByRole("listitem")).toHaveLength(3);
+    expect(first!.getByText(shortKey(BRIAN))).toBeDefined();
+    expect(first!.queryByText(BRIAN), "the whole key shows when it is asked for").toBeNull();
+    await user.click(first!.getByRole("button", { name: "Show the whole public key" }));
+    expect(first!.getByText(BRIAN)).toBeDefined();
+    expect(first!.getByRole("button", { name: "Copy public key" }).textContent).toBe("Copy");
+    expect(second!.getByRole("heading", { level: 3 }).textContent).toBe(shortKey(ANOTHER));
+    expect(second!.queryByRole("button", { name: "Connect" }), "nobody says where they are").toBeNull();
+    for (const text of ["https://example.com/brian.git", "pull"]) {
       expect(first!.getByText(text)).toBeDefined();
     }
-    expect(second!.getByText("phil does not follow them.")).toBeDefined();
+    expect(second!.getByTestId("mutual").textContent).toBe("philDoes not follow them");
     expect(second!.getByText("None of your connections says where they publish.")).toBeDefined();
     expect(second!.queryByRole("button", { name: /Preview/ })).toBeNull();
     expect(second!.queryByRole("button", { name: /answers/ })).toBeNull();
@@ -288,9 +329,29 @@ describe("the page", () => {
     expect(first!.getByText("The text of answer")).toBeDefined();
   });
 
-  test("a link to one ghost gives that one the focus", async () => {
-    const { sections } = await visit(ghostsPage(PHIL, BRIAN), ghost(ANOTHER), brian);
-    await waitFor(() => expect(document.activeElement).toBe(sections[1]!.getByRole("heading")));
+  test("a link to one ghost shows that one alone, with the focus, and a way to all of them", async () => {
+    const { user } = await open({ ghosts: ghosts(ghost(ANOTHER), brian) });
+    location.hash = ghostsPage(PHIL, BRIAN);
+    const heading = await screen.findByRole("heading", { name: "brianKantor" });
+    expect(screen.getAllByTestId("ghost")).toHaveLength(1);
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    await user.click(screen.getByRole("link", { name: "Show all 2 people" }));
+    await waitFor(() => expect(screen.getAllByTestId("ghost")).toHaveLength(2));
+    expect(screen.queryByRole("link", { name: /^Show all/ })).toBeNull();
+  });
+
+  test("Connect opens the form with their key and where they publish, as the connection says", async () => {
+    const { user, sections } = await visit(ghostsPage(PHIL), brian);
+    await user.click(sections[0]!.getByRole("button", { name: "Connect" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Add connection" }));
+    const line = dialog
+      .getAllByRole<HTMLInputElement>("textbox")
+      .map((box) => box.value)
+      .join(" ");
+    expect(line).toContain(BRIAN);
+    expect(line).toContain("https://example.com/brian.git");
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("a preview shows their posts, and why when it cannot", async () => {
@@ -331,8 +392,7 @@ describe("the page", () => {
   });
 
   test("its sentences, with and without each name", () => {
-    expect(followsThem("phil", {})).toBe("phil follows them.");
-    expect(followsThem("phil", { alias: "b" })).toBe("phil follows them, and calls them b.");
+    expect(connectedSince(MONDAY)).toBe(`Connected since ${day(MONDAY)}`);
     expect(answersInWords("phil", "them", { count: 1, first: MONDAY, latest: MONDAY })).toBe(
       `phil answered them 1 time, on ${when(MONDAY)}.`,
     );
