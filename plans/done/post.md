@@ -81,7 +81,7 @@ interface Feed {
 
 1. For each author and content id, show the highest version there is.
 2. In this plan a post is an item with no `ref`. Items with a `ref` are
-   left out until [reply](../ready/reply.md).
+   left out until [reply](reply.md).
 3. Posts are ordered by `created`, newest first. `created` is the
    author's claim, and the feed takes it as given.
 4. `name` is the user's own handle for their own items. For a connection

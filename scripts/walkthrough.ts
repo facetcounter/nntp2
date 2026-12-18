@@ -795,6 +795,13 @@ async function laterScenarios(
   check("18 only what Phil took part in", (await has()) === "false,true,true");
   await facet.press("Show all");
   check("18 everything again", (await facet.feed()) === everything);
+  await facet.press("Only mine");
+  check(
+    "18 only what facetcounter-test took part in",
+    (await has()) === "true,true,true" && !(await facet.feed()).includes("[image: a cat]"),
+  );
+  await facet.press("Only mine");
+  check("18 and everything once more", (await facet.feed()) === everything);
 
   await scenario(19, "facetcounter-test fetches and publishes at once");
   await phil.type(POST, "one more thing");
@@ -1569,9 +1576,14 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
     );
     await page.until(`${GROUP}?.querySelector("h2").innerText === ${js(name)}`, `the group with ${name}`);
   };
-  const say = async (page: Page, text: string) => {
+  /** Sends a message in the open group. The app asks before the `first` one that someone writes there. */
+  const say = async (page: Page, text: string, first = false) => {
     await page.type(WRITE, text);
     await page.press("Send", GROUP);
+    if (first) {
+      await page.until(`${DIALOG}?.innerText.includes("Everyone in a group learns")`, "what a group tells");
+      await page.press("Send", DIALOG);
+    }
     await page.until(`${SAID}.at(-1) === ${js(text)}`, `${js(text)} at the end`);
   };
   const said = (page: Page, texts: readonly string[]) =>
@@ -1602,7 +1614,7 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
   check("31 a message is not in the feed", !(await brian.feed()).includes("soup on Friday?"));
   await open(brian, "philLapsley");
   await said(brian, ["soup on Friday?"]);
-  await say(brian, "I will bring bread");
+  await say(brian, "I will bring bread", true);
   await brian.publish();
   await phil.fetchAll();
   await said(phil, ["soup on Friday?", "I will bring bread"]);
@@ -1630,14 +1642,14 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
   ];
   await brian.fetchAll();
   await open(brian, forBrian);
-  await say(brian, "bread for three");
+  await say(brian, "bread for three", true);
   await brian.publish();
   await facet.fetchAll();
   await open(facet, forFacet);
   const all = ["soup for three?", "bread for three", "I have spoons"];
   await said(facet, all.slice(0, 2));
   check("32 facetcounter-test reads Brian, whom they do not follow", true);
-  await say(facet, all[2]!);
+  await say(facet, all[2]!, true);
   await facet.publish();
   for (const page of [brian, phil]) await page.fetchAll();
   await open(phil, "brianKantor and facetcounter-test");

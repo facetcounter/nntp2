@@ -366,6 +366,9 @@ the feed. Neither mistake changed Brian's profile.
    Phil has a part in show.
 5. **facetcounter-test** presses "brian" again, which leaves Phil's, then
    "Show all" above the feed. Pressing "phil" again would do the same.
+6. **facetcounter-test** presses "Only mine" beside "Feed". The threads that
+   facetcounter-test has a part in are left, and Phil's picture of a cat from
+   scenario 15 is not among them. Pressing "Only mine" again shows everything.
 
 **facetcounter-test sees** every thread again. Choosing someone changes only
 what facetcounter-test's page shows. Nothing is saved, and reloading the page
@@ -612,7 +615,10 @@ fetch.", with what to do under it, and the other would be as it is.
 3. **Phil** publishes. The list calls the message "a private item", and does not
    say what is in it or whom it is for.
 4. **Brian** presses "Fetch". The message is not in the feed. Brian presses
-   "Messages", then "philLapsley", answers "I will bring bread", and publishes.
+   "Messages", then "philLapsley", writes "I will bring bread" and presses
+   "Send". It is the first message that Brian writes in this group, so the app
+   asks, and says what a message does not protect and what everyone in a group
+   learns. Brian presses "Send" in the question, and publishes.
 5. **Phil** and **facetcounter-test** press "Fetch".
 
 **Phil and Brian see** both messages, in the same order.
@@ -628,7 +634,8 @@ follow Phil.
    "facetcounter-test", sends "soup for three?" and publishes. This is another
    group, and the chat with Brian is not in it.
 3. **Brian** presses "Fetch", opens the group, answers "bread for three" and
-   publishes. Brian's page calls facetcounter-test "facetcounter-test (as
+   publishes. The app asks again before Brian's first message, as this is another
+   group, and so it does for facetcounter-test below. Brian's page calls facetcounter-test "facetcounter-test (as
    philLapsley follows them)", because Phil's profile has that name for them.
 4. **facetcounter-test** presses "Fetch", opens the group, answers "I have
    spoons" and publishes.
@@ -842,6 +849,11 @@ says how to choose.
 | A reaction, and taking it back | `reaction create <ref> <emoji>`, `reaction remove <ref> <emoji>` |
 | "Acknowledge", "Confirm", and "Take back" | `acknowledgement create <ref>`, the same with the acknowledgement's key, `acknowledgement remove <ref>` |
 | "Mark as trustworthy", and "Take back your mark" | `trustmark create <ref>`, `trustmark remove <ref>` |
+| "Start the vote" | `motion create --title <question> --option <o> --voter <who> --closes <time>`, with `--option` and `--voter` once for each |
+| The votes | `motion list` |
+| "Vote" | `vote create <motion> --choice <n>`, or `--choice abstain` |
+| "Fetch the votes" | `motion pull <motion>` |
+| "Sign this result" | `result create <motion>` |
 | "Edit" | `item edit <content> --title <t> -m <text>` |
 | "Remove" | `item remove <content>` |
 | "Remove", in the list of what stops a publish | `item remove <content>/<version>`, or `file remove <name>` for an image |
