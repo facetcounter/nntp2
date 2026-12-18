@@ -99,8 +99,10 @@ There are three places for state. Choose by where the state comes from.
    `npm run themes`, and add its project, copyright line and licence to
    `app/web/themes/NOTICE.md`. Never change a published colour to make a theme
    pass the contrast test: leave the theme out. Add only a theme whose licence
-   is known and is one that `NOTICE.md` already has. This repository has no
-   licence of its own yet, so one under the GPL would choose it.
+   is known and is one that `NOTICE.md` already has. Each of those may be used
+   in code under this repository's licence, which "Licence" in the
+   [README](../../../README.md#licence) names. Another one has to be checked
+   against it first.
 3. Use `--field` for the edge of a thing the user can type in or press, and
    `--line` only for a line that divides. `--line` is too weak to find a
    control by.

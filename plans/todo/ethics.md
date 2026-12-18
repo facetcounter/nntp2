@@ -1,26 +1,32 @@
 # Ethics
 
 Write down what nntp2 is for and what it will not become: it is not for
-profit, and it is a protocol and not a company. Choose the licence that
-holds it to that. The repository has no licence file today, so nobody has
-been told what they may do with the code.
+profit, and it is a protocol and not a company. The licences that hold it to
+that are chosen, and "Licence" in the [README](../../README.md#licence) has
+them. The rest is still open.
+
+## Decided
+
+1. The code is under the GNU Affero General Public License, version 3 or
+   later. Nobody can take it closed, as a program or as a service, and anyone
+   may charge for it: "not for profit" for this project does not forbid
+   others to make money.
+2. The documents are under Creative Commons Attribution 4.0, and anyone may
+   implement the format under any licence.
+3. The guides of the web-platform skill and the colours of the themes keep
+   their own licences. Each allows use beside these two.
+4. It is written in the README, with the texts in `LICENSE` and
+   `LICENSE-docs`.
 
 ## Open questions
 
-1. Which licence for the code, and whether the file format in
-   `docs/format.md` and the other documents get one of their own. A
-   protocol is meant to be written again by others, so the format has to
-   be free for anyone to use.
-2. Whether the licence should stop someone from taking the code closed, or
-   from charging for it, or neither. "Not for profit" for this project is
-   not the same as forbidding others to make money with it.
-3. What "a protocol and not a company" means in practice: who decides
+1. What "a protocol and not a company" means in practice: who decides
    changes to the format, who owns the name, and what happens if the
    people who started it stop.
-4. Whether money is ever taken, such as donations for hosting, and who
+2. Whether money is ever taken, such as donations for hosting, and who
    holds it.
-5. What contributors agree to when they send a change.
-6. Where this is written: the README, a document of its own, or both.
-7. The guides in `.claude/skills/web-platform/guides/` are under CC-BY 4.0
-   and the code they came with is Apache-2.0. The licence chosen has to
-   sit beside those.
+3. What contributors agree to when they send a change: a sign-off on each
+   commit that it is theirs to give, under the same licences, or an agreement
+   that lets the project change its licence later.
+4. Who "the nntp2 authors" in the copyright line are, as more people write.
+5. Whether what nntp2 is for and will not become gets a document of its own.

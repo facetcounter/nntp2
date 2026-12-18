@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Signed content and responses, published as static files",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "engines": {
     "node": ">=26"
