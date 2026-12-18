@@ -409,6 +409,18 @@ export interface AcknowledgementView {
   readonly confirmed?: true;
 }
 
+/** Someone who marked one piece of content as trustworthy: you or a connection. See "Trust marks" in docs/format.md. */
+export interface TrustmarkView {
+  /** Who marked it. */
+  readonly publicKey: string;
+  /** What you call them, if you have a name for them. */
+  readonly name?: string;
+  /** Whether it is you. */
+  readonly mine: boolean;
+  /** Set when the mark is for another text than the one shown: another version, or one that its author changed in place. */
+  readonly otherText?: true;
+}
+
 /** Content that something here responds to, and that is not here. */
 export interface MissingView {
   /** `<public key>/<contentid>` of the missing content. */
@@ -450,6 +462,8 @@ export interface ThreadView {
   readonly reactions: readonly ReactionView[];
   /** Who acknowledged it, each person once, the earliest first. Absent when nobody did. */
   readonly acknowledgements?: readonly AcknowledgementView[];
+  /** Who marked it as trustworthy, each person once, the earliest first. Absent when nobody did. */
+  readonly trustmarks?: readonly TrustmarkView[];
   /** Set when it is a motion: the vote on it as the user can count it. */
   readonly motion?: MotionView;
 }
@@ -721,6 +735,12 @@ export type Acknowledged = Reacted;
 export interface Unacknowledged extends Unreacted {
   readonly confirmed?: true;
 }
+
+/** What marking something as trustworthy gives. There is no `key` when you had already marked that text. */
+export type Marked = Reacted;
+
+/** What taking a trust mark back gives. */
+export type Unmarked = Unreacted;
 
 /** What taking a reaction back gives: the feed, how many reactions were removed, and whether one was published. */
 export interface Unreacted extends Feed {

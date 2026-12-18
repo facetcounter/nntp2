@@ -6,6 +6,7 @@ import { contentKey } from "./feed.ts";
 import type { Item } from "./item.ts";
 import { isMessage } from "./message.ts";
 import { isSealed } from "./private.ts";
+import { isTrustmark } from "./trustmark.ts";
 import type { Answers } from "./views.ts";
 
 /** The newest version of each piece of content. */
@@ -28,13 +29,13 @@ export function tally(items: readonly Item[]): Answers {
 /**
  * The replies and reactions by `from` whose first `ref` is an item by `to`,
  * each piece of content once, by its latest version. A private one counts when
- * it opened. A group message does not count, and nor does what was removed,
- * which is not on disk.
+ * it opened. A group message and a trust mark do not count, and nor
+ * does what was removed, which is not on disk.
  */
 export function answersBetween(items: readonly Item[], from: string, to: string): Answers {
   return tally(
     latestOf(items.filter((item) => item.key.author === from)).filter(
-      (item) => item.refs[0]?.author === to && !isSealed(item) && !isMessage(item),
+      (item) => item.refs[0]?.author === to && !isSealed(item) && !isMessage(item) && !isTrustmark(item),
     ),
   );
 }

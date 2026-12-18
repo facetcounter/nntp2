@@ -41,6 +41,10 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 17. Start a vote among two connections, with an option added and one removed.
     Vote on it from another user: the warning is read before "Vote". Follow
     the line over the feed to the card, sign the result, and cancel once first.
+18. Press "Mark as trustworthy" under a connection's post: what it says and who
+    can see it are read out. Cancel, then mark it. The focus goes back to the
+    button, which is now "Take back your mark". Press it: that copies may remain
+    is read out.
 
 With the keyboard, look for these:
 

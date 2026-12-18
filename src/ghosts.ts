@@ -18,6 +18,7 @@ import { isMessage } from "./message.ts";
 import { isSealed } from "./private.ts";
 import { type Connection, type Profile, trustOf } from "./profile.ts";
 import { VERSION } from "./ref.ts";
+import { isTrustmark, markedTexts } from "./trustmark.ts";
 import type { Answers, FollowerView, GhostProgress, Ghosts, GhostView } from "./views.ts";
 
 /** What one check of a post found. */
@@ -157,8 +158,8 @@ export async function lookFor(missing: string, post: string, from: LookingFrom):
 /**
  * The highest version of one item in a repository, verified as that item by
  * that key. Undefined when it is not there, or is not a public reply that
- * the feed could show: one that fails, is private, a message, a reaction or an
- * acknowledgement.
+ * the feed could show: one that fails, is private, a message, a reaction, an
+ * acknowledgement or a trust mark.
  * Throws when the repository cannot be read.
  */
 async function newestOf(repository: Peeked, author: string, id: string): Promise<Item | undefined> {
@@ -175,7 +176,8 @@ async function newestOf(repository: Peeked, author: string, id: string): Promise
   try {
     // With no encryption key: nothing private opens, and a private item is not a reply here.
     const item = await readItem(bytes, { author, id, version });
-    return isSealed(item) || isMessage(item) || isReaction(item) || isAcknowledgement(item) ? undefined : item;
+    const apart = isMessage(item) || isReaction(item) || isAcknowledgement(item) || isTrustmark(item);
+    return isSealed(item) || apart ? undefined : item;
   } catch {
     return undefined;
   }
@@ -271,12 +273,12 @@ export async function listGhosts(
       const tops = new Set(answered.map((a) => a.top));
       const copy = await readCopy(dir, publicKey);
       const theirs = copy?.items ?? [];
-      const { threads } = buildThreads(
-        [...items, ...theirs.filter((item) => tops.has(contentKey(item.key)))],
-        me,
-        names,
-        { ...options, roots: [...tops] },
-      );
+      const shown = [...items, ...theirs.filter((item) => tops.has(contentKey(item.key)))];
+      const { threads } = buildThreads(shown, me, names, {
+        ...options,
+        roots: [...tops],
+        texts: await markedTexts(shown),
+      });
       const problem = problemOf(dir, publicKey);
       const trust = line && trustOf(line);
       const since = line && (await sinceOf(connection)).get(publicKey);
@@ -303,7 +305,7 @@ export async function listGhosts(
         others,
         located: locationsOf(publicKey, profiles).length > 0,
         answered: tally(answered.map((a) => a.item)),
-        answers: tally(latestOf(theirs).filter((item) => item.refs[0]?.author === connection)),
+        answers: tally(latestOf(theirs).filter((item) => item.refs[0]?.author === connection && !isTrustmark(item))),
         threads,
         ...(copy?.location === undefined ? {} : { copiedFrom: copy.location }),
         ...(problem === undefined ? {} : { problem }),

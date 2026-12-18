@@ -951,6 +951,9 @@ button.link {
 .stand-in .row {
   flex-wrap: wrap;
 }
+.trustmarks p {
+  margin: 4px 0 0;
+}
 .acknowledgements .row {
   flex-wrap: wrap;
   gap: 6px;
