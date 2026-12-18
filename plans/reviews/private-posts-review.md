@@ -109,65 +109,74 @@ pass found.
    post key is a label and `itemKey`, with no separator. Show that no two
    different inputs give the same bytes, from the grammar of
    `<public key>/<contentid>/<version>`.
-7. **(R)** Does putting the ciphertext and the reader's key into the slot's
+7. The labels end in a number with nothing after it, and the post key's label
+   is joined to `itemKey` with nothing between them: `nntp2 private post 1`
+   then `<public key>/...`. So a later label `nntp2 private post 10` with one
+   `itemKey` gives the same bytes as `nntp2 private post 1` with `0` and that
+   `itemKey`. Show that the grammar of `itemKey`, whose first `/` comes after
+   exactly 64 characters, rules this out, and do the same for the slot's
+   label, the commitment's and `nntp2 encrypt 1`. If it does not, or if
+   relying on the grammar is fragile, a fix changes bytes, and "Findings" says
+   what that takes.
+8. **(R)** Does putting the ciphertext and the reader's key into the slot's
    key fill whatever binding the KEM leaves out?
 
 #### AES-GCM with a nonce of zeros
 
-8. List every AES key that is made, and show that each encrypts exactly one
+9. List every AES key that is made, and show that each encrypts exactly one
    text: each slot's key, each post key, and the post key after `again`. Cover
    one reader named twice, the author named in `to`, `again` run twice on one
    post, and two seals at once.
-9. **(R)** Sealing again keeps the content key and the slots, and makes a new
-   salt. Both versions stay in the history. Is anything learned from two files
-   with the same `commit` and slots, and different salts and texts? Is the salt
-   sound as HKDF's salt, and not in its info?
+10. **(R)** Sealing again keeps the content key and the slots, and makes a new
+    salt. Both versions stay in the history. Is anything learned from two files
+    with the same `commit` and slots, and different salts and texts? Is the salt
+    sound as HKDF's salt, and not in its info?
 
 #### Every reader sees the same post
 
-10. **(R)** AES-GCM does not commit to its key. The argument that `commit`
+11. **(R)** AES-GCM does not commit to its key. The argument that `commit`
     still makes every reader see the same post: `commit` fixes the content
     key; the content key, the salt and `itemKey` fix the post key; and under
     one key, a ciphertext opens to one text. Check it, and try to break it
     with slots that give two content keys.
-11. Is SHA-256 of a label and a random 32-byte key a sound commitment here?
+12. Is SHA-256 of a label and a random 32-byte key a sound commitment here?
     Can a slot that does not match `commit` hide the post from one reader
     while others read it, and is the error that reader sees right?
 
 #### Who wrote it
 
-12. The inner post is not signed. The outer signature covers the whole body,
+13. The inner post is not signed. The outer signature covers the whole body,
     and `itemKey` binds it to the author, the id and the version. Show that a
     reader cannot publish the bytes in an item of their own, or under another
     id or version, that opens for anyone.
-13. A reader who publishes the content key proves to everyone what the author
+14. A reader who publishes the content key proves to everyone what the author
     wrote, because the signature covers the ciphertext. Say so in the format
     and the README as "no deniability", if they do not yet.
-14. Show that `count` and the `to` headers catch an author who adds a reader
+15. Show that `count` and the `to` headers catch an author who adds a reader
     without naming them, and that nothing can catch one who names one person
     and gives the slot to another. Check that the app says "says this is
     for", and never more.
 
 #### What it gives away
 
-15. **(R)** Does a slot say whose it is? The plan promises "not who". Answer
+16. **(R)** Does a slot say whose it is? The plan promises "not who". Answer
     for the ML-KEM ciphertext, the X25519 share, and the slot's 48 bytes.
-16. Is the author's slot told apart from the others by place, after `again`,
+17. Is the author's slot told apart from the others by place, after `again`,
     or in any other way? `shuffled` sorts by random keys.
-17. Padding is checked only for its length, and the zeros after the text are
+18. Padding is checked only for its length, and the zeros after the text are
     not checked. Is anything relying on one sealed text having one form? The
     cache in `openContent` keys by the hash of the file.
 
 #### The code
 
-18. Bounds in `partsOf` and `unpad`: a `count` of 0 and of 255, a body cut
+19. Bounds in `partsOf` and `unpad`: a `count` of 0 and of 255, a body cut
     short at each part, a length that points past the end, a `DataView` on a
     slice with an offset.
-19. The private key stays a `CryptoKey` that cannot be extracted, and never
+20. The private key stays a `CryptoKey` that cannot be extracted, and never
     reaches the browser. Follow `encryptionOf` and `Encryption` to every use.
-20. No error, log, response or file holds opened text, a content key or a
+21. No error, log, response or file holds opened text, a content key or a
     shared secret. Follow each `throw` in `seal.ts` and `private.ts`.
-21. All randomness comes from `crypto.getRandomValues` or `encapsulateBits`.
+22. All randomness comes from `crypto.getRandomValues` or `encapsulateBits`.
 
 ### What the reviewer gets
 
@@ -242,7 +251,7 @@ pass found.
 
 1. `docs/format.md`: name the hybrid KEM's document and version, and add
    whatever the answers change.
-2. README and format: "no deniability" if question 13 says so.
+2. README and format: "no deniability" if question 14 says so.
 3. keys-and-encryption skill: a rule for each finding that could be made
    again, such as one about which inputs go in an HKDF info.
 4. The adversarial-review skill: the questions on nonces, binding and
