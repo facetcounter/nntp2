@@ -6,7 +6,8 @@ import { writeOwnItem } from "../own/items.ts";
 import type { SignedResult } from "../views.ts";
 import { feedOf } from "./feed.ts";
 import { onlyFields, refField, stringField } from "./input.ts";
-import { motionAt, motionRef, outcomeText, readersLike, refuseNonVoter } from "./motion.ts";
+import { motionAt, motionRef, readersLike, refuseNonVoter } from "./motion.ts";
+import { outcomeText } from "../votes.ts";
 import { now } from "../signed.ts";
 import { defineVerb, publishedUser, Refused } from "./verb.ts";
 

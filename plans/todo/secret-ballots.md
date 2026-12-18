@@ -1,8 +1,6 @@
 # Secret ballots
 
-After: group-votes
-
-A [group vote](../ready/group-votes.md) can be anonymous. Nobody, member or not,
+A [group vote](../done/group-votes.md) can be anonymous. Nobody, member or not,
 learns how any one member voted: only the totals are opened. Members see who
 voted, and people outside the group do not. It builds on
 [private posts](../done/private-posts.md).

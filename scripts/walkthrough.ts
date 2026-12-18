@@ -1129,6 +1129,7 @@ async function laterScenarios(
   await threadScenario(facet, brian, phil);
   await trustScenario(facet, phil);
   await acknowledgementScenario(facet, brian, phil);
+  await voteScenario(facet, brian, phil);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -1211,6 +1212,97 @@ async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Pr
   await facet.fetchAll();
   await facet.until(`${item(RULES)}?.innerText.includes("Acknowledged by brian, confirmed")`, "Brian by name");
   check('38 facetcounter-test, who follows both, sees "Acknowledged by brian, confirmed"', true);
+}
+
+/**
+ * Scenario 39. Phil follows Brian and facetcounter-test, and both follow Phil.
+ * facetcounter-test follows Brian, and Brian does not follow facetcounter-test.
+ */
+async function voteScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  const QUESTION = "Where do we meet next?";
+  const card = item(QUESTION);
+  const START = `document.querySelector("[data-testid=start-vote]")`;
+  await phil.press("Start a vote");
+  await phil.type(field("Question", START), QUESTION);
+  await phil.type(field("Option 1", START), "The library");
+  await phil.type(field("Option 2", START), "The park");
+  for (const name of ["brianKantor", "facetcounter-test"]) await phil.click(option(name, START), name);
+  // A box for a time has nothing to type text into, so the time is set as the page sets it.
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const local = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}T12:00`;
+  await phil.eval(`(() => {
+    const box = ${field("Voting closes", START)};
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, ${js(local)});
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await phil.press("Start the vote", START);
+  await phil.feedHas(QUESTION);
+  check(
+    "39 the motion has no Edit",
+    await phil.eval<boolean>(`![...${card}.querySelectorAll("button")].some((b) => b.innerText === "Edit")`),
+  );
+  await phil.publish();
+
+  const vote = async (page: Page, choice: string) => {
+    await page.click(option(choice, card), choice);
+    await page.press("Vote", card);
+    await page.until(`${card}.innerText.includes("Your vote: ${choice}.")`, "the vote");
+  };
+  await brian.fetchAll();
+  await brian.sees(`A vote waits for you: ${QUESTION}`);
+  check(
+    "39 beside Vote it says that a vote is for good",
+    await brian.eval<boolean>(`${card}.innerText.includes("You vote once.")`),
+  );
+  await vote(brian, "2. The park");
+  await brian.publish();
+
+  await facet.fetchAll();
+  await facet.until(`${card}?.innerText.includes("1 of 3 have voted.")`, "Brian's vote, from the copy");
+  check("39 facetcounter-test sees Brian's vote", true);
+  await vote(facet, "2. The park");
+  await facet.publish();
+
+  // Brian does not follow facetcounter-test, and a fetch reads them for the vote.
+  await brian.fetchAll();
+  await brian.until(`${card}.innerText.includes("2 of 3 have voted.")`, "facetcounter-test's vote");
+  check("39 Brian sees the vote of facetcounter-test, whom Brian does not follow", true);
+
+  await phil.fetchAll();
+  await vote(phil, "1. The library");
+  await phil.until(`${card}.innerText.includes("Everyone has voted")`, "voting to be over");
+  const sign = async (page: Page) => {
+    await page.press("Sign this result", card);
+    await page.until(`${DIALOG}?.innerText.includes('Option 2, "The park" wins. 3 of 3 voted.')`, "the result");
+    await page.press("Sign", DIALOG);
+    await page.until(`${card}.innerText.includes("Signed by")`, "the signature");
+    await page.publish();
+  };
+  await sign(phil);
+  check("39 Phil signs the result that was shown", true);
+  await brian.fetchAll();
+  await sign(brian);
+
+  // Brian deletes their vote by hand. Its proof is in both results.
+  const brianMe = path.join(where.stdout.trim(), "brianKantor", "me");
+  const votes = fs
+    .readdirSync(brianMe, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".txt") && !f.startsWith(".git"))
+    .filter((f) => fs.readFileSync(path.join(brianMe, f), "utf8").includes("type: application/x-nntp2-vote"));
+  check("39 Brian has one vote to delete", votes.length === 1);
+  for (const f of votes) fs.rmSync(path.join(brianMe, f));
+  await brian.fetchAll();
+  await brian.publish();
+
+  const FINAL = 'Option 2, "The park" won. 3 of 3 voted. Final, signed by 2 of 3.';
+  for (const page of [phil, facet, brian]) {
+    if (page !== brian) await page.fetchAll();
+    await page.until(`${card}.innerText.includes(${js(FINAL)})`, "the final result");
+    check(
+      `39 ${page.name} sees the final result, which stands without Brian's file`,
+      await page.eval<boolean>(`!${card}.innerText.includes("This vote is broken")`),
+    );
+  }
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

@@ -89,6 +89,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "group-keys": "Groups and community",
   "group-votes": "Groups and community",
   "group-votes-review": "Groups and community",
+  "voter-names": "Groups and community",
   "ranked-choice": "Groups and community",
   "secret-ballots": "Groups and community",
   reputation: "Groups and community",

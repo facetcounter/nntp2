@@ -38,6 +38,9 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     focus stays, and how many messages came is read out.
 16. Press "!" beside a connection that could not be reached. On your profile page,
     open "Move to another place" and close it again.
+17. Start a vote among two connections, with an option added and one removed.
+    Vote on it from another user: the warning is read before "Vote". Follow
+    the line over the feed to the card, sign the result, and cancel once first.
 
 With the keyboard, look for these:
 

@@ -3,6 +3,7 @@ import { isMotion, isResult, isVote } from "../ballot.ts";
 import type { Item } from "../item.ts";
 import type { Identity } from "../keys.ts";
 import { isMessage } from "../message.ts";
+import { MOTION_REMOVED } from "../privacy.ts";
 import type { Profile } from "../profile.ts";
 import { formatRef } from "../ref.ts";
 import { editOwnItem, removeOwnItem, removeOwnVersion } from "../own/items.ts";
@@ -138,9 +139,7 @@ export const itemRemove = defineVerb<{ ref: OwnRef }, RemovedItem>({
       ...(await feedOf(paths)),
       ...(message === undefined ? {} : await groupsNow(paths)),
       sent: sentOf(paths.meDir, publicKey)!(removed),
-      ...(latest !== undefined && isMotion(latest)
-        ? { notes: ["The votes and results that people made on it stay in their repositories."] }
-        : {}),
+      ...(latest !== undefined && isMotion(latest) ? { notes: [MOTION_REMOVED] } : {}),
     };
   },
 });

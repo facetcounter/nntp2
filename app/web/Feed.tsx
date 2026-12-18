@@ -1,9 +1,10 @@
-import type { ThreadView } from "../types.ts";
+import { useState } from "react";
+import type { MotionView, ThreadView } from "../types.ts";
 import { ErrorText, Notice } from "./common.tsx";
 import { Moved } from "./Follow.tsx";
 import { involves } from "./involves.ts";
 import { connectionName } from "./names.ts";
-import { useFeed } from "./queries.ts";
+import { useFeed, useFetches } from "./queries.ts";
 import { Thread, threadKey } from "./Thread.tsx";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { useFeedActions } from "./useFeedActions.ts";
@@ -22,6 +23,7 @@ export function Feed({ filter }: { filter: ConnectionFilter }) {
         Feed
       </h2>
       <Moved />
+      {threads !== undefined && <Waiting threads={threads} />}
       <Filtered filter={filter} />
       <ErrorText error={refused ?? error} />
       <Notice>{notice}</Notice>
@@ -35,6 +37,36 @@ export function Feed({ filter }: { filter: ConnectionFilter }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/** The votes that wait for the user, to vote or to sign, each leading to it. "Not now" hides them until the next fetch. */
+function Waiting({ threads }: { threads: readonly ThreadView[] }) {
+  const fetches = useFetches();
+  const [hiddenAt, setHiddenAt] = useState<number>();
+  const waiting = threads.flatMap(({ motion }): MotionView[] => (motion?.todo === undefined ? [] : [motion]));
+  if (waiting.length === 0 || hiddenAt === fetches) return null;
+  const go = (key: string) => {
+    const card = document.getElementById(`motion-${key}`);
+    card?.scrollIntoView({ block: "center" });
+    card?.focus();
+  };
+  return (
+    <div className="waiting small" data-testid="waiting">
+      <ul>
+        {waiting.map((m) => (
+          <li key={m.key}>
+            {m.todo === "vote" ? "A vote waits for you: " : "A result waits for your signature: "}
+            <button className="link" onClick={() => go(m.key)}>
+              {m.title}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button className="link small" onClick={() => setHiddenAt(fetches)}>
+        Not now
+      </button>
+    </div>
   );
 }
 

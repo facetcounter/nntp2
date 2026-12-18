@@ -97,6 +97,9 @@ the local app's API are two ways to call them, and a script is a third.
    stray request cannot publish for someone who did not. That choice was their yes
    to each publish after it, so `repository set` needs `confirm` and `shown`
    itself. Send `atOnce` only after a verb that `publishes` content.
+10. `result create` without `shown` signs nothing and gives the result with a
+   `question`. With `shown`, the hash of that result, it signs, and refuses
+   when the result is another by now, as `repository publish` does.
 
 ## Adding a verb
 

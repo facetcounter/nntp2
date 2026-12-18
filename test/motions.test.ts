@@ -20,7 +20,8 @@ import { readTrees } from "../src/tree.ts";
 import { connectionCreate, connectionPull } from "../src/verbs/connection.ts";
 import { groupPull } from "../src/verbs/group.ts";
 import { itemEdit, itemRemove } from "../src/verbs/item.ts";
-import { motionCreate, motionPull } from "../src/verbs/motion.ts";
+import { feedShow } from "../src/verbs/feed.ts";
+import { motionCreate, motionList, motionPull } from "../src/verbs/motion.ts";
 import { repositoryChanges, repositoryPublish } from "../src/verbs/repository.ts";
 import { resultCreate } from "../src/verbs/result.ts";
 import { type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
@@ -330,6 +331,132 @@ test("the commands start a vote, vote with the warning first, and sign the resul
   const signed = JSON.parse(yes.out) as { key: string; shown: string };
   assert.equal(signed.shown, shown);
   assert.match(signed.key, /^[0-9a-f]{64}\/[0-9a-f]{32}\/1$/);
+});
+
+// The feed.
+
+/** The one thread in `who`'s feed that has a motion, and how many threads there are. */
+async function card(who: Person) {
+  const { threads } = await run(feedShow, who);
+  const withMotion = threads.filter((t) => t.motion !== undefined);
+  assert.equal(withMotion.length, 1);
+  return { thread: withMotion[0]!, threads: threads.length };
+}
+
+test("the feed shows a motion with its count and what waits for the user, and a vote or a result is in no thread", async () => {
+  const people = await three();
+  const { phil, brian, tester } = people;
+  const ref = await started(people, { required: ["brianKantor"] });
+  const motion = { ref: motionKey(ref) };
+  await run(voteCreate, brian, { ...motion, choice: 2 });
+  await publish(brian);
+  await fetch(tester);
+
+  const first = await card(tester);
+  const m = first.thread.motion!;
+  assert.equal(first.threads, 1, "the vote is not a thread of its own");
+  assert.deepEqual(first.thread.replies, []);
+  assert.equal(first.thread.item?.key, `${motionKey(ref)}/1`);
+  assert.deepEqual(
+    [m.title, m.text, m.options.map((o) => [o.text, o.count, o.voters.map((v) => v.name)])],
+    [
+      "What do we drink at the meeting?",
+      "Bring a cup.",
+      [
+        ["Tea", 0, []],
+        ["Coffee", 1, ["brianKantor"]],
+        ["Water", 0, []],
+      ],
+    ],
+  );
+  assert.deepEqual(
+    m.notVoted.map((v) => [v.publicKey, v.me]),
+    [
+      [phil.key, false],
+      [tester.key, true],
+    ],
+  );
+  assert.deepEqual(
+    m.required.map((v) => v.name),
+    ["brianKantor"],
+  );
+  assert.deepEqual(
+    [m.over, m.wins, m.outcome, m.todo, m.voter, m.private],
+    [false, undefined, "No decision yet: fewer than 2 voted. 1 of 3 voted.", "vote", true, false],
+  );
+  assert.equal(m.signing, undefined);
+  const listed = await run(motionList, tester);
+  assert.deepEqual(
+    listed.motions.map((v) => [v.key, v.todo]),
+    [[`${motionKey(ref)}/1`, "vote"]],
+  );
+
+  // The command says what waits, at the top, and what to run.
+  const shown = nntp2(tester, "feed", "show");
+  assert.equal(shown.status, 0, shown.err);
+  assert.match(
+    shown.out,
+    /^A vote waits for you: "What do we drink at the meeting\?"\. nntp2 vote create [0-9a-f/]+ --choice <n>\|abstain$/m,
+  );
+  assert.match(shown.out, /^ {2}2\. Coffee +1 {2}brianKantor$/m);
+  assert.match(shown.out, /^Not voted: {2}philLapsley, you$/m);
+  assert.doesNotMatch(shown.out, /x-nntp2/);
+
+  await run(voteCreate, tester, { ...motion, choice: 1 });
+  await publish(tester);
+  await fetch(phil);
+  await run(voteCreate, phil, { ...motion, choice: 2 });
+  await publish(phil);
+  const over = (await card(phil)).thread.motion!;
+  assert.deepEqual(
+    [over.over, over.todo, over.mine, over.outcome],
+    [true, "sign", 2, 'Option 2, "Coffee" wins. 3 of 3 voted.'],
+  );
+  assert.match(nntp2(phil, "feed", "show").out, /^A result waits for your signature: .*nntp2 result create /m);
+
+  await run(resultCreate, phil, { ...motion, shown: (await run(resultCreate, phil, motion)).shown });
+  const signed = (await card(phil)).thread.motion!;
+  assert.deepEqual([signed.todo, signed.final, signed.signing], [undefined, false, "Signed by 1 of 3, final at 2."]);
+  await publish(phil);
+  await fetch(brian);
+  await run(resultCreate, brian, { ...motion, shown: (await run(resultCreate, brian, motion)).shown });
+  await publish(brian);
+  for (const who of [phil, tester]) await fetch(who);
+  const final = (await card(tester)).thread.motion!;
+  assert.deepEqual(
+    [final.todo, final.final, final.signing, final.outcome, final.notes, final.broken],
+    [undefined, true, "Final, signed by 2 of 3.", 'Option 2, "Coffee" won. 3 of 3 voted.', [], undefined],
+  );
+
+  // With the motion gone, the question is the one in the results, and the count stands.
+  await run(itemRemove, phil, motion);
+  await publish(phil);
+  await fetch(tester);
+  const gone = await card(tester);
+  assert.deepEqual(
+    [
+      gone.thread.item,
+      gone.thread.missing?.ref,
+      gone.thread.motion!.gone,
+      gone.thread.motion!.title,
+      gone.thread.motion!.final,
+    ],
+    [undefined, motionKey(ref), true, "What do we drink at the meeting?", true],
+  );
+  assert.match(nntp2(tester, "feed", "show").out, /a vote that was removed[^]*Option 2, "Coffee" won\./);
+});
+
+test("someone who started a vote they are not in sees it only as far as they can, with nothing to do", async () => {
+  const people = await three();
+  const { phil, brian } = people;
+  const ref = await started(people, { notVoting: true, voters: ["brianKantor", "facetcounter-test"] });
+  await run(voteCreate, brian, { ref: motionKey(ref), choice: 3 });
+  await publish(brian);
+  await fetch(phil);
+  const m = (await card(phil)).thread.motion!;
+  assert.deepEqual([m.voter, m.todo, m.voters], [false, undefined, 2]);
+  assert.match(m.notes[0]!, /only as far as you can see/);
+  assert.equal(nntp2(phil, "motion", "list").status, 0);
 });
 
 // Voters who do not follow each other.

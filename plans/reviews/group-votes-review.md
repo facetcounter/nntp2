@@ -1,6 +1,6 @@
 # Review of the rules for group votes
 
-Someone who did not write the rules for [group votes](../ready/group-votes.md)
+Someone who did not write the rules for [group votes](../done/group-votes.md)
 tries to break them: to change a result, to vote twice without being seen, or
 to make two honest readers count differently.
 

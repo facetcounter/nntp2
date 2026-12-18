@@ -4,6 +4,7 @@ import { ErrorText, Notice, PublicKey } from "./common.tsx";
 import { ConnectionsBar } from "./Connections.tsx";
 import { ConnectionsPage } from "./ConnectionsPage.tsx";
 import { Compose } from "./Compose.tsx";
+import { StartVote } from "./StartVote.tsx";
 import { Feed } from "./Feed.tsx";
 import { GhostPage } from "./GhostPage.tsx";
 import { content, moveFocus } from "./focus.ts";
@@ -154,6 +155,7 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
           <ErrorText error={error} />
           {/* A new post shows at once, also when the connections chosen have no part in it. */}
           <Compose onPosted={filter.clear} />
+          <StartVote />
           <Feed filter={filter} />
         </main>
         {/* Read only once it is asked for, and then hidden and not taken out, for the same reason. */}

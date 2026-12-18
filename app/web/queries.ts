@@ -22,7 +22,7 @@ import type {
   Status,
   Troubleshooting,
 } from "../types.ts";
-import { api, type Choice } from "./api.ts";
+import { api, type Choice, type NewVote } from "./api.ts";
 import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
@@ -405,8 +405,8 @@ export function useFetchAll() {
 }
 
 /**
- * Reads the others in your groups, given the groups from before the fetch that
- * this is the end of. It counts as a change to the connections, so that no
+ * Reads the others in your groups, and the voters you do not follow of each
+ * vote you are in, given the groups from before the fetch that this is the end of. It counts as a change to the connections, so that no
  * second fetch starts meanwhile, and changes nothing but the groups.
  */
 function usePullGroups() {
@@ -424,7 +424,11 @@ function usePullGroups() {
       const groups = await api.pullGroups();
       return { groups, said: newMessages(before, groups) };
     },
-    onSuccess: ({ groups }) => replace(client, GROUPS, groups),
+    onSuccess: async ({ groups }) => {
+      await replace(client, GROUPS, groups);
+      // It reads the voters whom you do not follow too, and their votes change the feed.
+      void client.invalidateQueries({ queryKey: FEED });
+    },
   });
 }
 
@@ -561,6 +565,48 @@ export const useRemoveFile = () =>
     failed: "Could not remove it.",
     done: "Removed it from your repository.",
   });
+export const useStartVote = () =>
+  useContentChange(
+    FEED,
+    feedFrom((vote: NewVote) => api.startVote(vote)),
+    {
+      doing: "Starting the vote…",
+      failed: "Could not start the vote.",
+      done: "Started the vote.",
+    },
+  );
+export const useVote = () =>
+  useContentChange(FEED, feedFrom(api.vote), {
+    doing: "Saving your vote…",
+    failed: "Could not save your vote.",
+    done: "Saved your vote.",
+  });
+/** Signs the result that was shown, which `useResultToSign` gave. */
+export const useSignResult = () =>
+  useContentChange(
+    FEED,
+    async (input: { ref: string; shown: string }) => (await api.signResult(input)).feed ?? api.feed(),
+    { doing: "Signing the result…", failed: "Could not sign the result.", done: "Signed the result." },
+  );
+/** The result as it would be signed now. It signs nothing. */
+export const useResultToSign = () =>
+  useQuestion((ref: string) => api.signResult({ ref }), {
+    doing: "Counting the votes…",
+    failed: "Could not count the votes.",
+    done: "Counted the votes.",
+  });
+const VOTERS = ["voters"];
+/** Reads the voters of one motion whom you do not follow. It changes the copies, and with them the count. */
+export const usePullVoters = () =>
+  useChange(VOTERS, api.pullVoters, {
+    doing: "Fetching the votes…",
+    failed: "Could not fetch the votes.",
+    done: ({ question }) => (question !== undefined ? "Asked before fetching the votes." : "Fetched the votes."),
+    partly: ({ people }) => people.some((p) => p.problem !== undefined),
+  });
+/** How many fetches went through since the page was opened. */
+export const useFetches = () => useMutationState({ filters: { mutationKey: FETCH, status: "success" } }).length;
+
 /** The ghosts of one connection, by its public key. */
 export const useGhosts = (connection: string) =>
   useQuery({ queryKey: [...GHOSTS, connection], queryFn: () => api.ghosts(connection) });

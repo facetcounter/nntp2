@@ -26,7 +26,7 @@ import { fileGet, fileRemove } from "../src/verbs/file.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "../src/verbs/ghost.ts";
 import { groupList, groupPull, groupResume, groupStop } from "../src/verbs/group.ts";
 import { messageCreate } from "../src/verbs/message.ts";
-import { motionCreate, motionPull } from "../src/verbs/motion.ts";
+import { motionCreate, motionList, motionPull } from "../src/verbs/motion.ts";
 import { resultCreate } from "../src/verbs/result.ts";
 import { voteCreate } from "../src/verbs/vote.ts";
 import { identityCreate, identitySet, identityShow } from "../src/verbs/identity.ts";
@@ -737,7 +737,7 @@ test("a command with --json prints what its route sends", async () => {
   const ghosts = [ghostList, ghostPreview, ghostCheck, ghostFind];
   const groups = [groupList, groupPull, groupStop, groupResume, messageCreate];
   // Votes need two people who follow each other, and have tests of their own.
-  const votes = [motionCreate, motionPull, voteCreate, resultCreate];
+  const votes = [motionCreate, motionList, motionPull, voteCreate, resultCreate];
   const noState = [fileGet, connectionFind, connectionShow, connectionTroubleshoot];
   const apart = [
     ...noState,

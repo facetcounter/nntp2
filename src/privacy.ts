@@ -20,6 +20,9 @@ export const PRIVATE_WARNING =
   "If one of their keys ever leaks, it can be read. They can also copy it.";
 
 /** Shown before a vote is signed. Others keep proof of a vote on purpose: see the content skill. */
+/** Said when a motion is removed, and before. */
+export const MOTION_REMOVED = "The votes and results that people made on it stay in their repositories.";
+
 export const VOTE_WARNING =
   "You vote once. After it is published you cannot change it or take it back, and others keep proof of it.";
 

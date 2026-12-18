@@ -18,7 +18,7 @@ import { groupList, groupPull, groupResume, groupStop } from "./group.ts";
 import { identityCreate, identitySet, identityShow } from "./identity.ts";
 import { itemEdit, itemRemove } from "./item.ts";
 import { messageCreate } from "./message.ts";
-import { motionCreate, motionPull } from "./motion.ts";
+import { motionCreate, motionList, motionPull } from "./motion.ts";
 import { postCreate } from "./post.ts";
 import { reactionCreate, reactionRemove } from "./reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "./acknowledgement.ts";
@@ -77,6 +77,7 @@ export const VERBS: readonly Verb[] = [
   acknowledgementCreate,
   acknowledgementRemove,
   motionCreate,
+  motionList,
   motionPull,
   voteCreate,
   resultCreate,
