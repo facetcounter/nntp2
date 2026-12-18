@@ -200,3 +200,48 @@ holds: accept it, and say so.
 `npm run walkthrough` passes with the new scenario: Phil posts, Brian
 acknowledges it, Phil confirms, and facetcounter-test sees "Acknowledged by
 Brian, confirmed". `npm run check` passes.
+
+## Result
+
+Built as planned. What it touched:
+
+1. `docs/format.md`: "Acknowledgements" under "Items", the type in the table
+   of headers, the rule that a `thread` on one is ignored, and a note on open
+   question 3.
+2. `src/acknowledgement.ts`, new: the type, the body, and the rules that the
+   writer and the reader share. `src/item.ts` calls them, gives every item
+   the SHA-256 of its file as `hash`, and gives an acknowledgement what it says
+   as `acknowledgement`, with the copy in a confirmation read and verified.
+3. `src/own/items.ts`: `acknowledge`, `unacknowledge`, `ownAcknowledgements`.
+   `src/tree.ts`: `readContentFiles`, which gives each version with its bytes.
+4. `src/feed.ts` and `src/views.ts`: `acknowledgements` on a `ThreadView`, with
+   `confirmed`, `earlier` and `otherText`. `src/ghosts.ts` and
+   `src/own/publish.ts` treat one as they treat a reaction.
+5. `src/verbs/acknowledgement.ts`, the commands in `src/cli.ts`, the line under
+   each item in `feed show`, `site/verbs.ts`, and the words in `src/privacy.ts`.
+6. The app: `app/web/Acknowledgements.tsx` and `useAcknowledgements.ts`, under
+   each item in `Thread.tsx`.
+7. Scenario 38 in `scripts/walkthrough.ts` and `docs/walkthrough.md`.
+8. Tests: `test/acknowledgements.test.ts`, `app/web/Acknowledgements.test.tsx`,
+   and the lists of verbs in the tests that have them.
+
+What differs from the plan, and why:
+
+1. The rules are in `src/acknowledgement.ts` and not beside those for
+   reactions in `src/item.ts`, which group votes changes too. `src/item.ts`
+   only calls them.
+2. A confirmation reads its copy with the same encryption key, and the copy
+   may not be a confirmation itself, so a chain of copies is never read.
+3. In the walkthrough, facetcounter-test follows only Phil when scenario 38
+   starts. They first see Brian's acknowledgement from the copy in Phil's
+   confirmation, under the start of Brian's key, and then add Brian again and
+   see "Acknowledged by brian, confirmed".
+4. A private item asks nothing before it is acknowledged. The warning is about
+   everyone who follows you, and a private acknowledgement is sealed to the
+   item's readers.
+5. "Take back" is under your acknowledgement in the app, as pressing a
+   reaction again takes it back.
+
+Left for later: a file that `repository upgrade` signs again in a newer format
+has other bytes, so an acknowledgement of it then says "another text of this
+version". There is only one format so far.

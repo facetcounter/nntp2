@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isEmoji, newContentId, REACTION_TYPE, readItem, writeItem } from "../src/item.ts";
 import { type Bytes, loadIdentity, newIdentity, verify } from "../src/keys.ts";
-import { parseConnection, readProfile, writeProfile } from "../src/profile.ts";
+import { parseConnection, readProfile, trustOf, writeProfile } from "../src/profile.ts";
 import { FORMAT, InvalidFile, NewerFormat, writeSigned } from "../src/signed.ts";
 import { signedAt } from "./helpers.ts";
 
@@ -273,6 +273,25 @@ test("a profile survives a round trip", async () => {
     ),
   );
   assert.equal(profile.bio, "Hello.\n");
+});
+
+test("each step of trust is written after the alias and read back, and other text is kept and means nothing", async () => {
+  const me = await newIdentity();
+  const c = {
+    publicKey: "a".repeat(64),
+    type: "pull",
+    location: "https://example.com/a.git",
+    alias: "bri",
+    others: [],
+  };
+  for (const trust of ["1", "2", "3", "4", "5", "9", "high", "0", "2.5"]) {
+    const raw = await writeProfile(me, { connections: [{ ...c, trust }] });
+    assert.match(new TextDecoder().decode(raw), new RegExp(` alias=bri trust=${trust.replace(".", "\\.")}$`, "m"));
+    const [read] = (await readProfile(raw, me.publicKey)).connections;
+    assert.equal(read?.trust, trust, "kept as it was written");
+    assert.equal(trustOf(read), /^[1-5]$/.test(trust) ? Number(trust) : undefined, trust);
+  }
+  assert.equal(trustOf({}), undefined, "none said");
 });
 
 test("a profile needs nothing but a signature", async () => {

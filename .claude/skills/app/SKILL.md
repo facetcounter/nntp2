@@ -168,7 +168,10 @@ does is in "The local app" in the [README](../../../README.md).
    the line is the only copy of the fields, and the boxes read and write them
    through `useConnectionLine`. A second copy of a field could disagree
    with the line. Finding someone fills in the line and hides no box, so the
-   user sees what will be added and can change it.
+   user sees what will be added and can change it. The one field kept apart is `trust`: only
+   the list sets it, and `useConnectionLine` takes it out of any text that is
+   typed or pasted. A line that someone sends with `trust=5` in it would
+   otherwise speak for the reader. The line offered for copying has no `trust`.
 13. Show other people's text in a React text node, or as Markdown through
    `app/web/Markdown.ts`. Never put it in HTML with
    `dangerouslySetInnerHTML`, and never add a plugin that lets HTML in
@@ -233,6 +236,13 @@ does is in "The local app" in the [README](../../../README.md).
    `unsure` apart, because an earlier publish may have sent them. Send the
    `hash` on the screen, as for a publish. The focus goes to the summary over
    the list, which stays when the list is empty.
+29. Acknowledge only when the user presses "Acknowledge", or "Confirm" on their
+   own item: `app/web/Acknowledgements.tsx`. Never on opening, scrolling,
+   replying or reacting, because an acknowledgement tells everyone who follows
+   them, for good. Ask first the first time, with `acknowledgeWarning` from
+   `src/privacy.ts`, and take the line under an item from `acknowledgedLine`,
+   which the command line uses too. Say no more than the two signatures show:
+   never that the reader saw the confirmation.
 
 ## Ghosts
 
@@ -296,3 +306,8 @@ What a user sees is under "The page of messages" in the
    `scripts/walkthrough.ts` and the document with it. `npm run smoke` is
    scenarios 2 and 3 of the same script, for a quick look. Keep it that short:
    put a new scenario after them, in `laterScenarios`.
+4. Start each new scenario in the script with `await scenario(39, "…")`, with
+   the number and the title of its heading in the document. That is where the
+   log of the run starts timing it. A heading with no `scenario()` stops the
+   walkthrough before it starts, and fails `npm test`, unless the document
+   says "Only by hand" under it.

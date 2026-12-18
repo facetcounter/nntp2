@@ -14,11 +14,11 @@ carry over to the new text.
 1. It says "I believe that what this says can be relied on". It is about one
    text, and not about its author. How well you know and trust a person
    belongs on the connection: see
-   [connection-qualifiers](connection-qualifiers.md).
+   [connection-qualifiers](../done/connection-qualifiers.md).
 2. It is a claim by the person who made it, and no proof. The app always
    names who made it, and never says that an item "is trustworthy".
 3. It is different from an acknowledgement, which says only "I read this":
-   see [acknowledgements](acknowledgements.md). Neither implies the other.
+   see acknowledgements. Neither implies the other.
 4. Nothing is ever marked on its own. Reading, replying and reacting do not
    mark anything.
 

@@ -2,12 +2,14 @@
  * The feed: what the reader shows, built from items already read and
  * verified. No Node code, so the browser reader can use it too.
  */
+import { isAcknowledgement } from "./acknowledgement.ts";
 import { type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
 import { isMessage } from "./message.ts";
 import { audienceOf, isSealed } from "./private.ts";
-import type { Connection, Profile } from "./profile.ts";
+import { type Connection, type Profile, trustOf } from "./profile.ts";
 import { formatRef, type Ref } from "./ref.ts";
 import type {
+  AcknowledgementView,
   Feed,
   FollowerView,
   ItemView,
@@ -144,7 +146,8 @@ export function buildFeed(
  * Builds the feed as threads. Each piece of content shows its highest
  * version. A post, which has no `ref`, starts a thread. A reply sits under
  * the content its first `ref` names. A reaction is counted on the content
- * its `ref` names and never shown as a reply. Content that responses refer
+ * its `ref` names and never shown as a reply. So is an acknowledgement, which
+ * never moves a thread either. Content that responses refer
  * to and that is not here becomes a placeholder, which starts a thread of
  * its own. The thread with the latest activity is first. Activity is a post, a
  * reply, a reaction or an edit anywhere in the thread, at the time its author
@@ -193,6 +196,8 @@ export function buildThreads(
   const lastReaction = new Map<string, number>();
   /** For each piece of content, the reactions to it. */
   const reactionItems = new Map<string, Item[]>();
+  /** Acknowledgements and confirmations. They are in no thread and do not move one. */
+  const acknowledgements: Item[] = [];
 
   for (const [id, content] of byContent) {
     const { latest } = content;
@@ -208,6 +213,8 @@ export function buildThreads(
       reactionItems.set(target, all);
       all.push(latest);
       lastReaction.set(target, Math.max(lastReaction.get(target) ?? -Infinity, Date.parse(latest.created)));
+    } else if (isAcknowledgement(latest)) {
+      acknowledgements.push(latest);
     } else {
       shown.set(id, content);
       if (latest.refs.length === 0) continue;
@@ -242,6 +249,32 @@ export function buildThreads(
       }))
       .sort((a, b) => b.count - a.count || compare(a.emoji, b.emoji));
 
+  const acknowledged = acknowledgementsOf(acknowledgements, byContent);
+  const hashes = new Map(items.map((item) => [formatRef(item.key), item.hash]));
+  const acknowledgementViews = (id: string): { acknowledgements?: AcknowledgementView[] } => {
+    const all = acknowledged.get(id);
+    if (all === undefined) return {};
+    const shownVersion = shown.get(id)?.latest.key.version;
+    const views = all.map(({ item, confirmed }): AcknowledgementView => {
+      const author = item.key.author;
+      const name = names.get(author);
+      const to = item.refs[0]!;
+      const version = to.version!;
+      const hash = hashes.get(formatRef(to));
+      return {
+        publicKey: author,
+        ...(name === undefined ? {} : { name }),
+        mine: author === me,
+        key: formatRef(item.key),
+        version,
+        ...(shownVersion !== undefined && version < shownVersion ? { earlier: true } : {}),
+        ...(hash !== undefined && hash !== item.acknowledgement!.hash ? { otherText: true } : {}),
+        ...(confirmed ? { confirmed: true } : {}),
+      };
+    });
+    return { acknowledgements: views };
+  };
+
   const viewOf = ({ latest, earliest }: Content): ItemView => {
     const view = itemView(latest, earliest.created, me, names, options);
     if (!isGhost(latest.key.author)) return view;
@@ -259,7 +292,7 @@ export function buildThreads(
     shownVersion: number | undefined,
     answeredBy?: readonly string[],
   ): ThreadView => {
-    const base = { replies, reactions: reactionViews(id) };
+    const base = { replies, reactions: reactionViews(id), ...acknowledgementViews(id) };
     const content = shown.get(id);
     if (content === undefined) {
       const [author] = id.split("/") as [string];
@@ -380,6 +413,57 @@ export function buildThreads(
   return finish();
 }
 
+/** One person's acknowledgement of one piece of content, and whether its author confirmed it. */
+interface Acked {
+  readonly item: Item;
+  readonly confirmed: boolean;
+}
+
+/**
+ * By the content each names, `<public key>/<contentid>`, the acknowledgements
+ * among `items`, with those that confirmations hold a copy of, and the earliest
+ * first. Each person counts once, by the latest version they acknowledged. One
+ * of an acknowledgement is left out. See "Acknowledgements" in docs/format.md.
+ */
+function acknowledgementsOf(items: readonly Item[], byContent: ReadonlyMap<string, Content>): Map<string, Acked[]> {
+  const found = new Map<string, Item>();
+  const confirmed = new Set<string>();
+  for (const item of items) {
+    const { confirms } = item.acknowledgement!;
+    if (confirms === undefined) found.set(formatRef(item.key), item);
+    else {
+      confirmed.add(formatRef(confirms.key));
+      // The copy stands for an acknowledgement that is no longer in its author's tree, or is not here.
+      if (!found.has(formatRef(confirms.key))) found.set(formatRef(confirms.key), confirms);
+    }
+  }
+  /** By the content, by who acknowledged it, the one that counts. */
+  const each = new Map<string, Map<string, Acked>>();
+  for (const [key, item] of found) {
+    const to = item.refs[0]!;
+    const target = contentKey(to);
+    const named = byContent.get(target)?.latest;
+    if (named !== undefined && isAcknowledgement(named)) continue;
+    const by = each.get(target) ?? new Map<string, Acked>();
+    each.set(target, by);
+    const now = { item, confirmed: confirmed.has(key) };
+    const seen = by.get(item.key.author);
+    const before = seen?.item.refs[0]!.version ?? 0;
+    if (seen === undefined || to.version! > before || (to.version === before && now.confirmed && !seen.confirmed)) {
+      by.set(item.key.author, now);
+    }
+  }
+  return new Map(
+    [...each].map(([target, by]) => [
+      target,
+      [...by.values()].sort(
+        (a, b) =>
+          Date.parse(a.item.created) - Date.parse(b.item.created) || compare(a.item.key.author, b.item.key.author),
+      ),
+    ]),
+  );
+}
+
 /**
  * The stand-ins: by each missing reply by a ghost, the post whose thread it is
  * in. Public answers by you or a connection name the post in their `thread`,
@@ -423,7 +507,7 @@ function compare(a: string, b: string): number {
 /**
  * The items in `theirs` that answer `post`, at any depth: each replies to the
  * post, to another reply there, or to one in `items`. Every version of each.
- * Reactions are left out. `post` is `<public key>/<contentid>`.
+ * Reactions and acknowledgements are left out. `post` is `<public key>/<contentid>`.
  */
 export function repliesUnder(post: string, items: readonly Item[], theirs: readonly Item[]): Item[] {
   const latest = new Map<string, Item>();
@@ -433,7 +517,7 @@ export function repliesUnder(post: string, items: readonly Item[], theirs: reado
   }
   const children = new Map<string, string[]>();
   for (const [id, item] of latest) {
-    if (isSealed(item) || isReaction(item) || item.refs.length === 0) continue;
+    if (isSealed(item) || isReaction(item) || isAcknowledgement(item) || item.refs.length === 0) continue;
     const target = contentKey(item.refs[0]!);
     const replies = children.get(target) ?? [];
     children.set(target, replies);
@@ -448,15 +532,17 @@ export function repliesUnder(post: string, items: readonly Item[], theirs: reado
 /** What a follower's profile calls someone, from the `connection` line it has for them. */
 export function followerView(
   publicKey: string,
-  line: Pick<Connection, "handle" | "alias">,
+  line: Pick<Connection, "handle" | "alias" | "trust">,
   names: ReadonlyMap<string, string>,
 ): FollowerView {
   const name = names.get(publicKey);
+  const trust = trustOf(line);
   return {
     publicKey,
     ...(name === undefined ? {} : { name }),
     ...(line.handle === undefined ? {} : { handle: line.handle }),
     ...(line.alias === undefined ? {} : { alias: line.alias }),
+    ...(trust === undefined ? {} : { trust }),
   };
 }
 

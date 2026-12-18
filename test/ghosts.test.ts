@@ -120,7 +120,9 @@ test("what answers only a ghost is out of the feed and on the ghost page, and st
   assert.equal(ghosts.length, 1);
   const [ghost] = ghosts;
   assert.equal(ghost!.publicKey, brian.identity.publicKey);
-  assert.deepEqual(ghost!.line, { type: "pull", location: brian.url, handle: "brianKantor", alias: "brian" });
+  const { since, ...line } = ghost!.line!;
+  assert.deepEqual(line, { type: "pull", location: brian.url, handle: "brianKantor", alias: "brian" });
+  assert.match(since!, /Z$/, "since when Phil has followed them, from Phil's history");
   assert.deepEqual([ghost!.answered.count, ghost!.answers.count, ghost!.located], [2, 0, true]);
   assert.equal(ghost!.answered.first, answer.created);
   assert.deepEqual(outline(ghost!.threads), [
@@ -166,6 +168,26 @@ test("the page says who else follows a ghost, and those answered most recently c
     await assert.rejects(run(ghostList, paths, { connection }), /you have no connection called/);
   }
   assert.throws(() => ghostList.input({}), Refused);
+});
+
+test("the page gives each follower's step and since when they have followed a ghost, with no copy of the ghost", async () => {
+  const { phil, brian, paths, pull, list, brianCopy } = await three();
+  const another = await publishedUser("another");
+  await follow(another, "another", [line(brian, { trust: "2" })]);
+  await run(connectionCreate, paths, { location: another.url });
+  const before = (await list()).ghosts[0]!.line;
+  assert.equal(before?.trust, undefined, "Phil said nothing");
+  assert.ok(before?.since !== undefined);
+
+  await follow(phil, "philLapsley", [line(brian, { handle: "brianKantor", alias: "brian", trust: "4" })]);
+  await follow(another, "another", [line(brian, { trust: "high" })]);
+  await pull();
+  const [ghost] = (await list()).ghosts;
+  assert.equal(ghost!.line?.trust, 4);
+  assert.equal(ghost!.line?.since, before.since, "a new step does not move it");
+  assert.equal(ghost!.others[0]!.trust, undefined, "a step this code does not know says nothing");
+  assert.ok(ghost!.others[0]!.since !== undefined);
+  assert.equal(fs.existsSync(brianCopy), false);
 });
 
 test("a preview shows a ghost's public posts and not their replies, and keeps a copy with no history", async () => {

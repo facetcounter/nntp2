@@ -13,6 +13,7 @@ import { StrictMode } from "react";
 import { afterEach, expect, vi } from "vitest";
 import type {
   AppState,
+  ConnectionDetails,
   Connections,
   ConnectionView,
   Feed,
@@ -310,9 +311,21 @@ interface Code {
 }
 
 /** Makes the server answer each `GET` with what is in `disk`: by default someone set up, with nothing else. */
-export function serve(disk: Partial<Disk & Code & { readonly ghosts: Ghosts } & Groups> = {}): void {
+export function serve(
+  disk: Partial<Disk & Code & { readonly ghosts: Ghosts; readonly known: Partial<ConnectionDetails> } & Groups> = {},
+): void {
   vi.mocked(api.status).mockResolvedValue(disk.status ?? status());
   vi.mocked(api.connections).mockResolvedValue(disk.connections ?? connections());
+  // What is known about each connection: by default, nothing but its line.
+  vi.mocked(api.connection).mockImplementation((name) => {
+    const c = (disk.connections ?? connections()).connections.find((one) => one.connection.publicKey === name);
+    return Promise.resolve({
+      connection: c ?? connection(name),
+      answered: { count: 0 },
+      answers: { count: 0 },
+      ...disk.known,
+    });
+  });
   vi.mocked(api.feed).mockResolvedValue(disk.feed ?? feed());
   vi.mocked(api.ghosts).mockResolvedValue(disk.ghosts ?? ghosts());
   vi.mocked(api.groups).mockResolvedValue(groups(...(disk.groups ?? [])));

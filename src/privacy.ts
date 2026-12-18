@@ -2,7 +2,17 @@
  * What the command and the app both say about what is private, and how they
  * divide what is not published. Words and types only, so that a page can use it.
  */
-import type { Change, Discarded, GroupView, ItemView, PersonView, PublishState, ReaderView, Sent } from "./views.ts";
+import type {
+  AcknowledgementView,
+  Change,
+  Discarded,
+  GroupView,
+  ItemView,
+  PersonView,
+  PublishState,
+  ReaderView,
+  Sent,
+} from "./views.ts";
 
 /** Shown before a private post is signed, and before one is published. */
 export const PRIVATE_WARNING =
@@ -18,6 +28,10 @@ export const PROFILE_PUBLIC = "Your handle, your bio and your public key become 
 
 /** Shown where the user adds a connection, which is in the profile. */
 export const CONNECTION_PUBLIC = "A connection is public: anyone who reads your profile can see whom you pull from.";
+
+/** Beside the choice of how well the user knows a connection: the step is in the profile. */
+export const TRUST_PUBLIC =
+  "Anyone can read this in your profile, and so can they. Older copies of your profile keep it after you change it.";
 
 /** Shown before a publish that commits something. It writes the index, which is not in the list of changes. */
 export const INDEX_NOTE = "The list of what you publish is updated too.";
@@ -54,6 +68,45 @@ export const AT_ONCE_NOTES: readonly string[] = [
   "The time of each thing you do can be seen by anyone, also for private posts. Two people who write to each other " +
     "privately, minutes apart, can be seen to be talking.",
 ];
+
+/** Shown the first time the user acknowledges something. `author` is what they call its author. */
+export const acknowledgeWarning = (author = "the author"): string =>
+  "Everyone who follows you can see that you acknowledged this, and when. " +
+  `If ${author} confirms it, ${author} keeps a signed copy that you cannot take back.`;
+
+/** Shown when the user takes back an acknowledgement that was confirmed. */
+export const CONFIRMED_COPY = "It was confirmed, and the confirmation holds a signed copy of it, which stays.";
+
+/** What one acknowledgement says about itself: whether it is confirmed, and what was read. */
+function acknowledgementNotes(a: AcknowledgementView): string[] {
+  return [
+    ...(a.confirmed ? ["confirmed"] : []),
+    ...(a.otherText ? ["another text of this version"] : a.earlier ? ["an earlier version"] : []),
+  ];
+}
+
+/**
+ * The line under an item that says who acknowledged it, as in "Acknowledged by
+ * Brian and Phil" or "Acknowledged by Brian, confirmed". Undefined when nobody did.
+ */
+export function acknowledgedLine(acknowledgements: readonly AcknowledgementView[]): string | undefined {
+  if (acknowledgements.length === 0) return undefined;
+  const each = acknowledgements.map((a) =>
+    [a.mine ? "you" : (a.name ?? `${a.publicKey.slice(0, 8)}…`), ...acknowledgementNotes(a)].join(", "),
+  );
+  const noted = acknowledgements.some((a) => acknowledgementNotes(a).length > 0);
+  return `Acknowledged by ${noted ? each.join("; ") : new Intl.ListFormat("en").format(each)}`;
+}
+
+/** What the user's own acknowledgement of someone else's item says, as in "You acknowledged this, and Phil confirmed". */
+export function ownAcknowledgement(a: AcknowledgementView, author: string): string {
+  const what = a.otherText
+    ? "You acknowledged another text of this version"
+    : a.earlier
+      ? "You acknowledged an earlier version"
+      : "You acknowledged this";
+  return a.confirmed ? `${what}, and ${author} confirmed` : what;
+}
 
 /** What to say where the user chose nobody. */
 export const ONLY_YOU = "Only you can read this.";

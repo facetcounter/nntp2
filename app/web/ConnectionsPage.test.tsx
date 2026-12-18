@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import type { Connections, Troubleshooting } from "../types.ts";
 import { api } from "./api.ts";
 import { ConnectionsPage } from "./ConnectionsPage.tsx";
-import { BRIAN, connection, connections, PHIL, serve, show } from "./testing.tsx";
+import { BRIAN, connection, connections, ME, PHIL, serve, show } from "./testing.tsx";
 
 vi.mock("./api.ts");
 
@@ -38,6 +38,15 @@ test("each connection has its name, address and last fetch, and no result until 
   expect(second!.getByText("Never")).toBeDefined();
   expect(second!.getByText("There is no copy.")).toBeDefined();
   expect(api.troubleshoot).not.toHaveBeenCalled();
+});
+
+test("the trust column has the step in short, and is empty when nothing was said or the text means nothing", async () => {
+  const trusted = (c: typeof brian, trust: string) => ({ ...c, connection: { ...c.connection, trust } });
+  const third = connection(ME, "third");
+  await open(connections([trusted(brian, "5"), phil, trusted(third, "high")]));
+  expect(screen.getByRole("columnheader", { name: "Trust" })).toBeDefined();
+  const trust = screen.getAllByTestId("connection-entry").map((e) => within(e).getAllByRole("cell")[0]!.textContent);
+  expect(trust).toEqual(["Long trusted", "", ""]);
 });
 
 test('"Test all" tests one at a time, and shows each result in its row', async () => {

@@ -8,5 +8,5 @@
   "port": 4000,
   "simulation": { "dir": "nntp2-sim" },
   "experiments": { "dir": "nntp2-experiments" },
-  "walkthrough": { "port": 4200, "chrome": "" }
+  "walkthrough": { "port": 4200, "chrome": "", "log": "walkthrough-runs" }
 }

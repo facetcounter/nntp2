@@ -123,3 +123,37 @@ without it is in functions of their own, in a file that does not start Chrome.
 
 `npm run smoke` writes a log and prints its summary, the tests above pass, and
 `npm run check` passes.
+
+## Result
+
+Built as planned. `scripts/walkthrough-log.ts` holds what can be tested
+without Chrome: reading the headings, checking the scenarios against them, the
+record of a run, the file and the summary. `scripts/walkthrough.ts` starts each
+scenario with `await scenario(number, title)`, from 1 to 38. 35 is left out.
+Its own `check()` also counts into the log, and each page keeps its calls in
+an observer that `Page.addScriptToEvaluateOnNewDocument` installs. The setting
+is `walkthroughLogDir` in `src/config.ts`. Tests are in
+`test/walkthroughlog.test.ts` and `test/config.test.ts`. The README,
+`docs/walkthrough.md`, the app skill and `.gitignore` changed with it.
+
+Differences from the plan:
+
+1. The check before Chrome starts reads `scenario()` from the script's own
+   source, since nothing has run yet. It also refuses a numbered heading with
+   no `scenario()`, and a scenario named twice, so that a new scenario cannot
+   be logged as part of the one before it. A heading whose section says "Only
+   by hand", as 35 does, needs none. A test runs the same check on the real
+   files, so `npm test` catches a missing `scenario()` too.
+2. Scenario 1 has a `scenario()`: the script checks that it is done.
+3. A page loses the observer's list when it goes to another page or reloads,
+   in `restart` and in scenario 23. `Page.go` and that reload take the list
+   first.
+4. The record has `result`, which is "running" until the run ends, then
+   "passed", "failed" or "stopped", in place of whether it passed. A check
+   outside every scenario, such as the errors in the pages at the end,
+   counts for the whole run.
+5. "Calls" totals `repository/publish`, `connection/pull`, and every other
+   route. The pages make calls at the same time, so the totals can be more
+   than the run's seconds. In the first smoke run, the rest was 75 s against
+   42 s of scenarios, most of it `repository/changes`, `feed/show` and
+   `identity/show`, which run together after every change.

@@ -1,5 +1,7 @@
 /** The page about the people you read: a test of each, and the form that adds one. */
 import { useEffect, useRef, useState } from "react";
+import { trustOf } from "../../src/profile.ts";
+import { SHORT } from "../../src/trust.ts";
 import type { ConnectionView } from "../types.ts";
 import { ErrorText, Notice, when } from "./common.tsx";
 import { AddConnection, ConnectionDialog, removedText } from "./Connections.tsx";
@@ -22,7 +24,7 @@ export function ConnectionsPage() {
   );
 }
 
-const COLUMNS = 5;
+const COLUMNS = 6;
 
 function YourConnections() {
   const { data, error } = useConnections();
@@ -71,6 +73,7 @@ function YourConnections() {
               <thead>
                 <tr>
                   <th scope="col">Name</th>
+                  <th scope="col">Trust</th>
                   <th scope="col">Address</th>
                   <th scope="col">Last fetched</th>
                   <th scope="col">Result</th>
@@ -101,6 +104,7 @@ function Entry(props: {
   const { publicKey, location } = c.connection;
   const { running, result, error, open } = tests.of(c);
   const name = connectionName(c);
+  const trust = trustOf(c.connection);
   const checks = open ? result : undefined;
   return (
     <tbody data-testid="connection-entry">
@@ -108,6 +112,7 @@ function Entry(props: {
         <th scope="row" tabIndex={-1} data-key={publicKey}>
           {name} <GhostMark publicKey={publicKey} name={name} />
         </th>
+        <td>{trust === undefined ? "" : SHORT[trust]}</td>
         <td>
           <code>{location}</code>
         </td>

@@ -8,15 +8,17 @@
  * `ghost` reads them.
  */
 import path from "node:path";
+import { latestOf, tally } from "./answers.ts";
 import { fewAtOnce, makeCopy, problemOf, readCopy } from "./copies.ts";
 import { buildThreads, contentKey, type FeedOptions, followerView, type GhostContent } from "./feed.ts";
 import { openPeek, type Peeked } from "./git.ts";
+import { isAcknowledgement } from "./acknowledgement.ts";
 import { isReaction, type Item, readItem } from "./item.ts";
 import { isMessage } from "./message.ts";
 import { isSealed } from "./private.ts";
-import type { Connection, Profile } from "./profile.ts";
+import { type Connection, type Profile, trustOf } from "./profile.ts";
 import { VERSION } from "./ref.ts";
-import type { Answers, GhostProgress, Ghosts, GhostView } from "./views.ts";
+import type { Answers, FollowerView, GhostProgress, Ghosts, GhostView } from "./views.ts";
 
 /** What one check of a post found. */
 export interface PostCheck {
@@ -155,7 +157,8 @@ export async function lookFor(missing: string, post: string, from: LookingFrom):
 /**
  * The highest version of one item in a repository, verified as that item by
  * that key. Undefined when it is not there, or is not a public reply that
- * the feed could show: one that fails, is private, a message or a reaction.
+ * the feed could show: one that fails, is private, a message, a reaction or an
+ * acknowledgement.
  * Throws when the repository cannot be read.
  */
 async function newestOf(repository: Peeked, author: string, id: string): Promise<Item | undefined> {
@@ -172,7 +175,7 @@ async function newestOf(repository: Peeked, author: string, id: string): Promise
   try {
     // With no encryption key: nothing private opens, and a private item is not a reply here.
     const item = await readItem(bytes, { author, id, version });
-    return isSealed(item) || isMessage(item) || isReaction(item) ? undefined : item;
+    return isSealed(item) || isMessage(item) || isReaction(item) || isAcknowledgement(item) ? undefined : item;
   } catch {
     return undefined;
   }
@@ -242,6 +245,8 @@ export async function listGhosts(
     readonly names: ReadonlyMap<string, string>;
     readonly options: FeedOptions & { readonly connections: ReadonlySet<string> };
   },
+  /** Since when each connection has followed each person in their profile, by the connection's public key. */
+  sinceOf: (follower: string) => Promise<ReadonlyMap<string, string>> = () => Promise.resolve(new Map()),
 ): Promise<Ghosts> {
   const { items, profiles, names, options } = library;
   const answersTo = new Map<string, GhostContent[]>();
@@ -273,6 +278,14 @@ export async function listGhosts(
         { ...options, roots: [...tops] },
       );
       const problem = problemOf(dir, publicKey);
+      const trust = line && trustOf(line);
+      const since = line && (await sinceOf(connection)).get(publicKey);
+      const others = await Promise.all(
+        [...profiles].flatMap(([follower, profile]) => {
+          const other = follower === connection ? undefined : lineFor(publicKey, profile);
+          return other === undefined ? [] : [withSince(followerView(follower, other, names), publicKey, sinceOf)];
+        }),
+      );
       return {
         publicKey,
         ...(line === undefined
@@ -283,12 +296,11 @@ export async function listGhosts(
                 location: line.location,
                 ...(line.handle === undefined ? {} : { handle: line.handle }),
                 ...(line.alias === undefined ? {} : { alias: line.alias }),
+                ...(trust === undefined ? {} : { trust }),
+                ...(since === undefined ? {} : { since }),
               },
             }),
-        others: [...profiles].flatMap(([follower, profile]) => {
-          const other = follower === connection ? undefined : lineFor(publicKey, profile);
-          return other === undefined ? [] : [followerView(follower, other, names)];
-        }),
+        others,
         located: locationsOf(publicKey, profiles).length > 0,
         answered: tally(answered.map((a) => a.item)),
         answers: tally(latestOf(theirs).filter((item) => item.refs[0]?.author === connection)),
@@ -305,19 +317,12 @@ export async function listGhosts(
   return { connection: { publicKey: connection, ...(name === undefined ? {} : { name }) }, ghosts: found };
 }
 
-/** The newest version of each piece of content. */
-function latestOf(items: readonly Item[]): Item[] {
-  const latest = new Map<string, Item>();
-  for (const item of items) {
-    const id = contentKey(item.key);
-    if (item.key.version > (latest.get(id)?.key.version ?? 0)) latest.set(id, item);
-  }
-  return [...latest.values()];
-}
-
-/** How many items there are, with the first and the latest time that one was made. */
-function tally(items: readonly Item[]): Answers {
-  const times = items.map((item) => item.created).sort((a, b) => Date.parse(a) - Date.parse(b));
-  const [first, latest] = [times[0], times.at(-1)];
-  return first === undefined || latest === undefined ? { count: 0 } : { count: times.length, first, latest };
+/** A follower of a ghost, with since when they have followed them. */
+async function withSince(
+  view: FollowerView,
+  ghost: string,
+  sinceOf: (follower: string) => Promise<ReadonlyMap<string, string>>,
+): Promise<FollowerView> {
+  const since = (await sinceOf(view.publicKey)).get(ghost);
+  return since === undefined ? view : { ...view, since };
 }

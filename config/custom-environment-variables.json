@@ -8,5 +8,5 @@
   "port": "PORT",
   "simulation": { "dir": "NNTP2_SIM_DIR" },
   "experiments": { "dir": "NNTP2_EXPERIMENTS_DIR" },
-  "walkthrough": { "port": "PORT", "chrome": "CHROME" }
+  "walkthrough": { "port": "PORT", "chrome": "CHROME", "log": "NNTP2_WALKTHROUGH_LOG" }
 }

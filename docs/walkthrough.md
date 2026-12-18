@@ -47,6 +47,8 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [34. Publish everything at once](#34-brian-publishes-everything-at-once) | Brian, Phil | Phil |
 | [35. Move to another place](#35-phil-moves-to-another-place) | Phil, Brian | Brian |
 | [36. See an answer to someone you do not follow in its thread](#36-facetcounter-test-sees-phils-answer-to-brian-in-its-thread) | Phil, Brian, facetcounter-test | facetcounter-test |
+| [37. Say how well you know someone](#37-phil-says-how-well-they-know-brian) | Phil, facetcounter-test | facetcounter-test |
+| [38. Acknowledge a post, and confirm that](#38-brian-acknowledges-phils-post-and-phil-confirms-it) | Phil, Brian, facetcounter-test | All three |
 
 Two actions come up in every scenario:
 
@@ -90,9 +92,16 @@ When you are done, stop the app and run `npm run experiment -- reset try-1`
 to delete the branch. See "Experiments on a branch" in the
 [README](../README.md#experiments-on-a-branch).
 
-`npm run walkthrough` runs scenarios 2 to 34 in Chrome by itself. It checks
-that scenario 1 is done, and does not do it. `npm run smoke` stops after
-scenario 3, and needs only Brian and Phil.
+`npm run walkthrough` runs every scenario but 35 in Chrome by itself. It
+checks that scenario 1 is done, and does not do it. `npm run smoke` stops
+after scenario 3, and needs only Brian and Phil.
+
+Each numbered heading here is also the name of a scenario in the log that
+each run writes, and in `scripts/walkthrough.ts`, which starts each scenario
+with `scenario()` and the same number and title. Change a heading in both
+places: the script refuses to start when they differ, or when a heading has no
+`scenario()`. A scenario done only by hand says "Only by hand" under its
+heading, as 35 does.
 
 ## 1. Everyone publishes their profile
 
@@ -715,6 +724,46 @@ by "brianKantor, as phil follows them", with Phil's answer under it, and "The
 reply was found, and is in its place." "Hide ghosts" under the post takes it out,
 and the stand-in is back.
 
+## 37. Phil says how well they know Brian
+
+Phil and Brian follow each other. facetcounter-test still follows only Phil.
+`npm run walkthrough` runs this one straight after 36.
+
+1. **Phil** presses "⋯" beside "brianKantor" in "Connections". The dialog says
+   since when Phil has followed Brian and Brian has followed Phil, and how often
+   each answered the other.
+2. **Phil** chooses "I know them well" under "How well you know them", reads
+   that anyone can read it, Brian too, and presses "Save and publish", then
+   "Close".
+3. **facetcounter-test** presses "Fetch", then the ghost beside "phil".
+
+**facetcounter-test sees**, on the page of people Phil answers or follows, "phil
+follows them as brianKantor. phil knows them well. phil has followed them since",
+and the day. That is what Phil said, and facetcounter-test does not follow Brian.
+
+## 38. Brian acknowledges Phil's post, and Phil confirms it
+
+Brian and Phil follow each other, and facetcounter-test follows only Phil.
+`npm run walkthrough` runs this one straight after 37.
+
+1. **Phil** posts "please read the house rules" and publishes.
+2. **Brian** presses "Fetch". Nothing under the post says that anyone
+   acknowledged it: reading it does not. Brian presses "Acknowledge" under it.
+   The first time, the app says that everyone who follows Brian can see this,
+   and that Phil would keep a signed copy. Brian presses "Acknowledge" in it,
+   sees "You acknowledged this", and publishes.
+3. **Phil** presses "Fetch", sees "Acknowledged by brianKantor" under the post,
+   presses "Confirm brianKantor", and publishes. The line now says
+   "Acknowledged by brianKantor, confirmed".
+4. **Brian** presses "Fetch".
+5. **facetcounter-test** presses "Fetch", then adds Brian again, as in scenario
+   4, with Brian's line from now, and presses "Fetch".
+
+**Brian sees** "You acknowledged this, and philLapsley confirmed".
+**facetcounter-test sees**, before adding Brian, the acknowledgement with ",
+confirmed", from the copy in Phil's confirmation, under the start of Brian's key.
+After adding Brian, it says "Acknowledged by brian, confirmed".
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -733,11 +782,14 @@ says how to choose.
 | "Post", with "Private" | `post create --to <connection> -m <text>`, or `--private` for only you |
 | "Reply" | `reply create <ref> -m <text>` |
 | A reaction, and taking it back | `reaction create <ref> <emoji>`, `reaction remove <ref> <emoji>` |
+| "Acknowledge", "Confirm", and "Take back" | `acknowledgement create <ref>`, the same with the acknowledgement's key, `acknowledgement remove <ref>` |
 | "Edit" | `item edit <content> --title <t> -m <text>` |
 | "Remove" | `item remove <content>` |
 | "Remove", in the list of what stops a publish | `item remove <content>/<version>`, or `file remove <name>` for an image |
 | "Find", in "Add connection" | `connection find <GitHub username or address>` |
-| "Add and publish" | `connection create <location> --alias <display name> --key <public key>` |
+| "Add and publish" | `connection create <location> --alias <display name> --key <public key> --trust <1-5>` |
+| "Save and publish", under "How well you know them" | `connection edit <name> --trust <1-5, or none>` |
+| "⋯" beside a connection | `connection show <name>` |
 | "Remove", for a connection | `connection remove <name>` |
 | "Fetch" | `connection pull`, then `group pull` |
 | "Troubleshoot", and "Test" on the page of connections | `connection troubleshoot <name or address>` |

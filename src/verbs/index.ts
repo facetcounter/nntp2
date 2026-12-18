@@ -2,11 +2,13 @@
 import { appCheck, appShow, appUpdate } from "./app.ts";
 import {
   connectionCreate,
+  connectionEdit,
   connectionFind,
   connectionList,
   connectionMove,
   connectionPull,
   connectionRemove,
+  connectionShow,
   connectionTroubleshoot,
 } from "./connection.ts";
 import { feedShow } from "./feed.ts";
@@ -19,6 +21,7 @@ import { messageCreate } from "./message.ts";
 import { motionCreate, motionPull } from "./motion.ts";
 import { postCreate } from "./post.ts";
 import { reactionCreate, reactionRemove } from "./reaction.ts";
+import { acknowledgementCreate, acknowledgementRemove } from "./acknowledgement.ts";
 import { replyCreate } from "./reply.ts";
 import { resultCreate } from "./result.ts";
 import {
@@ -49,8 +52,10 @@ export const VERBS: readonly Verb[] = [
   repositorySet,
   repositoryMove,
   connectionList,
+  connectionShow,
   connectionFind,
   connectionCreate,
+  connectionEdit,
   connectionRemove,
   connectionPull,
   connectionMove,
@@ -69,6 +74,8 @@ export const VERBS: readonly Verb[] = [
   replyCreate,
   reactionCreate,
   reactionRemove,
+  acknowledgementCreate,
+  acknowledgementRemove,
   motionCreate,
   motionPull,
   voteCreate,

@@ -123,6 +123,13 @@ all" there tests whether you can read each of them, and says what is wrong and
 what to do. If a fetch does not work, "Troubleshoot" beside the connection opens
 that page and tests that one.
 
+"How well you know them", when you add someone and in their details, says it
+in your profile, on a scale of five steps: from "I know them slightly" to "I
+have known and trusted them for a long time". It is optional, and public for
+good, as [Trust](#trust) says. The details, which "⋯" beside a connection opens,
+also say since when each of you has followed the other, and how often each
+answered the other.
+
 ### When someone you read has moved
 
 Someone can move their repository to another host. Their profile then says where
@@ -233,6 +240,32 @@ reaction, so it suits a few people and not a large group. Someone whose profile
 was signed before there were private posts cannot be chosen until they sign it
 again, which the app offers them. "Private items" in the
 [format](docs/format.md) has the encryption.
+
+### Acknowledgements
+
+Brian can tell Phil, with a signature, that they read one version of
+Phil's post: Brian **acknowledges** it. Phil can then sign that back: Phil
+**confirms** it.
+Afterwards Phil knows from Brian's signature that Brian read exactly that
+text, and Brian knows from Phil's that Phil has seen it. Each is an item in
+its signer's own tree, as a reaction is. "Acknowledgements" in the
+[format](docs/format.md) has the rules.
+
+1. **It tells everyone who follows you, for good.** A public acknowledgement
+   says that you read the post, and when. One of a private post is sealed to
+   its readers, as a reply is.
+2. **Nothing acknowledges by itself.** Opening, scrolling past, replying and
+   reacting do not. Only "Acknowledge" and "Confirm" do.
+3. **A confirmation keeps a copy.** It holds Brian's acknowledgement, signed
+   by Brian. If Brian takes it back, anyone with Phil's tree can still check
+   both signatures.
+4. **It stops at two steps.** Phil cannot know that Brian saw the
+   confirmation without a third, which would need a fourth, without end.
+   Each has signed, and each knows that the other has. The app says no more.
+5. **It names the exact text.** It holds the SHA-256 of the file it
+   acknowledges. If the author changes that version in place, the reader says
+   that another text of the version was acknowledged. An edit is a new
+   version, and an acknowledgement of an earlier one stays.
 
 ### Messages
 
@@ -361,6 +394,39 @@ There are three separate questions, and they have different answers.
 A connection is public: anyone who reads your profile sees whom you pull
 from.
 
+#### How well you know someone
+
+A `connection` line can have a `trust` from 1 to 5, as "Connections" in the
+[format](docs/format.md) defines. It says how far the owner of the profile
+knows and trusts the person, and not what kind of relationship it is. It is no
+proof that anyone checked a public key, and it changes nothing else: not what is
+fetched, not the order of the feed, and not who can read a private post.
+
+1. Nothing is chosen for you, and saying nothing is no low step. No step is a
+   bad word about anyone.
+2. It is public and signed. The person it is about can read it, and can
+   neither refuse it nor take it down. Each change is a commit, so anyone can
+   see when it went up or down, and older copies of your profile keep it.
+3. Only you set it. A line that someone sends you with a `trust` in it sets
+   none: "Add connection" takes it out.
+4. The app shows it in words, from `src/trust.ts`, and the file holds the
+   number, so the words can change and the numbers keep their meaning.
+5. The reader shows the step of each of your connections, what a connection says
+   about you, and on the page of a ghost what each of your connections who
+   follows them says.
+
+Since when someone has followed someone is worked out from the history of the
+profile, with `src/since.ts`, and stored nowhere: the `updated` time of the
+oldest version in the unbroken run of versions with the line. Someone removed
+and added again counts from the last time. It is a claim and no proof: the owner
+can sign any time and rewrite their history, and a lost history gives a later
+day. The history of a connection's profile is in their copy, so this works for
+a ghost too, with no copy of the ghost. At most 1,000 versions are read.
+
+How often you and a connection answered each other is plain counts of replies
+and reactions, the private ones you can open too, but no group messages. Only
+you see them, and they are never written.
+
 Names come from your own connections, never from what anyone else claims.
 The reader shows a connection by your alias for them, else by the handle
 your connection recorded. Anyone else, such as the author of a placeholder,
@@ -377,7 +443,10 @@ verifies the items it shows and builds threads by matching `ref` headers
 against the keys it has seen. A response shows up for a reader only if
 that reader pulls from the responder. Reactions are counted from the
 reactions in those trees, each person once for each emoji. The count is
-worked out when the feed is built and is stored nowhere.
+worked out when the feed is built and is stored nowhere. Acknowledgements are
+found the same way, with each person counted once, and a confirmation adds
+the acknowledgement it holds a copy of. They are in no thread, and they do not
+move one up the feed.
 
 Content can be missing at any time. The reader shows a placeholder for what
 is missing and keeps everything else. The cases are listed under "What a
@@ -404,8 +473,9 @@ people's is fetched or shown until you ask.
    once, and there is none when it brought none. Only the author of what is
    missing counts: an answer to a connection, further down under a stand-in, is
    no answer to a ghost. It opens a page with each ghost, what your
-   connections' profiles say about them, and what your connection wrote to them,
-   also what is in the feed under a stand-in.
+   connections' profiles say about them, with how well and since when each
+   follows them, and what your connection wrote to them, also what is in the
+   feed under a stand-in.
 4. "Preview their posts", on that page, copies the ghost's repository and shows
    their public posts. "Check for ghosts", under a connection's post, copies the
    repository of each ghost that its author follows, and shows their replies in
@@ -487,7 +557,7 @@ src/own/keyfile.ts the key file, and keeping it out of git
 src/own/bytes.ts keeping the exact bytes of your signed files, whatever git is set up to do
 src/own/profile.ts your profile and its connections
 src/own/repository.ts cloning me/, and your status
-src/own/items.ts new items, images, edits, removals, reactions
+src/own/items.ts new items, images, edits, removals, reactions, acknowledgements
 src/own/upgrade.ts signing your files again in the newest format
 src/own/host.ts  what of yours your repository has, after a push that failed
 src/own/publish.ts what is not published yet, writing the index, and publishing
@@ -498,7 +568,11 @@ src/tree.ts      reads and verifies one user's tree, or yours and your connectio
 src/copies.ts    making, updating, reading and deleting a copy of someone you do not follow (Node only)
 src/ghosts.ts    the people your connections answer, what is known about them, and looking for their missing replies (Node only)
 src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
-src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, names
+src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, acknowledgements, names
+src/acknowledgement.ts the rules of an acknowledgement and a confirmation, for the writer and the reader
+src/answers.ts   how often one person answered another: counts of replies and reactions
+src/since.ts     since when someone has followed each connection, from the history of their profile (Node only)
+src/trust.ts     the words for each step of how well someone knows a connection
 src/connections.ts copies of your connections: find, connect, disconnect, list, clone, fetch, verify (Node only)
 src/troubleshoot.ts tests what fetching one connection needs, and says what to do (Node only)
 src/update.ts    bringing this copy of the code up to date, and why it cannot be (Node only)
@@ -554,10 +628,13 @@ nntp2 repository move <git-url> [--push <git-url>] [--yes]
                                                publish at another address from now on, and at the old one too
 nntp2 repository move --finish [--yes]         stop publishing at the old address
 nntp2 connection list                          list your connections and their copies
+nntp2 connection show <name or public key>     say since when, how well and how often, from what is on disk
 nntp2 connection find <GitHub username or address>
                                                see whose profile is there, and add nothing
-nntp2 connection create <location> [--alias <a>] [--key <public key>]
+nntp2 connection create <location> [--alias <a>] [--key <public key>] [--trust <1-5>]
                                                add a pull connection, copy their repository and publish your profile
+nntp2 connection edit <name or public key> --trust <1-5, or none>
+                                               say how well you know a connection, and publish your profile
 nntp2 connection remove <name or public key>   remove a connection and its copy, and publish your profile
 nntp2 connection pull                          fetch every connection, resetting each copy to theirs
 nntp2 connection move <name or public key> [<address>] [--yes]
@@ -582,6 +659,9 @@ nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>]
 nntp2 reply create <ref> [-m <text>]           respond to an item
 nntp2 reaction create <ref> <emoji>            add a reaction
 nntp2 reaction remove <ref> <emoji>            take back a reaction of yours
+nntp2 acknowledgement create <ref>             tell the author you read that version, or confirm
+                                               an acknowledgement of your own item
+nntp2 acknowledgement remove <ref>             take back your acknowledgement or your confirmation
 nntp2 motion create --title <t> --option <o>... --voter <who>... --closes <time> [--quorum <n>] [--pass <n>]
       [--required <who>...] [--private] [--not-voting] [-m <text>]
                                                start a vote among connections who follow you
@@ -648,8 +728,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    **Your profile comes first, and publishes itself.** Nothing that changes
    what you wrote or whom you follow runs until your profile is published, so
    nobody can find a post and not who wrote it. After that, each command that
-   signs your profile, which are `identity set`, `connection create` and
-   `connection remove`, publishes it at once, and leaves your posts to wait
+   signs your profile, which are `identity set`, `connection create`,
+   `connection edit` and `connection remove`, publishes it at once, and leaves your posts to wait
    for `repository publish`. If publishing fails, as with no network, the
    change is saved, the command says why on standard error, and it still exits
    0, because it did what you asked. `repository publish --only profile` tries
@@ -783,6 +863,19 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    `reaction remove` deletes every reaction of yours with that emoji on that
    content, from your own tree, and says whether one was published, as
    `item remove` does. Neither publishes.
+
+   `acknowledgement create` acknowledges the version `<ref>` names, or the
+   latest you have when it names none, as "Acknowledgements" in the
+   [format](docs/format.md) defines it. It reads that file from your tree or a
+   connection's copy and signs the SHA-256 of its exact bytes, so the file has
+   to be on this machine. Given the key of someone's acknowledgement of your own
+   item, it confirms it, with a copy. It refuses your own item, a confirmation,
+   and a message, and writes nothing when you already acknowledged that
+   version. It says first what an acknowledgement tells everyone.
+   `acknowledgement remove` deletes yours of that content, of the version given
+   or of every version, and says when one was confirmed: the confirmation keeps
+   a copy. `feed show` prints who acknowledged each item under it, as in
+   "Acknowledged by brianKantor, confirmed".
 9. `item edit` signs the next version of your own content. `<content>` is a
    content id, or a reference with your public key. It keeps the earlier
    versions, the `type` and every `ref`, each image that the new text still
@@ -937,6 +1030,13 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     showed. With `--yes` it does not ask. Signing again replaces your earlier
     signature. More than half of the voters signing the same result makes it
     final. See "Votes" in the [format](docs/format.md).
+22. `connection edit` sets the `trust` in a connection's line, which says how
+    well you know them, from 1 to 5, or takes it out with `--trust none`. It
+    keeps the place of the line and everything else in it, and signs nothing
+    when the line says that already. `connection show` says since when each of
+    you has followed the other, what their profile says about you, and how often
+    each answered the other. It reads only what is on disk. See
+    [How well you know someone](#how-well-you-know-someone).
 
 ### The local app
 
@@ -1093,6 +1193,14 @@ The feed:
    same code as `nntp2 reply create` and `nntp2 reaction create`, and the top of the page
    then shows there is something to publish. Taking a reaction back says
    whether others may have it.
+   Below them is who acknowledged the item, as in "Acknowledged by brianKantor
+   and philLapsley", with ", confirmed" after each that its author confirmed.
+   Someone else's item has "Acknowledge". The first time, it says what that
+   tells everyone who follows you. It then says "You acknowledged this", and
+   "You acknowledged this, and philLapsley confirmed" once they have, with
+   "Take back". Your own item has "Confirm" and the name for each that you have
+   not confirmed, and "Confirm all" when there are more. These run the same
+   code as `nntp2 acknowledgement create` and `remove`.
 5. Your own posts and replies have "Edit", which opens the text, and for a
    post the title, in place, and "Remove", which asks in a dialog and removes
    every version. The dialog says whether it was ever published. They run the
@@ -1146,13 +1254,17 @@ Pulling from your connections:
    against the one they gave you. If you have only their address, "Show their
    public key" reads it first. "Add and publish" then runs the same code as
    `nntp2 connection create`, and publishes your profile. Beside it, the form
-   says that a connection is public.
+   says that a connection is public. "How well you know them" is optional and
+   starts at "Not said". A `trust` in a line that you paste is taken out.
 2. For each connection in your profile, "Fetch" copies their
    repository into `connections/` if there is no copy, and fetches it and
    resets it to theirs if there is, as `nntp2 connection pull` does.
 3. "⋯" beside a connection shows their verified profile, their public key
-   and when the copy was last fetched. It is on the page of
-   connections too. Under their name is a warning if the profile is missing,
+   and when the copy was last fetched, and what `nntp2 connection show` says:
+   since when each of you has followed the other, how well they say they know
+   you, and how often each answered. "How well you know them" there starts at
+   what is saved, and "Save and publish" runs the same code as
+   `nntp2 connection edit`. It is on the page of connections too. Under their name is a warning if the profile is missing,
    fails verification, or is signed by a different public key than your
    connection names, or if any file in their tree fails verification.
 4. "Remove", under "⋯" and on the page of connections, asks first. "Remove and
@@ -1166,7 +1278,7 @@ Pulling from your connections:
    the form cannot read an address, and then shows the checks
    in the form.
 7. **The page of connections**, which "Connections" at the top opens, is a table
-   of the people you read: their name, their address, when they were last
+   of the people you read: their name, how well you know them, their address, when they were last
    fetched, and a result, which is empty until you test them. "Test" runs the
    same code as `nntp2 connection troubleshoot` and shows its checks under the
    row. "Test all" tests them one at a time. What is wrong shows under its row
@@ -1380,6 +1492,14 @@ npm run smoke                            the same, but only its first scenarios
    none yet. It runs the user it names, and can be given more than once, on a
    copy of this checkout with one more version of the format in it. Only such
    a copy can read what it signs, so it refuses to run without `--branch`.
+9. Each run of `walkthrough` or `smoke` writes a log, however it ends, to
+   `walkthrough-runs/<started>.json`, such as `20261217T091500Z.json`, in
+   UTC. It has each scenario's seconds and checks, and the calls its pages
+   made to the app, added up by route. At the end the run prints the five
+   slowest scenarios and the seconds in calls to publish, to fetch and to the
+   rest, so that two runs can be compared. The setting `walkthrough.log` puts
+   the logs in another folder, such as one that every worktree shares, since
+   a folder in a worktree goes when the worktree is removed.
 
 `npm test` uses temporary repositories and never the network.
 
@@ -1406,6 +1526,7 @@ finds the same ones. A leading `~` means your home directory.
 | `experiments.dir`  | `nntp2-experiments` | `NNTP2_EXPERIMENTS_DIR` |
 | `walkthrough.port` | `4200`         | `PORT`               |
 | `walkthrough.chrome` | none: the usual places | `CHROME`     |
+| `walkthrough.log`  | `walkthrough-runs` | `NNTP2_WALKTHROUGH_LOG` |
 
 `port` is where the local app listens, and where `npm run sim` starts
 counting. The walkthrough has a port of its own, so that it can run beside

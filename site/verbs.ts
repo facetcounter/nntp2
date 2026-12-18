@@ -93,6 +93,11 @@ export const VERBS: readonly Verb[] = [
     does: "Lists your connections, each with their verified profile, when their copy was fetched, and any warning.",
   },
   {
+    name: "connection show",
+    changes: false,
+    does: "Says since when you and one connection have followed each other, how well each says they know the other, and how often each answered. It reads only what is on disk.",
+  },
+  {
     name: "connection find",
     changes: false,
     does: "Looks through someone's GitHub account, or at an address, and shows whose verified profile is there. It adds nothing.",
@@ -102,6 +107,12 @@ export const VERBS: readonly Verb[] = [
     changes: true,
     context: "connecting",
     does: "Adds a connection from the line someone gave you, and copies their repository. It shows their public key for you to check, and publishes your profile.",
+  },
+  {
+    name: "connection edit",
+    changes: true,
+    context: "connecting",
+    does: "Says in your profile how well you know a connection, on a scale of five steps, or takes that out, and publishes your profile. Anyone can read it, and so can they.",
   },
   {
     name: "connection remove",
@@ -135,7 +146,7 @@ export const VERBS: readonly Verb[] = [
     name: "ghost list",
     changes: false,
     context: "connecting",
-    does: "Lists the ghosts of one connection: the people they answer or follow, and you do not, with what their profile calls each.",
+    does: "Lists the ghosts of one connection: the people they answer or follow, and you do not, with what their profile calls each, how well they know them and since when.",
   },
   {
     name: "ghost preview",
@@ -206,6 +217,18 @@ export const VERBS: readonly Verb[] = [
     changes: true,
     context: "removing",
     does: "Takes your emoji back by deleting your file. It says whether it was ever published: then copies may remain.",
+  },
+  {
+    name: "acknowledgement create",
+    changes: true,
+    context: "signing",
+    does: "Tells the author, and everyone who follows you, that you read one version of their item: it signs the hash of that file's exact bytes. Given an acknowledgement of your own item, it confirms it, with a signed copy.",
+  },
+  {
+    name: "acknowledgement remove",
+    changes: true,
+    context: "removing",
+    does: "Takes your acknowledgement or your confirmation back by deleting your file. A confirmation of yours that someone else holds keeps its copy.",
   },
   {
     name: "motion create",

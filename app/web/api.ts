@@ -1,7 +1,9 @@
 /** Calls the local app's server. Every call returns parsed JSON or throws. */
 import type {
+  Acknowledged,
   ApiError,
   AppState,
+  ConnectionDetails,
   Connections,
   Feed,
   FoundConnections,
@@ -21,6 +23,8 @@ import type {
   Signed,
   Status,
   Troubleshooting,
+  Trust,
+  Unacknowledged,
   Unreacted,
 } from "../types.ts";
 
@@ -62,8 +66,13 @@ export const api = {
   connections: () => call<Connections>("GET", "connection/list"),
   /** `who` is a username on GitHub or an address. */
   find: (who: string) => call<FoundConnections>("POST", "connection/find", { who }),
-  connect: (request: { location: string; alias?: string; key?: string }) =>
+  connect: (request: { location: string; alias?: string; key?: string; trust?: Trust }) =>
     call<Connections>("POST", "connection/create", request),
+  /** `name` is what the connection is called, or its public key. `null` takes the step out. */
+  editConnection: (request: { name: string; trust: Trust | null }) =>
+    call<Connections>("POST", "connection/edit", request),
+  /** What is known about one connection. `name` is its public key, or what it is called. */
+  connection: (name: string) => call<ConnectionDetails>("GET", `connection/show?name=${encodeURIComponent(name)}`),
   refresh: () => call<Connections>("POST", "connection/pull"),
   /** `who` is a connection's public key or an address. */
   troubleshoot: (who: string) => call<Troubleshooting>("POST", "connection/troubleshoot", { who }),
@@ -104,6 +113,9 @@ export const api = {
   reply: (request: { ref: string; text: string }) => call<Signed>("POST", "reply/create", request),
   react: (request: { ref: string; emoji: string }) => call<Reacted>("POST", "reaction/create", request),
   unreact: (request: { ref: string; emoji: string }) => call<Unreacted>("POST", "reaction/remove", request),
+  /** Acknowledges the version `ref` names, or confirms it when it is an acknowledgement of your own item. */
+  acknowledge: (ref: string) => call<Acknowledged>("POST", "acknowledgement/create", { ref }),
+  unacknowledge: (ref: string) => call<Unacknowledged>("POST", "acknowledgement/remove", { ref }),
   /** `leaveOut` signs a private one again although some of its readers cannot be reached. */
   edit: (request: { ref: string; title?: string; text: string; leaveOut?: boolean }) =>
     call<Signed>("POST", "item/edit", request),

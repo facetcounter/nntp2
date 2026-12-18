@@ -40,11 +40,18 @@ async function open(change: Parameters<typeof serve>[0] = {}) {
       ["stray"],
     ),
     feed: feed(
-      thread(
-        item(ME, "mine", { title: "Hello", text: `A cat: ![A cat](files/${image.name})`, files: [image.name] }),
-        [thread(item(BRIAN, "answer"))],
-        [{ emoji: "👍", count: 2, mine: true, names: ["brian"], people: [ME, BRIAN] }],
-      ),
+      {
+        ...thread(
+          item(ME, "mine", { title: "Hello", text: `A cat: ![A cat](files/${image.name})`, files: [image.name] }),
+          [thread(item(BRIAN, "answer"))],
+          [{ emoji: "👍", count: 2, mine: true, names: ["brian"], people: [ME, BRIAN] }],
+        ),
+        // One to confirm, and one that is confirmed.
+        acknowledgements: [
+          { publicKey: BRIAN, name: "brian", mine: false, key: `${BRIAN}/ack/1`, version: 1 },
+          { publicKey: PHIL, name: "phil", mine: false, key: `${PHIL}/ack/1`, version: 1, confirmed: true },
+        ],
+      },
       { missing: { ref: `${PHIL}/gone`, author: PHIL }, replies: [thread(item(ME, "reply"))], reactions: [] },
     ),
     publish: unpublished({
@@ -78,8 +85,13 @@ test("the feed and the connections, with an image, a placeholder and a warning",
   await expectAccessible(container);
 });
 
-test("an open edit, an open reply and the emoji to add", async () => {
+test("an open edit, an open reply, the emoji to add, and acknowledgements", async () => {
   const { user, container } = await open();
+  expect(press("Confirm brian")).toBeDefined();
+  await user.click(press("Acknowledge"));
+  expect(screen.getByRole("dialog", { name: "Acknowledge this?" })).toBeDefined();
+  await expectAccessible(container);
+  await user.click(press("Cancel"));
   await user.click(press("Edit"));
   await user.click(press("Reply"));
   await user.click(press("Add a reaction"));
@@ -268,6 +280,16 @@ test.each([
   const { user, container } = await open();
   await user.click(press(name));
   expect(screen.getByRole("dialog", { name: title })).toBeDefined();
+  await expectAccessible(container);
+});
+
+test("the details of a connection, with what is known about them and how well the user knows them", async () => {
+  const answers = { count: 2, first: "2026-05-03T10:00:00Z", latest: "2026-06-03T10:00:00Z" };
+  const known = { since: answers.first, theirs: { follows: true, trust: 4 as const }, answered: answers, answers };
+  const { user, container } = await open({ known });
+  await user.click(press("Details of brian"));
+  await screen.findByText("brian knows you well.");
+  await user.selectOptions(screen.getByRole("combobox", { name: "How well you know them" }), "I know them solidly");
   await expectAccessible(container);
 });
 

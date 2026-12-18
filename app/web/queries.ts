@@ -43,6 +43,8 @@ const PUBLISH_PROFILE = [...PUBLISH, "profile"];
 const APP = ["app"];
 const SERVER = ["server"];
 const GHOSTS = ["ghosts"];
+/** The key of what is known about one connection, before its public key. */
+const CONNECTION = ["connection"];
 const GROUPS = ["groups"];
 
 export const useStatus = () => useQuery({ queryKey: STATUS, queryFn: api.status });
@@ -356,6 +358,16 @@ export const useDisconnect = () =>
     failed: "Could not remove the connection.",
     done: "Removed the connection.",
   });
+/** Says how well you know a connection, and publishes your profile. */
+export const useEditConnection = () =>
+  useProfileChange(CONNECTIONS, api.editConnection, {
+    doing: "Saving how well you know them…",
+    failed: "Could not save how well you know them.",
+    done: "Saved how well you know them.",
+  });
+/** What is known about one connection, by its public key. */
+export const useConnection = (publicKey: string) =>
+  useQuery({ queryKey: [...CONNECTION, publicKey], queryFn: () => api.connection(publicKey) });
 /** Reads a connection at another address, or comes back with a question. */
 export const useMoveConnection = () =>
   useProfileChange(CONNECTIONS, api.moveConnection, {
@@ -511,6 +523,24 @@ export const useUnreact = () =>
     doing: "Taking back your reaction…",
     failed: "Could not take back your reaction.",
     done: "Took back your reaction.",
+  });
+export const useAcknowledge = () =>
+  useContentChange(FEED, feedFrom(api.acknowledge), {
+    doing: "Saving your acknowledgement…",
+    failed: "Could not save your acknowledgement.",
+    done: "Saved your acknowledgement.",
+  });
+export const useConfirm = () =>
+  useContentChange(FEED, feedFrom(api.acknowledge), {
+    doing: "Saving your confirmation…",
+    failed: "Could not save your confirmation.",
+    done: "Saved your confirmation.",
+  });
+export const useUnacknowledge = () =>
+  useContentChange(FEED, api.unacknowledge, {
+    doing: "Taking back your acknowledgement…",
+    failed: "Could not take back your acknowledgement.",
+    done: "Took back your acknowledgement.",
   });
 export const useEdit = () =>
   useContentChange(FEED, feedFrom(api.edit), {

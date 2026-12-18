@@ -4,10 +4,12 @@ import type { ConnectionView } from "../types.ts";
 import { Dialog, ErrorText, Notice, when } from "./common.tsx";
 import { FindConnection } from "./FindConnection.tsx";
 import { GhostMark } from "./Ghost.tsx";
+import { Known, TrustForm } from "./ConnectionDetails.tsx";
 import { ChangeAddress } from "./Follow.tsx";
 import { connectionName } from "./names.ts";
 import { useConnections, useConnectionsBusy, useDisconnect } from "./queries.ts";
 import { Troubleshoot } from "./Troubleshoot.tsx";
+import { ChooseTrust } from "./Trust.tsx";
 import { useAddConnection } from "./useAddConnection.ts";
 import { useConnectionDialog } from "./useConnectionDialog.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
@@ -170,6 +172,8 @@ export function ConnectionDialog(props: {
           {w}
         </p>
       ))}
+      <Known c={c} />
+      <TrustForm c={c} />
       <dl className="small">
         <dt>Public key</dt>
         <dd>
@@ -258,6 +262,7 @@ export function AddConnection(props: { onDone: () => void; line?: string; dismis
         <p className="muted small">
           The display name is what you call them. It starts as their handle, and changing it changes nothing for them.
         </p>
+        <ChooseTrust value={fields.trust} onChange={fields.setTrust} disabled={saving} />
         <label>
           Connection
           <textarea

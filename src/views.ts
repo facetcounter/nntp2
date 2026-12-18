@@ -2,7 +2,7 @@
  * What the tool reports about a user and their connections. Types only, with no
  * Node code, so the local app's front end can share them.
  */
-import type { Connection, Profile } from "./profile.ts";
+import type { Connection, Profile, Trust } from "./profile.ts";
 
 /** How far a user has got with setting up their content repository. */
 export type Stage = "no-repo" | "no-key" | "no-profile" | "not-published" | "ready";
@@ -104,6 +104,30 @@ export interface Connections {
    * accounts for. Nothing is read from them, and the next fetch deletes them.
    */
   readonly strays: readonly string[];
+}
+
+/** What is known about one connection, from what is on disk. See "Trust" in the README. */
+export interface ConnectionDetails {
+  /** As `connection list` gives it. */
+  readonly connection: ConnectionView;
+  /** Since when the user has followed them, as the history of the user's profile says. */
+  readonly since?: string;
+  /** What their profile says about the user. Absent when it could not be read, because then nobody knows. */
+  readonly theirs?: TheirLine;
+  /** The user's replies and reactions to them. */
+  readonly answered: Answers;
+  /** Their replies and reactions to the user. */
+  readonly answers: Answers;
+}
+
+/** What a connection's profile says about the user. */
+export interface TheirLine {
+  /** Whether it has a line for the user. */
+  readonly follows: boolean;
+  /** How well they say they know the user, when the line says a step. */
+  readonly trust?: Trust;
+  /** Since when they have followed the user, as the history of their profile says. */
+  readonly since?: string;
 }
 
 /** A repository that may be someone to connect to. */
@@ -329,6 +353,10 @@ export interface FollowerView {
   /** What the line says the ghost calls themselves, and the name the follower gives them. */
   readonly handle?: string;
   readonly alias?: string;
+  /** How well the follower says they know the ghost, when the line says a step. */
+  readonly trust?: Trust;
+  /** Since when the follower has followed the ghost, as the history of their profile says. Only `ghost list` gives it. */
+  readonly since?: string;
 }
 
 /** Someone who can read a private item. */
@@ -359,6 +387,26 @@ export interface ReactionView {
   readonly names: readonly string[];
   /** The public key of each person who added it. */
   readonly people: readonly string[];
+}
+
+/** Someone who acknowledged one piece of content. See "Acknowledgements" in docs/format.md. */
+export interface AcknowledgementView {
+  /** Who acknowledged it. */
+  readonly publicKey: string;
+  /** What you call them, if you have a name for them. */
+  readonly name?: string;
+  /** Whether it is you. */
+  readonly mine: boolean;
+  /** `<public key>/<contentid>/<version>` of the acknowledgement, which "Confirm" confirms. */
+  readonly key: string;
+  /** The version they acknowledged. */
+  readonly version: number;
+  /** Set when that version is earlier than the one shown. */
+  readonly earlier?: true;
+  /** Set when you have that version and its file is not the one they read: its author changed it in place. */
+  readonly otherText?: true;
+  /** Set when the author of the content confirmed it. */
+  readonly confirmed?: true;
 }
 
 /** Content that something here responds to, and that is not here. */
@@ -400,6 +448,8 @@ export interface ThreadView {
   readonly replies: readonly ThreadView[];
   /** Reactions, most added first. */
   readonly reactions: readonly ReactionView[];
+  /** Who acknowledged it, each person once, the earliest first. Absent when nobody did. */
+  readonly acknowledgements?: readonly AcknowledgementView[];
 }
 
 export interface Feed {
@@ -442,6 +492,10 @@ export interface GhostView {
     readonly location: string;
     readonly handle?: string;
     readonly alias?: string;
+    /** How well the connection says they know them, when the line says a step. */
+    readonly trust?: Trust;
+    /** Since when the connection has followed them, as the history of the connection's profile says. */
+    readonly since?: string;
   };
   /** Every other connection of yours that follows them. */
   readonly others: readonly FollowerView[];
@@ -593,6 +647,14 @@ export interface Signed {
 
 /** What reacting gives. There is no `key` when you already had that emoji there, and nothing was written. */
 export type Reacted = Partial<Pick<Signed, "key">> & Pick<Signed, "feed" | "notes">;
+
+/** What acknowledging gives. There is no `key` when you had already acknowledged or confirmed that version. */
+export type Acknowledged = Reacted;
+
+/** What taking an acknowledgement back gives. `confirmed` is set when one that was removed had been confirmed. */
+export interface Unacknowledged extends Unreacted {
+  readonly confirmed?: true;
+}
 
 /** What taking a reaction back gives: the feed, how many reactions were removed, and whether one was published. */
 export interface Unreacted extends Feed {

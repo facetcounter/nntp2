@@ -1,9 +1,10 @@
 /**
- * The user's own items: posts, replies, edits, reactions and removals.
+ * The user's own items: posts, replies, edits, reactions, acknowledgements and removals.
  * Takes every path as an argument. See `src/config.ts` for where they are.
  */
 import fs from "node:fs/promises";
 import path from "node:path";
+import { ACKNOWLEDGEMENT_TYPE, acknowledgementBody, isAcknowledgement } from "../acknowledgement.ts";
 import { exists } from "../files.ts";
 import { cleanImage, FILE_NAME, filesIn, ImageError, imageMarkdown, MAX_IMAGES } from "../image.ts";
 import {
@@ -16,7 +17,7 @@ import {
   reactionEmoji,
   writeItem,
 } from "../item.ts";
-import type { Identity } from "../keys.ts";
+import type { Bytes, Identity } from "../keys.ts";
 import { isMessage, type Member } from "../message.ts";
 import type { Reader } from "../private.ts";
 import { ID, type Ref } from "../ref.ts";
@@ -248,6 +249,8 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     if (versions.length === 0) throw new Error(`you have no content ${id}`);
     const latest = versions.reduce((a, b) => (b.key.version > a.key.version ? b : a));
     if (isReaction(latest)) throw new Error("a reaction cannot be edited. Remove it and react again.");
+    if (isAcknowledgement(latest))
+      throw new Error("an acknowledgement cannot be edited. Remove it and acknowledge again.");
     if ((latest.to === undefined) !== (change.readers === undefined)) {
       throw new Error("an edit cannot make private content public, or public content private");
     }
@@ -323,6 +326,57 @@ export async function unreact(meDir: string, identity: Identity, ref: Ref, emoji
     await keepOwnBytes(meDir, identity.publicKey);
     const found = await ownReactions(meDir, identity, ref, emoji);
     const ids = new Set(found.map((item) => item.key.id));
+    for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
+    return [...ids];
+  });
+}
+
+/** The user's acknowledgements and confirmations of the content `ref` names: of its version, or of any without one. */
+export async function ownAcknowledgements(meDir: string, identity: Identity, ref: Ref): Promise<Item[]> {
+  const { items } = await readTree(meDir, identity.publicKey, { encryption: await encryptionOf(identity) });
+  return items.filter((item) => {
+    if (!isAcknowledgement(item)) return false;
+    const [to] = item.refs as [Ref];
+    return to.author === ref.author && to.id === ref.id && (ref.version === undefined || to.version === ref.version);
+  });
+}
+
+/**
+ * Acknowledges `item`, by someone else, whose file is `raw`, as read from
+ * disk: the body is the hash of those exact bytes. When `item` is an
+ * acknowledgement of the user's own item, confirms it instead, with a copy
+ * of `raw`. If the user already acknowledged or confirmed that version,
+ * writes nothing and returns undefined. With `readers`, it is private, as in
+ * `NewItem`. See "Acknowledgements" in docs/format.md.
+ */
+export async function acknowledge(
+  meDir: string,
+  identity: Identity,
+  item: Item,
+  raw: Bytes,
+  readers?: readonly Reader[],
+): Promise<ItemKey | undefined> {
+  return changing(meDir, async () => {
+    await keepOwnBytes(meDir, identity.publicKey);
+    if ((await ownAcknowledgements(meDir, identity, item.key)).length > 0) return undefined;
+    return writeOwnItem(meDir, identity, {
+      type: ACKNOWLEDGEMENT_TYPE,
+      refs: [item.key],
+      body: await acknowledgementBody(raw, isAcknowledgement(item)),
+      ...(readers === undefined ? {} : { readers }),
+    });
+  });
+}
+
+/**
+ * Removes the user's acknowledgements and confirmations of the content `ref`
+ * names, of its version or of any without one, from their own tree. Returns
+ * the id of each that it removed. Copies may remain, and a confirmation holds one.
+ */
+export async function unacknowledge(meDir: string, identity: Identity, ref: Ref): Promise<string[]> {
+  return changing(meDir, async () => {
+    await keepOwnBytes(meDir, identity.publicKey);
+    const ids = new Set((await ownAcknowledgements(meDir, identity, ref)).map((item) => item.key.id));
     for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
     return [...ids];
   });

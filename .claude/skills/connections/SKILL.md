@@ -1,6 +1,6 @@
 ---
 name: connections
-description: Read this when you change `src/connections.ts`, `src/copies.ts`, `src/ghosts.ts`, `src/groups.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
+description: Read this when you change `src/connections.ts`, `src/copies.ts`, `src/ghosts.ts`, `src/groups.ts`, `src/since.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
 ---
 
 # Connections
@@ -105,6 +105,22 @@ and exit, is in the [commands skill](../commands/SKILL.md).
 16. Never read an address from anyone's profile unasked, and never change one in
    a line but through `moveConnection`. The [moving skill](../moving/SKILL.md)
    has the rules for someone who publishes somewhere else now.
+
+## Since when, and how well
+
+What `trust` means, and what is worked out from history, is under "How well you
+know someone" in the [README](../../../README.md#how-well-you-know-someone).
+
+1. Work out since when someone has followed someone only with `followedSince` in
+   `src/since.ts`, from the signed `updated` of each version that verifies, and
+   store it nowhere. It is the owner's claim, so show it as a day and never use it
+   to decide anything, as the [timestamps skill](../timestamps/SKILL.md) says.
+2. Read at most `MOST_VERSIONS`, and give no time for a run that goes past the
+   oldest of them: someone else decides how long their history is. Give no time,
+   and throw nothing, when git fails.
+3. Keep `trust` as the text it was written, and read the step with `trustOf`. A
+   value that this code does not know must not make the profile invalid: a newer
+   tool may have written it, and `changeProfile` keeps it.
 
 ## Ghosts
 
