@@ -26,7 +26,7 @@ A first list, each tied to what the user meets:
 | Choosing different readers from now on: [group-keys](group-keys.md) | A new key locks what comes next, and nothing takes back what they could read |
 | Others can see that a private post exists, when, and how large | What encryption hides and what it leaves in view |
 | Someone must sign their profile again before you can choose them | A separate key for encryption, published in the profile |
-| A vote is for good, and people sign the result: [group-votes](../ready/group-votes.md) | A signature proves what someone voted, and not when |
+| A vote is for good, and people sign the result: [group-votes](../done/group-votes.md) | A signature proves what someone voted, and not when |
 
 The one about votes has to say what can be cheated, and whether it shows:
 

@@ -105,6 +105,11 @@ description: Read this when you add a kind of content, change what is stored in 
    again. The hash is of the exact file, and only that tells a reader when the
    author changed the version in place. Nothing may acknowledge for the user:
    only `acknowledgement create`, which "Acknowledge" and "Confirm" run, signs one.
+9. Count a vote only with `count` in `src/ballot.ts`, from everything the
+   reader has, and show it through `motionViews` in `src/votes.ts`. Nothing in
+   a count may depend on the order or the time that files came, so that everyone
+   with the same files has the same count. A vote whose file its voter removed
+   still counts from the proof that others keep of it.
 
 ## Signed
 

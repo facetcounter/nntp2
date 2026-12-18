@@ -49,6 +49,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [36. See an answer to someone you do not follow in its thread](#36-facetcounter-test-sees-phils-answer-to-brian-in-its-thread) | Phil, Brian, facetcounter-test | facetcounter-test |
 | [37. Say how well you know someone](#37-phil-says-how-well-they-know-brian) | Phil, facetcounter-test | facetcounter-test |
 | [38. Acknowledge a post, and confirm that](#38-brian-acknowledges-phils-post-and-phil-confirms-it) | Phil, Brian, facetcounter-test | All three |
+| [39. Vote, and sign the result](#39-phil-starts-a-vote-among-three) | Phil, Brian, facetcounter-test | All three |
 
 Two actions come up in every scenario:
 
@@ -763,6 +764,36 @@ Brian and Phil follow each other, and facetcounter-test follows only Phil.
 **facetcounter-test sees**, before adding Brian, the acknowledgement with ",
 confirmed", from the copy in Phil's confirmation, under the start of Brian's key.
 After adding Brian, it says "Acknowledged by brian, confirmed".
+
+## 39. Phil starts a vote among three
+
+Phil follows Brian and facetcounter-test, and both follow Phil.
+facetcounter-test follows Brian since 38, and Brian does not follow
+facetcounter-test. `npm run walkthrough` runs this one straight after 38.
+
+1. **Phil** presses "Start a vote", asks "Where do we meet next?" with the
+   options "The library" and "The park", ticks "brianKantor" and
+   "facetcounter-test", sets "Voting closes" to tomorrow, presses "Start the
+   vote" and publishes.
+2. **Brian** presses "Fetch". Above the feed is "A vote waits for you: Where do
+   we meet next?". Brian chooses "2. The park", reads beside "Vote" that a vote
+   is for good, presses "Vote" and publishes.
+3. **facetcounter-test** presses "Fetch", chooses "2. The park", presses "Vote"
+   and publishes.
+4. **Brian** presses "Fetch". The card has facetcounter-test's vote, by the start
+   of their key, though Brian does not follow them: a fetch reads the voters of
+   a vote that names you.
+5. **Phil** presses "Fetch", chooses "1. The library" and presses "Vote".
+   Everyone has voted, so voting is over. Phil presses "Sign this result",
+   reads 'Option 2, "The park" wins. 3 of 3 voted.' and the votes in the dialog,
+   presses "Sign" and publishes.
+6. **Brian** presses "Fetch", then "Sign this result" and "Sign", and publishes.
+7. **Brian** deletes their vote from `me/` by hand, and publishes.
+8. **Phil** and **facetcounter-test** press "Fetch".
+
+**All three see** 'Option 2, "The park" won. 3 of 3 voted. Final, signed by 2
+of 3.' The result stands after Brian deleted their vote: the results hold its
+proof. Phil's card has no "Edit", and nobody's has a "Vote" any more.
 
 ## From the command line
 

@@ -3,6 +3,7 @@
  * verified. No Node code, so the browser reader can use it too.
  */
 import { isAcknowledgement } from "./acknowledgement.ts";
+import { isResult, isVote } from "./ballot.ts";
 import { type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
 import { isMessage } from "./message.ts";
 import { audienceOf, isSealed } from "./private.ts";
@@ -14,6 +15,7 @@ import type {
   FollowerView,
   ItemView,
   MissingView,
+  MotionView,
   PrivateView,
   ReactionView,
   ReaderView,
@@ -88,6 +90,8 @@ export interface FeedOptions {
   readonly placed?: ReadonlyMap<string, string>;
   /** What to say about a stand-in, by the missing item, and the public key of each who answered it. */
   readonly standIn?: (ref: string, answeredBy: readonly string[]) => StandInView;
+  /** Each motion as `motionViews` in `src/votes.ts` counts it, by `<public key>/<contentid>`. A removed one starts a thread. */
+  readonly motions?: ReadonlyMap<string, MotionView>;
 }
 
 /** The threads, and what connections wrote in a thread whose missing top is by a ghost. */
@@ -163,6 +167,10 @@ export function buildFeed(
  *
  * A private item that was not opened is left out, with no placeholder, and so
  * is a message: `groupsOf` in `src/message.ts` has those.
+ *
+ * A vote and a result are in no thread. Each is activity on its motion, which
+ * shows the count from `options.motions`. A motion that was removed is a
+ * placeholder with its count, when `options.motions` has it.
  */
 export function buildThreads(
   items: readonly Item[],
@@ -215,6 +223,9 @@ export function buildThreads(
       lastReaction.set(target, Math.max(lastReaction.get(target) ?? -Infinity, Date.parse(latest.created)));
     } else if (isAcknowledgement(latest)) {
       acknowledgements.push(latest);
+    } else if (isVote(latest) || isResult(latest)) {
+      const target = contentKey(latest.refs[0]!);
+      lastReaction.set(target, Math.max(lastReaction.get(target) ?? -Infinity, Date.parse(latest.created)));
     } else {
       shown.set(id, content);
       if (latest.refs.length === 0) continue;
@@ -292,7 +303,13 @@ export function buildThreads(
     shownVersion: number | undefined,
     answeredBy?: readonly string[],
   ): ThreadView => {
-    const base = { replies, reactions: reactionViews(id), ...acknowledgementViews(id) };
+    const motion = options.motions?.get(id);
+    const base = {
+      replies,
+      reactions: reactionViews(id),
+      ...acknowledgementViews(id),
+      ...(motion === undefined ? {} : { motion }),
+    };
     const content = shown.get(id);
     if (content === undefined) {
       const [author] = id.split("/") as [string];
@@ -394,7 +411,7 @@ export function buildThreads(
     if (latest.refs.length > 0) continue;
     start(id);
   }
-  for (const id of new Set([...children.keys(), ...reactions.keys()])) {
+  for (const id of new Set([...children.keys(), ...reactions.keys(), ...(options.motions?.keys() ?? [])])) {
     if (shown.has(id)) continue;
     // A stand-in is in its post's thread. What is left of it is private, and starts one as before.
     if (standIns.has(id) && repliesTo(id).length === 0) continue;
@@ -507,7 +524,7 @@ function compare(a: string, b: string): number {
 /**
  * The items in `theirs` that answer `post`, at any depth: each replies to the
  * post, to another reply there, or to one in `items`. Every version of each.
- * Reactions and acknowledgements are left out. `post` is `<public key>/<contentid>`.
+ * Reactions, acknowledgements, votes and results are left out. `post` is `<public key>/<contentid>`.
  */
 export function repliesUnder(post: string, items: readonly Item[], theirs: readonly Item[]): Item[] {
   const latest = new Map<string, Item>();
@@ -517,7 +534,8 @@ export function repliesUnder(post: string, items: readonly Item[], theirs: reado
   }
   const children = new Map<string, string[]>();
   for (const [id, item] of latest) {
-    if (isSealed(item) || isReaction(item) || isAcknowledgement(item) || item.refs.length === 0) continue;
+    if (isSealed(item) || isReaction(item) || isAcknowledgement(item) || isVote(item) || isResult(item)) continue;
+    if (item.refs.length === 0) continue;
     const target = contentKey(item.refs[0]!);
     const replies = children.get(target) ?? [];
     children.set(target, replies);

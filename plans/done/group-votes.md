@@ -334,3 +334,57 @@ Steps 1 and 2 hold the rules. Their review is
 2. Brian then deletes the vote from `me/` by hand and publishes. The result
    stands, for everyone.
 3. `npm run check` passes.
+
+## Result
+
+Built in the seven steps. What it touched:
+
+1. `docs/format.md`: "Votes", the three types in the table, "What a reader must
+   tolerate", and votes and results in the rule for threads.
+2. `src/ballot.ts`, new, with no Node code: the three types and their rules,
+   the ballot text, proofs, `count`, and `ballotFrom` for a motion that is
+   gone. `src/item.ts` writes and checks the headers through it.
+3. The verbs in `src/verbs/motion.ts`, `vote.ts` and `result.ts`, with
+   `motion create`, `motion list`, `motion pull`, `vote create` and `result
+   create`, and their commands in `src/cli.ts`. `item edit` and `item remove`
+   in `src/verbs/item.ts` refuse what the plan says.
+4. `src/motions.ts`, new: whom to read for votes, and what to take from their
+   copies. `src/groups.ts` reads them in `group pull`, within the same 100, and
+   keeps their copies.
+5. `src/votes.ts`, new, with no Node code: `motionViews`, each vote as the
+   reader shows it. `src/feed.ts` puts it on the motion's thread as `motion`,
+   and keeps votes and results out of the threads. `feed show` prints it, with a
+   line at the top for each vote that waits.
+6. The app: `app/web/Motion.tsx` and `useMotion.ts` for the card,
+   `StartVote.tsx` and `useStartVote.ts` for the form, and the line over the
+   feed in `Feed.tsx`. `src/own/publish.ts` names a vote and a result in the
+   list of what is not published.
+7. Scenario 39 in `scripts/walkthrough.ts` and `docs/walkthrough.md`, the
+   README, the skills for content, connections, verbs and the app,
+   `site/verbs.ts` and "Votes" in `site/groups.html`.
+8. Tests: `test/votes.test.ts` for the rules and the count,
+   `test/motions.test.ts` for the verbs, the copies and the feed,
+   `app/web/Motion.test.tsx` and `useStartVote.test.tsx`, a vote in
+   `app/web/accessibility.test.tsx`, and the lists of verbs in the tests that
+   have them.
+
+What differs from the plan, and why:
+
+1. "Broken", with its three reasons, and "A tie is a tie" were decided with the
+   user while steps 1 and 2 were built, and are in the plan above.
+2. The user is a voter unless they pass `--not-voting`, or untick "You" in the
+   form: the plan says that they are, and the verb needed a way out.
+3. "Start a vote" is a button under the box for a post, and opens its own
+   form. A form cannot be inside another.
+4. "Fetch the votes" is on every card that is not final, not only for someone
+   who may not vote. It asks first only then.
+5. A voter whom the user does not follow is shown by the start of their key.
+   [voter-names](../todo/voter-names.md) is for naming them as the motion's
+   author does.
+6. In the form, only connections can be made required. `motion create
+   --required` takes the user too.
+7. `group pull` keeps the copy of a voter for one fetch after the result became
+   final: the fetch that brings the result counts with the copies from before
+   it.
+8. Done when 2 is step 7 of scenario 39: Brian deletes the vote file, and the
+   result stands for all three.

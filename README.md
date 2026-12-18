@@ -301,6 +301,38 @@ that a few people publish something private in turn, and how many can read each
 one. A message has no title, images, replies or reactions. "Messages" in the
 [format](docs/format.md#messages) has the rules.
 
+### Votes
+
+Phil can ask a question with options, and name the connections who may vote
+on it: a **motion**. Each voter signs a **vote** for one option, or abstains.
+Once voting is over, each voter can sign the **result**: every vote that
+counts. When more than half of the voters have signed the same result, it is
+final. Each is an item in its signer's own tree. "Votes" in the
+[format](docs/format.md) has the rules.
+
+1. **A vote is for good.** It cannot be edited, and once it may have been
+   published it cannot be removed. Every vote is signed over the question, so
+   anyone who has the question can check it, also after the voter deletes
+   their file.
+2. **Everyone counts for themselves.** The count is worked out from the files
+   you have, and the same files give the same count. A vote carries every
+   other vote its voter had, so a vote that one voter missed comes along with
+   the next.
+3. **The voters need not follow each other.** Each has to follow the one who
+   started it, and be followed back. A fetch also reads the voters you do not
+   follow, for each vote that names you, until its result is final or 30 days
+   after it closed. Their hosts can see that someone at your address reads
+   them.
+4. **Only the voters can read a private one**, and its votes and results.
+5. **A vote can be broken.** When someone voted twice, when a result is over
+   another text of the question, or when a final result leaves out a vote that
+   one of its signers had, the app says so, and still shows the count. Who
+   disagrees can start the vote again.
+
+More than half of the voters together can leave out a vote, or let in one that
+came late. They cannot change a vote or make one up. A vote is not secret:
+everyone who can read it sees who voted for what.
+
 ## How it is arranged
 
 ### Code and content
@@ -571,6 +603,9 @@ src/ghosts.ts    the people your connections answer, what is known about them, a
 src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
 src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, acknowledgements, names
 src/acknowledgement.ts the rules of an acknowledgement and a confirmation, for the writer and the reader
+src/ballot.ts    votes: the rules of a motion, a vote and a result, the ballot text, proofs, and counting
+src/votes.ts     each vote as the reader shows it, counted from what the user has
+src/motions.ts   the voters of each vote whom you do not follow, and what to take from their copies (Node only)
 src/answers.ts   how often one person answered another: counts of replies and reactions
 src/since.ts     since when someone has followed each connection, from the history of their profile (Node only)
 src/trust.ts     the words for each step of how well someone knows a connection
@@ -668,6 +703,7 @@ nntp2 acknowledgement remove <ref>             take back your acknowledgement or
 nntp2 motion create --title <t> --option <o>... --voter <who>... --closes <time> [--quorum <n>] [--pass <n>]
       [--required <who>...] [--private] [--not-voting] [-m <text>]
                                                start a vote among connections who follow you
+nntp2 motion list                              list the votes you can see, counted
 nntp2 motion pull [<motion>] [--yes]           read the voters you do not follow
 nntp2 vote create <motion> --choice <n>|abstain
                                                vote, once and for good
@@ -1033,6 +1069,14 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     showed. With `--yes` it does not ask. Signing again replaces your earlier
     signature. More than half of the voters signing the same result makes it
     final. See "Votes" in the [format](docs/format.md).
+
+    `motion list` and `feed show` count each vote you can see from what you
+    have: the options with their counts and who voted for each, who has not
+    voted, the outcome, who signed, and what is odd or broken. `feed show`
+    starts with a line for each vote that waits for you, to vote or to sign,
+    with the command to run. A vote or a result is in no thread: it counts on
+    its motion. A motion that was removed shows with the question from its
+    results.
 22. `connection edit` sets the `trust` in a connection's line, which says how
     well you know them, from 1 to 5, or takes it out with `--trust none`. It
     keeps the place of the line and everything else in it, and signs nothing
@@ -1144,7 +1188,24 @@ The page has three parts:
    together share a publish.
 
 
-   Below the bar is the box for a new post, then the feed.
+   Below the bar is the box for a new post, then "Start a vote", then the feed.
+
+   "Start a vote" opens a form: the question, the options, who may vote and
+   when it closes, and whether everyone or only the voters can read it. "More"
+   has how many must vote, the share an option needs, and who is required.
+   Only connections who added you can be chosen, and the form says why another
+   cannot. You vote too, unless you untick "You". In the feed a vote is a card
+   with the question, its options with their counts and who voted for each, who
+   has not voted, and the outcome in words, such as "Option 2, "Coffee" leads.
+   3 of 5 voted." While you have not voted it has the options as radio buttons
+   with "Abstain" and "Vote", and beside it says that a vote is for good. Once
+   voting is over, "Sign this result" fetches everyone's votes, shows the result
+   and signs it when you agree. "Fetch the votes" reads the voters you do not
+   follow, and asks first when you are not one of them. A line above the feed
+   says when a vote waits for you, to vote or to sign, and leads to it. "Not
+   now" hides it until the next fetch. A broken vote says why. Votes and
+   results are in no thread: they show as "your vote" and "your signature under
+   a result" in the list of what is not published.
 
 **Preferences** holds how the app behaves. A choice there is kept on this
 computer, takes effect at once and is never published:

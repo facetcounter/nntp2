@@ -243,6 +243,10 @@ does is in "The local app" in the [README](../../../README.md).
    `src/privacy.ts`, and take the line under an item from `acknowledgedLine`,
    which the command line uses too. Say no more than the two signatures show:
    never that the reader saw the confirmation.
+30. Vote only when the user presses "Vote", with `VOTE_WARNING` beside it, and
+   sign a result only after showing it, sending its `shown`: `app/web/Motion.tsx`.
+   Take every count and outcome from the `motion` of a thread, and count nothing
+   in the page. Offer no "Edit" on a motion, and nothing on a vote or a result.
 
 ## Ghosts
 

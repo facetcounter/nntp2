@@ -59,7 +59,7 @@ import { groupList, groupPull, groupResume, groupStop } from "./verbs/group.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemRemove } from "./verbs/item.ts";
 import { messageCreate } from "./verbs/message.ts";
-import { motionCreate, motionPull } from "./verbs/motion.ts";
+import { motionCreate, motionList, motionPull } from "./verbs/motion.ts";
 import { postCreate } from "./verbs/post.ts";
 import { resultCreate } from "./verbs/result.ts";
 import { voteCreate } from "./verbs/vote.ts";
@@ -91,11 +91,14 @@ import type {
   Groups,
   GroupView,
   ItemView,
+  Motions,
+  MotionView,
   MovingView,
   PublishState,
   Sent,
   Status,
   ThreadView,
+  VoterView,
 } from "./views.ts";
 
 /** A mistake in how the command was called. Exits with 2 and prints how to call it. */
@@ -627,7 +630,7 @@ const widthOf = () => process.stdout.columns || 80;
  * answers people you do not follow.
  */
 function threadLines(
-  { item, missing, toVersion, reactions, acknowledgements = [], replies }: ThreadView,
+  { item, missing, toVersion, reactions, acknowledgements = [], replies, motion }: ThreadView,
   width: number,
   ghosts: Feed["ghosts"] = {},
   depth = 0,
@@ -643,6 +646,8 @@ function threadLines(
     );
     if (standIn.problem !== undefined) lines.push(standIn.problem);
     else if (!standIn.located) lines.push(NO_ADDRESS);
+  } else if (item === undefined && motion !== undefined) {
+    lines.push(`${who}  ${missing!.ref}  a vote that was removed`);
   } else if (item === undefined) {
     lines.push(`${who}  ${missing!.ref}  not here: removed, not fetched, or from someone you have no connection to`);
   } else {
@@ -651,11 +656,14 @@ function threadLines(
     lines.push(`${who}  ${item.created}  ${item.key}${marks.join("")}`);
     const readers = whoCanRead(item);
     if (readers !== undefined) lines.push(`Private. ${readers}`);
-    const shown = [...(item.title === undefined ? [] : [item.title]), item.text?.trimEnd() ?? `[${item.type}]`];
-    for (const line of clean(shown.join("\n")).split("\n")) {
-      for (const part of wrap(line, width - indent.length - 2)) lines.push(`| ${part}`.trimEnd());
+    if (motion === undefined) {
+      const shown = [...(item.title === undefined ? [] : [item.title]), item.text?.trimEnd() ?? `[${item.type}]`];
+      for (const line of clean(shown.join("\n")).split("\n")) {
+        for (const part of wrap(line, width - indent.length - 2)) lines.push(`| ${part}`.trimEnd());
+      }
     }
   }
+  if (motion !== undefined) for (const line of motionLines(motion, width - indent.length)) lines.push(line);
   if (reactions.length > 0) lines.push(reactions.map((r) => `${r.emoji} ${r.count}`).join("  "));
   const acknowledged = acknowledgedLine(acknowledgements);
   if (acknowledged !== undefined) lines.push(acknowledged);
@@ -663,6 +671,56 @@ function threadLines(
   // Not `push(...)`: a long text has more lines than a call can have arguments.
   for (const reply of replies) for (const line of threadLines(reply, width, ghosts, depth + 1)) all.push(line);
   return all;
+}
+
+/** Who someone is, in a list of voters. */
+const voterName = ({ name, publicKey, me }: VoterView) => (me ? "you" : (name ?? startOf(publicKey)));
+
+/** One motion: the question, the options with their votes, the outcome, what is odd, and what the user can do. */
+function motionLines(m: MotionView, width: number): string[] {
+  const lines: string[] = [];
+  const text = (t: string) => {
+    for (const line of clean(t).split("\n"))
+      for (const part of wrap(line, width - 2)) lines.push(`| ${part}`.trimEnd());
+  };
+  text([m.title, m.text.trimEnd()].filter((t) => t !== "").join("\n"));
+  const early = m.over && Date.parse(m.closes) > Date.now();
+  lines.push(
+    early
+      ? `Everyone has voted, so voting is over before ${m.closes}.`
+      : `Voting ${m.over ? "closed" : "closes"} at ${m.closes}.`,
+  );
+  if (m.private) lines.push("Only the voters can read it.");
+  const names = (voters: readonly VoterView[]) => (voters.length === 0 ? "" : `  ${voters.map(voterName).join(", ")}`);
+  const labels = [...m.options.map((o, i) => `${i + 1}. ${o.text}`), "Abstain"];
+  const pad = Math.min(Math.max(...labels.map((l) => [...l].length)), 40);
+  m.options.forEach((o, i) => lines.push(`  ${labels[i]!.padEnd(pad)}  ${o.count}${names(o.voters)}`));
+  lines.push(`  ${"Abstain".padEnd(pad)}  ${m.abstain.length}${names(m.abstain)}`);
+  if (m.notVoted.length > 0) lines.push(`Not voted:${names(m.notVoted)}`);
+  if (m.required.length > 0) lines.push(`Required:${names(m.required)}`);
+  lines.push(m.outcome);
+  if (m.signing !== undefined) lines.push(m.signing);
+  for (const note of m.notes) lines.push(note);
+  if (m.broken !== undefined) {
+    lines.push("This vote is broken. The count above still stands, and you can start the vote again:");
+    for (const why of m.broken) lines.push(`  ${why}`);
+  }
+  if (m.todo === "vote") lines.push(`To vote: nntp2 vote create ${m.key} --choice <n>|abstain`);
+  if (m.todo === "sign") lines.push(`To sign the result: nntp2 result create ${m.key}`);
+  return lines.flatMap((line) => (line.startsWith("| ") ? [line] : wrap(line, width)));
+}
+
+/** The votes that wait for the user, each with what to run. */
+function waitingLines(threads: readonly ThreadView[]): string[] {
+  return threads.flatMap(({ motion: m }) =>
+    m?.todo === undefined
+      ? []
+      : [
+          m.todo === "vote"
+            ? `A vote waits for you: "${m.title}". nntp2 vote create ${m.key} --choice <n>|abstain`
+            : `A result waits for your signature: "${m.title}". nntp2 result create ${m.key}`,
+        ],
+  );
 }
 
 /**
@@ -1081,6 +1139,8 @@ const COMMANDS: readonly Command[] = [
     print({ threads, ghosts, moved = [] }) {
       if (threads.length === 0) say(`Nothing here yet. Write something with "nntp2 post create".`);
       else {
+        const waiting = waitingLines(threads);
+        if (waiting.length > 0) say(`${waiting.join("\n")}\n`);
         say(threads.map((t) => threadLines(t, widthOf(), ghosts).join("\n")).join("\n\n"));
       }
       sayMoved(moved);
@@ -1292,6 +1352,13 @@ const COMMANDS: readonly Command[] = [
       return withText(motionCreate, rest, message);
     },
     print: saySigned,
+  }),
+  command(motionList, {
+    does: "list the votes you can see, counted from what you have",
+    print({ motions }: Motions) {
+      if (motions.length === 0) say(`There are no votes. Start one with "nntp2 motion create".`);
+      else say(motions.map((m) => [`${m.key}`, ...motionLines(m, widthOf())].join("\n")).join("\n\n"));
+    },
   }),
   command(motionPull, {
     does: "read the voters you do not follow, of one vote or of each open vote you are in",

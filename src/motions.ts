@@ -3,33 +3,18 @@
  * connections: whom to read, and what to take from their copies. Takes every
  * path as an argument. See "Votes" in the connections skill.
  */
-import { type Ballot, ballotOf, count, isMotion, isResult, isVote } from "./ballot.ts";
+import { count, isResult, isVote } from "./ballot.ts";
 import { type Copy, readCopy } from "./copies.ts";
 import type { Item } from "./item.ts";
 import type { Profile } from "./profile.ts";
 import { formatRef } from "./ref.ts";
 import type { Encryption } from "./seal.ts";
+import { motionsIn, type Seen } from "./votes.ts";
+
+export { motionsIn, type Seen };
 
 /** How long after `closes` the voters of a motion that is not final are still read. */
 export const READ_FOR = 30 * 24 * 60 * 60 * 1000;
-
-/** A motion that the user can see, with its ballot. */
-export interface Seen {
-  readonly motion: Item;
-  readonly ballot: Ballot;
-}
-
-/**
- * Every motion in `items`: what the user and their connections wrote. Only
- * those make a motion known: a stranger could otherwise name the user in one,
- * and choose addresses for the user's computer to read.
- */
-export function motionsIn(items: readonly Item[]): Seen[] {
-  return items.flatMap((motion) => {
-    const ballot = isMotion(motion) && motion.key.version === 1 ? ballotOf(motion) : undefined;
-    return ballot === undefined ? [] : [{ motion, ballot }];
-  });
-}
 
 /** The voters of `motions` who are not the user or a connection, each with where the motion says they publish. */
 export function strangersOf(profile: Profile, motions: readonly Seen[]): Map<string, string> {

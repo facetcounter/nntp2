@@ -16,6 +16,7 @@ import {
   ME,
   message,
   MONDAY,
+  motion,
   outdated,
   person,
   PHIL,
@@ -95,6 +96,27 @@ test("an open edit, an open reply, the emoji to add, and acknowledgements", asyn
   await user.click(press("Edit"));
   await user.click(press("Reply"));
   await user.click(press("Add a reaction"));
+  await expectAccessible(container);
+});
+
+test("votes: the line over the feed, a card to vote on, a broken one whose motion is gone, and the form", async () => {
+  const question = item(PHIL, "vote", { name: "phil", title: "Tea or coffee?", type: "application/x-nntp2-motion" });
+  delete (question as { text?: string }).text;
+  const { user, container } = await open({
+    feed: feed(
+      { ...thread(item(ME, "mine", { title: "Hello" })) },
+      { ...thread(question), motion: motion() },
+      {
+        missing: { ref: `${PHIL}/old`, author: PHIL, name: "phil" },
+        replies: [],
+        reactions: [],
+        motion: motion({ key: `${PHIL}/old/1`, gone: true, todo: undefined, broken: ["phil voted twice."] }),
+      },
+    ),
+  });
+  expect(screen.getByTestId("waiting")).toBeDefined();
+  expect(screen.getAllByRole("group", { name: "Your vote" })).toHaveLength(1);
+  await user.click(press("Start a vote"));
   await expectAccessible(container);
 });
 

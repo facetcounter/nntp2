@@ -237,6 +237,12 @@ export const VERBS: readonly Verb[] = [
     does: "Starts a vote: a question with options, the people who may vote, and when it closes. They have to be connections who added you.",
   },
   {
+    name: "motion list",
+    changes: false,
+    context: "reading",
+    does: "Lists the votes you can see, counted from what you have: those that wait for you first.",
+  },
+  {
     name: "motion pull",
     changes: true,
     context: "reading",

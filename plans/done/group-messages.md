@@ -324,7 +324,7 @@ headers:
 4. Skills: content, for the new type; connections, for the copies; structure,
    for `nntp2-stopped` and its exception; verbs, app and commands.
 5. The site: `site/verbs.ts`, and the groups page, out of the future tense.
-6. [group-votes](../ready/group-votes.md): its first open question is answered
+6. [group-votes](../done/group-votes.md): its first open question is answered
    by `members.dir`.
 
 ## Done when
