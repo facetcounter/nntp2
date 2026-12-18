@@ -1578,7 +1578,7 @@ through `src/config.ts`. The rest of the code takes paths as arguments, so it ca
 
 ## Licence
 
-Copyright (C) 2026 the nntp2 authors.
+Copyright (C) 2026 Nathan Young.
 
 nntp2 is a protocol and not a company, and it is not for profit. The licences
 are chosen to hold it to that: the code stays open, whoever changes it, and

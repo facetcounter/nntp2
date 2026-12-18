@@ -28,5 +28,6 @@ them. The rest is still open.
 3. What contributors agree to when they send a change: a sign-off on each
    commit that it is theirs to give, under the same licences, or an agreement
    that lets the project change its licence later.
-4. Who "the nntp2 authors" in the copyright line are, as more people write.
+4. Whose names the copyright line has, as more people write. It has Nathan
+   Young alone today.
 5. Whether what nntp2 is for and will not become gets a document of its own.
