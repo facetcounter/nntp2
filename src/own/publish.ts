@@ -36,6 +36,7 @@ import { encryptionOf } from "../seal.ts";
 import { formatRef } from "../ref.ts";
 import { changesSince, FORMAT, NewerFormat, now } from "../signed.ts";
 import { ITEM_PATH, readTree, spareFiles, type Tree } from "../tree.ts";
+import { isTrustmark } from "../trustmark.ts";
 import type { Change, Discarded, PublishState, Removable } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
 import { afterSent, HostError, sentOf } from "./host.ts";
@@ -277,6 +278,7 @@ function describe(file: string, items: ReadonlyMap<string, Item>): string {
   if (isReaction(item)) return `your reaction ${reactionEmoji(item)}`;
   if (isAcknowledgement(item))
     return item.acknowledgement?.confirms === undefined ? "your acknowledgement" : "your confirmation";
+  if (isTrustmark(item)) return "your trust mark";
   if (isVote(item)) return "your vote";
   if (isResult(item)) return "your signature under a result";
   const text = (item.title ?? new TextDecoder().decode(item.body))

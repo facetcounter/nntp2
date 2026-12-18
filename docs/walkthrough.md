@@ -50,6 +50,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [37. Say how well you know someone](#37-phil-says-how-well-they-know-brian) | Phil, facetcounter-test | facetcounter-test |
 | [38. Acknowledge a post, and confirm that](#38-brian-acknowledges-phils-post-and-phil-confirms-it) | Phil, Brian, facetcounter-test | All three |
 | [39. Vote, and sign the result](#39-phil-starts-a-vote-among-three) | Phil, Brian, facetcounter-test | All three |
+| [40. Mark a post as trustworthy](#40-brian-marks-phils-post-as-trustworthy) | Phil, Brian, facetcounter-test | Brian, facetcounter-test |
 
 Two actions come up in every scenario:
 
@@ -795,6 +796,28 @@ facetcounter-test. `npm run walkthrough` runs this one straight after 38.
 of 3.' The result stands after Brian deleted their vote: the results hold its
 proof. Phil's card has no "Edit", and nobody's has a "Vote" any more.
 
+## 40. Brian marks Phil's post as trustworthy
+
+Brian and Phil follow each other, and facetcounter-test follows both since 38.
+`npm run walkthrough` runs this one straight after 39.
+
+1. **Phil** posts "the bridge is closed on Sunday" and publishes.
+2. **Brian** presses "Fetch", then "Mark as trustworthy" beside "Reply". The box
+   says that this says that Brian believes it, that everyone who follows Brian
+   can see it, and that the mark stays with this text if Phil edits the post.
+   Brian presses "Mark as trustworthy" in it, sees "You marked this as
+   trustworthy", and publishes.
+3. **facetcounter-test** presses "Fetch", and sees "brian marked this as
+   trustworthy" under the post.
+4. **Phil** edits the post to "the bridge is closed on Monday" and publishes.
+5. **facetcounter-test** and **Brian** press "Fetch". The line is now "brian marked
+   a different version of this as trustworthy".
+6. **Brian** presses "Mark this version as trustworthy", then "Mark as
+   trustworthy", then "Take back your mark", and reads that it was removed.
+
+**facetcounter-test sees** that Brian believed the first text, and never that
+Brian believed the second.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -814,6 +837,7 @@ says how to choose.
 | "Reply" | `reply create <ref> -m <text>` |
 | A reaction, and taking it back | `reaction create <ref> <emoji>`, `reaction remove <ref> <emoji>` |
 | "Acknowledge", "Confirm", and "Take back" | `acknowledgement create <ref>`, the same with the acknowledgement's key, `acknowledgement remove <ref>` |
+| "Mark as trustworthy", and "Take back your mark" | `trustmark create <ref>`, `trustmark remove <ref>` |
 | "Edit" | `item edit <content> --title <t> -m <text>` |
 | "Remove" | `item remove <content>` |
 | "Remove", in the list of what stops a publish | `item remove <content>/<version>`, or `file remove <name>` for an image |

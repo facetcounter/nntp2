@@ -52,6 +52,10 @@ async function open(change: Parameters<typeof serve>[0] = {}) {
           { publicKey: BRIAN, name: "brian", mine: false, key: `${BRIAN}/ack/1`, version: 1 },
           { publicKey: PHIL, name: "phil", mine: false, key: `${PHIL}/ack/1`, version: 1, confirmed: true },
         ],
+        trustmarks: [
+          { publicKey: BRIAN, name: "brian", mine: false },
+          { publicKey: PHIL, name: "phil", mine: false, otherText: true },
+        ],
       },
       { missing: { ref: `${PHIL}/gone`, author: PHIL }, replies: [thread(item(ME, "reply"))], reactions: [] },
     ),
@@ -86,11 +90,16 @@ test("the feed and the connections, with an image, a placeholder and a warning",
   await expectAccessible(container);
 });
 
-test("an open edit, an open reply, the emoji to add, and acknowledgements", async () => {
+test("an open edit, an open reply, the emoji to add, acknowledgements and a trust mark", async () => {
   const { user, container } = await open();
   expect(press("Confirm brian")).toBeDefined();
   await user.click(press("Acknowledge"));
   expect(screen.getByRole("dialog", { name: "Acknowledge this?" })).toBeDefined();
+  await expectAccessible(container);
+  await user.click(press("Cancel"));
+  expect(screen.getByText("brian marked this as trustworthy")).toBeDefined();
+  await user.click(press("Mark as trustworthy"));
+  expect(screen.getByRole("dialog", { name: "Mark this as trustworthy?" })).toBeDefined();
   await expectAccessible(container);
   await user.click(press("Cancel"));
   await user.click(press("Edit"));

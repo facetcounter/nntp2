@@ -139,6 +139,8 @@ test("every verb that changes something says what is published after it, and no 
     "repository set",
     "repository upgrade",
     "result create",
+    "trustmark create",
+    "trustmark remove",
     "vote create",
   ]);
 });

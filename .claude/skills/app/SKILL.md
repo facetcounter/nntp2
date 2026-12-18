@@ -247,6 +247,12 @@ does is in "The local app" in the [README](../../../README.md).
    sign a result only after showing it, sending its `shown`: `app/web/Motion.tsx`.
    Take every count and outcome from the `motion` of a thread, and count nothing
    in the page. Offer no "Edit" on a motion, and nothing on a vote or a result.
+31. Mark something as trustworthy only when the user says so in the box of
+   `app/web/Trustmarks.tsx`, which opens each time, because a mark speaks for
+   them to everyone who follows them. Send the version that was on the screen when
+   it opened. Take the words from `trustmarkNote` and `trustmarkLines` in
+   `src/privacy.ts`: they name who made a mark, and never say that an item is
+   trustworthy. Do not point out that nobody marked something.
 
 ## Ghosts
 

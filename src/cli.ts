@@ -35,6 +35,8 @@ import {
   startsGroup,
   STOP_NOTE,
   TRUST_PUBLIC,
+  TRUSTMARK_NOTE,
+  trustmarkLines,
   whoCanRead,
 } from "./privacy.ts";
 import { trustOf } from "./profile.ts";
@@ -65,6 +67,7 @@ import { resultCreate } from "./verbs/result.ts";
 import { voteCreate } from "./verbs/vote.ts";
 import { reactionCreate, reactionRemove } from "./verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "./verbs/acknowledgement.ts";
+import { trustmarkCreate, trustmarkRemove } from "./verbs/trustmark.ts";
 import { replyCreate } from "./verbs/reply.ts";
 import {
   repositoryChanges,
@@ -630,7 +633,7 @@ const widthOf = () => process.stdout.columns || 80;
  * answers people you do not follow.
  */
 function threadLines(
-  { item, missing, toVersion, reactions, acknowledgements = [], replies, motion }: ThreadView,
+  { item, missing, toVersion, reactions, acknowledgements = [], trustmarks, replies, motion }: ThreadView,
   width: number,
   ghosts: Feed["ghosts"] = {},
   depth = 0,
@@ -664,6 +667,8 @@ function threadLines(
     }
   }
   if (motion !== undefined) for (const line of motionLines(motion, width - indent.length)) lines.push(line);
+  const marked = trustmarkLines(trustmarks);
+  for (const line of [marked.shown, marked.other]) if (line !== undefined) lines.push(line);
   if (reactions.length > 0) lines.push(reactions.map((r) => `${r.emoji} ${r.count}`).join("  "));
   const acknowledged = acknowledgedLine(acknowledgements);
   if (acknowledged !== undefined) lines.push(acknowledged);
@@ -1307,6 +1312,36 @@ const COMMANDS: readonly Command[] = [
       }
       sayRemoved(sent);
       if (confirmed) say(CONFIRMED_COPY);
+    },
+    unchanged: ({ removed }) => removed === 0,
+  }),
+
+  command(trustmarkCreate, {
+    does: `say that you believe what ${REF} says, in that version`,
+    args: ["ref"],
+    usage: "<ref>",
+    read(given, json) {
+      // Before anything is signed. With --json, what is printed is for a program.
+      if (!json) say(`${TRUSTMARK_NOTE}\n`);
+      return Promise.resolve(given);
+    },
+    print({ key, notes = [] }) {
+      if (key === undefined) say("You already marked that text as trustworthy. Nothing was written.");
+      else saySigned({ key, notes });
+    },
+    unchanged: ({ key }) => key === undefined,
+  }),
+  command(trustmarkRemove, {
+    does: "take back your mark, whichever version it is for",
+    args: ["ref"],
+    usage: "<ref>",
+    print({ removed, sent }) {
+      if (removed === 0) {
+        say("You have not marked that as trustworthy. Nothing was removed.");
+        return;
+      }
+      say(`Marks removed: ${removed}.`);
+      sayRemoved(sent);
     },
     unchanged: ({ removed }) => removed === 0,
   }),

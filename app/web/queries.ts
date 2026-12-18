@@ -546,6 +546,18 @@ export const useUnacknowledge = () =>
     failed: "Could not take back your acknowledgement.",
     done: "Took back your acknowledgement.",
   });
+export const useTrust = () =>
+  useContentChange(FEED, feedFrom(api.trust), {
+    doing: "Saving your mark…",
+    failed: "Could not save your mark.",
+    done: "Saved your mark.",
+  });
+export const useUntrust = () =>
+  useContentChange(FEED, api.untrust, {
+    doing: "Taking back your mark…",
+    failed: "Could not take back your mark.",
+    done: "Took back your mark.",
+  });
 export const useEdit = () =>
   useContentChange(FEED, feedFrom(api.edit), {
     doing: "Saving your edit…",
