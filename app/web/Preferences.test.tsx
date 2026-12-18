@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
 import { serve, show, unpublished, unready } from "./testing.tsx";
+import { QUESTIONS } from "./useAskFirst.ts";
 
 vi.mock("./api.ts");
 
@@ -31,6 +32,23 @@ test("the question that was turned off when publishing is turned on again here",
   await user.click(publish());
   expect(screen.getByRole("dialog", { name: "Publish" })).toBeDefined();
   expect(api.publish).toHaveBeenCalledTimes(1);
+});
+
+test("each other question that was turned off is turned on again here", async () => {
+  localStorage.setItem(QUESTIONS.ghosts.key, "told");
+  serve();
+  const { user } = show(<App />);
+  await user.click(await screen.findByRole("link", { name: "Preferences" }));
+  expect((await screen.findByRole("heading", { name: "Questions" })).tagName).toBe("H3");
+  const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
+  expect(Object.values(QUESTIONS).map((q) => box(q.label).checked)).toEqual([false, true, true]);
+  await user.click(box(QUESTIONS.ghosts.label));
+  await user.click(box(QUESTIONS.acknowledging.label));
+  expect(Object.values(QUESTIONS).map((q) => [box(q.label).checked, localStorage.getItem(q.key)])).toEqual([
+    [true, null],
+    [false, "told"],
+    [true, null],
+  ]);
 });
 
 test("a post being written is still there after a look at the page, and the way back gives the focus to the feed", async () => {

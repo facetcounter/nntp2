@@ -11,10 +11,7 @@ import { moveFocus } from "./focus.ts";
 import { everyVersion } from "./itemKey.ts";
 import { shortKey } from "./names.ts";
 import { useAcknowledge, useConfirm, useFeedBusy, useUnacknowledge } from "./queries.ts";
-import { useToldOnce } from "./useToldOnce.ts";
-
-/** What `useToldOnce` keeps under, once the user knows what an acknowledgement tells. */
-export const TOLD_ACKNOWLEDGING = "told-about-acknowledging";
+import { useAskFirst } from "./useAskFirst.ts";
 
 /**
  * Who acknowledged `item`, and what the user can do about it: acknowledge
@@ -35,7 +32,7 @@ export function useAcknowledgements(item: ItemView, acknowledgements: readonly A
     acknowledge.mutate(item.key);
   };
   // What is private is sealed to its readers, and the warning is about everyone who follows you.
-  const told = useToldOnce(TOLD_ACKNOWLEDGING, run);
+  const told = useAskFirst("acknowledging", run);
   const confirmOne = async (key: string) => {
     setNotice(undefined);
     const from = document.activeElement;

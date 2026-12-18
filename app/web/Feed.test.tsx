@@ -4,15 +4,20 @@ import type { ConnectionView, ReactionView, ThreadView } from "../types.ts";
 import { api } from "./api.ts";
 import { Compose } from "./Compose.tsx";
 import { Feed } from "./Feed.tsx";
-import { BRIAN, connection, feed, item, ME, PHIL, serve, show, signed, thread } from "./testing.tsx";
+import { BRIAN, connection, feed, filterOf, item, ME, PHIL, serve, show, signed, thread } from "./testing.tsx";
 
 vi.mock("./api.ts");
 
 /** The feed of `threads`, or of those that `chosen` are part of. */
-async function draw(threads: readonly ThreadView[], chosen: readonly ConnectionView[] = []) {
+async function draw(threads: readonly ThreadView[], chosen: readonly ConnectionView[] = [], you = false) {
   serve({ feed: feed(...threads) });
   const clear = vi.fn();
-  const shown = show(<Feed filter={{ chosen, toggle: vi.fn(), clear }} />);
+  const shown = show(
+    <Feed
+      filter={filterOf(chosen, { clear, you })}
+      kind={threads.some((t) => t.motion !== undefined) ? "votes" : "posts"}
+    />,
+  );
   await waitFor(() => expect(shown.container.querySelector(".card > ul, .card > p.muted")).not.toBeNull());
   return { ...shown, clear };
 }
@@ -87,7 +92,7 @@ describe("what it shows", () => {
   test("the error of a feed that cannot be read", async () => {
     serve();
     vi.mocked(api.feed).mockRejectedValue(new Error("the disk is gone"));
-    show(<Feed filter={{ chosen: [], toggle: vi.fn(), clear: vi.fn() }} />);
+    show(<Feed filter={filterOf()} kind="posts" />);
     expect((await screen.findByRole("alert")).textContent).toBe("the disk is gone");
   });
 });
@@ -110,6 +115,27 @@ describe("the filter", () => {
     expect(clear).toHaveBeenCalledTimes(1);
   });
 
+  test("shows only the threads you are part of when you are chosen, alone or with others", async () => {
+    const { rerender } = await draw(threads, [], true);
+    expect([isShown("mine"), isShown("other")]).toEqual([true, false]);
+    expect(said()).toContain("Only threads that you posted or took part in.");
+    rerender(<Feed filter={filterOf([connection(PHIL, "phil")], { you: true })} kind="posts" />);
+    expect([isShown("mine"), isShown("other")]).toEqual([true, true]);
+    expect(said()).toContain("Only threads that you or phil posted or took part in.");
+  });
+
+  test("Only mine is beside the heading, chooses you, and is pressed when you are chosen", async () => {
+    const toggleYou = vi.fn();
+    serve({ feed: feed(...threads) });
+    const { user, rerender } = show(<Feed filter={filterOf([], { toggleYou })} kind="posts" />);
+    await screen.findByText("The text of mine");
+    expect(press("Only mine").getAttribute("aria-pressed")).toBe("false");
+    await user.click(press("Only mine"));
+    expect(toggleYou).toHaveBeenCalledTimes(1);
+    rerender(<Feed filter={filterOf([], { you: true })} kind="posts" />);
+    expect(press("Only mine").getAttribute("aria-pressed")).toBe("true");
+  });
+
   test("with nobody chosen shows everything and says nothing", async () => {
     await draw(threads);
     expect(isShown("mine")).toBe(true);
@@ -125,7 +151,7 @@ describe("the filter", () => {
   });
 
   test("keeps a reply and an edit that are open in a thread it leaves out", async () => {
-    const all = { chosen: [], toggle: vi.fn(), clear: vi.fn() };
+    const all = filterOf();
     const { user, rerender } = await draw(threads);
     await user.click(entry("The text of other").getByRole("button", { name: "Reply" }));
     await user.type(screen.getByRole("textbox", { name: "Reply" }), "Yes");
@@ -133,9 +159,9 @@ describe("the filter", () => {
     await user.type(screen.getByRole("textbox", { name: "Text" }), " of it");
 
     // Nobody in either thread.
-    rerender(<Feed filter={{ ...all, chosen: [connection("d".repeat(64))] }} />);
+    rerender(<Feed filter={filterOf([connection("d".repeat(64))])} kind="posts" />);
     expect(screen.queryByRole("textbox"), "they are hidden").toBeNull();
-    rerender(<Feed filter={all} />);
+    rerender(<Feed filter={all} kind="posts" />);
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Reply" }).value).toBe("Yes");
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" }).value).toBe("The text of mine of it");
   });

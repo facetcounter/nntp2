@@ -36,6 +36,7 @@ import type {
 import { api } from "./api.ts";
 import { createClient } from "./client.ts";
 import { mutationCache } from "./operations.ts";
+import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import type { FeedActions } from "./useFeedActions.ts";
 
 if (!vi.isMockFunction(api.status)) throw new Error('a test of the front end needs vi.mock("./api.ts")');
@@ -53,11 +54,16 @@ HTMLDialogElement.prototype.close = function () {
 // Nor can it open a popover, which it hides. A button opens and closes its own here, and nothing else closes one.
 HTMLElement.prototype.hidePopover = function () {
   this.style.display = "";
+  this.dispatchEvent(Object.assign(new Event("toggle"), { newState: "closed" }));
 };
 document.addEventListener("click", ({ target }) => {
   const button = (target as Element).closest("button[popovertarget]");
   const popover = button && document.getElementById(button.getAttribute("popovertarget")!);
-  if (popover) popover.style.display = popover.style.display === "" ? "block" : "";
+  if (!popover) return;
+  popover.style.display = popover.style.display === "" ? "block" : "";
+  popover.dispatchEvent(
+    Object.assign(new Event("toggle"), { newState: popover.style.display === "" ? "closed" : "open" }),
+  );
 });
 
 // Nor does it scroll.
@@ -430,3 +436,20 @@ export async function expectAccessible(container: Element): Promise<void> {
   });
   expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${v.help}\n  ${n.html}`))).toEqual([]);
 }
+
+/** A filter with `chosen` chosen, and `you` when it says so, which does nothing when it is changed unless `change` says. */
+export const filterOf = (
+  chosen: readonly ConnectionView[] = [],
+  change: Partial<ConnectionFilter> = {},
+): ConnectionFilter => {
+  const you = change.you ?? false;
+  return {
+    chosen,
+    you,
+    toggleYou: vi.fn(),
+    people: new Set([...chosen.map((c) => c.connection.publicKey), ...(you ? [ME] : [])]),
+    toggle: vi.fn(),
+    clear: vi.fn(),
+    ...change,
+  };
+};

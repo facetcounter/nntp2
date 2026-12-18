@@ -239,7 +239,7 @@ does is in "The local app" in the [README](../../../README.md).
 29. Acknowledge only when the user presses "Acknowledge", or "Confirm" on their
    own item: `app/web/Acknowledgements.tsx`. Never on opening, scrolling,
    replying or reacting, because an acknowledgement tells everyone who follows
-   them, for good. Ask first the first time, with `acknowledgeWarning` from
+   them, for good. Ask first, as "Questions" in the front-end skill says, with `acknowledgeWarning` from
    `src/privacy.ts`, and take the line under an item from `acknowledgedLine`,
    which the command line uses too. Say no more than the two signatures show:
    never that the reader saw the confirmation.
@@ -255,23 +255,27 @@ the [connections skill](../connections/SKILL.md).
 
 1. Show the name that a connection has for a ghost only through `nameOfGhost`
    in `app/web/Ghost.tsx`, which says whose name it is. Alone, it would pass
-   for a name that the user gave.
+   for a name that the user gave. The list under the ghost beside a
+   connection is the one exception: it hangs from that connection's name.
 2. Give `Markdown` no author for a ghost's item. It then shows the description
    of each image and asks for none: `file get` serves only the user's images
    and those of connections.
 3. Mark a ghost's item with the word "ghost" as well as the colour `--ghost`.
-   The link beside a name is an icon with a whole sentence as its label.
-4. Say what reading a ghost tells their host, with `TellHost`, before the first
-   preview, check or lookup. Do not start any of them for any other reason than
+   The button beside a connection's name, in the left column only, is an icon
+   with a whole sentence as its label. It opens a list, read only once it is
+   open, of the first `LISTED` ghosts under a link to all. In a thread the
+   ghost's name is the link to their place on the page of ghosts.
+4. Say what reading a ghost tells their host, with `TellHost`, before a
+   preview, check or lookup, until the user ticks "Don't show this again". Do not start any of them for any other reason than
    a press.
 5. Show a stand-in with `StandIn` in `app/web/StandIn.tsx`, and name its ghost as
    any ghost. Its button says which reply it looks for, and there is none when
    `located` is false. A stand-in and the reply found in its place have one key,
    so `Thread` keeps the result in its own `Notice` and moves the focus there
    once the button is gone.
-6. Offer "Hide ghosts" under any post whose thread has something found in a
-   ghost's repository, also one of yours. It takes out what checks and lookups
-   found.
+6. Offer "Hide ghosts" beside the title of any post whose thread has
+   something found in a ghost's repository, also one of yours. It takes out
+   what checks and lookups found.
 
 ## Messages
 

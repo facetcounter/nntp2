@@ -1,5 +1,6 @@
 import type { AcknowledgementView, ItemView } from "../types.ts";
-import { Dialog, Notice } from "./common.tsx";
+import { AskFirst } from "./AskFirst.tsx";
+import { Notice } from "./common.tsx";
 import { shortKey } from "./names.ts";
 import { useAcknowledgements } from "./useAcknowledgements.ts";
 
@@ -54,18 +55,9 @@ export function Acknowledgements({
         </div>
       )}
       <Notice className="muted">{a.notice}</Notice>
-      {a.told.asking && (
-        <Dialog title="Acknowledge this?" onClose={a.told.cancel}>
-          <p>{a.warning}</p>
-          <p className="muted small">You are asked only this once in this browser.</p>
-          <div className="row end">
-            <button className="secondary" onClick={a.told.cancel}>
-              Cancel
-            </button>
-            <button onClick={a.told.go}>Acknowledge</button>
-          </div>
-        </Dialog>
-      )}
+      <AskFirst title="Acknowledge this?" yes="Acknowledge" asked={a.told}>
+        <p>{a.warning}</p>
+      </AskFirst>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { api } from "./api.ts";
 import { AddConnection, ConnectionsBar } from "./Connections.tsx";
 import { day } from "./common.tsx";
 import { answersInWords } from "./GhostPage.tsx";
-import { BRIAN, connection, connections, ME, PHIL, serve, show } from "./testing.tsx";
+import { BRIAN, connection, connections, filterOf, ME, PHIL, serve, show } from "./testing.tsx";
 import { ADD_CONNECTION, testConnection } from "./usePage.ts";
 
 vi.mock("./api.ts");
@@ -18,7 +18,7 @@ const phil = connection(PHIL, "phil");
 async function draw(list: Connections, chosen: Connections["connections"] = []) {
   serve({ connections: list });
   const toggle = vi.fn();
-  const { user } = show(<ConnectionsBar filter={{ chosen, toggle, clear: vi.fn() }} />);
+  const { user } = show(<ConnectionsBar filter={filterOf(chosen, { toggle })} />);
   await waitFor(() =>
     expect(screen.queryAllByTestId("connection-row").length + screen.queryAllByText(/^No connections/).length).not.toBe(
       0,
@@ -101,7 +101,7 @@ describe("the details", () => {
       connections: connections([brian]),
       known: { since, theirs: { follows: true, trust: 4, since: "2026-05-09T10:00:00Z" }, answered, answers },
     });
-    const { user } = show(<ConnectionsBar filter={{ chosen: [], toggle: vi.fn(), clear: vi.fn() }} />);
+    const { user } = show(<ConnectionsBar filter={filterOf()} />);
     await user.click(await screen.findByRole("button", { name: "Details of brian" }));
     const dialog = within(screen.getByRole("dialog", { name: "brian" }));
     expect(await dialog.findByText(`You have followed brian since ${day(since)}.`)).toBeDefined();
@@ -113,7 +113,7 @@ describe("the details", () => {
 
   test("say that they do not follow you, and nothing about how well they know you when they say nothing", async () => {
     serve({ connections: connections([brian]), known: { theirs: { follows: false } } });
-    const { user } = show(<ConnectionsBar filter={{ chosen: [], toggle: vi.fn(), clear: vi.fn() }} />);
+    const { user } = show(<ConnectionsBar filter={filterOf()} />);
     await user.click(await screen.findByRole("button", { name: "Details of brian" }));
     expect(await screen.findByText("brian does not follow you.")).toBeDefined();
     expect(screen.queryByText(/knows you|answered/)).toBeNull();
@@ -191,7 +191,7 @@ describe("adding one", () => {
     return { user, done, submit: () => user.click(button("Add and publish")) };
   }
 
-  const WHO = "GitHub address or username";
+  const WHO = "GitHub handle";
   const HOME = "https://github.com/philLapsley/philLapsley-nntp2";
   const found = { location: `${HOME}.git`, publicKey: PHIL, handle: "philLapsley" };
   const values = () => [box(/^Location/).value, box(/^Display name/).value, box(/^Their public key/).value];
@@ -230,9 +230,51 @@ describe("adding one", () => {
     const other = { location: "https://github.com/philLapsley/b-nntp2.git", publicKey: BRIAN, handle: "brianKantor" };
     vi.mocked(api.find).mockResolvedValue({ account: "philLapsley", found: [found, other] });
     await user.click(button("Find"));
-    await user.click(await screen.findByRole("radio", { name: /^brianKantor/ }));
-    expect(values(), "nothing of the first is left").toEqual([other.location, "brianKantor", BRIAN]);
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: /^brianKantor/ }).checked).toBe(true);
+    await waitFor(() => expect(screen.getAllByTestId("found")).toHaveLength(2));
+    expect(screen.queryByRole("radio"), "each has a button of its own").toBeNull();
+    const second = within(screen.getAllByTestId("found")[1]!);
+    expect(second.getByTestId("found-key").textContent).toBe(BRIAN);
+    vi.mocked(api.connect).mockResolvedValue(connections([phil]));
+    await user.click(second.getByRole("button", { name: "Add and publish" }));
+    expect(api.connect, "with nothing of the first").toHaveBeenCalledExactlyOnceWith({
+      location: other.location,
+      key: BRIAN,
+    });
+  });
+
+  test("the one found has their profile and a button that adds them, and the other boxes are under More options", async () => {
+    const { user, done } = open();
+    vi.mocked(api.find).mockResolvedValue({ found: [{ ...found, bio: "I wrote NNTP." }] });
+    expect(button("URL").getAttribute("aria-pressed")).toBe("false");
+    await user.click(button("URL"));
+    expect(button("URL").getAttribute("aria-pressed")).toBe("true");
+    await user.type(box("URL"), `${HOME}{Enter}`);
+    const row = within(await screen.findByTestId("found"));
+    expect(row.getByText("philLapsley")).toBeDefined();
+    expect(row.getByText("I wrote NNTP.")).toBeDefined();
+    expect(row.getByTestId("found-key").textContent).toBe(PHIL);
+    expect(
+      box(/^Location/)
+        .closest("details")!
+        .querySelector("summary")!.textContent,
+    ).toBe("More options");
+    expect(box(/^Location/).closest("details")!.open).toBe(false);
+    vi.mocked(api.connect).mockResolvedValue(connections([phil]));
+    await user.click(row.getByRole("button", { name: "Add and publish" }));
+    expect(api.connect).toHaveBeenCalledExactlyOnceWith({ location: found.location, alias: "philLapsley", key: PHIL });
+    await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
+  });
+
+  test("someone found with another key than the one that was given cannot be added from their profile", async () => {
+    const given = `connection: key=${BRIAN} type=pull location=${found.location}`;
+    const { user } = show(<AddConnection onDone={vi.fn()} line={given} />);
+    expect(button("URL").getAttribute("aria-pressed"), "an address that is given is an address").toBe("true");
+    expect(box("URL").value).toBe(found.location);
+    vi.mocked(api.find).mockResolvedValue({ found: [found] });
+    await user.click(button("Find"));
+    const row = within(await screen.findByTestId("found"));
+    expect(row.getByText(/^This is not the public key you were given for them/)).toBeDefined();
+    expect(row.queryByRole("button", { name: "Add and publish" })).toBeNull();
   });
 
   test("a username with none, and one that cannot be read, say so", async () => {
@@ -382,7 +424,9 @@ describe("adding one", () => {
     await user.type(box(/^Location/), given);
     await user.click(button("Show their public key"));
     expect(api.find).toHaveBeenLastCalledWith(found.location);
-    await user.click(await screen.findByRole("button", { name: "Add and publish" }));
+    // The one under "More options", and not the one beside the profile that was found.
+    const more = within(box(/^Location/).closest("form")!);
+    await user.click(await more.findByRole("button", { name: "Add and publish" }));
     expect(api.connect).toHaveBeenCalledExactlyOnceWith({ location: found.location, alias: "philLapsley", key: PHIL });
   });
 

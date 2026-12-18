@@ -373,8 +373,15 @@ class Page {
     await this.profileOut();
   }
 
+  /** Opens "More options" in the form that adds a connection, where the line and the boxes are. */
+  async moreOptions(): Promise<void> {
+    await this.until(`document.querySelector("details.more-options")`, "More options");
+    await this.eval(`document.querySelector("details.more-options").open = true`);
+  }
+
   async add(them: Share, alias?: string): Promise<void> {
     await this.press("Add");
+    await this.moreOptions();
     await this.type(LINE, them.line);
     if (alias !== undefined) await this.type(field("Display name"), alias);
     check(
@@ -500,7 +507,8 @@ async function laterScenarios(
   await facet.until(`document.querySelector('[aria-label="${BRIANS_GHOST}"]')`, "a ghost by Brian's name");
   check("4 a reply to someone you do not follow is not in the feed", (await facet.feed()) === "");
   await facet.press(BRIANS_GHOST);
-  await facet.sees("brian follows them as philLapsley.");
+  await facet.press("All ghosts");
+  await facet.sees("Mutual connections");
   check("4 the page of ghosts has the start of Phil's key", (await facet.text()).includes(philLine.key.slice(0, 8)));
   await facet.press("Back to the feed");
   await facet.add(philLine, "phil");
@@ -746,6 +754,7 @@ async function laterScenarios(
   await scenario(17, "Brian adds facetcounter-test again, and makes mistakes");
   const facetLine = await facet.share();
   await brian.press("Add");
+  await brian.moreOptions();
   await brian.type(LINE, facetLine.line);
   await brian.type(field("Their public key"), philLine.key);
   await brian.press("Add and publish", PAGE);
@@ -800,7 +809,7 @@ async function laterScenarios(
   await scenario(20, "Phil finds facetcounter-test by a GitHub username");
   const account = githubRepository(facetLine.location)?.account;
   if (account === undefined) throw new Error(`not a repository on GitHub: ${facetLine.location}`);
-  const WHO = field("GitHub address or username");
+  const WHO = field("GitHub handle");
   await phil.press("Add");
   await phil.type(WHO, account);
   await phil.press("Find", PAGE);
@@ -814,14 +823,16 @@ async function laterScenarios(
        ${found("brianK")}?.innerText.includes("you already have a connection to")`,
     ),
   );
-  await phil.click(`${found("facetcounter-test")}.querySelector("input")`, "facetcounter-test in the list");
-  await phil.until(`${field("Their public key")}.value === ${js(facetLine.key)}`, "the public key");
   check(
-    "20 choosing someone fills in the boxes",
-    (await phil.value(field("Display name"))) === "facetcounter-test" &&
-      githubRepository(await phil.value(field("Location")))?.name === githubRepository(facetLine.location)?.name,
+    "20 the profile that was found shows the public key to check",
+    await phil.eval<boolean>(
+      `${found("facetcounter-test")}.querySelector("[data-testid=found-key]").innerText === ${js(facetLine.key)}`,
+    ),
   );
-  await phil.addShown(facetLine.key);
+  await phil.press("Add and publish", found("facetcounter-test"));
+  // The form is emptied once the connection is saved.
+  await phil.until(`!document.querySelector("[data-testid=found]")`, "the new connection");
+  await phil.profileOut();
   await phil.press("Back to the feed");
   for (const text of ["talking to myself", "answer from facetcounter-test", "🎉 1"]) await phil.feedHas(text);
   check("20 Phil sees what facetcounter-test wrote", true);
@@ -1113,11 +1124,13 @@ async function laterScenarios(
   await facet.until(`document.querySelector('[aria-label="${PHILS_GHOST}"]')`, "a ghost and 1 by Phil's name");
   check("28 Phil's answer to Brian is not in the feed", !(await facet.feed()).includes("I will bring soup"));
   await facet.press(PHILS_GHOST);
-  await facet.sees("phil follows them as brianKantor.");
+  await facet.press("All ghosts");
+  await facet.sees("Mutual connections");
   await facet.press("Show phil's answers");
   await facet.sees("I will bring soup");
   check("28 the page has Phil's answer, and not what it answers", !(await facet.text()).includes("lunch on Friday?"));
   await facet.press("Preview their posts");
+  await facet.click(option("Don't show this again", DIALOG), "the box that stops the question");
   await facet.press("Read them", DIALOG);
   await facet.sees("lunch on Friday?");
   check("28 the preview shows Brian's post", true);
@@ -1243,7 +1256,9 @@ async function trustScenario(facet: Page, phil: Page): Promise<void> {
 
   await facet.fetchAll();
   await facet.press("phil answers people you do not follow");
-  await facet.sees("phil follows them as brianKantor. phil knows them well. phil has followed them since");
+  await facet.press("All ghosts");
+  await facet.sees("phil knows them well.");
+  await facet.sees("Connected since");
   check("37 facetcounter-test sees on Phil's ghost page how well Phil knows Brian", true);
   await facet.press("Back to the feed");
 }
@@ -1265,7 +1280,7 @@ async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Pr
   );
   await brian.press("Acknowledge", item(RULES));
   check(
-    "38 the first time, Brian is told what it gives away",
+    "38 Brian is told first what it gives away",
     await brian.eval<boolean>(
       `${DIALOG}?.innerText.includes("Everyone who follows you can see that you acknowledged")`,
     ),
@@ -1308,6 +1323,8 @@ async function voteScenario(facet: Page, brian: Page, phil: Page): Promise<void>
   const QUESTION = "Where do we meet next?";
   const card = item(QUESTION);
   const START = `document.querySelector("[data-testid=start-vote]")`;
+  // Votes have a home of their own, beside the posts.
+  for (const page of [facet, brian, phil]) await page.press("Votes");
   await phil.press("Start a vote");
   await phil.type(field("Question", START), QUESTION);
   await phil.type(field("Option 1", START), "The library");
@@ -1389,6 +1406,7 @@ async function voteScenario(facet: Page, brian: Page, phil: Page): Promise<void>
       await page.eval<boolean>(`!${card}.innerText.includes("This vote is broken")`),
     );
   }
+  for (const page of [facet, brian, phil]) await page.press("Posts");
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

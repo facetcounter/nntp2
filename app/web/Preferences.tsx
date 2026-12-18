@@ -1,4 +1,5 @@
 /** The preferences page: how the app behaves, and when it publishes. Nothing here is content, and none of it is published. */
+import { Questions } from "./AskFirst.tsx";
 import { Look } from "./Look.tsx";
 import { PAGES } from "./usePage.ts";
 import { WhenToPublish } from "./WhenToPublish.tsx";
@@ -20,6 +21,8 @@ export function Preferences({ ready }: { ready: boolean }) {
           <>
             <h3>Publishing</h3>
             <WhenToPublish />
+            <h3>Questions</h3>
+            <Questions />
           </>
         )}
       </section>

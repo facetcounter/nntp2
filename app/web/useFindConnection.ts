@@ -12,15 +12,20 @@ export interface FindTarget {
   readonly onLine: (line: string) => void;
 }
 
+/** How the user says whom to find. Either finds the same way: the choice is which words the box has. */
+export type FindBy = "handle" | "url";
+
 /** Finds whoever the typed text names, and fills in the one found, or the one chosen when there are several. */
-export function useFindConnection({ onLocation, onFound, onLine }: FindTarget) {
-  const [text, setText] = useState("");
+export function useFindConnection({ onLocation, onFound, onLine }: FindTarget, start = "") {
+  const [text, setText] = useState(start);
+  // An address that is there from the start is an address.
+  const [by, setBy] = useState<FindBy>(start === "" ? "handle" : "url");
   const find = useFind();
   const choose = (found: Found) => {
     onLocation(found.location);
     onFound(found);
   };
-  const start = () => {
+  const begin = () => {
     if (/(^|\s)location=/.test(text)) {
       onLine(text);
       setText("");
@@ -36,5 +41,15 @@ export function useFindConnection({ onLocation, onFound, onLine }: FindTarget) {
       },
     });
   };
-  return { text, setText, start, choose, looking: find.isPending, error: find.error, result: find.data };
+  return {
+    text,
+    setText,
+    by,
+    setBy,
+    start: begin,
+    choose,
+    looking: find.isPending,
+    error: find.error,
+    result: find.data,
+  };
 }

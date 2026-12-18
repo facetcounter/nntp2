@@ -114,10 +114,11 @@ give the SSH address too, as the address to push to.
 
 ### Following someone
 
-To follow someone, press "Add" under "Connections". Type their GitHub username
-or paste the address of their repository, and press "Find": the rest is filled
-in. The `connection` line they send you works too. Yours, to send to them, is
-under your name.
+To follow someone, press "Add" under "Connections". Type their GitHub handle,
+or choose "URL" and paste the address of their repository, and press "Find".
+Their profile shows, with their public key to check and "Add and publish"
+beside it. The `connection` line they send you works too. Yours, to send to
+them, is under your name.
 
 "Connections", at the top of the app, opens a page with everyone you read. "Test
 all" there tests whether you can read each of them, and says what is wrong and
@@ -501,26 +502,33 @@ people's is fetched or shown until you ask.
 2. A connection's answer to a ghost's reply that you do not have shows in the
    thread it is in, under a stand-in for the missing reply, when the answer
    says which thread that is. See "In a thread", below.
-3. A ghost beside a connection's name says that they answer ghosts. The number
-   is how many ghosts they answered in what the last fetch brought, each person
-   once, and there is none when it brought none. Only the author of what is
-   missing counts: an answer to a connection, further down under a stand-in, is
-   no answer to a ghost. It opens a page with each ghost, what your
-   connections' profiles say about them, with how well and since when each
-   follows them, and what your connection wrote to them, also what is in the
-   feed under a stand-in.
+3. A ghost beside a connection's name in the left column, and nowhere else,
+   says that they answer ghosts. The number is how many ghosts they answered
+   in what the last fetch brought, each person once, and there is none when it
+   brought none. Only the author of what is missing counts: an answer to a
+   connection, further down under a stand-in, is no answer to a ghost. It
+   opens a list of the first four ghosts, under a link to all of them. Each
+   leads to a page with that ghost, or every ghost: their handle, "Preview
+   their posts" and "Connect", which opens
+   "Add connection" with their key and address filled in. Under the name is
+   the start of their public key, with "Copy" and "Show" for all of it. Under
+   "Mutual connections" is a box for each connection of yours who follows
+   them, with the name you have for the connection, since when they have
+   followed the ghost, and a list of what else is known: how well they say
+   they know them, and how often each answered the other. Below is what your
+   connection wrote to them, also what is in the feed under a stand-in.
 4. "Preview their posts", on that page, copies the ghost's repository and shows
-   their public posts. "Check for ghosts", under a connection's post, copies the
-   repository of each ghost that its author follows, and shows their replies in
-   the thread, in a colour of their own, until you press "Hide ghosts" or the
-   app stops.
+   their public posts. "Check for ghosts", beside the title of a connection's
+   post, copies the repository of each ghost that its author follows, and shows
+   their replies in the thread, in a colour of their own, until you press
+   "Hide ghosts" or the app stops.
 5. The address comes from a `connection` line in a connection's profile, and
    only an `https://` one is read, or one on GitHub, which is read that way.
    With no such line, a ghost cannot be read. Everything is verified against the
    key in the line.
 6. Reading a ghost tells the host of their repository that someone at your
    address read it, as a fetch tells the host of a connection's. The app says so
-   the first time.
+   first, until you tick "Don't show this again".
 7. The copies are in `ghosts/`, and only these features read them. They can be
    deleted at any time. When you add a ghost as a connection, their copy there
    goes.
@@ -1144,8 +1152,9 @@ the Preferences page can be opened before then:
 
 The page has three parts:
 
-1. **The top** has your name, which is a link to your profile page, then
-   "Messages", and at the right "Connections" and "Preferences".
+1. **The top** has your name, which is a link to your profile page, and at
+   the right "Connections" and "Preferences". It stays in view while the
+   page scrolls.
 2. **The left column** has your connections, with "Add" below them. "!" beside
    someone says that they moved, could not be reached or have not been fetched,
    and leads to their row on the page of connections. At its
@@ -1188,7 +1197,13 @@ The page has three parts:
    together share a publish.
 
 
-   Below the bar is the box for a new post, then "Start a vote", then the feed.
+   Below the bar are three tabs, "Posts", "Votes" and "Messages". Each is the
+   home of one kind of thing, and the open tab continues into the frame around
+   it. "Posts" has the box for a new post and the feed. "Votes" has "Start a
+   vote" and every vote, with what was written under it. "Messages" has the
+   groups. What you were writing in one is still there after a look at
+   another. A vote that waits for you is named on "Posts" too, and leads to
+   "Votes".
 
    "Start a vote" opens a form: the question, the options, who may vote and
    when it closes, and whether everyone or only the voters can read it. "More"
@@ -1222,11 +1237,16 @@ computer, takes effect at once and is never published:
    first is whether "Publish" asks, with one choice for what is public and one
    for what is private. That one is for this browser alone. All of it shows once
    you are set up.
+3. **Questions.** Whether the app asks before it reads people you do not
+   follow, and before it acknowledges something public. Each of those questions
+   has "Don't show this again", and the box here turns it back on. They are for
+   this browser alone, and show once you are set up.
 
 Pressing a connection shows only the threads they are part of: those where
-they posted, replied or reacted. Pressing more than one shows the threads
-that any of them is part of. Pressing one again takes it out. The choice is
-not saved. Posting something clears it, so that your post shows.
+they posted, replied or reacted. "Only mine", beside the heading of the feed
+and of the votes, does the same for your own. Pressing more than one shows the
+threads that any of them is part of. Pressing one again takes it out. The
+choice is not saved. Posting something clears it, so that your post shows.
 
 The feed:
 
@@ -1259,8 +1279,8 @@ The feed:
    whether others may have it.
    Below them is who acknowledged the item, as in "Acknowledged by brianKantor
    and philLapsley", with ", confirmed" after each that its author confirmed.
-   Someone else's item has "Acknowledge". The first time, it says what that
-   tells everyone who follows you. It then says "You acknowledged this", and
+   Someone else's item has "Acknowledge". It says first what that tells
+   everyone who follows you, until you tick "Don't show this again". It then says "You acknowledged this", and
    "You acknowledged this, and philLapsley confirmed" once they have, with
    "Take back". Your own item has "Confirm" and the name for each that you have
    not confirmed, and "Confirm all" when there are more. These run the same
@@ -1307,19 +1327,27 @@ The page of messages:
 Pulling from your connections:
 
 1. "Add", below your connections, opens the page of connections at its form.
-   It starts with a box for a GitHub username or address. "Find" runs the same code as `nntp2 connection find`, and fills in
-   the rest. With several to choose from, it lists them. Below are
-   boxes for the location, the display name and their public key, and
-   the `connection` line, where you can paste one they sent you. Changing the
-   line changes the boxes, and changing a box changes the line. The display
-   name is the alias: it starts as their handle, or until that is read as the
-   handle that the repository is named after, and is recorded as an alias only
-   if it is not their handle. It is optional. Under the boxes is their public key in full, to check
-   against the one they gave you. If you have only their address, "Show their
-   public key" reads it first. "Add and publish" then runs the same code as
-   `nntp2 connection create`, and publishes your profile. Beside it, the form
-   says that a connection is public. "How well you know them" is optional and
-   starts at "Not said". A `trust` in a line that you paste is taken out.
+   "Add connection" beside a ghost or someone in a group opens the same form,
+   with their address in the box. At its top, "GitHub handle" and "URL" say
+   what the box under them takes. "Find" runs the same code as
+   `nntp2 connection find`, and shows the profile of each one found: their
+   handle, their address, what their profile says about them, and their
+   public key in full, to check against the one they gave you. "Add and
+   publish" beside a profile runs the same code as `nntp2 connection create`,
+   and publishes your profile. There is none beside one that cannot be added,
+   which says why, or whose key is not the one you were given. Under the
+   profiles the form says that a connection is public.
+   "More options" opens the rest: boxes for the location, the display name
+   and their public key, "How well you know them", and the `connection` line,
+   where you can paste one they sent you. Finding someone fills them in.
+   Changing the line changes the boxes, and changing a box changes the line.
+   The display name is the alias: it starts as their handle, or until that is
+   read as the handle that the repository is named after, and is recorded as
+   an alias only if it is not their handle. It is optional. Under the boxes is
+   their public key again. If you have only their address, "Show their public
+   key" reads it first, and "Add and publish" there adds them. "How well you
+   know them" is optional and starts at "Not said". A `trust` in a line that
+   you paste is taken out.
 2. For each connection in your profile, "Fetch" copies their
    repository into `connections/` if there is no copy, and fetches it and
    resets it to theirs if there is, as `nntp2 connection pull` does.

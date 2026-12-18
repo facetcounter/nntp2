@@ -17,6 +17,7 @@ import {
   serve,
   show,
   voter,
+  filterOf,
 } from "./testing.tsx";
 
 vi.mock("./api.ts");
@@ -167,7 +168,7 @@ describe("in the feed", () => {
   });
   const drawFeed = async (...threads: ThreadView[]) => {
     serve({ feed: feed(...threads) });
-    const shown = show(<Feed filter={{ chosen: [], toggle: vi.fn(), clear: vi.fn() }} />);
+    const shown = show(<Feed filter={filterOf()} kind="votes" />);
     await screen.findAllByTestId("thread");
     return shown;
   };

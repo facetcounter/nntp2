@@ -114,7 +114,7 @@ describe("a group", () => {
     const { user } = await open([THREE], groupPage(THREE.id));
     await screen.findByRole("heading", { name: THREE_NAME });
     expect(screen.getByText("Someone could not be read.")).toBeDefined();
-    expect(warned(), "before the first message of the user's own").toBe(1);
+    expect(warned(), "it is said when the user sends their first message here, and not before").toBe(0);
     expect(messages()[1]!.textContent).toContain("edited");
 
     await user.click(button("Add connection: brianKantor (as phil follows them)"));
@@ -136,6 +136,29 @@ describe("a group", () => {
     await screen.findByRole("heading", { name: "brianKantor and phil" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Add connection:/ })).toBeNull();
+  });
+
+  test("the first message in a group asks first, and says who can read it, until it is told not to", async () => {
+    const { user } = await open([THREE], groupPage(THREE.id));
+    await screen.findByRole("heading", { name: THREE_NAME });
+    const after = groups({ ...THREE, messages: [...THREE.messages] });
+    vi.mocked(api.send).mockResolvedValue({ ...after, key: `${ME}/hello/1`, group: THREE.id, started: false });
+    await user.type(textbox("Message"), "hello");
+    await user.click(button("Send"));
+    const dialog = within(screen.getByRole("dialog", { name: "Send your first message here?" }));
+    expect(dialog.getByText(WARNING)).toBeDefined();
+    expect(api.send).not.toHaveBeenCalled();
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    expect(textbox("Message").value, "what was written stays").toBe("hello");
+    await user.click(button("Send"));
+    await user.click(screen.getByRole("checkbox", { name: "Don't show this again" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(api.send).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(button("Send").disabled).toBe(true));
+    await user.type(textbox("Message"), "again");
+    await user.click(button("Send"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(api.send).toHaveBeenCalledTimes(2));
   });
 
   test("sending keeps the place, and what is written stays until it is sent, also in another group", async () => {

@@ -137,6 +137,8 @@ export interface Found {
   /** Whose profile is there, and what they call themselves. Absent when none could be read. */
   readonly publicKey?: string;
   readonly handle?: string;
+  /** What their profile says about them. Absent when it says nothing. */
+  readonly bio?: string;
   /** Why it cannot be added. */
   readonly problem?: string;
 }

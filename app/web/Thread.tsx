@@ -5,7 +5,7 @@ import { Acknowledgements } from "./Acknowledgements.tsx";
 import { CheckGhosts } from "./CheckGhosts.tsx";
 import { Notice, PublicKey, when } from "./common.tsx";
 import { moveFocus } from "./focus.ts";
-import { GhostAuthor, GhostMark } from "./Ghost.tsx";
+import { GhostAuthor } from "./Ghost.tsx";
 import { everyVersion, versionOf } from "./itemKey.ts";
 import { Markdown } from "./Markdown.ts";
 import { Motion } from "./Motion.tsx";
@@ -59,6 +59,7 @@ export function Thread(props: {
               toVersion={thread.toVersion}
               parentVersion={parentVersion}
               motion={thread.motion}
+              beside={depth === 0 ? <CheckGhosts post={thread.item} ghosts={hasGhosts(thread)} /> : undefined}
             />
           </Own>
         ) : thread.motion !== undefined ? (
@@ -72,7 +73,6 @@ export function Thread(props: {
       </div>
       <Respond reactions={thread.reactions} refKey={ref} isPrivate={thread.item?.private} actions={actions} />
       {thread.item !== undefined && <Acknowledgements item={thread.item} acknowledgements={thread.acknowledgements} />}
-      {thread.item !== undefined && depth === 0 && <CheckGhosts post={thread.item} ghosts={hasGhosts(thread)} />}
       {thread.replies.length > 0 && (
         <ul className={depth < MAX_INDENT ? "replies" : "replies flat"}>
           {thread.replies.map((r) => (
@@ -107,15 +107,16 @@ export function Item(props: {
   toVersion?: number | undefined;
   parentVersion?: number | undefined;
   motion?: MotionView | undefined;
+  /** What goes beside the title, or where a title would be: "Check for ghosts" on the post that starts a thread. */
+  beside?: React.ReactNode;
 }) {
-  const { item, toVersion, parentVersion, motion } = props;
+  const { item, toVersion, parentVersion, motion, beside } = props;
   const readers = whoCanRead(item);
   const toEarlier = toVersion !== undefined && parentVersion !== undefined && toVersion < parentVersion;
   return (
     <div className={item.ghost ? "by-ghost" : undefined}>
       <div className="small">
         {item.ghost ? <GhostAuthor item={item} /> : <Author name={item.name} publicKey={item.author} />}
-        {!item.ghost && !item.mine && <GhostMark publicKey={item.author} name={item.name} />}{" "}
         <span className="muted">
           · {when(item.created)}
           {item.edited && " · edited"}
@@ -127,7 +128,12 @@ export function Item(props: {
           <strong>Private.</strong> {readers}
         </p>
       )}
-      {item.title !== undefined && <h3>{item.title}</h3>}
+      {(item.title !== undefined || beside !== undefined) && (
+        <div className="beside-title">
+          {item.title !== undefined && <h3>{item.title}</h3>}
+          {beside}
+        </div>
+      )}
       {motion !== undefined ? (
         <Motion motion={motion} />
       ) : item.text !== undefined ? (
