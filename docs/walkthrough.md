@@ -93,9 +93,16 @@ When you are done, stop the app and run `npm run experiment -- reset try-1`
 to delete the branch. See "Experiments on a branch" in the
 [README](../README.md#experiments-on-a-branch).
 
-`npm run walkthrough` runs scenarios 2 to 34 in Chrome by itself. It checks
-that scenario 1 is done, and does not do it. `npm run smoke` stops after
-scenario 3, and needs only Brian and Phil.
+`npm run walkthrough` runs every scenario but 35 in Chrome by itself. It
+checks that scenario 1 is done, and does not do it. `npm run smoke` stops
+after scenario 3, and needs only Brian and Phil.
+
+Each numbered heading here is also the name of a scenario in the log that
+each run writes, and in `scripts/walkthrough.ts`, which starts each scenario
+with `scenario()` and the same number and title. Change a heading in both
+places: the script refuses to start when they differ, or when a heading has no
+`scenario()`. A scenario done only by hand says "Only by hand" under its
+heading, as 35 does.
 
 ## 1. Everyone publishes their profile
 

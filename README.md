@@ -1553,6 +1553,14 @@ npm run smoke                            the same, but only its first scenarios
    none yet. It runs the user it names, and can be given more than once, on a
    copy of this checkout with one more version of the format in it. Only such
    a copy can read what it signs, so it refuses to run without `--branch`.
+9. Each run of `walkthrough` or `smoke` writes a log, however it ends, to
+   `walkthrough-runs/<started>.json`, such as `20261217T091500Z.json`, in
+   UTC. It has each scenario's seconds and checks, and the calls its pages
+   made to the app, added up by route. At the end the run prints the five
+   slowest scenarios and the seconds in calls to publish, to fetch and to the
+   rest, so that two runs can be compared. The setting `walkthrough.log` puts
+   the logs in another folder, such as one that every worktree shares, since
+   a folder in a worktree goes when the worktree is removed.
 
 `npm test` uses temporary repositories and never the network.
 
@@ -1579,6 +1587,7 @@ finds the same ones. A leading `~` means your home directory.
 | `experiments.dir`  | `nntp2-experiments` | `NNTP2_EXPERIMENTS_DIR` |
 | `walkthrough.port` | `4200`         | `PORT`               |
 | `walkthrough.chrome` | none: the usual places | `CHROME`     |
+| `walkthrough.log`  | `walkthrough-runs` | `NNTP2_WALKTHROUGH_LOG` |
 
 `port` is where the local app listens, and where `npm run sim` starts
 counting. The walkthrough has a port of its own, so that it can run beside

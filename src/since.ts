@@ -40,7 +40,7 @@ export async function followedSince(repo: string, publicKey: string): Promise<Re
     if (head === undefined) return new Map();
     const history = await historyOf(repo, publicKey, head);
     const disk = await onDisk(repo, publicKey);
-    return walk([...history, ...(disk === undefined ? [] : [disk])], history.length < MOST_VERSIONS);
+    return walk([...(disk === undefined ? [] : [disk]), ...history], history.length < MOST_VERSIONS);
   } catch {
     return new Map();
   }
@@ -85,7 +85,8 @@ async function verified(raw: Bytes, publicKey: string): Promise<Version | undefi
 
 /** Walks back from the newest version. `whole`: the oldest version read is the oldest there is. */
 function walk(versions: readonly Version[], whole: boolean): ReadonlyMap<string, string> {
-  // By the moment each says, newest first. The sort is stable, so equal times keep the order of history.
+  // By the moment each says, newest first. Times are in whole seconds. The sort is stable, so equal ones keep their
+  // order here: the one on disk, and then the history from its newest commit.
   const sorted = [...versions].sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated));
   const since = new Map<string, string>();
   const [newest] = sorted;

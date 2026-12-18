@@ -239,6 +239,31 @@ test("the server and the scripts have defaults, and the environment overrides th
   );
 });
 
+// Where the walkthrough writes its logs, in a fresh process, with `local` as config/local.json.
+function walkthroughLog(env: Record<string, string>, local?: object): string {
+  const dir = committed();
+  if (local !== undefined) fs.writeFileSync(path.join(dir, "local.json"), JSON.stringify(local));
+  const script = `import { walkthroughLogDir } from ${JSON.stringify(path.join(root, "src/config.ts"))};
+    console.log(walkthroughLogDir());`;
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    cwd: os.tmpdir(),
+    env: { PATH: process.env["PATH"] ?? "", HOME: "/home/phil", NODE_CONFIG_DIR: dir, ...env },
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  return result.stdout.trim();
+}
+
+test("the walkthrough's logs are in the checkout, unless the setting or its variable puts them elsewhere", () => {
+  assert.equal(walkthroughLog({}), path.join(root, "walkthrough-runs"));
+  assert.equal(walkthroughLog({}, { walkthrough: { log: "~/runs" } }), "/home/phil/runs");
+  assert.equal(walkthroughLog({}, { walkthrough: { log: "../runs" } }), path.resolve(root, "../runs"));
+  assert.equal(
+    walkthroughLog({ NNTP2_WALKTHROUGH_LOG: "/shared/runs" }, { walkthrough: { log: "~/runs" } }),
+    "/shared/runs",
+  );
+});
+
 test("a bad port stops what uses it, and no other command", () => {
   for (const PORT of ["abc", "0", "65536", "40.5"]) {
     assert.throws(() => serverSettings({ PORT }), /bad port/, PORT);
