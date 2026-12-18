@@ -163,14 +163,14 @@ async function refuseUnlessReady(root: string, commit: string): Promise<void> {
 export async function prepareUpdate(root: string, commit: string, env: NodeJS.ProcessEnv): Promise<void> {
   await refuseUnlessReady(root, commit);
   const staging = path.join(root, STAGING);
-  fs.rmSync(staging, { recursive: true, force: true });
+  fs.rmSync(staging, { recursive: true, force: true, maxRetries: 5 });
   if (!needsPackages(root, commit)) return;
   try {
     fs.mkdirSync(staging);
     for (const file of ["package.json", LOCK]) fs.writeFileSync(path.join(staging, file), fileAt(root, commit, file)!);
     await npmCi(staging, env);
   } catch (e) {
-    fs.rmSync(staging, { recursive: true, force: true });
+    fs.rmSync(staging, { recursive: true, force: true, maxRetries: 5 });
     throw new UpdateError(`could not install what the new version needs: ${message(e)}`, { cause: e });
   }
 }
@@ -206,7 +206,7 @@ export async function applyUpdate(root: string, commit: string): Promise<void> {
     throw new UpdateError(`could not put the new version in place: ${message(e)}`, { cause: e });
   }
   try {
-    fs.rmSync(staging, { recursive: true, force: true });
+    fs.rmSync(staging, { recursive: true, force: true, maxRetries: 5 });
   } catch {
     // The update is done, and the next one empties it.
   }

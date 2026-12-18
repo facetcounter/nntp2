@@ -4,7 +4,7 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { exists, isMissing } from "../files.ts";
+import { exists, isMissing, moveDirectory } from "../files.ts";
 import {
   checkoutBranch,
   clone,
@@ -76,7 +76,7 @@ async function cloneInto(meDir: string, { location: url, push }: OwnAddresses, b
     checkContentRepository(copy, url);
     await moveInto(meDir, copy, url);
   } finally {
-    await fs.rm(incoming, { recursive: true, force: true });
+    await fs.rm(incoming, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
@@ -89,7 +89,7 @@ async function moveInto(meDir: string, copy: string, url: string): Promise<void>
   try {
     // Both fail, and change nothing, when `meDir` holds anything.
     if (await exists(meDir)) await fs.rmdir(meDir);
-    await fs.rename(copy, meDir);
+    await moveDirectory(copy, meDir);
   } catch (e) {
     if ((await claimDir(meDir, url)) !== "cloned already") throw e;
     checkContentRepository(meDir, url);

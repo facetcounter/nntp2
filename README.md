@@ -549,7 +549,7 @@ src/githubaddress.ts the addresses of repositories on GitHub, your own two, and 
 src/config.ts    configuration, and the secrets in .env (command-line tool only)
 src/github.ts    what only GitHub can do: making your content repository, listing an account's (Node only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
-src/files.ts     whether a file is there (Node only)
+src/files.ts     whether a file is there, moving a folder, and names Windows refuses (Node only)
 src/own/         your own content, one file for each part of it (Node only)
 src/own/lock.ts  letting one change to your content finish before the next begins
 src/own/write.ts putting a file in place whole, or not at all

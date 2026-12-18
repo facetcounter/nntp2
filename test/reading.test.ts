@@ -108,6 +108,16 @@ test("a repository that asks for a sign-in fails at once, and no helper or progr
   assert.match(quietEnv({})["GIT_SSH_COMMAND"]!, /BatchMode=yes/);
 });
 
+test("the user's own SSH command is kept, and is told never to ask", () => {
+  const config = path.join(tempDir("config"), "gitconfig");
+  const ssh = "C:/Windows/System32/OpenSSH/ssh.exe";
+  fs.writeFileSync(config, `[core]\n sshCommand = ${ssh}\n`);
+  const env = { PATH: process.env["PATH"], GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: "1" };
+  assert.ok(quietEnv(env)["GIT_SSH_COMMAND"]!.startsWith(`${ssh} -o BatchMode=yes `));
+  assert.ok(anonymousEnv("git@gitlab.com:a/b.git", env)["GIT_SSH_COMMAND"]!.startsWith(`${ssh} -o BatchMode=yes `));
+  assert.equal(quietEnv({ ...env, GIT_SSH_COMMAND: "mine" })["GIT_SSH_COMMAND"], "mine");
+});
+
 /** Why a test that needs `computer` is skipped on Windows. */
 const STAND_IN_GITHUB =
   "the stand-in for GitHub is bash scripts, and git on Windows does not run its program for HTTPS";

@@ -16,6 +16,9 @@ test("a leading ~ means the home directory", () => {
   assert.equal(resolvePath("/repo", "~/keys/id.key"), path.join(os.homedir(), "keys/id.key"));
   assert.equal(resolvePath("/repo", "~"), os.homedir());
   assert.equal(resolvePath("/repo", "~user/x"), path.resolve("/repo", "~user/x"));
+  // On other systems a `\` is a letter like any other.
+  const keys = process.platform === "win32" ? path.join(os.homedir(), "keys") : "/repo/~\\keys";
+  assert.equal(resolvePath("/repo", "~\\keys"), keys);
 });
 
 // Loads the config in a fresh process, so the test controls the environment
@@ -249,7 +252,13 @@ function walkthroughLog(env: Record<string, string>, local?: object): string {
     console.log(walkthroughLogDir());`;
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
     cwd: os.tmpdir(),
-    env: { PATH: process.env["PATH"] ?? "", HOME: "/home/phil", NODE_CONFIG_DIR: dir, ...env },
+    env: {
+      PATH: process.env["PATH"] ?? "",
+      HOME: "/home/phil",
+      USERPROFILE: "/home/phil",
+      NODE_CONFIG_DIR: dir,
+      ...env,
+    },
     encoding: "utf8",
   });
   assert.equal(result.status, 0, result.stderr);
@@ -258,11 +267,11 @@ function walkthroughLog(env: Record<string, string>, local?: object): string {
 
 test("the walkthrough's logs are in the checkout, unless the setting or its variable puts them elsewhere", () => {
   assert.equal(walkthroughLog({}), path.join(root, "walkthrough-runs"));
-  assert.equal(walkthroughLog({}, { walkthrough: { log: "~/runs" } }), "/home/phil/runs");
+  assert.equal(walkthroughLog({}, { walkthrough: { log: "~/runs" } }), path.resolve(root, "/home/phil/runs"));
   assert.equal(walkthroughLog({}, { walkthrough: { log: "../runs" } }), path.resolve(root, "../runs"));
   assert.equal(
     walkthroughLog({ NNTP2_WALKTHROUGH_LOG: "/shared/runs" }, { walkthrough: { log: "~/runs" } }),
-    "/shared/runs",
+    path.resolve(root, "/shared/runs"),
   );
 });
 
