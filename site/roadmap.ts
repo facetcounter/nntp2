@@ -78,6 +78,8 @@ export const THEMES: Readonly<Record<string, string>> = {
   "connection-qualifiers": "Identity and connections",
   ghosts: "Writing and reading",
   "ghosts-in-threads": "Writing and reading",
+  "ghost-post-placeholder": "Writing and reading",
+  "place-missing-connection-replies": "Writing and reading",
 
   "private-posts": "Privacy",
   "private-posts-review": "Privacy",

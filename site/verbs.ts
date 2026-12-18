@@ -68,7 +68,7 @@ export const VERBS: readonly Verb[] = [
     name: "repository publish",
     changes: true,
     context: "publishing",
-    does: "Verifies your tree, then commits and pushes it. It asks first, every time, because publishing is permanent. Your profile needs no asking again: it goes out by itself each time you change it.",
+    does: "Verifies your tree, then commits and pushes it. It asks first, because publishing is permanent, unless you chose to publish everything at once. Your profile needs no asking again: it goes out by itself each time you change it.",
   },
   {
     name: "repository discard",

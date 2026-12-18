@@ -47,6 +47,11 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     can see it are read out. Cancel, then mark it. The focus goes back to the
     button, which is now "Take back your mark". Press it: that copies may remain
     is read out.
+19. Press "Acknowledge" under a connection's post. Cancel, then acknowledge it.
+    The focus goes back to the button, which is now "Take back". On a post of
+    your own that someone acknowledged, press "Confirm" and their name.
+20. Press "Look for it" under a reply by someone you do not follow: whether it
+    was found is read out, and the focus stays in the thread.
 
 With the keyboard, look for these:
 

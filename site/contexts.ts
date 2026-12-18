@@ -73,7 +73,7 @@ export const CONTEXTS: readonly Context[] = [
     ],
     gives: [
       "Proof that the holder of your secret wrote exactly these bytes.",
-      "A reply or a reaction is the same kind of file. It is in your own repository, it is signed by you, and it names what it answers.",
+      "A reply, a reaction, an acknowledgement, a trust mark or a vote is the same kind of file. It is in your own repository, it is signed by you, and it names what it is about.",
     ],
     not: [
       "The time. The created header is your own claim, and nothing checks it.",
@@ -127,14 +127,14 @@ export const CONTEXTS: readonly Context[] = [
     ],
     not: [
       "Proof that the key belongs to the person you think. Only you can settle that, by getting the line from them directly.",
-      "Privacy. A connection is a line in your public profile, so anyone can see whom you pull from.",
+      "Privacy. A connection is a line in your public profile, so anyone can see whom you pull from, and how well you know them if you say so.",
       "A connection back. They are not told, and they see nothing of yours until they add you.",
     ],
   },
   {
     id: "publishing",
     label: "Publish",
-    sees: "You press “Publish”. The app lists each file, says that publishing is permanent, and asks before it does anything.",
+    sees: "You press “Publish”. The app lists each file, says that publishing is permanent, and asks before it does anything. If you choose to publish at once, it asks that one time, and then publishes each thing as you do it.",
     keys: [
       {
         key: "none",

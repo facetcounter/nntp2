@@ -167,8 +167,8 @@ does is in "The local app" in the [README](../../../README.md).
    [format](../../../docs/format.md), not as a command. In "Add connection"
    the line is the only copy of the fields, and the boxes read and write them
    through `useConnectionLine`. A second copy of a field could disagree
-   with the line. Finding someone fills in the line and hides no box, so the
-   user sees what will be added and can change it. The one field kept apart is `trust`: only
+   with the line. Finding someone fills in the line, which is under "More options"
+   with the boxes, so the user can change what will be added. The one field kept apart is `trust`: only
    the list sets it, and `useConnectionLine` takes it out of any text that is
    typed or pasted. A line that someone sends with `trust=5` in it would
    otherwise speak for the reader. The line offered for copying has no `trust`.
@@ -269,8 +269,9 @@ the [connections skill](../connections/SKILL.md).
 3. Mark a ghost's item with the word "ghost" as well as the colour `--ghost`.
    The button beside a connection's name, in the left column only, is an icon
    with a whole sentence as its label. It opens a list, read only once it is
-   open, of the first `LISTED` ghosts under a link to all. In a thread the
-   ghost's name is the link to their place on the page of ghosts.
+   open, of the first `LISTED` ghosts under a link to all. In a thread,
+   "Add…" after the ghost's name is the link to their place on the page of
+   ghosts. The name is no link: it is someone else's word for them.
 4. Say what reading a ghost tells their host, with `TellHost`, before a
    preview, check or lookup, until the user ticks "Don't show this again". Do not start any of them for any other reason than
    a press.
@@ -289,9 +290,9 @@ What a user sees is under "The page of messages" in the
 [README](../../../README.md#the-local-app).
 
 1. Say before the first message to a group what `PRIVATE_WARNING` says, and
-   what `GROUP_NOTE` says about who learns what. A group that the user has not
-   written in yet has both too: they may have opened it because someone else
-   started it.
+   what `GROUP_NOTE` says about who learns what. In a group that the user has not
+   written in yet, ask with both before their first message, through the
+   question `messaging`: someone else may have started the group.
 2. Name people with `personName` and groups with `groupName`, from
    `src/privacy.ts`. They say whose name it is for someone the user does not
    follow.
