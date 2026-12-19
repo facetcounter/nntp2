@@ -670,14 +670,15 @@ post, and "Everything is published". Nobody else sees any of this.
    The app says that everything is published from now on without asking, and
    that anyone can see the time of each thing Brian does. Brian presses "Publish
    at once from now on". The two boxes that start "Ask before publishing" go.
-3. **Brian** goes back to the feed. The bar says "What you write is published at
-   once", and has "Fetch" and no "Publish".
+3. **Brian** goes back to the feed. "Publish what you write at once" in the bar is
+   ticked, and the bar has "Fetch" and no "Publish". That box is the same choice,
+   and ticking it asks the same question.
 4. **Brian** replies "I have butter" to Phil's post, and presses nothing else. No
    question comes. The box at the foot of the left column says "Publishing…",
    then "Published.", and then that it fetched.
 5. **Phil** presses "Fetch".
 6. **Brian** opens "Preferences" again and chooses "When I press Publish". Nothing
-   is asked, and "Publish" is back in the bar.
+   is asked. "Publish" is back in the bar, and the box there has no tick.
 
 **Phil sees** Brian's reply. With no network, Brian's reply would be saved, the
 bar would say "Saved, and not published yet" and why, and the next thing that

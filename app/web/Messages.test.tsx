@@ -243,7 +243,8 @@ describe("a new message", () => {
       connection(BRIAN, "brian", { profile: profileOf(BRIAN, []) }),
       connection("e".repeat(64), "old", { profile: profileOf("e".repeat(64), [ME], false) }),
     ]);
-    await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(4));
+    const people = within(await screen.findByRole("group", { name: /^Who it is for/ }));
+    await waitFor(() => expect(people.getAllByRole("checkbox")).toHaveLength(4));
     const why = (name: string) => {
       const about = box(name).getAttribute("aria-describedby");
       return about === null ? null : document.getElementById(about)!.textContent;

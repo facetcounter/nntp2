@@ -142,8 +142,10 @@ does is in "The local app" in the [README](../../../README.md).
    Keep at most one publish and one fetch waiting behind one that runs: it takes
    along all that is saved by then. `SyncBar` shows "Publish" only while something
    waits, and says why it does. Nothing may publish or fetch on a timer.
-   Choosing it asks, in `app/web/WhenToPublish.tsx`, because it is the yes to
-   every publish after it.
+   Choosing it asks, because it is the yes to every publish after it.
+   The box in `SyncBar` and the choice under "Preferences" both use
+   `useWhenToPublish` and show `ConfirmAtOnce`. Do the same in anything else that
+   chooses it, with `AT_ONCE_MEANS` beside it.
 6. Show someone's public key, to check with them, before the button that adds
    them. Adding them publishes it, and after that it cannot be taken back.
 7. Show warnings about a connection beside that connection, never as an

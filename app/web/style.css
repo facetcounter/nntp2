@@ -402,6 +402,10 @@ form .row {
 .look .under {
   margin-left: 24px;
 }
+.look p.under {
+  margin-top: 2px;
+  margin-bottom: 0;
+}
 .readers fieldset {
   margin: 8px 0 0;
   padding: 0;
@@ -572,6 +576,10 @@ dd {
 }
 .sync-bar > .row {
   flex-wrap: wrap;
+}
+/* In the row with the buttons, and not a line of a form. */
+.sync-bar .row > .check {
+  margin: 0 4px;
 }
 .sync-state {
   display: flex;
