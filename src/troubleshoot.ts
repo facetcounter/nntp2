@@ -5,10 +5,12 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { profileAt, whereElse } from "./connections.ts";
+import { shellHere } from "./files.ts";
 import { gitVersion, isRepository, readProblem } from "./git.ts";
 import { unreachable } from "./github.ts";
-import { githubRepository, readingAddress, sameAddress, shellWord } from "./githubaddress.ts";
+import { githubRepository, readingAddress, sameAddress } from "./githubaddress.ts";
 import { type Connection, dirName, type Profile } from "./profile.ts";
+import { addressWord, installCommand } from "./shell.ts";
 import type { Check, Troubleshooting } from "./views.ts";
 
 /**
@@ -52,7 +54,12 @@ async function checkGit(): Promise<Check> {
   try {
     return { name, result: "ok", detail: await gitVersion() };
   } catch (e) {
-    return { name, result: "problem", detail: message(e), fix: "Run install/install.sh, then restart the app." };
+    return {
+      name,
+      result: "problem",
+      detail: message(e),
+      fix: `Run ${installCommand(shellHere())}, then restart the app.`,
+    };
   }
 }
 
@@ -90,7 +97,7 @@ async function ifTheyMoved(dir: string, connections: readonly Connection[], conn
 }
 
 const moveThere = (name: string, location?: string) =>
-  `To read them there, run: nntp2 connection move ${name}${location === undefined ? "" : ` ${shellWord(location)}`}`;
+  `To read them there, run: nntp2 connection move ${name}${location === undefined ? "" : ` ${addressWord(location, shellHere())}`}`;
 
 /** What to do about what git said, for the failures that people meet. */
 const FIXES: readonly (readonly [RegExp, string])[] = [

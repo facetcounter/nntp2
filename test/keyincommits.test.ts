@@ -11,7 +11,7 @@ import { writeOwnPost } from "../src/own/items.ts";
 import { createKeyFile } from "../src/own/keyfile.ts";
 import { updateOwnProfile } from "../src/own/profile.ts";
 import { publish, publishState } from "../src/own/publish.ts";
-import { git, type NewUser, newUser, tempDir } from "./helpers.ts";
+import { git, type NewUser, newUser, paste, tempDir } from "./helpers.ts";
 
 const secretOf = (user: NewUser) => fs.readFileSync(user.keyFile, "utf8").trim();
 
@@ -45,12 +45,12 @@ async function refused(user: NewUser, message: RegExp, secret = secretOf(user)):
   });
   assert.equal(git(user.me, "rev-list", "--all"), before, "a refused publish commits nothing");
   assert.ok(!wasSent(user, secret), "the key was sent");
-  return /cd '.*$/.exec(problems[0]!)![0];
+  return /\bcd .*$/.exec(problems[0]!)![0];
 }
 
 /** Runs a command from a message in some other directory, as a terminal could. */
 function runCommand(command: string): void {
-  const run = spawnSync("sh", ["-c", command], { cwd: os.tmpdir(), encoding: "utf8" });
+  const run = paste(command, os.tmpdir());
   assert.equal(run.status, 0, `${command}: ${run.stderr}`);
 }
 
@@ -62,8 +62,8 @@ for (const published of [false, true]) {
   for (const removal of ["is not committed", "is committed"]) {
     test(`a key committed ${when} and removed, where the removal ${removal}, is not sent, and the command puts it right`, async () => {
       const made = await newUser("philLapsley");
-      // A path that a shell would take apart.
-      const me = path.join(path.dirname(made.me), `Phil's "own" me`);
+      // A path that a shell would take apart. Windows allows no `"` in a name.
+      const me = path.join(path.dirname(made.me), process.platform === "win32" ? "Phil's own me" : `Phil's "own" me`);
       fs.renameSync(made.me, me);
       const user = { ...made, me, keyFile: path.join(me, "identity.key") };
       if (published) await publish(user.me, user.keyFile);

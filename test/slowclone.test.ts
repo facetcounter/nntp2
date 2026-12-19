@@ -2,11 +2,13 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test, type TestContext } from "node:test";
+import type { TestContext } from "node:test";
 import { identityCreate, identitySet, identityShow } from "../src/verbs/identity.ts";
 import { repositoryInit } from "../src/verbs/repository.ts";
 import { Refused } from "../src/verbs/verb.ts";
-import { git, tempDir } from "./helpers.ts";
+import { git, tempDir, testsNotOnWindows } from "./helpers.ts";
+
+const test = testsNotOnWindows("the stand-in for an SSH host is a bash script");
 
 /**
  * A user with no `me/` yet, and an empty repository whose first clone stops

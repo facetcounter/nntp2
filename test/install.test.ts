@@ -3,7 +3,10 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { testsNotOnWindows } from "./helpers.ts";
+
+// install.sh is a bash script, which Windows does not run.
+const test = testsNotOnWindows("install.sh is a bash script");
 
 const installDir = path.resolve(import.meta.dirname, "../install");
 

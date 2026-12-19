@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { startCommand } from "../../src/shell.ts";
 import type { Status } from "../types.ts";
 import { ErrorText, Notice, PublicKey } from "./common.tsx";
 import { ConnectionsBar } from "./Connections.tsx";
@@ -94,13 +95,14 @@ export function App() {
 /** Says to start the app again when its code changed under it: the page and the server may no longer agree. */
 function Stale() {
   const { data: server } = useServer();
+  const { data: status } = useStatus();
   return (
     <div className="stale">
       <Notice className="warning">
         {server?.stale && (
           <>
             The code of nntp2 has changed since this app started. Stop the app in its terminal, and run{" "}
-            <code>npm start</code> there.
+            <code>{startCommand(status?.shell ?? "sh")}</code> there.
           </>
         )}
       </Notice>

@@ -6,6 +6,8 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { after, test, type TestContext } from "node:test";
+import { shellHere } from "../src/files.ts";
+import { addressWord } from "../src/shell.ts";
 import { root } from "../src/config.ts";
 import { writeItem } from "../src/item.ts";
 import { newIdentity } from "../src/keys.ts";
@@ -314,7 +316,7 @@ test("when their place is gone, where others read them is offered, and one that 
   const { checks } = await run(connectionTroubleshoot, paths, { who: "phil" });
   const { fix } = checks.find((c) => c.result === "problem")!;
   assert.ok(fix!.includes(`facetcounter-test reads phil at ${named}. `), fix);
-  assert.ok(fix!.includes(`nntp2 connection move phil ${named}`), fix);
+  assert.ok(fix!.includes(`nntp2 connection move phil ${addressWord(named, shellHere())}`), fix);
   assert.ok(fix!.includes('"nntp2 connection move phil <address>"'), fix);
 
   // Someone else's copy of Phil's repository, which is as new as what Brian has.

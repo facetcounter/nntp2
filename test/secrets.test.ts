@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { parseEnv } from "node:util";
 import { loadSecrets, root } from "../src/config.ts";
 import { isIgnored, quietEnv } from "../src/git.ts";
-import { ownCode, tempDir } from "./helpers.ts";
+import { importable, ownCode, tempDir } from "./helpers.ts";
 
 const TOKEN = "not-a-real-token";
 
@@ -51,7 +51,7 @@ test("secrets come from the file, the environment wins, and other names are left
 test("the app starts again without what it read from .env, so that the file can change", () => {
   const code = ownCode();
   fs.writeFileSync(path.join(code.root, ".env"), `NNTP2_GITHUB_TOKEN=${TOKEN}\n`);
-  const script = `import { startEnv } from ${JSON.stringify(path.join(code.root, "src/config.ts"))};
+  const script = `import { startEnv } from ${importable(path.join(code.root, "src/config.ts"))};
     console.log(JSON.stringify([process.env.NNTP2_GITHUB_TOKEN, startEnv]));`;
   const { stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
     env: { GIVEN: "yes" },

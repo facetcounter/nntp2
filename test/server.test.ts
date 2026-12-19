@@ -16,6 +16,7 @@ import {
   emptyRepo,
   git,
   newUser,
+  notOnWindows,
   ownCode,
   publishedUser,
   remoteFiles,
@@ -556,49 +557,53 @@ test("only this app's own page may call it", () => {
   assert.equal(isOwnOrigin(req({}), 4000), false);
 });
 
-test("an update answers first and restarts once, and not when it is refused", async () => {
-  const code = ownCode();
-  const user = await newUser("brianKantor");
-  const secret = fs.readFileSync(user.keyFile, "utf8").trim();
-  const from = git(code.root, "rev-parse", "HEAD").trim();
-  const commit = code.push("Something new", { "src/new.ts": "export {};\n" });
-  const restarts: string[] = [];
-  const app = await serve(
-    { meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") },
-    running({ root: code.root, commit: from, restart: (to) => restarts.push(to) }),
-  );
-  const texts: string[] = [];
-  const ask = async (method: string, route: string, body?: unknown) => {
-    const answer = await call(app.url, method, route, body);
-    texts.push(answer.text);
-    return answer;
-  };
-  try {
-    assert.equal((await ask("GET", "/api/app/show")).json["target"], undefined, "it does not fetch");
-    assert.equal((await ask("POST", "/api/app/update", { commit })).code, 400, "nobody has seen this one");
-    assert.equal((await ask("POST", "/api/app/check")).json["target"], commit);
-    assert.equal((await ask("POST", "/api/app/update", { commit: from })).code, 400);
-    assert.equal((await ask("POST", "/api/app/update", {})).code, 400);
-    assert.deepEqual(restarts, []);
-    assert.deepEqual((await ask("GET", "/api/server")).json, { startedAt: "2026-12-07T10:00:00.000Z", stale: false });
+test(
+  "an update answers first and restarts once, and not when it is refused",
+  notOnWindows("the app cannot update itself on Windows"),
+  async () => {
+    const code = ownCode();
+    const user = await newUser("brianKantor");
+    const secret = fs.readFileSync(user.keyFile, "utf8").trim();
+    const from = git(code.root, "rev-parse", "HEAD").trim();
+    const commit = code.push("Something new", { "src/new.ts": "export {};\n" });
+    const restarts: string[] = [];
+    const app = await serve(
+      { meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") },
+      running({ root: code.root, commit: from, restart: (to) => restarts.push(to) }),
+    );
+    const texts: string[] = [];
+    const ask = async (method: string, route: string, body?: unknown) => {
+      const answer = await call(app.url, method, route, body);
+      texts.push(answer.text);
+      return answer;
+    };
+    try {
+      assert.equal((await ask("GET", "/api/app/show")).json["target"], undefined, "it does not fetch");
+      assert.equal((await ask("POST", "/api/app/update", { commit })).code, 400, "nobody has seen this one");
+      assert.equal((await ask("POST", "/api/app/check")).json["target"], commit);
+      assert.equal((await ask("POST", "/api/app/update", { commit: from })).code, 400);
+      assert.equal((await ask("POST", "/api/app/update", {})).code, 400);
+      assert.deepEqual(restarts, []);
+      assert.deepEqual((await ask("GET", "/api/server")).json, { startedAt: "2026-12-07T10:00:00.000Z", stale: false });
 
-    const both = await Promise.all([
-      ask("POST", "/api/app/update", { commit }),
-      ask("POST", "/api/app/update", { commit }),
-    ]);
-    assert.deepEqual(both.map((a) => a.code).sort(), [200, 400], "one at a time");
-    assert.match(both.find((a) => a.code === 400)!.text, /running already/);
-    for (let i = 0; i < 100 && restarts.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
-    assert.deepEqual(restarts, [commit]);
-    assert.equal(git(code.root, "rev-parse", "HEAD").trim(), from, "the server switches as it restarts");
+      const both = await Promise.all([
+        ask("POST", "/api/app/update", { commit }),
+        ask("POST", "/api/app/update", { commit }),
+      ]);
+      assert.deepEqual(both.map((a) => a.code).sort(), [200, 400], "one at a time");
+      assert.match(both.find((a) => a.code === 400)!.text, /running already/);
+      for (let i = 0; i < 100 && restarts.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+      assert.deepEqual(restarts, [commit]);
+      assert.equal(git(code.root, "rev-parse", "HEAD").trim(), from, "the server switches as it restarts");
 
-    git(code.root, "merge", "-q", "--ff-only", commit);
-    assert.equal((await ask("GET", "/api/server")).json["stale"], true, "the code changed under the server");
-    for (const text of texts) assert.ok(!text.includes(secret));
-  } finally {
-    app.close();
-  }
-});
+      git(code.root, "merge", "-q", "--ff-only", commit);
+      assert.equal((await ask("GET", "/api/server")).json["stale"], true, "the code changed under the server");
+      for (const text of texts) assert.ok(!text.includes(secret));
+    } finally {
+      app.close();
+    }
+  },
+);
 
 /** Starts the real server at `code`, with the front end, the way `npm start` does. */
 async function start(code: string, port: number, env: Record<string, string> = {}): Promise<ChildProcess> {
@@ -637,44 +642,48 @@ before(async () => {
 
 after(() => child?.kill());
 
-test("an update replaces the running server with the new code, in the same process and on the same port", async () => {
-  const code = ownCode();
-  const port = anyPort();
-  const url = `http://127.0.0.1:${port}`;
-  const server = await start(code.root, port);
-  let printed = "";
-  for (const from of [server.stdout!, server.stderr!]) from.on("data", (d: Buffer) => (printed += d.toString()));
-  try {
-    const was = (await call(url, "GET", "/api/server")).json;
-    assert.equal(was["stale"], false);
-    const html = fs.readFileSync(path.join(code.work, "app/web/index.html"), "utf8");
-    const commit = code.push("A new page", { "app/web/index.html": html.replace("</body>", "<!-- new --></body>") });
-    assert.doesNotMatch(await (await fetch(`${url}/`)).text(), /<!-- new -->/);
-    const target = (await call(url, "POST", "/api/app/check")).json["target"];
-    assert.equal(target, commit);
-    const answer = await call(url, "POST", "/api/app/update", { commit });
-    assert.equal(answer.code, 200, answer.text);
+test(
+  "an update replaces the running server with the new code, in the same process and on the same port",
+  notOnWindows("the app cannot update itself on Windows"),
+  async () => {
+    const code = ownCode();
+    const port = anyPort();
+    const url = `http://127.0.0.1:${port}`;
+    const server = await start(code.root, port);
+    let printed = "";
+    for (const from of [server.stdout!, server.stderr!]) from.on("data", (d: Buffer) => (printed += d.toString()));
+    try {
+      const was = (await call(url, "GET", "/api/server")).json;
+      assert.equal(was["stale"], false);
+      const html = fs.readFileSync(path.join(code.work, "app/web/index.html"), "utf8");
+      const commit = code.push("A new page", { "app/web/index.html": html.replace("</body>", "<!-- new --></body>") });
+      assert.doesNotMatch(await (await fetch(`${url}/`)).text(), /<!-- new -->/);
+      const target = (await call(url, "POST", "/api/app/check")).json["target"];
+      assert.equal(target, commit);
+      const answer = await call(url, "POST", "/api/app/update", { commit });
+      assert.equal(answer.code, 200, answer.text);
 
-    let now = was;
-    for (let i = 0; i < 300 && now["startedAt"] === was["startedAt"]; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      now = await call(url, "GET", "/api/server").then(
-        (a) => (a.code === 200 ? a.json : was),
-        () => was,
-      );
+      let now = was;
+      for (let i = 0; i < 300 && now["startedAt"] === was["startedAt"]; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        now = await call(url, "GET", "/api/server").then(
+          (a) => (a.code === 200 ? a.json : was),
+          () => was,
+        );
+      }
+      assert.notEqual(now["startedAt"], was["startedAt"], printed);
+      assert.equal(now["stale"], false);
+      assert.equal(server.exitCode, null, "the process that was started is the one that answers");
+      assert.equal((await call(url, "GET", "/api/app/show")).json["commit"], commit);
+      assert.match(await (await fetch(`${url}/`)).text(), /<!-- new -->/);
+      assert.match(printed, /Updated to/);
+    } finally {
+      server.kill();
     }
-    assert.notEqual(now["startedAt"], was["startedAt"], printed);
-    assert.equal(now["stale"], false);
-    assert.equal(server.exitCode, null, "the process that was started is the one that answers");
-    assert.equal((await call(url, "GET", "/api/app/show")).json["commit"], commit);
-    assert.match(await (await fetch(`${url}/`)).text(), /<!-- new -->/);
-    assert.match(printed, /Updated to/);
-  } finally {
-    server.kill();
-  }
-  await new Promise((resolve) => server.once("exit", resolve));
-  await assert.rejects(fetch(`${url}/`), "nothing is left behind on the port");
-});
+    await new Promise((resolve) => server.once("exit", resolve));
+    await assert.rejects(fetch(`${url}/`), "nothing is left behind on the port");
+  },
+);
 
 test("npm start serves the API and the front end on one port", async () => {
   const status = await fetch(`${base}/api/identity/show`);
@@ -691,8 +700,11 @@ test("the front end's imports are served, and other files in the repository are 
   assert.ok(imported, "Profile.tsx imports the format code");
   assert.equal((await fetch(base + imported)).status, 200);
   // A file beside me/, so what holds for it holds for me/identity.key.
+  // Written as Vite writes a path, with `/`, and on Windows as `/@fs/D:/…`.
+  const beside = path.join(root, "config/default.json").replaceAll(path.sep, "/");
+  const address = `/@fs${beside.startsWith("/") ? "" : "/"}${beside}`;
   for (const query of ["", "?raw", "?url", "?import&raw"]) {
-    const res = await fetch(`${base}/@fs${path.join(root, "config/default.json")}${query}`);
+    const res = await fetch(`${base}${address}${query}`);
     assert.equal(res.status, 403, `config/default.json${query}`);
   }
 });

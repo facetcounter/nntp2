@@ -4,6 +4,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
+import { shellHere } from "../src/files.ts";
+import { addressWord } from "../src/shell.ts";
 import { root } from "../src/config.ts";
 import { keepBeforeMove, setOrigin } from "../src/git.ts";
 import { writeOwnPost } from "../src/own/items.ts";
@@ -267,7 +269,7 @@ test("the user's other computer is told where they went, and works again after t
   await writeOwnPost(other, phil.identity, { text: "from the other one", images: [] });
   await assert.rejects(publish(other, key), (e: Error) => {
     assert.match(e.message, /You moved to .* on another computer/);
-    assert.ok(e.message.includes(`git remote set-url origin ${place}`));
+    assert.ok(e.message.includes(`git remote set-url origin ${addressWord(place, shellHere())}`));
     return true;
   });
   // Fetched from the old place, the profile says that this one publishes to the wrong address.
@@ -291,7 +293,7 @@ test("an origin that was changed by hand stops a publish, until the move is made
   await run(repositoryMove, phil.paths, { finish: true });
   git(phil.me, "remote", "set-url", "origin", phil.url);
   const { problems } = await run(repositoryChanges, phil.paths);
-  assert.ok(problems[0]!.includes(`"nntp2 repository move ${phil.url}"`), problems[0]);
+  assert.ok(problems[0]!.includes(`"nntp2 repository move ${addressWord(phil.url, shellHere())}"`), problems[0]);
   await run(repositoryMove, phil.paths, { location: phil.url });
   assert.deepEqual((await run(repositoryChanges, phil.paths)).problems, []);
 });

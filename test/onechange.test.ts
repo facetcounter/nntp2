@@ -20,7 +20,9 @@ import { type Paths, Refused } from "../src/verbs/verb.ts";
 import type { Connections } from "../src/views.ts";
 import {
   git,
+  importable,
   newUser,
+  notOnWindows,
   type NewUser,
   publishedUser,
   type RemoteUser,
@@ -101,8 +103,8 @@ function onFullDisk(paths: Paths, ...args: string[]) {
 const script = (names: string, file: string, code: string) => [
   "--input-type=module",
   "-e",
-  `import { ${names} } from ${JSON.stringify(path.join(root, "src/own", file))};
-   import { loadKeyFile } from ${JSON.stringify(path.join(root, "src/own/keyfile.ts"))};
+  `import { ${names} } from ${importable(path.join(root, "src/own", file))};
+   import { loadKeyFile } from ${importable(path.join(root, "src/own/keyfile.ts"))};
    const [me, keyFile, ...rest] = process.argv.slice(1);
    ${code}`,
 ];
@@ -218,7 +220,7 @@ test("two edits of one post at once give versions 2 and 3", async () => {
 test("five programs that make ten changes each keep all 50", async () => {
   const user = await newUser("brianKantor");
   // A slow computer may need longer than the limit for all of them, and this is not about the limit.
-  const code = `import { patience } from ${JSON.stringify(path.join(root, "src/own/lock.ts"))};
+  const code = `import { patience } from ${importable(path.join(root, "src/own/lock.ts"))};
     patience.limit = 120_000;
     const identity = await loadKeyFile(keyFile);
     for (let i = 0; i < 10; i++) {
@@ -240,7 +242,11 @@ test("a program that is killed while it holds the lock lets go of it", async (t)
     stdio: ["ignore", "pipe", "inherit"],
   });
   t.after(() => child.kill("SIGKILL"));
-  await once(child.stdout, "data");
+  // A program that ends without the lock would leave this waiting for ever.
+  const ended = once(child, "exit").then(([code]) =>
+    assert.fail(`the program ended with ${code} before it held the lock`),
+  );
+  await Promise.race([once(child.stdout, "data"), ended]);
   // With no wait at all, a change works only when the lock is free.
   waitAtMost(t, 0);
   await assert.rejects(updateOwnProfile(user.me, user.identity, { bio: "Hi." }), Busy);
@@ -299,35 +305,43 @@ test("a change does not wait for itself, and work that outlives one has to wait"
   await letGo();
 });
 
-test("a profile that cannot be written leaves the old one", async () => {
-  const user = await setUpUser("brianKantor");
-  const paths = pathsOf(user);
-  const file = profilePath(user.me, user.identity.publicKey);
-  const before = fs.readFileSync(file);
-  const { status, err } = onFullDisk(paths, "identity", "set", "--bio", "long ".repeat(4000));
-  assert.equal(status, 1, err);
-  assert.match(err, /EFBIG/);
-  assert.deepEqual(fs.readFileSync(file), before);
-  assert.deepEqual(leftovers(user.me), []);
-  await identitySet.run(paths, { bio: "short" });
-  assert.equal((await readOwnProfile(user.me, user.identity.publicKey))!.bio, "short");
-});
+test(
+  "a profile that cannot be written leaves the old one",
+  notOnWindows("it limits a file's size with ulimit in sh"),
+  async () => {
+    const user = await setUpUser("brianKantor");
+    const paths = pathsOf(user);
+    const file = profilePath(user.me, user.identity.publicKey);
+    const before = fs.readFileSync(file);
+    const { status, err } = onFullDisk(paths, "identity", "set", "--bio", "long ".repeat(4000));
+    assert.equal(status, 1, err);
+    assert.match(err, /EFBIG/);
+    assert.deepEqual(fs.readFileSync(file), before);
+    assert.deepEqual(leftovers(user.me), []);
+    await identitySet.run(paths, { bio: "short" });
+    assert.equal((await readOwnProfile(user.me, user.identity.publicKey))!.bio, "short");
+  },
+);
 
-test("an item that cannot be written leaves nothing, and one that was there stays", async () => {
-  const user = await setUpUser("brianKantor");
-  const { me, identity, keyFile } = user;
-  const { status, err } = onFullDisk(pathsOf(user), "post", "create", "-m", "long ".repeat(4000));
-  assert.equal(status, 1, err);
-  assert.match(err, /EFBIG/);
-  assert.deepEqual(fs.readdirSync(path.join(me, identity.publicKey)).sort(), ["index.json", "profile.txt"]);
-  await publish(me, keyFile);
+test(
+  "an item that cannot be written leaves nothing, and one that was there stays",
+  notOnWindows("it limits a file's size with ulimit in sh"),
+  async () => {
+    const user = await setUpUser("brianKantor");
+    const { me, identity, keyFile } = user;
+    const { status, err } = onFullDisk(pathsOf(user), "post", "create", "-m", "long ".repeat(4000));
+    assert.equal(status, 1, err);
+    assert.match(err, /EFBIG/);
+    assert.deepEqual(fs.readdirSync(path.join(me, identity.publicKey)).sort(), ["index.json", "profile.txt"]);
+    await publish(me, keyFile);
 
-  const key = await writeOwnItem(me, identity, { body: bytes("one") });
-  const file = path.join(me, `${formatRef(key)}.txt`);
-  const before = fs.readFileSync(file);
-  await assert.rejects(writeOwnItem(me, identity, { id: key.id, version: 1, body: bytes("two") }), /EEXIST/);
-  assert.deepEqual(fs.readFileSync(file), before);
-});
+    const key = await writeOwnItem(me, identity, { body: bytes("one") });
+    const file = path.join(me, `${formatRef(key)}.txt`);
+    const before = fs.readFileSync(file);
+    await assert.rejects(writeOwnItem(me, identity, { id: key.id, version: 1, body: bytes("two") }), /EEXIST/);
+    assert.deepEqual(fs.readFileSync(file), before);
+  },
+);
 
 test("a connection that is added while a push waits is saved before the push ends", async (t) => {
   const user = await newUser("brianKantor");

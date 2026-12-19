@@ -51,8 +51,10 @@ A `.cmd` file does not have that limit. So:
 3. `start.cmd` at the root changes to its own directory and runs
    `mise exec -- node app/server.ts`. It can be double-clicked. If mise is
    not found, it says to run `install\install.cmd`, then open a new window.
-4. `nntp2.cmd` at the root does the same with `src/cli.ts` and the arguments
-   it was given.
+4. `nntp2.cmd` at the root runs `src/cli.ts` with the arguments it was
+   given. It stays in the directory the user is in, because the file of an
+   `--image` is looked for there, and takes the version of Node from
+   `mise.toml`.
 
 The README's steps for Windows are then `winget install Git.Git`, a new
 window, `git clone`, `install\install.cmd` and `start.cmd`.
@@ -135,9 +137,35 @@ second does this.
    `* text=auto eol=lf` and `*.cmd text eol=crlf`. Bash scripts do not run
    with Windows line endings, and the tests that read `docs/` and `plans/`
    split on `\n`. Ask the user to push, and read what fails on Windows.
+   The first run failed about 85 tests on Windows, most of them because of
+   how the tests are written, not because of nntp2. Step 1b fixes those
+   before the steps below, so that each later step shows its own failures.
+   Step 1b makes the suite run on Windows, in this order:
+   1. `test/onechange.test.ts` hangs until the job's 30 minutes are up.
+      Find why, and fix it first.
+   2. Paths in the tests: `node -e` given `D:\…` as a module address
+      (use `pathToFileURL`), backslashes written unescaped into a
+      gitconfig or a `mise.toml`, and paths compared with `/`.
+   3. Tests of bash scripts and tests whose stand-ins for programs are
+      shell scripts are skipped on Windows, as "What is supported" says.
+      Their own subject still runs there through the other tests.
+   4. git's "fatal: no path specified" from `test/gitfaults.test.ts` and
+      `test/slowclone.test.ts`.
+   5. What is left: the file lists in `test/discard.test.ts` and
+      `test/update.test.ts`, `test/bytes.test.ts`, a folder name with `"`
+      in `test/keyincommits.test.ts`, `test/askinggit.test.ts`, and first of
+      these the server test that gets 200 for `config/default.json`, which
+      must be shown to be the test's fault and not a file served from
+      beside `me/`.
+   Failures that steps 2 to 5 name, such as `0600` and `process.execve`,
+   wait for those steps.
 2. "Git" and "Files and folders".
 3. The key file.
-4. `shell`, `commands.ts` and the message in `src/cli.ts`.
+4. `shell`, `commands.ts` and the message in `src/cli.ts`, then "Updating
+   from the app": the update plan is built, so this plan does that part. On
+   Windows, `process.execve` is missing and `execFile("npm")` cannot start
+   `npm.cmd`, so the app counts Windows as a reason it cannot update by
+   itself, and shows its commands.
 5. `install.cmd`, `install.ps1`, `start.cmd` and `nntp2.cmd`.
 6. The docs, then "Done when" on a real Windows computer.
 

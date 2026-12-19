@@ -99,7 +99,11 @@ test("a worktree whose .git names its git directory relative to it", () => {
     .readFileSync(path.join(tree, ".git"), "utf8")
     .replace(/^gitdir: /, "")
     .trim();
-  fs.writeFileSync(path.join(tree, ".git"), `gitdir: ${path.relative(fs.realpathSync(tree), gitDir)}\n`);
+  // Git for Windows hides the file, and Windows refuses to replace a hidden file, though not to write in one.
+  fs.truncateSync(path.join(tree, ".git"));
+  fs.writeFileSync(path.join(tree, ".git"), `gitdir: ${path.relative(fs.realpathSync(tree), gitDir)}\n`, {
+    flag: "r+",
+  });
   const fromGit = path.resolve(tree, git(tree, "rev-parse", "--git-path", "nntp2-lock").trim());
   assert.equal(fs.realpathSync(path.dirname(ownGitFile(tree, "nntp2-lock"))), fs.realpathSync(path.dirname(fromGit)));
 });

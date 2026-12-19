@@ -18,8 +18,10 @@ import {
   signInHint,
   upstreamCommit,
 } from "../git.ts";
-import { type OwnAddresses, sameAddress, shellWord } from "../githubaddress.ts";
+import { shellHere } from "../files.ts";
+import { type OwnAddresses, sameAddress } from "../githubaddress.ts";
 import type { Identity } from "../keys.ts";
+import { shellWord } from "../shell.ts";
 import { changing } from "./lock.ts";
 import { oldPlace } from "./place.ts";
 import { moveOwnProfile, readOwnProfile } from "./profile.ts";
@@ -114,7 +116,7 @@ async function refuseMissing(meDir: string, from: string, branch: string): Promi
     if (commit === undefined || (hasCommit(meDir, commit) && isAhead(meDir, commit, "HEAD"))) continue;
     throw new MoveError(
       "you published something that is not on this computer, and the move would leave it behind. " +
-        `Get it first, then move:\ncd ${shellWord(meDir)}\ngit pull --rebase`,
+        `Get it first, then move:\ncd ${shellWord(meDir, shellHere())}\ngit pull --rebase`,
     );
   }
 }

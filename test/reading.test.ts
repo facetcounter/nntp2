@@ -16,6 +16,7 @@ import { Refused } from "../src/verbs/verb.ts";
 import {
   codeFrom,
   git,
+  notOnWindows,
   publishedUser,
   publishProfile,
   type RemoteUser,
@@ -27,6 +28,11 @@ import {
 const HTTPS = "https://github.com/philLapsley/philLapsley-nntp2.git";
 const SSH = "git@github.com:philLapsley/philLapsley-nntp2.git";
 const NO_SIGN_IN = /^This repository asks for a sign-in\. Content repositories must be public\.$/;
+
+/** `value` as it is written in a gitconfig, where a `\` begins an escape. */
+const inConfig = (value: string) => JSON.stringify(value);
+/** A program in a gitconfig. Git runs it with sh, which takes a `\` for an escape too, and Windows takes `/`. */
+const programInConfig = (file: string) => inConfig(file.replaceAll(path.sep, "/"));
 
 /** Changes the environment until the test ends. Undefined takes a variable out. */
 function setEnv(t: TestContext, set: Readonly<Record<string, string | undefined>>): void {
@@ -82,7 +88,7 @@ test("a repository that asks for a sign-in fails at once, and no helper or progr
   const config = path.join(dir, "gitconfig");
   fs.writeFileSync(
     config,
-    `[core]\n askPass = ${ask}\n[credential]\n helper = ${ask}\n[credential "${host}"]\n helper = ${ask}\n`,
+    `[core]\n askPass = ${programInConfig(ask)}\n[credential]\n helper = ${programInConfig(ask)}\n[credential "${host}"]\n helper = ${programInConfig(ask)}\n`,
   );
   setEnv(t, { GIT_ASKPASS: ask, SSH_ASKPASS: ask, GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: "1" });
 
@@ -101,6 +107,20 @@ test("a repository that asks for a sign-in fails at once, and no helper or progr
   }
   assert.match(quietEnv({})["GIT_SSH_COMMAND"]!, /BatchMode=yes/);
 });
+
+test("the user's own SSH command is kept, and is told never to ask", () => {
+  const config = path.join(tempDir("config"), "gitconfig");
+  const ssh = "C:/Windows/System32/OpenSSH/ssh.exe";
+  fs.writeFileSync(config, `[core]\n sshCommand = ${ssh}\n`);
+  const env = { PATH: process.env["PATH"], GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: "1" };
+  assert.ok(quietEnv(env)["GIT_SSH_COMMAND"]!.startsWith(`${ssh} -o BatchMode=yes `));
+  assert.ok(anonymousEnv("git@gitlab.com:a/b.git", env)["GIT_SSH_COMMAND"]!.startsWith(`${ssh} -o BatchMode=yes `));
+  assert.equal(quietEnv({ ...env, GIT_SSH_COMMAND: "mine" })["GIT_SSH_COMMAND"], "mine");
+});
+
+/** Why a test that needs `computer` is skipped on Windows. */
+const STAND_IN_GITHUB =
+  "the stand-in for GitHub is bash scripts, and git on Windows does not run its program for HTTPS";
 
 /**
  * A computer on which `https://github.com/` is a directory of bare
@@ -139,9 +159,9 @@ function computer(t: TestContext) {
   );
   for (const name of ["gh", "ssh", "helper"]) script(bin, name, `echo "${name} $*" >> '${log}'; exit 1`);
   const config = path.join(bin, "gitconfig");
-  fs.writeFileSync(config, `[credential]\n helper = ${path.join(bin, "helper")}\n`);
+  fs.writeFileSync(config, `[credential]\n helper = ${programInConfig(path.join(bin, "helper"))}\n`);
   setEnv(t, {
-    PATH: `${bin}:${process.env["PATH"]}`,
+    PATH: `${bin}${path.delimiter}${process.env["PATH"]}`,
     GIT_EXEC_PATH: programs,
     GIT_SSH_COMMAND: undefined,
     GIT_CONFIG_GLOBAL: config,
@@ -178,28 +198,32 @@ async function me() {
   return { ...user, own, dir: tempDir("connections") };
 }
 
-test("an SSH address on GitHub is found, copied and fetched with no sign-in, and is recorded as given", async (t) => {
-  const phil = await publishedUser("philLapsley");
-  const { me: meDir, identity, own, dir } = await me();
-  const { host, calls } = computer(t);
-  host(phil, "philLapsley-nntp2");
+test(
+  "an SSH address on GitHub is found, copied and fetched with no sign-in, and is recorded as given",
+  notOnWindows(STAND_IN_GITHUB),
+  async (t) => {
+    const phil = await publishedUser("philLapsley");
+    const { me: meDir, identity, own, dir } = await me();
+    const { host, calls } = computer(t);
+    host(phil, "philLapsley-nntp2");
 
-  const { found } = await findConnections(await own(), SSH);
-  assert.equal(found[0]!.publicKey, phil.identity.publicKey);
-  const added = await connect(meDir, identity, dir, { location: SSH });
-  assert.deepEqual([added.connection.location, added.warnings], [SSH, []]);
-  await publishProfile(phil, "philLapsley", "New");
-  const { connections } = await refreshConnections(dir, (await own()).connections);
-  assert.deepEqual([connections[0]!.unreachable, connections[0]!.warnings], [undefined, []]);
-  assert.equal(connections[0]!.profile?.bio, "New");
-  assert.equal((await own()).connections[0]!.location, SSH);
+    const { found } = await findConnections(await own(), SSH);
+    assert.equal(found[0]!.publicKey, phil.identity.publicKey);
+    const added = await connect(meDir, identity, dir, { location: SSH });
+    assert.deepEqual([added.connection.location, added.warnings], [SSH, []]);
+    await publishProfile(phil, "philLapsley", "New");
+    const { connections } = await refreshConnections(dir, (await own()).connections);
+    assert.deepEqual([connections[0]!.unreachable, connections[0]!.warnings], [undefined, []]);
+    assert.equal(connections[0]!.profile?.bio, "New");
+    assert.equal((await own()).connections[0]!.location, SSH);
 
-  assert.ok(calls().length >= 3);
-  // No token, and neither gh, ssh nor the helper.
-  assert.deepEqual(new Set(calls()), new Set([`https ${HTTPS} token=`]));
-});
+    assert.ok(calls().length >= 3);
+    // No token, and neither gh, ssh nor the helper.
+    assert.deepEqual(new Set(calls()), new Set([`https ${HTTPS} token=`]));
+  },
+);
 
-test("looking for a new version of nntp2 does not use the token", async (t) => {
+test("looking for a new version of nntp2 does not use the token", notOnWindows(STAND_IN_GITHUB), async (t) => {
   const code = codeFrom((dir) => fs.writeFileSync(path.join(dir, "main.ts"), "one"));
   const { host, calls } = computer(t);
   host(code, "nntp2");
@@ -211,19 +235,23 @@ test("looking for a new version of nntp2 does not use the token", async (t) => {
   assert.deepEqual(new Set(calls()), new Set([`https ${address} token=`]));
 });
 
-test("an SSH address on another host is tried as it is written, and with no key", async (t) => {
-  const { calls } = computer(t);
-  assert.notEqual(await readProblem("git@gitlab.com:philLapsley/philLapsley-nntp2.git"), undefined);
-  assert.match(calls().at(-1)!, /^ssh .*-o PreferredAuthentications=none .*git@gitlab\.com/);
+test(
+  "an SSH address on another host is tried as it is written, and with no key",
+  notOnWindows(STAND_IN_GITHUB),
+  async (t) => {
+    const { calls } = computer(t);
+    assert.notEqual(await readProblem("git@gitlab.com:philLapsley/philLapsley-nntp2.git"), undefined);
+    assert.match(calls().at(-1)!, /^ssh .*-o PreferredAuthentications=none .*git@gitlab\.com/);
 
-  const bin = tempDir("bin");
-  const refuse = path.join(bin, "refuse");
-  fs.writeFileSync(refuse, '#!/bin/sh\necho "git@gitlab.com: Permission denied (publickey)." >&2\nexit 255\n', {
-    mode: 0o755,
-  });
-  setEnv(t, { GIT_SSH_COMMAND: refuse, GIT_SSH_VARIANT: "ssh" });
-  assert.match((await readProblem("git@gitlab.com:philLapsley/philLapsley-nntp2.git"))!, NO_SIGN_IN);
-});
+    const bin = tempDir("bin");
+    const refuse = path.join(bin, "refuse");
+    fs.writeFileSync(refuse, '#!/bin/sh\necho "git@gitlab.com: Permission denied (publickey)." >&2\nexit 255\n', {
+      mode: 0o755,
+    });
+    setEnv(t, { GIT_SSH_COMMAND: refuse, GIT_SSH_VARIANT: "ssh" });
+    assert.match((await readProblem("git@gitlab.com:philLapsley/philLapsley-nntp2.git"))!, NO_SIGN_IN);
+  },
+);
 
 test("a connection that cannot be reached any more keeps its copy", async () => {
   const phil = await publishedUser("philLapsley");
@@ -239,7 +267,7 @@ test("a rule of the user's own for addresses gives a connection no warning", asy
   const phil = await publishedUser("philLapsley");
   const { me: meDir, identity, dir } = await me();
   const config = path.join(tempDir("config"), "gitconfig");
-  fs.writeFileSync(config, `[url "/elsewhere/"]\n insteadOf = ${path.dirname(phil.url)}/\n`);
+  fs.writeFileSync(config, `[url "/elsewhere/"]\n insteadOf = ${inConfig(path.dirname(phil.url) + path.sep)}\n`);
   setEnv(t, { GIT_CONFIG_GLOBAL: config });
   assert.deepEqual((await connect(meDir, identity, dir, { location: phil.url })).warnings, []);
 });
@@ -261,35 +289,39 @@ test("the profile at an address is read and checked, on the branch if it is ther
   await assert.rejects(profileAt(path.join(phil.url, "gone")), /could not read/);
 });
 
-test("an account gives each repository named as content, with whose it is and why one cannot be added", async (t) => {
-  const phil = await publishedUser("philLapsley");
-  const { own, identity, me: meDir, dir } = await me();
-  const { host, list, web, calls } = computer(t);
-  host(phil, "philLapsley-nntp2");
-  const { publicKey } = phil.identity;
-  list("website", "philLapsley-nntp2", "nntp2", "gone-nntp2");
+test(
+  "an account gives each repository named as content, with whose it is and why one cannot be added",
+  notOnWindows(STAND_IN_GITHUB),
+  async (t) => {
+    const phil = await publishedUser("philLapsley");
+    const { own, identity, me: meDir, dir } = await me();
+    const { host, list, web, calls } = computer(t);
+    host(phil, "philLapsley-nntp2");
+    const { publicKey } = phil.identity;
+    list("website", "philLapsley-nntp2", "nntp2", "gone-nntp2");
 
-  const { account, found } = await findConnections(await own(), "@philLapsley");
-  assert.equal(account, "philLapsley");
-  assert.equal(web.mock.callCount(), 1);
-  const [url, options] = web.mock.calls[0]!.arguments as unknown as [string, { headers: Record<string, string> }];
-  assert.match(url, /^https:\/\/api\.github\.com\/users\/philLapsley\/repos/);
-  assert.deepEqual(Object.keys(options.headers).sort(), ["accept", "user-agent"], "there is no sign-in");
-  assert.ok(!calls().some((c) => c.startsWith("gh")));
-  assert.deepEqual(found[0], { location: HTTPS, publicKey, handle: "philLapsley" });
-  assert.deepEqual([found.length, found[1]!.publicKey], [2, undefined]);
-  assert.match(found[1]!.problem!, /could not read.*asks for a sign-in/);
+    const { account, found } = await findConnections(await own(), "@philLapsley");
+    assert.equal(account, "philLapsley");
+    assert.equal(web.mock.callCount(), 1);
+    const [url, options] = web.mock.calls[0]!.arguments as unknown as [string, { headers: Record<string, string> }];
+    assert.match(url, /^https:\/\/api\.github\.com\/users\/philLapsley\/repos/);
+    assert.deepEqual(Object.keys(options.headers).sort(), ["accept", "user-agent"], "there is no sign-in");
+    assert.ok(!calls().some((c) => c.startsWith("gh")));
+    assert.deepEqual(found[0], { location: HTTPS, publicKey, handle: "philLapsley" });
+    assert.deepEqual([found.length, found[1]!.publicKey], [2, undefined]);
+    assert.match(found[1]!.problem!, /could not read.*asks for a sign-in/);
 
-  list();
-  assert.deepEqual(await findConnections(await own(), "philLapsley"), { account: "philLapsley", found: [] });
-  await assert.rejects(findConnections(await own(), "nobody"), /no account called nobody/);
-  await assert.rejects(findConnections(await own(), "two words"), /give a GitHub username/);
+    list();
+    assert.deepEqual(await findConnections(await own(), "philLapsley"), { account: "philLapsley", found: [] });
+    await assert.rejects(findConnections(await own(), "nobody"), /no account called nobody/);
+    await assert.rejects(findConnections(await own(), "two words"), /give a GitHub username/);
 
-  await connect(meDir, identity, dir, { location: HTTPS });
-  const again = await findConnections(await own(), HTTPS);
-  assert.equal(again.account, undefined);
-  assert.match(again.found[0]!.problem!, /already have a connection/);
-});
+    await connect(meDir, identity, dir, { location: HTTPS });
+    const again = await findConnections(await own(), HTTPS);
+    assert.equal(again.account, undefined);
+    assert.match(again.found[0]!.problem!, /already have a connection/);
+  },
+);
 
 test("an account is read page after page", async (t) => {
   const { own } = await me();
@@ -350,51 +382,55 @@ test("no verb that reads takes a way to sign in", () => {
 /** Each test's result, by its name. */
 const results = ({ checks }: Troubleshooting) => Object.fromEntries(checks.map((c) => [c.name, c.result]));
 
-test("troubleshooting tests what reading needs, and nothing about a sign-in", async (t) => {
-  const phil = await publishedUser("philLapsley");
-  const { me: meDir, identity, own, dir, keyFile } = await me();
-  const { host, web, calls } = computer(t);
-  host(phil, "philLapsley-nntp2");
-  const all = {
-    "Git is installed": "ok",
-    "GitHub can be reached": "note",
-    "The address can be read without a sign-in": "ok",
-    "The repository has their profile": "ok",
-    "The copy on this computer is sound": "ok",
-  };
-  assert.deepEqual(results(await troubleshoot(dir, SSH)), all, "git reached it, so its API does not matter");
-  web.mock.mockImplementation(() => Promise.resolve(Response.json({})));
-  assert.deepEqual(results(await troubleshoot(dir, SSH)), { ...all, "GitHub can be reached": "ok" });
+test(
+  "troubleshooting tests what reading needs, and nothing about a sign-in",
+  notOnWindows(STAND_IN_GITHUB),
+  async (t) => {
+    const phil = await publishedUser("philLapsley");
+    const { me: meDir, identity, own, dir, keyFile } = await me();
+    const { host, web, calls } = computer(t);
+    host(phil, "philLapsley-nntp2");
+    const all = {
+      "Git is installed": "ok",
+      "GitHub can be reached": "note",
+      "The address can be read without a sign-in": "ok",
+      "The repository has their profile": "ok",
+      "The copy on this computer is sound": "ok",
+    };
+    assert.deepEqual(results(await troubleshoot(dir, SSH)), all, "git reached it, so its API does not matter");
+    web.mock.mockImplementation(() => Promise.resolve(Response.json({})));
+    assert.deepEqual(results(await troubleshoot(dir, SSH)), { ...all, "GitHub can be reached": "ok" });
 
-  const missing = await troubleshoot(dir, "https://github.com/philLapsley/gone-nntp2.git");
-  assert.deepEqual(results(missing), {
-    "Git is installed": "ok",
-    "GitHub can be reached": "ok",
-    "The address can be read without a sign-in": "problem",
-    "The copy on this computer is sound": "ok",
-  });
-  const [problem] = missing.checks.filter((c) => c.result === "problem");
-  assert.match(problem!.detail, NO_SIGN_IN);
-  assert.match(problem!.fix!, /^Open the address in a browser while signed out\..*must be public: ask its owner\.$/);
-  web.mock.mockImplementation(() => Promise.reject(new TypeError("fetch failed")));
-  const offline = await troubleshoot(dir, "https://github.com/philLapsley/gone-nntp2.git");
-  assert.equal(results(offline)["GitHub can be reached"], "problem");
-  assert.ok(calls().every((c) => c.startsWith("https ") && c.endsWith(" token=")));
+    const missing = await troubleshoot(dir, "https://github.com/philLapsley/gone-nntp2.git");
+    assert.deepEqual(results(missing), {
+      "Git is installed": "ok",
+      "GitHub can be reached": "ok",
+      "The address can be read without a sign-in": "problem",
+      "The copy on this computer is sound": "ok",
+    });
+    const [problem] = missing.checks.filter((c) => c.result === "problem");
+    assert.match(problem!.detail, NO_SIGN_IN);
+    assert.match(problem!.fix!, /^Open the address in a browser while signed out\..*must be public: ask its owner\.$/);
+    web.mock.mockImplementation(() => Promise.reject(new TypeError("fetch failed")));
+    const offline = await troubleshoot(dir, "https://github.com/philLapsley/gone-nntp2.git");
+    assert.equal(results(offline)["GitHub can be reached"], "problem");
+    assert.ok(calls().every((c) => c.startsWith("https ") && c.endsWith(" token=")));
 
-  // A git that was stopped, in the copy of someone found by name.
-  await connect(meDir, identity, dir, { location: SSH });
-  fs.writeFileSync(path.join(dir, "philLapsley", ".git", "index.lock"), "");
-  const paths = { meDir, keyFile, connectionsDir: dir };
-  const stopped = await connectionTroubleshoot.run(paths, { who: "PHILLAPSLEY" });
-  assert.equal(stopped.location, SSH);
-  assert.equal(results(stopped)["The copy on this computer is sound"], "problem");
-  await assert.rejects(connectionTroubleshoot.run(paths, { who: "nobody" }), /no connection called nobody/);
+    // A git that was stopped, in the copy of someone found by name.
+    await connect(meDir, identity, dir, { location: SSH });
+    fs.writeFileSync(path.join(dir, "philLapsley", ".git", "index.lock"), "");
+    const paths = { meDir, keyFile, connectionsDir: dir };
+    const stopped = await connectionTroubleshoot.run(paths, { who: "PHILLAPSLEY" });
+    assert.equal(stopped.location, SSH);
+    assert.equal(results(stopped)["The copy on this computer is sound"], "problem");
+    await assert.rejects(connectionTroubleshoot.run(paths, { who: "nobody" }), /no connection called nobody/);
 
-  // Someone else's profile where theirs was.
-  const [connection] = (await own()).connections;
-  const other = await troubleshoot(dir, SSH, { connection: { ...connection!, publicKey: "a".repeat(64) } });
-  assert.equal(results(other)["The repository has their profile"], "problem");
-});
+    // Someone else's profile where theirs was.
+    const [connection] = (await own()).connections;
+    const other = await troubleshoot(dir, SSH, { connection: { ...connection!, publicKey: "a".repeat(64) } });
+    assert.equal(results(other)["The repository has their profile"], "problem");
+  },
+);
 
 test("GitHub is not tested for an address that is not on it", async () => {
   const phil = await publishedUser("philLapsley");

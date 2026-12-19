@@ -5,6 +5,7 @@ import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { handleApi } from "../app/api.ts";
 import { root } from "../src/config.ts";
@@ -311,11 +312,14 @@ test("a lookup reads no file but the items in the chain, and leaves nothing on d
   // A host that sends one file at a time. Without this, git sends them all, at depth 1.
   git(brian.url, "config", "uploadpack.allowFilter", "true");
   const temp = tempDir("temp");
-  const was = process.env["TMPDIR"];
-  t.after(() => (was === undefined ? delete process.env["TMPDIR"] : (process.env["TMPDIR"] = was)));
-  process.env["TMPDIR"] = temp;
+  // Node takes the temporary directory from TMPDIR, and on Windows from TEMP and TMP.
+  for (const name of ["TMPDIR", "TEMP", "TMP"]) {
+    const was = process.env[name];
+    t.after(() => (was === undefined ? delete process.env[name] : (process.env[name] = was)));
+    process.env[name] = temp;
+  }
 
-  const peeked = await openPeek(`file://${brian.url}`, undefined, { stranger: true });
+  const peeked = await openPeek(pathToFileURL(brian.url).href, undefined, { stranger: true });
   const [dir] = fs.readdirSync(temp);
   const key = brian.identity.publicKey;
   const id = reply.key.id;

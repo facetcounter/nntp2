@@ -114,7 +114,13 @@ does is in "The local app" in the [README](../../../README.md).
    after it. What Preferences holds, such as the look, may be what
    someone needs to get past the step they are on.
 2. Commands shown to the user start with a `cd` to the directory they run
-   in, using the real paths from `Status`.
+   in, using the real paths from `Status`. Build each one in
+   `app/web/commands.ts`, for the `shell` in `Status`, which the server
+   knows and the browser must not guess. `src/shell.ts` has the parts, and
+   the messages from `src/` use them too, with `shellHere`. Quote a path with
+   `shellWord`, and an address with `addressWord`, because someone else may
+   have written it. Join commands with `inTurn`: Windows PowerShell has no
+   `&&`, and after a `;` the next one runs although a `cd` failed.
 3. Say when something is saved but not published. `SyncBar`, above
    the feed and the profile, does this. Commit and push what they wrote only when the user
    presses "Publish" or "Fetch and publish", never as a side effect of

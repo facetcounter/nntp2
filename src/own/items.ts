@@ -170,7 +170,7 @@ export async function removeOwnItem(meDir: string, publicKey: string, id: string
     await keepOwnBytes(meDir, publicKey);
     const dir = path.join(meDir, publicKey, id);
     if (!(await exists(dir))) return false;
-    await removingFiles(meDir, publicKey, () => fs.rm(dir, { recursive: true, force: true }));
+    await removingFiles(meDir, publicKey, () => fs.rm(dir, { recursive: true, force: true, maxRetries: 5 }));
     return true;
   });
 }

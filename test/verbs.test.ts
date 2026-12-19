@@ -60,6 +60,7 @@ import {
   git,
   newUser,
   type NewUser,
+  notOnWindows,
   ownCode,
   publishedUser,
   remoteFiles,
@@ -167,57 +168,65 @@ function nobody(): Paths {
   return { meDir, keyFile: path.join(meDir, "identity.key"), connectionsDir: tempDir("connections") };
 }
 
-test("repository create makes the repository on GitHub and clones it, and uses one that is there", async () => {
-  refusesInputs(repositoryCreate, {}, { name: "" }, { name: "a b" }, { name: "someone/else" }, { name: "--public" });
-  await withGitHub(async ({ calls }) => {
-    const paths = nobody();
-    const name = "brianKantor-nntp2";
-    const made = await run(repositoryCreate, paths, { name: ` ${name} ` });
-    assert.deepEqual([made.created, made.stage], [true, "no-key"]);
-    assert.match(made.location!, /\/facetcounter-test\/brianKantor-nntp2$/, "in the account that is signed in");
-    assert.match(calls(), /^repo create facetcounter-test\/brianKantor-nntp2 --public /m);
-    await run(identityCreate, paths);
-    await run(identitySet, paths, { handle: "brian" });
-    await publishShown(paths);
+test(
+  "repository create makes the repository on GitHub and clones it, and uses one that is there",
+  notOnWindows("the stand-in for gh is a bash script"),
+  async () => {
+    refusesInputs(repositoryCreate, {}, { name: "" }, { name: "a b" }, { name: "someone/else" }, { name: "--public" });
+    await withGitHub(async ({ calls }) => {
+      const paths = nobody();
+      const name = "brianKantor-nntp2";
+      const made = await run(repositoryCreate, paths, { name: ` ${name} ` });
+      assert.deepEqual([made.created, made.stage], [true, "no-key"]);
+      assert.match(made.location!, /\/facetcounter-test\/brianKantor-nntp2$/, "in the account that is signed in");
+      assert.match(calls(), /^repo create facetcounter-test\/brianKantor-nntp2 --public /m);
+      await run(identityCreate, paths);
+      await run(identitySet, paths, { handle: "brian" });
+      await publishShown(paths);
 
-    // The same person on another computer, or after the clone failed. The handle and the name differ, and that is fine.
-    const before = calls().length;
-    const again = nobody();
-    const found = nntp2(again, "repository", "create", name);
-    assert.equal(found.status, 0, found.err);
-    assert.match(found.out, /GitHub has .* already/);
-    assert.doesNotMatch(calls().slice(before), /repo create/);
-    assert.equal(fs.readdirSync(again.meDir).filter((n) => /^[0-9a-f]{64}$/.test(n)).length, 1);
+      // The same person on another computer, or after the clone failed. The handle and the name differ, and that is fine.
+      const before = calls().length;
+      const again = nobody();
+      const found = nntp2(again, "repository", "create", name);
+      assert.equal(found.status, 0, found.err);
+      assert.match(found.out, /GitHub has .* already/);
+      assert.doesNotMatch(calls().slice(before), /repo create/);
+      assert.equal(fs.readdirSync(again.meDir).filter((n) => /^[0-9a-f]{64}$/.test(n)).length, 1);
 
-    const second = await run(repositoryCreate, again, { name: "other" }).catch((e: unknown) => e);
-    assert.match((second as Refused).message, /already a git repository/);
-    assert.doesNotMatch(calls(), /other/, "GitHub is not asked when there is nowhere to clone to");
-  });
-});
-
-test("repository create makes nothing on GitHub that it could not clone", async () => {
-  await withGitHub(async ({ dir, calls }) => {
-    const full = nobody();
-    fs.mkdirSync(full.meDir);
-    fs.writeFileSync(path.join(full.meDir, "notes.txt"), "mine");
-    await assert.rejects(run(repositoryCreate, full, { name: "x-nntp2" }), /is not empty/);
-    await assert.rejects(
-      run(repositoryCreate, { ...nobody(), branch: "try" }, { name: "x-nntp2" }),
-      /without a branch/,
-    );
-    fs.writeFileSync(path.join(dir, "signed-out"), "");
-    await assert.rejects(run(repositoryCreate, nobody(), { name: "x-nntp2" }), (e) => {
-      return e instanceof Refused && /not signed in to GitHub.*gh auth login/.test(e.message);
+      const second = await run(repositoryCreate, again, { name: "other" }).catch((e: unknown) => e);
+      assert.match((second as Refused).message, /already a git repository/);
+      assert.doesNotMatch(calls(), /other/, "GitHub is not asked when there is nowhere to clone to");
     });
-    assert.doesNotMatch(calls(), /repo create/);
+  },
+);
 
-    fs.rmSync(path.join(dir, "signed-out"));
-    fs.writeFileSync(path.join(dir, "private"), "");
-    const paths = nobody();
-    await assert.rejects(run(repositoryCreate, paths, { name: "x-nntp2" }), /is private/);
-    assert.ok(!fs.existsSync(paths.meDir));
-  });
-});
+test(
+  "repository create makes nothing on GitHub that it could not clone",
+  notOnWindows("the stand-in for gh is a bash script"),
+  async () => {
+    await withGitHub(async ({ dir, calls }) => {
+      const full = nobody();
+      fs.mkdirSync(full.meDir);
+      fs.writeFileSync(path.join(full.meDir, "notes.txt"), "mine");
+      await assert.rejects(run(repositoryCreate, full, { name: "x-nntp2" }), /is not empty/);
+      await assert.rejects(
+        run(repositoryCreate, { ...nobody(), branch: "try" }, { name: "x-nntp2" }),
+        /without a branch/,
+      );
+      fs.writeFileSync(path.join(dir, "signed-out"), "");
+      await assert.rejects(run(repositoryCreate, nobody(), { name: "x-nntp2" }), (e) => {
+        return e instanceof Refused && /not signed in to GitHub.*gh auth login/.test(e.message);
+      });
+      assert.doesNotMatch(calls(), /repo create/);
+
+      fs.rmSync(path.join(dir, "signed-out"));
+      fs.writeFileSync(path.join(dir, "private"), "");
+      const paths = nobody();
+      await assert.rejects(run(repositoryCreate, paths, { name: "x-nntp2" }), /is private/);
+      assert.ok(!fs.existsSync(paths.meDir));
+    });
+  },
+);
 
 test("repository create says what to do without gh", async () => {
   const before = process.env["PATH"];
@@ -333,7 +342,7 @@ test("a connection is created, pulled, verified and removed by name", async () =
   const { own, connections } = await run(repositoryVerify, paths);
   assert.deepEqual(own, { items: 0, problems: [] });
   assert.deepEqual([connections[0]!.items, connections[0]!.problems], [0, []]);
-  const profile = path.join("phil", phil.identity.publicKey, "profile.txt");
+  const profile = `phil/${phil.identity.publicKey}/profile.txt`;
   fs.appendFileSync(path.join(paths.connectionsDir, profile), "more");
   assert.equal((await run(repositoryVerify, paths)).connections[0]!.problems[0]!.path, profile);
 

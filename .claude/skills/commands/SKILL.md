@@ -32,7 +32,8 @@ What a command is called, what it takes and how it prints are in the
    `computer` in `test/reading.test.ts` mocks `fetch`, and serves local
    repositories at addresses on GitHub.
 4. `src/git.ts` is the only file that runs git. Pass it paths relative to
-   the repository. Git resolves symlinks, and on macOS the temp directory is
+   the repository, with `/` on Windows too. Start every run with
+   `LONG_PATHS`, or git on Windows stops at 260 characters. Git resolves symlinks, and on macOS the temp directory is
    one, so absolute paths can look like they are outside the repository.
 5. Make a clone to keep only with `clone` in `src/git.ts`. It runs `keepBytes`
    before git writes any file, so git never changes the bytes a signature
@@ -40,7 +41,9 @@ What a command is called, what it takes and how it prints are in the
    `-c core.autocrlf=false` instead: it does nothing about attributes
    files.
    Clone beside the place where the clone will be, and rename it into place
-   when all of it is there and checked, as `initRepository` does. Never clean
+   when all of it is there and checked, as `initRepository` does. Rename a
+   folder with `moveDirectory` in `src/files.ts`, and delete one with
+   `maxRetries`: Windows refuses while a virus scanner has a file in it open. Never clean
    up by deleting `me/`: the user can make a key there while a clone runs.
 6. A function that changes the user's content repository calls
    `keepOwnBytes` before it reads the tree. It repairs a `me/` that the user
@@ -58,7 +61,8 @@ What a command is called, what it takes and how it prints are in the
    as `git` and `quietEnv` do. A stranger chooses a connection's host, and
    what the user types would go there. It turns off the terminal, the
    programs that editors set up to ask, and the window of Git Credential
-   Manager. `quietEnv` adds SSH batch mode. An unreachable connection then
+   Manager. `quietEnv` adds SSH batch mode, to the user's own
+   `core.sshCommand` when they have one. An unreachable connection then
    also fails at once with a message instead of hanging the server.
 9. Read with `readFrom` in `src/git.ts`, which has no sign-in, and use
    `quietEnv`, which has the token and the sign-in that git has, only to change
@@ -90,6 +94,9 @@ What a command is called, what it takes and how it prints are in the
    write over a file that git does not track. Someone may be working in the
    checkout, and an update that can only go forward cannot lose what they did.
    Anything else is a reason in `blocked`, with what to do about it.
+   Windows is one: it cannot put a new program in place of the one that runs,
+   and can refuse to move packages that are in use. The app shows the commands
+   there instead.
 15. Do all of an update that can fail for an ordinary reason in
    `prepareUpdate`, which changes nothing that runs. `applyUpdate` puts the
    packages in place before it moves the commit, and puts the old ones back if

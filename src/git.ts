@@ -23,8 +23,14 @@ const NEVER_ASK = {
   GCM_INTERACTIVE: "never",
 } as const;
 
+/** Given to every run of git. Without it, git on Windows stops at a path of 260 characters. */
+const LONG_PATHS = ["-c", "core.longpaths=true"] as const;
+
 function git(dir: string, args: readonly string[]): { status: number | null; stdout: string } {
-  const result = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8", env: { ...process.env, ...NEVER_ASK } });
+  const result = spawnSync("git", [...LONG_PATHS, "-C", dir, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, ...NEVER_ASK },
+  });
   if (result.error !== undefined) throw new Error(`could not run git: ${result.error.message}`);
   return { status: result.status, stdout: result.stdout };
 }
@@ -105,9 +111,28 @@ export function quietEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEn
     ...NEVER_ASK,
     // A host that has gone away is noticed after a minute. A push relies on it, as `push` says.
     GIT_SSH_COMMAND:
-      env["GIT_SSH_COMMAND"] ?? "ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4",
+      env["GIT_SSH_COMMAND"] ??
+      `${ownSshCommand(env) ?? "ssh"} -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4`,
     ...(env["NNTP2_GITHUB_TOKEN"] ? githubTokenConfig(env) : {}),
   };
+}
+
+const sshCommands = new Map<string, string | undefined>();
+
+/**
+ * The user's `core.sshCommand`, which `GIT_SSH_COMMAND` would override. On
+ * Windows people set it to use the SSH keys that Windows holds. Asked once for
+ * each place that settings come from, because every run of git needs it.
+ */
+function ownSshCommand(env: NodeJS.ProcessEnv): string | undefined {
+  const from = ["HOME", "USERPROFILE", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"];
+  const key = JSON.stringify(from.map((name) => env[name] ?? null));
+  if (!sshCommands.has(key)) {
+    // In a directory that is no repository, so that only the user's settings count.
+    const asked = spawnSync("git", ["config", "--get", "core.sshCommand"], { cwd: os.tmpdir(), env, encoding: "utf8" });
+    sshCommands.set(key, (asked.status === 0 && asked.stdout.trim()) || undefined);
+  }
+  return sshCommands.get(key);
 }
 
 /**
@@ -257,20 +282,25 @@ function gitAsync(
       child.kill();
     };
     const minutes = (ms: number) => `${ms / MINUTE} minute${ms === MINUTE ? "" : "s"}`;
-    const child = execFile("git", args, { cwd, env, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
-      clearTimeout(end);
-      clearTimeout(silence);
-      if (error === null) {
-        resolve(stdout);
-        return;
-      }
-      const message = stderr
-        .split(/[\r\n]+/)
-        .map((l) => l.trim())
-        .filter((l) => l !== "" && !l.startsWith("warning:") && !PROGRESS.test(l))
-        .join(" ");
-      reject(new Error(late ?? (message || error.message)));
-    });
+    const child = execFile(
+      "git",
+      [...LONG_PATHS, ...args],
+      { cwd, env, maxBuffer: 16 * 1024 * 1024 },
+      (error, stdout, stderr) => {
+        clearTimeout(end);
+        clearTimeout(silence);
+        if (error === null) {
+          resolve(stdout);
+          return;
+        }
+        const message = stderr
+          .split(/[\r\n]+/)
+          .map((l) => l.trim())
+          .filter((l) => l !== "" && !l.startsWith("warning:") && !PROGRESS.test(l))
+          .join(" ");
+        reject(new Error(late ?? (message || error.message)));
+      },
+    );
     const end = setTimeout(() => stop(`it was not done after ${minutes(total)}`), total);
     let silence: NodeJS.Timeout | undefined;
     if (quiet !== undefined) {
@@ -372,7 +402,7 @@ export interface Peeked {
 export async function openPeek(url: string, branch?: string, { stranger = false } = {}): Promise<Peeked> {
   const env = stranger ? strangerEnv(url) : anonymousEnv(url);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-peek-"));
-  const close = () => fs.rmSync(dir, { recursive: true, force: true });
+  const close = () => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   try {
     // The trees alone. Git asks for each file as it is read.
     const only = ["--no-checkout", "--depth=1", "--no-single-branch", "--filter=blob:none"];
@@ -550,7 +580,7 @@ export function committedBytes(dir: string, file: string): Uint8Array<ArrayBuffe
 
 /** The bytes of `file`, a path relative to the repository, in `commit`, or undefined when it has no such file. */
 export function fileAt(dir: string, commit: string, file: string): Uint8Array<ArrayBuffer> | undefined {
-  const result = spawnSync("git", ["-C", dir, "cat-file", "blob", `${commit}:${file}`], {
+  const result = spawnSync("git", [...LONG_PATHS, "-C", dir, "cat-file", "blob", `${commit}:${file}`], {
     maxBuffer: 64 * 1024 * 1024,
   });
   if (result.error !== undefined) throw new Error(`could not run git: ${result.error.message}`);
@@ -947,7 +977,7 @@ export function replaceCommits(
     const next = same ? base : ask(["-c", "commit.gpgsign=false", "commit-tree", tree, ...after], `${message}\n`);
     ask(["update-ref", "-m", "nntp2: replace what was not published", "HEAD", next, head]);
   } finally {
-    fs.rmSync(path.dirname(own), { recursive: true, force: true });
+    fs.rmSync(path.dirname(own), { recursive: true, force: true, maxRetries: 5 });
   }
   // Or git would go on listing them as staged.
   gitOn(dir, ["update-index", "-z", "--index-info"], entries);
@@ -984,7 +1014,7 @@ function gitOn(
   input: string,
   env: NodeJS.ProcessEnv = { ...process.env, ...NEVER_ASK },
 ): Buffer {
-  const result = spawnSync("git", ["-C", dir, ...args], { input, env, maxBuffer: 1024 * 1024 * 1024 });
+  const result = spawnSync("git", [...LONG_PATHS, "-C", dir, ...args], { input, env, maxBuffer: 1024 * 1024 * 1024 });
   if (result.error !== undefined) throw new Error(`could not run git: ${result.error.message}`);
   if (result.status !== 0) {
     throw new Error(`git ${args.join(" ")} failed in ${dir}: ${result.stderr.toString().trim()}`);

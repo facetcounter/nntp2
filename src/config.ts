@@ -46,7 +46,8 @@ loadSecrets(path.join(root, ".env"));
 
 /** Expands a leading `~` and makes a path absolute, relative to `base`. */
 export function resolvePath(base: string, p: string): string {
-  if (p === "~" || p.startsWith("~/")) p = path.join(os.homedir(), p.slice(1));
+  const inHome = p.startsWith("~/") || (process.platform === "win32" && p.startsWith("~\\"));
+  if (p === "~" || inHome) p = path.join(os.homedir(), p.slice(1));
   return path.resolve(base, p);
 }
 

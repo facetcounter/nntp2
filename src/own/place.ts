@@ -17,8 +17,10 @@ import {
   unpushed,
   upstreamCommit,
 } from "../git.ts";
-import { publicAddress, readingAddress, sameAddress, shellWord } from "../githubaddress.ts";
+import { shellHere } from "../files.ts";
+import { publicAddress, readingAddress, sameAddress } from "../githubaddress.ts";
 import { type Profile, readProfile } from "../profile.ts";
+import { addressWord, shellWord } from "../shell.ts";
 import type { PublishState } from "../views.ts";
 
 /** An address of the user's own, to show. With no sign-in in it, whatever was typed into git's settings. */
@@ -63,7 +65,7 @@ export function wrongPlace(meDir: string, profile: Profile | undefined): string[
   const origin = remoteUrl(meDir);
   if (profile === undefined || origin === undefined) return [];
   const here = shown(origin);
-  const move = `nntp2 repository move ${shellWord(here)}`;
+  const move = `nntp2 repository move ${addressWord(here, shellHere())}`;
   if (profile.location === undefined) {
     return oldPlace(meDir) === undefined ? [] : [`Your move to ${here} was cut short. Finish it: "${move}"`];
   }
@@ -78,7 +80,7 @@ export function wrongPlace(meDir: string, profile: Profile | undefined): string[
 /** The commands that make the clone at `meDir` read and publish at `location`, and get what is there. */
 function pointAt(meDir: string, location: string): string {
   const push = pushUrl(meDir) === undefined ? "" : "git remote set-url --push origin <the address you push to there>\n";
-  return `cd ${shellWord(meDir)}\ngit remote set-url origin ${shellWord(location)}\n${push}git pull --rebase`;
+  return `cd ${shellWord(meDir, shellHere())}\ngit remote set-url origin ${addressWord(location, shellHere())}\n${push}git pull --rebase`;
 }
 
 /**
