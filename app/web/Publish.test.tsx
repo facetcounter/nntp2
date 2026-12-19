@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
-import type { PublishState } from "../types.ts";
+import type { Publishes, PublishState } from "../types.ts";
 import { api } from "./api.ts";
 import { when } from "./common.tsx";
 import { summary, SyncBar } from "./Publish.tsx";
@@ -17,6 +17,7 @@ import {
   TUESDAY,
   unpublished,
 } from "./testing.tsx";
+import { AT_ONCE_MEANS } from "./useWhenToPublish.ts";
 
 vi.mock("./api.ts");
 
@@ -122,7 +123,7 @@ describe("the bar of someone who publishes at once", () => {
     serve({ publish, status: status({ publishes: "at-once" }) });
     vi.mocked(api.refresh).mockResolvedValue(connections());
     const { user } = show(<SyncBar />);
-    await screen.findByText("What you write is published at once");
+    await waitFor(() => expect(screen.getByRole<HTMLInputElement>("checkbox").checked).toBe(true));
     await screen.findByTestId("publish-summary");
     return user;
   }
@@ -175,6 +176,84 @@ describe("the bar of someone who publishes at once", () => {
     expect(enabled()).toEqual(["Fetch"]);
     await user.click(screen.getByTestId("publish-summary"));
     expect(within(screen.getByTestId("unpublished")).getByRole("button", { name: "Remove" })).toBeDefined();
+  });
+});
+
+describe("the choice of when to publish, in the bar", () => {
+  const SEEN = unpublished({ hash: "seen", changes: [change(1)] });
+  const box = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Publish what you write at once" });
+  const question = () => within(screen.getByRole("dialog", { name: "Publish at once?" }));
+
+  async function drawChoice(publish: PublishState, publishes: Publishes) {
+    serve({ publish, status: status({ publishes }) });
+    vi.mocked(api.refresh).mockResolvedValue(connections());
+    vi.mocked(api.choosePublish).mockImplementation((choice) => {
+      serve({ publish, status: status({ publishes: choice.publish }) });
+      return Promise.resolve(status({ publishes: choice.publish }));
+    });
+    const { user } = show(<SyncBar />);
+    await screen.findByTestId("publish-summary");
+    await waitFor(() => expect(box().checked).toBe(publishes === "at-once"));
+    return user;
+  }
+
+  test("is a box beside the buttons, which says what it does to the pointer and to a screen reader", async () => {
+    await drawChoice(SEEN, "on-demand");
+    expect(box().closest(".row"), "in the row of the buttons").toBe(button("Fetch").closest(".row"));
+    expect(box().closest("label")!.title).toBe(AT_ONCE_MEANS);
+    expect(document.getElementById(box().getAttribute("aria-describedby")!)!.textContent).toBe(AT_ONCE_MEANS);
+  });
+
+  test("asks before it is turned on, and only yes turns it on", async () => {
+    const user = await drawChoice(SEEN, "on-demand");
+    await user.click(box());
+    expect(question().getByText(/^From now on, everything you do here is published at once/)).toBeDefined();
+    await user.click(question().getByRole("button", { name: "Cancel" }));
+    expect([box().checked, vi.mocked(api.choosePublish).mock.calls.length]).toEqual([false, 0]);
+
+    await user.click(box());
+    await user.click(question().getByRole("button", { name: "Publish at once from now on" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.choosePublish).toHaveBeenCalledExactlyOnceWith({ publish: "at-once", confirm: true, shown: "seen" });
+    await waitFor(() => expect(box().checked).toBe(true));
+    await waitFor(() => expect(api.publishAtOnce).toHaveBeenCalledOnce());
+  });
+
+  test("is turned off with no question", async () => {
+    const user = await drawChoice(unpublished(), "at-once");
+    await user.click(box());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.choosePublish).toHaveBeenCalledExactlyOnceWith({ publish: "on-demand" });
+    await waitFor(() => expect(box().checked).toBe(false));
+    expect(api.publishAtOnce).not.toHaveBeenCalled();
+  });
+
+  test("one that is refused says why, and stays off", async () => {
+    const user = await drawChoice(SEEN, "on-demand");
+    vi.mocked(api.choosePublish).mockRejectedValue(new Error("it changed"));
+    await user.click(box());
+    await user.click(question().getByRole("button", { name: "Publish at once from now on" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("it changed");
+    expect(box().checked).toBe(false);
+  });
+
+  test("cannot be turned on before it is known what would be published", async () => {
+    serve();
+    vi.mocked(api.publishState).mockRejectedValue(new Error("not a repository"));
+    show(<SyncBar />);
+    await screen.findByRole("alert");
+    expect(box().disabled).toBe(true);
+  });
+
+  test("can be turned off when it is not known what waits", async () => {
+    serve({ status: status({ publishes: "at-once" }) });
+    vi.mocked(api.publishState).mockRejectedValue(new Error("not a repository"));
+    vi.mocked(api.choosePublish).mockResolvedValue(status({ publishes: "on-demand" }));
+    const { user } = show(<SyncBar />);
+    await screen.findByRole("alert");
+    await waitFor(() => expect(box().checked).toBe(true));
+    await user.click(box());
+    expect(api.choosePublish).toHaveBeenCalledExactlyOnceWith({ publish: "on-demand" });
   });
 });
 

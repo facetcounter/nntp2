@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import type { Publishes, PublishState } from "../types.ts";
 import { api } from "./api.ts";
 import { connections, expectAccessible, serve, show, status, unpublished } from "./testing.tsx";
+import { AT_ONCE_MEANS } from "./useWhenToPublish.ts";
 import { WhenToPublish } from "./WhenToPublish.tsx";
 
 vi.mock("./api.ts");
@@ -42,6 +43,13 @@ test("is a group with a name, and the question before a publish is only with the
   await user.click(dialog().getByRole("button", { name: "Publish at once from now on" }));
   await waitFor(() => expect(chosen()).toBe(1));
   expect(screen.queryByRole("checkbox")).toBeNull();
+});
+
+test("the second choice says what it does, in words that belong to it", async () => {
+  await draw();
+  const about = document.getElementById(radio("At once").getAttribute("aria-describedby")!)!;
+  expect(about.textContent).toBe(AT_ONCE_MEANS);
+  expect(radio("When I press Publish").hasAttribute("aria-describedby")).toBe(false);
 });
 
 test("choosing at once asks, with what waits and what it means, and only yes chooses it", async () => {

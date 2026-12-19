@@ -1531,6 +1531,7 @@ async function threadScenario(facet: Page, brian: Page, phil: Page): Promise<voi
 
 /** Scenario 34. Brian and Phil are connected. */
 async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
+  const inBar = option("Publish what you write at once");
   await scenario(34, "Brian publishes everything at once");
   for (const page of [brian, phil]) await page.click(`document.querySelector("a.wordmark")`, "the way to the feed");
   await phil.type(POST, "who has butter?");
@@ -1544,12 +1545,13 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
   await brian.click(option("At once"), "the choice to publish at once");
   await brian.until(`${DIALOG}?.innerText.includes("You will not be asked again.")`, "what it means");
   await brian.press("Publish at once from now on", DIALOG);
-  await brian.sees("What you write is published at once");
+  await brian.until(`${option("At once")}?.checked === true`, "at once to be chosen");
   check(
     "34 nothing asks before a publish any more",
     await brian.eval<boolean>(`!${PAGE}.innerText.includes("Ask before publishing")`),
   );
   await brian.press("Back to the feed");
+  await brian.until(`${inBar}?.checked === true`, "the tick in the bar");
   await brian.press("Reply", item("who has butter?"));
   await brian.type(REPLY, "I have butter");
   await brian.press("Reply", formOf(REPLY));
@@ -1562,8 +1564,9 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
 
   await brian.press("Preferences");
   await brian.click(option("When I press Publish"), "the choice to publish on demand");
-  await brian.until(`!document.body.innerText.includes("What you write is published at once")`, "the bar as it was");
+  await brian.until(`${option("When I press Publish")}?.checked === true`, "on demand to be chosen");
   await brian.press("Back to the feed");
+  await brian.until(`${inBar}?.checked === false`, "the bar with no tick");
 }
 
 /** Scenarios 31 and 32. Phil is connected with both others, and facetcounter-test not with Brian. */

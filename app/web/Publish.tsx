@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import {
+  AT_ONCE_NOTES,
   BECOMES,
   DISCARD_NOTE,
   DISCARD_UNSURE,
@@ -31,6 +32,7 @@ import {
   useRemoveFile,
 } from "./queries.ts";
 import { useAskBeforePublishing } from "./useAskBeforePublishing.ts";
+import { AT_ONCE_MEANS, useWhenToPublish } from "./useWhenToPublish.ts";
 
 /** Publishing alone, or fetching and publishing. */
 type Kind = "publish" | "both";
@@ -52,6 +54,8 @@ export function SyncBar() {
   const [removing, setRemoving] = useState<Removable>();
   const [discarding, setDiscarding] = useState(false);
   const discard = useDiscard();
+  const chooseWhen = useWhenToPublish();
+  const means = useId();
   // Each dialog closes the list, and what was pressed in it, so the focus goes back to what opens the list.
   const { opener } = usePanelFocus(removing !== undefined || discarding);
   const pending = state !== undefined && (state.changes.length + state.unpushed > 0 || state.moving?.behind === true);
@@ -98,8 +102,22 @@ export function SyncBar() {
             {publish.isPending ? "Publishing…" : "Publish"}
           </button>
         )}
+        {/* The same choice as under "Preferences". The words that explain it show when the pointer rests on it. */}
+        <label className="check small" title={AT_ONCE_MEANS}>
+          <input
+            type="checkbox"
+            checked={atOnce}
+            onChange={(e) => chooseWhen.set(e.target.checked)}
+            disabled={!atOnce && !chooseWhen.ready}
+            aria-describedby={means}
+          />
+          Publish what you write at once
+        </label>
+        {/* Outside the label, or it would be part of the name. */}
+        <span id={means} className="unseen">
+          {AT_ONCE_MEANS}
+        </span>
         <div className="sync-state">
-          {atOnce && <span>What you write is published at once</span>}
           <span className="muted">{last === undefined ? "Nothing fetched yet" : `Last fetched ${when(last)}`}</span>
           {state !== undefined && (
             <span role="status">
@@ -115,7 +133,10 @@ export function SyncBar() {
           )}
         </div>
       </div>
-      <ErrorText error={error} />
+      <ErrorText error={error ?? chooseWhen.error} />
+      {chooseWhen.asking !== undefined && (
+        <ConfirmAtOnce state={chooseWhen.asking} onYes={chooseWhen.confirm} onClose={chooseWhen.cancel} />
+      )}
       {atOnce && state !== undefined && <ContentWaits state={state} />}
       {state !== undefined && <ProfileWaits state={state} />}
       {state !== undefined && (
@@ -158,6 +179,34 @@ export function SyncBar() {
         />
       )}
     </div>
+  );
+}
+
+/** The one question of publishing at once. Yes is a yes to every publish after it, and to what waits now. */
+export function ConfirmAtOnce(props: { state: PublishState; onYes: () => void; onClose: () => void }) {
+  const { state, onYes, onClose } = props;
+  return (
+    <Dialog title="Publish at once?" onClose={onClose}>
+      <Stopping state={state} />
+      {SECTIONS.map((s) => (
+        <Unpublished key={s} section={s} state={sectionOf(state, s)} profile={hasProfile(state, s)}>
+          <p className="warning">{WARNINGS[s]}</p>
+        </Unpublished>
+      ))}
+      {state.changes.length > 0 && <p className="muted small">{INDEX_NOTE}</p>}
+      {AT_ONCE_NOTES.map((note) => (
+        <p key={note}>{note}</p>
+      ))}
+      <div className="row end">
+        {/* It has the focus, so a second Enter chooses nothing. */}
+        <button className="secondary" onClick={onClose} ref={(button) => button?.setAttribute("autofocus", "")}>
+          Cancel
+        </button>
+        <button onClick={onYes} disabled={state.problems.length > 0}>
+          Publish at once from now on
+        </button>
+      </div>
+    </Dialog>
   );
 }
 

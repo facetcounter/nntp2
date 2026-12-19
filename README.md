@@ -1237,8 +1237,10 @@ The page has three parts:
    be read, and an image that no post uses, have "Remove" beside them there. A
    program that is killed while it saves a post can leave either.
 
-   With "At once" chosen under "Preferences", the bar says "What you write is
-   published at once". Each thing you do is saved and shows, then is published,
+   "Publish what you write at once", a box beside the buttons, is the same
+   choice as "At once" under "Preferences". Both say what it does, the box when
+   the pointer rests on it. Turning it on asks first, and turning it off does
+   not. With it on, each thing you do is saved and shows, then is published,
    and then the app fetches. The box in the left column says how that goes.
    "Publish" and "Fetch and publish" are there only while something waits,
    which is after a publish that failed, and they do not ask. The bar then says
