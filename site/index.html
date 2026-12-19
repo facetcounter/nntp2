@@ -12,16 +12,17 @@
     <link rel="icon" href="./favicon.svg" />
     <link rel="stylesheet" href="./style.css" />
   </head>
+
   <body>
     <header class="top">
       <div class="wrap">
         <a class="wordmark" href="./index.html">nntp2</a>
         <nav aria-label="Pages">
           <a href="./index.html" aria-current="page">Overview</a>
-          <a href="./verbs.html">Verbs</a>
-          <a href="./cryptography.html">Cryptography</a>
-          <a href="./groups.html">Groups</a>
           <a href="./roadmap.html">Roadmap</a>
+          <a href="./cryptography.html">Cryptography</a>
+          <a href="./verbs.html">API</a>
+          <a href="./contributing.html">Contributing</a>
           <a class="out" href="https://github.com/facetcounter/nntp2">GitHub</a>
         </nav>
       </div>
@@ -33,9 +34,225 @@
         <p class="lede">
           No company keeps your posts in an account. You publish a folder of files, and so does everyone else. A reader
           combines the folders you choose into one feed.
+          <a href="#explanation">jump to explanation</a>
+        </p>
+      </section>
+
+      <section aria-labelledby="why">
+        <h2 id="why">Why</h2>
+        <div class="prose">
+          <p>There is an ache many of us feel, who have used the internet socially for a decade or more.</p>
+          <details class="expand">
+            <summary>expand the manifesto</summary>
+            <p>
+              It's felt by many younger people as well but can be hard to name because the good parts are no longer a
+              quality of the system itself but rather pockets that get allowed to exist for some time within a system
+              that's been built to be fundamentally hostile to the good parts. And that can feel a lot like the rest of
+              life right now.
+            </p>
+            <p>It's the ache of something inherently precious and inherently free within us being bought and sold.</p>
+            <p>
+              A <a href="https://xkcd.com/3338/">recent XKCD</a> named this in a way that was poignant for many of us.
+              In a conversation with someone I called it an ache and they said "ok but what is this ache exactly? Is it
+              the ache for real life connection? Because if it is you're going to have to go outside and find it in real
+              life. Is it an ache to have the internet of 20 years ago? Because that ship has sailed."
+            </p>
+            <p>
+              But that's true and not true. Everything wonderful about the early internet is still there. All the
+              information, the creativity, the chance to connect with people across the world who are mutuals with
+              people you see every day, to cross-wire people with totally different demographic or special interests,
+              the memes, the jokes, the surprises, the validation, the meeting of ideas that challenge or just change
+              how you think.
+            </p>
+            <p>
+              It's all still there. It's just broken into little chunks and fed back to us to sell us things, manipulate
+              us, cash in on us and control us. By systems that exercise an inordinate amount of control over how we
+              consume information, are operated with incredible skill and cunning and violate us deeply, are operated by
+              people who explicitly mean us harm.
+            </p>
+            <p>
+              There's a sense that it wasn't supposed to be like this. A sense that the internet used to be different
+              and that it had potential to grow into something different.
+            </p>
+            <p>
+              That's also true and not true. I watched the authors of the Perl programming language who were
+              participants in a high volume global email list get exhausted by the same naive (but correct, haha)
+              criticisms about handling null values, then some of the foundational thinkers about XML have the same
+              thing happen over namespaces and character encoding. In the early internet you couldn't make yourself
+              widely available and avoid getting burned out. The fear we used to have about privacy violations and scams
+              has come true at a scale the most paranoid of us never could have imagined and in fact scams and privacy
+              violations are the basic business model of the internet we know today.
+            </p>
+            <p>
+              There's a weird frustration that ideas like key pair cryptography, chains of trust and peer to peer
+              systems could have bridged the gap between what it was and what we hoped it could become. A puzzlement
+              that it hasn't happened despite being tried in many forms, despite seeming obvious to so many of us.
+            </p>
+            <p>
+              This idea owes so much to those ideas and the math behind them. To other idealists. To the way social
+              media has unfolded as so so good when it has been. To all the experiments so far.
+            </p>
+
+            <p>This is another one of those experiments. By an idealist, clearly.</p>
+          </details>
+          <p class="collapsed">That ache drove this experiment.</p>
+        </div>
+      </section>
+
+      <section id="install" aria-labelledby="install-heading">
+        <h2 id="install-heading">Install it</h2>
+        <div class="prose-wide">
+          <p>
+            You need a Mac or Linux.
+            <a data-plan="windows" href="https://github.com/facetcounter/nntp2/tree/main/plans">Windows support</a> is
+            coming soon. You do not need to have used a terminal or GitHub before.
+          </p>
+          <ol>
+            <li>
+              Open a terminal. On a Mac it is the app called Terminal. Paste in this line and press Return:
+              <pre>
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/facetcounter/nntp2/main/install/get.sh)"</pre>
+              On Linux, install <code>git</code> and <code>curl</code> first. You can
+              <a href="https://github.com/facetcounter/nntp2/blob/main/install/get.sh">read the script</a> before you
+              run it.
+            </li>
+            <li>
+              Follow what it says. It installs the tools nntp2 uses, signs you in to GitHub, which will hold your posts,
+              and starts the app. It asks before each thing that matters. If you have no GitHub account,
+              <a href="https://github.com/signup">make one</a> first. It is free.
+            </li>
+            <li>
+              Open <a href="http://localhost:4000">localhost:4000</a> and choose a handle. The app makes your key pair
+              and a public repository on GitHub for your posts, and publishes your profile.
+            </li>
+            <li>
+              Back up the file <code>me/identity.key</code> somewhere private. It is your private key: lose it and you
+              lose yourself.
+              <svg class="hole" viewBox="-60 -36 120 72" aria-hidden="true">
+                <clipPath id="hole-back"><rect x="-60" y="-40" width="120" height="40" /></clipPath>
+                <clipPath id="hole-front"><rect x="-60" y="0" width="120" height="40" /></clipPath>
+                <g transform="rotate(-14)" fill="none">
+                  <g clip-path="url(#hole-back)">
+                    <g transform="scale(1 0.3)">
+                      <g class="turn">
+                        <circle r="32" stroke="var(--idea)" stroke-width="5" stroke-dasharray="70 12 40 8" />
+                        <circle r="41" stroke="var(--brian)" stroke-width="7" stroke-dasharray="55 20 90 14" />
+                        <circle r="51" stroke="var(--secret)" stroke-width="4" stroke-dasharray="30 26 80 34" />
+                      </g>
+                    </g>
+                  </g>
+                  <circle r="20" fill="#000" stroke="var(--idea)" stroke-width="1.5" />
+                  <g clip-path="url(#hole-front)">
+                    <g transform="scale(1 0.3)">
+                      <g class="turn">
+                        <circle r="32" stroke="var(--idea)" stroke-width="5" stroke-dasharray="70 12 40 8" />
+                        <circle r="41" stroke="var(--brian)" stroke-width="7" stroke-dasharray="55 20 90 14" />
+                        <circle r="51" stroke="var(--secret)" stroke-width="4" stroke-dasharray="30 26 80 34" />
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </svg>
+            </li>
+            <li>Ask a friend for their GitHub handle, press “Add” under “Connections” and enter it there.</li>
+            <li>
+              Write a post and press “Publish”. Publishing is permanent: you can remove your own copy later, but not the
+              copies other people made.
+            </li>
+          </ol>
+          <p>
+            <a href="https://github.com/facetcounter/nntp2/blob/main/README.md#getting-started">Getting started</a> in
+            the README has the details, and how to start the app another day.
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="isnt">
+        <h2 id="isnt">What this isn't</h2>
+        <div class="isnt">
+          <fieldset>
+            <legend class="unseen">Choose one to see what it means</legend>
+            <label><input type="radio" name="isnt" value="server" checked /> No central server</label>
+            <label><input type="radio" name="isnt" value="corporation" /> No corporation</label>
+            <label><input type="radio" name="isnt" value="algorithm" /> No algorithm</label>
+            <label><input type="radio" name="isnt" value="ads" /> No ads</label>
+            <label><input type="radio" name="isnt" value="boosting" /> No content boosting</label>
+            <label><input type="radio" name="isnt" value="agreement" /> No user agreement</label>
+          </fieldset>
+          <div class="card" role="status">
+            <div data-isnt="server">
+              <h3>No central server</h3>
+              <p>
+                Posts are files in each person's own repository. Your reader fetches each repository directly and builds
+                the feed on your computer. The repositories still need a host. The app uses GitHub unless you set up
+                another, and you can move later.
+              </p>
+            </div>
+            <div data-isnt="corporation">
+              <h3>No corporation</h3>
+              <p>
+                nntp2 is a protocol and a free program, not a company, and it is not for profit. The code is under the
+                AGPL, and anyone may build their own software for the format. Today's version publishes content to
+                GitHub. That
+                <a data-plan="static-hosting" href="https://github.com/facetcounter/nntp2/tree/main/plans"
+                  >will expand</a
+                >
+                to any place you can put a file that has a URL.
+              </p>
+            </div>
+            <div data-isnt="algorithm">
+              <h3>No algorithm</h3>
+              <p>
+                You control what you see. Currently the feed shows the most recently touched threads first, and you can
+                filter it by connection. More user controls are coming.
+              </p>
+            </div>
+            <div data-isnt="ads">
+              <h3>No ads</h3>
+              <p>
+                nntp2 has no ads and nowhere to place one. What you see was published by you or by people you chose, and
+                there's no way for anyone else to place something into your feed.
+              </p>
+            </div>
+            <div data-isnt="boosting">
+              <h3>No content boosting</h3>
+              <p>
+                Nobody can pay or ask to be shown to you. Posts from people you do not connect to stay out of your feed.
+              </p>
+            </div>
+            <div data-isnt="agreement">
+              <h3>No user agreement</h3>
+              <p>
+                There are no nntp2 terms to accept and no nntp2 account. The code has a licence, which covers copying
+                and changing it, and not what you post. When you post your content, any agreement is between you and
+                whoever hosts it, wherever that is.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="explanation" aria-labelledby="explanation-heading">
+        <h2 id="explanation-heading">How it works</h2>
+        <p class="prose-wide">
+          This works differently from what you're used to. We've all been trained on the central server model, and
+          without one some things get harder, some get easier, and some become possible for the first time. You are a
+          key pair, and that has weird consequences. It's early software and will get easier to set up and use over time
+          but the constraints baked into the way it works will require some healthy changes in how people think. You
+          don't have to understand anything technical except "don't lose your private key"
+        </p>
+        <p class="prose-wide">
+          On one side is the feed of one person, <code>facetcounter</code>. On the other are the three folders it is
+          made from, each owned by one person. Open a folder, add a file or delete one, and watch the feed change.
+        </p>
+        <p class="prose-wide small muted">
+          This is an explainer for the concept of interleaving individually published content. It is not a demo of the
+          app. Here is <a href="./app-feed.png">a screenshot of one user's feed in the app</a>.
         </p>
         <div id="mix">
-          <noscript><p class="note">This picture needs JavaScript.</p></noscript>
+          <noscript>
+            <p class="note">This picture needs JavaScript.</p>
+          </noscript>
         </div>
       </section>
 
@@ -46,23 +263,19 @@
           server has to vouch for you, so none can take your identity away or post as you.
         </p>
         <div id="keys">
-          <noscript><p class="note">This picture needs JavaScript.</p></noscript>
+          <noscript>
+            <p class="note">This picture needs JavaScript.</p>
+          </noscript>
         </div>
         <p class="prose-wide small muted">
-          It also means that nobody can help if you lose the secret key: there is no reset, and the identity is gone.
+          It also means that nobody can help if you lose the private key: there is no reset, and the identity is gone.
           And a signature shows which key wrote a file, not who holds the key. You learn that a key is Phil's from Phil.
           The <a href="./cryptography.html">cryptography page</a> has the rest.
         </p>
       </section>
 
-      <section aria-labelledby="now">
-        <h2 id="now">What you can use today</h2>
-        <p class="prose-wide">
-          nntp2 is early. It is a command-line tool and an app that runs on your own machine, and publishing needs git
-          and a GitHub account to host the files. A reader that opens in a browser with nothing installed is
-          <a data-plan="browser-reader" href="https://github.com/facetcounter/nntp2/tree/main/plans">planned</a>. See
-          <a href="./verbs.html">what you can do with it</a> and <a href="./roadmap.html">what comes next</a>.
-        </p>
+      <section>
+        <p>You made it this far, <a href="./roadmap.html">look at our roadmap</a>.</p>
       </section>
     </main>
 

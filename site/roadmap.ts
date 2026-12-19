@@ -123,6 +123,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   localization: "The app",
 
   ethics: "The project",
+  funding: "The project",
 };
 
 /** Markdown reduced to text: a link becomes its words, and emphasis marks go. Backticks stay. */

@@ -25,6 +25,7 @@ export const PAGES: readonly string[] = [
   "cryptography.html",
   "groups.html",
   "roadmap.html",
+  "contributing.html",
 ];
 
 /** Every plan in `plans/`, in the order of its folder and then its name. */

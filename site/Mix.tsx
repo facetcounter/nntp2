@@ -1,8 +1,9 @@
 /**
- * The picture at the top of the entry page: three people's folders, each
- * marked with its owner, and the feed your reader makes by combining them.
+ * The first picture on the entry page: the feed of one person's reader, and
+ * beside it the three folders it combines, one to a tab. The visitor can act
+ * as each of the three.
  */
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { Identity } from "../src/keys.ts";
 import type { Feed, ThreadView } from "../src/views.ts";
 import { erase, type FileView, filesOf, newMix, write } from "./mix.ts";
@@ -14,15 +15,16 @@ const [ME, BRIAN, PHIL] = HANDLES;
 interface Owner {
   readonly handle: string;
   readonly name: string;
-  readonly whose: string;
   /** The class that gives this person a colour. */
   readonly tone: string;
 }
 const OWNERS: readonly Owner[] = [
-  { handle: ME, name: "You", whose: "Your", tone: "you" },
-  { handle: BRIAN, name: "Brian", whose: "Brian's", tone: "brian" },
-  { handle: PHIL, name: "Phil", whose: "Phil's", tone: "phil" },
+  { handle: ME, name: "facetcounter", tone: "you" },
+  { handle: BRIAN, name: "Brian", tone: "brian" },
+  { handle: PHIL, name: "Phil", tone: "phil" },
 ];
+/** The person whose feed the picture shows. */
+const READER = OWNERS[0]!;
 const ownerOf = (handle: string | undefined): Owner | undefined => OWNERS.find((o) => o.handle === handle);
 
 interface Shown {
@@ -31,7 +33,7 @@ interface Shown {
 }
 
 const START =
-  "Add a file to your folder, or delete one, and watch the feed. Brian's and Phil's files have no delete button, because they are not yours. Nor are the copies other people have made of your files: deleting does not reach those.";
+  "Choose a folder, add a file to it or delete one, and watch the feed. Deleting does not reach the copies other people have already made.";
 
 async function shownIn(world: World): Promise<Shown> {
   const files = await Promise.all(HANDLES.map((handle) => filesOf(world, handle)));
@@ -49,10 +51,31 @@ export function Mix() {
   const [world, setWorld] = useState<World>();
   const [shown, setShown] = useState<Shown>();
   const [hot, setHot] = useState<string>();
-  const [text, setText] = useState("");
+  const [owner, setOwner] = useState<Owner>(READER);
+  /** What is typed and not added yet, for each person. */
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const [note, setNote] = useState(START);
   const [error, setError] = useState(false);
+  /** The reply that is typed and not added yet, and the content it answers, for each person. */
+  const [replies, setReplies] = useState<Readonly<Record<string, { text: string; to?: string }>>>({});
   const inputId = useId();
+  const replyId = useId();
+  const baseId = useId();
+  const tabs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const text = drafts[owner.handle] ?? "";
+  const reply = replies[owner.handle] ?? { text: "" };
+
+  /** The arrow keys, Home and End move between the tabs, as in any set of tabs. */
+  function arrows(e: KeyboardEvent): void {
+    const at = OWNERS.indexOf(owner);
+    const moves: Partial<Record<string, number>> = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: -1 };
+    const to = moves[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = OWNERS.at(to % OWNERS.length)!;
+    setOwner(next);
+    tabs.current[next.handle]?.focus();
+  }
 
   async function read(of: World): Promise<void> {
     setShown(await shownIn(of));
@@ -88,100 +111,51 @@ export function Mix() {
   if (identities === undefined || world === undefined || shown === undefined)
     return <p role="status">Writing the files…</p>;
 
+  /** What the person can answer: every file in the other two folders. */
+  const others = OWNERS.flatMap((o, i) => (o === owner ? [] : shown.files[i]!.map((file) => ({ file, by: o.name }))));
+  const answered = others.find(({ file }) => file.content === reply.to) ?? others[0];
+
+  async function submitReply(e: FormEvent): Promise<void> {
+    e.preventDefault();
+    if (reply.text.trim() === "" || answered === undefined) return;
+    await write(world!, owner.handle, reply.text.trim(), answered.file.key);
+    await read(world!);
+    setReplies({ ...replies, [owner.handle]: { text: "" } });
+    setNote(
+      `${owner.name} replied to ${answered.by}. The reply is a file in ${owner.name}'s own folder that names the file it answers. ${answered.by}'s folder did not change. The reader put the two together.`,
+    );
+  }
+
   async function submit(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (text.trim() === "") return;
-    await write(world!, ME, text.trim());
+    await write(world!, owner.handle, text.trim());
     await read(world!);
-    setText("");
+    setDrafts({ ...drafts, [owner.handle]: "" });
     setNote(
-      "Posting is adding a file to your folder. It shows in the feed of everyone who reads your folder. Nobody else's folder changed.",
+      `${owner.name} posted by adding a file to a folder. It shows in the feed of everyone who reads that folder. Nobody else's folder changed.`,
     );
   }
 
   async function discard(file: FileView): Promise<void> {
-    erase(world!, ME, file.id);
+    erase(world!, owner.handle, file.id);
     setHot(undefined);
     await read(world!);
     setNote(
       file.replyTo === undefined
-        ? "You deleted your file, and you asked nobody. A reply to it stays, because it is its author's file. So does any copy someone already made: you own your files, not their copies."
-        : "You deleted your reply, and you asked nobody. The post it answered is untouched, because it is its author's file. Copies other people already made stay with them.",
+        ? `${owner.name} deleted a file, and asked nobody. A reply to it stays, because it is its author's file. So does any copy someone already made: you own your files, not their copies.`
+        : `${owner.name} deleted a reply, and asked nobody. The post it answered is untouched, because it is its author's file. Copies other people already made stay with them.`,
     );
   }
 
   return (
     <div className="mix">
-      <div className="folders">
-        {OWNERS.map((owner, i) => (
-          <article key={owner.handle} className={`folder tone-${owner.tone}`}>
-            <header>
-              <h3>{owner.whose} files</h3>
-              <p>
-                {owner.handle === ME
-                  ? "You own this folder. Only you can change it."
-                  : `${owner.name} owns this folder. Only ${owner.name} can change it.`}
-              </p>
-            </header>
-            <ul className="sheets">
-              {shown.files[i]!.map((file) => (
-                <li
-                  key={file.content}
-                  className={hot === file.content ? "sheet lit" : "sheet"}
-                  onMouseEnter={() => setHot(file.content)}
-                  onMouseLeave={() => setHot(undefined)}
-                >
-                  <p className="path">
-                    {file.path}
-                    {owner.handle === ME && (
-                      <button
-                        type="button"
-                        className="link"
-                        aria-label={`Delete your file: ${file.text}`}
-                        onClick={() => void discard(file)}
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </p>
-                  <p>{file.text}</p>
-                  {file.replyTo !== undefined && (
-                    <p className="to">reply to {file.replyTo === ME ? "you" : ownerOf(file.replyTo)?.name}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {owner.handle === ME && (
-              <form onSubmit={(e) => void submit(e)}>
-                <label htmlFor={inputId} className="unseen">
-                  Write a post
-                </label>
-                <input
-                  id={inputId}
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder="Write a post…"
-                  maxLength={80}
-                />
-                <button type="submit" disabled={text.trim() === ""}>
-                  Add to your folder
-                </button>
-              </form>
-            )}
-          </article>
-        ))}
-      </div>
-
-      <div className="weave" aria-hidden="true">
-        {OWNERS.map((owner) => (
-          <span key={owner.handle} className={`tone-${owner.tone}`} />
-        ))}
-      </div>
-
       <article className="reader">
         <header>
-          <h3>Your feed</h3>
-          <p>Your reader copies the folders you choose and combines them, on your machine.</p>
+          <h3>{READER.name}'s feed</h3>
+          <p>
+            The reader copies the folders {READER.name} chose and combines them, on {READER.name}'s own machine.
+          </p>
         </header>
         <div className="threads">
           {shown.feed.threads.map((thread) => (
@@ -191,6 +165,115 @@ export function Mix() {
           ))}
         </div>
       </article>
+
+      <div className="weave" aria-hidden="true">
+        {OWNERS.map((owner) => (
+          <span key={owner.handle} className={`tone-${owner.tone}`} />
+        ))}
+      </div>
+
+      <div className="folders">
+        <div role="tablist" aria-label="Whose files to see">
+          {OWNERS.map((o) => (
+            <button
+              key={o.handle}
+              ref={(button) => void (tabs.current[o.handle] = button)}
+              type="button"
+              role="tab"
+              id={`${baseId}-${o.tone}`}
+              className={`tone-${o.tone}`}
+              aria-selected={o === owner}
+              aria-controls={`${baseId}-panel`}
+              tabIndex={o === owner ? 0 : -1}
+              onClick={() => setOwner(o)}
+              onKeyDown={arrows}
+            >
+              {o.name}
+            </button>
+          ))}
+        </div>
+        <article
+          role="tabpanel"
+          id={`${baseId}-panel`}
+          aria-labelledby={`${baseId}-${owner.tone}`}
+          className={`folder tone-${owner.tone}`}
+        >
+          <header>
+            <h3>{owner.name}'s files</h3>
+            <p>
+              Only {owner.name} can change this folder. Here, you act as {owner.name}.
+            </p>
+          </header>
+          <ul className="sheets">
+            {shown.files[OWNERS.indexOf(owner)]!.map((file) => (
+              <li
+                key={file.content}
+                className={hot === file.content ? "sheet lit" : "sheet"}
+                onMouseEnter={() => setHot(file.content)}
+                onMouseLeave={() => setHot(undefined)}
+              >
+                <p className="path">
+                  {file.path}
+                  <button
+                    type="button"
+                    className="link"
+                    aria-label={`Delete ${owner.name}'s file: ${file.text}`}
+                    onClick={() => void discard(file)}
+                  >
+                    Delete
+                  </button>
+                </p>
+                <p>{file.text}</p>
+                {file.replyTo !== undefined && <p className="to">reply to {ownerOf(file.replyTo)?.name}</p>}
+              </li>
+            ))}
+          </ul>
+          <form onSubmit={(e) => void submit(e)}>
+            <label htmlFor={inputId} className="unseen">
+              Write a post as {owner.name}
+            </label>
+            <input
+              id={inputId}
+              value={text}
+              onChange={(e) => setDrafts({ ...drafts, [owner.handle]: e.target.value })}
+              placeholder={`Write a post as ${owner.name}…`}
+              maxLength={80}
+            />
+            <button type="submit" disabled={text.trim() === ""}>
+              Add file
+            </button>
+          </form>
+          {answered !== undefined && (
+            <form className="answer" onSubmit={(e) => void submitReply(e)}>
+              <label htmlFor={`${replyId}-to`}>Reply to</label>
+              <select
+                id={`${replyId}-to`}
+                value={answered.file.content}
+                onChange={(e) => setReplies({ ...replies, [owner.handle]: { ...reply, to: e.target.value } })}
+              >
+                {others.map(({ file, by }) => (
+                  <option key={file.content} value={file.content}>
+                    {by}: {file.text}
+                  </option>
+                ))}
+              </select>
+              <label htmlFor={`${replyId}-text`} className="unseen">
+                Write a reply as {owner.name}
+              </label>
+              <input
+                id={`${replyId}-text`}
+                value={reply.text}
+                onChange={(e) => setReplies({ ...replies, [owner.handle]: { ...reply, text: e.target.value } })}
+                placeholder={`Write a reply as ${owner.name}…`}
+                maxLength={80}
+              />
+              <button type="submit" disabled={reply.text.trim() === ""}>
+                Add reply
+              </button>
+            </form>
+          )}
+        </article>
+      </div>
 
       <div className="caption">
         <p role="status">{note}</p>
@@ -228,12 +311,12 @@ function Entry({ thread, world, hot, setHot }: EntryProps) {
         onMouseLeave={() => setHot(undefined)}
       >
         {item === undefined ? (
-          <p>{owner?.handle === ME ? "You deleted this file." : "This file is not here."}</p>
+          <p>{owner === undefined ? "This file is not here." : `${owner.name} deleted this file.`}</p>
         ) : (
           <>
             <p className="by">
               <strong>{owner?.name}</strong>
-              <span>from {owner?.handle === ME ? "your" : owner?.whose} files</span>
+              <span>from {owner?.name}'s files</span>
             </p>
             <p>{item.text}</p>
           </>

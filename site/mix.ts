@@ -1,5 +1,5 @@
 /**
- * The picture at the top of the entry page: three people's folders of files,
+ * The first picture on the entry page: three people's folders of files,
  * and the feed a reader makes by combining them. This file fills the folders
  * and says what each file in one is. No React and no DOM.
  */
@@ -32,6 +32,8 @@ export interface FileView {
   /** `<public key>/<contentid>` of the content this file is a version of. */
   readonly content: string;
   readonly id: string;
+  /** The version this file is, which a reply to it names. */
+  readonly key: ItemKey;
   /** Where the file is inside its author's folder, shortened. */
   readonly path: string;
   readonly text: string;
@@ -47,6 +49,7 @@ function describe(world: sim.World, item: Item): FileView {
   return {
     content: `${author}/${id}`,
     id,
+    key: item.key,
     path: `${id.slice(0, 6)}…/${version}.txt`,
     text: new TextDecoder().decode(item.body),
     ...(target === undefined ? {} : { replyTo: target }),
@@ -60,9 +63,9 @@ export async function filesOf(world: sim.World, handle: string): Promise<FileVie
     .map((item) => describe(world, item));
 }
 
-/** Writes a post as one person and publishes it. */
-export async function write(world: sim.World, handle: string, text: string): Promise<void> {
-  await sim.post(world, handle, "", text);
+/** Writes a post as one person, or a reply when it has a file to answer, and publishes it. */
+export async function write(world: sim.World, handle: string, text: string, to?: ItemKey): Promise<void> {
+  await (to === undefined ? sim.post(world, handle, "", text) : sim.reply(world, handle, to, text));
   sim.publish(world, handle);
 }
 

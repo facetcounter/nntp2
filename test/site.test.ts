@@ -160,6 +160,20 @@ test("adding and deleting a file on the entry page changes the owner's folder al
   assert.equal(feed[gone + 1], "  philLapsley: Hello back, from mine.", "Phil's reply is Phil's file, and stays");
 });
 
+test("a reply on the entry page is a file in its author's folder, and shows under what it answers", async () => {
+  const world = await newMix(await sim.newIdentities(HANDLES), START);
+  const before = await fileLines(world, BRIAN);
+  const post = (await filesOf(world, BRIAN))[0]!;
+
+  await write(world, PHIL, "Me too.", post.key);
+
+  assert.deepEqual(await fileLines(world, BRIAN), before);
+  assert.equal((await fileLines(world, PHIL)).at(-1), "Me too. -> brianKantor");
+  const feed = outline((await sim.feedFrom(world, ME, [BRIAN, PHIL])).threads);
+  const top = feed.indexOf("brianKantor: Lunch on Friday?");
+  assert.deepEqual(feed.slice(top + 1, top + 3), ["  facetcounter-test: I'll be there.", "  philLapsley: Me too."]);
+});
+
 test("a copy of a signed file checks with the signed words and with no others", async () => {
   const [me, other] = await Promise.all([newIdentity(), newIdentity()]);
   for (const words of ["Lunch on Friday?", "", "Two\n\nparagraphs"]) {
@@ -242,9 +256,12 @@ test("every plan in plans/ has a title and a summary, and the site names only pl
 });
 
 test("the pages link to each other and load nothing from another site", () => {
+  // The page on groups is not in the menu. The roadmap links to it.
+  const inMenu = PAGES.filter((page) => page !== "groups.html");
+  assert.ok(fs.readFileSync(path.join(siteDir, "roadmap.html"), "utf8").includes('href="./groups.html"'));
   for (const page of PAGES) {
     const html = fs.readFileSync(path.join(siteDir, page), "utf8");
-    for (const other of PAGES) assert.ok(html.includes(`href="./${other}`), `${page} does not link to ${other}`);
+    for (const other of inMenu) assert.ok(html.includes(`href="./${other}`), `${page} does not link to ${other}`);
     for (const [, address] of html.matchAll(/(?:src|<link[^>]*href)="([^"]*)"/g)) {
       assert.ok(address!.startsWith("./"), `${page} loads ${address}`);
     }
