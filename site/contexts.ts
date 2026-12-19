@@ -36,13 +36,13 @@ export const CONTEXTS: readonly Context[] = [
     keys: [
       {
         key: "secret",
-        whose: "Your secret",
+        whose: "Your private key",
         does: "It is made here: 32 random bytes, written to one file on your machine, identity.key. It stays in that file. The app's own page in the browser never sees it.",
       },
       {
         key: "public",
         whose: "Your public key",
-        does: "It is worked out from the secret, and the secret cannot be worked out from it. It is 64 characters, it is safe to give to anyone, and from now on it is who you are.",
+        does: "It is worked out from the private key, and the private key cannot be worked out from it. It is 64 characters, it is safe to give to anyone, and from now on it is who you are.",
       },
     ],
     gives: [
@@ -50,7 +50,7 @@ export const CONTEXTS: readonly Context[] = [
       "The same key file on another computer is the same you.",
     ],
     not: [
-      "A reset. Nobody else holds a copy of the secret, so a lost key file is a lost identity. Keep a copy somewhere safe.",
+      "A reset. Nobody else holds a copy of the private key, so a lost key file is a lost identity. Keep a copy somewhere safe.",
       "A replacement. Your public key cannot change and cannot be withdrawn, so someone who copies your key file can sign as you for good.",
       "A name. Your handle is what you call yourself. It proves nothing, and two people can choose the same one.",
     ],
@@ -62,7 +62,7 @@ export const CONTEXTS: readonly Context[] = [
     keys: [
       {
         key: "secret",
-        whose: "Your secret",
+        whose: "Your private key",
         does: "It signs the exact bytes of the file: its headers and its text. The signature is the file's first line.",
       },
       {
@@ -72,7 +72,7 @@ export const CONTEXTS: readonly Context[] = [
       },
     ],
     gives: [
-      "Proof that the holder of your secret wrote exactly these bytes.",
+      "Proof that the holder of your private key wrote exactly these bytes.",
       "A reply, a reaction, an acknowledgement, a trust mark or a vote is the same kind of file. It is in your own repository, it is signed by you, and it names what it is about.",
     ],
     not: [
@@ -93,7 +93,7 @@ export const CONTEXTS: readonly Context[] = [
       {
         key: "none",
         whose: "Your own keys",
-        does: "They are not used. Reading signs nothing, so it needs no secret.",
+        does: "They are not used. Reading signs nothing, so it needs no private key.",
       },
     ],
     gives: [
@@ -117,7 +117,7 @@ export const CONTEXTS: readonly Context[] = [
       },
       {
         key: "secret",
-        whose: "Your secret",
+        whose: "Your private key",
         does: "It signs your profile again, with the new connection in it.",
       },
     ],
@@ -138,7 +138,7 @@ export const CONTEXTS: readonly Context[] = [
     keys: [
       {
         key: "none",
-        whose: "Your secret",
+        whose: "Your private key",
         does: "It is not used. Every file was signed when you wrote it. The app checks that git ignores the key file, and refuses to publish if it does not.",
       },
       {
@@ -162,7 +162,7 @@ export const CONTEXTS: readonly Context[] = [
     keys: [
       {
         key: "secret",
-        whose: "Your secret",
+        whose: "Your private key",
         does: "An edit signs the next version of the post. A removal signs nothing: it deletes your files.",
       },
       {
@@ -172,7 +172,7 @@ export const CONTEXTS: readonly Context[] = [
       },
     ],
     gives: [
-      "Only you can do either. Nobody else has your secret, so nobody else can make a version of your content that verifies.",
+      "Only you can do either. Nobody else has your private key, so nobody else can make a version of your content that verifies.",
     ],
     not: [
       "Recall. An earlier version that someone fetched still verifies as yours, and your repository's git history holds every version you pushed.",
@@ -186,7 +186,7 @@ export const CONTEXTS: readonly Context[] = [
     keys: [
       {
         key: "secret",
-        whose: "Your secret",
+        whose: "Your private key",
         does: "A second key pair, for encryption only, is derived from it, so there is still one file to back up. Your signing key signs the encrypted file as it signs any other.",
       },
       {
@@ -202,8 +202,8 @@ export const CONTEXTS: readonly Context[] = [
     ],
     not: [
       "It does not hide that you wrote something, when, roughly how large it is, or how many people can read it.",
-      "It does not expire. The encrypted post stays public for good. If a reader's secret ever leaks it can be opened, and a reader can copy what they read.",
-      "It does not protect a leaked secret. One leaked secret opens every private post its owner could ever read.",
+      "It does not expire. The encrypted post stays public for good. If a reader's private key ever leaks it can be opened, and a reader can copy what they read.",
+      "It does not protect a leaked private key. One leaked private key opens every private post its owner could ever read.",
       "Nobody who knows cryptography has reviewed it yet. A fault found later cannot be fixed in a post that is already public.",
     ],
   },

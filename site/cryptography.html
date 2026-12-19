@@ -18,10 +18,10 @@
         <a class="wordmark" href="./index.html">nntp2</a>
         <nav aria-label="Pages">
           <a href="./index.html">Overview</a>
-          <a href="./verbs.html">Verbs</a>
-          <a href="./cryptography.html" aria-current="page">Cryptography</a>
-          <a href="./groups.html">Groups</a>
           <a href="./roadmap.html">Roadmap</a>
+          <a href="./cryptography.html" aria-current="page">Cryptography</a>
+          <a href="./verbs.html">API</a>
+          <a href="./contributing.html">Contributing</a>
           <a class="out" href="https://github.com/facetcounter/nntp2">GitHub</a>
         </nav>
       </div>
@@ -42,12 +42,12 @@
         <h2 id="pair">Two halves</h2>
         <p class="prose-wide">
           A key pair is two numbers made together. What one of them signs, the other can check, and knowing the public
-          one does not let anyone work out the secret one. On every page of this site the secret is in one colour and
-          the public key in another.
+          one does not let anyone work out the private one. On every page of this site the private key is in one colour
+          and the public key in another.
         </p>
         <div class="halves">
           <div class="half secret">
-            <h3>secret</h3>
+            <h3>private key</h3>
             <p>
               Thirty-two random bytes in one file on your machine. It makes signatures. It is never published, never
               sent to a server, and never shown by the tools. Whoever holds it is you.
@@ -56,8 +56,8 @@
           <div class="half public">
             <h3>public key</h3>
             <p>
-              Sixty-four characters, worked out from the secret. It checks signatures. It is safe to give to anyone, and
-              it is your identity: the name your content is filed under everywhere.
+              Sixty-four characters, worked out from the private key. It checks signatures. It is safe to give to
+              anyone, and it is your identity: the name your content is filed under everywhere.
             </p>
           </div>
         </div>
@@ -142,8 +142,8 @@
         <h2 id="two-keys">Why private posts get a second key</h2>
         <div class="prose-wide">
           <p>
-            Signing and encryption use separate keys, both derived from the one secret, so there is still one file to
-            back up. The reasons are about what happens when something goes wrong.
+            Signing and encryption use separate keys, both derived from the one private key, so there is still one file
+            to back up. The reasons are about what happens when something goes wrong.
           </p>
           <ol>
             <li>
@@ -160,8 +160,8 @@
             </li>
           </ol>
           <p>
-            Deriving both from one secret has a cost, and the design says so: a leaked secret gives away every key
-            derived from it.
+            Deriving both from one private key has a cost, and the design says so: a leaked private key gives away every
+            key derived from it.
           </p>
         </div>
       </section>
@@ -179,7 +179,7 @@
             href="https://github.com/facetcounter/nntp2/blob/main/.claude/skills/keys-and-encryption/SKILL.md"
           >
             <h3>Rules for the code</h3>
-            <p>What the tools must never do with a secret, and how signing and verifying are written.</p>
+            <p>What the tools must never do with a private key, and how signing and verifying are written.</p>
             <p class="go">The keys and encryption guide</p>
           </a>
           <a class="card" href="./index.html#identity">
@@ -190,7 +190,7 @@
           <a class="card" href="./verbs.html#try">
             <h3>See it between people</h3>
             <p>Three people with three key pairs post, reply, edit and remove, in ten steps.</p>
-            <p class="go">The guide on the verbs page</p>
+            <p class="go">The guide on the API page</p>
           </a>
         </div>
       </section>

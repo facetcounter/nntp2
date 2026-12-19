@@ -105,8 +105,8 @@ export function Guide() {
           <summary>See the last file this step wrote, by {shown.last.by}</summary>
           <SignedFile text={shown.last.text} />
           <p className="small muted">
-            This is the whole file. The first line is the signature, made with {shown.last.by}'s secret, of every byte
-            after it. Anyone can check it with the public key in the <code>author</code> line.
+            This is the whole file. The first line is the signature, made with {shown.last.by}'s private key, of every
+            byte after it. Anyone can check it with the public key in the <code>author</code> line.
           </p>
         </details>
       )}
@@ -114,7 +114,7 @@ export function Guide() {
   );
 }
 
-/** A signed file, with its signature in the secret's colour and its author in the public key's. */
+/** A signed file, with its signature in the private key's colour and its author in the public key's. */
 export function SignedFile({ text }: { text: string }) {
   const lines = text.split("\n");
   return (

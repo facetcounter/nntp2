@@ -5,11 +5,13 @@ description: Read this when you change anything in `site/`, `scripts/site.ts` or
 
 # The site
 
-The site is five pages on GitHub Pages for someone who has installed
+The site is six pages on GitHub Pages for someone who has installed
 nothing. The overview shows that posts are files their author owns, then that
-a key pair is an identity no server has to vouch for. The others are the verbs, the cryptography, groups, and
-the roadmap. "Development" in the [README](../../../README.md#the-site) says
-how to serve and build it.
+a key pair is an identity no server has to vouch for. The others are the
+roadmap, the cryptography, the verbs, which the menu calls "API",
+contributing, and groups, which is not in the menu: the roadmap links to it.
+"Development" in the [README](../../../README.md#the-site) says how to serve
+and build it.
 
 ## What it may say
 
@@ -56,7 +58,8 @@ how to serve and build it.
 
 1. A page is an HTML file in `site/` that holds its own words. Text that
    needs no script is in the HTML, so the page reads with scripts off. Add
-   a page to `PAGES` in `scripts/site.ts`, and to the header of every page.
+   a page to `PAGES` in `scripts/site.ts`, and to the header of every page
+   unless another page links to it instead, as for groups.
 2. A part that the visitor works is a React component, drawn into an
    element of the page by `mount`. Its logic is in a `.ts` file beside it
    with no React and no DOM, such as `site/sim.ts`, because `npm test` can
@@ -72,22 +75,32 @@ how to serve and build it.
 6. Write every address in a page as a relative one, starting `./`. The site
    is served under `/nntp2/`, and `base` in `scripts/site.ts` is `./` for
    the same reason.
-7. The overview makes two points and stops. Put anything more on another
-   page, because a visitor who meets a third idea here loses the first two.
-   1. The first screen, `site/Mix.tsx`, is about ownership: taking part is
+7. The overview opens with its title, "Why", how to install, and "What this
+   isn't". "Why" and the first paragraph of "How it works" are the
+   author's own words: do not reword them unasked. Each "No …" in "What this
+   isn't" has an explanation that holds only facts, with its limit. The
+   install steps are a short form of "Getting started" in the README, so
+   change both together. Then it makes two points with a picture each, and
+   stops. Put anything more on another page, because a visitor who meets a
+   third loses the two.
+   1. The first picture, `site/Mix.tsx`, is about ownership: taking part is
       a folder of files you own, and a reader combines the folders. Most
       visitors have only ever had an account, so every folder names its
-      owner, every entry of the feed names the folder it is from, and only
-      the visitor's own files have a button. It fits a screen 1280 by 800.
+      owner and every entry of the feed names the folder it is from. The
+      feed is always that of `facetcounter`, a name the user asked for in
+      this picture alone: elsewhere, follow rule 6 of "What it may say".
+      The folders are tabs, and the visitor can act as each owner, which the
+      folder says. It fits a screen 1280 by 800.
    2. The second, `site/Keys.tsx`, is about identity: you make two keys,
       you sign, anyone checks, and no server is asked. Connections and what
       a signature cannot show are on the cryptography page.
    Say "folder" and "file" on the overview, not "repository" and "item".
 8. The site has one look, dark, in the colours of Catppuccin Mocha. Take
    every colour from a custom property on `:root` in `site/style.css`. The
-   secret is always `--secret` and a public key always `--public`, each
+   private key is always `--secret` and a public key always `--public`, each
    person has a colour of their own, and whatever the visitor can press is
-   `--accent`, so a reader learns each once.
+   `--accent`, so a reader learns each once. Write "private key" in a page,
+   not "secret key" or "secret", which can mean one that is shared.
 9. Keep motion small, and put every animation inside
    `prefers-reduced-motion: no-preference` at the end of the stylesheet.
    Motion makes some people ill.

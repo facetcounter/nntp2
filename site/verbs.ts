@@ -24,7 +24,7 @@ export const VERBS: readonly Verb[] = [
     name: "identity create",
     changes: true,
     context: "identity",
-    does: "Makes your key pair and writes the secret to one file on your machine. It never overwrites a key that is there.",
+    does: "Makes your key pair and writes the private key to one file on your machine. It never overwrites a key that is there.",
   },
   {
     name: "identity show",

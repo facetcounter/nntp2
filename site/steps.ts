@@ -48,7 +48,7 @@ export const STEPS: readonly Step[] = [
     title: "Phil writes a post",
     who: [PHIL],
     does: "Phil types a title and some text and presses “Post”.",
-    sees: "The post is signed with Phil's secret and saved on Phil's machine. Phil sees it, with a note that one change is not published. Nobody else can see it.",
+    sees: "The post is signed with Phil's private key and saved on Phil's machine. Phil sees it, with a note that one change is not published. Nobody else can see it.",
     context: "signing",
     async run(world, made) {
       made.post = await sim.post(world, PHIL, "Hello", "Is anyone out there? This is my first post.");
