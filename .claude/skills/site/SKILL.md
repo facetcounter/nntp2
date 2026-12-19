@@ -103,7 +103,10 @@ and build it.
    not "secret key" or "secret", which can mean one that is shared.
 9. Keep motion small, and put every animation inside
    `prefers-reduced-motion: no-preference` at the end of the stylesheet.
-   Motion makes some people ill.
+   Motion makes some people ill. The one exception to "small" is the black
+   hole after the words on losing a key, on the overview: it grows over the
+   page under the pointer or a touch, because losing a key should look that
+   bad. It is still inside `prefers-reduced-motion: no-preference`.
 10. Give every input a `label`, and say what changed in an element with
     `role="status"`, as the [web-platform skill](../web-platform/SKILL.md)
     asks of the app.
