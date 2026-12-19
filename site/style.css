@@ -1,7 +1,7 @@
 /*
  * One stylesheet for every page. The site has one look: dark, in the
  * colours of Catppuccin Mocha. Every colour is a custom property on :root.
- * The public key is always --public and the secret is always --secret, and
+ * The public key is always --public and the private key is always --secret, and
  * each of the three people has a colour of their own. Whatever the visitor
  * can press is --accent.
  */
@@ -36,6 +36,15 @@
     sans-serif;
   color: var(--ink);
   background: var(--bg);
+  /* Keeps the target of a link clear of the header, which stays at the top. */
+  scroll-padding-top: 5rem;
+}
+
+@media (max-width: 40rem) {
+  :root {
+    /* The menu takes three lines here. */
+    scroll-padding-top: 8.5rem;
+  }
 }
 
 * {
@@ -78,6 +87,10 @@ code {
 
 /* The header and footer, the same on every page. */
 .top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
   border-bottom: 1px solid var(--raised);
 }
 .top .wrap {
@@ -152,10 +165,10 @@ p {
   margin: 0 0 1rem;
 }
 section {
-  margin-top: 4.5rem;
+  margin-top: 3.15rem;
 }
 .hero {
-  margin-top: 3.5rem;
+  margin-top: 2.45rem;
 }
 .hero .lede {
   font-size: 1.25rem;
@@ -218,6 +231,98 @@ a.card .go::after {
 }
 .note p:last-child {
   margin-bottom: 0;
+}
+
+/* Text behind a link, which takes the place of the link once it is pressed.
+   A .collapsed paragraph after it shows only until then. */
+.expand summary {
+  width: fit-content;
+  margin-bottom: 1rem;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  list-style: none;
+  cursor: pointer;
+}
+.expand summary::-webkit-details-marker {
+  display: none;
+}
+.expand[open] summary,
+.expand[open] + .collapsed {
+  display: none;
+}
+
+/* A list to choose from, and beside it a panel that explains the choice. It
+   needs no script. The explanations share one grid cell, so the panel is as
+   tall as the longest and does not change size. */
+.isnt {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 1.25rem;
+  max-width: 52rem;
+}
+.isnt .card {
+  display: grid;
+}
+.isnt .card > div {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.isnt .card p {
+  margin: 0;
+}
+.isnt fieldset {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.isnt label {
+  position: relative;
+  padding: 0.35rem 0.75rem;
+  border-left: 3px solid var(--raised);
+  color: var(--accent);
+  cursor: pointer;
+}
+.isnt label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--card);
+  color: var(--ink);
+}
+.isnt label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+.isnt input {
+  position: absolute;
+  opacity: 0;
+}
+.isnt:has([value="server"]:checked) [data-isnt="server"],
+.isnt:has([value="corporation"]:checked) [data-isnt="corporation"],
+.isnt:has([value="algorithm"]:checked) [data-isnt="algorithm"],
+.isnt:has([value="ads"]:checked) [data-isnt="ads"],
+.isnt:has([value="boosting"]:checked) [data-isnt="boosting"],
+.isnt:has([value="agreement"]:checked) [data-isnt="agreement"] {
+  visibility: visible;
+}
+@media (max-width: 40rem) {
+  .isnt {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The black hole after the words on losing a key: as tall as the line, and
+   large under the pointer, over what is around it. */
+.hole {
+  display: inline-block;
+  width: 2.4em;
+  vertical-align: middle;
+}
+.hole:hover {
+  position: relative;
+  z-index: 1;
+  transform: scale(4.5);
 }
 
 .limits {
@@ -284,7 +389,8 @@ button.link:hover:not(:disabled) {
   gap: 0.5rem;
   align-items: center;
 }
-input {
+input,
+select {
   font: inherit;
   padding: 0.45rem 0.7rem;
   border: 1px solid var(--line);
@@ -296,7 +402,8 @@ input {
   flex: 1;
   min-width: 8rem;
 }
-input:focus {
+input:focus,
+select:focus-visible {
   border-color: var(--accent);
   outline: none;
 }
@@ -351,9 +458,9 @@ label {
   --who: var(--line);
 }
 
-/* The picture at the top of the entry page. It fits one screen. */
+/* The top of the entry page, and then its first picture, which fits one screen. */
 .hero.first {
-  margin-top: 1.5rem;
+  margin-top: 1.05rem;
 }
 .hero.first h1 {
   font-size: clamp(1.75rem, 3.6vw, 2.5rem);
@@ -366,7 +473,7 @@ label {
 }
 .mix {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) 2.5rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 2.5rem minmax(0, 1fr);
 }
 .mix p {
   margin: 0;
@@ -388,9 +495,31 @@ label {
   color: var(--muted);
 }
 .folders {
-  display: grid;
-  gap: 0.6rem;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+}
+.folders .folder {
+  flex: 1;
+}
+.folders [role="tablist"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.folders [role="tab"] {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: none;
+  color: var(--who);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.folders [role="tab"][aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--who) 45%, transparent);
+  background: var(--card);
+  font-weight: 700;
 }
 .folder,
 .reader {
@@ -402,6 +531,7 @@ label {
 .folder {
   border-color: color-mix(in srgb, var(--who) 45%, transparent);
   border-top: 4px solid var(--who);
+  border-top-left-radius: 0;
 }
 .folder h3 {
   color: var(--who);
@@ -411,9 +541,24 @@ label {
   gap: 0.5rem;
   margin-top: 0.6rem;
 }
-.folder form :is(input, button) {
+.folder form :is(input, button, select) {
   padding-block: 0.25rem;
   font-size: 0.875rem;
+}
+.folder .answer {
+  flex-wrap: wrap;
+  align-items: center;
+  border-top: 1px solid var(--raised);
+  padding-top: 0.6rem;
+}
+.answer label:not(.unseen) {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.answer select {
+  flex: 1 1 calc(100% - 6rem);
+  min-width: 0;
+  text-overflow: ellipsis;
 }
 .unseen {
   position: absolute;
@@ -926,7 +1071,18 @@ pre .author {
     animation: rise 0.35s ease-out both;
   }
   .weave span {
-    animation: flow 0.9s linear infinite;
+    animation: flow 0.9s linear infinite reverse;
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(-360deg);
+    }
+  }
+  .hole {
+    transition: transform 0.3s ease-out;
+  }
+  .hole .turn {
+    animation: turn 9s linear infinite;
   }
   a.card:hover {
     transform: translateY(-2px);

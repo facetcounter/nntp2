@@ -59,7 +59,7 @@ export function Keys() {
         <h3>You make two keys</h3>
         <p>Your own machine makes them. There is no sign-up, and nobody to ask.</p>
         <p className="half secret">
-          <b>Secret key</b> <span className="key secret">{shortKey(identity.secret)}</span>
+          <b>Private key</b> <span className="key secret">{shortKey(identity.secret)}</span>
           <span>You keep it. It signs.</span>
         </p>
         <p className="half public">
@@ -72,7 +72,7 @@ export function Keys() {
       </li>
       <li className="card">
         <h3>You sign each file</h3>
-        <p>Your secret key and your exact words make a signature. Nobody without the secret can make it.</p>
+        <p>Your private key and your exact words make a signature. Nobody without the private key can make it.</p>
         <label htmlFor={wordsId}>Your words</label>
         <input id={wordsId} value={words} onChange={(e) => setWords(e.target.value)} maxLength={80} />
         <p className="stamp">
