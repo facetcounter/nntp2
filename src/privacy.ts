@@ -12,6 +12,7 @@ import type {
   PublishState,
   ReaderView,
   Sent,
+  TrustmarkView,
 } from "./views.ts";
 
 /** Shown before a private post is signed, and before one is published. */
@@ -20,6 +21,9 @@ export const PRIVATE_WARNING =
   "If one of their keys ever leaks, it can be read. They can also copy it.";
 
 /** Shown before a vote is signed. Others keep proof of a vote on purpose: see the content skill. */
+/** Said when a motion is removed, and before. */
+export const MOTION_REMOVED = "The votes and results that people made on it stay in their repositories.";
+
 export const VOTE_WARNING =
   "You vote once. After it is published you cannot change it or take it back, and others keep proof of it.";
 
@@ -106,6 +110,49 @@ export function ownAcknowledgement(a: AcknowledgementView, author: string): stri
       ? "You acknowledged an earlier version"
       : "You acknowledged this";
   return a.confirmed ? `${what}, and ${author} confirmed` : what;
+}
+
+/** Shown by the command before it marks something, where who can read that is not known yet. */
+export const TRUSTMARK_NOTE =
+  "This says that you believe what it says. Everyone who can read it and follows you can see that, with your name. " +
+  "If its author edits it, your mark stays with the text you read.";
+
+/** Shown before the user marks `item` as trustworthy. For a private item, it names who can read the mark. */
+export function trustmarkNote(item: ItemView, what: "post" | "reply"): string {
+  const author = item.name ?? `${item.author.slice(0, 8)}…`;
+  const leftOut = new Set(item.private?.leftOut.map((r) => r.publicKey));
+  const readers: ReaderView[] = [
+    { publicKey: item.author, ...(item.name === undefined ? {} : { name: item.name }), me: false },
+    ...(item.private?.to.filter((r) => !r.me) ?? []),
+  ].filter((r) => !leftOut.has(r.publicKey));
+  const who =
+    item.private === undefined
+      ? "Everyone who follows you can see it, with your name."
+      : readers.length === 0
+        ? "Only you can see it."
+        : `${readerNames(readers)} can see it, with your name.`;
+  return (
+    `This says that you believe what this ${what} says. ${who} ` +
+    `If ${author} edits the ${what}, your mark stays with the text you read.`
+  );
+}
+
+/**
+ * The lines under an item that name who marked it as trustworthy: those whose
+ * mark is for the text shown, and those whose mark is for another. They say who
+ * believes it, and never that it is trustworthy.
+ */
+export function trustmarkLines(marks: readonly TrustmarkView[] = []): { shown?: string; other?: string } {
+  const who = (some: readonly TrustmarkView[]) => {
+    const names = some.filter((m) => !m.mine).map((m) => m.name ?? `${m.publicKey.slice(0, 8)}…`);
+    return new Intl.ListFormat("en").format([...(some.some((m) => m.mine) ? ["You"] : []), ...names]);
+  };
+  const shown = marks.filter((m) => !m.otherText);
+  const other = marks.filter((m) => m.otherText);
+  return {
+    ...(shown.length === 0 ? {} : { shown: `${who(shown)} marked this as trustworthy` }),
+    ...(other.length === 0 ? {} : { other: `${who(other)} marked a different version of this as trustworthy` }),
+  };
 }
 
 /** What to say where the user chose nobody. */

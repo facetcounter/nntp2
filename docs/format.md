@@ -127,7 +127,7 @@ The body.
 | `id`      | 1     | Content id.                                              |
 | `version` | 1     | Version of this content, starting at 1.                  |
 | `created` | 1     | When this version was made, as claimed by the author. See "Times". |
-| `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, `application/x-nntp2-ack` for an acknowledgement, and `application/x-nntp2-private` for a private item. `application/x-nntp2-message`, for a message, occurs only inside a private item. `application/x-nntp2-motion`, `application/x-nntp2-vote` and `application/x-nntp2-result` are under "Votes". |
+| `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, `application/x-nntp2-ack` for an acknowledgement, `application/x-nntp2-trustmark` for a trust mark, and `application/x-nntp2-private` for a private item. `application/x-nntp2-message`, for a message, occurs only inside a private item. `application/x-nntp2-motion`, `application/x-nntp2-vote` and `application/x-nntp2-result` are under "Votes". |
 | `title`   | 0–1   | Display title.                                           |
 | `ref`     | 0+    | An item this one responds to.                            |
 | `thread`  | 0–1   | The post that started the thread this response is in: `<public key>/<contentid>`. See "Threads". |
@@ -169,8 +169,8 @@ Rules for writers:
 Rules for readers:
 
 1. Ignore it when it is malformed, when there are several, when the item has
-   no `ref`, and on a reaction, an acknowledgement, a message, a vote, a result and a private
-   item. None of these makes the item invalid.
+   no `ref`, and on a reaction, an acknowledgement, a trust mark, a message, a
+   vote, a result and a private item. None of these makes the item invalid.
 2. Use it only while the chain of `ref` headers from the response to a post
    has a gap. Where the chain is whole, the chain decides.
 3. It lets a reader place a response under a post when the item it answers is
@@ -250,6 +250,54 @@ Rules for readers:
 An acknowledgement of a private item is private, to the same readers, as any
 response to one is. So is a confirmation of a private acknowledgement. The
 hash and the copy are sealed inside.
+
+### Trust marks
+
+A trust mark says that the one who made it believes what one text says. It is
+a claim by that person, and no proof. It is about the text and not about its
+author: how well someone knows a person is the `trust` of a connection. An
+acknowledgement says only that someone read a version, and neither implies the
+other. A trust mark is an item with:
+
+1. `type: application/x-nntp2-trustmark`.
+2. Exactly one `ref`, which names a version: `<public key>/<contentid>/<version>`.
+3. No `title` and no `file`. A `thread` is ignored, as "Threads" says.
+4. A body that is the text hash of that version, as 64 lowercase hex
+   characters and nothing else.
+
+The **text hash** is the SHA-256 of these, in UTF-8 and in this order:
+
+1. The line `type: <value>`.
+2. The line `title: <value>`, if there is a title.
+3. The line `ref: <value>` for each `ref`, in the order of the file.
+4. An empty line.
+5. The exact bytes of the body.
+
+Each line ends in one newline. For a private item, these are the inner headers
+and the inner body. It is not a hash of the file, because bringing a file
+forward to a newer version of the format changes its bytes and not what it says.
+An image needs nothing more: the body names it by the hash of its bytes.
+
+Rules for readers:
+
+1. An item of this type that breaks any rule above is missing. It is not shown
+   as a reply, and it does not make a thread or move one. One that names
+   content the reader does not have makes no placeholder.
+2. Ignore a trust mark on your own item, on a reaction, an acknowledgement, a
+   message, a motion, a vote or a result, and on another trust mark. Part of
+   what a motion says is in headers that the text hash leaves out.
+3. Show only those by the user and their connections, and name who made each.
+   Anyone can make many keys and mark their own posts with them.
+4. A person counts once for each piece of content. Their mark that holds comes
+   before any other.
+5. A trust mark **holds** when its `ref` names the version shown and its body is
+   the text hash of that version. Any other is for another text: another
+   version, or one that its author changed in place. The reader says so, and
+   never shows it as a mark on the text shown.
+6. To take one back, the user removes the item. Copies may remain.
+
+A trust mark on a private item is private, to the same readers, as any
+response to one is.
 
 ### Private items
 
@@ -906,7 +954,9 @@ everything it does have, including responses to a missing item.
    unchanged. A reference could also carry a hash of the version it was
    written against, so a reader can tell when the original was rewritten.
    An acknowledgement is the first to carry one: its body is the SHA-256 of
-   the file it names. See "Acknowledgements". A `ref` itself still has none.
+   the file it names. See "Acknowledgements". A trust mark carries one of the
+   text alone, which a newer version of the format does not change. See "Trust
+   marks". A `ref` itself still has none.
 4. **Lost or stolen keys.** There is no rotation or revocation. The key is
    the account.
 5. **Finding strangers.** Your connections' profiles say where their

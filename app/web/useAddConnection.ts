@@ -1,4 +1,5 @@
 import { readingAddress } from "../../src/githubaddress.ts";
+import type { Found } from "../types.ts";
 import { useConnect, useFind } from "./queries.ts";
 import { useConnectionLine } from "./useConnectionLine.ts";
 
@@ -25,6 +26,23 @@ export function useAddConnection(start: string | undefined, onDone: () => void) 
     error: connect.error ?? read?.error ?? null,
     /** Why their profile could not be read, or why they cannot be added. */
     problem: read?.data?.found[0]?.problem,
+    /**
+     * Adds someone who was found, whose key the page shows beside the button.
+     * What the boxes say about them goes along: the key that was given, your
+     * name for them, and how well you know them.
+     */
+    add: (found: Found) => {
+      const theirs = location === found.location;
+      connect.mutate(
+        {
+          location: readingAddress(found.location),
+          key: theirs && key !== "" ? key : found.publicKey!,
+          ...(theirs && name ? { alias: name } : {}),
+          ...(theirs && trust !== null ? { trust } : {}),
+        },
+        { onSuccess: onDone },
+      );
+    },
     submit: () => {
       if (key === "") {
         connect.reset();

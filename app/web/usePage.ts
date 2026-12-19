@@ -5,11 +5,12 @@
 import { useSyncExternalStore } from "react";
 
 /** The page of ghosts is one for each connection. */
-export type Page = "feed" | "profile" | "preferences" | "messages" | "connections" | "ghosts";
+export type Page = "feed" | "votes" | "profile" | "preferences" | "messages" | "connections" | "ghosts";
 
 /** The address of each page that there is one of, for `href`. */
 export const PAGES: Readonly<Record<Exclude<Page, "ghosts">, string>> = {
   feed: "#/",
+  votes: "#/votes",
   profile: "#/profile",
   preferences: "#/preferences",
   messages: "#/messages",

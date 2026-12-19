@@ -29,7 +29,8 @@ how to serve and build it.
    stays right when a plan moves.
 5. Describe a plan that is not in `done/` as planned, in the future tense,
    and say that it can change. The groups page says in its first paragraph
-   that only private posts and group messages are built.
+   what is built: private posts, group messages, votes, and how well someone
+   knows a connection.
 6. Use `facetcounter-test`, `brianKantor` and `philLapsley` wherever a page
    needs people.
 

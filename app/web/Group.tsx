@@ -3,7 +3,9 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { setLineField } from "../../src/connectionline.ts";
 import { GROUP_NOTE, groupName, personName, PRIVATE_WARNING, STOP_NOTE } from "../../src/privacy.ts";
 import type { GroupView, MessageView, PersonView } from "../types.ts";
+import { AskFirst } from "./AskFirst.tsx";
 import { Dialog, ErrorText, Notice, when } from "./common.tsx";
+import { useAskFirst } from "./useAskFirst.ts";
 import { AddConnection } from "./Connections.tsx";
 import { moveFocus } from "./focus.ts";
 import { everyVersion } from "./itemKey.ts";
@@ -68,13 +70,7 @@ export function Group({ group, shown }: { group: GroupView; shown: boolean }) {
               </li>
             ))}
           </ol>
-          {!messages.some((m) => m.mine) && (
-            <>
-              <p className="warning small">{PRIVATE_WARNING}</p>
-              <p className="muted small">{GROUP_NOTE}</p>
-            </>
-          )}
-          <Write to={toOthers} shown={shown} />
+          <Write to={toOthers} shown={shown} first={!messages.some((m) => m.mine)} />
         </>
       )}
       {adding && (
@@ -158,10 +154,16 @@ function Reading(props: {
   );
 }
 
-/** The box for the next message. It comes into view with the group, because the latest messages are above it. */
-function Write({ to, shown }: { to: readonly string[]; shown: boolean }) {
+/**
+ * The box for the next message. It comes into view with the group, because the
+ * latest messages are above it. Before the `first` message of yours in a group
+ * it asks, and says who can read it and what the group tells its hosts.
+ */
+function Write({ to, shown, first }: { to: readonly string[]; shown: boolean; first: boolean }) {
   const [text, setText] = useState("");
   const send = useSend();
+  const sendIt = () => send.mutate({ to, text }, { onSuccess: () => setText("") });
+  const asked = useAskFirst("messaging", sendIt);
   const busy = useGroupsBusy();
   const atOnce = useAtOnce();
   const form = useRef<HTMLFormElement>(null);
@@ -169,32 +171,42 @@ function Write({ to, shown }: { to: readonly string[]; shown: boolean }) {
     if (shown) form.current?.scrollIntoView({ block: "nearest" });
   }, [shown]);
   return (
-    <form
-      ref={form}
-      className="compose"
-      aria-busy={send.isPending}
-      onSubmit={(e) => {
-        e.preventDefault();
-        send.mutate({ to, text }, { onSuccess: () => setText("") });
-      }}
-    >
-      <textarea
-        aria-label="Message"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        readOnly={send.isPending}
-        rows={3}
-        placeholder="Write a message. Markdown works."
-      />
-      <ErrorText error={send.error} />
-      <div className="row">
-        <button type="submit" disabled={busy || text.trim() === ""}>
-          {send.isPending ? "Saving…" : "Send"}
-        </button>
-        <span className="muted small">
-          {atOnce ? "Signed, saved and published at once." : 'Signed and saved. They get it once you press "Publish".'}
-        </span>
-      </div>
-    </form>
+    <>
+      <form
+        ref={form}
+        className="compose"
+        aria-busy={send.isPending}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (first) asked.start();
+          else sendIt();
+        }}
+      >
+        <textarea
+          aria-label="Message"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          readOnly={send.isPending}
+          rows={3}
+          placeholder="Write a message. Markdown works."
+        />
+        <ErrorText error={send.error} />
+        <div className="row">
+          <button type="submit" disabled={busy || text.trim() === ""}>
+            {send.isPending ? "Saving…" : "Send"}
+          </button>
+          <span className="muted small">
+            {atOnce
+              ? "Signed, saved and published at once."
+              : 'Signed and saved. They get it once you press "Publish".'}
+          </span>
+        </div>
+      </form>
+      {/* Outside the form: a button in it would send the form again. */}
+      <AskFirst title="Send your first message here?" yes="Send" asked={asked}>
+        <p className="warning">{PRIVATE_WARNING}</p>
+        <p>{GROUP_NOTE}</p>
+      </AskFirst>
+    </>
   );
 }

@@ -29,8 +29,10 @@
 
   color: var(--ink);
   background: var(--bg);
-  /* So that what gets the focus is not scrolled to under `.sync-bar`. */
-  scroll-padding-top: 8rem;
+  /* How tall the header is on one line. What stays in view under it starts there. */
+  --header: 3.75rem;
+  /* So that what gets the focus is not scrolled to under the header and `.sync-bar`. */
+  scroll-padding-top: 12rem;
 }
 /* The size of text is here and not on :root, so that 1rem stays the browser's own size, which is 16 pixels at first. */
 body {
@@ -58,7 +60,7 @@ body {
   position: fixed;
   top: 8px;
   left: 8px;
-  z-index: 2;
+  z-index: 4;
 }
 /* The focus is moved here and cannot be typed or pressed in, so a ring around all of it would say too much. */
 main:focus {
@@ -72,7 +74,13 @@ a {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* It stays at the top of the window, so that who you are and the ways to the other pages are always in view. */
 header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  min-height: var(--header);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -116,8 +124,8 @@ header .connections-link + .preferences {
   display: flex;
   flex-direction: column;
   position: sticky;
-  top: 0;
-  height: calc(100dvh - 5rem);
+  top: var(--header);
+  height: calc(100dvh - var(--header) - 12px);
   padding: 12px 0 0;
   overflow-wrap: anywhere;
 }
@@ -222,7 +230,7 @@ header .connections-link + .preferences {
 @media (max-width: 47.5em) {
   /* The bar has more lines here, so it is taller. */
   :root {
-    scroll-padding-top: 13rem;
+    scroll-padding-top: 17rem;
   }
   .layout {
     grid-template-columns: minmax(0, 1fr);
@@ -233,7 +241,6 @@ header .connections-link + .preferences {
   }
 }
 .me,
-.messages-link,
 .connections-link,
 .preferences {
   padding: 6px 10px;
@@ -243,8 +250,8 @@ header .connections-link + .preferences {
   color: var(--ink);
   text-decoration: none;
 }
-:is(.me, .messages-link, .connections-link, .preferences):hover,
-:is(.me, .messages-link, .connections-link, .preferences)[aria-current="page"] {
+:is(.me, .connections-link, .preferences):hover,
+:is(.me, .connections-link, .preferences)[aria-current="page"] {
   border-color: var(--accent);
 }
 h1,
@@ -387,12 +394,17 @@ form .row {
 .look legend {
   padding: 0;
 }
-.look .check {
+.look .check,
+.questions .check {
   margin-top: 6px;
 }
 /* What belongs to the choice above it, under its words and not under its button. */
 .look .under {
   margin-left: 24px;
+}
+.look p.under {
+  margin-top: 2px;
+  margin-bottom: 0;
 }
 .readers fieldset {
   margin: 8px 0 0;
@@ -467,9 +479,11 @@ form .row {
   align-items: center;
   gap: 4px;
 }
+/* As wide as the name, so that the browser's tooltip, which goes where the pointer is, is always by the name. */
 button.choose {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
+  margin-right: auto;
   padding: 5px 10px;
   border-color: transparent;
   background: transparent;
@@ -551,10 +565,10 @@ dd {
   border-radius: 6px;
   padding: 8px 12px;
 }
-/* It stays at the top of the window while the feed scrolls under it. */
+/* It stays under the header while the feed scrolls under it. */
 .sync-bar {
   position: sticky;
-  top: 0;
+  top: var(--header);
   z-index: 1;
   padding: 12px 0;
   margin-bottom: 4px;
@@ -562,6 +576,10 @@ dd {
 }
 .sync-bar > .row {
   flex-wrap: wrap;
+}
+/* In the row with the buttons, and not a line of a form. */
+.sync-bar .row > .check {
+  margin: 0 4px;
 }
 .sync-state {
   display: flex;
@@ -627,7 +645,7 @@ button.summary.stopped {
  * the window, where the browser puts a popover.
  */
 @supports (position-area: block-end span-inline-end) {
-  :is(#unpublished, .picker) {
+  :is(#unpublished, .picker, .ghost-list) {
     inset: auto;
     margin: 4px 0 0;
     position-area: block-end span-inline-end;
@@ -650,8 +668,37 @@ button.summary.stopped {
   margin: 8px 0 0;
   padding: 0;
 }
-.found .check {
-  margin-top: 6px;
+/* The profile of each one found, with the button that adds them beside the name. */
+.found .card {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+}
+/* The button keeps its width, and the name and the address beside it wrap. */
+.found .row {
+  align-items: flex-start;
+}
+.found .row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.found .row > button {
+  flex: none;
+  white-space: nowrap;
+}
+.found pre {
+  margin: 2px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The two ways to say whom to find, over the box. */
+.find .kinds {
+  margin-bottom: 4px;
+}
+.find .kinds button.choose {
+  margin-right: 0;
+}
+.more-options {
+  margin: 12px 0;
 }
 .found p,
 .checks p {
@@ -766,6 +813,42 @@ button.summary.stopped {
 }
 .compose {
   margin-top: 8px;
+}
+/*
+ * The homes of posts, votes and messages, as tabs. The open one has no line
+ * under it, so that it continues into the frame around its page.
+ */
+.homes {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+}
+.homes a {
+  position: relative;
+  top: 1px;
+  padding: 8px 18px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  color: var(--muted);
+  text-decoration: none;
+}
+.homes a:hover {
+  color: var(--ink);
+}
+.homes a[aria-current="page"] {
+  border-color: var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 600;
+}
+.home {
+  border: 1px solid var(--line);
+  border-radius: 0 12px 12px;
+  padding: 16px;
+}
+.home main > :last-child {
+  margin-bottom: 0;
 }
 /* While it is saved. The delay keeps a quick save from flickering. */
 .compose[aria-busy="true"] {
@@ -895,6 +978,11 @@ button.summary.stopped {
   gap: 6px;
   margin-top: 4px;
 }
+/* The buttons of the reply form, which the rule above would pull up against its text box. */
+.respond .compose .row {
+  gap: 8px;
+  margin-top: 8px;
+}
 button.reaction {
   padding: 1px 8px;
   font-size: 0.8125rem;
@@ -931,9 +1019,27 @@ button.link {
   text-decoration: none;
   vertical-align: middle;
 }
+button.ghost-mark {
+  padding: 0;
+  color: var(--ghost);
+}
 .ghost-mark svg {
   width: 1rem;
   height: 1rem;
+}
+/* The first few ghosts of a connection, under the ghost beside their name. */
+.ghost-list {
+  width: 280px;
+  overflow-wrap: anywhere;
+}
+.ghost-list ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--raised);
+}
+.ghost-list li + li {
+  margin-top: 4px;
 }
 /* What someone you do not follow wrote. The word "ghost" is there too, for a screen reader. */
 .by-ghost {
@@ -941,6 +1047,7 @@ button.link {
   padding-left: 10px;
 }
 .by-ghost .author,
+.by-ghost .author a,
 .by-ghost .author code {
   color: var(--ghost);
 }
@@ -951,6 +1058,9 @@ button.link {
 .stand-in .row {
   flex-wrap: wrap;
 }
+.trustmarks p {
+  margin: 4px 0 0;
+}
 .acknowledgements .row {
   flex-wrap: wrap;
   gap: 6px;
@@ -959,8 +1069,24 @@ button.link {
 .acknowledgements p {
   margin: 4px 0 0;
 }
+.beside-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.beside-title h3 {
+  flex: 1;
+  min-width: 0;
+}
+.beside-title .check-ghosts {
+  margin-left: auto;
+  text-align: right;
+}
 .check-ghosts .row {
   flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .check-ghosts p {
   margin: 2px 0 0;
@@ -971,11 +1097,46 @@ button.link {
   border-top: 1px solid var(--raised);
   overflow-wrap: anywhere;
 }
-.ghost h3 {
-  margin: 0 0 4px;
+/* Their handle, what the connection calls them, their key, and what can be done about them. */
+.ghost-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.ghost-top h3 {
+  margin: 0;
+}
+.ghost-top .row {
+  margin-left: auto;
+}
+/* The start of their key, and the buttons that copy and show all of it. */
+.key-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 4px;
+  margin-top: 2px;
 }
 .ghost > p {
   margin: 4px 0;
+}
+.ghost h4 {
+  margin: 12px 0 6px;
+}
+/* Each connection of yours who follows them, in a box of its own. */
+.mutual {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 8px;
+}
+.mutual .card {
+  margin: 0;
+  padding: 10px 12px;
+}
+.mutual ul {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
 }
 .ghost > .row {
   flex-wrap: wrap;
@@ -1041,4 +1202,41 @@ button.link {
 button.small {
   padding: 2px 10px;
   font-size: 0.8125rem;
+}
+/* A vote: the count is written out, so nothing depends on colour. */
+.motion:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.motion fieldset {
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+.motion fieldset .check {
+  margin-top: 4px;
+}
+.motion .warning {
+  display: block;
+}
+.tally {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+.waiting {
+  margin: 8px 0 0;
+}
+.waiting ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.compose label {
+  display: block;
+  margin-top: 8px;
+}
+.compose label.check {
+  display: flex;
+}
+.compose details {
+  margin-top: 8px;
 }

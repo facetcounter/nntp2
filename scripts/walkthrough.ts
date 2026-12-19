@@ -373,8 +373,15 @@ class Page {
     await this.profileOut();
   }
 
+  /** Opens "More options" in the form that adds a connection, where the line and the boxes are. */
+  async moreOptions(): Promise<void> {
+    await this.until(`document.querySelector("details.more-options")`, "More options");
+    await this.eval(`document.querySelector("details.more-options").open = true`);
+  }
+
   async add(them: Share, alias?: string): Promise<void> {
     await this.press("Add");
+    await this.moreOptions();
     await this.type(LINE, them.line);
     if (alias !== undefined) await this.type(field("Display name"), alias);
     check(
@@ -500,7 +507,8 @@ async function laterScenarios(
   await facet.until(`document.querySelector('[aria-label="${BRIANS_GHOST}"]')`, "a ghost by Brian's name");
   check("4 a reply to someone you do not follow is not in the feed", (await facet.feed()) === "");
   await facet.press(BRIANS_GHOST);
-  await facet.sees("brian follows them as philLapsley.");
+  await facet.press("All ghosts");
+  await facet.sees("Mutual connections");
   check("4 the page of ghosts has the start of Phil's key", (await facet.text()).includes(philLine.key.slice(0, 8)));
   await facet.press("Back to the feed");
   await facet.add(philLine, "phil");
@@ -746,6 +754,7 @@ async function laterScenarios(
   await scenario(17, "Brian adds facetcounter-test again, and makes mistakes");
   const facetLine = await facet.share();
   await brian.press("Add");
+  await brian.moreOptions();
   await brian.type(LINE, facetLine.line);
   await brian.type(field("Their public key"), philLine.key);
   await brian.press("Add and publish", PAGE);
@@ -786,6 +795,13 @@ async function laterScenarios(
   check("18 only what Phil took part in", (await has()) === "false,true,true");
   await facet.press("Show all");
   check("18 everything again", (await facet.feed()) === everything);
+  await facet.press("Only mine");
+  check(
+    "18 only what facetcounter-test took part in",
+    (await has()) === "true,true,true" && !(await facet.feed()).includes("[image: a cat]"),
+  );
+  await facet.press("Only mine");
+  check("18 and everything once more", (await facet.feed()) === everything);
 
   await scenario(19, "facetcounter-test fetches and publishes at once");
   await phil.type(POST, "one more thing");
@@ -800,7 +816,7 @@ async function laterScenarios(
   await scenario(20, "Phil finds facetcounter-test by a GitHub username");
   const account = githubRepository(facetLine.location)?.account;
   if (account === undefined) throw new Error(`not a repository on GitHub: ${facetLine.location}`);
-  const WHO = field("GitHub address or username");
+  const WHO = field("GitHub handle");
   await phil.press("Add");
   await phil.type(WHO, account);
   await phil.press("Find", PAGE);
@@ -814,14 +830,16 @@ async function laterScenarios(
        ${found("brianK")}?.innerText.includes("you already have a connection to")`,
     ),
   );
-  await phil.click(`${found("facetcounter-test")}.querySelector("input")`, "facetcounter-test in the list");
-  await phil.until(`${field("Their public key")}.value === ${js(facetLine.key)}`, "the public key");
   check(
-    "20 choosing someone fills in the boxes",
-    (await phil.value(field("Display name"))) === "facetcounter-test" &&
-      githubRepository(await phil.value(field("Location")))?.name === githubRepository(facetLine.location)?.name,
+    "20 the profile that was found shows the public key to check",
+    await phil.eval<boolean>(
+      `${found("facetcounter-test")}.querySelector("[data-testid=found-key]").innerText === ${js(facetLine.key)}`,
+    ),
   );
-  await phil.addShown(facetLine.key);
+  await phil.press("Add and publish", found("facetcounter-test"));
+  // The form is emptied once the connection is saved.
+  await phil.until(`!document.querySelector("[data-testid=found]")`, "the new connection");
+  await phil.profileOut();
   await phil.press("Back to the feed");
   for (const text of ["talking to myself", "answer from facetcounter-test", "🎉 1"]) await phil.feedHas(text);
   check("20 Phil sees what facetcounter-test wrote", true);
@@ -1113,11 +1131,13 @@ async function laterScenarios(
   await facet.until(`document.querySelector('[aria-label="${PHILS_GHOST}"]')`, "a ghost and 1 by Phil's name");
   check("28 Phil's answer to Brian is not in the feed", !(await facet.feed()).includes("I will bring soup"));
   await facet.press(PHILS_GHOST);
-  await facet.sees("phil follows them as brianKantor.");
+  await facet.press("All ghosts");
+  await facet.sees("Mutual connections");
   await facet.press("Show phil's answers");
   await facet.sees("I will bring soup");
   check("28 the page has Phil's answer, and not what it answers", !(await facet.text()).includes("lunch on Friday?"));
   await facet.press("Preview their posts");
+  await facet.click(option("Don't show this again", DIALOG), "the box that stops the question");
   await facet.press("Read them", DIALOG);
   await facet.sees("lunch on Friday?");
   check("28 the preview shows Brian's post", true);
@@ -1212,6 +1232,8 @@ async function laterScenarios(
   await threadScenario(facet, brian, phil);
   await trustScenario(facet, phil);
   await acknowledgementScenario(facet, brian, phil);
+  await voteScenario(facet, brian, phil);
+  await trustmarkScenario(facet, brian, phil);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -1242,7 +1264,9 @@ async function trustScenario(facet: Page, phil: Page): Promise<void> {
 
   await facet.fetchAll();
   await facet.press("phil answers people you do not follow");
-  await facet.sees("phil follows them as brianKantor. phil knows them well. phil has followed them since");
+  await facet.press("All ghosts");
+  await facet.sees("phil knows them well.");
+  await facet.sees("Connected since");
   check("37 facetcounter-test sees on Phil's ghost page how well Phil knows Brian", true);
   await facet.press("Back to the feed");
 }
@@ -1264,7 +1288,7 @@ async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Pr
   );
   await brian.press("Acknowledge", item(RULES));
   check(
-    "38 the first time, Brian is told what it gives away",
+    "38 Brian is told first what it gives away",
     await brian.eval<boolean>(
       `${DIALOG}?.innerText.includes("Everyone who follows you can see that you acknowledged")`,
     ),
@@ -1296,6 +1320,158 @@ async function acknowledgementScenario(facet: Page, brian: Page, phil: Page): Pr
   await facet.fetchAll();
   await facet.until(`${item(RULES)}?.innerText.includes("Acknowledged by brian, confirmed")`, "Brian by name");
   check('38 facetcounter-test, who follows both, sees "Acknowledged by brian, confirmed"', true);
+}
+
+/**
+ * Scenario 39. Phil follows Brian and facetcounter-test, and both follow Phil.
+ * facetcounter-test follows Brian, and Brian does not follow facetcounter-test.
+ */
+async function voteScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(39, "Phil starts a vote among three");
+  const QUESTION = "Where do we meet next?";
+  const card = item(QUESTION);
+  const START = `document.querySelector("[data-testid=start-vote]")`;
+  // Votes have a home of their own, beside the posts.
+  for (const page of [facet, brian, phil]) await page.press("Votes");
+  await phil.press("Start a vote");
+  await phil.type(field("Question", START), QUESTION);
+  await phil.type(field("Option 1", START), "The library");
+  await phil.type(field("Option 2", START), "The park");
+  for (const name of ["brianKantor", "facetcounter-test"]) await phil.click(option(name, START), name);
+  // A box for a time has nothing to type text into, so the time is set as the page sets it.
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const local = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}T12:00`;
+  await phil.eval(`(() => {
+    const box = ${field("Voting closes", START)};
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, ${js(local)});
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await phil.press("Start the vote", START);
+  await phil.feedHas(QUESTION);
+  check(
+    "39 the motion has no Edit",
+    await phil.eval<boolean>(`![...${card}.querySelectorAll("button")].some((b) => b.innerText === "Edit")`),
+  );
+  await phil.publish();
+
+  const vote = async (page: Page, choice: string) => {
+    await page.click(option(choice, card), choice);
+    await page.press("Vote", card);
+    await page.until(`${card}.innerText.includes("Your vote: ${choice}.")`, "the vote");
+  };
+  await brian.fetchAll();
+  await brian.sees(`A vote waits for you: ${QUESTION}`);
+  check(
+    "39 beside Vote it says that a vote is for good",
+    await brian.eval<boolean>(`${card}.innerText.includes("You vote once.")`),
+  );
+  await vote(brian, "2. The park");
+  await brian.publish();
+
+  await facet.fetchAll();
+  await facet.until(`${card}?.innerText.includes("1 of 3 have voted.")`, "Brian's vote, from the copy");
+  check("39 facetcounter-test sees Brian's vote", true);
+  await vote(facet, "2. The park");
+  await facet.publish();
+
+  // Brian does not follow facetcounter-test, and a fetch reads them for the vote.
+  await brian.fetchAll();
+  await brian.until(`${card}.innerText.includes("2 of 3 have voted.")`, "facetcounter-test's vote");
+  check("39 Brian sees the vote of facetcounter-test, whom Brian does not follow", true);
+
+  await phil.fetchAll();
+  await vote(phil, "1. The library");
+  await phil.until(`${card}.innerText.includes("Everyone has voted")`, "voting to be over");
+  const sign = async (page: Page) => {
+    await page.press("Sign this result", card);
+    await page.until(`${DIALOG}?.innerText.includes('Option 2, "The park" wins. 3 of 3 voted.')`, "the result");
+    await page.press("Sign", DIALOG);
+    await page.until(`${card}.innerText.includes("Signed by")`, "the signature");
+    await page.publish();
+  };
+  await sign(phil);
+  check("39 Phil signs the result that was shown", true);
+  await brian.fetchAll();
+  await sign(brian);
+
+  // Brian deletes their vote by hand. Its proof is in both results.
+  const brianMe = path.join(where.stdout.trim(), "brianKantor", "me");
+  const votes = fs
+    .readdirSync(brianMe, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".txt") && !f.startsWith(".git"))
+    .filter((f) => fs.readFileSync(path.join(brianMe, f), "utf8").includes("type: application/x-nntp2-vote"));
+  check("39 Brian has one vote to delete", votes.length === 1);
+  for (const f of votes) fs.rmSync(path.join(brianMe, f));
+  await brian.fetchAll();
+  await brian.publish();
+
+  const FINAL = 'Option 2, "The park" won. 3 of 3 voted. Final, signed by 2 of 3.';
+  for (const page of [phil, facet, brian]) {
+    if (page !== brian) await page.fetchAll();
+    await page.until(`${card}.innerText.includes(${js(FINAL)})`, "the final result");
+    check(
+      `39 ${page.name} sees the final result, which stands without Brian's file`,
+      await page.eval<boolean>(`!${card}.innerText.includes("This vote is broken")`),
+    );
+  }
+  for (const page of [facet, brian, phil]) await page.press("Posts");
+}
+
+/** Scenario 40. Brian and Phil follow each other, and facetcounter-test follows both. */
+async function trustmarkScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(40, "Brian marks Phil's post as trustworthy");
+  const [SUNDAY, MONDAY] = ["the bridge is closed on Sunday", "the bridge is closed on Monday"];
+  await phil.type(POST, SUNDAY);
+  await phil.press("Post", COMPOSE);
+  await phil.feedHas(SUNDAY);
+  await phil.publish();
+
+  await brian.fetchAll();
+  await brian.feedHas(SUNDAY);
+  await brian.press("Mark as trustworthy", item(SUNDAY));
+  check(
+    "40 Brian is told what a mark says and who can see it",
+    await brian.eval<boolean>(
+      `["you believe what this post says", "Everyone who follows you can see it", "stays with the text you read"]
+        .every((t) => ${DIALOG}?.innerText.includes(t))`,
+    ),
+  );
+  await brian.press("Cancel", DIALOG);
+  await brian.until(`document.activeElement?.innerText === "Mark as trustworthy"`, "the focus on the button");
+  check("40 Cancel marks nothing, and gives the focus back to the button", true);
+  await brian.press("Mark as trustworthy", item(SUNDAY));
+  await brian.press("Mark as trustworthy", DIALOG);
+  await brian.until(`${item(SUNDAY)}.innerText.includes("You marked this as trustworthy")`, "Brian's mark");
+  await brian.publish();
+
+  await facet.fetchAll();
+  await facet.until(`${item(SUNDAY)}?.innerText.includes("brian marked this as trustworthy")`, "Brian's mark");
+  check("40 facetcounter-test sees that Brian marked Phil's post", true);
+
+  await phil.press("Edit", item(SUNDAY));
+  await phil.type(EDIT, MONDAY);
+  await phil.press("Save");
+  await phil.feedHas(MONDAY);
+  await phil.publish();
+
+  await facet.fetchAll();
+  await facet.until(
+    `${item(MONDAY)}?.innerText.includes("brian marked a different version of this as trustworthy")`,
+    "Brian's mark on the other text",
+  );
+  check(
+    "40 after the edit, Brian's mark is not shown as one on the new text",
+    await facet.eval<boolean>(`!${item(MONDAY)}.innerText.includes("marked this as trustworthy")`),
+  );
+
+  await brian.fetchAll();
+  await brian.until(`${item(MONDAY)}?.innerText.includes("You marked a different version")`, "Brian's old mark");
+  await brian.press("Mark this version as trustworthy", item(MONDAY));
+  await brian.press("Mark as trustworthy", DIALOG);
+  await brian.until(`${item(MONDAY)}.innerText.includes("You marked this as trustworthy")`, "the new mark");
+  await brian.press("Take back your mark", item(MONDAY));
+  await brian.until(`${item(MONDAY)}.innerText.includes("Removed from your repository.")`, "the mark to be gone");
+  check("40 Brian takes the mark back", await brian.eval<boolean>(`!${item(MONDAY)}.innerText.includes("You marked")`));
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */
@@ -1355,6 +1531,7 @@ async function threadScenario(facet: Page, brian: Page, phil: Page): Promise<voi
 
 /** Scenario 34. Brian and Phil are connected. */
 async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
+  const inBar = option("Publish what you write at once");
   await scenario(34, "Brian publishes everything at once");
   for (const page of [brian, phil]) await page.click(`document.querySelector("a.wordmark")`, "the way to the feed");
   await phil.type(POST, "who has butter?");
@@ -1368,12 +1545,13 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
   await brian.click(option("At once"), "the choice to publish at once");
   await brian.until(`${DIALOG}?.innerText.includes("You will not be asked again.")`, "what it means");
   await brian.press("Publish at once from now on", DIALOG);
-  await brian.sees("What you write is published at once");
+  await brian.until(`${option("At once")}?.checked === true`, "at once to be chosen");
   check(
     "34 nothing asks before a publish any more",
     await brian.eval<boolean>(`!${PAGE}.innerText.includes("Ask before publishing")`),
   );
   await brian.press("Back to the feed");
+  await brian.until(`${inBar}?.checked === true`, "the tick in the bar");
   await brian.press("Reply", item("who has butter?"));
   await brian.type(REPLY, "I have butter");
   await brian.press("Reply", formOf(REPLY));
@@ -1386,8 +1564,9 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
 
   await brian.press("Preferences");
   await brian.click(option("When I press Publish"), "the choice to publish on demand");
-  await brian.until(`!document.body.innerText.includes("What you write is published at once")`, "the bar as it was");
+  await brian.until(`${option("When I press Publish")}?.checked === true`, "on demand to be chosen");
   await brian.press("Back to the feed");
+  await brian.until(`${inBar}?.checked === false`, "the bar with no tick");
 }
 
 /** Scenarios 31 and 32. Phil is connected with both others, and facetcounter-test not with Brian. */
@@ -1400,9 +1579,14 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
     );
     await page.until(`${GROUP}?.querySelector("h2").innerText === ${js(name)}`, `the group with ${name}`);
   };
-  const say = async (page: Page, text: string) => {
+  /** Sends a message in the open group. The app asks before the `first` one that someone writes there. */
+  const say = async (page: Page, text: string, first = false) => {
     await page.type(WRITE, text);
     await page.press("Send", GROUP);
+    if (first) {
+      await page.until(`${DIALOG}?.innerText.includes("Everyone in a group learns")`, "what a group tells");
+      await page.press("Send", DIALOG);
+    }
     await page.until(`${SAID}.at(-1) === ${js(text)}`, `${js(text)} at the end`);
   };
   const said = (page: Page, texts: readonly string[]) =>
@@ -1433,7 +1617,7 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
   check("31 a message is not in the feed", !(await brian.feed()).includes("soup on Friday?"));
   await open(brian, "philLapsley");
   await said(brian, ["soup on Friday?"]);
-  await say(brian, "I will bring bread");
+  await say(brian, "I will bring bread", true);
   await brian.publish();
   await phil.fetchAll();
   await said(phil, ["soup on Friday?", "I will bring bread"]);
@@ -1461,14 +1645,14 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
   ];
   await brian.fetchAll();
   await open(brian, forBrian);
-  await say(brian, "bread for three");
+  await say(brian, "bread for three", true);
   await brian.publish();
   await facet.fetchAll();
   await open(facet, forFacet);
   const all = ["soup for three?", "bread for three", "I have spoons"];
   await said(facet, all.slice(0, 2));
   check("32 facetcounter-test reads Brian, whom they do not follow", true);
-  await say(facet, all[2]!);
+  await say(facet, all[2]!, true);
   await facet.publish();
   for (const page of [brian, phil]) await page.fetchAll();
   await open(phil, "brianKantor and facetcounter-test");

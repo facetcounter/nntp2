@@ -1,16 +1,18 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { whoCanRead } from "../../src/privacy.ts";
-import type { ItemView, MissingView, ThreadView } from "../types.ts";
+import type { ItemView, MissingView, MotionView, ThreadView } from "../types.ts";
 import { Acknowledgements } from "./Acknowledgements.tsx";
 import { CheckGhosts } from "./CheckGhosts.tsx";
 import { Notice, PublicKey, when } from "./common.tsx";
 import { moveFocus } from "./focus.ts";
-import { GhostAuthor, GhostMark } from "./Ghost.tsx";
+import { GhostAuthor } from "./Ghost.tsx";
 import { everyVersion, versionOf } from "./itemKey.ts";
 import { Markdown } from "./Markdown.ts";
+import { Motion } from "./Motion.tsx";
 import { Own } from "./Own.tsx";
 import { Respond } from "./Respond.tsx";
 import { StandIn } from "./StandIn.tsx";
+import { Trustmark, TrustmarkLines } from "./Trustmarks.tsx";
 import type { FeedActions } from "./useFeedActions.ts";
 
 /** Replies indent under their parent up to this depth, and no further. */
@@ -48,9 +50,21 @@ export function Thread(props: {
     <li data-testid="thread" hidden={props.hidden}>
       <div ref={spot} tabIndex={-1} className="spot">
         {thread.item !== undefined ? (
-          <Own item={thread.item} what={depth === 0 ? "post" : "reply"} actions={actions}>
-            <Item item={thread.item} toVersion={thread.toVersion} parentVersion={parentVersion} />
+          <Own
+            item={thread.item}
+            what={thread.motion !== undefined ? "motion" : depth === 0 ? "post" : "reply"}
+            actions={actions}
+          >
+            <Item
+              item={thread.item}
+              toVersion={thread.toVersion}
+              parentVersion={parentVersion}
+              motion={thread.motion}
+              beside={depth === 0 ? <CheckGhosts post={thread.item} ghosts={hasGhosts(thread)} /> : undefined}
+            />
           </Own>
+        ) : thread.motion !== undefined ? (
+          <GoneMotion missing={thread.missing!} motion={thread.motion} />
         ) : thread.missing!.ghost !== undefined ? (
           <StandIn missing={thread.missing!} onResult={setLooked} />
         ) : (
@@ -58,9 +72,14 @@ export function Thread(props: {
         )}
         {(thread.missing?.ghost !== undefined || looked !== undefined) && <Notice className="muted">{looked}</Notice>}
       </div>
-      <Respond reactions={thread.reactions} refKey={ref} isPrivate={thread.item?.private} actions={actions} />
+      <TrustmarkLines marks={thread.trustmarks} />
+      <Respond reactions={thread.reactions} refKey={ref} isPrivate={thread.item?.private} actions={actions}>
+        {/* A ghost's file is in no copy here, and a vote has an answer of its own. */}
+        {thread.item !== undefined && !thread.item.mine && !thread.item.ghost && thread.motion === undefined && (
+          <Trustmark item={thread.item} what={depth === 0 ? "post" : "reply"} marks={thread.trustmarks} />
+        )}
+      </Respond>
       {thread.item !== undefined && <Acknowledgements item={thread.item} acknowledgements={thread.acknowledgements} />}
-      {thread.item !== undefined && depth === 0 && <CheckGhosts post={thread.item} ghosts={hasGhosts(thread)} />}
       {thread.replies.length > 0 && (
         <ul className={depth < MAX_INDENT ? "replies" : "replies flat"}>
           {thread.replies.map((r) => (
@@ -90,15 +109,21 @@ function hasGhosts(thread: ThreadView): boolean {
 }
 
 /** One item. Other people's text is shown as text or as Markdown, never as HTML. */
-export function Item(props: { item: ItemView; toVersion?: number | undefined; parentVersion?: number | undefined }) {
-  const { item, toVersion, parentVersion } = props;
+export function Item(props: {
+  item: ItemView;
+  toVersion?: number | undefined;
+  parentVersion?: number | undefined;
+  motion?: MotionView | undefined;
+  /** What goes beside the title, or where a title would be: "Check for ghosts" on the post that starts a thread. */
+  beside?: React.ReactNode;
+}) {
+  const { item, toVersion, parentVersion, motion, beside } = props;
   const readers = whoCanRead(item);
   const toEarlier = toVersion !== undefined && parentVersion !== undefined && toVersion < parentVersion;
   return (
     <div className={item.ghost ? "by-ghost" : undefined}>
       <div className="small">
         {item.ghost ? <GhostAuthor item={item} /> : <Author name={item.name} publicKey={item.author} />}
-        {!item.ghost && !item.mine && <GhostMark publicKey={item.author} name={item.name} />}{" "}
         <span className="muted">
           · {when(item.created)}
           {item.edited && " · edited"}
@@ -110,8 +135,15 @@ export function Item(props: { item: ItemView; toVersion?: number | undefined; pa
           <strong>Private.</strong> {readers}
         </p>
       )}
-      {item.title !== undefined && <h3>{item.title}</h3>}
-      {item.text !== undefined ? (
+      {(item.title !== undefined || beside !== undefined) && (
+        <div className="beside-title">
+          {item.title !== undefined && <h3>{item.title}</h3>}
+          {beside}
+        </div>
+      )}
+      {motion !== undefined ? (
+        <Motion motion={motion} />
+      ) : item.text !== undefined ? (
         item.type.split(";")[0]!.trim().toLowerCase() === "text/markdown" ? (
           // No author for a ghost: the server has none of their images, so each shows as what it is said to show.
           <Markdown text={item.text} files={item.files} {...(item.ghost ? {} : { author: item.author })} />
@@ -121,6 +153,19 @@ export function Item(props: { item: ItemView; toVersion?: number | undefined; pa
       ) : (
         <p className="muted small">This item is {item.type}, which the app cannot show.</p>
       )}
+    </div>
+  );
+}
+
+/** A vote whose motion was removed: its question is the one that its results keep, with proof. */
+function GoneMotion({ missing, motion }: { missing: MissingView; motion: MotionView }) {
+  return (
+    <div>
+      <p className="missing small muted">
+        A vote by <Author name={missing.name} publicKey={missing.author} />, who removed it.
+      </p>
+      <h3>{motion.title}</h3>
+      <Motion motion={motion} />
     </div>
   );
 }

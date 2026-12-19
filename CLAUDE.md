@@ -12,7 +12,10 @@ and `issues/` holds what is known to be wrong.
 4. Before starting a piece of work, find or write its plan in `plans/`, and
    follow the `plans` skill.
 5. Run `npm run check` before calling a change done. Tool versions come from
-   `mise.toml`.
+   `mise.toml`. The tests print a dot each, and each failure in full. Read the
+   output only when the exit code is not 0, and then run the file that failed
+   on its own, such as `node --experimental-test-module-mocks --test
+   test/feed.test.ts`, before running everything again.
 6. Never commit to `main`. Work on a branch, in a worktree when other work
    runs at the same time, and follow the `branches` skill.
 7. When an example, a test or a document needs people, use

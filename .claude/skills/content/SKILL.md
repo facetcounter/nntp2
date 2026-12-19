@@ -18,7 +18,9 @@ description: Read this when you add a kind of content, change what is stored in 
    `REACTION_TYPE` and `isEmoji` in `src/item.ts` hold its rules, so the
    writer and the reader share them. A message has its type, its rules and its
    group in `src/message.ts`, and an acknowledgement and a confirmation theirs
-   in `src/acknowledgement.ts`, for the same reason. A motion, a vote and a
+   in `src/acknowledgement.ts`, for the same reason. A trust mark has its rules
+   and the text hash in `src/trustmark.ts`, and `canBeMarked` in `src/item.ts`
+   says what can have one. A motion, a vote and a
    result have theirs and the count in `src/ballot.ts`.
 4. Do not add a feature that stores one user's content in another user's
    repository. That includes reply lists, reaction counts and mentions. The
@@ -105,6 +107,18 @@ description: Read this when you add a kind of content, change what is stored in 
    again. The hash is of the exact file, and only that tells a reader when the
    author changed the version in place. Nothing may acknowledge for the user:
    only `acknowledgement create`, which "Acknowledge" and "Confirm" run, signs one.
+9. Count a vote only with `count` in `src/ballot.ts`, from everything the
+   reader has, and show it through `motionViews` in `src/votes.ts`. Nothing in
+   a count may depend on the order or the time that files came, so that everyone
+   with the same files has the same count. A vote whose file its voter removed
+   still counts from the proof that others keep of it.
+10. Show a trust mark as made on the text shown only when it holds, which
+   `buildThreads` works out from the hashes that `markedTexts` in
+   `src/trustmark.ts` gives. An author could otherwise collect marks and then
+   change the text under them. Leave out marks by anyone the user does not
+   follow, and never count, sort or filter by marks: anyone can make keys.
+   A new header that changes what a post says has to go in the text hash, or the
+   type that has it has to be left out of `canBeMarked`.
 
 ## Signed
 

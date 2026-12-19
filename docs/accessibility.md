@@ -29,15 +29,29 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     "When to publish", cancel, choose it again and say yes. Then add a reaction:
     "Published" is read out. Go back to "When I press Publish".
 11. Press "Check for updates".
-12. Press the ghost beside a connection's name, preview someone's posts, and go
+12. Press the ghost beside a connection's name, go to one of the people in
+    the list, preview their posts, press "Connect" and "Cancel", and go
     back to the feed.
-13. Press "Check for ghosts" under a connection's post, then "Hide ghosts".
+13. Press "Check for ghosts" beside the title of a connection's post, then
+    "Hide ghosts".
 14. Open "Connections", press "Test all", and open and close the checks of one.
 15. Send a message to two people, answer in the group, edit and remove a message,
     and stop reading the group. Press "Fetch" while you are typing a message: the
     focus stays, and how many messages came is read out.
 16. Press "!" beside a connection that could not be reached. On your profile page,
     open "Move to another place" and close it again.
+17. Press "Votes", and start a vote among two connections, with an option added and one removed.
+    Vote on it from another user: the warning is read before "Vote". Follow
+    the line over the feed to the card, sign the result, and cancel once first.
+18. Press "Mark as trustworthy" under a connection's post: what it says and who
+    can see it are read out. Cancel, then mark it. The focus goes back to the
+    button, which is now "Take back your mark". Press it: that copies may remain
+    is read out.
+19. Press "Acknowledge" under a connection's post. Cancel, then acknowledge it.
+    The focus goes back to the button, which is now "Take back". On a post of
+    your own that someone acknowledged, press "Confirm" and their name.
+20. Press "Look for it" under a reply by someone you do not follow: whether it
+    was found is read out, and the focus stays in the thread.
 
 With the keyboard, look for these:
 

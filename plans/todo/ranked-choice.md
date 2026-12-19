@@ -1,10 +1,8 @@
 # Ranked choice
 
-After: group-votes
-
 Priority: low.
 
-In a [group vote](../ready/group-votes.md), a member can rank the options instead of
+In a [group vote](../done/group-votes.md), a member can rank the options instead of
 picking one, and the result is worked out by eliminating the last option in
 rounds.
 

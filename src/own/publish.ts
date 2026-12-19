@@ -27,6 +27,7 @@ import {
 import { FILE_NAME, sizeText } from "../image.ts";
 import { buildIndex, INDEX } from "../indexfile.ts";
 import { isAcknowledgement } from "../acknowledgement.ts";
+import { isMotion, isResult, isVote } from "../ballot.ts";
 import { isReaction, type Item, readItem, reactionEmoji } from "../item.ts";
 import type { Bytes } from "../keys.ts";
 import { isSealed } from "../private.ts";
@@ -35,6 +36,7 @@ import { encryptionOf } from "../seal.ts";
 import { formatRef } from "../ref.ts";
 import { changesSince, FORMAT, NewerFormat, now } from "../signed.ts";
 import { ITEM_PATH, readTree, spareFiles, type Tree } from "../tree.ts";
+import { isTrustmark } from "../trustmark.ts";
 import type { Change, Discarded, PublishState, Removable } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
 import { afterSent, HostError, sentOf } from "./host.ts";
@@ -276,12 +278,16 @@ function describe(file: string, items: ReadonlyMap<string, Item>): string {
   if (isReaction(item)) return `your reaction ${reactionEmoji(item)}`;
   if (isAcknowledgement(item))
     return item.acknowledgement?.confirms === undefined ? "your acknowledgement" : "your confirmation";
+  if (isTrustmark(item)) return "your trust mark";
+  if (isVote(item)) return "your vote";
+  if (isResult(item)) return "your signature under a result";
   const text = (item.title ?? new TextDecoder().decode(item.body))
     .replace(/!\[(.*?)\]\(files\/[^)]*\)/g, (_, alt: string) => `[image: ${alt || "no description"}]`)
     .trim()
     .replace(/\s+/g, " ");
   const start = [...text];
-  const what = `your ${item.refs.length > 0 ? "reply" : "post"} "${start.length > 60 ? start.slice(0, 60).join("") + "…" : text}"`;
+  const kind = isMotion(item) ? "the vote you started" : `your ${item.refs.length > 0 ? "reply" : "post"}`;
+  const what = `${kind} "${start.length > 60 ? start.slice(0, 60).join("") + "…" : text}"`;
   return item.key.version > 1 ? `an edit of ${what}` : what;
 }
 

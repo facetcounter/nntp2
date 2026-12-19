@@ -16,6 +16,7 @@ reader that runs in a browser with nothing installed is not written yet.
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
 | [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
 | [issues/](issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
+| [LICENSE](LICENSE), [LICENSE-docs](LICENSE-docs) | What you may do with the code and with the documents: see [Licence](#licence) |
 
 ## Getting started
 
@@ -150,10 +151,11 @@ give the SSH address too, as the address to push to.
 
 ### Following someone
 
-To follow someone, press "Add" under "Connections". Type their GitHub username
-or paste the address of their repository, and press "Find": the rest is filled
-in. The `connection` line they send you works too. Yours, to send to them, is
-under your name.
+To follow someone, press "Add" under "Connections". Type their GitHub handle,
+or choose "URL" and paste the address of their repository, and press "Find".
+Their profile shows, with their public key to check and "Add and publish"
+beside it. The `connection` line they send you works too. Yours, to send to
+them, is under your name.
 
 "Connections", at the top of the app, opens a page with everyone you read. "Test
 all" there tests whether you can read each of them, and says what is wrong and
@@ -304,6 +306,32 @@ its signer's own tree, as a reaction is. "Acknowledgements" in the
    that another text of the version was acknowledged. An edit is a new
    version, and an acknowledgement of an earlier one stays.
 
+### Trust marks
+
+Brian can mark a post or a reply of Phil's as trustworthy: Brian says, with a
+signature, that they believe what it says. Everyone who follows Brian then sees
+"Brian marked this as trustworthy" under it. It is an item in Brian's own tree,
+as a reaction is. "Trust marks" in the [format](docs/format.md) has the rules.
+
+1. **It is a claim, and no proof.** The reader always names who made it, and
+   never says that an item "is trustworthy".
+2. **It is about one text, and not about its author.** How well you know a
+   person is under [Trust](#trust). An acknowledgement says only that you read
+   something.
+3. **It stays with the text that was read.** It holds a hash of that text. If
+   Phil edits the post, or changes that version in place, the reader says that
+   Brian marked a different version. Brian can mark the new one.
+4. **You see only yours and those of your connections.** Anyone can make many
+   keys and mark their own posts with them. There are names and no score, and
+   marks change nothing else: not the order of the feed, and not what is
+   fetched or hidden.
+5. **Nothing is marked by itself.** Reading, replying, reacting and
+   acknowledging do not.
+6. **It tells everyone who follows you, for good,** that you read this, when you
+   marked it, and that you believed it. Taking it back leaves it in copies and
+   in the history of your repository. One on a private item is sealed to that
+   item's readers.
+
 ### Messages
 
 A message is a private item for a fixed list of people. It is not a post: it
@@ -336,6 +364,38 @@ What a private post does not do, a message does not do either. Anyone can see
 that a few people publish something private in turn, and how many can read each
 one. A message has no title, images, replies or reactions. "Messages" in the
 [format](docs/format.md#messages) has the rules.
+
+### Votes
+
+Phil can ask a question with options, and name the connections who may vote
+on it: a **motion**. Each voter signs a **vote** for one option, or abstains.
+Once voting is over, each voter can sign the **result**: every vote that
+counts. When more than half of the voters have signed the same result, it is
+final. Each is an item in its signer's own tree. "Votes" in the
+[format](docs/format.md) has the rules.
+
+1. **A vote is for good.** It cannot be edited, and once it may have been
+   published it cannot be removed. Every vote is signed over the question, so
+   anyone who has the question can check it, also after the voter deletes
+   their file.
+2. **Everyone counts for themselves.** The count is worked out from the files
+   you have, and the same files give the same count. A vote carries every
+   other vote its voter had, so a vote that one voter missed comes along with
+   the next.
+3. **The voters need not follow each other.** Each has to follow the one who
+   started it, and be followed back. A fetch also reads the voters you do not
+   follow, for each vote that names you, until its result is final or 30 days
+   after it closed. Their hosts can see that someone at your address reads
+   them.
+4. **Only the voters can read a private one**, and its votes and results.
+5. **A vote can be broken.** When someone voted twice, when a result is over
+   another text of the question, or when a final result leaves out a vote that
+   one of its signers had, the app says so, and still shows the count. Who
+   disagrees can start the vote again.
+
+More than half of the voters together can leave out a vote, or let in one that
+came late. They cannot change a vote or make one up. A vote is not secret:
+everyone who can read it sees who voted for what.
 
 ## How it is arranged
 
@@ -461,8 +521,12 @@ day. The history of a connection's profile is in their copy, so this works for
 a ghost too, with no copy of the ghost. At most 1,000 versions are read.
 
 How often you and a connection answered each other is plain counts of replies
-and reactions, the private ones you can open too, but no group messages. Only
-you see them, and they are never written.
+and reactions, the private ones you can open too, but no group messages and no
+trust marks. Only you see them, and they are never written.
+
+A [trust mark](#trust-marks) is about one text and not about a person. It says
+that someone you follow believes what that text says. It does not say that it is
+true, and nothing is worked out from it about its author.
 
 Names come from your own connections, never from what anyone else claims.
 The reader shows a connection by your alias for them, else by the handle
@@ -483,7 +547,8 @@ reactions in those trees, each person once for each emoji. The count is
 worked out when the feed is built and is stored nowhere. Acknowledgements are
 found the same way, with each person counted once, and a confirmation adds
 the acknowledgement it holds a copy of. They are in no thread, and they do not
-move one up the feed.
+move one up the feed. Nor do trust marks, which it shows only from you and your
+connections, apart from those on another text.
 
 Content can be missing at any time. The reader shows a placeholder for what
 is missing and keeps everything else. The cases are listed under "What a
@@ -505,26 +570,34 @@ people's is fetched or shown until you ask.
 2. A connection's answer to a ghost's reply that you do not have shows in the
    thread it is in, under a stand-in for the missing reply, when the answer
    says which thread that is. See "In a thread", below.
-3. A ghost beside a connection's name says that they answer ghosts. The number
-   is how many ghosts they answered in what the last fetch brought, each person
-   once, and there is none when it brought none. Only the author of what is
-   missing counts: an answer to a connection, further down under a stand-in, is
-   no answer to a ghost. It opens a page with each ghost, what your
-   connections' profiles say about them, with how well and since when each
-   follows them, and what your connection wrote to them, also what is in the
-   feed under a stand-in.
+3. A ghost beside a connection's name in the left column, and nowhere else,
+   says that they answer ghosts. The number is how many ghosts they answered
+   in what the last fetch brought, each person once, and there is none when it
+   brought none. Only the author of what is missing counts: an answer to a
+   connection, further down under a stand-in, is no answer to a ghost. It
+   opens a list of the first four ghosts, under a link to all of them. Each
+   leads to a page with that ghost, or every ghost: their handle, "Preview
+   their posts" and "Connect", which opens
+   "Add connection" with their key and address filled in. Under the name is
+   the start of their public key, with "Copy" and "Show" for all of it. Under
+   "Mutual connections" is a box for each connection of yours who follows
+   them, with the name you have for the connection, since when they have
+   followed the ghost, and a list of what else is known: how well they say
+   they know them, and how often each answered the other. Below is what your
+   connection wrote to them, also what is in the feed under a stand-in. In a
+   thread, "Add…" beside a ghost's name leads to that ghost on this page.
 4. "Preview their posts", on that page, copies the ghost's repository and shows
-   their public posts. "Check for ghosts", under a connection's post, copies the
-   repository of each ghost that its author follows, and shows their replies in
-   the thread, in a colour of their own, until you press "Hide ghosts" or the
-   app stops.
+   their public posts. "Check for ghosts", beside the title of a connection's
+   post, copies the repository of each ghost that its author follows, and shows
+   their replies in the thread, in a colour of their own, until you press
+   "Hide ghosts" or the app stops.
 5. The address comes from a `connection` line in a connection's profile, and
    only an `https://` one is read, or one on GitHub, which is read that way.
    With no such line, a ghost cannot be read. Everything is verified against the
    key in the line.
 6. Reading a ghost tells the host of their repository that someone at your
    address read it, as a fetch tells the host of a connection's. The app says so
-   the first time.
+   first, until you tick "Don't show this again".
 7. The copies are in `ghosts/`, and only these features read them. They can be
    deleted at any time. When you add a ghost as a connection, their copy there
    goes.
@@ -595,19 +668,26 @@ src/own/keyfile.ts the key file, and keeping it out of git
 src/own/bytes.ts keeping the exact bytes of your signed files, whatever git is set up to do
 src/own/profile.ts your profile and its connections
 src/own/repository.ts cloning me/, and your status
-src/own/items.ts new items, images, edits, removals, reactions, acknowledgements
+src/own/items.ts new items, images, edits, removals, reactions, acknowledgements, trust marks
 src/own/upgrade.ts signing your files again in the newest format
 src/own/host.ts  what of yours your repository has, after a push that failed
+src/own/place.ts where you publish, and the old place while you move
 src/own/publish.ts what is not published yet, writing the index, and publishing
 src/own/discard.ts putting your content back to what you last published
 src/own/choice.ts when the user chose to publish: on demand, or at once
+src/own/move.ts  moving your repository to another address
 src/own/stopped.ts the groups you stopped reading
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
 src/copies.ts    making, updating, reading and deleting a copy of someone you do not follow (Node only)
+src/moving.ts    what the command and the app both say while you move to another address
 src/ghosts.ts    the people your connections answer, what is known about them, and looking for their missing replies (Node only)
 src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
-src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, acknowledgements, names
+src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, acknowledgements, trust marks, names
 src/acknowledgement.ts the rules of an acknowledgement and a confirmation, for the writer and the reader
+src/trustmark.ts the rules of a trust mark and the text hash, for the writer and the reader
+src/ballot.ts    votes: the rules of a motion, a vote and a result, the ballot text, proofs, and counting
+src/votes.ts     each vote as the reader shows it, counted from what the user has
+src/motions.ts   the voters of each vote whom you do not follow, and what to take from their copies (Node only)
 src/answers.ts   how often one person answered another: counts of replies and reactions
 src/since.ts     since when someone has followed each connection, from the history of their profile (Node only)
 src/trust.ts     the words for each step of how well someone knows a connection
@@ -633,12 +713,15 @@ docs/accessibility.md  what to check by hand in the app, with the keyboard and w
 scripts/sim.sh       runs the app for several users
 scripts/experiment.ts starts and resets a branch of everyone's content repository
 scripts/walkthrough.ts runs docs/walkthrough.md in Chrome, on a branch
+scripts/walkthrough-log.ts the log that each run of the walkthrough writes
 scripts/format-fixtures.ts writes the files in test/formats/, once for each version of the format
 scripts/trial-format.ts copies this checkout with a newer format in it, to try an upgrade with
 scripts/web-guides.ts  copies the guides of Modern Web Guidance into the web-platform skill
 scripts/themes.ts      makes the app's themes from terminal colour schemes
 scripts/site.ts        serves or builds the site in site/
 test/
+LICENSE          the licence of the code: the GNU Affero General Public License, version 3
+LICENSE-docs     the licence of the documents: Creative Commons Attribution 4.0 International
 ```
 
 The format code (`keys`, `signed`, `changesets`, `item`, `message`, `profile`, `connectionline`, `image`, `ref`) and `feed`
@@ -704,9 +787,12 @@ nntp2 reaction remove <ref> <emoji>            take back a reaction of yours
 nntp2 acknowledgement create <ref>             tell the author you read that version, or confirm
                                                an acknowledgement of your own item
 nntp2 acknowledgement remove <ref>             take back your acknowledgement or your confirmation
+nntp2 trustmark create <ref>                   say that you believe what that version says
+nntp2 trustmark remove <ref>                   take back your mark, whichever version it is for
 nntp2 motion create --title <t> --option <o>... --voter <who>... --closes <time> [--quorum <n>] [--pass <n>]
       [--required <who>...] [--private] [--not-voting] [-m <text>]
                                                start a vote among connections who follow you
+nntp2 motion list                              list the votes you can see, counted
 nntp2 motion pull [<motion>] [--yes]           read the voters you do not follow
 nntp2 vote create <motion> --choice <n>|abstain
                                                vote, once and for good
@@ -918,6 +1004,17 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    or of every version, and says when one was confirmed: the confirmation keeps
    a copy. `feed show` prints who acknowledged each item under it, as in
    "Acknowledged by brianKantor, confirmed".
+
+   `trustmark create` marks the version `<ref>` names as trustworthy, or the
+   latest you have when it names none, as "Trust marks" in the
+   [format](docs/format.md) defines it. The version has to be in a connection's
+   copy on this machine, because the mark holds a hash of its text. It refuses
+   anything but a post or a reply by someone else. It writes nothing when you
+   already marked that text, and it removes your mark on another text of the same
+   content. It says first what a mark tells others. `trustmark remove` deletes
+   your marks on that content, whichever version they are for, and says how many.
+   `feed show` prints who marked each item under it, and on a second line who
+   marked a different version.
 9. `item edit` signs the next version of your own content. `<content>` is a
    content id, or a reference with your public key. It keeps the earlier
    versions, the `type` and every `ref`, each image that the new text still
@@ -1072,6 +1169,14 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     showed. With `--yes` it does not ask. Signing again replaces your earlier
     signature. More than half of the voters signing the same result makes it
     final. See "Votes" in the [format](docs/format.md).
+
+    `motion list` and `feed show` count each vote you can see from what you
+    have: the options with their counts and who voted for each, who has not
+    voted, the outcome, who signed, and what is odd or broken. `feed show`
+    starts with a line for each vote that waits for you, to vote or to sign,
+    with the command to run. A vote or a result is in no thread: it counts on
+    its motion. A motion that was removed shows with the question from its
+    results.
 22. `connection edit` sets the `trust` in a connection's line, which says how
     well you know them, from 1 to 5, or takes it out with `--trust none`. It
     keeps the place of the line and everything else in it, and signs nothing
@@ -1139,8 +1244,9 @@ the Preferences page can be opened before then:
 
 The page has three parts:
 
-1. **The top** has your name, which is a link to your profile page, then
-   "Messages", and at the right "Connections" and "Preferences".
+1. **The top** has your name, which is a link to your profile page, and at
+   the right "Connections" and "Preferences". It stays in view while the
+   page scrolls.
 2. **The left column** has your connections, with "Add" below them. "!" beside
    someone says that they moved, could not be reached or have not been fetched,
    and leads to their row on the page of connections. At its
@@ -1173,8 +1279,10 @@ The page has three parts:
    be read, and an image that no post uses, have "Remove" beside them there. A
    program that is killed while it saves a post can leave either.
 
-   With "At once" chosen under "Preferences", the bar says "What you write is
-   published at once". Each thing you do is saved and shows, then is published,
+   "Publish what you write at once", a box beside the buttons, is the same
+   choice as "At once" under "Preferences". Both say what it does, the box when
+   the pointer rests on it. Turning it on asks first, and turning it off does
+   not. With it on, each thing you do is saved and shows, then is published,
    and then the app fetches. The box in the left column says how that goes.
    "Publish" and "Fetch and publish" are there only while something waits,
    which is after a publish that failed, and they do not ask. The bar then says
@@ -1183,7 +1291,30 @@ The page has three parts:
    together share a publish.
 
 
-   Below the bar is the box for a new post, then the feed.
+   Below the bar are three tabs, "Posts", "Votes" and "Messages". Each is the
+   home of one kind of thing, and the open tab continues into the frame around
+   it. "Posts" has the box for a new post and the feed. "Votes" has "Start a
+   vote" and every vote, with what was written under it. "Messages" has the
+   groups. What you were writing in one is still there after a look at
+   another. A vote that waits for you is named on "Posts" too, and leads to
+   "Votes".
+
+   "Start a vote" opens a form: the question, the options, who may vote and
+   when it closes, and whether everyone or only the voters can read it. "More"
+   has how many must vote, the share an option needs, and who is required.
+   Only connections who added you can be chosen, and the form says why another
+   cannot. You vote too, unless you untick "You". Under "Votes" each vote is a card
+   with the question, its options with their counts and who voted for each, who
+   has not voted, and the outcome in words, such as "Option 2, "Coffee" leads.
+   3 of 5 voted." While you have not voted it has the options as radio buttons
+   with "Abstain" and "Vote", and beside it says that a vote is for good. Once
+   voting is over, "Sign this result" fetches everyone's votes, shows the result
+   and signs it when you agree. "Fetch the votes" reads the voters you do not
+   follow, and asks first when you are not one of them. A line above the votes,
+   and above the feed, says when a vote waits for you, to vote or to sign, and leads to it. "Not
+   now" hides it until the next fetch. A broken vote says why. Votes and
+   results are in no thread: they show as "your vote" and "your signature under
+   a result" in the list of what is not published.
 
 **Preferences** holds how the app behaves. A choice there is kept on this
 computer, takes effect at once and is never published:
@@ -1200,11 +1331,17 @@ computer, takes effect at once and is never published:
    first is whether "Publish" asks, with one choice for what is public and one
    for what is private. That one is for this browser alone. All of it shows once
    you are set up.
+3. **Questions.** Whether the app asks before it reads people you do not
+   follow, before it acknowledges something public, and before your first
+   message in a group. Each of those questions
+   has "Don't show this again", and the box here turns it back on. They are for
+   this browser alone, and show once you are set up.
 
 Pressing a connection shows only the threads they are part of: those where
-they posted, replied or reacted. Pressing more than one shows the threads
-that any of them is part of. Pressing one again takes it out. The choice is
-not saved. Posting something clears it, so that your post shows.
+they posted, replied, reacted or marked something as trustworthy. "Only mine", beside the heading of the feed
+and of the votes, does the same for your own. Pressing more than one shows the
+threads that any of them is part of. Pressing one again takes it out. The
+choice is not saved. Posting something clears it, so that your post shows.
 
 The feed:
 
@@ -1237,12 +1374,19 @@ The feed:
    whether others may have it.
    Below them is who acknowledged the item, as in "Acknowledged by brianKantor
    and philLapsley", with ", confirmed" after each that its author confirmed.
-   Someone else's item has "Acknowledge". The first time, it says what that
-   tells everyone who follows you. It then says "You acknowledged this", and
+   Someone else's item has "Acknowledge". It says first what that tells
+   everyone who follows you, until you tick "Don't show this again". It then says "You acknowledged this", and
    "You acknowledged this, and philLapsley confirmed" once they have, with
    "Take back". Your own item has "Confirm" and the name for each that you have
    not confirmed, and "Confirm all" when there are more. These run the same
    code as `nntp2 acknowledgement create` and `remove`.
+   Above the reactions is who marked the item as trustworthy, as in "You and
+   brianKantor marked this as trustworthy", and on a second line who marked a
+   different version. With no marks there is no line. Beside "Reply", someone
+   else's item has "Mark as trustworthy", which says each time what that means
+   and who can see it. It then is "Take back your mark", or "Mark this version as
+   trustworthy" once the text is another. These run the same code as `nntp2
+   trustmark create` and `remove`.
 5. Your own posts and replies have "Edit", which opens the text, and for a
    post the title, in place, and "Remove", which asks in a dialog and removes
    every version. The dialog says whether it was ever published. They run the
@@ -1270,7 +1414,9 @@ The page of messages:
    with a link to the group, and the message goes there. "Send" runs the same
    code as `nntp2 message create`, and opens the group.
 3. A group has its messages with the oldest at the top, and a box for the next
-   one under them. Yours have "Edit" and "Remove", and "Not published yet"
+   one under them. Before your first message in a group that someone else
+   started, the app asks, and says what a message does not protect and what
+   everyone in the group learns. Yours have "Edit" and "Remove", and "Not published yet"
    until you publish. What you type in a group stays there while you look at
    another page.
 4. Beside someone you do not follow is "Add connection", with their address and
@@ -1285,19 +1431,27 @@ The page of messages:
 Pulling from your connections:
 
 1. "Add", below your connections, opens the page of connections at its form.
-   It starts with a box for a GitHub username or address. "Find" runs the same code as `nntp2 connection find`, and fills in
-   the rest. With several to choose from, it lists them. Below are
-   boxes for the location, the display name and their public key, and
-   the `connection` line, where you can paste one they sent you. Changing the
-   line changes the boxes, and changing a box changes the line. The display
-   name is the alias: it starts as their handle, or until that is read as the
-   handle that the repository is named after, and is recorded as an alias only
-   if it is not their handle. It is optional. Under the boxes is their public key in full, to check
-   against the one they gave you. If you have only their address, "Show their
-   public key" reads it first. "Add and publish" then runs the same code as
-   `nntp2 connection create`, and publishes your profile. Beside it, the form
-   says that a connection is public. "How well you know them" is optional and
-   starts at "Not said". A `trust` in a line that you paste is taken out.
+   "Add connection" beside a ghost or someone in a group opens the same form,
+   with their address in the box. At its top, "GitHub handle" and "URL" say
+   what the box under them takes. "Find" runs the same code as
+   `nntp2 connection find`, and shows the profile of each one found: their
+   handle, their address, what their profile says about them, and their
+   public key in full, to check against the one they gave you. "Add and
+   publish" beside a profile runs the same code as `nntp2 connection create`,
+   and publishes your profile. There is none beside one that cannot be added,
+   which says why, or whose key is not the one you were given. Under the
+   profiles the form says that a connection is public.
+   "More options" opens the rest: boxes for the location, the display name
+   and their public key, "How well you know them", and the `connection` line,
+   where you can paste one they sent you. Finding someone fills them in.
+   Changing the line changes the boxes, and changing a box changes the line.
+   The display name is the alias: it starts as their handle, or until that is
+   read as the handle that the repository is named after, and is recorded as
+   an alias only if it is not their handle. It is optional. Under the boxes is
+   their public key again. If you have only their address, "Show their public
+   key" reads it first, and "Add and publish" there adds them. "How well you
+   know them" is optional and starts at "Not said". A `trust` in a line that
+   you paste is taken out.
 2. For each connection in your profile, "Fetch" copies their
    repository into `connections/` if there is no copy, and fetches it and
    resets it to theirs if there is, as `nntp2 connection pull` does.
@@ -1384,6 +1538,9 @@ checks types. `npm test` runs the tests in `test/` with Node's built-in test
 runner, then the tests beside the front end's code in `app/web/` with
 [Vitest](https://vitest.dev/), which can run React components. To run the
 front end's alone, and again after each change, use `npx vitest`.
+Both print a dot for each test and each failure in full, so that the output
+stays short. Node's does it with `test/reporter.ts`, which also shows what a
+file that failed printed, such as why it could not be loaded.
 
 Prettier formats everything but Markdown, which is wrapped by hand. ESLint's
 rules are in `eslint.config.js`. `package.json` has two versions of
@@ -1619,6 +1776,38 @@ cp .env.example .env
 
 The command-line tool, the app's server and the scripts read configuration,
 through `src/config.ts`. The rest of the code takes paths as arguments, so it can also run in a browser.
+
+## Licence
+
+Copyright (C) 2026 Nathan Young.
+
+nntp2 is a protocol and not a company, and it is not for profit. The licences
+are chosen to hold it to that: the code stays open, whoever changes it, and
+the format is free for anyone to build.
+
+1. **The code** is free software under the GNU Affero General Public License,
+   version 3 or any later version (`AGPL-3.0-or-later`). The text is in
+   [LICENSE](LICENSE). You may use it, change it, share it and charge for it.
+   If you give a changed version to others, or let others use one over a
+   network, you must offer them its source under the same licence. It comes
+   with no warranty.
+2. **The documents** are under Creative Commons Attribution 4.0 International
+   (`CC-BY-4.0`). The text is in [LICENSE-docs](LICENSE-docs). They are this
+   README, everything in `docs/`, `plans/` and `issues/`, the words of the
+   site, and the skills in `.claude/skills/` that were written here. You may
+   copy and change them for any purpose, if you say where they come from.
+3. **The format** is for anyone to implement. You may write software that
+   reads or writes what [docs/format.md](docs/format.md) describes, under any
+   licence, and owe nothing for it. The licence of the code covers this
+   implementation, and not the format.
+4. **What others wrote** keeps its own licence. The guides in
+   `.claude/skills/web-platform/guides/` are by the Modern Web Guidance
+   authors, as their [NOTICE](.claude/skills/web-platform/guides/NOTICE.md)
+   says. The colours of the themes are from the projects that
+   [app/web/themes/NOTICE.md](app/web/themes/NOTICE.md) names. Each package
+   that `npm ci` installs has its licence in its own folder.
+5. **Content is not covered.** What a person publishes in their own content
+   repository is theirs, and nothing here says what others may do with it.
 
 ## Open questions
 

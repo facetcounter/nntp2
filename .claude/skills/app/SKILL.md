@@ -148,8 +148,10 @@ does is in "The local app" in the [README](../../../README.md).
    Keep at most one publish and one fetch waiting behind one that runs: it takes
    along all that is saved by then. `SyncBar` shows "Publish" only while something
    waits, and says why it does. Nothing may publish or fetch on a timer.
-   Choosing it asks, in `app/web/WhenToPublish.tsx`, because it is the yes to
-   every publish after it.
+   Choosing it asks, because it is the yes to every publish after it.
+   The box in `SyncBar` and the choice under "Preferences" both use
+   `useWhenToPublish` and show `ConfirmAtOnce`. Do the same in anything else that
+   chooses it, with `AT_ONCE_MEANS` beside it.
 6. Show someone's public key, to check with them, before the button that adds
    them. Adding them publishes it, and after that it cannot be taken back.
 7. Show warnings about a connection beside that connection, never as an
@@ -173,8 +175,8 @@ does is in "The local app" in the [README](../../../README.md).
    [format](../../../docs/format.md), not as a command. In "Add connection"
    the line is the only copy of the fields, and the boxes read and write them
    through `useConnectionLine`. A second copy of a field could disagree
-   with the line. Finding someone fills in the line and hides no box, so the
-   user sees what will be added and can change it. The one field kept apart is `trust`: only
+   with the line. Finding someone fills in the line, which is under "More options"
+   with the boxes, so the user can change what will be added. The one field kept apart is `trust`: only
    the list sets it, and `useConnectionLine` takes it out of any text that is
    typed or pasted. A line that someone sends with `trust=5` in it would
    otherwise speak for the reader. The line offered for copying has no `trust`.
@@ -245,10 +247,20 @@ does is in "The local app" in the [README](../../../README.md).
 29. Acknowledge only when the user presses "Acknowledge", or "Confirm" on their
    own item: `app/web/Acknowledgements.tsx`. Never on opening, scrolling,
    replying or reacting, because an acknowledgement tells everyone who follows
-   them, for good. Ask first the first time, with `acknowledgeWarning` from
+   them, for good. Ask first, as "Questions" in the front-end skill says, with `acknowledgeWarning` from
    `src/privacy.ts`, and take the line under an item from `acknowledgedLine`,
    which the command line uses too. Say no more than the two signatures show:
    never that the reader saw the confirmation.
+30. Vote only when the user presses "Vote", with `VOTE_WARNING` beside it, and
+   sign a result only after showing it, sending its `shown`: `app/web/Motion.tsx`.
+   Take every count and outcome from the `motion` of a thread, and count nothing
+   in the page. Offer no "Edit" on a motion, and nothing on a vote or a result.
+31. Mark something as trustworthy only when the user says so in the box of
+   `app/web/Trustmarks.tsx`, which opens each time, because a mark speaks for
+   them to everyone who follows them. Send the version that was on the screen when
+   it opened. Take the words from `trustmarkNote` and `trustmarkLines` in
+   `src/privacy.ts`: they name who made a mark, and never say that an item is
+   trustworthy. Do not point out that nobody marked something.
 
 ## Ghosts
 
@@ -257,23 +269,28 @@ the [connections skill](../connections/SKILL.md).
 
 1. Show the name that a connection has for a ghost only through `nameOfGhost`
    in `app/web/Ghost.tsx`, which says whose name it is. Alone, it would pass
-   for a name that the user gave.
+   for a name that the user gave. The list under the ghost beside a
+   connection is the one exception: it hangs from that connection's name.
 2. Give `Markdown` no author for a ghost's item. It then shows the description
    of each image and asks for none: `file get` serves only the user's images
    and those of connections.
 3. Mark a ghost's item with the word "ghost" as well as the colour `--ghost`.
-   The link beside a name is an icon with a whole sentence as its label.
-4. Say what reading a ghost tells their host, with `TellHost`, before the first
-   preview, check or lookup. Do not start any of them for any other reason than
+   The button beside a connection's name, in the left column only, is an icon
+   with a whole sentence as its label. It opens a list, read only once it is
+   open, of the first `LISTED` ghosts under a link to all. In a thread,
+   "Add…" after the ghost's name is the link to their place on the page of
+   ghosts. The name is no link: it is someone else's word for them.
+4. Say what reading a ghost tells their host, with `TellHost`, before a
+   preview, check or lookup, until the user ticks "Don't show this again". Do not start any of them for any other reason than
    a press.
 5. Show a stand-in with `StandIn` in `app/web/StandIn.tsx`, and name its ghost as
    any ghost. Its button says which reply it looks for, and there is none when
    `located` is false. A stand-in and the reply found in its place have one key,
    so `Thread` keeps the result in its own `Notice` and moves the focus there
    once the button is gone.
-6. Offer "Hide ghosts" under any post whose thread has something found in a
-   ghost's repository, also one of yours. It takes out what checks and lookups
-   found.
+6. Offer "Hide ghosts" beside the title of any post whose thread has
+   something found in a ghost's repository, also one of yours. It takes out
+   what checks and lookups found.
 
 ## Messages
 
@@ -281,9 +298,9 @@ What a user sees is under "The page of messages" in the
 [README](../../../README.md#the-local-app).
 
 1. Say before the first message to a group what `PRIVATE_WARNING` says, and
-   what `GROUP_NOTE` says about who learns what. A group that the user has not
-   written in yet has both too: they may have opened it because someone else
-   started it.
+   what `GROUP_NOTE` says about who learns what. In a group that the user has not
+   written in yet, ask with both before their first message, through the
+   question `messaging`: someone else may have started the group.
 2. Name people with `personName` and groups with `groupName`, from
    `src/privacy.ts`. They say whose name it is for someone the user does not
    follow.

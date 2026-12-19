@@ -140,6 +140,8 @@ export interface Found {
   /** Whose profile is there, and what they call themselves. Absent when none could be read. */
   readonly publicKey?: string;
   readonly handle?: string;
+  /** What their profile says about them. Absent when it says nothing. */
+  readonly bio?: string;
   /** Why it cannot be added. */
   readonly problem?: string;
 }
@@ -412,6 +414,18 @@ export interface AcknowledgementView {
   readonly confirmed?: true;
 }
 
+/** Someone who marked one piece of content as trustworthy: you or a connection. See "Trust marks" in docs/format.md. */
+export interface TrustmarkView {
+  /** Who marked it. */
+  readonly publicKey: string;
+  /** What you call them, if you have a name for them. */
+  readonly name?: string;
+  /** Whether it is you. */
+  readonly mine: boolean;
+  /** Set when the mark is for another text than the one shown: another version, or one that its author changed in place. */
+  readonly otherText?: true;
+}
+
 /** Content that something here responds to, and that is not here. */
 export interface MissingView {
   /** `<public key>/<contentid>` of the missing content. */
@@ -453,6 +467,74 @@ export interface ThreadView {
   readonly reactions: readonly ReactionView[];
   /** Who acknowledged it, each person once, the earliest first. Absent when nobody did. */
   readonly acknowledgements?: readonly AcknowledgementView[];
+  /** Who marked it as trustworthy, each person once, the earliest first. Absent when nobody did. */
+  readonly trustmarks?: readonly TrustmarkView[];
+  /** Set when it is a motion: the vote on it as the user can count it. */
+  readonly motion?: MotionView;
+}
+
+/** Someone who may vote on a motion. */
+export interface VoterView {
+  readonly publicKey: string;
+  /** What you call them, if you have a name for them. */
+  readonly name?: string;
+  /** Whether it is you. */
+  readonly me: boolean;
+}
+
+/** A vote, as the user can count it from what they have. See "Votes" in docs/format.md. */
+export interface MotionView {
+  /** `<public key>/<contentid>/1` of the motion. */
+  readonly key: string;
+  /** The question, and the text under it. */
+  readonly title: string;
+  readonly text: string;
+  /** Each option in order, with how many votes count for it and whose. */
+  readonly options: readonly { readonly text: string; readonly count: number; readonly voters: readonly VoterView[] }[];
+  /** Whose votes count as abstaining. */
+  readonly abstain: readonly VoterView[];
+  /** Who may vote and has no vote that counts. */
+  readonly notVoted: readonly VoterView[];
+  /** How many may vote. */
+  readonly voters: number;
+  /** Who must vote for any option to win. */
+  readonly required: readonly VoterView[];
+  readonly closes: string;
+  readonly quorum: number;
+  readonly pass: number;
+  /** Voting is over: at `closes`, or once everyone has voted. */
+  readonly over: boolean;
+  /** The option that wins, or leads while voting is open, counted from 1. */
+  readonly wins?: number;
+  /** The outcome in words, such as "Option 2, "Coffee" leads. 3 of 5 voted." */
+  readonly outcome: string;
+  /** Who signed the result that most signed, or the final one. */
+  readonly signed: readonly VoterView[];
+  /** How many signatures make a result final: more than half of the voters. */
+  readonly finalAt: number;
+  /** Whether more than half of the voters signed the same result. */
+  readonly final: boolean;
+  /** Who signed it, in words: "Signed by 2 of 5, final at 3." or "Final, signed by 4 of 5." Absent when nobody signed. */
+  readonly signing?: string;
+  /** What is odd about it, one sentence each, such as a vote that is not in the result. */
+  readonly notes: readonly string[];
+  /** Why the vote is broken, one sentence each. Absent when it is not. The count still stands. */
+  readonly broken?: readonly string[];
+  /** Whether the user may vote. When not, the count is only as far as their connections show it. */
+  readonly voter: boolean;
+  /** The user's own vote, when they have one. */
+  readonly mine?: number | "abstain";
+  /** What waits for the user: to vote, or to sign the result. */
+  readonly todo?: "vote" | "sign";
+  /** Only the voters can read it. */
+  readonly private: boolean;
+  /** Set when the motion was removed: the question is the one its results keep. */
+  readonly gone?: true;
+}
+
+/** The motions the user can see, those that wait for them first. */
+export interface Motions {
+  readonly motions: readonly MotionView[];
 }
 
 export interface Feed {
@@ -658,6 +740,12 @@ export type Acknowledged = Reacted;
 export interface Unacknowledged extends Unreacted {
   readonly confirmed?: true;
 }
+
+/** What marking something as trustworthy gives. There is no `key` when you had already marked that text. */
+export type Marked = Reacted;
+
+/** What taking a trust mark back gives. */
+export type Unmarked = Unreacted;
 
 /** What taking a reaction back gives: the feed, how many reactions were removed, and whether one was published. */
 export interface Unreacted extends Feed {

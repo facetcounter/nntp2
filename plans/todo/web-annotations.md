@@ -1,7 +1,7 @@
 # Web annotations
 
 Anything a user can publish, a post, a reply, a reaction or a
-[vote](../ready/group-votes.md), can be attached to a place on a web page. A browser extension shows what your
+[vote](../done/group-votes.md), can be attached to a place on a web page. A browser extension shows what your
 connections attached to the page you are on, as comments beside the element
 or the text they point at. It makes the whole web something to respond to,
 with the same identities, signatures and connections as everything else.

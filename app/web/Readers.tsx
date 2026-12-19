@@ -94,14 +94,18 @@ export function PersonBox(props: {
   );
 }
 
-/** Beside the box for a reply to something private, or an edit of it. Nothing for what is public. */
-export function SameReaders({ of, what }: { of: PrivateView | undefined; what: "reply" | "edit" }) {
+const SAME = {
+  reply: "Your reply is private, for the same people.",
+  edit: "It stays private, for the same people.",
+  mark: "Your mark is private, for the same people.",
+};
+
+/** Beside a reply to something private, an edit of it or a trust mark on it. Nothing for what is public. */
+export function SameReaders({ of, what }: { of: PrivateView | undefined; what: keyof typeof SAME }) {
   if (of === undefined) return null;
   return (
     <>
-      <p className="muted small">
-        {what === "reply" ? "Your reply is private, for the same people." : "It stays private, for the same people."}
-      </p>
+      <p className="muted small">{SAME[what]}</p>
       {of.leftOut.length > 0 && (
         <p className="warning small">
           You do not have the encryption key of everyone, so this leaves out: {readerNames(of.leftOut)}.

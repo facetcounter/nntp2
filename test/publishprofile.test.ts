@@ -23,6 +23,7 @@ import { voteCreate } from "../src/verbs/vote.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "../src/verbs/acknowledgement.ts";
+import { trustmarkCreate, trustmarkRemove } from "../src/verbs/trustmark.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
 import {
   repositoryDiscard,
@@ -165,6 +166,8 @@ test("nothing can be written before the profile is out, and all of it can after,
     [reactionRemove, { ref: SOMEONE, emoji: "👍" }],
     [acknowledgementCreate, { ref: SOMEONE }],
     [acknowledgementRemove, { ref: SOMEONE }],
+    [trustmarkCreate, { ref: SOMEONE }],
+    [trustmarkRemove, { ref: SOMEONE }],
     [messageCreate, { with: ["philLapsley"], text: "x" }],
     [
       motionCreate,

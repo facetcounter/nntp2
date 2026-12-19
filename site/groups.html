@@ -38,9 +38,11 @@
         </p>
         <div class="note">
           <p>
-            <strong>Only private posts and group messages are built.</strong> The rest of this page describes plans.
-            Each one is marked with how far it has got, and links to its file, where the open questions are. What is
-            decided about a plan can still change before it is built.
+            <strong
+              >Only private posts, group messages, votes, and saying how well you know a connection are built.</strong
+            >
+            The rest of this page describes plans. Each one is marked with how far it has got, and links to its file,
+            where the open questions are. What is decided about a plan can still change before it is built.
           </p>
         </div>
       </section>
@@ -139,10 +141,17 @@
             offers several options and names the members who may vote, which of them must, how many votes make a quorum,
             and what share an option needs to pass. Each vote is a signed item in the voter's own repository.
           </p>
+          <p>
+            Every reader counts the votes for themselves, from the files they have, and the same files give the same
+            count. A vote is not secret: everyone who can read the motion sees who voted for what. More than half of the
+            voters together can leave out a vote, or let in one that came late, though they cannot change a vote or make
+            one up. When someone voted twice, or a final result leaves out a vote that one of its signers had, the
+            reader says that the vote is broken, and still shows the count.
+          </p>
         </div>
         <div class="two">
           <div>
-            <h3>Decided so far</h3>
+            <h3>How it works</h3>
             <ul class="decided">
               <li>A motion is a choice among options, not only yes or no.</li>
               <li>The proposer chooses who can read the motion and its votes: everyone, or the members only.</li>
@@ -188,8 +197,8 @@
             <a data-plan="reputation" href="https://github.com/facetcounter/nntp2/tree/main/plans">Reputation</a>
             is how a reader could judge a key it has never dealt with, from what people it already trusts say about that
             key. The raw material exists already: a connection is a public, signed statement that says “I pull from this
-            key”. The first step is to let a connection carry something about the quality of the relationship, beyond
-            the fact that it exists.
+            key”. The first step is built: a connection can also say how well its owner knows and trusts the person, in
+            one of five steps. It is optional, anyone can read it, and it changes nothing else.
           </p>
           <p>
             Finding people worth reading is then a kind of gathering: collecting what is said about keys you do not

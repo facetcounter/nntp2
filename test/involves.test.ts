@@ -26,6 +26,11 @@ test("a thread involves whoever posted, replied or reacted, at any depth", () =>
   assert.equal(involves(t, new Set(["stranger"])), false);
 });
 
+test("a thread involves whoever marked something in it as trustworthy", () => {
+  const reply = { ...thread("brian"), trustmarks: [{ publicKey: "marker", mine: false }] };
+  assert.equal(involves(thread("facet", [], [reply]), new Set(["marker"])), true);
+});
+
 test("with several people chosen, a thread that any one of them is in counts", () => {
   const chosen = new Set(["brian", "phil"]);
   assert.equal(involves(thread("brian"), chosen), true);

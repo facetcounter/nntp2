@@ -21,6 +21,7 @@ import {
   signed,
   status,
   thread,
+  filterOf,
 } from "./testing.tsx";
 import { useCompose } from "./useCompose.ts";
 
@@ -120,15 +121,13 @@ describe("in the feed", () => {
     [item(ME, "x", { private: { to: [], leftOut: [] } }), "Only you can read this."],
   ])("a private post says who can read it: %#", async (shown, words) => {
     serve({ feed: feed(thread(shown)) });
-    show(<Feed filter={{ chosen: [], clear: vi.fn() } as unknown as Parameters<typeof Feed>[0]["filter"]} />);
+    show(<Feed filter={filterOf()} kind="posts" />);
     expect((await screen.findByText("Private.")).closest("p")!.textContent).toBe(`Private. ${words}`);
   });
 
   test("a public post says nothing of it, and nor does its reply box", async () => {
     serve({ feed: feed(thread(item(BRIAN, "x"))) });
-    const { user } = show(
-      <Feed filter={{ chosen: [], clear: vi.fn() } as unknown as Parameters<typeof Feed>[0]["filter"]} />,
-    );
+    const { user } = show(<Feed filter={filterOf()} kind="posts" />);
     await user.click(await screen.findByRole("button", { name: "Reply" }));
     expect(screen.queryByText(/private/i)).toBeNull();
   });
@@ -137,9 +136,7 @@ describe("in the feed", () => {
     const secret = item(ME, "x", { private: { to: [brian, phil], leftOut: [phil] } });
     serve({ feed: feed(thread(secret)) });
     vi.mocked(api.edit).mockResolvedValue(signed());
-    const { user } = show(
-      <Feed filter={{ chosen: [], clear: vi.fn() } as unknown as Parameters<typeof Feed>[0]["filter"]} />,
-    );
+    const { user } = show(<Feed filter={filterOf()} kind="posts" />);
     await user.click(await screen.findByRole("button", { name: "Reply" }));
     expect(screen.getByText("Your reply is private, for the same people.")).toBeDefined();
     expect(screen.getByText(/so this leaves out: phil\.$/)).toBeDefined();

@@ -23,6 +23,7 @@ import type {
   GroupView,
   ItemView,
   MessageView,
+  MotionView,
   PersonView,
   PublishState,
   ReactionView,
@@ -30,10 +31,12 @@ import type {
   Signed,
   Status,
   ThreadView,
+  VoterView,
 } from "../types.ts";
 import { api } from "./api.ts";
 import { createClient } from "./client.ts";
 import { mutationCache } from "./operations.ts";
+import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import type { FeedActions } from "./useFeedActions.ts";
 
 if (!vi.isMockFunction(api.status)) throw new Error('a test of the front end needs vi.mock("./api.ts")');
@@ -51,11 +54,16 @@ HTMLDialogElement.prototype.close = function () {
 // Nor can it open a popover, which it hides. A button opens and closes its own here, and nothing else closes one.
 HTMLElement.prototype.hidePopover = function () {
   this.style.display = "";
+  this.dispatchEvent(Object.assign(new Event("toggle"), { newState: "closed" }));
 };
 document.addEventListener("click", ({ target }) => {
   const button = (target as Element).closest("button[popovertarget]");
   const popover = button && document.getElementById(button.getAttribute("popovertarget")!);
-  if (popover) popover.style.display = popover.style.display === "" ? "block" : "";
+  if (!popover) return;
+  popover.style.display = popover.style.display === "" ? "block" : "";
+  popover.dispatchEvent(
+    Object.assign(new Event("toggle"), { newState: popover.style.display === "" ? "closed" : "open" }),
+  );
 });
 
 // Nor does it scroll.
@@ -183,6 +191,52 @@ export const thread = (
 ): ThreadView => ({ item: shown, replies, reactions });
 
 export const feed = (...threads: ThreadView[]): Feed => ({ threads, ghosts: {} });
+
+/** A voter, as a vote names them. */
+export const voter = (publicKey: string, name?: string): VoterView => ({
+  publicKey,
+  ...(name === undefined || publicKey === ME ? {} : { name }),
+  me: publicKey === ME,
+});
+
+/**
+ * Phil's vote among you, Brian and Phil on tea or coffee, which closes on
+ * Tuesday, with Brian's vote for coffee and nothing for you to do but vote.
+ * A field that `change` sets to undefined is left out.
+ */
+export const motion = (change: MotionChange = {}): MotionView =>
+  Object.fromEntries(
+    Object.entries({ ...MOTION, ...change }).filter(([, v]) => v !== undefined),
+  ) as unknown as MotionView;
+
+/** A change to a vote. Undefined leaves a field out. */
+export type MotionChange = { readonly [K in keyof MotionView]?: MotionView[K] | undefined };
+
+const MOTION: MotionView = {
+  key: `${PHIL}/vote/1`,
+  title: "Tea or coffee?",
+  text: "For the meeting.",
+  options: [
+    { text: "Tea", count: 0, voters: [] },
+    { text: "Coffee", count: 1, voters: [voter(BRIAN, "brian")] },
+  ],
+  abstain: [],
+  notVoted: [voter(ME), voter(PHIL, "phil")],
+  voters: 3,
+  required: [],
+  closes: TUESDAY,
+  quorum: 2,
+  pass: 50,
+  over: false,
+  outcome: "No decision yet: fewer than 2 voted. 1 of 3 voted.",
+  signed: [],
+  finalAt: 2,
+  final: false,
+  notes: [],
+  voter: true,
+  todo: "vote",
+  private: false,
+};
 
 /** A ghost whom nobody answers and nobody else follows, unless `change` says. */
 export const ghost = (publicKey: string, change: Partial<GhostView> = {}): GhostView => ({
@@ -384,3 +438,20 @@ export async function expectAccessible(container: Element): Promise<void> {
   });
   expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${v.help}\n  ${n.html}`))).toEqual([]);
 }
+
+/** A filter with `chosen` chosen, and `you` when it says so, which does nothing when it is changed unless `change` says. */
+export const filterOf = (
+  chosen: readonly ConnectionView[] = [],
+  change: Partial<ConnectionFilter> = {},
+): ConnectionFilter => {
+  const you = change.you ?? false;
+  return {
+    chosen,
+    you,
+    toggleYou: vi.fn(),
+    people: new Set([...chosen.map((c) => c.connection.publicKey), ...(you ? [ME] : [])]),
+    toggle: vi.fn(),
+    clear: vi.fn(),
+    ...change,
+  };
+};

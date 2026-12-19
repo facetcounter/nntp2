@@ -143,7 +143,7 @@ What a command is called, what it takes and how it prints are in the
 | `bytes.ts`         | `keepOwnBytes`, `keepBytesOf` |
 | `profile.ts`       | The profile and its `connection` lines |
 | `repository.ts`    | `initRepository`, `claimDir`, `ownStatus` |
-| `items.ts`         | `writeOwnItem`, `writeOwnPost`, edits, removals, reactions, acknowledgements |
+| `items.ts`         | `writeOwnItem`, `writeOwnPost`, edits, removals, reactions, acknowledgements, trust marks |
 | `upgrade.ts`       | `upgradeOwn` |
 | `host.ts`          | `afterSent`, which asks what the host has, and `sentOf` |
 | `place.ts`         | Where the user publishes, and the old place while they move |

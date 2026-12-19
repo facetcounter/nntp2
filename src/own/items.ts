@@ -1,5 +1,5 @@
 /**
- * The user's own items: posts, replies, edits, reactions, acknowledgements and removals.
+ * The user's own items: posts, replies, edits, reactions, acknowledgements, trust marks and removals.
  * Takes every path as an argument. See `src/config.ts` for where they are.
  */
 import fs from "node:fs/promises";
@@ -23,6 +23,7 @@ import type { Reader } from "../private.ts";
 import { ID, type Ref } from "../ref.ts";
 import { encryptionOf } from "../seal.ts";
 import { readTree, spareFiles } from "../tree.ts";
+import { isTrustmark, markedHash, textHash, TRUSTMARK_TYPE } from "../trustmark.ts";
 import { keepOwnBytes } from "./bytes.ts";
 import { changing } from "./lock.ts";
 import { readOwnProfile } from "./profile.ts";
@@ -251,6 +252,7 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     if (isReaction(latest)) throw new Error("a reaction cannot be edited. Remove it and react again.");
     if (isAcknowledgement(latest))
       throw new Error("an acknowledgement cannot be edited. Remove it and acknowledge again.");
+    if (isTrustmark(latest)) throw new Error("a trust mark cannot be edited. Remove it and mark the item again.");
     if ((latest.to === undefined) !== (change.readers === undefined)) {
       throw new Error("an edit cannot make private content public, or public content private");
     }
@@ -377,6 +379,57 @@ export async function unacknowledge(meDir: string, identity: Identity, ref: Ref)
   return changing(meDir, async () => {
     await keepOwnBytes(meDir, identity.publicKey);
     const ids = new Set((await ownAcknowledgements(meDir, identity, ref)).map((item) => item.key.id));
+    for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
+    return [...ids];
+  });
+}
+
+/** The user's trust marks on the content `ref` names, whichever version. */
+async function ownTrustmarks(meDir: string, identity: Identity, ref: Ref): Promise<Item[]> {
+  const { items } = await readTree(meDir, identity.publicKey, { encryption: await encryptionOf(identity) });
+  return items.filter(
+    (item) => isTrustmark(item) && item.refs[0]!.author === ref.author && item.refs[0]!.id === ref.id,
+  );
+}
+
+/**
+ * Marks the text of `item`, by someone else, as trustworthy, and removes the
+ * user's marks on any other text of that content. If they already marked this
+ * text of this version, writes nothing and returns undefined. With `readers`, it is
+ * private, as in `NewItem`. See "Trust marks" in docs/format.md.
+ */
+export async function markTrustworthy(
+  meDir: string,
+  identity: Identity,
+  item: Item,
+  readers?: readonly Reader[],
+): Promise<ItemKey | undefined> {
+  return changing(meDir, async () => {
+    await keepOwnBytes(meDir, identity.publicKey);
+    const hash = await textHash(item);
+    const before = await ownTrustmarks(meDir, identity, item.key);
+    if (before.some((mark) => mark.refs[0]!.version === item.key.version && markedHash(mark) === hash))
+      return undefined;
+    const key = await writeOwnItem(meDir, identity, {
+      type: TRUSTMARK_TYPE,
+      refs: [item.key],
+      body: new TextEncoder().encode(hash),
+      ...(readers === undefined ? {} : { readers }),
+    });
+    // Only once the new one is there, so that a failure never leaves the user with none.
+    for (const id of new Set(before.map((mark) => mark.key.id))) await removeOwnItem(meDir, identity.publicKey, id);
+    return key;
+  });
+}
+
+/**
+ * Removes the user's trust marks on the content `ref` names, whichever
+ * version, from their own tree. Returns the id of each that it removed. Copies may remain.
+ */
+export async function unmarkTrustworthy(meDir: string, identity: Identity, ref: Ref): Promise<string[]> {
+  return changing(meDir, async () => {
+    await keepOwnBytes(meDir, identity.publicKey);
+    const ids = new Set((await ownTrustmarks(meDir, identity, ref)).map((mark) => mark.key.id));
     for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
     return [...ids];
   });

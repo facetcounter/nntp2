@@ -68,7 +68,7 @@ export const VERBS: readonly Verb[] = [
     name: "repository publish",
     changes: true,
     context: "publishing",
-    does: "Verifies your tree, then commits and pushes it. It asks first, every time, because publishing is permanent. Your profile needs no asking again: it goes out by itself each time you change it.",
+    does: "Verifies your tree, then commits and pushes it. It asks first, because publishing is permanent, unless you chose to publish everything at once. Your profile needs no asking again: it goes out by itself each time you change it.",
   },
   {
     name: "repository discard",
@@ -231,10 +231,28 @@ export const VERBS: readonly Verb[] = [
     does: "Takes your acknowledgement or your confirmation back by deleting your file. A confirmation of yours that someone else holds keeps its copy.",
   },
   {
+    name: "trustmark create",
+    changes: true,
+    context: "signing",
+    does: "Says, to everyone who follows you, that you believe what one version of someone's post or reply says: it signs a hash of that text. If the author changes the text, your mark does not carry over.",
+  },
+  {
+    name: "trustmark remove",
+    changes: true,
+    context: "removing",
+    does: "Takes your mark back by deleting your file, whichever version it is for. It says whether it was ever published: then copies may remain.",
+  },
+  {
     name: "motion create",
     changes: true,
     context: "signing",
     does: "Starts a vote: a question with options, the people who may vote, and when it closes. They have to be connections who added you.",
+  },
+  {
+    name: "motion list",
+    changes: false,
+    context: "reading",
+    does: "Lists the votes you can see, counted from what you have: those that wait for you first.",
   },
   {
     name: "motion pull",

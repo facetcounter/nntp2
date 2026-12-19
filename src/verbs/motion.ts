@@ -1,5 +1,5 @@
 /** Motions: a question that the people it names vote on. See "Votes" in docs/format.md. */
-import type { Ballot, Count, MotionFields, Voter } from "../ballot.ts";
+import type { Ballot, MotionFields, Voter } from "../ballot.ts";
 import { problemOf } from "../copies.ts";
 import { readStrangers } from "../groups.ts";
 import { motionsIn, readVoterCopies, strangersOf, votersToRead } from "../motions.ts";
@@ -9,9 +9,10 @@ import type { Reader } from "../private.ts";
 import { connectionsCalled, type Profile } from "../profile.ts";
 import { formatRef, type Ref } from "../ref.ts";
 import { readProfiles } from "../tree.ts";
-import type { PulledVoters, Signed } from "../views.ts";
-import { feedOf, readLibrary } from "./feed.ts";
-import { field, flagField, onlyFields, refField, textField, titleField } from "./input.ts";
+import type { Motions, MotionView, PulledVoters, Signed } from "../views.ts";
+import { motionViews } from "../votes.ts";
+import { feedOf, readLibrary, votingItems } from "./feed.ts";
+import { field, flagField, nothing, onlyFields, refField, textField, titleField } from "./input.ts";
 import { addressOf } from "./message.ts";
 import { nameOf, ownKeyNotes } from "./readers.ts";
 import { defineVerb, NotFound, type Paths, publishedUser, readyUser, Refused, statusOf } from "./verb.ts";
@@ -97,23 +98,6 @@ export function readersLike(user: User, found: Found): Reader[] | undefined {
   return readers;
 }
 
-/** The outcome in words, as the count has it now. */
-export function outcomeText(ballot: Ballot, count: Count, names: (publicKey: string) => string): string {
-  const { outcome } = count;
-  const cast = count.votes.length;
-  const of = `${cast} of ${ballot.voters.length} voted`;
-  if (outcome.wins !== undefined) {
-    const option = `Option ${outcome.wins}, "${ballot.options[outcome.wins - 1]}"`;
-    return `${option} ${count.final !== undefined ? "won" : count.over ? "wins" : "leads"}. ${of}.`;
-  }
-  const why = [
-    ...(outcome.tooFew ? [`fewer than ${ballot.quorum} voted`] : []),
-    ...outcome.missing.map((key) => `${names(key)} has to vote and did not`),
-    ...(outcome.short ? [`no option has more than ${ballot.pass}% of the votes that are not abstentions`] : []),
-  ];
-  return `No decision${count.over ? "" : " yet"}: ${why.join(", ")}. ${of}.`;
-}
-
 /** The voters as the user names them, each a connection. Refuses anyone else. */
 function votersCalled(profile: Profile, names: readonly string[]): string[] {
   return names.map((name) => {
@@ -158,6 +142,27 @@ interface NewMotion {
   /** The user does not vote. */
   readonly notVoting: boolean;
 }
+
+/**
+ * Each motion the user can see, counted: first those that wait for the user,
+ * then the open ones, closing first, then those that are over, the latest
+ * first. No network.
+ */
+export const motionList = defineVerb<void, Motions>({
+  thing: "motion",
+  action: "list",
+  changes: false,
+  input: nothing,
+  async run(paths) {
+    const library = await readLibrary(paths);
+    const { profile, names, options } = library;
+    const items = await votingItems(paths, library);
+    const views = await motionViews(items, profile.publicKey, names, options.connections, new Date().toISOString());
+    const rank = (m: MotionView) => (m.todo !== undefined ? 0 : m.over ? 2 : 1);
+    const closes = (m: MotionView) => Date.parse(m.closes) * (m.over ? -1 : 1);
+    return { motions: [...views.values()].sort((a, b) => rank(a) - rank(b) || closes(a) - closes(b)) };
+  },
+});
 
 /** Signs a motion. The user is a voter unless `notVoting`. */
 export const motionCreate = defineVerb<NewMotion, Signed>({

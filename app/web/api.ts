@@ -11,8 +11,10 @@ import type {
   GhostProgress,
   Ghosts,
   Groups,
+  Marked,
   MovedConnection,
   MovedRepository,
+  PulledVoters,
   Publishes,
   PublishState,
   Reacted,
@@ -21,11 +23,14 @@ import type {
   SentMessage,
   ServerState,
   Signed,
+  SignedResult,
   Status,
   Troubleshooting,
   Trust,
   Unacknowledged,
+  Unmarked,
   Unreacted,
+  Voted,
 } from "../types.ts";
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
@@ -42,6 +47,21 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
 export interface PostImage {
   readonly data: string;
   readonly alt: string;
+}
+
+/** A new vote, as `motion create` takes it. `closes` is a time in UTC. */
+export interface NewVote {
+  readonly title: string;
+  readonly text: string;
+  readonly options: readonly string[];
+  /** The public key of each voter but the user. */
+  readonly voters: readonly string[];
+  readonly required: readonly string[];
+  readonly closes: string;
+  readonly quorum?: number;
+  readonly pass?: number;
+  readonly private: boolean;
+  readonly notVoting: boolean;
 }
 
 /** When to publish. "At once" needs a yes, and the `hash` of the state that the user saw. */
@@ -116,9 +136,20 @@ export const api = {
   /** Acknowledges the version `ref` names, or confirms it when it is an acknowledgement of your own item. */
   acknowledge: (ref: string) => call<Acknowledged>("POST", "acknowledgement/create", { ref }),
   unacknowledge: (ref: string) => call<Unacknowledged>("POST", "acknowledgement/remove", { ref }),
+  /** Marks the version `ref` names as trustworthy, in place of a mark of yours on another text of it. */
+  trust: (ref: string) => call<Marked>("POST", "trustmark/create", { ref }),
+  untrust: (ref: string) => call<Unmarked>("POST", "trustmark/remove", { ref }),
   /** `leaveOut` signs a private one again although some of its readers cannot be reached. */
   edit: (request: { ref: string; title?: string; text: string; leaveOut?: boolean }) =>
     call<Signed>("POST", "item/edit", request),
+  /** Starts a vote. The user votes too, unless `notVoting`. */
+  startVote: (request: NewVote) => call<Signed>("POST", "motion/create", request),
+  /** Votes, once and for good. `ref` is the motion. */
+  vote: (request: { ref: string; choice: number | "abstain" }) => call<Voted>("POST", "vote/create", request),
+  /** Without `shown`, signs nothing and gives the result to show. With it, signs that result and nothing else. */
+  signResult: (request: { ref: string; shown?: string }) => call<SignedResult>("POST", "result/create", request),
+  /** Reads the voters you do not follow, of `ref`. A result with a `question` read nothing, and `confirm` is a yes. */
+  pullVoters: (request: { ref: string; confirm?: boolean }) => call<PulledVoters>("POST", "motion/pull", request),
   /** Removes every version when `ref` names none, and otherwise only the one it names. */
   remove: (ref: string) => call<RemovedItem>("POST", "item/remove", { ref }),
   /** Removes an image of yours that no post uses. */

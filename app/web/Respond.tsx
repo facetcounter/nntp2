@@ -13,18 +13,20 @@ function reactionLabel({ emoji, count, names }: ReactionView): string {
   return names.length === 0 ? shown : `${shown}, ${new Intl.ListFormat().format(names)}`;
 }
 
-/** The reactions on one item, the emoji to add, and the reply box. */
+/** The reactions on one item, the emoji to add, and the reply box. `children` is what else it can do, beside "Reply". */
 export function Respond({
   reactions,
   refKey,
   isPrivate,
   actions,
+  children,
 }: {
   reactions: readonly ReactionView[];
   refKey: string;
   /** Who can read what this responds to, when not everyone can. */
   isPrivate: PrivateView | undefined;
   actions: FeedActions;
+  children?: React.ReactNode;
 }) {
   const { replying, text, setText, opener, box, picker, add, ...respond } = useRespond(refKey, actions);
   const pickerId = useId();
@@ -51,6 +53,7 @@ export function Respond({
         <button ref={opener} className="link small" onClick={respond.toggle}>
           Reply
         </button>
+        {children}
       </div>
       <div ref={picker} id={pickerId} popover="auto" className="picker">
         <div className="row reactions">

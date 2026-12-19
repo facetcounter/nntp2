@@ -328,12 +328,13 @@ export async function findConnections(own: Profile, who: string, branch?: string
   const found = await Promise.all(
     locations.map(async (location): Promise<Found> => {
       try {
-        const { publicKey, handle } = await profileAt(location, branch);
+        const { publicKey, handle, bio } = await profileAt(location, branch);
         const problem = whyNot(own, publicKey);
         return {
           location,
           publicKey,
           ...(handle === undefined ? {} : { handle }),
+          ...(bio.trim() === "" ? {} : { bio }),
           ...(problem === undefined ? {} : { problem }),
         };
       } catch (e) {

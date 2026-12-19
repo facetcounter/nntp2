@@ -11,14 +11,17 @@ import {
   type Threads,
 } from "../feed.ts";
 import { movedNames } from "../connections.ts";
+import { readVoterCopies, strangersOf } from "../motions.ts";
+import { motionsIn, motionViews } from "../votes.ts";
 import { checksOf, locationsOf, type Lookup, lookupsOf, type PostCheck } from "../ghosts.ts";
 import { addedByFetch } from "../git.ts";
 import type { Item } from "../item.ts";
 import { dirName, type Profile } from "../profile.ts";
 import { formatRef, type Ref } from "../ref.ts";
 import { sentOf } from "../own/host.ts";
-import { encryptionOf } from "../seal.ts";
+import { type Encryption, encryptionOf } from "../seal.ts";
 import { readProfiles, readTrees } from "../tree.ts";
+import { markedTexts } from "../trustmark.ts";
 import type { Feed, GhostCheck, StandInView } from "../views.ts";
 import { nothing } from "./input.ts";
 import { defineVerb, type Paths, readyUser } from "./verb.ts";
@@ -31,6 +34,8 @@ export interface Library {
   readonly profiles: ReadonlyMap<string, Profile>;
   readonly names: ReadonlyMap<string, string>;
   readonly options: FeedOptions & { readonly connections: ReadonlySet<string> };
+  /** To open what the copies of voters who are not connections hold. */
+  readonly encryption: Encryption;
 }
 
 /** Reads the trees on disk. No network. What was sealed in each private item is kept in memory: see `openContent`. */
@@ -49,6 +54,7 @@ export async function readLibrary(paths: Paths): Promise<Library> {
     profiles,
     names: feedNames(profile),
     options: { encryptKeys, connections: new Set(connections.map((c) => c.publicKey)) },
+    encryption,
   };
 }
 
@@ -58,7 +64,19 @@ export async function threadsOf(
 ): Promise<{ library: Library; built: Threads; checks: Record<string, GhostCheck> }> {
   const library = await readLibrary(paths);
   const { profile, names, options } = library;
-  const { items, followed, checks } = withReplies(library, checksOf(paths.meDir), lookupsOf(paths.meDir));
+  const withCopies = await votingItems(paths, library);
+  const { items, followed, checks } = withReplies(
+    { ...library, items: withCopies },
+    checksOf(paths.meDir),
+    lookupsOf(paths.meDir),
+  );
+  const motions = await motionViews(
+    withCopies,
+    profile.publicKey,
+    names,
+    options.connections,
+    new Date().toISOString(),
+  );
   const { placed, problems } = placedBy(lookupsOf(paths.meDir));
   const sent = sentOf(paths.meDir, profile.publicKey);
   const built = buildThreads(items, profile.publicKey, names, {
@@ -66,6 +84,8 @@ export async function threadsOf(
     followed,
     placed,
     standIn: standInOf(library, problems),
+    motions,
+    texts: await markedTexts(items),
     ...(sent === undefined ? {} : { sent: ({ author, id }) => sent(`${author}/${id}/`) }),
   });
   return { library, built, checks };
@@ -94,6 +114,17 @@ export async function feedOf(paths: Paths): Promise<Feed> {
     ghosts: countGhosts(ghostContent, added),
     ...(Object.keys(checks).length === 0 ? {} : { checks }),
   };
+}
+
+/**
+ * The library's items, with the votes and results on its motions that the
+ * copies of voters who are not connections hold. No network.
+ */
+export async function votingItems(paths: Paths, { profile, items, encryption }: Library): Promise<Item[]> {
+  const motions = motionsIn(items);
+  if (motions.length === 0) return [...items];
+  const copies = await readVoterCopies(paths.membersDir, strangersOf(profile, motions).keys(), motions, encryption);
+  return [...items, ...copies.items];
 }
 
 /**

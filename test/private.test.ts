@@ -1,6 +1,6 @@
 /** Private items: who can open one, and what makes one missing. See "Private items" in docs/format.md. */
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { type Item, type NewItem, REACTION_TYPE, readItem, writeItem } from "../src/item.ts";
 import { type Bytes, concat, type Identity, newIdentity, toHex } from "../src/keys.ts";
 import { isSealed, PRIVATE_TYPE, type Reader } from "../src/private.ts";
@@ -248,5 +248,128 @@ test("a key that cannot be sealed to is not usable, and asking never throws", as
   assert.ok(await isUsable(good));
   for (const bad of ["", "00", "f".repeat(2432), "0".repeat(2432), good.toUpperCase(), good.slice(2)]) {
     assert.equal(await isUsable(bad), false, bad.slice(0, 8));
+  }
+});
+
+const PRIVATE_HEADERS = [
+  ["id", "a".repeat(32)],
+  ["version", "1"],
+  ["created", "2026-12-14T09:00:00Z"],
+  ["type", PRIVATE_TYPE],
+] as const;
+
+/** `seal`, which also gives the content key that it keeps to itself: the first 32 random bytes it asks for. */
+async function sealKeeping(keys: readonly string[], inner: Bytes): Promise<{ bytes: Bytes; contentKey: Bytes }> {
+  const made: Bytes[] = [];
+  const real = crypto.getRandomValues.bind(crypto);
+  const random = mock.method(crypto, "getRandomValues", (array: Bytes) => {
+    made.push(real(array));
+    return array;
+  });
+  try {
+    const bytes = await seal(KEY, keys, inner);
+    return { bytes, contentKey: made.find((a) => a.length === 32)! };
+  } finally {
+    random.mock.restore();
+  }
+}
+
+/**
+ * The commitment and salt of `bytes`, with `slots` and with `padded` sealed under
+ * their content key. It encrypts a second text with the key that `bytes` used,
+ * which only a test may do.
+ */
+async function rebuilt(bytes: Bytes, contentKey: Bytes, slots: readonly Bytes[], padded: Bytes): Promise<Bytes> {
+  const { commit, salt } = partsOf(bytes);
+  const before = concat(commit, new Uint8Array([slots.length]), ...slots, salt);
+  const secret = await crypto.subtle.importKey("raw", contentKey, "HKDF", false, ["deriveKey"]);
+  const postKey = await crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt, info: text(`nntp2 private post 1${KEY}`) },
+    secret,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt"],
+  );
+  const iv = new Uint8Array(12);
+  return concat(
+    before,
+    new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: before }, postKey, padded)),
+  );
+}
+
+/** `size` bytes: `length` as 4 bytes, big-endian, then `inner`, then zeros. */
+function padded(length: number, inner: Bytes, size = 1024): Bytes {
+  const out = new Uint8Array(size);
+  new DataView(out.buffer).setUint32(0, length);
+  out.set(inner, 4);
+  return out;
+}
+
+test("a slot whose X25519 half is weak is someone else's, and every reader still opens the item", async () => {
+  const { bytes, contentKey } = await sealKeeping(await keysOf(brian, phil), text("hello"));
+  // The last 32 of the 1,120 bytes are the X25519 half. Zeros there make decapsulation throw, for every key.
+  const weak = new Uint8Array(1168).fill(7);
+  weak.fill(0, 1088, 1120);
+  // First, so that each reader tries it before their own.
+  const body = await rebuilt(bytes, contentKey, [weak, ...partsOf(bytes).slots], padded(5, text("hello")));
+  for (const who of [brian, phil]) assert.equal(str((await opens(who, body))!.text), "hello");
+  assert.equal(await opens(stranger, body), undefined);
+  assert.ok(isSealed(await readAs(stranger, await signedWith(brian, PRIVATE_HEADERS, body))));
+});
+
+test("a private item with no slots is wrong, and anyone can see that without a key", async () => {
+  const { commit, salt, sealed } = partsOf(await seal(KEY, await keysOf(phil), text("hello")));
+  const none = concat(commit, new Uint8Array([0]), salt, sealed);
+  await invalid(opens(phil, none), /at least one reader/);
+  await invalid(readItem(await signedWith(brian, PRIVATE_HEADERS, none)), /at least one reader/);
+});
+
+test("a sealed text whose length runs past its padding does not open", async () => {
+  const { bytes, contentKey } = await sealKeeping(await keysOf(brian, phil), text("hello"));
+  const { slots } = partsOf(bytes);
+  const full = text("x".repeat(1020));
+  assert.equal(str((await opens(phil, await rebuilt(bytes, contentKey, slots, padded(1020, full))))!.text), str(full));
+  for (const length of [1021, 0xffffffff]) {
+    await invalid(opens(phil, await rebuilt(bytes, contentKey, slots, padded(length, full))), /cut short/);
+  }
+});
+
+test("a header inside a private item that holds a carriage return is wrong", async () => {
+  const inner = text(`nntp2: ${FORMAT}\ntype: text/plain\ntitle: hi\r\nto: ${phil.publicKey}\n\nhi`);
+  const raw = await signedWith(brian, PRIVATE_HEADERS, await seal(KEY, await keysOf(brian, phil), inner));
+  await invalid(readAs(phil, raw), /bad header line/);
+});
+
+test("the slots are in an order that does not say which is the author's", async () => {
+  const at: number[] = [];
+  for (let i = 0; i < 24; i++) {
+    const { commit, slots, salt, sealed } = partsOf(await seal(KEY, await keysOf(brian, phil), text("hello")));
+    // A file with only Brian's slot is one that he can tell was changed. With another, it is not his.
+    const mine = await Promise.all(
+      slots.map((slot) =>
+        opens(brian, concat(commit, new Uint8Array([1]), slot, salt, sealed)).then(
+          () => false,
+          () => true,
+        ),
+      ),
+    );
+    at.push(mine.indexOf(true));
+  }
+  assert.deepEqual(new Set(at), new Set([0, 1]));
+});
+
+test("anyone can see, without a key, a private item whose sealed text is not padded to a power of two", async () => {
+  const { bytes, contentKey } = await sealKeeping(await keysOf(brian, phil), text("hello"));
+  const { slots } = partsOf(bytes);
+  const sealedIn = async (size: number) => rebuilt(bytes, contentKey, slots, padded(5, text("hello"), size));
+  assert.equal(str((await opens(phil, await sealedIn(2048)))!.text), "hello");
+  for (const body of [
+    await sealedIn(1025),
+    await sealedIn(1536),
+    await sealedIn(2047),
+    concat(bytes, new Uint8Array(1)),
+  ]) {
+    await invalid(readItem(await signedWith(brian, PRIVATE_HEADERS, body)), /power of two/);
+    await invalid(opens(phil, body), /power of two/);
   }
 });

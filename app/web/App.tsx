@@ -5,6 +5,7 @@ import { ErrorText, Notice, PublicKey } from "./common.tsx";
 import { ConnectionsBar } from "./Connections.tsx";
 import { ConnectionsPage } from "./ConnectionsPage.tsx";
 import { Compose } from "./Compose.tsx";
+import { StartVote } from "./StartVote.tsx";
 import { Feed } from "./Feed.tsx";
 import { GhostPage } from "./GhostPage.tsx";
 import { content, moveFocus } from "./focus.ts";
@@ -16,7 +17,7 @@ import { SyncBar } from "./Publish.tsx";
 import { useServer, useStatus } from "./queries.ts";
 import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
-import { PAGES, useGhostsPage, useOpenGroup, usePage } from "./usePage.ts";
+import { type Page, PAGES, useGhostsPage, useOpenGroup, usePage } from "./usePage.ts";
 import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
 
@@ -54,11 +55,6 @@ export function App() {
         {ready && (
           <a className="me" href={PAGES.profile} aria-current={page === "profile" ? "page" : undefined}>
             <strong>{status.profile!.handle ?? "(no handle)"}</strong> <PublicKey id={status.profile!.publicKey} />
-          </a>
-        )}
-        {ready && (
-          <a className="messages-link" href={PAGES.messages} aria-current={page === "messages" ? "page" : undefined}>
-            Messages
           </a>
         )}
         {ready && (
@@ -126,7 +122,26 @@ function Branch({ name }: { name: string | undefined }) {
   );
 }
 
-/** Your connections at the side, and beside them the feed, your messages, or one of the other pages. */
+/** The homes of what you read and write, each a tab: the one that is open continues into the frame around its page. */
+const HOMES = [
+  ["feed", "Posts"],
+  ["votes", "Votes"],
+  ["messages", "Messages"],
+] as const;
+
+function Homes({ page }: { page: Page }) {
+  return (
+    <nav className="homes" aria-label="Posts, votes and messages">
+      {HOMES.map(([home, name]) => (
+        <a key={home} href={PAGES[home]} aria-current={page === home ? "page" : undefined}>
+          {name}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** Your connections at the side, and beside them your posts, votes or messages, or one of the other pages. */
 function Ready({ status, error }: { status: Status; error: Error | null }) {
   const page = usePage();
   const ghosts = useGhostsPage();
@@ -136,8 +151,8 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
   const filter = useConnectionFilter();
   const toggle = (publicKey: string) => {
     filter.toggle(publicKey);
-    // Choosing someone is asking to see the feed.
-    location.hash = PAGES.feed;
+    // Choosing someone is asking to see what they are part of: the votes when those show, and the posts from anywhere else.
+    if (page !== "votes") location.hash = PAGES.feed;
   };
   return (
     <div className="layout">
@@ -151,45 +166,54 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
       </div>
       <div className="column">
         <SyncBar />
-        {/* Hidden and not taken out, so that a post being written is still there after a look at another page. */}
-        <main hidden={page !== "feed"} tabIndex={-1}>
-          <ErrorText error={error} />
-          {/* A new post shows at once, also when the connections chosen have no part in it. */}
-          <Compose onPosted={filter.clear} />
-          <Feed filter={filter} />
-        </main>
-        {/* Read only once it is asked for, and then hidden and not taken out, for the same reason. */}
-        {messagesOpened && (
-          <main hidden={page !== "messages"} tabIndex={-1}>
+        <Homes page={page} />
+        <div className="home">
+          {/* Hidden and not taken out, so that a post being written is still there after a look at another page. */}
+          <main hidden={page !== "feed"} tabIndex={-1}>
             <ErrorText error={error} />
-            <Messages open={group} shown={page === "messages"} />
+            {/* A new post shows at once, also when the connections chosen have no part in it. */}
+            <Compose onPosted={filter.clear} />
+            <Feed filter={filter} kind="posts" />
           </main>
-        )}
-        {/* Hidden once it was open, for the same reason, and so that "Test all" goes on. */}
-        {connectionsOpened && (
-          <main hidden={page !== "connections"} tabIndex={-1}>
+          {/* Hidden for the same reason: a vote being written, or a reply under one. */}
+          <main hidden={page !== "votes"} tabIndex={-1}>
             <ErrorText error={error} />
-            <ConnectionsPage />
+            <StartVote />
+            <Feed filter={filter} kind="votes" />
           </main>
-        )}
-        {ghosts !== undefined && (
-          <main tabIndex={-1}>
-            <ErrorText error={error} />
-            <GhostPage key={ghosts.connection} connection={ghosts.connection} ghost={ghosts.ghost} />
-          </main>
-        )}
-        {page === "profile" && (
-          <main tabIndex={-1}>
-            <ErrorText error={error} />
-            <Profile status={status} />
-          </main>
-        )}
-        {page === "preferences" && (
-          <main tabIndex={-1}>
-            <ErrorText error={error} />
-            <Preferences ready />
-          </main>
-        )}
+          {/* Read only once it is asked for, and then hidden and not taken out, for the same reason. */}
+          {messagesOpened && (
+            <main hidden={page !== "messages"} tabIndex={-1}>
+              <ErrorText error={error} />
+              <Messages open={group} shown={page === "messages"} />
+            </main>
+          )}
+          {/* Hidden once it was open, for the same reason, and so that "Test all" goes on. */}
+          {connectionsOpened && (
+            <main hidden={page !== "connections"} tabIndex={-1}>
+              <ErrorText error={error} />
+              <ConnectionsPage />
+            </main>
+          )}
+          {ghosts !== undefined && (
+            <main tabIndex={-1}>
+              <ErrorText error={error} />
+              <GhostPage key={ghosts.connection} connection={ghosts.connection} ghost={ghosts.ghost} />
+            </main>
+          )}
+          {page === "profile" && (
+            <main tabIndex={-1}>
+              <ErrorText error={error} />
+              <Profile status={status} />
+            </main>
+          )}
+          {page === "preferences" && (
+            <main tabIndex={-1}>
+              <ErrorText error={error} />
+              <Preferences ready />
+            </main>
+          )}
+        </div>
       </div>
     </div>
   );

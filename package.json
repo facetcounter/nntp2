@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Signed content and responses, published as static files",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "engines": {
     "node": ">=26"
@@ -16,7 +17,7 @@
     "web-guides": "node scripts/web-guides.ts",
     "themes": "node scripts/themes.ts",
     "site": "node scripts/site.ts",
-    "test": "node --experimental-test-module-mocks --test \"test/**/*.test.ts\" && vitest run",
+    "test": "node --experimental-test-module-mocks --test-reporter=./test/reporter.ts --test \"test/**/*.test.ts\" && vitest run",
     "format": "prettier --write .",
     "lint": "eslint .",
     "typecheck": "tsc && tsc -p app/web && tsc -p site",

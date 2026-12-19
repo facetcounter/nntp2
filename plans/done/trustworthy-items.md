@@ -203,3 +203,40 @@ accept it, and say so.
 2. Phil edits the post, and after a fetch facetcounter-test sees that Brian
    marked a different version.
 3. `npm run check` and `npm run walkthrough` pass.
+
+## Result
+
+Built as planned. What it touched:
+
+1. `docs/format.md`: "Trust marks" after "Acknowledgements", the type in the
+   table of headers, the rule that a `thread` on one is ignored, and a note on
+   open question 3.
+2. `src/trustmark.ts`, new: the type, the rules, `textHash` and `markedTexts`.
+   `src/item.ts` calls the rules, and has `canBeMarked`.
+3. `src/own/items.ts`: `markTrustworthy` and `unmarkTrustworthy`. `edit` refuses
+   a mark. `src/own/publish.ts` calls one "your trust mark".
+4. `src/feed.ts` and `src/views.ts`: `trustmarks` on a `ThreadView`, each with
+   `otherText` when it does not hold. `src/ghosts.ts` and `src/answers.ts` leave
+   marks out of replies and counts.
+5. `src/verbs/trustmark.ts`, its commands, the two lines in `feed show`,
+   `site/verbs.ts`, and the words in `src/privacy.ts`.
+6. The app: `app/web/Trustmarks.tsx` and `useTrustmark.ts`, in `Thread.tsx` and
+   beside "Reply" in `Respond.tsx`, and `involves.ts`.
+7. Scenario 40 in `scripts/walkthrough.ts` and `docs/walkthrough.md`.
+8. Tests: `test/trustmarks.test.ts`, `app/web/Trustmarks.test.tsx`, and the lists
+   of verbs in the tests that have them.
+
+What differs from the plan, and why:
+
+1. The rules are in `src/trustmark.ts` and not beside those for reactions,
+   as those for acknowledgements are in a file of their own.
+2. A mark on an acknowledgement, a motion, a vote or a result is ignored, and
+   `create` refuses it. The plan is older than these types. What a motion says is
+   partly in headers that the text hash leaves out, so its options could change
+   under a mark.
+3. A ghost's item has no button. Its file is in no connection's copy, which
+   `create` reads, as for an acknowledgement.
+4. Marks are not counted in how often two people answered each other, which is
+   of replies and reactions.
+5. The command says who can see a mark in words that fit a public and a private
+   item, because it speaks before it has read the item.

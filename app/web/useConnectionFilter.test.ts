@@ -1,8 +1,8 @@
 import { act, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { api } from "./api.ts";
-import { useConnections, useDisconnect } from "./queries.ts";
-import { BRIAN, connection, connections, PHIL, run, serve } from "./testing.tsx";
+import { useConnections, useDisconnect, useStatus } from "./queries.ts";
+import { BRIAN, connection, connections, ME, PHIL, run, serve } from "./testing.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
 
 vi.mock("./api.ts");
@@ -11,7 +11,12 @@ const brian = connection(BRIAN, "brian");
 const phil = connection(PHIL, "phil");
 
 function useFilter() {
-  return { ...useConnectionFilter(), all: useConnections().data, disconnect: useDisconnect().mutate };
+  return {
+    ...useConnectionFilter(),
+    all: useConnections().data,
+    status: useStatus().data,
+    disconnect: useDisconnect().mutate,
+  };
 }
 
 /** The filter, once the connections are read. */
@@ -33,6 +38,20 @@ test("nobody is chosen at first, and each is added, taken out, and cleared", asy
   expect(result.current.chosen).toEqual([brian]);
   act(() => result.current.clear());
   expect(result.current.chosen).toEqual([]);
+});
+
+test("the user can choose themselves, alone or with others, and clearing takes that back too", async () => {
+  const result = await filter();
+  await waitFor(() => expect(result.current.status).toBeDefined());
+  expect([result.current.you, [...result.current.people]]).toEqual([false, []]);
+  act(() => result.current.toggleYou());
+  act(() => result.current.toggle(PHIL));
+  expect([result.current.you, [...result.current.people]]).toEqual([true, [PHIL, ME]]);
+  act(() => result.current.toggleYou());
+  expect([result.current.you, [...result.current.people]]).toEqual([false, [PHIL]]);
+  act(() => result.current.toggleYou());
+  act(() => result.current.clear());
+  expect([result.current.you, [...result.current.people]]).toEqual([false, []]);
 });
 
 test("a connection that is removed is no longer chosen", async () => {

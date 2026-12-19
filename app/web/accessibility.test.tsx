@@ -16,6 +16,7 @@ import {
   ME,
   message,
   MONDAY,
+  motion,
   outdated,
   person,
   PHIL,
@@ -51,6 +52,10 @@ async function open(change: Parameters<typeof serve>[0] = {}) {
           { publicKey: BRIAN, name: "brian", mine: false, key: `${BRIAN}/ack/1`, version: 1 },
           { publicKey: PHIL, name: "phil", mine: false, key: `${PHIL}/ack/1`, version: 1, confirmed: true },
         ],
+        trustmarks: [
+          { publicKey: BRIAN, name: "brian", mine: false },
+          { publicKey: PHIL, name: "phil", mine: false, otherText: true },
+        ],
       },
       { missing: { ref: `${PHIL}/gone`, author: PHIL }, replies: [thread(item(ME, "reply"))], reactions: [] },
     ),
@@ -85,16 +90,46 @@ test("the feed and the connections, with an image, a placeholder and a warning",
   await expectAccessible(container);
 });
 
-test("an open edit, an open reply, the emoji to add, and acknowledgements", async () => {
+test("an open edit, an open reply, the emoji to add, acknowledgements and a trust mark", async () => {
   const { user, container } = await open();
   expect(press("Confirm brian")).toBeDefined();
   await user.click(press("Acknowledge"));
   expect(screen.getByRole("dialog", { name: "Acknowledge this?" })).toBeDefined();
   await expectAccessible(container);
   await user.click(press("Cancel"));
+  expect(screen.getByText("brian marked this as trustworthy")).toBeDefined();
+  await user.click(press("Mark as trustworthy"));
+  expect(screen.getByRole("dialog", { name: "Mark this as trustworthy?" })).toBeDefined();
+  await expectAccessible(container);
+  await user.click(press("Cancel"));
   await user.click(press("Edit"));
   await user.click(press("Reply"));
   await user.click(press("Add a reaction"));
+  await expectAccessible(container);
+});
+
+test("votes: the line over the feed, a card to vote on, a broken one whose motion is gone, and the form", async () => {
+  const question = item(PHIL, "vote", { name: "phil", title: "Tea or coffee?", type: "application/x-nntp2-motion" });
+  delete (question as { text?: string }).text;
+  const { user, container } = await open({
+    feed: feed(
+      { ...thread(item(ME, "mine", { title: "Hello" })) },
+      { ...thread(question), motion: motion() },
+      {
+        missing: { ref: `${PHIL}/old`, author: PHIL, name: "phil" },
+        replies: [],
+        reactions: [],
+        motion: motion({ key: `${PHIL}/old/1`, gone: true, todo: undefined, broken: ["phil voted twice."] }),
+      },
+    ),
+  });
+  // One in each home, and the one that shows.
+  const waiting = () => within(screen.getAllByTestId("waiting").find((w) => w.closest("[hidden]") === null)!);
+  expect(waiting().getByRole("link").getAttribute("href"), "from the posts").toBe("#/votes");
+  await user.click(screen.getByRole("link", { name: "Votes" }));
+  await waitFor(() => expect(screen.getAllByRole("group", { name: "Your vote" })).toHaveLength(1));
+  expect(waiting().getByRole("button", { name: "Tea or coffee?" })).toBeDefined();
+  await user.click(press("Start a vote"));
   await expectAccessible(container);
 });
 

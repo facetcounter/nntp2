@@ -1,4 +1,4 @@
-import { SENT_NOTE } from "../../src/privacy.ts";
+import { MOTION_REMOVED, SENT_NOTE } from "../../src/privacy.ts";
 import { Dialog } from "./common.tsx";
 import { SameReaders } from "./Readers.tsx";
 import { type OwnActions, type OwnItem, useOwn } from "./useOwn.ts";
@@ -6,7 +6,12 @@ import { type OwnActions, type OwnItem, useOwn } from "./useOwn.ts";
 /** Shown before an edit is saved. Matches `edited` in src/own/items.ts. */
 const EDIT_NOTE = "Earlier versions stay in your repository, and anyone who fetched them may keep them.";
 
-const ASK = { post: "Remove this post?", reply: "Remove this reply?", message: "Remove this message?" };
+const ASK = {
+  post: "Remove this post?",
+  reply: "Remove this reply?",
+  message: "Remove this message?",
+  motion: "Remove this vote?",
+};
 
 /**
  * An item, and for your own, "Edit" and "Remove". Editing replaces the item
@@ -75,6 +80,7 @@ export function Own(props: { item: OwnItem; what: keyof typeof ASK; actions: Own
         <Dialog title={ASK[what]} onClose={own.cancel}>
           <p>Remove this from your repository, every version of it?</p>
           <p>{SENT_NOTE[item.sent ?? "maybe"]}</p>
+          {what === "motion" && <p>{MOTION_REMOVED}</p>}
           <div className="row end">
             <button className="secondary" onClick={own.cancel}>
               Cancel

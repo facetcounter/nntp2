@@ -3,23 +3,27 @@
  * verified. No Node code, so the browser reader can use it too.
  */
 import { isAcknowledgement } from "./acknowledgement.ts";
-import { type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
+import { isResult, isVote } from "./ballot.ts";
+import { canBeMarked, type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
 import { isMessage } from "./message.ts";
 import { audienceOf, isSealed } from "./private.ts";
 import { type Connection, type Profile, trustOf } from "./profile.ts";
 import { formatRef, type Ref } from "./ref.ts";
+import { isTrustmark, markedHash } from "./trustmark.ts";
 import type {
   AcknowledgementView,
   Feed,
   FollowerView,
   ItemView,
   MissingView,
+  MotionView,
   PrivateView,
   ReactionView,
   ReaderView,
   Sent,
   StandInView,
   ThreadView,
+  TrustmarkView,
 } from "./views.ts";
 
 export type { Feed, ItemView, MissingView, ReactionView, ThreadView };
@@ -88,6 +92,10 @@ export interface FeedOptions {
   readonly placed?: ReadonlyMap<string, string>;
   /** What to say about a stand-in, by the missing item, and the public key of each who answered it. */
   readonly standIn?: (ref: string, answeredBy: readonly string[]) => StandInView;
+  /** Each motion as `motionViews` in `src/votes.ts` counts it, by `<public key>/<contentid>`. A removed one starts a thread. */
+  readonly motions?: ReadonlyMap<string, MotionView>;
+  /** The text hash of each version that a trust mark names, as `markedTexts` in `src/trustmark.ts` gives it. Without it, no mark is shown. */
+  readonly texts?: ReadonlyMap<string, string>;
 }
 
 /** The threads, and what connections wrote in a thread whose missing top is by a ghost. */
@@ -147,7 +155,8 @@ export function buildFeed(
  * version. A post, which has no `ref`, starts a thread. A reply sits under
  * the content its first `ref` names. A reaction is counted on the content
  * its `ref` names and never shown as a reply. So is an acknowledgement, which
- * never moves a thread either. Content that responses refer
+ * never moves a thread either, and a trust mark, which makes no placeholder.
+ * Content that responses refer
  * to and that is not here becomes a placeholder, which starts a thread of
  * its own. The thread with the latest activity is first. Activity is a post, a
  * reply, a reaction or an edit anywhere in the thread, at the time its author
@@ -163,6 +172,10 @@ export function buildFeed(
  *
  * A private item that was not opened is left out, with no placeholder, and so
  * is a message: `groupsOf` in `src/message.ts` has those.
+ *
+ * A vote and a result are in no thread. Each is activity on its motion, which
+ * shows the count from `options.motions`. A motion that was removed is a
+ * placeholder with its count, when `options.motions` has it.
  */
 export function buildThreads(
   items: readonly Item[],
@@ -198,6 +211,8 @@ export function buildThreads(
   const reactionItems = new Map<string, Item[]>();
   /** Acknowledgements and confirmations. They are in no thread and do not move one. */
   const acknowledgements: Item[] = [];
+  /** Trust marks, which are in no thread and do not move one either. */
+  const trustmarks: Item[] = [];
 
   for (const [id, content] of byContent) {
     const { latest } = content;
@@ -215,6 +230,12 @@ export function buildThreads(
       lastReaction.set(target, Math.max(lastReaction.get(target) ?? -Infinity, Date.parse(latest.created)));
     } else if (isAcknowledgement(latest)) {
       acknowledgements.push(latest);
+    } else if (isTrustmark(latest)) {
+      // Anyone could make many keys and mark their own posts with them.
+      if (!isGhost(latest.key.author)) trustmarks.push(latest);
+    } else if (isVote(latest) || isResult(latest)) {
+      const target = contentKey(latest.refs[0]!);
+      lastReaction.set(target, Math.max(lastReaction.get(target) ?? -Infinity, Date.parse(latest.created)));
     } else {
       shown.set(id, content);
       if (latest.refs.length === 0) continue;
@@ -275,6 +296,23 @@ export function buildThreads(
     return { acknowledgements: views };
   };
 
+  const marked = options.texts === undefined ? undefined : trustmarksOf(trustmarks, shown, options.texts);
+  const trustmarkViews = (id: string): { trustmarks?: TrustmarkView[] } => {
+    const all = marked?.get(id);
+    if (all === undefined) return {};
+    const views = all.map(({ item, holds }): TrustmarkView => {
+      const { author } = item.key;
+      const name = names.get(author);
+      return {
+        publicKey: author,
+        ...(name === undefined ? {} : { name }),
+        mine: author === me,
+        ...(holds ? {} : { otherText: true }),
+      };
+    });
+    return { trustmarks: views };
+  };
+
   const viewOf = ({ latest, earliest }: Content): ItemView => {
     const view = itemView(latest, earliest.created, me, names, options);
     if (!isGhost(latest.key.author)) return view;
@@ -292,7 +330,14 @@ export function buildThreads(
     shownVersion: number | undefined,
     answeredBy?: readonly string[],
   ): ThreadView => {
-    const base = { replies, reactions: reactionViews(id), ...acknowledgementViews(id) };
+    const motion = options.motions?.get(id);
+    const base = {
+      replies,
+      reactions: reactionViews(id),
+      ...acknowledgementViews(id),
+      ...trustmarkViews(id),
+      ...(motion === undefined ? {} : { motion }),
+    };
     const content = shown.get(id);
     if (content === undefined) {
       const [author] = id.split("/") as [string];
@@ -394,7 +439,7 @@ export function buildThreads(
     if (latest.refs.length > 0) continue;
     start(id);
   }
-  for (const id of new Set([...children.keys(), ...reactions.keys()])) {
+  for (const id of new Set([...children.keys(), ...reactions.keys(), ...(options.motions?.keys() ?? [])])) {
     if (shown.has(id)) continue;
     // A stand-in is in its post's thread. What is left of it is private, and starts one as before.
     if (standIns.has(id) && repliesTo(id).length === 0) continue;
@@ -464,6 +509,46 @@ function acknowledgementsOf(items: readonly Item[], byContent: ReadonlyMap<strin
   );
 }
 
+/** One person's trust mark on one piece of content, and whether it is for the text shown. */
+interface Marking {
+  readonly item: Item;
+  readonly holds: boolean;
+}
+
+/**
+ * By the content each names, `<public key>/<contentid>`, the trust marks among
+ * `marks`, the earliest first. Each person counts once, by one that holds if
+ * they have it. One on content that is not here, on the marker's own, or on
+ * something that cannot be marked is left out. See "Trust marks" in docs/format.md.
+ */
+function trustmarksOf(
+  marks: readonly Item[],
+  shown: ReadonlyMap<string, Content>,
+  texts: ReadonlyMap<string, string>,
+): Map<string, Marking[]> {
+  const each = new Map<string, Map<string, Marking>>();
+  for (const item of marks) {
+    const to = item.refs[0]!;
+    const target = contentKey(to);
+    const latest = shown.get(target)?.latest;
+    if (latest === undefined || !canBeMarked(latest) || to.author === item.key.author) continue;
+    const holds = to.version === latest.key.version && texts.get(formatRef(to)) === markedHash(item);
+    const by = each.get(target) ?? new Map<string, Marking>();
+    each.set(target, by);
+    const seen = by.get(item.key.author);
+    if (seen === undefined || (holds && !seen.holds)) by.set(item.key.author, { item, holds });
+  }
+  return new Map(
+    [...each].map(([target, by]) => [
+      target,
+      [...by.values()].sort(
+        (a, b) =>
+          Date.parse(a.item.created) - Date.parse(b.item.created) || compare(a.item.key.author, b.item.key.author),
+      ),
+    ]),
+  );
+}
+
 /**
  * The stand-ins: by each missing reply by a ghost, the post whose thread it is
  * in. Public answers by you or a connection name the post in their `thread`,
@@ -507,7 +592,7 @@ function compare(a: string, b: string): number {
 /**
  * The items in `theirs` that answer `post`, at any depth: each replies to the
  * post, to another reply there, or to one in `items`. Every version of each.
- * Reactions and acknowledgements are left out. `post` is `<public key>/<contentid>`.
+ * Reactions, acknowledgements, trust marks, votes and results are left out. `post` is `<public key>/<contentid>`.
  */
 export function repliesUnder(post: string, items: readonly Item[], theirs: readonly Item[]): Item[] {
   const latest = new Map<string, Item>();
@@ -517,7 +602,9 @@ export function repliesUnder(post: string, items: readonly Item[], theirs: reado
   }
   const children = new Map<string, string[]>();
   for (const [id, item] of latest) {
-    if (isSealed(item) || isReaction(item) || isAcknowledgement(item) || item.refs.length === 0) continue;
+    if (isSealed(item) || isReaction(item) || isVote(item) || isResult(item)) continue;
+    if (isAcknowledgement(item) || isTrustmark(item)) continue;
+    if (item.refs.length === 0) continue;
     const target = contentKey(item.refs[0]!);
     const replies = children.get(target) ?? [];
     children.set(target, replies);
