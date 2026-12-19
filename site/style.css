@@ -314,7 +314,7 @@ a.card .go::after {
 
 /* The words on losing a key, and the black hole after them. Each letter
    is a box of its own, so that it can shake, and a word does not break.
-   --k counts the 25 letters, and --p is the pull on one: 1 on the last,
+   --k counts the letters up to 25, and --p is the pull on one: 1 on the last,
    and less by a fifth for each letter further from the hole. */
 .doom .w {
   white-space: nowrap;
@@ -383,6 +383,62 @@ a.card .go::after {
 }
 .doom:focus {
   outline: none;
+}
+
+/* The words of both signs are a link, and look like the text around them. */
+.sign {
+  color: inherit;
+  text-decoration: none;
+}
+/* Words on what it means when someone else has a private key, beside a flame
+   that blows the page away. --p is how near the flame a word is, up to 1. */
+.nova .hot {
+  display: inline-block;
+  transform-origin: 50% 65%;
+}
+.nova .beside {
+  white-space: nowrap;
+}
+.flame {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin-left: 0.2em;
+  vertical-align: middle;
+  overflow: visible;
+}
+.flame .touch {
+  fill: none;
+  pointer-events: all;
+}
+.flame .burning,
+.flame .ring,
+.flame .lick {
+  transform-origin: 0 0;
+}
+.flame .lick {
+  transform: rotate(var(--a));
+}
+.nova-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+}
+.nova-sky > * {
+  position: absolute;
+  white-space: pre;
+  will-change: transform;
+}
+.nova-sky path {
+  fill: #11111b;
+  stroke: #11111b;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.fireball {
+  background: radial-gradient(closest-side, #fff, var(--idea) 22%, var(--brian) 50%, var(--secret) 78%, transparent);
 }
 
 .limits {
@@ -1044,6 +1100,9 @@ pre .author {
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
   margin-top: 1.5rem;
 }
+.gives + h3 {
+  margin-top: 1.75rem;
+}
 .gives h4 {
   margin: 0 0 0.4rem;
   font-size: 1rem;
@@ -1213,6 +1272,54 @@ pre .author {
   @keyframes dread {
     80% {
       text-shadow: 0 0 0.6em var(--secret);
+    }
+  }
+  .flame .burning {
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  .flame .ring {
+    animation: roll var(--time) linear infinite;
+  }
+  .flame .lick {
+    animation: lick var(--t) ease-in-out var(--d) infinite;
+  }
+  .nova .hot {
+    animation: heat 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,
+    100% {
+      transform: scale(0.86);
+    }
+    45% {
+      transform: scale(1.14);
+    }
+    60% {
+      transform: scale(1.06);
+    }
+  }
+  @keyframes roll {
+    to {
+      transform: rotate(var(--turn));
+    }
+  }
+  @keyframes lick {
+    0%,
+    100% {
+      transform: rotate(var(--a)) scale(1, 0.9);
+    }
+    50% {
+      transform: rotate(calc(var(--a) + 7deg)) scale(0.95, 1.12);
+    }
+  }
+  /* The words swell and warm in time with the flame. */
+  @keyframes heat {
+    45% {
+      transform: scale(calc(1 + 0.1 * var(--p)));
+      color: color-mix(in srgb, var(--brian) calc(var(--p) * 85%), currentcolor);
+    }
+    60% {
+      transform: scale(calc(1 + 0.06 * var(--p)));
     }
   }
   .doom {

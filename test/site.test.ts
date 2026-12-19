@@ -256,9 +256,10 @@ test("every plan in plans/ has a title and a summary, and the site names only pl
 });
 
 test("the pages link to each other and load nothing from another site", () => {
-  // The page on groups is not in the menu. The roadmap links to it.
-  const inMenu = PAGES.filter((page) => page !== "groups.html");
+  // Two pages are not in the menu. The roadmap links to the one on groups, and the signs about keys to the other.
+  const inMenu = PAGES.filter((page) => page !== "groups.html" && page !== "what-happened.html");
   assert.ok(fs.readFileSync(path.join(siteDir, "roadmap.html"), "utf8").includes('href="./groups.html"'));
+  assert.ok(fs.readFileSync(path.join(siteDir, "cryptography.html"), "utf8").includes('href="./what-happened.html"'));
   for (const page of PAGES) {
     const html = fs.readFileSync(path.join(siteDir, page), "utf8");
     for (const other of inMenu) assert.ok(html.includes(`href="./${other}`), `${page} does not link to ${other}`);
