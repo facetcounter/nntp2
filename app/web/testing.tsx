@@ -104,6 +104,7 @@ export const status = (change: Partial<Status> = {}): Status => ({
   publishes: "on-demand",
   meDir: "/home/facet/nntp2/me",
   keyFile: "/home/facet/keys/nntp2.key",
+  shell: "sh",
   publicKey: ME,
   profile: {
     publicKey: ME,
@@ -122,8 +123,8 @@ export const status = (change: Partial<Status> = {}): Status => ({
 /** A status before the profile is published. Before it is made, there is none to show. */
 export const unready = (stage: Exclude<Status["stage"], "ready">): Status => {
   if (stage === "not-published") return status({ stage });
-  const { publishes, meDir, keyFile } = status();
-  return { stage, publishes, meDir, keyFile };
+  const { publishes, meDir, keyFile, shell } = status();
+  return { stage, publishes, meDir, keyFile, shell };
 };
 
 export const connection = (
@@ -264,6 +265,7 @@ export const unpublished = (change: Partial<PublishState> = {}): PublishState =>
 /** The copy of nntp2 that runs, with nothing new unless `change` says. */
 export const appState = (change: Partial<AppState> = {}): AppState => ({
   root: "/home/facet/nntp2",
+  shell: "sh",
   origin: "https://github.com/facetcounter/nntp2.git",
   commit: "1".repeat(40),
   date: MONDAY,

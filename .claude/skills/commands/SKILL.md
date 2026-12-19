@@ -94,6 +94,9 @@ What a command is called, what it takes and how it prints are in the
    write over a file that git does not track. Someone may be working in the
    checkout, and an update that can only go forward cannot lose what they did.
    Anything else is a reason in `blocked`, with what to do about it.
+   Windows is one: it cannot put a new program in place of the one that runs,
+   and can refuse to move packages that are in use. The app shows the commands
+   there instead.
 15. Do all of an update that can fail for an ordinary reason in
    `prepareUpdate`, which changes nothing that runs. `applyUpdate` puts the
    packages in place before it moves the commit, and puts the old ones back if

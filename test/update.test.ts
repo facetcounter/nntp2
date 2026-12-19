@@ -4,7 +4,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { appState, applyUpdate, checkForUpdate, prepareUpdate, UpdateError } from "../src/update.ts";
-import { type Code, codeFrom, git, tempDir } from "./helpers.ts";
+import { shellHere } from "../src/files.ts";
+import { shellWord } from "../src/shell.ts";
+import { type Code, codeFrom, git, notOnWindows, tempDir } from "./helpers.ts";
+
+const NO_UPDATE = "the app cannot update itself on Windows";
 
 const LOCK = "package-lock.json";
 
@@ -92,7 +96,7 @@ test("only a check sees what was pushed, and it lists the new commits, newest fi
   assert.deepEqual(after.updates.map((u) => u.subject).sort(), ["On the side\twith a tab", "Second"]);
   assert.equal(after.target, git(c.work, "rev-parse", "HEAD").trim());
   assert.ok(after.checkedAt !== undefined);
-  assert.equal(after.blocked, undefined);
+  if (process.platform !== "win32") assert.equal(after.blocked, undefined);
   assert.deepEqual(snapshot(c.root), files, "a check changes no file");
 });
 
@@ -196,7 +200,9 @@ for (const [name, { blocked, does, files = { "main.ts": "two" } }] of Object.ent
     assert.equal(npm.calls(), "");
     if (before !== undefined) assert.deepEqual(snapshot(c.root), before);
     if (name.startsWith("another ") && name !== "another branch") {
-      assert.deepEqual(state.commands, [`cd ${c.root}`, "git pull --ff-only", "install/install.sh", "npm start"]);
+      const ours =
+        shellHere() === "sh" ? ["install/install.sh", "npm start"] : ["install\\install.cmd", ".\\start.cmd"];
+      assert.deepEqual(state.commands, [`cd ${shellWord(c.root, shellHere())}`, "git pull --ff-only", ...ours]);
     } else assert.deepEqual(state.commands, []);
   });
 }
@@ -207,10 +213,24 @@ test("a path with a space or a quote in it is quoted in the commands", async () 
   fs.renameSync(c.root, moved);
   c.push("New", { "mise.toml": "node 27" });
   const { commands } = await checkForUpdate(moved);
-  assert.equal(commands[0], `cd '${moved.replace("'", `'\\''`)}'`);
+  assert.equal(commands[0], `cd '${moved.replace("'", shellHere() === "sh" ? `'\\''` : "''")}'`);
 });
 
-test("an update moves to the commit, and leaves the user's files as they are", async () => {
+test("on Windows, the app does not update itself, and says what to run when there is something new", async (t) => {
+  const c = code();
+  const { platform } = process;
+  t.after(() => Object.defineProperty(process, "platform", { value: platform }));
+  Object.defineProperty(process, "platform", { value: "win32" });
+  assert.deepEqual([(await checkForUpdate(c.root)).blocked, (await appState(c.root)).commands], [undefined, []]);
+  const commit = c.push("New", { "main.ts": "two" });
+  const state = await checkForUpdate(c.root);
+  assert.match(state.blocked!, /cannot update itself on Windows/);
+  assert.equal(state.updates.length, 1);
+  assert.deepEqual(state.commands.slice(1), ["git pull --ff-only", "install\\install.cmd", ".\\start.cmd"]);
+  await assert.rejects(prepareUpdate(c.root, commit, fakeNpm().env), /cannot update itself on Windows/);
+});
+
+test("an update moves to the commit, and leaves the user's files as they are", notOnWindows(NO_UPDATE), async () => {
   const c = code();
   // A directory that takes the place of a file that goes is in nobody's way.
   const commit = c.push("New", { "main.ts": "two", "old.ts": null, "old.ts/inside.ts": "new" });
@@ -232,7 +252,7 @@ test("an update moves to the commit, and leaves the user's files as they are", a
   await assert.rejects(prepareUpdate(c.root, commit, npm.env), /no new version/);
 });
 
-test("a file whose name only changes case is in nobody's way", async () => {
+test("a file whose name only changes case is in nobody's way", notOnWindows(NO_UPDATE), async () => {
   const c = code();
   git(c.work, "mv", "old.ts", "Old.ts");
   const commit = c.push("Rename", {});
@@ -241,52 +261,64 @@ test("a file whose name only changes case is in nobody's way", async () => {
   assert.ok(fs.readdirSync(c.root).includes("Old.ts"));
 });
 
-test("new packages are installed beside the old ones, without the token, and then take their place", async () => {
-  const c = code();
-  const commit = c.push("New", { [LOCK]: "lock two" });
-  await checkForUpdate(c.root);
-  write(c.root, ".update/node_modules/left", "from an update that was cut short");
-  const npm = fakeNpm();
-  await prepareUpdate(c.root, commit, npm.env);
-  assert.equal(npm.calls(), "ci --no-audit --no-fund|.update|\n");
-  assert.equal(fs.readFileSync(path.join(c.root, "node_modules/which"), "utf8"), "one");
-  assert.equal(fs.readFileSync(path.join(c.root, LOCK), "utf8"), "lock one");
+test(
+  "new packages are installed beside the old ones, without the token, and then take their place",
+  notOnWindows(NO_UPDATE),
+  async () => {
+    const c = code();
+    const commit = c.push("New", { [LOCK]: "lock two" });
+    await checkForUpdate(c.root);
+    write(c.root, ".update/node_modules/left", "from an update that was cut short");
+    const npm = fakeNpm();
+    await prepareUpdate(c.root, commit, npm.env);
+    assert.equal(npm.calls(), "ci --no-audit --no-fund|.update|\n");
+    assert.equal(fs.readFileSync(path.join(c.root, "node_modules/which"), "utf8"), "one");
+    assert.equal(fs.readFileSync(path.join(c.root, LOCK), "utf8"), "lock one");
 
-  await applyUpdate(c.root, commit);
-  assert.equal(git(c.root, "rev-parse", "HEAD").trim(), commit);
-  assert.deepEqual(fs.readdirSync(path.join(c.root, "node_modules")), ["which"]);
-  assert.equal(fs.readFileSync(path.join(c.root, "node_modules/which"), "utf8"), "lock two");
-  assert.ok(!fs.existsSync(path.join(c.root, ".update")));
-});
+    await applyUpdate(c.root, commit);
+    assert.equal(git(c.root, "rev-parse", "HEAD").trim(), commit);
+    assert.deepEqual(fs.readdirSync(path.join(c.root, "node_modules")), ["which"]);
+    assert.equal(fs.readFileSync(path.join(c.root, "node_modules/which"), "utf8"), "lock two");
+    assert.ok(!fs.existsSync(path.join(c.root, ".update")));
+  },
+);
 
-test("when the packages cannot be installed, it says what npm said and has changed nothing", async () => {
-  const c = code();
-  const commit = c.push("New", { [LOCK]: "lock two" });
-  await checkForUpdate(c.root);
-  const before = snapshot(c.root);
-  await assert.rejects(prepareUpdate(c.root, commit, fakeNpm(true).env), /could not install .*: network no answer/);
-  assert.deepEqual(snapshot(c.root), before);
-  assert.ok(!fs.existsSync(path.join(c.root, ".update")));
-  await assert.rejects(applyUpdate(c.root, commit), /not installed/);
-  assert.deepEqual(snapshot(c.root), before);
-});
+test(
+  "when the packages cannot be installed, it says what npm said and has changed nothing",
+  notOnWindows(NO_UPDATE),
+  async () => {
+    const c = code();
+    const commit = c.push("New", { [LOCK]: "lock two" });
+    await checkForUpdate(c.root);
+    const before = snapshot(c.root);
+    await assert.rejects(prepareUpdate(c.root, commit, fakeNpm(true).env), /could not install .*: network no answer/);
+    assert.deepEqual(snapshot(c.root), before);
+    assert.ok(!fs.existsSync(path.join(c.root, ".update")));
+    await assert.rejects(applyUpdate(c.root, commit), /not installed/);
+    assert.deepEqual(snapshot(c.root), before);
+  },
+);
 
-test("when git cannot move the files, the old packages come back and the update is still on offer", async () => {
-  const c = code();
-  const commit = c.push("New", { [LOCK]: "lock two" });
-  await checkForUpdate(c.root);
-  await prepareUpdate(c.root, commit, fakeNpm().env);
-  // Another git at work in the same checkout.
-  write(c.root, ".git/index.lock", "");
-  await assert.rejects(applyUpdate(c.root, commit), /could not put the new version in place/);
-  fs.rmSync(path.join(c.root, ".git/index.lock"));
-  assert.equal(fs.readFileSync(path.join(c.root, "node_modules/which"), "utf8"), "one");
-  assert.equal((await appState(c.root)).target, commit);
-  await applyUpdate(c.root, commit);
-  assert.equal(fs.readFileSync(path.join(c.root, "node_modules/which"), "utf8"), "lock two");
-});
+test(
+  "when git cannot move the files, the old packages come back and the update is still on offer",
+  notOnWindows(NO_UPDATE),
+  async () => {
+    const c = code();
+    const commit = c.push("New", { [LOCK]: "lock two" });
+    await checkForUpdate(c.root);
+    await prepareUpdate(c.root, commit, fakeNpm().env);
+    // Another git at work in the same checkout.
+    write(c.root, ".git/index.lock", "");
+    await assert.rejects(applyUpdate(c.root, commit), /could not put the new version in place/);
+    fs.rmSync(path.join(c.root, ".git/index.lock"));
+    assert.equal(fs.readFileSync(path.join(c.root, "node_modules/which"), "utf8"), "one");
+    assert.equal((await appState(c.root)).target, commit);
+    await applyUpdate(c.root, commit);
+    assert.equal(fs.readFileSync(path.join(c.root, "node_modules/which"), "utf8"), "lock two");
+  },
+);
 
-test("a commit that is no longer the newest one known is refused", async () => {
+test("a commit that is no longer the newest one known is refused", notOnWindows(NO_UPDATE), async () => {
   const c = code();
   const seen = c.push("Seen", { "main.ts": "two" });
   await checkForUpdate(c.root);

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import {
   gitAddress,
@@ -9,7 +8,6 @@ import {
   readingAddress,
   readWho,
   sameAddress,
-  shellWord,
 } from "../src/githubaddress.ts";
 
 const HTTPS = "https://github.com/philLapsley/philLapsley-nntp2.git";
@@ -35,14 +33,6 @@ test("two addresses are the same when people read one repository at both", () =>
     ["git@example.com:a.git", "git@example.com:b.git"],
   ] as const) {
     assert.ok(!sameAddress(a, b), `${a} ${b}`);
-  }
-});
-
-test("an address in a command to copy is one word, whatever is in it", () => {
-  assert.equal(shellWord("https://example.com/a.git"), "https://example.com/a.git");
-  for (const address of ["https://example.com/$(id);x", "a'b`id`", "~/a", "a&b", "(a)"]) {
-    const { stdout } = spawnSync("sh", ["-c", `printf %s ${shellWord(address)}`], { encoding: "utf8" });
-    assert.equal(stdout, address);
   }
 });
 

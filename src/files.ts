@@ -3,6 +3,10 @@
  * and what Windows needs when a folder is moved or named.
  */
 import fs from "node:fs/promises";
+import type { Shell } from "./shell.ts";
+
+/** The shell that commands are shown for on this computer. */
+export const shellHere = (): Shell => (process.platform === "win32" ? "powershell" : "sh");
 
 export async function exists(file: string): Promise<boolean> {
   try {

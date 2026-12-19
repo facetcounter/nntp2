@@ -3,6 +3,7 @@
  * Node code, so the local app's front end can share them.
  */
 import type { Connection, Profile, Trust } from "./profile.ts";
+import type { Shell } from "./shell.ts";
 
 /** How far a user has got with setting up their content repository. */
 export type Stage = "no-repo" | "no-key" | "no-profile" | "not-published" | "ready";
@@ -18,6 +19,8 @@ export interface Status {
   readonly publishes: Publishes;
   readonly meDir: string;
   readonly keyFile: string;
+  /** For the commands that the page shows. The browser can be on another system, and must not guess. */
+  readonly shell: Shell;
   readonly publicKey?: string;
   readonly profile?: Profile;
   /** The address people read you at. Absent when the content repository has no `origin`, or none that gives one. */
@@ -674,6 +677,8 @@ export interface UpdateView {
 export interface AppState {
   /** The checkout, for the commands that are shown. */
   readonly root: string;
+  /** What `commands` are written for. */
+  readonly shell: Shell;
   /** Where updates come from, without any password in it. */
   readonly origin?: string;
   /** What is checked out, and when that was committed. Absent when the code is not in a git repository. */

@@ -9,6 +9,7 @@ import { test, type TestFn, type TestOptions } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { Running } from "../app/api.ts";
 import { root } from "../src/config.ts";
+import { shellHere } from "../src/files.ts";
 import { type Bytes, type Identity, newIdentity } from "../src/keys.ts";
 import { writeProfile } from "../src/profile.ts";
 import { createKeyFile } from "../src/own/keyfile.ts";
@@ -21,6 +22,18 @@ export function tempDir(prefix: string): string {
 
 /** `file` quoted as an address that `import` takes on every system. On Windows a path such as `D:\x` is not one. */
 export const importable = (file: string): string => JSON.stringify(pathToFileURL(file).href);
+
+/** Runs `commands` in `cwd` as if they were pasted into a terminal of this system. */
+export function paste(commands: string, cwd: string) {
+  const [program, args]: [string, string[]] =
+    shellHere() === "sh"
+      ? ["sh", ["-c", commands]]
+      : // Encoded, so that nothing but PowerShell itself reads the quotes.
+        ["powershell.exe", ["-NoProfile", "-EncodedCommand", Buffer.from(commands, "utf16le").toString("base64")]];
+  // PowerShell 7 leaves its own modules in PSModulePath, which Windows PowerShell cannot load.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PSModulePath$/i.test(name)));
+  return spawnSync(program, args, { cwd, env, encoding: "utf8" });
+}
 
 /** Options for a test that needs what Windows does not have, such as `sh`: it is skipped there, with the reason. */
 export const notOnWindows = (reason: string): { skip: string | false } => ({
@@ -199,7 +212,7 @@ export function ownCode(): Code {
       fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true });
     }
   });
-  fs.symlinkSync(fs.realpathSync(path.join(root, "node_modules")), path.join(code.root, "node_modules"));
+  fs.symlinkSync(fs.realpathSync(path.join(root, "node_modules")), path.join(code.root, "node_modules"), "junction");
   return code;
 }
 

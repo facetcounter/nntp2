@@ -51,8 +51,10 @@ A `.cmd` file does not have that limit. So:
 3. `start.cmd` at the root changes to its own directory and runs
    `mise exec -- node app/server.ts`. It can be double-clicked. If mise is
    not found, it says to run `install\install.cmd`, then open a new window.
-4. `nntp2.cmd` at the root does the same with `src/cli.ts` and the arguments
-   it was given.
+4. `nntp2.cmd` at the root runs `src/cli.ts` with the arguments it was
+   given. It stays in the directory the user is in, because the file of an
+   `--image` is looked for there, and takes the version of Node from
+   `mise.toml`.
 
 The README's steps for Windows are then `winget install Git.Git`, a new
 window, `git clone`, `install\install.cmd` and `start.cmd`.

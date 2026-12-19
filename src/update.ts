@@ -23,6 +23,8 @@ import {
   ORIGIN_MAIN,
   remoteUrl,
 } from "./git.ts";
+import { shellHere } from "./files.ts";
+import { installCommand, shellWord, startCommand } from "./shell.ts";
 import type { AppState } from "./views.ts";
 
 /** Why an update was refused or failed. The message says what to do, and nothing was changed. */
@@ -38,7 +40,7 @@ const TOOLS = ["mise.toml", "install/Brewfile"];
 
 /** What is checked out at `root`, and what is new at `origin` as last fetched. Reads only the disk. */
 export async function appState(root: string): Promise<AppState> {
-  const none = { root, updates: [], commands: [] };
+  const none = { root, shell: shellHere(), updates: [], commands: [] };
   if (!isRepository(root)) {
     return { ...none, blocked: "This copy of nntp2 was not made with git, so it cannot be updated from here." };
   }
@@ -89,10 +91,20 @@ function whyBlocked(
   if (changed.some(({ path }) => TOOLS.includes(path))) {
     return {
       blocked: "The new version needs other tools, which the app cannot install while it runs. Stop the app first.",
-      commands: [`cd ${quoted(root)}`, "git pull --ff-only", "install/install.sh", "npm start"],
+      commands: byHand(root),
     };
   }
+  // Windows has no way to put a new program in place of one that runs, and can refuse to move the packages it uses.
+  if (process.platform === "win32" && head !== latest) {
+    return { blocked: "The app cannot update itself on Windows. Stop the app first.", commands: byHand(root) };
+  }
   return {};
+}
+
+/** The commands that do what an update from the app does. */
+function byHand(root: string): string[] {
+  const shell = shellHere();
+  return [`cd ${shellWord(root, shell)}`, "git pull --ff-only", installCommand(shell), startCommand(shell)];
 }
 
 /**
@@ -254,6 +266,3 @@ function withoutPassword(address: string): string {
   url.password = "";
   return url.href;
 }
-
-/** A path as a shell takes it. */
-const quoted = (file: string) => (/^[\w./-]+$/.test(file) ? file : `'${file.replaceAll("'", `'\\''`)}'`);

@@ -4,7 +4,7 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { exists, isMissing, moveDirectory } from "../files.ts";
+import { exists, isMissing, moveDirectory, shellHere } from "../files.ts";
 import {
   checkoutBranch,
   clone,
@@ -152,7 +152,7 @@ export async function claimDir(meDir: string, url: string): Promise<"created" | 
  */
 export async function ownStatus(meDir: string, keyFile: string): Promise<Status> {
   if (!(await exists(meDir)) || !isRepository(meDir)) {
-    return { stage: "no-repo", publishes: "on-demand", meDir, keyFile };
+    return { stage: "no-repo", publishes: "on-demand", meDir, keyFile, shell: shellHere() };
   }
   const origin = remoteUrl(meDir);
   const location = origin === undefined ? undefined : publicAddress(origin);
@@ -160,6 +160,7 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
     publishes: publishesWhen(meDir),
     meDir,
     keyFile,
+    shell: shellHere(),
     ...(location === undefined ? {} : { location }),
     ...(origin === undefined || location !== undefined ? {} : { unreadableOrigin: origin }),
   };
