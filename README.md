@@ -547,7 +547,8 @@ people's is fetched or shown until you ask.
    them, with the name you have for the connection, since when they have
    followed the ghost, and a list of what else is known: how well they say
    they know them, and how often each answered the other. Below is what your
-   connection wrote to them, also what is in the feed under a stand-in.
+   connection wrote to them, also what is in the feed under a stand-in. In a
+   thread, "Add…" beside a ghost's name leads to that ghost on this page.
 4. "Preview their posts", on that page, copies the ghost's repository and shows
    their public posts. "Check for ghosts", beside the title of a connection's
    post, copies the repository of each ghost that its author follows, and shows
@@ -632,12 +633,15 @@ src/own/repository.ts cloning me/, and your status
 src/own/items.ts new items, images, edits, removals, reactions, acknowledgements, trust marks
 src/own/upgrade.ts signing your files again in the newest format
 src/own/host.ts  what of yours your repository has, after a push that failed
+src/own/place.ts where you publish, and the old place while you move
 src/own/publish.ts what is not published yet, writing the index, and publishing
 src/own/discard.ts putting your content back to what you last published
 src/own/choice.ts when the user chose to publish: on demand, or at once
+src/own/move.ts  moving your repository to another address
 src/own/stopped.ts the groups you stopped reading
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
 src/copies.ts    making, updating, reading and deleting a copy of someone you do not follow (Node only)
+src/moving.ts    what the command and the app both say while you move to another address
 src/ghosts.ts    the people your connections answer, what is known about them, and looking for their missing replies (Node only)
 src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
 src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, acknowledgements, trust marks, names
@@ -667,6 +671,7 @@ docs/accessibility.md  what to check by hand in the app, with the keyboard and w
 scripts/sim.sh       runs the app for several users
 scripts/experiment.ts starts and resets a branch of everyone's content repository
 scripts/walkthrough.ts runs docs/walkthrough.md in Chrome, on a branch
+scripts/walkthrough-log.ts the log that each run of the walkthrough writes
 scripts/format-fixtures.ts writes the files in test/formats/, once for each version of the format
 scripts/trial-format.ts copies this checkout with a newer format in it, to try an upgrade with
 scripts/web-guides.ts  copies the guides of Modern Web Guidance into the web-platform skill
@@ -1256,15 +1261,15 @@ The page has three parts:
    when it closes, and whether everyone or only the voters can read it. "More"
    has how many must vote, the share an option needs, and who is required.
    Only connections who added you can be chosen, and the form says why another
-   cannot. You vote too, unless you untick "You". In the feed a vote is a card
+   cannot. You vote too, unless you untick "You". Under "Votes" each vote is a card
    with the question, its options with their counts and who voted for each, who
    has not voted, and the outcome in words, such as "Option 2, "Coffee" leads.
    3 of 5 voted." While you have not voted it has the options as radio buttons
    with "Abstain" and "Vote", and beside it says that a vote is for good. Once
    voting is over, "Sign this result" fetches everyone's votes, shows the result
    and signs it when you agree. "Fetch the votes" reads the voters you do not
-   follow, and asks first when you are not one of them. A line above the feed
-   says when a vote waits for you, to vote or to sign, and leads to it. "Not
+   follow, and asks first when you are not one of them. A line above the votes,
+   and above the feed, says when a vote waits for you, to vote or to sign, and leads to it. "Not
    now" hides it until the next fetch. A broken vote says why. Votes and
    results are in no thread: they show as "your vote" and "your signature under
    a result" in the list of what is not published.
@@ -1285,12 +1290,13 @@ computer, takes effect at once and is never published:
    for what is private. That one is for this browser alone. All of it shows once
    you are set up.
 3. **Questions.** Whether the app asks before it reads people you do not
-   follow, and before it acknowledges something public. Each of those questions
+   follow, before it acknowledges something public, and before your first
+   message in a group. Each of those questions
    has "Don't show this again", and the box here turns it back on. They are for
    this browser alone, and show once you are set up.
 
 Pressing a connection shows only the threads they are part of: those where
-they posted, replied or reacted. "Only mine", beside the heading of the feed
+they posted, replied, reacted or marked something as trustworthy. "Only mine", beside the heading of the feed
 and of the votes, does the same for your own. Pressing more than one shows the
 threads that any of them is part of. Pressing one again takes it out. The
 choice is not saved. Posting something clears it, so that your post shows.
@@ -1366,7 +1372,9 @@ The page of messages:
    with a link to the group, and the message goes there. "Send" runs the same
    code as `nntp2 message create`, and opens the group.
 3. A group has its messages with the oldest at the top, and a box for the next
-   one under them. Yours have "Edit" and "Remove", and "Not published yet"
+   one under them. Before your first message in a group that someone else
+   started, the app asks, and says what a message does not protect and what
+   everyone in the group learns. Yours have "Edit" and "Remove", and "Not published yet"
    until you publish. What you type in a group stays there while you look at
    another page.
 4. Beside someone you do not follow is "Add connection", with their address and
@@ -1483,6 +1491,9 @@ checks types. `npm test` runs the tests in `test/` with Node's built-in test
 runner, then the tests beside the front end's code in `app/web/` with
 [Vitest](https://vitest.dev/), which can run React components. To run the
 front end's alone, and again after each change, use `npx vitest`.
+Both print a dot for each test and each failure in full, so that the output
+stays short. Node's does it with `test/reporter.ts`, which also shows what a
+file that failed printed, such as why it could not be loaded.
 
 Prettier formats everything but Markdown, which is wrapped by hand. ESLint's
 rules are in `eslint.config.js`. `package.json` has two versions of

@@ -11,5 +11,9 @@ export default defineConfig({
     // Testing Library looks for a global `afterEach`, to take the page down after each test.
     globals: true,
     mockReset: true,
+    // A dot for each test, and each failure in full.
+    reporters: ["dot"],
+    // What a test prints shows only when it fails.
+    silent: "passed-only",
   },
 });
