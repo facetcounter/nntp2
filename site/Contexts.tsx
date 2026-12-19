@@ -4,6 +4,7 @@ import plans from "virtual:plans";
 import { REPO } from "./common.tsx";
 import { type Context, CONTEXTS } from "./contexts.ts";
 import { planUrl, STATE_NAME } from "./roadmap.ts";
+import { Signs } from "./Signs.tsx";
 
 /** The context the page's address names, such as `#signing`, if it names one. */
 function fromAddress(): Context | undefined {
@@ -81,7 +82,9 @@ export function Contexts() {
             <h4>What it does not</h4>
             <ul>
               {context.not.map((line) => (
-                <li key={line}>{line}</li>
+                <li key={line}>
+                  <Signs text={line} />
+                </li>
               ))}
             </ul>
           </div>

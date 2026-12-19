@@ -243,6 +243,40 @@ was signed before there were private posts cannot be chosen until they sign it
 again, which the app offers them. "Private items" in the
 [format](docs/format.md) has the encryption.
 
+### A lost key, and a stolen one
+
+Nothing can undo either. There is no reset, no new key for the same identity
+and no way to cancel a key. What each one costs has a limit.
+
+On a social media system with a central server, a user is exposed to both by definition. Whoever runs it
+can close an account, show anything under its name, and read private messages
+that are not encrypted end to end, and so can whoever breaks in. That is
+everybody on it at once. Here it takes one person's key, and reaches what that
+person could read and sign.
+
+**If you lose your key:**
+
+1. You cannot publish as that identity again. A new key is a new user, whom
+   your friends have to add. Signing your old posts again with a new key is
+   [planned](plans/todo/new-key.md).
+2. You cannot open anything private that was sent to you, or your own private
+   posts. The friends you sent those to still can.
+3. What you published in public stays in your repository, and its signatures
+   are still valid.
+
+**If someone else has your key:**
+
+1. They can open everything private that was ever sent to you, your own
+   private posts, and what is sent to that key from then on. They can sign as
+   you, for good.
+2. They cannot open what your friends sent to other people only, or sign as
+   your friends. Those need other keys.
+3. The key alone does not let them publish to your repository, which needs your
+   sign-in. If they publish somewhere else, the app of a friend asks before it
+   follows you to another address.
+4. Tell your friends in some other way than a post, because either of you
+   could have signed a post. Then start again with a new key.
+
 ### Acknowledgements
 
 Brian can tell Phil, with a signature, that they read one version of
