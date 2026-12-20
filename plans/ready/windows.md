@@ -131,6 +131,33 @@ reason it cannot update by itself, and shows `git pull --ff-only`,
 `install\install.cmd` and `start.cmd`. Whichever of the two plans is built
 second does this.
 
+### Found on a real Windows computer
+
+The first run of "Done when", on Windows 10 Home with PowerShell 5.1 and
+4 cores, installed and started without getting stuck, and `icacls` showed one
+account on the key file. It found these. Two are fixed already: gh's question
+about an expiring token, by `--no-expiring` when gh knows it, and "Start the
+app now?", which is gone, so the app starts at a terminal. A clone that
+already holds an identity is the plan `existing-identity`, on every system.
+
+1. Ctrl-C in `start.cmd` stops the app, then cmd asks "Terminate batch job
+   (Y/N)?", then `pause` says "Press any key to continue". Skip `pause` when
+   the code is the one Ctrl-C gives, `-1073741510`. cmd's own question cannot
+   be turned off, so the line "Press Ctrl-C to stop it." says to answer Y.
+2. `nntp2 --help` prints the usage on stderr and exits 2, as for a wrong
+   argument. `--help`, `-h` and `help` print it on stdout and exit 0, on every
+   system.
+3. "A new version of nntp2 is available", in `app/web/Update.tsx`, shows on a
+   checkout that is not on `main`, though the app says it updates only `main`.
+   Show it only when the app could update, or when it says how to.
+4. "Create a new identity" shows nothing while it works, for several seconds
+   on a slow computer. It reads "Making it…" and is disabled, as "Make my
+   repository" does in `Profile.tsx`.
+5. npm's notice that a new npm is available comes through
+   `npm.cmd ci --loglevel=error | Out-Null`, because it goes to stderr. Set
+   `NPM_CONFIG_UPDATE_NOTIFIER=false` for that run, in `install.ps1` and in
+   `install.sh`.
+
 ## Steps
 
 1. `check.yml`, and a `.gitattributes` for this repository:
@@ -168,6 +195,8 @@ second does this.
    itself, and shows its commands.
 5. `install.cmd`, `install.ps1`, `start.cmd` and `nntp2.cmd`.
 6. The docs, then "Done when" on a real Windows computer.
+7. What that found: "Found on a real Windows computer", and the tests that
+   failed there, then "Done when" again.
 
 ## Tests
 
