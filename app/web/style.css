@@ -651,6 +651,13 @@ button.summary.stopped {
     position-area: block-end span-inline-end;
     position-try-fallbacks: flip-inline;
   }
+  /* The emoji are tall, so with no room under the button they go over it. The id above outweighs a class alone. */
+  [popover].picker:not(#unpublished) {
+    position-try-fallbacks:
+      flip-inline,
+      flip-block,
+      flip-block flip-inline;
+  }
 }
 .find {
   display: grid;
@@ -990,6 +997,25 @@ button.reaction {
   color: var(--ink);
   border-color: var(--field);
   border-radius: 12px;
+}
+/* The picker with every emoji fills its popover, and takes its colours from the theme. */
+.picker {
+  padding: 0;
+  overflow: hidden;
+}
+emoji-picker {
+  --background: var(--card);
+  --border-color: var(--line);
+  --button-hover-background: var(--raised);
+  --button-active-background: var(--line);
+  --category-font-color: var(--ink);
+  --indicator-color: var(--accent);
+  --input-border-color: var(--field);
+  --input-font-color: var(--ink);
+  --input-placeholder-color: var(--muted);
+  --outline-color: var(--accent);
+  max-width: 100%;
+  max-height: min(24rem, 70vh);
 }
 button.reaction.mine {
   border-color: var(--accent);

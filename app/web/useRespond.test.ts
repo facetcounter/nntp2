@@ -73,12 +73,45 @@ test("the picker closes once the reaction is saved, and its button gets the focu
   result.current.picker.current = picker;
   result.current.add.current = add;
 
-  await settle(() => result.current.react("👍"));
+  await settle(() => result.current.pick("👍"));
   expect(actions.react).toHaveBeenCalledExactlyOnceWith(REF, "👍", false);
   expect(hidePopover, "it stays open when that failed").not.toHaveBeenCalled();
   expect(document.activeElement).toBe(document.body);
 
-  await settle(() => result.current.react("👍"));
+  await settle(() => result.current.pick("👍"));
   expect(hidePopover).toHaveBeenCalledTimes(1);
   expect(document.activeElement).toBe(add);
+});
+
+test("an emoji chosen in the picker while another change runs is dropped", async () => {
+  const { result, actions } = start(feedActions(true));
+  await settle(() => result.current.pick("👍"));
+  expect(actions.react).not.toHaveBeenCalled();
+});
+
+test("a reaction from the row gives the focus to the button of the picker, unless the user went elsewhere", async () => {
+  const { result, actions } = start();
+  const [pressed, add, elsewhere] = [0, 1, 2].map(() => document.createElement("button"));
+  document.body.append(pressed!, add!, elsewhere!);
+  result.current.add.current = add!;
+
+  pressed!.focus();
+  await settle(() => result.current.react("🎉", pressed!));
+  expect(actions.react).toHaveBeenCalledExactlyOnceWith(REF, "🎉", false);
+  expect(document.activeElement).toBe(add);
+
+  elsewhere!.focus();
+  await settle(() => result.current.react("🎉", pressed!));
+  expect(document.activeElement).toBe(elsewhere);
+});
+
+test("the picker is drawn only while it is open", () => {
+  const { result } = start();
+  const toggled = (newState: string) =>
+    act(() => result.current.toggled({ nativeEvent: Object.assign(new Event("toggle"), { newState }) }));
+  expect(result.current.more).toBe(false);
+  toggled("open");
+  expect(result.current.more).toBe(true);
+  toggled("closed");
+  expect(result.current.more).toBe(false);
 });
