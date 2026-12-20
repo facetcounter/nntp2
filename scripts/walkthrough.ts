@@ -471,7 +471,6 @@ async function firstScenarios(everyone: readonly Page[], brian: Page, phil: Page
   await brian.type(REPLY, "reply from brian");
   await brian.press("Reply", formOf(REPLY));
   await brian.feedHas("reply from brian");
-  await brian.press("Add a reaction", TOP);
   await brian.press("React with 👍", TOP);
   await brian.feedHas("👍 1");
   await brian.publish();
@@ -777,7 +776,6 @@ async function laterScenarios(
   check("18 the new post is first", await facet.eval<boolean>(`${TOP}.innerText.includes("talking to myself")`));
   // Times are in whole seconds, so let one pass: the reaction has to be later than the post.
   await sleep(1100);
-  await facet.press("Add a reaction", item("look at this"));
   await facet.press("React with 🎉", item("look at this"));
   await facet.until(`${TOP}.innerText.includes("look at this")`, "the photo first");
   check("18 a reaction brings the photo to the top", true);
@@ -1025,7 +1023,6 @@ async function laterScenarios(
   await scenario(26, "Brian and Phil change what is private");
   await facet.fetchAll();
   const before26 = await facet.feed();
-  await brian.press("Add a reaction", item(SECRETLY));
   await brian.press("React with 👍", item(SECRETLY));
   await brian.until(`${item(SECRETLY)}?.innerText.includes("👍 1")`, "the reaction to the private post");
   await brian.publish();

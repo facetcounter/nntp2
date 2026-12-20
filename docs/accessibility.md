@@ -20,7 +20,9 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 2. Go past the header with "Skip to the content".
 3. Write a post with a title and an image, and describe the image.
 4. Reply to a post. Cancel a reply.
-5. Add a reaction with "+". Close the emoji with Escape. Take a reaction back.
+5. Add a reaction with one of the emoji under a post. Open "More emoji", search
+   for one, close the picker with Escape, open it again and choose one. Take a
+   reaction back.
 6. Edit a post. Cancel an edit.
 7. Remove a post. Cancel a removal.
 8. Add a connection, look at its details, and remove it.

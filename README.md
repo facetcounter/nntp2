@@ -1359,8 +1359,12 @@ The feed:
    beside a connection's name opens, and not in the feed. See
    [Ghosts](#ghosts).
 4. Under every item and placeholder are its reactions, each an emoji and a
-   count, with yours marked. Pressing one adds or takes back yours. "+"
-   offers 👍 ❤️ 😂 🎉 😮 😢, and "Reply" opens a box in place. These run the
+   count, with yours marked. Pressing one adds or takes back yours. Beside
+   them are 👍 ❤️ 😂 🎉 😮 😢 to add, and "…" opens a picker with every emoji,
+   which can be searched. The picker is
+   [emoji-picker-element](https://github.com/nolanlawson/emoji-picker-element),
+   and its list is a file among the packages that this computer serves, so
+   nothing is asked of another server. "Reply" opens a box in place. These run the
    same code as `nntp2 reply create` and `nntp2 reaction create`, and the top of the page
    then shows there is something to publish. Taking a reaction back says
    whether others may have it.
