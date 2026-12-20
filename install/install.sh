@@ -137,12 +137,15 @@ sign_in() {
   echo "come back. Your name there can be anything: it is not the name on your posts."
   echo
   echo "Signing in shows a code here and opens GitHub in your browser. Type the code there."
-  if ask "Sign in to GitHub now?" &&
-    gh auth login --hostname github.com --git-protocol https --web; then
+  # A gh that can ask for an expiring token asks a question about it, and the
+  # token it would refresh can be lost when nntp2 stops a slow git command.
+  local login=(gh auth login --hostname github.com --git-protocol https --web)
+  if gh auth login --help 2>/dev/null | grep -q -- --no-expiring; then login+=(--no-expiring); fi
+  if ask "Sign in to GitHub now?" && "${login[@]}"; then
     have "signed in to GitHub"
     set_up_git
   else
-    later "Sign in to GitHub:  gh auth login --git-protocol https --web && gh auth setup-git"
+    later "Sign in to GitHub:  ${login[*]} && gh auth setup-git"
   fi
 }
 
@@ -224,8 +227,9 @@ echo "  cd $(printf '%q' "$root")"
 echo "  npm start"
 echo "Then open http://localhost:4000 in your browser."
 echo
-# This terminal may not have Node yet, and mise runs the app without it.
-if ask "Start the app now?"; then
+# At a terminal, the app starts: that is what the install was for. This
+# terminal may not have Node yet, and mise runs the app without it.
+if [ -t 0 ]; then
   echo "Press Ctrl-C to stop it."
   exec mise exec -- npm start
 fi

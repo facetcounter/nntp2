@@ -27,9 +27,12 @@ function Stop-Install($what) {
 }
 $reason = "What it says above is the reason. If it is the network, check your connection."
 
+# Whether someone is at a terminal to answer.
+function Test-Terminal { return -not [Console]::IsInputRedirected }
+
 # Asks a question that Enter answers with yes. With no terminal, the answer is no.
 function Ask($question) {
-  if ([Console]::IsInputRedirected) { return $false }
+  if (-not (Test-Terminal)) { return $false }
   return (Read-Host "$question [Y/n]") -match '^\s*(y|yes)?\s*$'
 }
 
@@ -119,16 +122,20 @@ if ($LASTEXITCODE -eq 0) {
   Write-Host "come back. Your name there can be anything: it is not the name on your posts."
   Write-Host ""
   Write-Host "Signing in shows a code here and opens GitHub in your browser. Type the code there."
+  # A gh that can ask for an expiring token asks a question about it, and the
+  # token it would refresh can be lost when nntp2 stops a slow git command.
+  $login = @('auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web')
+  if ((& gh auth login --help 2>$null | Out-String) -match '--no-expiring') { $login += '--no-expiring' }
   $signedIn = $false
   if (Ask "Sign in to GitHub now?") {
-    & gh auth login --hostname github.com --git-protocol https --web
+    & gh @login
     $signedIn = $LASTEXITCODE -eq 0
   }
   if ($signedIn) {
     Have "signed in to GitHub"
     Set-UpGit
   } else {
-    $todo += "Sign in to GitHub:  gh auth login --git-protocol https --web"
+    $todo += "Sign in to GitHub:  gh $($login -join ' ')"
     $todo += "Then sign git in:  gh auth setup-git"
   }
 }
@@ -147,8 +154,9 @@ Write-Host "  cd `"$root`""
 Write-Host "  .\start.cmd"
 Write-Host "Then open http://localhost:4000 in your browser."
 Write-Host ""
-# This window may not have mise on its PATH yet, and this process does.
-if (Ask "Start the app now?") {
+# At a terminal, the app starts: that is what the install was for. This
+# window may not have mise on its PATH yet, and this process does.
+if (Test-Terminal) {
   Write-Host "Press Ctrl-C to stop it."
   & "$root\start.cmd"
   # Not 1, which install.cmd takes to mean that this script could not run.

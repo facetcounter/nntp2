@@ -17,6 +17,7 @@ const BODIES: Readonly<Record<string, readonly string[]>> = {
     'if "%1"=="--version" exit /b 0',
     'if "%2"=="token" goto token',
     'if "%1"=="config" goto config',
+    'if "%3"=="--help" goto help',
     '>>"%LOG%" echo gh %*',
     'if "%2"=="login" if defined NO_LOGIN exit /b 1',
     "exit /b 0",
@@ -27,6 +28,9 @@ const BODIES: Readonly<Record<string, readonly string[]>> = {
     "exit /b 1",
     ":config",
     "echo https",
+    "exit /b 0",
+    ":help",
+    "if not defined OLD_GH echo       --no-expiring",
     "exit /b 0",
   ],
   mise: [
@@ -74,7 +78,7 @@ function run(tools: readonly string[], env: Record<string, string> = {}, typed?:
     // One that is there and does not run, so that a real one later on PATH is not found.
     write(path.join(bin, `${name}.cmd`), name === "winget" || tools.includes(name) ? lines : ["exit /b 127"]);
   }
-  write(path.join(dir, "start.cmd"), ["echo the app ran", "exit /b 1"]);
+  write(path.join(dir, "start.cmd"), ["echo the app ran", "if defined APP_FAILS exit /b 1", "exit /b 0"]);
   const system = path.join(process.env["SystemRoot"]!, "System32");
   const { status, stdout, stderr } = spawnSync("cmd.exe", ["/d", "/c", "install\\install.cmd"], {
     cwd: dir,
@@ -143,23 +147,26 @@ test("it stops at a step that fails, and says what to do", onWindows, () => {
 });
 
 test("an app that stops with an error is not said to be the installer's fault", onWindows, () => {
-  const { status, said } = run(TOOLS, { SIGNED_IN: "yes" }, "\n");
+  const { status, said } = run(TOOLS, { SIGNED_IN: "yes", APP_FAILS: "yes" }, "");
   assert.match(said, /the app ran/);
   assert.equal(status, 2, said);
   assert.doesNotMatch(said, /installer could not run/);
 });
 
 test("it signs in to GitHub only after a yes, and lists it otherwise", onWindows, () => {
-  const login = "gh auth login --hostname github.com --git-protocol https --web";
+  const login = "gh auth login --hostname github.com --git-protocol https --web --no-expiring";
   const setup = "gh auth setup-git --hostname github.com";
   const gh = (result: { calls: string[] }) => result.calls.filter((c) => c.startsWith("gh"));
 
-  const yes = run(TOOLS, {}, "\nn\n");
+  const yes = run(TOOLS, {}, "\n");
   assert.equal(yes.status, 0, yes.said);
   assert.deepEqual(gh(yes), [login, setup]);
   assert.match(yes.said, /^Ready\.\r?$/m);
 
-  for (const left of [run(TOOLS), run(TOOLS, {}, "n\nn\n")]) {
+  const old = run(TOOLS, { OLD_GH: "yes" }, "\n");
+  assert.deepEqual(gh(old), [login.replace(" --no-expiring", "")], "an older gh does not know the option");
+
+  for (const left of [run(TOOLS), run(TOOLS, {}, "n\n")]) {
     assert.equal(left.status, 0, left.said);
     assert.deepEqual(gh(left), []);
     assert.match(left.said, /Left for you to do:\r?\n {2}Sign in to GitHub: {2}gh auth login/);
@@ -170,4 +177,13 @@ test("it signs in to GitHub only after a yes, and lists it otherwise", onWindows
 
   const git = run(TOOLS, { SIGNED_IN: "yes", NO_HELPER: "yes" }, "y\nn\n");
   assert.deepEqual(gh(git), [setup], "git alone is signed in when gh is already");
+});
+
+test("at a terminal it starts the app without asking, and with none it does not", onWindows, () => {
+  const terminal = run(TOOLS, { SIGNED_IN: "yes" }, "");
+  assert.equal(terminal.status, 0, terminal.said);
+  assert.match(terminal.said, /the app ran/);
+  assert.doesNotMatch(terminal.said, /Start the app now/);
+  const none = run(TOOLS, { SIGNED_IN: "yes" });
+  assert.doesNotMatch(none.said, /the app ran/);
 });

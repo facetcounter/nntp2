@@ -82,6 +82,7 @@ function run(
       gh: `[ "$1" = --version ] && exit 0
            [ "$2" = token ] && { [ -n "$SIGNED_IN" ]; exit; }
            [ "$1" = config ] && { echo "\${PROTOCOL:-https}"; exit; }
+           [ "$3" = --help ] && { [ -z "$OLD_GH" ] && echo "      --no-expiring"; exit 0; }
            echo "gh $*" >> "$LOG"
            [ "$2" = setup-git ] && { [ -z "$NO_SETUP" ]; exit; }
            [ -z "$NO_LOGIN" ]`,
@@ -175,23 +176,41 @@ test("install leaves Homebrew alone when every tool is here, however it was inst
 const ACTIVATE = /^eval "\$\(.*\/mise activate zsh\)"$/m;
 
 test("at a terminal, yes to everything sets up the shell, signs in, and starts the app", () => {
-  const { status, stdout, calls, rc } = run(["git", "gh", "mise"], {}, "\ny\n\n", "alias x=y");
+  const { status, stdout, calls, rc } = run(["git", "gh", "mise"], {}, "\ny\n", "alias x=y");
   assert.equal(status, 0, stdout);
   assert.match(rc, /^alias x=y\n/, "what was there stays");
   assert.match(rc, ACTIVATE);
   assert.match(stdout, /https:\/\/github\.com\/signup/);
-  assert.match(calls, /^gh auth login --hostname github\.com --git-protocol https --web\ngh auth setup-git/m);
+  assert.match(
+    calls,
+    /^gh auth login --hostname github\.com --git-protocol https --web --no-expiring\ngh auth setup-git/m,
+  );
+  assert.doesNotMatch(stdout, /expiring token/);
   assert.match(stdout, /^Ready\.$/m);
   assert.match(stdout, /open a new terminal window/);
   assert.match(calls, /^mise exec -- npm start\n$/m);
 });
 
-test("no to everything changes nothing, and lists what is left", () => {
-  const { status, stdout, calls, rc } = run(["git", "gh", "mise"], {}, "n\nn\nn\n", "");
+test("no to everything changes nothing, lists what is left, and starts the app without asking", () => {
+  const { status, stdout, calls, rc } = run(["git", "gh", "mise"], {}, "n\nn\n", "");
   assert.equal(status, 0, stdout);
   assert.equal(rc, "");
-  assert.doesNotMatch(calls, /^gh|npm start/m);
+  assert.doesNotMatch(calls, /^gh/m);
   assert.match(stdout, /Left for you to do:\n {2}Add this line.*\n {2}Sign in to GitHub/);
+  assert.doesNotMatch(stdout, /Start the app now/);
+  assert.match(calls, /^mise exec -- npm start$/m);
+});
+
+test("with no terminal, the app is not started", () => {
+  const { status, calls } = run(["git", "gh", "mise"], { SIGNED_IN: "yes" });
+  assert.equal(status, 0);
+  assert.doesNotMatch(calls, /npm start/);
+});
+
+test("a gh that cannot ask for a token that lasts signs in without asking for one", () => {
+  const { status, stdout, calls } = run(["git", "gh", "mise"], { MISE_SHELL: "zsh", OLD_GH: "yes" }, "y\n");
+  assert.equal(status, 0, stdout);
+  assert.match(calls, /^gh auth login --hostname github\.com --git-protocol https --web$/m);
 });
 
 test("a sign-in that fails is left to do, and git is not set up with it", () => {
