@@ -8,8 +8,9 @@ description: Read this when you write, change or test a React component, a hook 
 What the front end shows and what it must never do is under "The front end"
 in the [app skill](../app/SKILL.md). This skill says how its code is built.
 Which browser features to use is in the [web-platform skill](../web-platform/SKILL.md),
-and how everyone can use the page, and a script can find things in it, is in the
-[accessibility skill](../accessibility/SKILL.md).
+how everyone can use the page, and a script can find things in it, is in the
+[accessibility skill](../accessibility/SKILL.md), and how the page looks is in
+the [ui skill](../ui/SKILL.md).
 
 ## Components
 
@@ -97,6 +98,10 @@ There are three places for state. Choose by where the state comes from.
 
 ## Words and looks
 
+How a page is laid out, its sizes, what each colour means and which shared
+pieces to build it from are in the [ui skill](../ui/SKILL.md). These rules are
+about themes and words.
+
 1. Take every colour, and anything else a theme could change, from a custom
    property on `:root` in `app/web/style.css`. Do not write a colour in a
    rule or in a `style` attribute. A theme is another set of values for
@@ -114,22 +119,19 @@ There are three places for state. Choose by where the state comes from.
    in code under this repository's licence, which "Licence" in the
    [README](../../../README.md#licence) names. Another one has to be checked
    against it first.
-3. Use `--field` for the edge of a thing the user can type in or press, and
-   `--line` only for a line that divides. `--line` is too weak to find a
-   control by.
-4. When the page puts a colour on another that it was not on before, add the
+3. When the page puts a colour on another that it was not on before, add the
    pair to `PAIRS` in `src/contrast.ts`. The test then measures it in every
    theme.
-5. Write text that the user reads so that it can be translated: whole
+4. Write text that the user reads so that it can be translated: whole
    sentences in one piece, never built by joining parts, and with the
    number passed in, never tested by hand for "s". Word order and plurals
    differ between languages.
-6. Format dates and numbers with `Intl` or `toLocaleString`, as `when` in
+5. Format dates and numbers with `Intl` or `toLocaleString`, as `when` in
    `app/web/common.tsx` does. The page is the only place that applies a time
    zone: see the [timestamps skill](../timestamps/SKILL.md).
-7. Never translate or restyle what someone else wrote: a post, a handle, an
+6. Never translate or restyle what someone else wrote: a post, a handle, an
    alias. It is theirs, and it is signed.
-8. Take the words for each step of `trust` from `src/trust.ts`, which the
+7. Take the words for each step of `trust` from `src/trust.ts`, which the
    command line uses too. The file holds only the number, so the words can
    change, but a new word must not change what a number means: people signed
    them.
