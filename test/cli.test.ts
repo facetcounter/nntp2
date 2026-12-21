@@ -15,7 +15,7 @@ import { SECRET, SVG, TAGGED } from "./images.ts";
 
 /** A fresh content repository: an empty git repository in a temp directory. */
 function repo(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-me-"));
+  const dir = helpers.tempDir("me");
   assert.equal(spawnSync("git", ["init", "-q", dir]).status, 0);
   return dir;
 }
@@ -46,14 +46,14 @@ const git = (dir: string, ...args: string[]) => spawnSync("git", ["-C", dir, ...
 
 /** An empty bare repository, standing in for a new repository on GitHub. */
 function bare(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-remote-"));
+  const dir = helpers.tempDir("remote");
   assert.equal(spawnSync("git", ["init", "-q", "--bare", "-b", "main", dir]).status, 0);
   return dir;
 }
 
 /** Where `me` will be: a path in a fresh temp directory that does not exist yet. */
 function newMe(): string {
-  return path.join(fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-ws-")), "me");
+  return path.join(helpers.tempDir("ws"), "me");
 }
 
 test("repository init clones the content repository and makes git ignore the key file", () => {
@@ -270,7 +270,7 @@ test("identity create refuses while git still tracks a key file", () => {
 });
 
 test("identity create refuses outside a git repository", () => {
-  const me = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-me-"));
+  const me = helpers.tempDir("me");
   const run = nntp2(me, "identity", "create");
   assert.equal(run.status, 1);
   assert.match(run.err, /not a git repository/);

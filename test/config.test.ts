@@ -42,7 +42,7 @@ function loading(env: Record<string, string>, cwd = os.tmpdir()) {
 // A copy of the committed config files alone, so a config/local.json on this
 // machine, such as the one in every worktree, cannot change the result.
 function committed(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-config-"));
+  const dir = tempDir("config");
   for (const file of ["default.json", "custom-environment-variables.json"]) {
     fs.copyFileSync(path.join(root, "config", file), path.join(dir, file));
   }
