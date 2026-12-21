@@ -44,7 +44,8 @@ test("a reply being written stays when the thread loses the tag", async () => {
   vi.mocked(api.react).mockResolvedValue(signed(bread, thread(post)));
   vi.mocked(api.feed).mockResolvedValue(feed(bread, thread(post)));
   const loaf = within(screen.getByText(/Proving/).closest("li")!);
-  await user.click(loaf.getAllByRole("button", { name: /👍/ })[0]!);
+  await user.click(loaf.getAllByRole("button", { name: "React" })[0]!);
+  await user.click(loaf.getAllByRole("button", { name: "React with 👍" })[0]!);
   await waitFor(() => expect(container.querySelectorAll("li[data-testid=thread][hidden]")).toHaveLength(1));
   expect(container.querySelector<HTMLTextAreaElement>("li[hidden] textarea")?.value).toBe("Rye, mostly");
 });

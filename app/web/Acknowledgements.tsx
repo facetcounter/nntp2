@@ -2,11 +2,15 @@ import type { AcknowledgementView, ItemView } from "../types.ts";
 import { AskFirst } from "./AskFirst.tsx";
 import { shortKey } from "./names.ts";
 import { useAcknowledgements } from "./useAcknowledgements.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
 
 /**
- * Under an item: who acknowledged it, "Acknowledge" on someone else's, and
- * "Confirm" for each acknowledgement of your own. Not part of the thread.
+ * At the end of an item's line of controls: who acknowledged it, "Acknowledge"
+ * on someone else's, and "Confirm" for each acknowledgement of your own. Not
+ * part of the thread.
  */
 export function Acknowledgements({
   item,
@@ -18,31 +22,27 @@ export function Acknowledgements({
   const { list, ...a } = useAcknowledgements(item, acknowledgements);
   if (a.line === undefined && !a.canAcknowledge && a.unconfirmed.length === 0) return null;
   return (
-    <div className="acknowledgements small">
-      {a.line !== undefined && <p className="muted">{a.line}</p>}
+    <>
+      {a.line !== undefined && <Meta>{a.line}</Meta>}
       {a.unconfirmed.length > 0 && (
-        <div ref={list} tabIndex={-1} className="row">
-          {a.unconfirmed.map((u) => {
-            const name = u.name ?? shortKey(u.publicKey);
-            return (
-              <button key={u.key} className="link small" disabled={a.busy} onClick={() => a.confirm(u.key)}>
-                Confirm {name}
-              </button>
-            );
-          })}
+        <Actions ref={list} tabIndex={-1}>
+          {a.unconfirmed.map((u) => (
+            <Act key={u.key} disabled={a.busy} onClick={() => a.confirm(u.key)}>
+              Confirm {u.name ?? shortKey(u.publicKey)}
+            </Act>
+          ))}
           {a.unconfirmed.length > 1 && (
-            <button className="link small" disabled={a.busy} onClick={a.confirmAll}>
+            <Act disabled={a.busy} onClick={a.confirmAll}>
               Confirm all
-            </button>
+            </Act>
           )}
-        </div>
+        </Actions>
       )}
       {a.canAcknowledge && (
-        <div className="row">
-          {a.own !== undefined && <span>{a.own}</span>}
+        <Actions>
+          {a.own !== undefined && <Meta>{a.own}</Meta>}
           {/* One button, so that the focus stays on it when it changes. */}
-          <button
-            className="link small"
+          <Act
             aria-disabled={a.busy}
             onClick={() => {
               if (a.busy) return;
@@ -51,13 +51,13 @@ export function Acknowledgements({
             }}
           >
             {a.own === undefined ? "Acknowledge" : "Take back"}
-          </button>
-        </div>
+          </Act>
+        </Actions>
       )}
       <Notice>{a.notice}</Notice>
       <AskFirst title="Acknowledge this?" yes="Acknowledge" asked={a.told}>
         <p>{a.warning}</p>
       </AskFirst>
-    </div>
+    </>
   );
 }

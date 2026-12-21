@@ -5,6 +5,7 @@ import { useCheckGhosts, useFeed, useGhostProgress, useHideGhosts } from "./quer
 import { TellHost } from "./AskFirst.tsx";
 import { ghostsPage } from "./usePage.ts";
 import { useAskFirst } from "./useAskFirst.ts";
+import { Act } from "./ui/Act.tsx";
 import { Notice } from "./ui/Notice.tsx";
 
 /** What a check of `who`'s post found, in words. */
@@ -15,8 +16,8 @@ export function checkResult(who: string, { of, failed, replies }: GhostCheck): s
 }
 
 /**
- * Under a connection's public post: looks for replies to it from people whom
- * its author follows and you do not, and takes what it found out again. Under
+ * In the line of controls of a connection's public post: looks for replies to it from people whom
+ * its author follows and you do not, and takes what it found out again. On
  * a post of yours, takes out what lookups found in its thread. `ghosts` says
  * whether anything in the thread was found in a ghost's repository.
  */
@@ -30,13 +31,7 @@ export function CheckGhosts({ post, ghosts }: { post: ItemView; ghosts: boolean 
 
 function Hide({ post }: { post: ItemView }) {
   const hide = useHideGhosts();
-  return (
-    <div className="check-ghosts small">
-      <button className="link small" onClick={() => hide.mutate(everyVersion(post))}>
-        Hide ghosts
-      </button>
-    </div>
-  );
+  return <Act onClick={() => hide.mutate(everyVersion(post))}>Hide ghosts</Act>;
 }
 
 function Check({ post, ghosts }: { post: ItemView; ghosts: boolean }) {
@@ -48,27 +43,22 @@ function Check({ post, ghosts }: { post: ItemView; ghosts: boolean }) {
   const told = useAskFirst("ghosts", () => check.mutate(ref));
   const doing = progress && progress.of > 0 ? `Checked ${progress.checked} of ${progress.of}` : "Checking…";
   return (
-    <div className="check-ghosts small">
-      <div className="row">
-        {/* Not `disabled`, which would take the focus away from whoever pressed it. */}
-        <button
-          className="link small"
-          aria-disabled={check.isPending}
-          onClick={() => {
-            if (!check.isPending) told.start();
-          }}
-        >
-          {check.isPending ? doing : "Check for ghosts"}
-        </button>
-        {(found !== undefined || ghosts) && !check.isPending && (
-          <button className="link small" onClick={() => hide.mutate(ref)}>
-            Hide ghosts
-          </button>
-        )}
-      </div>
+    <>
+      {/* Not `disabled`, which would take the focus away from whoever pressed it. */}
+      <Act
+        aria-disabled={check.isPending}
+        onClick={() => {
+          if (!check.isPending) told.start();
+        }}
+      >
+        {check.isPending ? doing : "Check for ghosts"}
+      </Act>
+      {(found !== undefined || ghosts) && !check.isPending && <Act onClick={() => hide.mutate(ref)}>Hide ghosts</Act>}
+      {found !== undefined && found.failed > 0 && (
+        <Act href={ghostsPage(post.author)}>See why they could not be read</Act>
+      )}
       <Notice>{found && checkResult(post.name ?? shortKey(post.author), found)}</Notice>
-      {found !== undefined && found.failed > 0 && <a href={ghostsPage(post.author)}>See why they could not be read</a>}
       <TellHost asked={told} />
-    </div>
+    </>
   );
 }

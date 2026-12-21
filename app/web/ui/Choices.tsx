@@ -3,15 +3,22 @@ import { createContext, useContext, useId } from "react";
 /** The name that the radio buttons of one `Choices` share, or nothing where each is a checkbox. */
 const RadioName = createContext<string | undefined>(undefined);
 
-/** A question and its choices. With `one`, only one of them can be chosen. */
+/**
+ * A question and its choices. With `one`, only one of them can be chosen. With
+ * `line` the choices are beside each other, for a line of controls, and only a
+ * screen reader gets the question.
+ */
 export function Choices(
-  props: { legend: React.ReactNode; one?: boolean } & Omit<React.ComponentProps<"fieldset">, "className">,
+  props: { legend: React.ReactNode; one?: boolean; line?: boolean } & Omit<
+    React.ComponentProps<"fieldset">,
+    "className"
+  >,
 ) {
-  const { legend, one = false, children, ...rest } = props;
+  const { legend, one = false, line = false, children, ...rest } = props;
   const name = useId();
   return (
-    <fieldset {...rest} className="ui-choices">
-      <legend>{legend}</legend>
+    <fieldset {...rest} className={line ? "ui-choices ui-line" : "ui-choices"}>
+      <legend className={line ? "unseen" : undefined}>{legend}</legend>
       <RadioName value={one ? name : undefined}>{children}</RadioName>
     </fieldset>
   );

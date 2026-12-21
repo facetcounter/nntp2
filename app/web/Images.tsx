@@ -3,15 +3,18 @@ import { useEffect, useRef } from "react";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, sizeText } from "../../src/image.ts";
 import { choose, type ChosenImage } from "./chosenImage.ts";
 import { useMakeSmaller } from "./useMakeSmaller.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Status } from "./ui/Status.tsx";
 
 /** A button that asks for an image file. */
 export function AddImage({ onAdd, disabled = false }: { onAdd: (image: ChosenImage) => void; disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" className="secondary" disabled={disabled} onClick={() => input.current?.click()}>
+      <Act disabled={disabled} onClick={() => input.current?.click()}>
         Add image
-      </button>
+      </Act>
       <input
         ref={input}
         type="file"
@@ -62,26 +65,20 @@ export function Chosen(props: {
           onChange={(e) => onChange({ ...image, alt: e.target.value })}
           placeholder="Describe the image, for someone who cannot see it"
         />
-        {image.problem === "not an image" && (
-          <p className="warning small">That is not a JPEG, PNG, GIF or WebP image.</p>
-        )}
+        {image.problem === "not an image" && <Status kind="failed">That is not a JPEG, PNG, GIF or WebP image.</Status>}
         {image.problem === "too large" && (
-          <p className="warning small">
+          <Status kind="waits">
             This image is {sizeText(image.file.size)}, and the most is {sizeText(MAX_IMAGE_BYTES)}. Made smaller, it
             loses detail, transparency and any animation.
-          </p>
+          </Status>
         )}
-        {failed && <p className="error">This browser could not make it smaller.</p>}
-        <div className="row">
-          {image.problem === "too large" && (
-            <button type="button" className="small" onClick={makeSmaller}>
-              Make it smaller
-            </button>
-          )}
-          <button type="button" className="link small" disabled={saving} onClick={onRemove}>
+        {failed && <Status kind="failed">This browser could not make it smaller.</Status>}
+        <Actions>
+          {image.problem === "too large" && <Act onClick={makeSmaller}>Make it smaller</Act>}
+          <Act disabled={saving} onClick={onRemove}>
             Remove image
-          </button>
-        </div>
+          </Act>
+        </Actions>
       </div>
     </div>
   );

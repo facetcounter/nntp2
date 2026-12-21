@@ -4,8 +4,11 @@ import { AllEmoji } from "./AllEmoji.tsx";
 import { SameReaders } from "./Readers.tsx";
 import type { FeedActions } from "./useFeedActions.ts";
 import { useRespond } from "./useRespond.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
 
-/** The emoji offered in the row. Every other one is in the picker, and any that someone used shows too. */
+/** The emoji that "React" offers first. Every other one is behind "More emoji". */
 const OFFERED = ["👍", "❤️", "😂", "🎉", "😮", "😢"];
 
 /** What a reaction's button is called: what it shows, then who. A count of people you have no name for is all there is. */
@@ -14,7 +17,11 @@ function reactionLabel({ emoji, count, names }: ReactionView): string {
   return names.length === 0 ? shown : `${shown}, ${new Intl.ListFormat().format(names)}`;
 }
 
-/** The reactions on one item, the emoji to add, the picker with every emoji, and the reply box. `children` is what else it can do, beside "Reply". */
+/**
+ * The one line of controls under an item: the reactions it has, "React",
+ * "Reply", and as `children` what else can be done with it. The reply box
+ * opens under the line.
+ */
 export function Respond({
   reactions,
   refKey,
@@ -29,16 +36,15 @@ export function Respond({
   actions: FeedActions;
   children?: React.ReactNode;
 }) {
-  const { replying, text, setText, opener, box, picker, add, more, ...respond } = useRespond(refKey, actions);
+  const { replying, text, setText, opener, box, picker, add, all, ...respond } = useRespond(refKey, actions);
   const pickerId = useId();
   const used = new Set(reactions.map((r) => r.emoji));
   return (
-    <div className="respond">
-      <div className="row reactions">
+    <>
+      <Actions>
         {reactions.map((r) => (
-          <button
+          <Act
             key={r.emoji}
-            className={r.mine ? "reaction mine" : "reaction"}
             aria-pressed={r.mine}
             aria-label={reactionLabel(r)}
             title={r.names.length > 0 ? r.names.join(", ") : undefined}
@@ -46,29 +52,29 @@ export function Respond({
             onClick={() => void actions.react(refKey, r.emoji, r.mine)}
           >
             {r.emoji} {r.count}
-          </button>
+          </Act>
         ))}
-        {OFFERED.filter((e) => !used.has(e)).map((e) => (
-          <button
-            key={e}
-            className="reaction"
-            aria-label={`React with ${e}`}
-            disabled={actions.busy}
-            onClick={(event) => respond.react(e, event.currentTarget)}
-          >
-            {e}
-          </button>
-        ))}
-        <button ref={add} className="reaction" popoverTarget={pickerId} aria-label="More emoji">
-          …
-        </button>
-        <button ref={opener} className="link small" onClick={respond.toggle}>
+        <Act ref={add} popoverTarget={pickerId}>
+          React
+        </Act>
+        <Act ref={opener} onClick={respond.toggle}>
           Reply
-        </button>
+        </Act>
         {children}
-      </div>
+      </Actions>
       <div ref={picker} id={pickerId} popover="auto" className="picker" onToggle={respond.toggled}>
-        {more && <AllEmoji onPick={respond.pick} />}
+        <Actions>
+          {/* One that is there already is pressed in the line, where it says how many gave it. */}
+          {OFFERED.filter((e) => !used.has(e)).map((e) => (
+            <Act key={e} aria-label={`React with ${e}`} disabled={actions.busy} onClick={() => respond.pick(e)}>
+              {e}
+            </Act>
+          ))}
+          <Act aria-expanded={all} onClick={respond.toggleAll}>
+            More emoji
+          </Act>
+        </Actions>
+        {all && <AllEmoji onPick={respond.pick} />}
       </div>
       {replying && (
         <form
@@ -90,16 +96,16 @@ export function Respond({
             required
           />
           <SameReaders of={isPrivate} what="reply" />
-          <div className="row">
-            <button type="submit" disabled={!respond.canSend}>
+          <Actions>
+            <Button type="submit" disabled={!respond.canSend}>
               {respond.saving ? "Saving…" : "Reply"}
-            </button>
-            <button type="button" className="secondary" disabled={respond.saving} onClick={respond.cancel}>
+            </Button>
+            <Act disabled={respond.saving} onClick={respond.cancel}>
               Cancel
-            </button>
-          </div>
+            </Act>
+          </Actions>
         </form>
       )}
-    </div>
+    </>
   );
 }

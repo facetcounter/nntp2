@@ -1,65 +1,64 @@
 /** Choosing who can read a post, and saying who can read what is private. */
-import { useId } from "react";
 import { ONLY_YOU, PRIVATE_WARNING, readerNames } from "../../src/privacy.ts";
 import type { PrivateView } from "../types.ts";
 import { PAGES } from "./usePage.ts";
-import type { Choice, useReaders } from "./useReaders.ts";
+import type { Choice as Reader, useReaders } from "./useReaders.ts";
+import { Choice, Choices } from "./ui/Choices.tsx";
+import { Hint } from "./ui/Hint.tsx";
+import { Status } from "./ui/Status.tsx";
 
-const NOTES: Readonly<Record<NonNullable<Choice["note"]>, string>> = {
+const NOTES: Readonly<Record<NonNullable<Reader["note"]>, string>> = {
   "no-key": "Cannot be chosen yet: they have to sign their profile with a newer version of nntp2.",
   "one-way": "Does not have you as a connection, so they will not see it until they add you.",
 };
 
-/** The choice between a public post and a private one, and whom a private one is for. */
-export function ChooseReaders({
-  readers,
-  disabled = false,
-}: {
+interface Props {
   readers: ReturnType<typeof useReaders>;
   disabled?: boolean;
-}) {
-  const { isPrivate, setPrivate, choices, canAnswer, toggle } = readers;
-  const name = useId();
+}
+
+/** The choice between a public post and a private one, for a line of controls. */
+export function ChooseReaders({ readers: { isPrivate, setPrivate }, disabled = false }: Props) {
   return (
-    <div className="readers">
-      <fieldset disabled={disabled}>
-        <legend className="small">Who can read it</legend>
-        <label className="check small">
-          <input type="radio" name={name} checked={!isPrivate} onChange={() => setPrivate(false)} />
-          Public
-        </label>
-        <label className="check small">
-          <input type="radio" name={name} checked={isPrivate} onChange={() => setPrivate(true)} />
-          Private
-        </label>
-      </fieldset>
-      {isPrivate && (
-        <>
-          {choices.length > 0 && (
-            <fieldset disabled={disabled}>
-              <legend className="small">You, and the connections you choose</legend>
-              {choices.map((c) => (
-                <PersonBox
-                  key={c.publicKey}
-                  name={c.name}
-                  chosen={c.chosen}
-                  disabled={c.note === "no-key"}
-                  note={c.note && NOTES[c.note]}
-                  onToggle={() => toggle(c.publicKey)}
-                />
-              ))}
-            </fieldset>
-          )}
-          {!choices.some((c) => c.chosen) && <p className="small">{ONLY_YOU}</p>}
-          <p className="warning small">{PRIVATE_WARNING}</p>
-          {!canAnswer && (
-            <p className="small">
-              No one can answer you privately until you <a href={PAGES.profile}>sign your profile again</a>.
-            </p>
-          )}
-        </>
+    <Choices legend="Who can read it" one line disabled={disabled}>
+      <Choice chosen={!isPrivate} onChange={() => setPrivate(false)}>
+        Public
+      </Choice>
+      <Choice chosen={isPrivate} onChange={() => setPrivate(true)}>
+        Private
+      </Choice>
+    </Choices>
+  );
+}
+
+/** Whom a private post is for, and what to know about one. Nothing for a public post. */
+export function PrivateReaders({ readers, disabled = false }: Props) {
+  const { isPrivate, choices, canAnswer, toggle } = readers;
+  if (!isPrivate) return null;
+  return (
+    <>
+      {choices.length > 0 && (
+        <Choices legend="You, and the connections you choose" disabled={disabled}>
+          {choices.map((c) => (
+            <PersonBox
+              key={c.publicKey}
+              name={c.name}
+              chosen={c.chosen}
+              disabled={c.note === "no-key"}
+              note={c.note && NOTES[c.note]}
+              onToggle={() => toggle(c.publicKey)}
+            />
+          ))}
+        </Choices>
       )}
-    </div>
+      {!choices.some((c) => c.chosen) && <Hint>{ONLY_YOU}</Hint>}
+      <Status kind="waits">{PRIVATE_WARNING}</Status>
+      {!canAnswer && (
+        <Status kind="waits">
+          No one can answer you privately until you <a href={PAGES.profile}>sign your profile again</a>.
+        </Status>
+      )}
+    </>
   );
 }
 
@@ -72,25 +71,10 @@ export function PersonBox(props: {
   onToggle: () => void;
 }) {
   const { name, chosen, disabled, note, onToggle } = props;
-  const about = useId();
   return (
-    <div>
-      <label className="check small">
-        <input
-          type="checkbox"
-          checked={chosen}
-          disabled={disabled}
-          onChange={onToggle}
-          aria-describedby={note === undefined ? undefined : about}
-        />
-        {name}
-      </label>
-      {note !== undefined && (
-        <p id={about} className="muted small">
-          {note}
-        </p>
-      )}
-    </div>
+    <Choice chosen={chosen} disabled={disabled} note={note} onChange={onToggle}>
+      {name}
+    </Choice>
   );
 }
 
@@ -105,11 +89,11 @@ export function SameReaders({ of, what }: { of: PrivateView | undefined; what: k
   if (of === undefined) return null;
   return (
     <>
-      <p className="muted small">{SAME[what]}</p>
+      <Hint>{SAME[what]}</Hint>
       {of.leftOut.length > 0 && (
-        <p className="warning small">
+        <Status kind="waits">
           You do not have the encryption key of everyone, so this leaves out: {readerNames(of.leftOut)}.
-        </p>
+        </Status>
       )}
     </>
   );

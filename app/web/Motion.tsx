@@ -1,11 +1,18 @@
 import { useId } from "react";
 import { VOTE_WARNING } from "../../src/privacy.ts";
 import type { MotionView, VoterView } from "../types.ts";
-import { when } from "./common.tsx";
 import { shortKey } from "./names.ts";
 import { useMotion } from "./useMotion.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
+import { Choice, Choices } from "./ui/Choices.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Hint } from "./ui/Hint.tsx";
+import { Meta } from "./ui/Meta.tsx";
+import { Status } from "./ui/Status.tsx";
+import { Time } from "./ui/Time.tsx";
 
 /** What to call a voter. */
 const voterName = ({ name, publicKey, me }: VoterView) => (me ? "you" : (name ?? shortKey(publicKey)));
@@ -24,53 +31,48 @@ export function Motion({ motion }: { motion: MotionView }) {
   return (
     <div className="motion" data-testid="motion" id={`motion-${motion.key}`} tabIndex={-1}>
       {motion.text !== "" && <p className="text">{motion.text}</p>}
-      <p className="small">
+      <Meta>
         {voted} of {motion.voters} have voted.{" "}
-        {motion.over
-          ? motion.notVoted.length === 0
-            ? "Everyone has voted, so voting is over."
-            : `Voting closed ${when(motion.closes)}.`
-          : `Voting closes ${when(motion.closes)}.`}
-      </p>
-      <ul className="tally small">
+        {motion.over && motion.notVoted.length === 0 ? (
+          "Everyone has voted, so voting is over."
+        ) : (
+          <>
+            {motion.over ? "Voting closed " : "Voting closes "}
+            <Time at={motion.closes} />.
+          </>
+        )}
+      </Meta>
+      <ul className="tally">
         {motion.options.map((o, i) => (
           <li key={i}>
             {option(i + 1)}: <strong>{o.count}</strong>
-            {o.voters.length > 0 && <span className="muted"> ({names(o.voters)})</span>}
+            {o.voters.length > 0 && ` (${names(o.voters)})`}
           </li>
         ))}
         <li>
           Abstain: <strong>{motion.abstain.length}</strong>
-          {motion.abstain.length > 0 && <span className="muted"> ({names(motion.abstain)})</span>}
+          {motion.abstain.length > 0 && ` (${names(motion.abstain)})`}
         </li>
       </ul>
-      {motion.notVoted.length > 0 && <p className="small muted">Not voted yet: {names(motion.notVoted)}.</p>}
-      {motion.required.length > 0 && (
-        <p className="small muted">Nothing is decided unless {names(motion.required)} vote.</p>
-      )}
-      <p>
+      {motion.notVoted.length > 0 && <Meta>Not voted yet: {names(motion.notVoted)}.</Meta>}
+      {motion.required.length > 0 && <Meta>Nothing is decided unless {names(motion.required)} vote.</Meta>}
+      <Status kind={motion.final ? "done" : "note"}>
         <strong>{motion.outcome}</strong> {motion.signing}
-      </p>
-      {motion.mine !== undefined && <p className="small">Your vote: {option(motion.mine)}.</p>}
-      {motion.notes.length > 0 && (
-        <ul className="small muted">
-          {motion.notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
-      )}
+      </Status>
+      {motion.mine !== undefined && <Meta>Your vote: {option(motion.mine)}.</Meta>}
+      {motion.notes.map((note) => (
+        <Hint key={note}>{note}</Hint>
+      ))}
       {motion.broken !== undefined && (
-        <div className="warning small" data-testid="broken">
+        <Status kind="failed" data-testid="broken">
           <p>
             <strong>This vote is broken.</strong> The count above still stands. If you disagree with it, start the vote
             again.
           </p>
-          <ul>
-            {motion.broken.map((why) => (
-              <li key={why}>{why}</li>
-            ))}
-          </ul>
-        </div>
+          {motion.broken.map((why) => (
+            <p key={why}>{why}</p>
+          ))}
+        </Status>
       )}
       {m.canVote && (
         <form
@@ -79,61 +81,44 @@ export function Motion({ motion }: { motion: MotionView }) {
             m.vote();
           }}
         >
-          <fieldset disabled={m.busy} aria-describedby={warning}>
-            <legend>Your vote</legend>
-            {motion.options.map((o, i) => (
-              <label key={i} className="check">
-                <input
-                  type="radio"
-                  name={`choice-${motion.key}`}
-                  checked={m.choice === i + 1}
-                  onChange={() => m.setChoice(i + 1)}
-                />
+          <Choices legend="Your vote" one disabled={m.busy} aria-describedby={warning}>
+            {motion.options.map((_, i) => (
+              <Choice key={i} chosen={m.choice === i + 1} onChange={() => m.setChoice(i + 1)}>
                 {option(i + 1)}
-              </label>
+              </Choice>
             ))}
-            <label className="check">
-              <input
-                type="radio"
-                name={`choice-${motion.key}`}
-                checked={m.choice === "abstain"}
-                onChange={() => m.setChoice("abstain")}
-              />
+            <Choice chosen={m.choice === "abstain"} onChange={() => m.setChoice("abstain")}>
               Abstain
-            </label>
-          </fieldset>
-          <div className="row">
-            <button type="submit" disabled={m.busy || m.choice === undefined}>
+            </Choice>
+          </Choices>
+          <Hint id={warning}>{VOTE_WARNING}</Hint>
+          <Actions>
+            <Button type="submit" disabled={m.busy || m.choice === undefined}>
               Vote
-            </button>
-            <span id={warning} className="warning small">
-              {VOTE_WARNING}
-            </span>
-          </div>
+            </Button>
+          </Actions>
         </form>
       )}
       <ErrorText error={m.error} />
-      <div className="row">
+      <Actions>
         {m.canSign && (
-          <button disabled={m.busy} onClick={m.startSigning}>
+          <Button disabled={m.busy} onClick={m.startSigning}>
             Sign this result
-          </button>
+          </Button>
         )}
         {!motion.final && (
-          <button className="secondary" disabled={m.busy} onClick={m.fetchVotes}>
+          <Act disabled={m.busy} onClick={m.fetchVotes}>
             Fetch the votes
-          </button>
+          </Act>
         )}
-      </div>
+      </Actions>
       {m.asked?.kind === "fetch" && (
         <Dialog title="Fetch the votes?" onClose={m.cancel}>
           <p>{m.asked.question}</p>
-          <div className="row end">
-            <button className="secondary" onClick={m.cancel}>
-              Cancel
-            </button>
-            <button onClick={m.agree}>Fetch the votes</button>
-          </div>
+          <Actions>
+            <Act onClick={m.cancel}>Cancel</Act>
+            <Button onClick={m.agree}>Fetch the votes</Button>
+          </Actions>
         </Dialog>
       )}
       {m.asked?.kind === "sign" && (
@@ -144,7 +129,7 @@ export function Motion({ motion }: { motion: MotionView }) {
           {m.asked.result.votes.length === 0 ? (
             <p>Nobody voted.</p>
           ) : (
-            <ul>
+            <ul className="tally">
               {m.asked.result.votes.map((v) => (
                 <li key={v.publicKey}>
                   {v.name}: {option(v.choice)}
@@ -155,12 +140,10 @@ export function Motion({ motion }: { motion: MotionView }) {
           <p>
             Your signature is published, and others keep it. More than half of the voters signing it makes it final.
           </p>
-          <div className="row end">
-            <button className="secondary" onClick={m.cancel}>
-              Cancel
-            </button>
-            <button onClick={m.agree}>Sign</button>
-          </div>
+          <Actions>
+            <Act onClick={m.cancel}>Cancel</Act>
+            <Button onClick={m.agree}>Sign</Button>
+          </Actions>
         </Dialog>
       )}
     </div>

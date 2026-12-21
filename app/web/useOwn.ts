@@ -12,8 +12,9 @@ export type OwnActions = Pick<FeedActions, "busy" | "isEditing" | "edit" | "remo
 /**
  * Editing and removing one item of your own. An edit starts from the item as
  * it is, and stays open until it is saved. Only a post has a title to send.
+ * With no item, where one is missing from a thread, there is nothing to do.
  */
-export function useOwn(item: OwnItem, isPost: boolean, actions: OwnActions) {
+export function useOwn(item: OwnItem | undefined, isPost: boolean, actions: OwnActions) {
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -30,16 +31,17 @@ export function useOwn(item: OwnItem, isPost: boolean, actions: OwnActions) {
     box,
     removeButton,
     edit: () => {
-      setTitle(item.title ?? "");
-      setText(item.text ?? "");
+      setTitle(item?.title ?? "");
+      setText(item?.text ?? "");
       setMode("edit");
     },
     askRemove: () => setMode("remove"),
     cancel: () => setMode("view"),
     /** Whether the edit is being saved. Nothing can be typed then, or it would be lost. */
-    saving: actions.isEditing(item.key),
+    saving: item !== undefined && actions.isEditing(item.key),
     canSave: !actions.busy && text.trim() !== "",
     save: () => {
+      if (item === undefined) return;
       // The edit says who it leaves out, so saving it is a yes to that.
       const leaveOut = item.private !== undefined && item.private.leftOut.length > 0;
       const change = { ...(isPost ? { title } : {}), text, ...(leaveOut ? { leaveOut } : {}) };
@@ -48,6 +50,7 @@ export function useOwn(item: OwnItem, isPost: boolean, actions: OwnActions) {
     /** Removes every version, and stops asking at once. */
     remove: () => {
       setMode("view");
+      if (item === undefined) return;
       void actions.remove(everyVersion(item), removeButton.current);
     },
   };
