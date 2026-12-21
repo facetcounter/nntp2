@@ -37,6 +37,27 @@ sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
 `;
 
 /** The files that a login bash looks for, in order. */
+test("before signing in, it says where to type the code when no browser opens", () => {
+  const { stdout } = run(ALL, {}, "y\ny\ny\n");
+  assert.match(stdout, /If no browser opens.*\n.*https:\/\/github\.com\/login\/device on any computer/);
+});
+
+test("on Linux without libatomic, a Node that fails says which library to install", () => {
+  const { status, stderr } = run(ALL, { FAIL: "install", LIBS: "\tlibc.so.6 (libc6,x86-64) => /lib/libc.so.6" });
+  assert.equal(status, 1);
+  assert.match(stderr, /sudo apt install libatomic1\n/);
+  assert.ok(stderr.includes("Node was not installed."), stderr);
+});
+
+test("with libatomic, or on a Mac, a Node that fails does not name the library", () => {
+  const lib = "\tlibatomic.so.1 (libc6,x86-64) => /lib/x86_64-linux-gnu/libatomic.so.1";
+  for (const env of [{ LIBS: lib }, { MAC: "yes" }]) {
+    const { status, stderr } = run(ALL, { FAIL: "install", ...env });
+    assert.equal(status, 1);
+    assert.doesNotMatch(stderr, /libatomic/);
+  }
+});
+
 const STARTUP = [".bash_profile", ".bash_login", ".profile"];
 
 type Files = Readonly<Record<string, string>>;
@@ -112,6 +133,11 @@ function run(
     }
     stub("node", "exit 127");
     if (env["MAC"] !== undefined) stub("uname", "echo Darwin");
+    // On Linux, with a stand-in for ldconfig that lists the libraries named.
+    if (env["LIBS"] !== undefined) {
+      stub("uname", "echo Linux");
+      stub("ldconfig", 'echo "$LIBS"');
+    }
     const zshrc = path.join(dir, ".zshrc");
     if (rc !== undefined) fs.writeFileSync(zshrc, rc);
     const script = path.join(dir, "install/install.sh");

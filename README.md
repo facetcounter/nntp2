@@ -35,7 +35,7 @@ place of steps 1 and 2.
    has no `git` yet opens a window that offers the "command line developer
    tools". Press "Install" there, and the script goes on when they are ready.
    On Linux, install `git` and `curl` first, with your system's package
-   manager.
+   manager. A small system, such as a server, also needs `libatomic1`.
 2. The script says what it does as it goes, and asks before each thing that
    matters. Return means yes.
    1. It installs the tools nntp2 uses. They come from
