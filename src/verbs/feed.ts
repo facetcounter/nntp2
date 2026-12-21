@@ -9,6 +9,7 @@ import {
   followerView,
   repliesUnder,
   type Threads,
+  withTag,
 } from "../feed.ts";
 import { movedNames } from "../connections.ts";
 import { readVoterCopies, strangersOf } from "../motions.ts";
@@ -20,11 +21,12 @@ import { dirName, type Profile } from "../profile.ts";
 import { formatRef, type Ref } from "../ref.ts";
 import { sentOf } from "../own/host.ts";
 import { type Encryption, encryptionOf } from "../seal.ts";
+import { isTag } from "../tags.ts";
 import { readProfiles, readTrees } from "../tree.ts";
 import { markedTexts } from "../trustmark.ts";
 import type { Feed, GhostCheck, StandInView } from "../views.ts";
-import { nothing } from "./input.ts";
-import { defineVerb, type Paths, readyUser } from "./verb.ts";
+import { onlyFields, stringField } from "./input.ts";
+import { defineVerb, type Paths, readyUser, Refused } from "./verb.ts";
 
 /** What the user has: their own content and their connections', read and verified. */
 export interface Library {
@@ -221,13 +223,21 @@ function withReplies(
   return { items: [...items, ...found.values()], followed, checks };
 }
 
-export const feedShow = defineVerb<void, Feed>({
+/** The feed, or with `tag` only the threads that have it. */
+export const feedShow = defineVerb<{ tag?: string }, Feed>({
   thing: "feed",
   action: "show",
   changes: false,
-  input: nothing,
-  async run(paths) {
-    const feed = await feedOf(paths);
+  input(given) {
+    onlyFields(given, "tag");
+    const tag = stringField(given, "tag");
+    if (tag === undefined) return {};
+    if (!isTag(tag)) throw new Refused("a tag is 1 to 64 lowercase letters, digits and hyphens, without its #");
+    return { tag };
+  },
+  async run(paths, { tag }) {
+    const whole = await feedOf(paths);
+    const feed = tag === undefined ? whole : withTag(whole, tag);
     const { profile } = await readyUser(paths);
     const moved = await movedNames(paths.connectionsDir, profile.connections);
     return { ...feed, ...(moved.length === 0 ? {} : { moved }) };

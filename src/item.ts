@@ -39,6 +39,7 @@ import {
   values,
   writeSigned,
 } from "./signed.ts";
+import { isTag, MAX_TAGS, usableTags } from "./tags.ts";
 import { checkTrustmark, isTrustmark } from "./trustmark.ts";
 
 /** The full key of one version of an item. */
@@ -64,6 +65,8 @@ export interface Item {
    * reaction, a trust mark, a message, a vote or a result. See "Threads" in docs/format.md.
    */
   readonly thread?: Ref;
+  /** The topics its author put it under. Always empty on an item that `canHaveTags` leaves out. See "Tags" in docs/format.md. */
+  readonly tags: readonly string[];
   /** The names of the files it uses, in the author's `files/`. */
   readonly files: readonly string[];
   readonly body: Bytes;
@@ -99,6 +102,8 @@ export interface NewItem {
   readonly refs?: readonly Ref[];
   /** The post at the top of its thread. Only on a public response that is not a reaction or a message. */
   readonly thread?: Ref;
+  /** The topics to put it under. Only on an item that `canHaveTags`. */
+  readonly tags?: readonly string[];
   readonly files?: readonly string[];
   readonly body: Bytes;
   /** Makes it private: only its author and these people can read it. Empty: only its author. */
@@ -147,6 +152,11 @@ export function canBeMarked(item: { readonly type: string }): boolean {
     isVote(item) ||
     isResult(item)
   );
+}
+
+/** Whether an item can have tags: a post or a reply in Markdown. Every other kind of item has a type of its own. */
+export function canHaveTags(item: { readonly type: string }): boolean {
+  return item.type.split(";")[0]!.trim().toLowerCase() === "text/markdown";
 }
 
 /** The emoji a reaction holds. Only for an item `readItem` accepted. */
@@ -272,6 +282,11 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
     }
     if (item.thread.version !== undefined) throw new Error("a thread names a post, with no version");
   }
+  const tags = item.tags ?? [];
+  if (tags.length > 0 && !canHaveTags({ type })) throw new Error("only a post or a reply in Markdown has tags");
+  if (tags.length > MAX_TAGS || !tags.every(isTag) || new Set(tags).size !== tags.length) {
+    throw new Error(`an item has at most ${MAX_TAGS} tags, each once, of lowercase letters, digits and hyphens`);
+  }
   const files = item.files ?? [];
   if (files.length > MAX_IMAGES || files.some((name) => !FILE_NAME.test(name))) {
     throw new Error(`an item names at most ${MAX_IMAGES} files, each as <sha256>.<ext>`);
@@ -285,6 +300,7 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (item.title !== undefined) headers.push({ key: "title", value: item.title });
   for (const ref of item.refs ?? []) headers.push({ key: "ref", value: formatRef(ref) });
   if (item.thread !== undefined) headers.push({ key: "thread", value: formatRef(item.thread) });
+  for (const tag of tags) headers.push({ key: "tag", value: tag });
   for (const name of files) headers.push({ key: "file", value: name });
   for (const value of members) headers.push({ key: "member", value });
   headers.push(...votingHeaders(item));
@@ -340,7 +356,8 @@ async function readOne(
 
   checkSealed(file);
   const opened = encryption === undefined ? undefined : await openContent(raw, file, formatRef(key), encryption);
-  if (opened === undefined) return { ...common, type: PRIVATE_TYPE, refs: [], files: [], body: file.before.body };
+  if (opened === undefined)
+    return { ...common, type: PRIVATE_TYPE, refs: [], tags: [], files: [], body: file.before.body };
   // A `file` header inside has no meaning yet: files are public.
   return acknowledged({ ...common, ...contentOf(opened, key, opened.to), files: [], to: opened.to });
 }
@@ -350,7 +367,10 @@ function contentOf(
   content: Content,
   key: ItemKey,
   to?: readonly string[],
-): Pick<Item, "type" | "title" | "refs" | "thread" | "files" | "body" | "members" | "motion" | "vote" | "result"> {
+): Pick<
+  Item,
+  "type" | "title" | "refs" | "thread" | "tags" | "files" | "body" | "members" | "motion" | "vote" | "result"
+> {
   const refs = values(content, "ref").map((text) => {
     const ref = parseRef(text);
     if (ref === undefined) throw new InvalidFile(`bad ref ${JSON.stringify(text)}`);
@@ -395,6 +415,8 @@ function contentOf(
     ...(title === undefined ? {} : { title }),
     refs,
     ...(placed ? { thread } : {}),
+    // One that is malformed or too many is ignored, and never a reason to reject the item.
+    tags: canHaveTags({ type }) ? usableTags(values(content, "tag")) : [],
     // A name this reader does not know may be a kind of file added later.
     files: values(content, "file")
       .filter((name) => FILE_NAME.test(name))

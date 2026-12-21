@@ -668,10 +668,23 @@ function itemView(
     type: item.type,
     ...(item.title === undefined ? {} : { title: item.title }),
     ...(text === undefined ? {} : { text }),
+    tags: item.tags,
     files: item.files,
     ...(item.to === undefined ? {} : { private: privateView({ key: item.key, to: item.to }, me, names, encryptKeys) }),
     ...(item.key.author === me && sent !== undefined ? { sent: sent(item.key) } : {}),
   };
+}
+
+/**
+ * `feed` with only the threads in which the post or any reply has `tag`,
+ * each of them whole. A placeholder has no tags.
+ */
+export function withTag(feed: Feed, tag: string): Feed {
+  return { ...feed, threads: feed.threads.filter((thread) => hasTag(thread, tag)) };
+}
+
+function hasTag(thread: ThreadView, tag: string): boolean {
+  return thread.item?.tags.includes(tag) === true || thread.replies.some((reply) => hasTag(reply, tag));
 }
 
 /** The types whose body the reader can show. The front end renders Markdown. */

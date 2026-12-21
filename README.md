@@ -839,7 +839,7 @@ nntp2 connection move <name or public key> [<address>] [--yes]
                                                read a connection at their new address, and publish your profile
 nntp2 connection troubleshoot <name, public key or address>
                                                test what fetching needs, and say what to do
-nntp2 feed show                                show what you and your connections wrote
+nntp2 feed show [--tag <tag>]                  show what you and your connections wrote, or what is under one tag
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
 nntp2 ghost preview <public key>               copy the repository of one of those, and show their posts
 nntp2 ghost check <ref>                        look for their replies to a connection's post
@@ -1478,9 +1478,18 @@ The feed:
    in the post is shown from the copy on your machine, after checking that it
    is what the author signed. An image on another site is a link and is not
    loaded, because loading it would tell that site who is reading. Only web and mail addresses become links.
+   A tag that the author wrote, such as `#bread`, is a link to the page of that
+   tag. A tag of the item that nothing in its text links to is in a line under
+   it, such as "Tags: #bread".
 7. The server reads the trees from disk for every request, with no cache.
    The feed reads them again after any change, after "Fetch", and when
    you come back to the window.
+
+The page of a tag, which you open from a tag in an item, has every thread in
+which the post or any reply has that tag, as the feed shows them. It has them
+all, whichever connections you chose. With none it says "Nothing you read has
+this tag." The box for a post says that `#tags` work, and there is no other
+place to write one. `nntp2 feed show --tag <tag>` prints the same threads.
 
 The page of messages:
 

@@ -338,6 +338,8 @@ export interface ItemView {
   readonly title?: string;
   /** The body, when it can be shown as text. */
   readonly text?: string;
+  /** The topics its author put it under. */
+  readonly tags: readonly string[];
   /** The files it may show, by name. They are in the author's `files/`. */
   readonly files: readonly string[];
   /** Set when only some people can read it. */

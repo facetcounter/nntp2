@@ -5,10 +5,12 @@
  *
  * A plain `.ts` file with no JSX, so the tests can load it in Node.
  */
-import { Component, createElement as h, memo, type ReactNode, useState } from "react";
+import { Component, createElement as h, Fragment, memo, type ReactNode, useState } from "react";
 import type { Components } from "react-markdown";
 import { FILE_NAME } from "../../src/image.ts";
 import { parse } from "./parse.ts";
+import { TAG_PROPERTY } from "./remarkTags.ts";
+import { tagPage } from "./usePage.ts";
 import { useQuick } from "./useQuick.ts";
 
 /** Longer text is shown as it is written. So is text that `useQuick` finds slow. */
@@ -60,7 +62,11 @@ function link(url: string | undefined, children: ReactNode): ReactNode {
 const heading = ({ children }: { children?: ReactNode }) => h("h4", null, children);
 
 const components: Components = {
-  a: ({ href, children }) => link(href, children),
+  a: ({ node, href, children }) => {
+    // Only `remarkTags` sets this. An address in the text that leads into this app is none: see `safeUrl`.
+    const tag = node?.properties[TAG_PROPERTY];
+    return typeof tag === "string" ? h("a", { href: tagPage(tag) }, children) : link(href, children);
+  },
   // Loading an image tells the site it is on who is reading, and when.
   // `imageUrl` gives an address on this server only for a file the item names.
   img: ({ src, alt }) =>
@@ -77,15 +83,22 @@ const components: Components = {
 
 const plain = (text: string) => h("p", { className: "text" }, text);
 
+/** The tags of an item that nothing in its text links to, each a link to its page. */
+function Tags({ tags }: { tags: readonly string[] }): ReactNode {
+  if (tags.length === 0) return null;
+  const links = tags.flatMap((tag) => [" ", h("a", { key: tag, href: tagPage(tag) }, `#${tag}`)]);
+  return h("p", { className: "small tags", "data-testid": "tags" }, "Tags:", ...links);
+}
+
 /** Shows the text as it is written if rendering it fails, so one post cannot break the page. */
 // eslint-disable-next-line no-restricted-syntax -- React catches a failed render only in a class.
-class Fallback extends Component<{ text: string; children?: ReactNode }, { failed: boolean }> {
+class Fallback extends Component<{ plain: ReactNode; children?: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   override render(): ReactNode {
-    return this.state.failed ? plain(this.props.text) : this.props.children;
+    return this.state.failed ? this.props.plain : this.props.children;
   }
 }
 
@@ -94,24 +107,27 @@ interface Shown {
   /** The item's author and files, for the images it may show. */
   readonly author?: string;
   readonly files?: readonly string[];
+  /** The tags it has. The rest of the `#words` in it are text. */
+  readonly tags?: readonly string[];
 }
 
 /** The formatted text. Parsed again only when the item changes, and not each time the page around it does. */
-const Formatted = memo(function Formatted({ text, author, files = [] }: Shown): ReactNode {
-  return h(
-    "div",
-    { className: "markdown" },
-    parse(text, {
-      components,
-      urlTransform: (url, key) => (key === "src" ? imageUrl(url, author, files) : safeUrl(url)),
-    }),
-  );
+const Formatted = memo(function Formatted({ text, author, files = [], tags = [] }: Shown): ReactNode {
+  const linked = new Set<string>();
+  const options = {
+    components,
+    urlTransform: (url: string, key: string) => (key === "src" ? imageUrl(url, author, files) : safeUrl(url)),
+  };
+  const words = h("div", { className: "markdown" }, parse(text, options, tags, linked));
+  return h(Fragment, null, words, h(Tags, { tags: tags.filter((tag) => !linked.has(tag)) }));
 });
 
 export function Markdown(props: Shown): ReactNode {
-  const { text } = props;
+  const { text, tags = [] } = props;
   const quick = useQuick(text);
-  if (text.length > MAX_LENGTH || !quick) return plain(text);
+  // Nothing in a text that is not formatted is a link, so every tag is under it.
+  const unformatted = h(Fragment, null, plain(text), h(Tags, { tags }));
+  if (text.length > MAX_LENGTH || !quick) return unformatted;
   // The key gives an edited post a fresh start after a failure.
-  return h(Fallback, { key: text, text }, h(Formatted, props));
+  return h(Fallback, { key: text, plain: unformatted }, h(Formatted, props));
 }

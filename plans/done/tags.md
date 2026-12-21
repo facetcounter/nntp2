@@ -151,3 +151,39 @@ and `readItem` and the index use it.
    the tag.
 2. `nntp2 feed show --tag bread` shows the same thread.
 3. `npm run check` passes.
+
+## Result
+
+Built as planned. What it touched:
+
+1. `src/tags.ts`, new: `isTag`, `tagsIn`, and what both sides share,
+   `usableTags` for the headers and `writtenTags` for the words.
+2. `src/item.ts`: `tags` on `Item` and `NewItem`, and `canHaveTags`.
+   `src/own/items.ts` and `src/verbs/reply.ts` set them from the body.
+3. `src/indexfile.ts`, `src/views.ts` and `src/feed.ts`: `tags`, and `withTag`.
+4. `src/verbs/feed.ts` and `src/cli.ts`: `feed show --tag`, which the route
+   takes as `?tag=`. `site/verbs.ts` says so.
+5. The app: `app/web/TagPage.tsx` and `app/web/remarkTags.ts`, new, with
+   `usePage.ts`, `App.tsx`, `parse.ts`, `Markdown.ts`, `Thread.tsx` and
+   `Compose.tsx`.
+6. Scenario 41 in `scripts/walkthrough.ts` and `docs/walkthrough.md`.
+7. Tests: `test/tags.test.ts` and `app/web/TagPage.test.tsx`, new, and cases in
+   those of the index, private items, the feed, the verbs, the addresses of
+   pages, Markdown and accessibility.
+8. `plans/todo/tag-list.md`, the stub for what was left out.
+
+What differs from the plan, and why:
+
+1. The line under a text has every tag that nothing in the text links to, and
+   not only those that are not in the body. A tag can be in the words of a link or
+   the description of an image, and a text that is too long to format has no
+   links. Nobody could press those tags otherwise. `Markdown.ts` shows the line,
+   because only it knows what got a link.
+2. The app finds the words to link with `writtenTags` and not with `tagsIn`: it
+   has parsed the Markdown by then, so there is no code or address to leave out.
+3. `tagsIn` also leaves out the address in a line such as `[bread]: #top`, and
+   the title of a link.
+4. The page of a tag has all its threads, whichever connections are chosen at
+   the side. Choosing one leads to the feed, as from any page but the votes.
+5. `App.tsx` moves the focus also when the link that was pressed is on the page
+   that it hid. No link did that before.

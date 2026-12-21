@@ -8,6 +8,7 @@ import { ACKNOWLEDGEMENT_TYPE, acknowledgementBody, isAcknowledgement } from "..
 import { exists } from "../files.ts";
 import { cleanImage, FILE_NAME, filesIn, ImageError, imageMarkdown, MAX_IMAGES } from "../image.ts";
 import {
+  canHaveTags,
   isEmoji,
   isReaction,
   type Item,
@@ -22,6 +23,7 @@ import { isMessage, type Member } from "../message.ts";
 import type { Reader } from "../private.ts";
 import { ID, type Ref } from "../ref.ts";
 import { encryptionOf } from "../seal.ts";
+import { tagsIn } from "../tags.ts";
 import { readTree, spareFiles } from "../tree.ts";
 import { isTrustmark, markedHash, textHash, TRUSTMARK_TYPE } from "../trustmark.ts";
 import { keepOwnBytes } from "./bytes.ts";
@@ -131,6 +133,7 @@ export async function writeOwnPost(
       }
       return await writeOwnItem(meDir, identity, {
         ...(post.title === undefined ? {} : { title: post.title }),
+        tags: tagsIn(body),
         files: [...cleaned.keys()],
         ...(post.readers === undefined ? {} : { readers: post.readers }),
         body: new TextEncoder().encode(body),
@@ -237,7 +240,7 @@ export interface ItemChange {
  * `type`, every `ref` and its `thread`, and keeping earlier versions. What is private stays
  * private, and what is public stays public. Throws if the user
  * has no content with that id, or if it is a reaction. An image stays in the
- * new version if the new text still shows it.
+ * new version if the new text still shows it, and the tags are those of the new text.
  */
 export async function editOwnItem(meDir: string, identity: Identity, id: string, change: ItemChange): Promise<ItemKey> {
   return changing(meDir, async () => {
@@ -260,6 +263,7 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
       throw new Error("a message stays a message, and nothing else becomes one");
     }
     const known = new Set(versions.flatMap((item) => item.files));
+    const text = new TextDecoder().decode(change.body);
     const title = change.title === undefined ? latest.title : (change.title ?? undefined);
     return writeOwnItem(meDir, identity, {
       id,
@@ -267,7 +271,8 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
       type: latest.type,
       refs: latest.refs,
       ...(latest.thread === undefined ? {} : { thread: latest.thread }),
-      files: filesIn(new TextDecoder().decode(change.body)).filter((name) => known.has(name)),
+      ...(canHaveTags(latest) ? { tags: tagsIn(text) } : {}),
+      files: filesIn(text).filter((name) => known.has(name)),
       ...(title === undefined ? {} : { title }),
       ...(change.readers === undefined ? {} : { readers: change.readers }),
       ...(change.members === undefined ? {} : { members: change.members }),

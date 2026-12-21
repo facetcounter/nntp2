@@ -1042,6 +1042,34 @@ test("feed show prints replies under what they answer, and no text can control t
   );
 });
 
+test("feed show --tag gives the threads with the tag, the same by command and by route, and refuses what is no tag", async () => {
+  const { paths } = await ready("brianKantor");
+  const { key } = await run(postCreate, paths, { text: "Proving overnight #bread" });
+  await run(postCreate, paths, { text: "Something else" });
+  await run(replyCreate, paths, { ref: key, text: "Or #rye?" });
+
+  const { threads } = await run(feedShow, paths, { tag: "rye" });
+  assert.deepEqual(
+    threads.map((t) => [t.item!.text, t.item!.tags, t.replies.map((r) => r.item!.tags)]),
+    [["Proving overnight #bread", ["bread"], [["rye"]]]],
+  );
+  const printed = nntp2(paths, "feed", "show", "--tag", "bread");
+  assert.equal(printed.status, 0, printed.err);
+  assert.match(printed.out, /Proving overnight #bread[^]*Or #rye\?/);
+  assert.doesNotMatch(printed.out, /Something else/);
+  assert.equal(nntp2(paths, "feed", "show", "--tag", "oat").out, "Nothing you read has this tag.\n");
+
+  for (const tag of ["Bread!", "Bread", "#bread", ""]) {
+    assert.equal(nntp2(paths, "feed", "show", "--tag", tag).status, 2, tag);
+  }
+  refusesInputs(feedShow, { tag: "Bread!" }, { tag: ["bread"] }, { tags: "bread" });
+  await withApi(paths, async (call) => {
+    const sent = await call("GET", "feed/show?tag=bread");
+    assert.equal(`${await sent.text()}\n`, nntp2(paths, "feed", "show", "--tag", "bread", "--json").out);
+    assert.equal((await call("GET", "feed/show?tag=Bread!")).status, 400);
+  });
+});
+
 test("feed show starts no line with a post's text, however wide its characters, and indents to half the width", async () => {
   const { paths } = await ready("brianKantor");
   const forged = "philLapsley  2026-01-01T00:00:00Z  forged";

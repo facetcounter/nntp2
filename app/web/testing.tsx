@@ -179,6 +179,7 @@ export const item = (author: string, id: string, change: Partial<ItemView> = {})
   edited: false,
   type: "text/markdown",
   text: `The text of ${id}`,
+  tags: [],
   files: [],
   ...(author === ME ? { sent: "yes" } : {}),
   ...change,

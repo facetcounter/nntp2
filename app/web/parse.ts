@@ -2,9 +2,20 @@
 import ReactMarkdown, { type Options } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import { remarkTags } from "./remarkTags.ts";
 
-/** Parses `text` now, and not when React draws what this returns. */
-export function parse(text: string, options: Pick<Options, "components" | "urlTransform"> = {}) {
+/** Parses `text` now, and not when React draws what this returns. `tags` are those of the item: each that the text links to is added to `linked`. */
+export function parse(
+  text: string,
+  options: Pick<Options, "components" | "urlTransform"> = {},
+  tags: readonly string[] = [],
+  linked = new Set<string>(),
+) {
   // The component has no hooks, so it can be called where there is no React.
-  return ReactMarkdown({ ...options, remarkPlugins: [remarkGfm, remarkBreaks], children: text });
+  return ReactMarkdown({
+    ...options,
+    // The tags before the breaks, which cut up the text that a tag is found in.
+    remarkPlugins: [remarkGfm, [remarkTags, { tags, linked }], remarkBreaks],
+    children: text,
+  });
 }

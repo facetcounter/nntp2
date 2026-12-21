@@ -227,6 +227,21 @@ test("a private item's thread is ignored, inside or out, and the item still open
   }
 });
 
+test("a tag in the file of a private item is ignored, one inside is used, and the item opens", async () => {
+  const inner = [
+    ["nntp2", String(FORMAT)],
+    ["type", "text/markdown"],
+    ["to", phil.publicKey],
+  ] as const;
+  const tag = ["tag", "bread"] as const;
+  const outside = await crafted(inner, { outside: [[...tag]] });
+  assert.deepEqual((await readItem(outside)).tags, []);
+  assert.deepEqual((await readAs(phil, outside)).tags, []);
+  const inside = await crafted([...inner, tag]);
+  assert.deepEqual((await readItem(inside)).tags, []);
+  assert.deepEqual((await readAs(phil, inside)).tags, ["bread"]);
+});
+
 test("writeItem refuses a private item that readers would reject", async () => {
   const body = text("hi");
   await assert.rejects(writeItem(brian, { body, readers: [readers[0], readers[0]] }), /twice/);

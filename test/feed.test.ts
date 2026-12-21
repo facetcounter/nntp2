@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildFeed, type Feed, feedNames, MAX_DEPTH, repliesUnder, type ThreadView } from "../src/feed.ts";
+import { buildFeed, type Feed, feedNames, MAX_DEPTH, repliesUnder, type ThreadView, withTag } from "../src/feed.ts";
 import { type Item, REACTION_TYPE, readItem, writeItem } from "../src/item.ts";
 import { type Identity, newIdentity } from "../src/keys.ts";
 import type { Profile } from "../src/profile.ts";
@@ -334,4 +334,32 @@ test("a reaction never shows as a reply or a thread", async () => {
   const feed = buildFeed([post, like], me.publicKey, new Map());
   assert.deepEqual(shape(feed.threads), [["post"]]);
   assert.equal(feed.threads[0]!.reactions.length, 1);
+});
+
+test("the feed of a tag has each thread whole in which the post or any reply has it", async () => {
+  const [me, brian] = await Promise.all([newIdentity(), newIdentity()]);
+  const tagged = await item(me, { body: text("a"), tags: ["bread"] });
+  const untagged = await item(me, { body: text("b") });
+  const neither = await item(me, { body: text("c"), tags: ["rye"] });
+  const under = await reply(brian, untagged, "d", "2026-03-01T00:00:00Z");
+  const deep = await item(me, { body: text("e"), refs: [under.key], tags: ["bread"] });
+  // Its post is not here, and a placeholder has no tags.
+  const gone = await item(brian, { body: text("f"), refs: [{ author: me.publicKey, id: "9".repeat(32) }] });
+  const feed = buildFeed(
+    [tagged, untagged, neither, under, deep, gone],
+    me.publicKey,
+    new Map([[brian.publicKey, "b"]]),
+  );
+
+  const shown = withTag(feed, "bread");
+  assert.deepEqual(new Set(posts(shown).map((p) => p.text)), new Set(["a", "b"]));
+  assert.deepEqual(
+    shown.threads,
+    feed.threads.filter((t) => shown.threads.includes(t)),
+    "in the order of the feed, and nothing is taken out of a thread",
+  );
+  assert.deepEqual(withTag(feed, "brea").threads, []);
+  // The latest version says which tags there are.
+  const edit = await item(me, { id: tagged.key.id, version: 2, body: text("a") });
+  assert.deepEqual(posts(withTag(buildFeed([tagged, edit], me.publicKey, new Map()), "bread")), []);
 });

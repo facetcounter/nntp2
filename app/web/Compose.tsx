@@ -32,7 +32,7 @@ export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Dra
         onChange={(e) => setText(e.target.value)}
         readOnly={post.saving}
         rows={draft === undefined ? 3 : 12}
-        placeholder="Write a post. Markdown works."
+        placeholder="Write a post. Markdown works, and #tags."
       />
       {images.map((image) => (
         <Chosen
