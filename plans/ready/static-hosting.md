@@ -63,9 +63,17 @@ and delete. There are two, in `src/targets/`:
    is `me/`, inside it or around it. Nobody should upload `me/` by hand: the
    private key is in it.
 
-The settings are in `config/`, under `files`: `directory`, or `endpoint`,
-`region`, `bucket` and `prefix`. The key id and the secret are
+The settings of a target are kept with the place: on the remote `origin` in
+`me/`, as git settings whose names start with `nntp2-`. They are the kind of
+target, then `directory`, or `endpoint`, `region`, `bucket` and `prefix`,
+and the name of the sign-in. They are not in `config/`, which is for this
+copy of the code, and a move then gives each of two places its own. The
+sign-in is called `S3` unless another is named: its key id and secret are
 `NNTP2_S3_KEY_ID` and `NNTP2_S3_SECRET` in `.env`, and go in no message.
+
+Some hosts make a file public one at a time, and not by a rule on the bucket.
+With `publicRead` set to `acl` under `files`, each file is put with
+`x-amz-acl: public-read`. DigitalOcean Spaces needs it.
 
 `publish` checks, writes the index and commits as it does now. Where it would
 push, it uploads what is committed, and never what is only on disk:
@@ -89,6 +97,46 @@ push, it uploads what is committed, and never what is only on disk:
 
 Images are sent with a long cache time, because a name always has the same
 bytes. Everything else has one minute.
+
+### Hosts
+
+A host is somewhere people can read a file at an address that ends in the
+file's path. That is all a reader needs, and it sorts the hosts into five
+kinds. What is said of each host was read in its documents in December 2026,
+and no account was opened to try it. Try one before writing its name in the
+README.
+
+1. **Storage that speaks the S3 protocol.** `s3.ts` in this plan covers them.
+
+   | Host | To make it public | Notes |
+   |---|---|---|
+   | Amazon S3 | A policy on the bucket | "Block public access" has to be off, for the account and the bucket. |
+   | Cloudflare R2 | A public address for the bucket | |
+   | Backblaze B2 | A public bucket | |
+   | Gcore | A public bucket, which its API can set | One API token can make the S3 keys. |
+   | Google Cloud Storage | `allUsers` as Storage Object Viewer | S3 mode needs HMAC keys of its own. |
+   | DigitalOcean Spaces | `public-read` on each file | A CDN is included. $5 a month, and no free plan. |
+   | bunny.net | A pull zone in front of the storage zone | Its S3 mode is in beta. |
+
+2. **Hosts that take a whole site at once**, from a list of hashes: Netlify
+   and Firebase Hosting. Not in this plan:
+   [deploy-hosts](deploy-hosts.md).
+3. **A web server reached with SFTP**, as most shared hosting is. Not in this
+   plan: [sftp-hosting](sftp-hosting.md).
+4. **A CDN with no storage**, such as Fastly or Yewsafe. It is no place to
+   publish. It can stand in front of one: the user publishes to a bucket and
+   gives the CDN's address as the one people read. The two addresses are
+   separate already, so there is nothing to build. Fastly has storage too,
+   but it cannot be read without a sign-in.
+5. **Personal storage**: Dropbox, Google Drive, OneDrive, iCloud. None of them
+   serves a file at an address that ends in its path. Dropbox ended its Public
+   folder and Google Drive its web hosting. What is left is a link for each
+   file, with an address the service makes up, limits on how often it is
+   fetched, and often a redirect, which a reader refuses. They are not
+   supported.
+
+Making one of these easy for someone who has an account there already is
+[connect-an-account](connect-an-account.md).
 
 ### Setting up
 
@@ -180,10 +228,14 @@ The README says these where it describes the choice:
 
 ### Left out
 
-1. Moving from git to here, or back, without losing readers:
-   [move-host](../done/move-host.md).
-2. Publishing in both places at once.
-3. Larger media: [blob-storage](../todo/blob-storage.md).
+1. Moving here from another place, or from here to another, without losing
+   readers: [move-between-kinds](move-between-kinds.md).
+2. Publishing in two places for any reason but a move. A profile names one
+   place that people read.
+3. Larger media: [blob-storage](../todo/blob-storage.md). The images of a post
+   are files in the tree, so a static host has them already.
+4. Signing in to a host for the user:
+   [connect-an-account](connect-an-account.md).
 
 ## Steps
 
