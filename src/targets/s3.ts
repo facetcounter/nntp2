@@ -1,0 +1,191 @@
+/**
+ * A target that is a bucket, at any service that speaks the S3 protocol. Signs
+ * its own requests, with AWS Signature Version 4. Node only.
+ */
+import { createHash, createHmac } from "node:crypto";
+import type { S3Settings, Target } from "./target.ts";
+
+/** What signs in. Neither is ever in a message. */
+export interface S3Key {
+  readonly id: string;
+  readonly secret: string;
+}
+
+export interface Request {
+  readonly method: string;
+  /** Its path is encoded already, and nothing in it is changed. */
+  readonly url: URL;
+  /** With names in lower case, and without `host`. All are signed. */
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body?: Uint8Array<ArrayBuffer>;
+}
+
+const sha256 = (data: string | Uint8Array): string => createHash("sha256").update(data).digest("hex");
+const hmac = (key: string | Buffer, data: string): Buffer => createHmac("sha256", key).update(data).digest();
+
+/** As `encodeURIComponent`, with what S3 wants encoded too. */
+const encoded = (text: string): string =>
+  encodeURIComponent(text).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
+/** The headers to send `request` with: its own, and those that sign it. `at` is the time it is made. */
+export function signed(request: Request, region: string, key: S3Key, at: Date): Record<string, string> {
+  const { method, url, body } = request;
+  const time = at.toISOString().replace(/[-:]|\.\d+/g, "");
+  const day = time.slice(0, 8);
+  const hash = sha256(body ?? "");
+  const sent: Record<string, string> = { ...request.headers, "x-amz-content-sha256": hash, "x-amz-date": time };
+  const all = Object.entries({ ...sent, host: url.host }).sort(([a], [b]) => (a < b ? -1 : 1));
+  const names = all.map(([name]) => name).join(";");
+  const query = [...url.searchParams]
+    .map(([name, value]) => `${encoded(name)}=${encoded(value)}`)
+    .sort()
+    .join("&");
+  const lines = all.map(([name, value]) => `${name}:${value.trim()}\n`).join("");
+  const canonical = [method, url.pathname, query, lines, names, hash].join("\n");
+  const scope = `${day}/${region}/s3/aws4_request`;
+  const toSign = ["AWS4-HMAC-SHA256", time, scope, sha256(canonical)].join("\n");
+  const signing = [region, "s3", "aws4_request"].reduce(hmac, hmac(`AWS4${key.secret}`, day));
+  const signature = hmac(signing, toSign).toString("hex");
+  return {
+    ...sent,
+    authorization: `AWS4-HMAC-SHA256 Credential=${key.id}/${scope},SignedHeaders=${names},Signature=${signature}`,
+  };
+}
+
+/** How long one request may take, in milliseconds. A file is 5 MB at most, and several go at once. */
+const LONGEST = 10 * 60_000;
+/** How long to wait before each time that a request is tried again, in milliseconds. */
+const AGAIN = [500, 2000, 5000];
+
+const KINDS: Readonly<Record<string, string>> = {
+  txt: "text/plain; charset=utf-8",
+  json: "application/json",
+  jpg: "image/jpeg",
+  png: "image/png",
+  gif: "image/gif",
+  webp: "image/webp",
+};
+
+/** The bucket that `settings` names. */
+export function s3Target(settings: S3Settings, key: S3Key, again: readonly number[] = AGAIN): Target {
+  const { endpoint, region, bucket, prefix, publicRead } = settings;
+  const root = `${endpoint}/${encoded(bucket)}`;
+  const at = (file: string) => new URL(`${root}/${`${prefix}${file}`.split("/").map(encoded).join("/")}`);
+  /** `text` without the key: a host can say what it was sent. */
+  const bare = (text: string) => text.replaceAll(key.secret, "…").replaceAll(key.id, "…");
+
+  /** Sends a request, again when the host is busy or cannot be reached. Gives the answer, also one of 404. */
+  async function send(what: string, request: Request): Promise<Response> {
+    for (let tries = 0; ; tries++) {
+      let problem: string;
+      try {
+        const answer = await fetch(request.url, {
+          method: request.method,
+          headers: signed(request, region, key, new Date()),
+          ...(request.body === undefined ? {} : { body: request.body }),
+          // One would take the signature, which is good for a while, to another host.
+          redirect: "manual",
+          signal: AbortSignal.timeout(LONGEST),
+        });
+        if (answer.ok || answer.status === 404) return answer;
+        const text = await answer.text();
+        const said = [inXml(text, "Code"), inXml(text, "Message")].flat().join(": ");
+        problem = said === "" ? `the host answered ${answer.status}` : `${said} (${answer.status})`;
+        if (answer.status < 500 && answer.status !== 429) throw new Refusal(problem);
+      } catch (e) {
+        if (e instanceof Refusal) throw new Error(`could not ${what}: ${bare(e.message)}`);
+        problem = reasonOf(e);
+      }
+      const wait = again[tries];
+      if (wait === undefined) throw new Error(`could not ${what}: ${bare(problem)}`);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+
+  /** The bucket is not there, when what was asked cannot be missing. */
+  function mustBeThere(answer: Response, what: string): void {
+    if (answer.status === 404) throw new Error(`could not ${what}: there is no bucket called ${bucket} at ${endpoint}`);
+  }
+
+  /** Lists what starts with `start`, without it. With `top`, goes no deeper than the next `/`. */
+  async function names(start: string, top: boolean): Promise<string[]> {
+    const what = `list what is in ${bucket}`;
+    const found: string[] = [];
+    let more: string | undefined;
+    do {
+      const query = {
+        "list-type": "2",
+        ...(start === "" ? {} : { prefix: start }),
+        ...(top ? { delimiter: "/" } : {}),
+        ...(more === undefined ? {} : { "continuation-token": more }),
+      };
+      const url = new URL(root);
+      // Not with `searchParams`, which writes a space as "+": the signature is of "%20".
+      url.search = Object.entries(query)
+        .map(([name, value]) => `${name}=${encoded(value)}`)
+        .join("&");
+      const answer = await send(what, { method: "GET", url, headers: {} });
+      mustBeThere(answer, what);
+      const text = await answer.text();
+      if (!/<ListBucketResult[\s>]/.test(text)) throw new Error(`could not ${what}: that is not a list from S3`);
+      const directories = text.match(/<CommonPrefixes>[\s\S]*?<\/CommonPrefixes>/g) ?? [];
+      const all = [...inXml(text, "Key"), ...directories.flatMap((d) => inXml(d, "Prefix"))];
+      found.push(...all.filter((name) => name.startsWith(start)).map((name) => name.slice(start.length)));
+      const next = inXml(text, "IsTruncated")[0] === "true" ? inXml(text, "NextContinuationToken")[0] : undefined;
+      if (next !== undefined && next === more) throw new Error(`could not ${what}: the list does not end`);
+      more = next;
+    } while (more !== undefined);
+    // Some tools make an empty file for a directory, with the name of the directory.
+    return found.filter((name) => name !== "");
+  }
+
+  return {
+    top: async () => [...new Set((await names(prefix, true)).map((name) => name.replace(/\/$/, "")))],
+    list: async (under) => (await names(`${prefix}${under}/`, false)).map((name) => `${under}/${name}`),
+    async get(file) {
+      const answer = await send(`read ${file}`, { method: "GET", url: at(file), headers: {} });
+      if (answer.status !== 404) return new Uint8Array(await answer.arrayBuffer());
+      await answer.body?.cancel();
+      return undefined;
+    },
+    async put(file, bytes) {
+      const what = `put ${file} in ${bucket}`;
+      // An image is named by its bytes, so what is at that name never changes.
+      const image = /\/files\/[^/]+$/.test(`/${file}`);
+      const headers = {
+        "cache-control": image ? "public, max-age=31536000, immutable" : "public, max-age=60",
+        "content-type": KINDS[file.slice(file.lastIndexOf(".") + 1)] ?? "application/octet-stream",
+        ...(publicRead ? { "x-amz-acl": "public-read" } : {}),
+      };
+      const answer = await send(what, { method: "PUT", url: at(file), headers, body: bytes });
+      mustBeThere(answer, what);
+      await answer.body?.cancel();
+    },
+    async delete(file) {
+      const answer = await send(`delete ${file}`, { method: "DELETE", url: at(file), headers: {} });
+      await answer.body?.cancel();
+    },
+  };
+}
+
+/** The host understood, and said no. Asking again changes nothing. */
+class Refusal extends Error {}
+
+/** Why a request did not get through. `fetch` puts it in the cause, and says only that it failed. */
+function reasonOf(e: unknown): string {
+  if (!(e instanceof Error)) return String(e);
+  const cause = e.cause instanceof Error ? e.cause : e;
+  return cause.message || ("code" in cause ? String(cause.code) : e.message);
+}
+
+/** The text of each element `name` in `xml`. */
+function inXml(xml: string, name: string): string[] {
+  const named: Readonly<Record<string, string>> = { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" };
+  return [...xml.matchAll(new RegExp(`<${name}>([^<]*)</${name}>`, "g"))].map((match) =>
+    match[1]!.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (all, hex?: string, dec?: string, word?: string) => {
+      if (hex !== undefined) return String.fromCodePoint(parseInt(hex, 16));
+      if (dec !== undefined) return String.fromCodePoint(Number(dec));
+      return named[word!] ?? all;
+    }),
+  );
+}

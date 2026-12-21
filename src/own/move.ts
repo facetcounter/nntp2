@@ -22,6 +22,7 @@ import { shellHere } from "../files.ts";
 import { type OwnAddresses, sameAddress } from "../githubaddress.ts";
 import type { Identity } from "../keys.ts";
 import { shellWord } from "../shell.ts";
+import { isStatic } from "../staticaddress.ts";
 import { changing } from "./lock.ts";
 import { oldPlace } from "./place.ts";
 import { moveOwnProfile, readOwnProfile } from "./profile.ts";
@@ -45,6 +46,9 @@ export async function moveRepository(meDir: string, identity: Identity, to: OwnA
   const { location } = to;
   const from = remoteUrl(meDir);
   if (from === undefined) throw new MoveError(`${meDir} has no origin, so there is nowhere to move from.`);
+  if (isStatic(from) || isStatic(location)) {
+    throw new MoveError("nntp2 cannot move to a static host, or away from one, yet. Nothing was changed.");
+  }
   await refuseSecondMove(meDir, identity, location);
   const branch = currentBranch(meDir);
   if (branch === undefined) throw new MoveError(`${meDir} is on no branch. Check one out first.`);

@@ -113,7 +113,7 @@ What a command is called, what it takes and how it prints are in the
    long output with `gitOn`. An upgrade changes every file at once, and the
    arguments of a program hold only some thousands of paths.
 18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/copies.ts`, `src/fetchfile.ts`,
-   `src/staticcopy.ts`, `src/ghosts.ts`,
+   `src/staticcopy.ts`, `src/targets/directory.ts`, `src/targets/s3.ts`, `src/ghosts.ts`,
    `src/groups.ts`, `src/since.ts`, `src/tree.ts`,
    `src/troubleshoot.ts`, `src/update.ts`, `src/github.ts` and `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
    builds the feed from items already read, must still run in a browser. See the
@@ -150,6 +150,8 @@ What a command is called, what it takes and how it prints are in the
 | `upgrade.ts`       | `upgradeOwn` |
 | `host.ts`          | `afterSent`, which asks what the host has, and `sentOf` |
 | `place.ts`         | Where the user publishes, and the old place while they move |
+| `target.ts`        | `keepTarget`, `targetSettings`, `openTarget`: where the files go on a static host |
+| `upload.ts`        | `upload`, and `uploadedCommit`, which asks the target what arrived |
 | `publish.ts`       | `publishState`, `publish`, `publishProfile` |
 | `discard.ts`       | `discard` |
 | `move.ts`          | `moveRepository`, `finishMove` |
@@ -157,7 +159,8 @@ What a command is called, what it takes and how it prints are in the
 
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
    file may import them. `choice.ts`, `keyfile.ts`, `bytes.ts` and `profile.ts` each import
-   only from those above them in the table, `host.ts` only from `lock.ts`, and
+   only from those above them in the table, `target.ts` from none, `upload.ts` only from
+   `target.ts`, `host.ts` only from `lock.ts` and `upload.ts`, and
    `place.ts` only from `lock.ts`, `write.ts` and `profile.ts`.
    The others import from those and never from each other, so there is no
    loop. The exceptions are `discard.ts`, which imports from `publish.ts`:
@@ -324,6 +327,32 @@ What a command is called, what it takes and how it prints are in the
    after it is taken out.
 10. While the user moves, a publish also goes to the old place. The
    [moving skill](../moving/SKILL.md) has the rules.
+
+## Publishing to a static host
+
+What the user sees is under "Publishing to a static host" in the
+[README](../../../README.md#publishing-to-a-static-host).
+
+1. Upload one commit, with `upload` in `src/own/upload.ts`, and only the files
+   that the index in it names. Never read what is on disk for it: that can be a
+   post that is not published, or the key file.
+2. Keep the order: the files, the index, the deletes, then `noteOnOrigin`. The
+   index then never names a file that is not there, and an upload that was cut
+   short is done again, because `origin` does not have the commit yet.
+3. Get the index from the target before anything is put, and not from the public
+   address, which can be a CDN with an old one. Stop with `PublishedElsewhere`
+   when it is of no commit that this computer sent. Do not accept one of any
+   older published commit: another computer can have gone back to that content
+   by deleting a post, and the upload would bring the post back.
+4. Delete only under `<public key>/`. The rest of the place can be someone's site.
+5. A target only lists, gets, puts and deletes. Add a kind as a file in
+   `src/targets/`, with its settings in `targetFrom`. It decides nothing about
+   what is published.
+6. Keep the settings of a target on the remote `origin` in `me/`, through
+   `keepTarget`, so that they go with the address they belong to. Keep what signs
+   in in `.env`, and out of every message: a host can repeat what it was sent.
+7. In a test, start from `test/statichost.ts`. It puts a stand-in for
+   `fetchFile` in place, because the public address is read at the end.
 
 ## Commits that were not pushed
 

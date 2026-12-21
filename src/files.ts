@@ -1,8 +1,10 @@
 /**
  * Whether a file is there, telling one that is missing from one that cannot be read,
- * and what Windows needs when a folder is moved or named.
+ * what Windows needs when a folder is moved or named, and which folder is in which.
  */
+import { realpathSync } from "node:fs";
 import fs from "node:fs/promises";
+import path from "node:path";
 import type { Shell } from "./shell.ts";
 
 /** The shell that commands are shown for on this computer. */
@@ -46,3 +48,19 @@ export async function moveDirectory(from: string, to: string): Promise<void> {
  * devices, and drops a dot at the end, so `phil.` would be the folder `phil`.
  */
 export const notForWindows = (name: string): boolean => /^(con|nul|aux|prn|com[1-9]|lpt[1-9])(\..*)?$|\.$/i.test(name);
+
+/** `p` with every symbolic link followed, as far as it exists, and in the case it has on disk. */
+export function realPath(p: string): string {
+  try {
+    return realpathSync.native(p);
+  } catch {
+    const parent = path.dirname(p);
+    return parent === p ? p : path.join(realPath(parent), path.basename(p));
+  }
+}
+
+/** Whether `p` is `dir` or somewhere under it. */
+export function holds(dir: string, p: string): boolean {
+  const rel = path.relative(dir, p);
+  return rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
+}

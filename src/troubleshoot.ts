@@ -351,6 +351,7 @@ function pushFix(meDir: string, { name, signIn }: Destination, refused: string):
       return name === "GitHub"
         ? `${address}\nThe sign-in that git has is used. Run "gh auth login", then "gh auth setup-git".`
         : `${address}\nThe sign-in that git has is used. Sign in to ${name} with git in a terminal, and have git keep the sign-in.`;
+    case "key":
     case "none":
       return address;
   }

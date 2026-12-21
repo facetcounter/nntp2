@@ -382,6 +382,16 @@ async function cloneWith(
   }
 }
 
+/**
+ * Makes an empty repository in `dir`, whose `origin` is `location`: the address of a static host, which git is never
+ * asked to read or to push to.
+ */
+export async function makeRepository(dir: string, location: string): Promise<void> {
+  await gitAsync(["init", "--quiet", "-b", "main", "--", dir]);
+  await keepBytes(dir);
+  await gitAsync(["remote", "add", "--", "origin", location], dir);
+}
+
 /** The most files that `peek` reads. Each can be a request of its own, and a stranger made the repository. */
 const PEEK_FILES = 10;
 
@@ -590,10 +600,10 @@ export function fileAt(dir: string, commit: string, file: string): Uint8Array<Ar
   return result.status === 0 ? new Uint8Array(result.stdout) : undefined;
 }
 
-/** The name of the bytes of each file under `under` committed at `HEAD`, by its path. See `blobs`. */
-export function committedFiles(dir: string, under: string): Map<string, string> {
+/** The name of the bytes of each file under `under` in `commit`, by its path. See `blobs`. */
+export function committedFiles(dir: string, under: string, commit = "HEAD"): Map<string, string> {
   if (!hasCommits(dir)) return new Map();
-  const out = gitOn(dir, ["ls-tree", "-r", "-z", "HEAD", "--", under], "").toString("utf8");
+  const out = gitOn(dir, ["ls-tree", "-r", "-z", commit, "--", under], "").toString("utf8");
   // Each is `<mode> <type> <name>`, a tab and the path.
   const lines = out.split("\0").filter((line) => line !== "");
   return new Map(lines.map((line) => [line.slice(line.indexOf("\t") + 1), line.split(/[ \t]/)[2]!]));
@@ -881,6 +891,15 @@ export function isPublished(dir: string, file: string): boolean {
  */
 export function unsentCommits(dir: string): string[] {
   return orNone(() => listCommits(dir, ["HEAD", "--not", "--remotes=origin"]), []);
+}
+
+/** `HEAD`, and the commits it was at before, that no branch of `origin` is known to have had, newest first. No network. */
+export function neverSent(dir: string): string[] {
+  const seen = orNone(() => listCommits(dir, ["--walk-reflogs", "HEAD"]), []);
+  // With no such branch, `rev-list` would be asked about nothing.
+  const sent = new Set(originRefs(dir).length === 0 ? [] : listCommits(dir, ["--remotes=origin"]));
+  // A commit made with the log turned off is not in it.
+  return [...new Set([...unsentCommits(dir), ...seen])].filter((commit) => !sent.has(commit));
 }
 
 /** The newest commit of `HEAD` that `origin` is known to have had, or undefined when there is none. No network. */

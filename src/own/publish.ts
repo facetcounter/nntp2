@@ -18,6 +18,7 @@ import {
   fileAt,
   headCommit,
   push,
+  remoteUrl,
   replaceCommits,
   sentBase,
   signInHint,
@@ -35,6 +36,7 @@ import type { Profile } from "../profile.ts";
 import { encryptionOf } from "../seal.ts";
 import { formatRef } from "../ref.ts";
 import { changesSince, FORMAT, NewerFormat, now } from "../signed.ts";
+import { isStatic } from "../staticaddress.ts";
 import { ITEM_PATH, readTree, spareFiles, type Tree } from "../tree.ts";
 import { isTrustmark } from "../trustmark.ts";
 import type { Change, Discarded, PublishState, Removable } from "../views.ts";
@@ -44,6 +46,7 @@ import { keyInUnpushed, keyState, loadKeyFile } from "./keyfile.ts";
 import { sending } from "./lock.ts";
 import { movedAway, movingNow, publishOldPlace, wrongPlace } from "./place.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
+import { PublishedElsewhere, upload } from "./upload.ts";
 import { replaceFile } from "./write.ts";
 
 /**
@@ -198,10 +201,14 @@ async function discardsOf(
   ];
 }
 
-/** What is wrong when the checkout is not on the branch that the configuration names. */
+/** What is wrong when the checkout is not on the branch that the configuration names, or cannot be. */
 function wrongBranch(meDir: string, branch: string | undefined): string[] {
+  if (branch === undefined) return [];
+  if (isStatic(remoteUrl(meDir) ?? "")) {
+    return [`a static host has no branches, and the branch setting is ${branch}. Publish without it.`];
+  }
   const on = currentBranch(meDir);
-  if (branch === undefined || on === branch) return [];
+  if (on === branch) return [];
   return [
     `${meDir} is on ${on ?? "no branch"}, but the branch setting is ${branch}. Use a checkout made for that branch.`,
   ];
@@ -310,7 +317,8 @@ export interface Published {
  * and if not, replaces it with one of what there is now, so that nothing goes
  * out that was removed or changed since. Never pulls, merges or forces. Other
  * changes wait for the commit, and not for the network. Other publishes wait
- * for all of it.
+ * for all of it. For a user on a static host, the push is an upload of the
+ * files of that commit.
  *
  * `shown` is the `hash` of the state that the user saw. When something else
  * would be published by now, nothing is. Without it, whatever is there is
@@ -339,7 +347,8 @@ async function publishNow(
   // Before the host is asked: a key in a commit matters more than a host that cannot be read.
   const key = await keyInUnpushed(meDir, keyFile);
   if (key !== undefined) throw new PublishError(`${not}\n  ${key}`);
-  const { committed, tip } = await afterSent(meDir, async (base) => {
+  const { publicKey: own } = await loadKeyFile(keyFile);
+  const { committed, tip } = await afterSent(meDir, own, async (base) => {
     if (only === "profile") {
       return { committed: await commitProfile(meDir, keyFile, base, branch), tip: headCommit(meDir) };
     }
@@ -370,19 +379,30 @@ async function publishNow(
     if (!(e instanceof HostError)) throw e;
     throw new PublishError(`${not} ${e.message}`, { cause: e });
   });
+  const uploads = isStatic(remoteUrl(meDir) ?? "");
+  const warnings: string[] = [];
   let pushed = false;
   if (tip !== undefined && unpushed(meDir, tip) > 0) {
     // Again, and for the very commit that is pushed: something else may have made one since the first check.
     const held = await keyInUnpushed(meDir, keyFile, tip);
     if (held !== undefined) throw new PublishError(`nothing was published:\n  ${held}`);
     try {
-      await push(meDir, tip);
+      if (uploads) {
+        const warning = await upload(meDir, own, tip);
+        if (warning !== undefined) warnings.push(warning);
+      } else await push(meDir, tip);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      const { publicKey } = await loadKeyFile(keyFile);
+      if (e instanceof PublishedElsewhere) throw new PublishError(message, { cause: e });
+      if (uploads) {
+        throw new PublishError(
+          `the upload failed: ${message}\nYour changes are committed. Run "nntp2 repository publish" again to upload them.`,
+          { cause: e },
+        );
+      }
       throw new PublishError(
         `the push failed: ${message}${signInHint(message)}\n` +
-          ((await movedAway(meDir, publicKey, message)) ??
+          ((await movedAway(meDir, own, message)) ??
             `Your changes are committed. Run "nntp2 repository publish" again to push them.`),
       );
     }
@@ -390,9 +410,9 @@ async function publishNow(
   }
   // While the user moves, the old place gets the same. One that cannot be reached is a warning in the state.
   const missed = tip === undefined ? undefined : await publishOldPlace(meDir, tip);
+  if (missed !== undefined) warnings.push(`The old place: ${missed}`);
   const state = await publishState(meDir, keyFile, branch);
-  if (missed === undefined) return { committed, pushed, state };
-  return { committed, pushed, state: { ...state, warnings: [...state.warnings, `The old place: ${missed}`] } };
+  return { committed, pushed, state: { ...state, warnings: [...state.warnings, ...warnings] } };
 }
 
 /** Who a publish is by: never the user's own git name and email, which may be private. */

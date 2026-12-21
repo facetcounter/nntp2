@@ -66,6 +66,7 @@ nntp2 is in alpha.
 10. A choice that the app and the commands both follow, and that may differ on
    another computer, is in git's own settings for `me/`, under `nntp2.`.
    `nntp2.publish`, which `src/own/choice.ts` reads and writes, is the only one.
+   Where the files go on a static host is there too, on the remote `origin`.
    It is never published, and a change needs no restart. Not in
    `config/local.json`, which the tools only read. One that only the page
    follows stays in the browser.
@@ -92,9 +93,9 @@ nntp2 is in alpha.
    [keys-and-encryption skill](../keys-and-encryption/SKILL.md) says, and
    nowhere else.
 5. Any other secret, such as a GitHub token, goes in `.env` at the root of
-   the code repository, which git ignores. Add its name to `SECRETS` in
-   `src/config.ts`, and to `.env.example` with a short comment and no value.
-   `loadSecrets` puts it in `process.env`. Do not add it to `Config`, which
+   the code repository, which git ignores. Make sure that `SECRETS` in
+   `src/config.ts` matches its name, and add it to `.env.example` with a
+   short comment and no value. `loadSecrets` puts it in `process.env`. Do not add it to `Config`, which
    gets printed and passed around.
 
 ## Content repositories outlive the tools

@@ -50,8 +50,8 @@ export interface Destination {
   readonly readAt?: string;
   /** How this computer publishes to it, and to what address. */
   readonly publishesWith: string;
-  /** What signs in there. `git` is any sign-in that git has, such as the one of `gh`: which one cannot be told. */
-  readonly signIn: "token" | "ssh" | "git" | "none";
+  /** What signs in there. `key` is that of a bucket. `git` is any sign-in that git has, such as the one of `gh`: which one cannot be told. */
+  readonly signIn: "token" | "ssh" | "git" | "key" | "none";
   /** The same, in words. */
   readonly signsInWith: string;
 }

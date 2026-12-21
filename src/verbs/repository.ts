@@ -6,6 +6,8 @@ import { discard, DiscardError } from "../own/discard.ts";
 import { publishesWhen, setPublishesWhen } from "../own/choice.ts";
 import { changing } from "../own/lock.ts";
 import { finishQuestion } from "../moving.ts";
+import { isStatic } from "../staticaddress.ts";
+import { BadTarget, targetFrom, type TargetSettings } from "../targets/target.ts";
 import { finishMove, MoveError, moveRepository } from "../own/move.ts";
 import { publish, PublishError, publishProfile, publishState } from "../own/publish.ts";
 import { claimDir, initRepository } from "../own/repository.ts";
@@ -114,7 +116,33 @@ export const repositoryCreate = defineVerb<{ name: string }, CreatedRepository>(
   },
 });
 
-export const repositoryInit = defineVerb<OwnAddresses, Status>({
+/** What `repository init` takes. A static host needs a target, and no other place has one. */
+type InitRequest = OwnAddresses & { readonly target?: TargetSettings };
+
+/** Where the files go, from what was given. Undefined for a git URL. */
+function targetField(given: unknown, location: string): TargetSettings | undefined {
+  const named = {
+    directory: trimmedField(given, "directory"),
+    endpoint: trimmedField(given, "endpoint"),
+    region: trimmedField(given, "region"),
+    bucket: trimmedField(given, "bucket"),
+    prefix: trimmedField(given, "prefix"),
+    signIn: trimmedField(given, "signIn"),
+    publicRead: flagField(given, "publicRead") || undefined,
+  };
+  if (!isStatic(location)) {
+    const [extra] = Object.entries(named).find(([, value]) => value !== undefined) ?? [];
+    if (extra === undefined) return undefined;
+    throw new Refused(`${extra} is for a static host, whose address starts with files+https://`);
+  }
+  try {
+    return targetFrom(named);
+  } catch (e) {
+    throw e instanceof BadTarget ? new Refused(e.message, { cause: e }) : e;
+  }
+}
+
+export const repositoryInit = defineVerb<InitRequest, Status>({
   thing: "repository",
   action: "init",
   changes: true,
@@ -122,11 +150,13 @@ export const repositoryInit = defineVerb<OwnAddresses, Status>({
   input(given) {
     const location = trimmedField(given, "location");
     if (location === undefined) throw new Refused("give the git URL of your content repository");
-    return addressesFrom(location, trimmedField(given, "push"));
+    const addresses = addressesFrom(location, trimmedField(given, "push"));
+    const target = targetField(given, location);
+    return { ...addresses, ...(target === undefined ? {} : { target }) };
   },
-  async run(paths, addresses) {
+  async run(paths, { target, ...addresses }) {
     await refuseUnlessFree(paths);
-    await refusing(initRepository(paths.meDir, paths.keyFile, addresses, paths.branch));
+    await refusing(initRepository(paths.meDir, paths.keyFile, addresses, paths.branch, target));
     return statusOf(paths);
   },
 });
@@ -211,6 +241,7 @@ export const repositoryTest = defineVerb<void, Troubleshooting>({
     if (destination === undefined || origin === undefined) {
       throw new Refused(`${paths.meDir} has no origin, so there is nowhere to publish. Give it one with git.`);
     }
+    if (isStatic(origin)) throw new Refused("nntp2 cannot test a static host yet.");
     const { changes, unpushed } =
       stage === "no-key" ? { changes: [], unpushed: 0 } : await publishState(paths.meDir, paths.keyFile, paths.branch);
     return testDestination(paths.meDir, origin, destination, { changes: changes.length, unpushed });

@@ -9,25 +9,36 @@ import { destinationOf } from "../destination.ts";
 import {
   checkoutBranch,
   clone,
+  changes,
+  commit,
   committedBytes,
   committedTopLevel,
   hasCommits,
   hasToken,
+  headCommit,
   isPublished,
   isRepository,
+  makeRepository,
+  noteOnOrigin,
   pushUrl,
   remoteUrl,
   setPushUrl,
 } from "../git.ts";
 import { type OwnAddresses, publicAddress } from "../githubaddress.ts";
+import { NotServed } from "../fetchfile.ts";
+import { INDEX } from "../indexfile.ts";
 import { PUBLIC_KEY } from "../keys.ts";
 import { readProfile } from "../profile.ts";
-import { NewerFormat } from "../signed.ts";
+import { NewerFormat, now } from "../signed.ts";
+import { filesAt, isStatic } from "../staticaddress.ts";
+import { fillFrom, isBehind } from "../staticcopy.ts";
+import type { TargetSettings } from "../targets/target.ts";
 import type { Status } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
 import { publishesWhen } from "./choice.ts";
 import { ignoreKeyFile, loadKeyFile } from "./keyfile.ts";
 import { readOwnProfile } from "./profile.ts";
+import { keepTarget, openTarget, targetSettings } from "./target.ts";
 
 /**
  * Clones the user's content repository into `meDir` from the address people
@@ -44,23 +55,36 @@ import { readOwnProfile } from "./profile.ts";
  * branch if the repository does not have it. Refuses a repository with nothing
  * published: the first branch pushed to an empty GitHub repository becomes
  * its default branch, which everyone reads and GitHub will not delete.
+ *
+ * A static host needs `target`, which says where the files are put. There is
+ * nothing to clone: `makeFrom` says what it does.
  */
 export async function initRepository(
   meDir: string,
   keyFile: string,
   addresses: OwnAddresses,
   branch?: string,
+  target?: TargetSettings,
 ): Promise<Status> {
   const { location } = addresses;
+  if (isStatic(location) !== (target !== undefined)) throw new Error("a static host, and nothing else, has a target");
+  if (target !== undefined && branch !== undefined) {
+    throw new Error(`a static host has no branches, and the branch setting is ${branch}. Set up without it.`);
+  }
   if ((await claimDir(meDir, location)) === "cloned already") checkContentRepository(meDir, location);
-  else await cloneInto(meDir, addresses, branch);
+  else await cloneInto(meDir, addresses, branch, target);
   await keepBytesOf(meDir, keyFile);
   await ignoreKeyFile(meDir, keyFile);
   return ownStatus(meDir, keyFile);
 }
 
 /** Does the cloning for `initRepository`, and never deletes anything in `meDir`. */
-async function cloneInto(meDir: string, { location: url, push }: OwnAddresses, branch?: string): Promise<void> {
+async function cloneInto(
+  meDir: string,
+  { location: url, push }: OwnAddresses,
+  branch?: string,
+  target?: TargetSettings,
+): Promise<void> {
   const parent = path.dirname(path.resolve(meDir));
   await fs.mkdir(parent, { recursive: true });
   // Beside `meDir`, because a rename works only within one disk.
@@ -68,7 +92,8 @@ async function cloneInto(meDir: string, { location: url, push }: OwnAddresses, b
   try {
     // `mkdtemp` makes a directory that only its owner can read. Git makes this one as it would make `meDir`.
     const copy = path.join(incoming, "me");
-    await clone(url, copy);
+    if (target === undefined) await clone(url, copy);
+    else await makeFrom(meDir, url, target, copy);
     if (push !== undefined) await setPushUrl(copy, push);
     if (branch !== undefined) {
       if (!hasCommits(copy)) {
@@ -81,6 +106,48 @@ async function cloneInto(meDir: string, { location: url, push }: OwnAddresses, b
   } finally {
     await fs.rm(incoming, { recursive: true, force: true, maxRetries: 5 });
   }
+}
+
+/**
+ * Makes a repository at `copy` for someone who publishes at `location`, a
+ * static host, and puts their files on `settings`. It is empty when nothing is
+ * there. When one user's tree is there, it has that tree, committed as what is
+ * published: this is another computer of theirs. Reads the target itself, and
+ * not the public address, which can give an older copy.
+ */
+async function makeFrom(meDir: string, location: string, settings: TargetSettings, copy: string): Promise<void> {
+  const target = await openTarget(settings, meDir);
+  const trees = (await target.top()).filter((name) => PUBLIC_KEY.test(name));
+  if (trees.length > 1) {
+    throw new Error(
+      `${location} is not for one user: it holds ${trees.length} users' trees. Give a place of your own.`,
+    );
+  }
+  await makeRepository(copy, location);
+  await keepTarget(copy, settings);
+  const [publicKey] = trees;
+  // Without an index nothing was ever published: the first upload was cut short.
+  if (publicKey === undefined || (await target.get(`${publicKey}/${INDEX}`)) === undefined) return;
+
+  const base = filesAt(location)!;
+  await fillFrom(location, publicKey, copy, undefined, async (url) => {
+    const bytes = await target.get(url.slice(base.length));
+    if (bytes === undefined) throw new NotServed("it is not there");
+    return bytes;
+  });
+  if (await isBehind(copy, publicKey)) {
+    throw new Error(
+      "some of your files there are missing, or are not what your index says. Publish again from the computer that has them.",
+    );
+  }
+  const profile = await readOwnProfile(copy, publicKey);
+  commit(
+    copy,
+    changes(copy, [publicKey]).map((c) => c.path),
+    `Get what is published ${now()}`,
+    { name: profile?.handle ?? publicKey.slice(0, 16), email: `${publicKey}@nntp2.invalid` },
+  );
+  await noteOnOrigin(copy, headCommit(copy)!);
 }
 
 /**
@@ -160,6 +227,7 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
   const origin = remoteUrl(meDir);
   const location = origin === undefined ? undefined : publicAddress(origin);
   const push = pushUrl(meDir);
+  const target = origin !== undefined && isStatic(origin) ? settingsOf(meDir) : undefined;
   const base = {
     publishes: publishesWhen(meDir),
     meDir,
@@ -168,7 +236,9 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
     ...(location === undefined ? {} : { location }),
     ...(origin === undefined
       ? {}
-      : { destination: destinationOf({ location: origin, ...(push === undefined ? {} : { push }) }, hasToken()) }),
+      : {
+          destination: destinationOf({ location: origin, ...(push === undefined ? {} : { push }) }, hasToken(), target),
+        }),
     ...(origin === undefined || location !== undefined ? {} : { unreadableOrigin: origin }),
   };
   if (!(await exists(keyFile))) return { stage: "no-key", ...base };
@@ -178,6 +248,15 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
   const otherProfiles = await otherCommittedProfiles(meDir, publicKey);
   const stage = isPublished(meDir, `${publicKey}/profile.txt`) ? "ready" : "not-published";
   return { stage, ...base, publicKey, profile, ...(otherProfiles.length === 0 ? {} : { otherProfiles }) };
+}
+
+/** The settings of the target, or undefined when they are not right. A publish says why. */
+function settingsOf(meDir: string): TargetSettings | undefined {
+  try {
+    return targetSettings(meDir);
+  } catch {
+    return undefined;
+  }
 }
 
 /**

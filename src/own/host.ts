@@ -11,12 +11,15 @@ import {
   inUnsent,
   isAhead,
   isRepository,
+  remoteUrl,
   sentBase,
   unsentCommits,
   wasHere,
 } from "../git.ts";
+import { isStatic } from "../staticaddress.ts";
 import type { Sent } from "../views.ts";
 import { changing } from "./lock.ts";
+import { uploadedCommit } from "./upload.ts";
 
 /** The host could not be asked, or has commits that this computer does not. Nothing was changed. */
 export class HostError extends Error {}
@@ -28,10 +31,14 @@ export class HostError extends Error {}
  * Uses no network when `HEAD` is known to be on the host. Otherwise it asks
  * first, outside `changing`. Call it inside `sending`.
  */
-export async function afterSent<T>(meDir: string, work: (base: string | undefined) => Promise<T>): Promise<T> {
+export async function afterSent<T>(
+  meDir: string,
+  publicKey: string,
+  work: (base: string | undefined) => Promise<T>,
+): Promise<T> {
   for (;;) {
     const asked = unsentCommits(meDir).length > 0 ? headCommit(meDir) : undefined;
-    const moved = asked === undefined ? undefined : await ask(meDir, asked);
+    const moved = asked === undefined ? undefined : await ask(meDir, publicKey, asked);
     const done = await changing(meDir, async () => {
       // Committed since, by hand: the host was not asked about that.
       if (headCommit(meDir) !== asked && unsentCommits(meDir).length > 0) return undefined;
@@ -46,7 +53,8 @@ export async function afterSent<T>(meDir: string, work: (base: string | undefine
  * only when it is none of `head`'s, and was here before: one that was replaced
  * or discarded after a push that seemed to fail, and arrived later.
  */
-async function ask(meDir: string, head: string): Promise<string | undefined> {
+async function ask(meDir: string, publicKey: string, head: string): Promise<string | undefined> {
+  if (isStatic(remoteUrl(meDir) ?? "")) return askTarget(meDir, publicKey);
   let found: string | undefined;
   try {
     found = await fetchOwnBranch(meDir);
@@ -63,6 +71,19 @@ async function ask(meDir: string, head: string): Promise<string | undefined> {
     "your repository has commits that this computer does not have, so you published from another computer. " +
       "Bring this one up to date with git first.",
   );
+}
+
+/**
+ * Asks a static host. Returns the commit whose index is there, also when it is
+ * one of `HEAD`'s. The upload of it may have ended before old files were
+ * deleted, so it is not noted as published, and the next one does the rest.
+ */
+async function askTarget(meDir: string, publicKey: string): Promise<string | undefined> {
+  try {
+    return await uploadedCommit(meDir, publicKey);
+  } catch (e) {
+    throw new HostError(e instanceof Error ? e.message : String(e), { cause: e });
+  }
 }
 
 /**
