@@ -23,9 +23,10 @@ the README.
 
 Nothing here has been run on Windows. A workflow,
 `.github/workflows/check.yml`, runs `npm run check` on Windows, macOS and
-Linux for every pull request. It comes first, and what fails on Windows is
-the list of what this plan has missed. Fix those as part of this work. The
-tests never use the network, and the workflow needs no secret.
+Linux. It comes first, and what fails on Windows is the list of what this
+plan has missed. Fix those as part of this work. The tests never use the
+network, and the workflow needs no secret. It ran for every pull request
+until this work was merged. Now it runs only when the user starts it.
 
 ### Installing and starting
 
