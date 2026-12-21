@@ -12,7 +12,7 @@ reader that runs in a browser with nothing installed is not written yet.
 | This README                              | What nntp2 is, how it is arranged, how to work on it |
 | [docs/walkthrough.md](docs/walkthrough.md) | What people can do in the app, as scenarios between several users |
 | [docs/format.md](docs/format.md)         | The file format: what is in a content repository |
-| [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the roadmap, the cryptography, the verbs, groups and contributing |
+| [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the roadmap, the cryptography, the verbs, groups, contributing, and a lost or stolen key |
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
 | [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
 | [issues/](issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
@@ -399,11 +399,31 @@ that a few people publish something private in turn, and how many can read each
 one. A message has no title, images, replies or reactions. "Messages" in the
 [format](docs/format.md#messages) has the rules.
 
+### Tags
+
+A tag is a topic that you put a post or a reply under, by writing `#bread` in
+it. The reader can show everything that you and your connections wrote under
+one tag. It gives the feed topics, as newsgroups gave Usenet.
+
+1. **Nobody owns a tag.** There is no list of them and nothing to join. A tag
+   is the same tag when its characters are the same.
+2. **A tag is on what its author put it on.** A reply does not take the tags
+   of the post it answers. The page of a tag shows each thread that has the
+   tag anywhere in it.
+3. **You see a tag as far as you read.** The page has what you and your
+   connections wrote, and nothing from anyone else.
+4. **A tag on a private post is private.** Only the people who can read the
+   post see it.
+
+A tag has lowercase letters, digits and hyphens, and capitals that you type
+are made lowercase. "Tags" in the [format](docs/format.md#tags) has the rules.
+
 ### Photos
 
 A photo is one square picture with a short caption, in a feed of its own. It
 is a quieter place than the feed of posts, for someone who wants to share
-pictures and not to start a discussion.
+pictures and not to start a discussion. The app does not have it yet: it is
+[planned](plans/ready/photo-feed.md).
 
 1. **A photo is a picture, a caption and nothing more.** It has no title and
    answers nothing. The picture is cut square and made small enough for a
@@ -754,7 +774,7 @@ app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API: a route for each verb
 app/web/         the local app's React front end
 web/             static reader: verifies items, shows threads     (not written)
-site/            the pages on GitHub Pages: overview, verbs, cryptography, groups, roadmap
+site/            the pages on GitHub Pages: overview, verbs, cryptography, groups, roadmap, contributing, a lost or stolen key
 install/get.sh       what the line in "Getting started" runs: gets the code, then runs install.sh
 install/install.sh   installs what nntp2 needs, sets up your terminal, and signs you in to GitHub
 install/Brewfile     the tools Homebrew installs

@@ -15,3 +15,6 @@ the plural in `summary` in `app/web/Publish.tsx`.
    that is kept.
 4. Which languages come first, and who translates.
 5. Right-to-left languages change the layout too.
+6. The words of the emoji picker, such as "Search", and the names it searches
+   are its own and in English. Which languages does it come with, and how is
+   it given another?

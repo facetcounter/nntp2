@@ -132,6 +132,7 @@ The body.
 | `ref`     | 0+    | An item this one responds to.                            |
 | `thread`  | 0–1   | The post that started the thread this response is in: `<public key>/<contentid>`. See "Threads". |
 | `file`    | 0–4   | An image this item may show: `<sha256>.<ext>`. See "Files". |
+| `tag`     | 0–8   | A topic the author puts this item under. See "Tags". |
 | `feed`    | 0–1   | `photos` on a photo. See "Photos". |
 
 The key is inside the signed bytes, so a valid file cannot be passed off as
@@ -177,6 +178,41 @@ Rules for readers:
 3. It lets a reader place a response under a post when the item it answers is
    missing, such as a reply by someone the reader does not follow. Two
    responses to one missing item that name different posts place neither.
+
+### Tags
+
+A tag is a topic that an author puts an item under. Nobody owns a tag: it is
+the same tag when its characters are the same, whoever wrote it.
+
+```
+tag: bread
+tag: sourdough
+```
+
+A tag is 1 to 64 characters, each of them a lowercase letter `a` to `z`, a
+digit or a hyphen. Capitals are not allowed, so two tags are the same only
+when their bytes are.
+
+Rules for writers:
+
+1. A post or a response whose type is `text/markdown` may have up to 8 `tag`
+   headers, each tag once. No other item has one.
+2. A tag is on the item its author put it on, and nowhere else. A response
+   does not copy the tags of what it answers.
+3. An edit has the tags its author gives that version. It need not keep those
+   of the version before.
+4. A private item has its tags sealed inside, with its title, and none in its
+   file. A tag outside would say what the item is about.
+
+Rules for readers:
+
+1. Ignore a `tag` that is malformed, one that repeats an earlier one, and each
+   one after the eighth that is left. Ignore every `tag` on an item that
+   rule 1 for writers gives none, and in the file of a private item. None of
+   these makes the item invalid.
+2. Use only the header. `#bread` in a body is text, and a reader may show it
+   as a link to the tag when the item has that tag.
+3. The tags of a piece of content are those of its latest version.
 
 ### Reactions
 
@@ -307,7 +343,7 @@ in the author's repository like any other item, and anyone can check who
 signed it. Its type, title, references and text are sealed inside its body.
 
 The outer item has `type: application/x-nntp2-private` and no `title`, `ref`,
-`thread` or `file` header. Its body is bytes, in this order:
+`thread`, `file` or `tag` header. Its body is bytes, in this order:
 
 | Part     | Bytes        | What it is |
 |----------|--------------|------------|
@@ -349,7 +385,7 @@ same way, with no `sig` line:
 | Header  | Count | Meaning |
 |---------|-------|---------|
 | `nntp2` | 1     | The format version of the inner item, the same as the outer one's. |
-| `type`, `title`, `ref` | as for an item | As for an item. |
+| `type`, `title`, `ref`, `tag` | as for an item | As for an item. |
 | `to`    | 0–254 | The public key of each reader but the author. |
 | `member` | 0–255 | Only in a message. See "Messages". |
 
@@ -420,7 +456,7 @@ rules for a private item:
 
 1. It is inside a private item.
 2. It has at least one `to`.
-3. It has no `title`, `ref` or `file`. A message answers nothing.
+3. It has no `title`, `ref`, `file` or `tag`. A message answers nothing.
 4. There is one `member` for the author and one for each `to`, and for nobody
    else. Each is well formed. A reader ignores fields it does not know.
 5. The body is UTF-8.
@@ -861,7 +897,8 @@ over HTTP, and fetches only what changed. It is JSON in UTF-8:
       "created": "2026-12-09T03:57:46Z",
       "type": "text/markdown",
       "title": "Hello",
-      "refs": ["<public key>/<contentid>/1"]
+      "refs": ["<public key>/<contentid>/1"],
+      "tags": ["bread"]
     }
   },
   "files": ["<sha256>.jpg"]
@@ -874,13 +911,14 @@ over HTTP, and fetches only what changed. It is JSON in UTF-8:
    lowercase hex characters. `profile` is that of `profile.txt`, and each
    member of `versions` is that of `<contentid>/<version>.txt`.
 3. `files` has the name of each image in `files/`. The name is its hash.
-4. `created`, `type`, `title` and `refs` are those of the latest version, where
-   `refs` has each `ref` value in order. `title` and `refs` are left out when
-   the item has none. For a private item they are the outer ones, so there is
-   no `title` or `refs`.
-5. A reader can sort and thread by those four before it fetches an item. It
-   shows nothing from them alone: they are claims until the item is fetched
-   and verified.
+4. `created`, `type`, `title`, `refs` and `tags` are those of the latest
+   version, where `refs` has each `ref` value in order, and `tags` each tag
+   that a reader would use, in order. `title`, `refs` and `tags` are left out
+   when the item has none. For a private item they are the outer ones, so
+   there is no `title`, `refs` or `tags`.
+5. A reader can sort, thread and find a tag by those before it fetches an
+   item. It shows nothing from them alone: they are claims until the item is
+   fetched and verified.
 6. A reader checks every public key, content id, version, file name and hash
    before it uses one in a path or an address. It ignores members it does not
    know, and an image of another kind.
