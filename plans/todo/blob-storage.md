@@ -8,6 +8,10 @@ large a repository grows, so video, audio and many images need another
 place. It is the same direction as [static-hosting](../ready/static-hosting.md): the
 place the data is fetched from.
 
+The images of a post need none of this to be on a CDN: they are files in the
+tree, and [static-hosting](../ready/static-hosting.md) publishes the whole
+tree. This is for video, audio, many images, and media in private posts.
+
 This is an exploration. It says what is known, and one thing is decided.
 
 ## Decided
