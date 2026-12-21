@@ -137,6 +137,8 @@ sign_in() {
   echo "come back. Your name there can be anything: it is not the name on your posts."
   echo
   echo "Signing in shows a code here and opens GitHub in your browser. Type the code there."
+  echo "If no browser opens, as on a computer with no screen, it says so and waits. Open"
+  echo "https://github.com/login/device on any computer and type the code there."
   # A gh that can ask for an expiring token asks a question about it, and the
   # token it would refresh can be lost when nntp2 stops a slow git command.
   local login=(gh auth login --hostname github.com --git-protocol https --web)
@@ -179,10 +181,28 @@ if [ -n "$need" ]; then
     stop "Not every tool was installed."
 fi
 
+# The Node that mise downloads for Linux needs libatomic. A system with a
+# compiler has it, and a small one, such as a server or a container, may not.
+# Says so only when ldconfig is here to ask and does not list it.
+needs_libatomic() {
+  local ldconfig
+  [ "$(uname)" = Linux ] || return 0
+  ldconfig=$(PATH="$PATH:/usr/sbin:/sbin" command -v ldconfig) || return 0
+  if ! "$ldconfig" -p 2>/dev/null | grep -q 'libatomic\.so\.1'; then
+    echo >&2
+    echo "Node needs the library libatomic, and this system does not have it. Install it" >&2
+    echo "with your system's package manager, such as" >&2
+    echo "  sudo apt install libatomic1" >&2
+  fi
+}
+
 echo "Node and packages"
 cd "$root"
 mise trust --quiet mise.toml
-mise install || stop "Node was not installed."
+mise install || {
+  needs_libatomic
+  stop "Node was not installed."
+}
 node=$(mise exec -- node --version)
 have "Node $node"
 # Not --silent, which hides errors too.
