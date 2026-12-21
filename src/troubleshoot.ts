@@ -21,6 +21,8 @@ import {
 } from "./git.ts";
 import { unreachable } from "./github.ts";
 import { githubRepository, readingAddress, sameAddress, separateAddresses } from "./githubaddress.ts";
+import { isStatic } from "./staticaddress.ts";
+import { hasTree } from "./staticcopy.ts";
 import { type Connection, dirName, type Profile } from "./profile.ts";
 import { addressWord, installCommand, inTurn, shellWord } from "./shell.ts";
 import type { Check, Destination, Troubleshooting } from "./views.ts";
@@ -39,6 +41,7 @@ export async function troubleshoot(
     branch,
   }: { readonly connection?: Connection; readonly connections?: readonly Connection[]; readonly branch?: string } = {},
 ): Promise<Troubleshooting> {
+  if (isStatic(location)) return troubleshootStatic(dir, location, connection, connections);
   const reading = readProblem(location);
   const [git, here, gitHub, problem] = await Promise.all([
     checkGit(),
@@ -52,6 +55,34 @@ export async function troubleshoot(
   // When it cannot be read, this would only fail again.
   if (problem === undefined) checks.push(...(await checkProfile(location, connection, branch)));
   return { location, checks: adviseOnce([...checks, here]) };
+}
+
+/** As `troubleshoot`, for a static host: all that is asked of one is files, so reading their profile tests it. */
+async function troubleshootStatic(
+  dir: string,
+  location: string,
+  connection: Connection | undefined,
+  connections: readonly Connection[],
+): Promise<Troubleshooting> {
+  const name = "Their profile can be read there";
+  const here = await checkCopy(dir, connection);
+  let check: Check;
+  try {
+    const { handle, publicKey, location: now } = await profileAt(location, undefined, connection?.publicKey);
+    return {
+      location,
+      checks: [
+        { name, result: "ok", detail: `${handle ?? "No handle"}, ${publicKey}` },
+        ...ifElsewhere(now, location, connection),
+        here,
+      ],
+    };
+  } catch (e) {
+    const moving = connection === undefined ? [] : await ifTheyMoved(dir, connections, connection);
+    const fix = [fixFor(message(e)) ?? [], moving].flat().join(" ");
+    check = { name, result: "problem", detail: message(e), ...(fix === "" ? {} : { fix }) };
+  }
+  return { location, checks: adviseOnce([check, here]) };
 }
 
 /** The same advice once, under the first test that calls for it. */
@@ -117,11 +148,11 @@ const moveThere = (name: string, location?: string) =>
 /** What to do about what git said when the host could not be reached, whoever's repository it is. */
 const NETWORK: readonly (readonly [RegExp, string])[] = [
   [
-    /Could not resolve host/i,
+    /Could not resolve host|ENOTFOUND|EAI_AGAIN/i,
     "This computer cannot find the host. Check that you are online, and the spelling of the address.",
   ],
   [
-    /timed out|timeout|Connection refused|Failed to connect|Couldn't connect/i,
+    /timed out|timeout|Connection refused|Failed to connect|Couldn't connect|ECONNREFUSED|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH/i,
     "Something stops the connection, such as a firewall, a VPN or a proxy. Try another network.",
   ],
   [
@@ -133,6 +164,10 @@ const NETWORK: readonly (readonly [RegExp, string])[] = [
 /** What to do about what git said, for the failures that people meet with a connection. */
 const FIXES: readonly (readonly [RegExp, string])[] = [
   ...NETWORK,
+  [
+    /the host has no such file/i,
+    "The address is wrong, or nothing is published there. Ask its owner for their connection line.",
+  ],
   [/Host key verification failed/i, "This is an SSH address. Ask its owner for the one over HTTPS."],
   [
     /asks for a sign-in|error: 403|not found|does not exist|does not appear to be a git repository/i,
@@ -168,10 +203,16 @@ async function checkProfile(location: string, connection?: Connection, branch?: 
       },
     ];
   }
-  const found: Check = { name, result: "ok", detail: `${handle ?? "No handle"}, ${publicKey}` };
-  if (now === undefined || sameAddress(now, location)) return [found];
   return [
-    found,
+    { name, result: "ok", detail: `${handle ?? "No handle"}, ${publicKey}` },
+    ...ifElsewhere(now, location, connection),
+  ];
+}
+
+/** A note when a profile at `location` says that its owner publishes at `now`, another address. */
+function ifElsewhere(now: string | undefined, location: string, connection?: Connection): Check[] {
+  if (now === undefined || sameAddress(now, location)) return [];
+  return [
     {
       name: "They still publish at this address",
       result: "note",
@@ -201,7 +242,10 @@ async function checkCopy(dir: string, connection?: Connection): Promise<Check> {
     return { name, result: "ok", detail: 'There is none yet. "Fetch" makes one.' };
   }
   if (!isRepository(copy)) {
-    return { name, result: "note", detail: `${copy} is not a git repository.`, fix: '"Fetch" replaces it.' };
+    if (isStatic(connection.location) && (await hasTree(copy, connection.publicKey))) {
+      return { name, result: "ok", detail: copy };
+    }
+    return { name, result: "note", detail: `${copy} is not a copy of what they publish.`, fix: '"Fetch" replaces it.' };
   }
   // Git makes these while it works, and one is left behind when it is stopped.
   for (const lock of ["index.lock", "shallow.lock", "HEAD.lock"]) {

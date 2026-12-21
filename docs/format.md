@@ -449,7 +449,7 @@ fields, written as those of a `connection` header are:
 | Field      | Count | Meaning                                        |
 |------------|-------|------------------------------------------------|
 | `key`      | 1     | Their public key.                              |
-| `location` | 1     | Where they publish: a git URL anyone can read. |
+| `location` | 1     | Where they publish, as for a `connection`.     |
 
 A reader treats a message as missing unless all of these hold, besides the
 rules for a private item:
@@ -801,7 +801,7 @@ so a value may contain `=`.
 |------------|-------|-------------------------------------------------------------|
 | `key`      | 1     | Their public key.                                           |
 | `type`     | 1     | The kind of connection, matching `[a-z0-9-]+`.              |
-| `location` | 1     | Where they publish: a git URL anyone can read.              |
+| `location` | 1     | Where anyone can read them: a git URL, or a static host.    |
 | `handle`   | 0–1   | What their profile called them when the connection was made. |
 | `alias`    | 0–1   | A name the profile's owner gives them.                      |
 | `trust`    | 0–1   | How far the owner knows and trusts them, from 1 to 5.       |
@@ -825,6 +825,33 @@ so a value may contain `=`.
    any other value, and the line stays valid. It is the owner's opinion, and
    no proof of whose key it is.
 
+#### A static host
+
+A user can publish their tree as plain files on any host that serves them over
+HTTPS. Their `location` is then:
+
+```
+files+https://<address>/
+```
+
+1. The user's tree is at `https://<address>/<public key>/`. The address ends
+   with `/`, and may have a path and a port.
+2. It has no user name, password, `?`, `#` or `\` in it. A reader does not
+   read one that is malformed, or that starts with `files+` and anything other
+   than `https://`. Any address that does not start with `files+` is a git URL.
+3. The address does not say whose tree is there. The public key in the same
+   line does.
+4. A host cannot list its files, so the tree must have an index, as "The
+   index" says. A reader fetches the index, and then the files that it names. It
+   verifies each of them as it would any other: the host is trusted for nothing.
+5. A file whose hash is not the one in the index can come from an old cache. A
+   reader does not take it for the newest, and looks again later.
+6. A reader keeps the profile it has when the one there does not verify, or has
+   an earlier `updated`. A host could otherwise bring back an old one.
+7. The address and the names in the index are someone else's. A reader follows
+   no redirect, reads no address on its own computer or network, and stops at a
+   size of its choice.
+
 ### Moving
 
 A user is their public key and not an address, so moving to another repository
@@ -847,7 +874,8 @@ location: https://codeberg.org/philLapsley/philLapsley-nntp2.git
 4. A user has moved when the verified profile at the address in a
    `connection` line names another address. Two addresses on github.com are the
    same when they name the same repository, in HTTPS or SSH form and without
-   regard to case.
+   regard to case. Two static hosts are the same when their addresses are,
+   without regard to the case of the host's name.
 5. A reader tells its user, and does not read the new address until that user
    asks. Reading it tells a host that the user did not choose who is reading,
    and the `connection` line is that user's own signed statement. It then reads

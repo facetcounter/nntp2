@@ -239,11 +239,13 @@ The README says these where it describes the choice:
 
 ## Steps
 
-1. The address in `docs/format.md`, with one function that tells the two
-   kinds apart and checks it.
-2. `src/fetchfile.ts`, with everything under "Fetching safely".
-3. `src/staticcopy.ts`, then `connect`, `find` and the pull in
-   `src/connections.ts`.
+1. Built: the address in `docs/format.md`, with one function that tells the two
+   kinds apart and checks it, in `src/staticaddress.ts`.
+2. Built: `src/fetchfile.ts`, with everything under "Fetching safely".
+3. Built: `src/staticcopy.ts`, then `connect`, `find`, `move` and the pull in
+   `src/connections.ts`, and `connection troubleshoot`. `ownAddresses` in
+   `src/githubaddress.ts` refuses a static host as the user's own place until
+   steps 4 and 5 are built: take that out there.
 4. `src/targets/directory.ts`, and publishing to it.
 5. `repository init`, with an empty target and with one that has a tree.
 6. `src/targets/s3.ts`, the settings and the secrets.

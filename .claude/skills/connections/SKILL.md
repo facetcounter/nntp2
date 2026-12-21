@@ -1,12 +1,12 @@
 ---
 name: connections
-description: Read this when you change `src/connections.ts`, `src/copies.ts`, `src/ghosts.ts`, `src/groups.ts`, `src/since.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
+description: Read this when you change `src/connections.ts`, `src/staticcopy.ts`, `src/fetchfile.ts`, `src/copies.ts`, `src/ghosts.ts`, `src/groups.ts`, `src/since.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
 ---
 
 # Connections
 
 A connection's copy is a clone of their content repository in the
-connections directory. "Workspace" in the [README](../../../README.md) says
+connections directory, or their files alone when they publish on a static host. "Workspace" in the [README](../../../README.md) says
 how the directory is laid out. Where the code goes, and how commands print
 and exit, is in the [commands skill](../commands/SKILL.md).
 
@@ -47,7 +47,7 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    profile.
 7. `connect` is the one place that adds a copy for a new connection. It
    clones with `withIncoming`, into a directory whose name starts with
-   `.incoming-`, writes the
+   `.incoming-`, or fills it from a static host, writes the
    profile, and only then renames the copy to its real name. A dot name is
    never listed as a stray, so a half-made copy is never shown, and a copy
    always has a line in the profile before it has its name. On any failure
@@ -110,6 +110,32 @@ and exit, is in the [commands skill](../commands/SKILL.md).
 16. Never read an address from anyone's profile unasked, and never change one in
    a line but through `moveConnection`. The [moving skill](../moving/SKILL.md)
    has the rules for someone who publishes somewhere else now.
+
+## Static hosts
+
+What a user needs to know is under "Reading from a static host" in the
+[README](../../../README.md#reading-from-a-static-host).
+
+1. Look at an address with `isStatic` in `src/staticaddress.ts` before you give
+   it to git. `clone`, `update` and `peek` in `src/git.ts` never get one that
+   starts with `files+`.
+2. Call `isRepository` before you ask git about a copy. One from a static host
+   has no `.git`, and git would answer for a repository around it, such as the
+   code. Such a copy has no history: give no time and no count from it.
+3. Fetch only with `fetchFile` in `src/fetchfile.ts`. It checks the address in
+   the `lookup` that the connection itself uses, because a name could give
+   another address when it is looked up a second time. Add no setting that turns
+   the check off. A test makes its own function with `fileFetcher`.
+4. Keep `NotServed` apart from any other error. The first is an answer about one
+   file, which is left as it was or out. Anything else means that the host was not
+   reached, and the whole copy stays.
+5. Write `index.json` in a copy only when every file matched it. A copy with no
+   index says that files are missing, and makes the next pull look again. Do not
+   record it anywhere else.
+6. The time of the last pull is the time of the copy's directory. Set it only
+   when a pull ends well.
+7. Delete a directory left by a pull that was stopped only once it is older than
+   any pull can run: another program may be filling it.
 
 ## Since when, and how well
 

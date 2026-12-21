@@ -12,6 +12,7 @@ import type { Item } from "./item.ts";
 import { PUBLIC_KEY } from "./keys.ts";
 import type { Profile } from "./profile.ts";
 import type { Encryption } from "./seal.ts";
+import { isStatic, ONLY_CONNECTIONS } from "./staticaddress.ts";
 import { readTree } from "./tree.ts";
 
 /** Someone whose repository could not be read. The message says why. */
@@ -83,6 +84,7 @@ async function copyFrom(copy: string, publicKey: string, locations: readonly str
 }
 
 async function copyOne(copy: string, publicKey: string, location: string, branch?: string): Promise<void> {
+  if (isStatic(location)) throw new Error(ONLY_CONNECTIONS);
   if (isCopy(copy) && remoteUrl(copy) === location) {
     await update(copy, branch, { stranger: true });
     await checkCopy(copy, publicKey);

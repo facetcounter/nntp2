@@ -8,7 +8,7 @@
  * history. One whose history was lost gives a later day.
  */
 import fs from "node:fs/promises";
-import { blobs, headCommit, versionsOf } from "./git.ts";
+import { blobs, headCommit, isRepository, versionsOf } from "./git.ts";
 import type { Bytes } from "./keys.ts";
 import { readProfile } from "./profile.ts";
 
@@ -36,6 +36,8 @@ const kept = new Map<string, { readonly head: string; readonly versions: readonl
  */
 export async function followedSince(repo: string, publicKey: string): Promise<ReadonlyMap<string, string>> {
   try {
+    // The files of a static host have no history, and git would answer for a repository that they are in.
+    if (!isRepository(repo)) return new Map();
     const head = headCommit(repo);
     if (head === undefined) return new Map();
     const history = await historyOf(repo, publicKey, head);

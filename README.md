@@ -256,6 +256,36 @@ files. The host stores and serves files and is trusted for nothing else.
    not: you push to `git@github.com:<account>/<name>.git`, and people read
    `https://github.com/<account>/<name>.git`.
 
+### Reading from a static host
+
+Someone's content can also be plain files on a static host, such as a CDN or a
+web server, at an address that starts with `files+https://`. nntp2 reads them
+there, beside your connections who use git. It cannot publish to a static host
+yet: [static-hosting](plans/ready/static-hosting.md) is the plan.
+
+1. **You need their whole `connection` line.** The address alone does not say
+   whose files are there, so `connection create` needs `--key` too.
+2. **The host is trusted for nothing.** nntp2 fetches the
+   [index](docs/format.md#the-index), then each file that it names and you do not
+   have, and verifies them all. When the host cannot be read, or has an older
+   profile, your copy stays as it was.
+3. **Some files can be late.** A CDN can go on serving an old copy. The
+   connection then says "Some files are not up to date yet", and the next pull
+   looks again. A host can also leave files out, and you cannot tell. A git host
+   can do the same.
+4. **There is no history and there are no branches.** You get what is there now.
+   So nntp2 cannot say since when they have followed someone, or count the
+   ghosts they answered in the last fetch, and the `branch` setting changes
+   nothing for them.
+5. **Only public addresses are read**, over HTTPS, and no redirect is followed. A
+   connection's address could otherwise point at your own network. A file can be
+   5 MB, and all of theirs 1 GB.
+6. **Whoever owns the host can see who fetches which file, and when.** They may
+   also pay for it.
+7. **Only connections are read there.** A ghost, or someone in a group whom you
+   do not follow, is not read from a static host yet:
+   [static-ghosts](plans/todo/static-ghosts.md).
+
 ### Private posts
 
 A private post is for the connections you choose, or for nobody but you. It is
@@ -508,7 +538,8 @@ nntp2/                      this repository: code only
 ```
 
 1. `me/` and the directories in `connections/` are ordinary git clones, each
-   with its own history. This repository ignores everything inside them, so
+   with its own history. The copy of a connection who publishes on a static host
+   is their files alone. This repository ignores everything inside them, so
    content changes never show up as code changes.
 2. `me/` is not in this repository at all. It exists once you clone your
    content repository there. `connections/` is kept in place by a
@@ -731,6 +762,9 @@ src/image.ts     images: their names and limits, and removing what a camera wrot
 src/ref.ts       references
 src/indexfile.ts the index: the list of everything a user publishes, with the hash of each file
 src/githubaddress.ts the addresses of repositories on GitHub, your own two, and what someone types to find one
+src/staticaddress.ts the address of a static host: telling it apart from a git URL, and checking it
+src/fetchfile.ts fetching one file over HTTPS from an address that someone else chose (Node only)
+src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
 src/config.ts    configuration, and the secrets in .env (command-line tool only)
 src/github.ts    what only GitHub can do: making your content repository, listing an account's (Node only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
@@ -1033,7 +1067,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    connection already uses: pass `--alias` then. It prints the public key
    for you to check against the one they gave you, and publishes your profile,
    where anyone can see the connection. Pass `--key` to check the key before
-   that.
+   that. An address that starts with `files+https://` needs it, as
+   [Reading from a static host](#reading-from-a-static-host) says.
 6. `post create` signs a new `text/markdown` item with the text after `-m`,
    or with standard input when there is no `-m`, and an optional title. It
    writes it to `<public key>/<contentid>/1.txt` and never over a file
