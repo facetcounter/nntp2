@@ -27,6 +27,18 @@
   --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
+  /* The one scale. Every distance, corner and size of text is one of these: see .claude/skills/ui/SKILL.md. */
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s6: 1.5rem;
+  /* What a person wrote. */
+  --text: 0.875rem;
+  /* What the app says about it, in `--mono`. */
+  --meta: 0.8125rem;
+  --radius: 2px;
+
   color: var(--ink);
   background: var(--bg);
   /* How tall the header is on one line. What stays in view under it starts there. */

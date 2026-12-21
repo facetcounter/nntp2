@@ -27,6 +27,7 @@ task matches its `description`. People can read them here.
 | [site](site/SKILL.md)                              | The pages on GitHub Pages in `site/`, and what they may say |
 | [structure](structure/SKILL.md)                    | Where a file, setting or piece of state belongs; backward compatibility in alpha |
 | [timestamps](timestamps/SKILL.md)                  | Any date or time: writing, comparing, sending or showing one |
+| [ui](ui/SKILL.md)                                  | How a page in `app/web/` looks: layout, controls, sizes, what a colour means, `style.css` |
 | [verbs](verbs/SKILL.md)                            | Anything the user can do: its name, its one definition, its command and its route |
 | [web-platform](web-platform/SKILL.md)              | Dialogs, menus, forms, images, motion and colour in `app/web/`: what the browser already does |
 | [writing-skills](writing-skills/SKILL.md)          | Writing or editing a skill                          |
