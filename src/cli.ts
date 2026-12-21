@@ -79,6 +79,7 @@ import {
   repositoryMove,
   repositoryPublish,
   repositorySet,
+  repositoryTest,
   repositoryUpgrade,
   repositoryVerify,
 } from "./verbs/repository.ts";
@@ -86,6 +87,7 @@ import { publishedUser, Refused, SETUP, type Verb } from "./verbs/verb.ts";
 import type {
   Answers,
   AppState,
+  Check,
   ConnectionDetails,
   Connections,
   ConnectionView,
@@ -103,6 +105,7 @@ import type {
   Sent,
   Status,
   ThreadView,
+  Troubleshooting,
   VoterView,
 } from "./views.ts";
 
@@ -386,6 +389,20 @@ function sayStatus(status: Status): void {
   }
   sayNext(status);
 }
+
+/** Prints what a test of an address found, and what to do about it. */
+function sayChecks(title: string, checks: readonly Check[]): void {
+  say(title);
+  const under = " ".repeat(9);
+  for (const { name, result, detail, fix } of checks) {
+    say(`${result.padEnd(7)}  ${name}: ${detail}`);
+    if (fix !== undefined) say(`${under}${fix.replaceAll("\n", `\n${under}`)}`);
+  }
+}
+
+/** The failure of a command that tested an address, or undefined when nothing stops what it is for. */
+const somethingWrong = ({ checks }: Troubleshooting): string | undefined =>
+  checks.some((c) => c.result === "problem") ? "found something to put right" : undefined;
 
 /** Prints who still reads the user at the old place, and how to end the move. */
 function sayMoving({ told, stillThere }: MovingView): void {
@@ -943,6 +960,11 @@ const COMMANDS: readonly Command[] = [
         ? "some files fail verification. A reader treats them as missing."
         : undefined,
   }),
+  command(repositoryTest, {
+    does: "test the place you publish to, and say what to do",
+    print: ({ location, checks }) => sayChecks(`Testing ${location}:`, checks),
+    failed: somethingWrong,
+  }),
   command(repositoryChanges, {
     does: "list what is not published yet",
     print(state) {
@@ -1132,14 +1154,8 @@ const COMMANDS: readonly Command[] = [
     does: "test what fetching a connection needs, and say what to do",
     args: ["who"],
     usage: "<name, public key or address>",
-    print({ location, checks }) {
-      say(`Reading ${location}:`);
-      for (const { name, result, detail, fix } of checks) {
-        say(`${result.padEnd(7)}  ${name}: ${detail}`);
-        if (fix !== undefined) say(`${" ".repeat(9)}${fix}`);
-      }
-    },
-    failed: ({ checks }) => (checks.some((c) => c.result === "problem") ? "found something to put right" : undefined),
+    print: ({ location, checks }) => sayChecks(`Reading ${location}:`, checks),
+    failed: somethingWrong,
   }),
 
   command(feedShow, {

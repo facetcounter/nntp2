@@ -48,6 +48,7 @@ import {
   repositoryMove,
   repositoryPublish,
   repositorySet,
+  repositoryTest,
   repositoryUpgrade,
   repositoryVerify,
 } from "../src/verbs/repository.ts";
@@ -755,7 +756,7 @@ test("a command with --json prints what its route sends", async () => {
   const groups = [groupList, groupPull, groupStop, groupResume, messageCreate];
   // Votes need two people who follow each other, and have tests of their own.
   const votes = [motionCreate, motionList, motionPull, voteCreate, resultCreate];
-  const noState = [fileGet, connectionFind, connectionShow, connectionTroubleshoot];
+  const noState = [fileGet, connectionFind, connectionShow, connectionTroubleshoot, repositoryTest];
   const apart = [
     ...noState,
     fileRemove,
@@ -865,6 +866,23 @@ test("connection find and connection troubleshoot print what their routes send, 
     }
   });
   assert.deepEqual(await run(connectionList, paths), { connections: [], strays: [] });
+});
+
+test("repository test prints what its route sends, and exits 1 when something is wrong", async () => {
+  const { paths } = await ready("philLapsley");
+  await withApi(paths, async (call) => {
+    for (const [status, text] of [
+      [0, "ok       You can publish to it"],
+      [1, "problem  You can publish to it"],
+    ] as const) {
+      const sent = await call("POST", "repository/test", {});
+      assert.equal(sent.status, 200);
+      const printed = nntp2(paths, "repository", "test", "--json");
+      assert.deepEqual([printed.status, printed.out], [status, `${await sent.text()}\n`]);
+      assert.ok(nntp2(paths, "repository", "test").out.includes(text), text);
+      git(paths.meDir, "remote", "set-url", "--push", "origin", path.join(paths.meDir, "gone"));
+    }
+  });
 });
 
 test("connection show prints what its route sends, and says how well the user knows them", async () => {

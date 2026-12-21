@@ -33,6 +33,7 @@ import {
   repositoryMove,
   repositoryPublish,
   repositorySet,
+  repositoryTest,
   repositoryUpgrade,
   repositoryVerify,
 } from "./repository.ts";
@@ -46,6 +47,7 @@ export const VERBS: readonly Verb[] = [
   repositoryCreate,
   repositoryInit,
   repositoryVerify,
+  repositoryTest,
   repositoryChanges,
   repositoryUpgrade,
   repositoryPublish,

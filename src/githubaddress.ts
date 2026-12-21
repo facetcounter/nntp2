@@ -59,7 +59,7 @@ function withoutSignIn(address: string): string {
 export const readingAddress = (address: string) => gitAddress(withoutSignIn(address));
 
 /** Whether git reaches `address` over SSH: `ssh://…`, or `<user>@<host>:<path>` with or without the user. */
-function isSsh(address: string): boolean {
+export function isSsh(address: string): boolean {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(address)) return /^(git\+)?ssh(\+git)?:/i.test(address);
   // Not `C:\`, a path on Windows, or `<helper>::<address>`.
   return /^[^/:]+:(?!:)/.test(address) && !/^[a-z]:[\\/]/i.test(address);

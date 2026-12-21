@@ -54,6 +54,11 @@ export const VERBS: readonly Verb[] = [
     does: "Checks every file in your tree and in each connection's copy, and lists each one that fails and why.",
   },
   {
+    name: "repository test",
+    changes: false,
+    does: "Tests the place you publish to: whether anyone can read it, whether this computer may write to it, and whether something newer is there. It says what to do about what is wrong, and leaves nothing there.",
+  },
+  {
     name: "repository changes",
     changes: false,
     does: "Lists what is saved on your machine and not published yet: each file, and whether it is new, changed or removed.",

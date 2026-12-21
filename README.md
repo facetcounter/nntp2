@@ -147,7 +147,8 @@ nothing in it. Then paste its `https://` address under "Use a repository you
 made yourself". That is where people read you, with no sign-in. Only publishing
 needs one, and it goes through git, so anything that signs git in works:
 `gh auth login`, an SSH key, or [a token](#a-github-token). With an SSH key,
-give the SSH address too, as the address to push to.
+give the SSH address too, as the address to push to. `nntp2 repository test`
+says whether both work.
 
 ### Following someone
 
@@ -765,7 +766,8 @@ src/answers.ts   how often one person answered another: counts of replies and re
 src/since.ts     since when someone has followed each connection, from the history of their profile (Node only)
 src/trust.ts     the words for each step of how well someone knows a connection
 src/connections.ts copies of your connections: find, connect, disconnect, list, clone, fetch, verify (Node only)
-src/troubleshoot.ts tests what fetching one connection needs, and says what to do (Node only)
+src/troubleshoot.ts tests what fetching one connection needs, and publishing to your own place, and says what to do (Node only)
+src/destination.ts the place you publish to: its name, its addresses and what signs in there
 src/update.ts    bringing this copy of the code up to date, and why it cannot be (Node only)
 src/views.ts     shapes of what the tool reports, shared with app/web
 src/verbs/       everything a user can do: one file for each thing, each verb defined once (Node only)
@@ -815,6 +817,7 @@ nntp2 repository create <name>                 make your content repository on G
 nntp2 repository init <git-url> [--push <git-url>]
                                                clone a content repository that you made yourself into me/
 nntp2 repository verify                        check every file in your tree and every copy
+nntp2 repository test                          test the place you publish to, and say what to do
 nntp2 repository changes                       list what is not published yet
 nntp2 repository upgrade                       sign your older files again in the newest format
 nntp2 repository publish [--only profile] [--yes]
@@ -1131,6 +1134,14 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
 13. `repository verify` checks every file in your tree and in each
     connection's copy, without fetching, and lists each one that fails and
     why. It exits 1 if any file fails or anything would stop a publish.
+
+    `repository test` tests the place you publish to: whether anyone can read
+    it without a sign-in, whether this computer may push to it, and whether it
+    has something that you published from another computer. It works before
+    anything is published, and says what to do about each that fails. It asks
+    to push and sends nothing, so a rule of the host, such as one that protects
+    a branch, could still refuse a publish. What you have not published yet is
+    a note. It exits 1 if something is wrong, and changes nothing.
 14. `feed show` prints each thread with its replies indented under what they
     answer. Each item has the author's name by the rules under "Trust", the
     time and the key on one line, then the text with a bar before each line.
