@@ -163,7 +163,8 @@ one, so each person keeps a copy somewhere safe.
 
 1. **Brian** presses "Reply" under Phil's post, types a reply, and presses
    "Reply".
-2. **Brian** presses 👍 under the post.
+2. **Brian** presses 👍 under the post. "…" beside the emoji there opens a picker
+   with every other one.
 3. **Brian** publishes.
 4. **Phil** presses "Fetch". The reply is not there, because Phil has no
    connection to Brian.
