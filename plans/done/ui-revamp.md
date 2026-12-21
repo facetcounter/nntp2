@@ -245,3 +245,35 @@ pull request of its own on this branch's name with a number, or a commit.
 3. `app/web/style.css` uses no distance, radius or size of text that is not
    a property on `:root`.
 4. `npm run check` and `npm run walkthrough` pass.
+
+## Result
+
+Built as planned, in six pull requests, one for each of steps 1 to 6. Each page
+of the app is built from the pieces in `app/web/ui/`, and `app/web/style.css`
+takes every distance, corner and size of text from the scale. Widths and heights
+of columns, pictures and lists that scroll are not distances, and have values of
+their own.
+
+In a window 1280 by 800, the third thread of the demo content ends 730 pixels
+down. Those three threads have three replies today. With a fourth, the third
+thread ends at 797, which still fits.
+
+These things differ from the plan:
+
+1. There are three more pieces: `Hint`, a sentence of help, `Time`, a moment
+   shown short, and `Dialog`, which moved.
+2. `Choices` can go in a line of controls, `Rows` can be an ordered list, and
+   `Section` can be an `h4`, where the heading over it is an `h3`.
+3. A control is 24 pixels tall by its own height, and not in a line of 1.7.
+4. `common.tsx` stays, with `when` and `day`. A sentence that says when
+   something happened uses them.
+5. `Upgrade.tsx`, `Encryption.tsx`, `ConnectionDetails.tsx` and `Trust.tsx`
+   were not in the steps, and moved with the other pages.
+6. The contrast test measures only the two default themes. The user wants the
+   other themes to be there for whoever likes them, whatever their contrast.
+7. The contrast check no longer mixes the accent into the background of what is
+   chosen, because `--raised` is behind that now.
+8. Without `--err-bg`, GitHub Light Default and Kanagawa Dragon show errors in
+   the plain red of their scheme.
+9. The notice that the code of nntp2 changed is under the status line, and
+   stays in view.

@@ -38,13 +38,13 @@ export type Colours = Readonly<Record<string, string>>;
 
 /** Each pair that the page puts together: a colour, what it is on, and the least contrast level AA allows. */
 const PAIRS: readonly (readonly [ink: string, on: readonly string[], least: number])[] = [
-  ["--ink", ["--bg", "--card", "--raised", "--warn-bg"], 4.5],
+  ["--ink", ["--bg", "--card", "--raised"], 4.5],
   ["--muted", ["--bg", "--card"], 4.5],
   ["--accent", ["--bg", "--card"], 4.5],
   ["--public", ["--bg", "--card"], 4.5],
   ["--ghost", ["--bg", "--card"], 4.5],
-  ["--warn", ["--bg", "--card", "--warn-bg"], 4.5],
-  ["--err", ["--bg", "--card", "--err-bg"], 4.5],
+  ["--warn", ["--bg", "--card"], 4.5],
+  ["--err", ["--bg", "--card"], 4.5],
   ["--on-accent", ["--accent"], 4.5],
   ["--field", ["--bg", "--card"], 3],
 ];

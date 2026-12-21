@@ -1,12 +1,10 @@
 # Site look
 
-After: ui-revamp
-
-Bring the pages in `site/` in line with the app once the app is compact and
+Bring the pages in `site/` in line with the app which is compact and
 built from shared pieces: the same scale, the same meaning for each colour,
 and the same look for a status and a control. The site shares only the
-colours with the app today, and has 1,376 lines of style of its own. It waits
-for the app because the rules are settled there first.
+colours with the app today, and has 1,376 lines of style of its own. The
+rules are in the [ui skill](../../.claude/skills/ui/SKILL.md).
 
 ## Open questions
 

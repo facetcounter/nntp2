@@ -206,7 +206,7 @@ function Key({ publicKey }: { publicKey: string }) {
   const { result, copy } = useCopy(publicKey);
   return (
     <Actions>
-      <code className="public-key">{whole ? publicKey : shortKey(publicKey)}</code>
+      <PublicKey id={publicKey} whole={whole} />
       <Act aria-label="Copy public key" onClick={copy}>
         Copy
       </Act>

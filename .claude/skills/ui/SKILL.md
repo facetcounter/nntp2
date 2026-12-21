@@ -68,9 +68,8 @@ The scale is on `:root` in `app/web/style.css`.
 1. Take every distance, corner and size of text from the scale. When a rule
    seems to need another value, change the rule and not the scale. Values that
    nearly match make a page look untidy, and nobody can say which is right.
-2. Make lines of text 1.45 high and a line of controls 1.7 high. Give a control
-   in such a line `min-height: 1.5rem`: 1.7 of `--meta` is 22 pixels, and the
-   smallest control is 24.
+2. Make lines of text 1.45 high. Give a control `min-height: 1.5rem`, which is
+   24 pixels, the smallest that a control may be.
 
 ## What a colour means
 
@@ -150,8 +149,3 @@ with its test beside it.
 4. Put what a choice opens under the line that has the choice, as `Compose` does
    with whom a private post is for. Above it, the choice would move away from
    under the pointer.
-
-## Not built yet
-
-The last step of the [ui-revamp](../../../plans/ready/ui-revamp.md) plan is not
-done: `--warn-bg` and `--err-bg` are still on `:root`, and nothing uses them.

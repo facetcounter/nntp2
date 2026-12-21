@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { THEMES } from "../app/web/themes/list.ts";
 import { coloursFrom, licenceOf, readTerminal, SOURCES } from "../scripts/themes.ts";
 import { root } from "../src/config.ts";
-import { contrast, mix } from "../src/contrast.ts";
+import { contrast } from "../src/contrast.ts";
 import { looks } from "./css.ts";
 
 const read = (name: string) => fs.readFile(path.join(root, "app/web", name), "utf8");
@@ -24,7 +24,7 @@ test("there are twelve light themes and twelve dark, as the script lists them", 
 
 test("each theme has every colour the app uses", () => {
   assert.equal(written.length, 23);
-  assert.deepEqual(Object.keys(own.colours).length, 16);
+  assert.deepEqual(Object.keys(own.colours).length, 14);
   for (const { id, scheme } of THEMES) {
     const look = id === "catppuccin-mocha" ? own : blockOf(id);
     assert.ok(look !== undefined, id);
@@ -66,23 +66,20 @@ test("the colours come from a scheme by one rule", () => {
     "--public": "#004000",
     "--ghost": "#000080",
     "--warn": "#403000",
-    "--warn-bg": mix("#ffffff", "#403000", 0.12),
     "--err": "#800000",
-    "--err-bg": mix("#ffffff", "#800000", 0.12),
     "--backdrop": "rgb(0 0 0 / 0.4)",
   });
   const night = { background: "#000000", foreground: "#ffffff", palette: Array<string>(16).fill("#c0c0ff") };
   assert.equal(coloursFrom(night, "dark")["--backdrop"], "rgb(0 0 0 / 0.7)");
 });
 
-test("the bright form is taken when a colour is too weak, also only on its own tint", () => {
+test("the bright form is taken when a colour is too weak, also only on a card", () => {
   assert.equal(coloursFrom(small({ 4: "#8080ff", 12: "#0000a0" }), "light")["--accent"], "#0000a0");
-  // Strong enough on the page and on a card, and too weak on a background with some of itself in it.
-  const red = "#d02020";
-  for (const on of ["#ffffff", "#f5f5f5"]) assert.ok(contrast(red, on) >= 4.5);
-  assert.ok(contrast(red, mix("#ffffff", red, 0.12)) < 4.5);
+  // Strong enough on the page, and too weak on a card.
+  const red = "#dd2222";
+  assert.ok(contrast(red, "#ffffff") >= 4.5);
+  assert.ok(contrast(red, "#f5f5f5") < 4.5);
   assert.equal(coloursFrom(small({ 1: red, 9: "#800000" }), "light")["--err"], "#800000");
-  assert.equal(coloursFrom(small({ 4: red, 12: "#800000" }), "light")["--accent"], red, "there is no tint of it");
 });
 
 test("a scheme with both forms too weak keeps its own colours", () => {
