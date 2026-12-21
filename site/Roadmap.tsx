@@ -1,4 +1,4 @@
-/** The roadmap on the overview: every plan in `plans/`, under headings, with a filter. */
+/** The roadmap page: every plan in `plans/`, under headings, with a filter. */
 import { useState } from "react";
 import plans from "virtual:plans";
 import { REPO, Ticks } from "./common.tsx";
@@ -29,6 +29,9 @@ export function Roadmap() {
           </button>
         ))}
       </div>
+      <p className="small">
+        <a href={`${REPO}/tree/main/plans`}>See the plans folder on GitHub</a>
+      </p>
       {THEME_ORDER.map((theme) => {
         const inTheme = shown.filter((p) => p.theme === theme);
         if (inTheme.length === 0) return null;

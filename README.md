@@ -280,6 +280,40 @@ was signed before there were private posts cannot be chosen until they sign it
 again, which the app offers them. "Private items" in the
 [format](docs/format.md) has the encryption.
 
+### A lost key, and a stolen one
+
+Nothing can undo either. There is no reset, no new key for the same identity
+and no way to cancel a key. What each one costs has a limit.
+
+On a social media system with a central server, a user is exposed to both by definition. Whoever runs it
+can close an account, show anything under its name, and read private messages
+that are not encrypted end to end, and so can whoever breaks in. That is
+everybody on it at once. Here it takes one person's key, and reaches what that
+person could read and sign.
+
+**If you lose your key:**
+
+1. You cannot publish as that identity again. A new key is a new user, whom
+   your friends have to add. Signing your old posts again with a new key is
+   [planned](plans/todo/new-key.md).
+2. You cannot open anything private that was sent to you, or your own private
+   posts. The friends you sent those to still can.
+3. What you published in public stays in your repository, and its signatures
+   are still valid.
+
+**If someone else has your key:**
+
+1. They can open everything private that was ever sent to you, your own
+   private posts, and what is sent to that key from then on. They can sign as
+   you, for good.
+2. They cannot open what your friends sent to other people only, or sign as
+   your friends. Those need other keys.
+3. The key alone does not let them publish to your repository, which needs your
+   sign-in. If they publish somewhere else, the app of a friend asks before it
+   follows you to another address.
+4. Tell your friends in some other way than a post, because either of you
+   could have signed a post. Then start again with a new key.
+
 ### Acknowledgements
 
 Brian can tell Phil, with a signature, that they read one version of
@@ -364,6 +398,25 @@ What a private post does not do, a message does not do either. Anyone can see
 that a few people publish something private in turn, and how many can read each
 one. A message has no title, images, replies or reactions. "Messages" in the
 [format](docs/format.md#messages) has the rules.
+
+### Photos
+
+A photo is one square picture with a short caption, in a feed of its own. It
+is a quieter place than the feed of posts, for someone who wants to share
+pictures and not to start a discussion.
+
+1. **A photo is a picture, a caption and nothing more.** It has no title and
+   answers nothing. The picture is cut square and made small enough for a
+   screen before it is saved.
+2. **The only answer is a heart.** Nobody can reply to a photo. A reply or
+   another emoji that someone writes anyway is not shown.
+3. **Photos are in their own tab**, and not among the posts. They are in the
+   order they were posted, latest first, and a tag shows only the photos
+   that have it. Someone whose
+   app does not know photos yet sees one as a post with a picture.
+4. **A photo is public.** A private item cannot have an image yet.
+
+"Photos" in the [format](docs/format.md#photos) has the rules.
 
 ### Votes
 
@@ -1368,8 +1421,12 @@ The feed:
    beside a connection's name opens, and not in the feed. See
    [Ghosts](#ghosts).
 4. Under every item and placeholder are its reactions, each an emoji and a
-   count, with yours marked. Pressing one adds or takes back yours. "+"
-   offers 👍 ❤️ 😂 🎉 😮 😢, and "Reply" opens a box in place. These run the
+   count, with yours marked. Pressing one adds or takes back yours. Beside
+   them are 👍 ❤️ 😂 🎉 😮 😢 to add, and "…" opens a picker with every emoji,
+   which can be searched. The picker is
+   [emoji-picker-element](https://github.com/nolanlawson/emoji-picker-element),
+   and its list is a file among the packages that this computer serves, so
+   nothing is asked of another server. "Reply" opens a box in place. These run the
    same code as `nntp2 reply create` and `nntp2 reaction create`, and the top of the page
    then shows there is something to publish. Taking a reaction back says
    whether others may have it.

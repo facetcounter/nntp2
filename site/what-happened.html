@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="What happens when you lose the private key of your nntp2 identity, or someone else gets it, and what does not."
+    />
+    <title>What just happened? · nntp2</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="wordmark" href="./index.html">nntp2</a>
+        <nav aria-label="Pages">
+          <a href="./index.html">Overview</a>
+          <a href="./roadmap.html">Roadmap</a>
+          <a href="./cryptography.html">Cryptography</a>
+          <a href="./verbs.html">API</a>
+          <a href="./contributing.html">Contributing</a>
+          <a class="out" href="https://github.com/facetcounter/nntp2">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero prose-wide">
+        <h1>What just happened?</h1>
+        <p class="lede">
+          You found one of our two warnings. The black hole is a private key that is lost. The supernova is one that
+          someone else has. nntp2 cannot undo either, so we made them hard to forget. But neither is the end of the
+          world. Here is what each one costs you, and where the damage stops.
+        </p>
+        <p>
+          <strong
+            >On a social media system with a central server, you are exposed to both of these already, by
+            definition.</strong
+          >
+          The company holds your account, so it can close it, and your posts can go with it. It can show anything under
+          your name. It can read your private messages, unless they are encrypted end to end. So can anyone who breaks
+          in or is let in. You do not have to make a mistake for any of that to happen. Here, it takes your key, and the
+          key is in your hands.
+        </p>
+      </section>
+
+      <section aria-labelledby="lost">
+        <h2 id="lost">If you lose your key</h2>
+        <p class="prose-wide">
+          There is no copy and no reset, so <span data-doom>a lost key is gone for good.</span> What you wrote in public
+          is not.
+        </p>
+        <div class="gives">
+          <div>
+            <h3>What you lose</h3>
+            <ul>
+              <li>Everything that was sent to you privately. Only that key could open it.</li>
+              <li>Your own private posts, for the same reason. The friends you sent them to can still read them.</li>
+              <li>That identity. A new key is a new you, and your friends have to add you again.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>What you keep</h3>
+            <ul>
+              <li>Everything you published in public. It is still in your repository, and still signed by you.</li>
+              <li>Your repository. It belongs to your GitHub account, not to the key.</li>
+              <li>Your friends. They are who they were, and you can follow them again.</li>
+            </ul>
+          </div>
+        </div>
+        <h3>Why it stops there</h3>
+        <p class="prose-wide">
+          With a central server, someone else can take your account away at any time, and everything in it can go too.
+          Here nobody can close your identity, and if a host takes your repository down, you can publish at another. If
+          you lose the key yourself, your posts are still files that you own, and none of them come down. And because
+          there is no reset, nobody can talk a help desk into handing you over.
+        </p>
+        <h3>What to do</h3>
+        <p class="prose-wide">
+          Look for a copy first: a backup, or another computer you use nntp2 on. The same key file is the same you. If
+          there is none, start again with a new key and ask your friends to add you. We want to let you sign your old
+          posts again with the new key:
+          <a data-plan="new-key" href="https://github.com/facetcounter/nntp2/tree/main/plans">starting again</a>.
+        </p>
+      </section>
+
+      <section aria-labelledby="exposed">
+        <h2 id="exposed">If someone else gets your key</h2>
+        <p class="prose-wide">
+          This is the worse one. A key cannot be cancelled, so
+          <span data-nova>whoever has your key can sign as you for good.</span> But it is your key, and only yours.
+        </p>
+        <div class="gives">
+          <div>
+            <h3>What they can do</h3>
+            <ul>
+              <li>
+                Read everything private that was ever sent to you, including what your friends told you, and anything
+                sent to that key from now on.
+              </li>
+              <li>Read your own private posts.</li>
+              <li>Sign new posts as you.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>What they cannot do</h3>
+            <ul>
+              <li>Read what your friends sent to other people and not to you. That needs other keys.</li>
+              <li>Sign as any of your friends.</li>
+              <li>Publish to your repository with the key alone. That needs your sign-in to GitHub.</li>
+              <li>Quietly lead your friends somewhere else. Their app asks before it follows you to a new address.</li>
+            </ul>
+          </div>
+        </div>
+        <h3>Why it stops there</h3>
+        <p class="prose-wide">
+          What a thief can do with your key, a central server can do to everyone on it, all the time, with no theft. And
+          one break-in there can expose everybody at once. There is no such place here. One stolen key opens what one
+          person could read, and nothing else.
+        </p>
+        <h3>What to do</h3>
+        <p class="prose-wide">
+          Tell your friends, and not with a post: call them, or tell them in person. A post could be from either of you.
+          Then start again with a new key, and ask them to add it and remove the old one. If someone got into your
+          computer, change your GitHub sign-in too. What they can already read stays readable to them.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          <a href="https://github.com/facetcounter/nntp2">The code</a> ·
+          <a href="https://github.com/facetcounter/nntp2/blob/main/README.md">README</a> ·
+          <a href="https://github.com/facetcounter/nntp2/blob/main/docs/walkthrough.md">Walkthrough</a> ·
+          <a href="https://github.com/facetcounter/nntp2/blob/main/docs/format.md">Format</a>
+        </p>
+        <p>This page loads nothing from any other site.</p>
+      </div>
+    </footer>
+    <script type="module" src="./what-happened.tsx"></script>
+  </body>
+</html>

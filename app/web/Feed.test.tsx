@@ -7,6 +7,14 @@ import { Feed } from "./Feed.tsx";
 import { BRIAN, connection, feed, filterOf, item, ME, PHIL, serve, show, signed, thread } from "./testing.tsx";
 
 vi.mock("./api.ts");
+// The picker is a custom element that keeps its list in IndexedDB, which the stand-in page has not got.
+vi.mock("./AllEmoji.tsx", () => ({
+  AllEmoji: ({ onPick }: { onPick: (emoji: string) => void }) => (
+    <button data-testid="all-emoji" onClick={() => onPick("🦔")}>
+      a hedgehog
+    </button>
+  ),
+}));
 
 /** The feed of `threads`, or of those that `chosen` are part of. */
 async function draw(threads: readonly ThreadView[], chosen: readonly ConnectionView[] = [], you = false) {
@@ -193,13 +201,15 @@ describe("responding", () => {
   test("a response to something missing names it without a version", async () => {
     const { user } = await draw([{ missing: { ref: `${PHIL}/gone`, author: PHIL }, replies: [], reactions: [] }]);
     vi.mocked(api.react).mockResolvedValue(
-      signed({ missing: { ref: `${PHIL}/gone`, author: PHIL }, replies: [], reactions: [] }),
+      signed({ missing: { ref: `${PHIL}/gone`, author: PHIL }, replies: [], reactions: [reaction("👍", [ME])] }),
     );
-    expect(screen.queryByRole("button", { name: "React with 👍" }), "the emoji are not shown yet").toBeNull();
-    await user.click(press("Add a reaction"));
+    expect(screen.queryByTestId("all-emoji"), "the picker is not drawn yet").toBeNull();
     await user.click(press("React with 👍"));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "React with 👍" })).toBeNull());
-    expect(document.activeElement).toBe(press("Add a reaction"));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "React with 👍" }), "it is not offered twice").toBeNull(),
+    );
+    expect(press("👍 1").getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(press("More emoji"));
     expect(api.react).toHaveBeenCalledExactlyOnceWith({ ref: `${PHIL}/gone`, emoji: "👍" });
   });
 
@@ -219,10 +229,20 @@ describe("responding", () => {
   });
 
   test("an emoji that is already there is not offered again", async () => {
-    const { user } = await draw([thread(item(BRIAN, "post"), [], [reaction("👍", [PHIL])])]);
-    await user.click(press("Add a reaction"));
+    await draw([thread(item(BRIAN, "post"), [], [reaction("👍", [PHIL])])]);
     expect(screen.queryByRole("button", { name: "React with 👍" })).toBeNull();
     expect(screen.getByRole("button", { name: "React with 🎉" })).toBeDefined();
+  });
+
+  test("the picker with every emoji opens from its button, adds what is chosen and closes", async () => {
+    const { user } = await draw([thread(item(BRIAN, "post"))]);
+    vi.mocked(api.react).mockResolvedValue(signed(thread(item(BRIAN, "post"), [], [reaction("🦔", [ME])])));
+    await user.click(press("More emoji"));
+    await user.click(screen.getByTestId("all-emoji"));
+    expect(api.react).toHaveBeenCalledExactlyOnceWith({ ref: `${BRIAN}/post/1`, emoji: "🦔" });
+    await waitFor(() => expect(screen.queryByTestId("all-emoji")).toBeNull());
+    expect(press("🦔 1")).toBeDefined();
+    expect(document.activeElement).toBe(press("More emoji"));
   });
 
   test("a reaction is called what it shows and who added it, and is pressed when it is yours", async () => {

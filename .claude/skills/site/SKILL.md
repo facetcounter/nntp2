@@ -5,11 +5,13 @@ description: Read this when you change anything in `site/`, `scripts/site.ts` or
 
 # The site
 
-The site is six pages on GitHub Pages for someone who has installed
+The site is seven pages on GitHub Pages for someone who has installed
 nothing. The overview shows that posts are files their author owns, then that
 a key pair is an identity no server has to vouch for. The others are the
 roadmap, the cryptography, the verbs, which the menu calls "API",
-contributing, and groups, which is not in the menu: the roadmap links to it.
+contributing, groups, and what happens when a key is lost or stolen. The last
+two are not in the menu: the roadmap links to groups, and the signs in rule 9
+of "How it is built" link to the other.
 "Development" in the [README](../../../README.md#the-site) says how to serve
 and build it.
 
@@ -103,7 +105,19 @@ and build it.
    not "secret key" or "secret", which can mean one that is shared.
 9. Keep motion small, and put every animation inside
    `prefers-reduced-motion: no-preference` at the end of the stylesheet.
-   Motion makes some people ill.
+   Motion makes some people ill. Two signs are the exceptions to "small".
+   The black hole, `site/Doom.tsx`, grows over the page under the pointer or a
+   touch, because nobody is used to a key that cannot be reset. Put it
+   everywhere the site says that a lost key is gone for good, so that a
+   reader learns the sign, and nowhere else. In a page, put the words in
+   `<span data-doom>`. The supernova, `site/Nova.tsx`, is the sign for the
+   other danger, a private key that someone else has: a flame that blows the
+   page away. Put it everywhere the site says that a copied or leaked private
+   key is out for good, in `<span data-nova>`, and nowhere else. A leaked
+   encryption key does not get it, because that damage has a limit. In
+   `site/contexts.ts`, write `*words*` for the hole and `~words~` for the
+   supernova. Each is a link to its half of `site/what-happened.html`, which
+   says what is lost, what is not and what to do. Both are still inside `prefers-reduced-motion: no-preference`.
 10. Give every input a `label`, and say what changed in an element with
     `role="status"`, as the [web-platform skill](../web-platform/SKILL.md)
     asks of the app.

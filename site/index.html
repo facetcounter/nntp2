@@ -33,7 +33,8 @@
         <h1>Your posts are files, and you own them.</h1>
         <p class="lede">
           No company keeps your posts in an account. You publish a folder of files, and so does everyone else. A reader
-          combines the folders you choose into one feed.
+          combines the folders you choose into one feed. <a href="./cryptography.html">Crypto</a> you don't need to
+          understand (but can if you want to) keeps you and your friends safe.
           <a href="#explanation">jump to explanation</a>
         </p>
       </section>
@@ -93,7 +94,7 @@
               media has unfolded as so so good when it has been. To all the experiments so far.
             </p>
 
-            <p>This is another one of those experiments. By an idealist, clearly.</p>
+            <p>This is another one of those experiments. By a dreamer.</p>
           </details>
           <p class="collapsed">That ache drove this experiment.</p>
         </div>
@@ -126,33 +127,9 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/facetcounter/nntp2/main/
               and a public repository on GitHub for your posts, and publishes your profile.
             </li>
             <li>
-              Back up the file <code>me/identity.key</code> somewhere private. It is your private key: lose it and you
-              lose yourself.
-              <svg class="hole" viewBox="-60 -36 120 72" aria-hidden="true">
-                <clipPath id="hole-back"><rect x="-60" y="-40" width="120" height="40" /></clipPath>
-                <clipPath id="hole-front"><rect x="-60" y="0" width="120" height="40" /></clipPath>
-                <g transform="rotate(-14)" fill="none">
-                  <g clip-path="url(#hole-back)">
-                    <g transform="scale(1 0.3)">
-                      <g class="turn">
-                        <circle r="32" stroke="var(--idea)" stroke-width="5" stroke-dasharray="70 12 40 8" />
-                        <circle r="41" stroke="var(--brian)" stroke-width="7" stroke-dasharray="55 20 90 14" />
-                        <circle r="51" stroke="var(--secret)" stroke-width="4" stroke-dasharray="30 26 80 34" />
-                      </g>
-                    </g>
-                  </g>
-                  <circle r="20" fill="#000" stroke="var(--idea)" stroke-width="1.5" />
-                  <g clip-path="url(#hole-front)">
-                    <g transform="scale(1 0.3)">
-                      <g class="turn">
-                        <circle r="32" stroke="var(--idea)" stroke-width="5" stroke-dasharray="70 12 40 8" />
-                        <circle r="41" stroke="var(--brian)" stroke-width="7" stroke-dasharray="55 20 90 14" />
-                        <circle r="51" stroke="var(--secret)" stroke-width="4" stroke-dasharray="30 26 80 34" />
-                      </g>
-                    </g>
-                  </g>
-                </g>
-              </svg>
+              Back up the file <code>me/identity.key</code> somewhere private. It is your private key:
+              <span data-doom>lose it and you lose yourself.</span>
+              <span data-nova>Let it out and someone else is you, for good.</span>
             </li>
             <li>Ask a friend for their GitHub handle, press “Add” under “Connections” and enter it there.</li>
             <li>
@@ -239,7 +216,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/facetcounter/nntp2/main/
           without one some things get harder, some get easier, and some become possible for the first time. You are a
           key pair, and that has weird consequences. It's early software and will get easier to set up and use over time
           but the constraints baked into the way it works will require some healthy changes in how people think. You
-          don't have to understand anything technical except "don't lose your private key"
+          don't have to understand anything technical except "<span data-doom>don't lose your private key"</span>
         </p>
         <p class="prose-wide">
           On one side is the feed of one person, <code>facetcounter</code>. On the other are the three folders it is
@@ -268,9 +245,11 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/facetcounter/nntp2/main/
           </noscript>
         </div>
         <p class="prose-wide small muted">
-          It also means that nobody can help if you lose the private key: there is no reset, and the identity is gone.
-          And a signature shows which key wrote a file, not who holds the key. You learn that a key is Phil's from Phil.
-          The <a href="./cryptography.html">cryptography page</a> has the rest.
+          It also means that nobody can help if you lose the private key: there is no reset, and
+          <span data-doom>the identity is gone.</span> If someone copies it,
+          <span data-nova>they can sign as you for good.</span> And a signature shows which key wrote a file, not who
+          holds the key. You learn that a key is Phil's from Phil. The
+          <a href="./cryptography.html">cryptography page</a> has the rest.
         </p>
       </section>
 

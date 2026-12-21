@@ -23,3 +23,6 @@ Confirmed: no
 7. After "Hide ghosts" under a post, the stand-in for a reply that "Look for it"
    found is back, and "The reply was found, and is in its place." still stands
    under it (`looked` in `Thread.tsx`). The walkthrough's scenario 36 shows it.
+8. The app has no icon, so the browser tab shows its default one
+   (`app/web/index.html` has no `<link rel="icon">`). It should have the
+   site's, `site/public/favicon.svg`: "n2" in pink on black.

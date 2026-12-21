@@ -61,6 +61,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "web-annotations": "Writing and reading",
 
   "keygen-and-profile": "Identity and connections",
+  "new-key": "Identity and connections",
   init: "Identity and connections",
   publish: "Identity and connections",
   "publish-first-profile": "Identity and connections",

@@ -263,6 +263,11 @@ does is in "The local app" in the [README](../../../README.md).
    it opened. Take the words from `trustmarkNote` and `trustmarkLines` in
    `src/privacy.ts`: they name who made a mark, and never say that an item is
    trustworthy. Do not point out that nobody marked something.
+32. The page asks nothing of any server but this computer's. A package that
+   would fetch something, as the emoji picker would fetch its list, is given a
+   file among the packages instead: `app/web/AllEmoji.tsx` imports the list
+   with `?url`. Draw such a picker only while it shows, as `Respond` does.
+   There is a row of emoji under every item, and each picker reads the list.
 
 ## Ghosts
 

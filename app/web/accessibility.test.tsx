@@ -31,6 +31,8 @@ import {
 import { PAGES } from "./usePage.ts";
 
 vi.mock("./api.ts");
+// The picker keeps its list in IndexedDB, which the stand-in page has not got. Its element stays an empty one here.
+vi.mock("emoji-picker-element", () => ({}));
 
 /** The whole app, with something of every kind in it. */
 async function open(change: Parameters<typeof serve>[0] = {}) {
@@ -104,7 +106,7 @@ test("an open edit, an open reply, the emoji to add, acknowledgements and a trus
   await user.click(press("Cancel"));
   await user.click(press("Edit"));
   await user.click(press("Reply"));
-  await user.click(press("Add a reaction"));
+  await user.click(press("More emoji"));
   await expectAccessible(container);
 });
 

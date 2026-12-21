@@ -163,7 +163,7 @@ one, so each person keeps a copy somewhere safe.
 
 1. **Brian** presses "Reply" under Phil's post, types a reply, and presses
    "Reply".
-2. **Brian** presses "+" under the post and chooses 👍.
+2. **Brian** presses 👍 under the post.
 3. **Brian** publishes.
 4. **Phil** presses "Fetch". The reply is not there, because Phil has no
    connection to Brian.
@@ -358,7 +358,7 @@ the feed. Neither mistake changed Brian's profile.
 
 1. **facetcounter-test** presses "Fetch", then posts something of their own.
    It is first in the feed.
-2. **facetcounter-test** presses "+" under Phil's photo and chooses 🎉. The
+2. **facetcounter-test** presses 🎉 under Phil's photo. The
    photo moves to the top: the thread with the latest activity is first.
 3. **facetcounter-test** presses "brian" in "Connections". Only the thread
    Brian replied in is left, whole, with everyone's part in it.

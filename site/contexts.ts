@@ -25,6 +25,7 @@ export interface Context {
   /** What follows from it. */
   readonly gives: readonly string[];
   /** What it does not give. */
+  /** `*Words*` and `~words~` carry the signs of `site/Signs.tsx`. */
   readonly not: readonly string[];
 }
 
@@ -50,8 +51,8 @@ export const CONTEXTS: readonly Context[] = [
       "The same key file on another computer is the same you.",
     ],
     not: [
-      "A reset. Nobody else holds a copy of the private key, so a lost key file is a lost identity. Keep a copy somewhere safe.",
-      "A replacement. Your public key cannot change and cannot be withdrawn, so someone who copies your key file can sign as you for good.",
+      "A reset. Nobody else holds a copy of the private key, so *a lost key file is a lost identity.* Keep a copy somewhere safe.",
+      "A replacement. Your public key cannot change and cannot be withdrawn, so ~someone who copies your key file can sign as you for good.~",
       "A name. Your handle is what you call yourself. It proves nothing, and two people can choose the same one.",
     ],
   },
@@ -203,7 +204,7 @@ export const CONTEXTS: readonly Context[] = [
     not: [
       "It does not hide that you wrote something, when, roughly how large it is, or how many people can read it.",
       "It does not expire. The encrypted post stays public for good. If a reader's private key ever leaks it can be opened, and a reader can copy what they read.",
-      "It does not protect a leaked private key. One leaked private key opens every private post its owner could ever read.",
+      "It does not protect a leaked private key. ~One leaked private key opens every private post its owner could ever read.~",
       "Nobody who knows cryptography has reviewed it yet. A fault found later cannot be fixed in a post that is already public.",
     ],
   },
