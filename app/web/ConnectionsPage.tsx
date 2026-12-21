@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { trustOf } from "../../src/profile.ts";
 import { SHORT } from "../../src/trust.ts";
 import type { ConnectionView } from "../types.ts";
-import { when } from "./common.tsx";
 import { AddConnection, ConnectionDialog, removedText } from "./Connections.tsx";
 import { canFollow, Follow } from "./Follow.tsx";
 import { moveFocus } from "./focus.ts";
@@ -13,8 +12,16 @@ import { Checks, stopped } from "./Troubleshoot.tsx";
 import { useConnectionDialog } from "./useConnectionDialog.ts";
 import { takeAsked, useAskedOfConnections } from "./usePage.ts";
 import { useTests } from "./useTests.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Hint } from "./ui/Hint.tsx";
+import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
+import { Section } from "./ui/Section.tsx";
+import { Status } from "./ui/Status.tsx";
+import { Table } from "./ui/Table.tsx";
+import { Time } from "./ui/Time.tsx";
 
 export function ConnectionsPage() {
   return (
@@ -44,51 +51,50 @@ function YourConnections() {
   }, [wanted, see, tests]);
 
   return (
-    <section className="card">
-      <h2 ref={heading} tabIndex={-1}>
-        Your connections
-      </h2>
-      <p className="muted small">
-        The people you read. A test looks at everything that fetching from someone needs, and says what to do about what
-        is wrong. It changes nothing.
-      </p>
-      <ErrorText error={error} />
-      <Notice>{removed !== undefined && removedText(removed)}</Notice>
-      {data !== undefined && list.length === 0 && <p className="muted">No connections in your profile yet.</p>}
-      {list.length > 0 && (
-        <>
-          <button
-            className="secondary small"
+    <Section
+      label="Your connections"
+      heading={heading}
+      actions={
+        list.length > 0 && (
+          <Act
             aria-disabled={tests.busy}
             onClick={() => {
               if (!tests.busy) void tests.testAll();
             }}
           >
             Test all
-          </button>
-          <div className="your-connections">
-            <table ref={table} className="small">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Trust</th>
-                  <th scope="col">Address</th>
-                  <th scope="col">Last fetched</th>
-                  <th scope="col">Result</th>
-                  <th scope="col">
-                    <span className="unseen">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              {list.map((c) => (
-                <Entry key={c.connection.publicKey} c={c} tests={tests} onOpen={open} />
-              ))}
-            </table>
-          </div>
-        </>
+          </Act>
+        )
+      }
+    >
+      <Hint>
+        The people you read. A test looks at everything that fetching from someone needs, and says what to do about what
+        is wrong. It changes nothing.
+      </Hint>
+      <ErrorText error={error} />
+      <Notice>{removed !== undefined && removedText(removed)}</Notice>
+      {data !== undefined && list.length === 0 && <Meta>No connections in your profile yet.</Meta>}
+      {list.length > 0 && (
+        <Table ref={table}>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Trust</th>
+              <th scope="col">Address</th>
+              <th scope="col">Last fetched</th>
+              <th scope="col">Result</th>
+              <th scope="col">
+                <span className="unseen">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          {list.map((c) => (
+            <Entry key={c.connection.publicKey} c={c} tests={tests} onOpen={open} />
+          ))}
+        </Table>
       )}
       {shown && <ConnectionDialog {...shown} />}
-    </section>
+    </Section>
   );
 }
 
@@ -114,7 +120,7 @@ function Entry(props: {
         <td>
           <code>{location}</code>
         </td>
-        <td>{c.fetchedAt ? when(c.fetchedAt) : "Never"}</td>
+        <td>{c.fetchedAt ? <Time at={c.fetchedAt} /> : "Never"}</td>
         <td>
           <div role="status">
             {(running || result !== undefined) && <span className="unseen">{name}: </span>}
@@ -123,20 +129,14 @@ function Entry(props: {
           </div>
           <ErrorText error={error} />
           {result !== undefined && (
-            <button
-              className="link small"
-              aria-expanded={open}
-              aria-label={`Checks of ${name}`}
-              onClick={() => tests.show(publicKey, !open)}
-            >
+            <Act aria-expanded={open} aria-label={`Checks of ${name}`} onClick={() => tests.show(publicKey, !open)}>
               Checks
-            </button>
+            </Act>
           )}
         </td>
         <td>
-          <div className="actions">
-            <button
-              className="secondary small"
+          <Actions>
+            <Act
               aria-label={`Test ${name}`}
               aria-disabled={tests.busy}
               onClick={() => {
@@ -144,22 +144,14 @@ function Entry(props: {
               }}
             >
               Test
-            </button>
-            <button
-              className="secondary small"
-              aria-label={`Remove ${name}`}
-              onClick={(e) => onOpen(c, "remove", e.currentTarget)}
-            >
+            </Act>
+            <Act aria-label={`Remove ${name}`} onClick={(e) => onOpen(c, "remove", e.currentTarget)}>
               Remove
-            </button>
-            <button
-              className="link"
-              aria-label={`Details of ${name}`}
-              onClick={(e) => onOpen(c, "details", e.currentTarget)}
-            >
+            </Act>
+            <Act aria-label={`Details of ${name}`} onClick={(e) => onOpen(c, "details", e.currentTarget)}>
               <span aria-hidden="true">⋯</span>
-            </button>
-          </div>
+            </Act>
+          </Actions>
         </td>
       </tr>
       {(c.warnings.length > 0 || checks !== undefined || canFollow(c)) && (
@@ -167,9 +159,9 @@ function Entry(props: {
           <td colSpan={COLUMNS}>
             <div>
               {c.warnings.map((w) => (
-                <p key={w} className="warning">
+                <Status key={w} kind="waits">
                   {w}
-                </p>
+                </Status>
               ))}
               <Follow c={c} />
               {checks !== undefined && <Checks tested={checks} />}
@@ -195,13 +187,10 @@ function AddOne() {
     if (done > 0) moveFocus(null, heading.current);
   }, [done]);
   return (
-    <section className="card">
-      <h2 ref={heading} tabIndex={-1}>
-        Add a connection
-      </h2>
+    <Section label="Add a connection" heading={heading}>
       <div ref={form}>
         <AddConnection key={done} onDone={() => setDone((n) => n + 1)} />
       </div>
-    </section>
+    </Section>
   );
 }

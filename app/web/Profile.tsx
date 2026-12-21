@@ -5,9 +5,8 @@ import { separateAddresses } from "../../src/githubaddress.ts";
 import { PROFILE_PUBLIC } from "../../src/privacy.ts";
 import { HANDLE } from "../../src/profile.ts";
 import type { Shell } from "../../src/shell.ts";
-import type { Status } from "../types.ts";
+import type { Status as You } from "../types.ts";
 import { cloneByHand, copyKey, removeProfiles } from "./commands.ts";
-import { when } from "./common.tsx";
 import { Encryption } from "./Encryption.tsx";
 import { usePanelFocus } from "./focus.ts";
 import {
@@ -22,10 +21,20 @@ import {
 import { Place } from "./Place.tsx";
 import { useCopy } from "./useCopy.ts";
 import { Upgrade } from "./Upgrade.tsx";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Field } from "./ui/Field.tsx";
+import { Hint } from "./ui/Hint.tsx";
+import { KeyValue, Pair } from "./ui/KeyValue.tsx";
+import { Notice } from "./ui/Notice.tsx";
+import { Section } from "./ui/Section.tsx";
+import { Status } from "./ui/Status.tsx";
+import { Time } from "./ui/Time.tsx";
 
 /** Your profile, and the form that changes it. */
-export function Profile({ status }: { status: Status }) {
+export function Profile({ status }: { status: You }) {
   const profile = status.profile!;
   const [editing, setEditing] = useState(false);
   const close = () => setEditing(false);
@@ -35,37 +44,36 @@ export function Profile({ status }: { status: Status }) {
       <OtherProfiles status={status} />
       <Upgrade />
       <Encryption status={status} />
-      <section className="card">
+      <Section
+        label={editing ? "Edit your profile" : (profile.handle ?? "(no handle)")}
+        actions={
+          !editing && (
+            <Act ref={opener} onClick={() => setEditing(true)}>
+              Edit
+            </Act>
+          )
+        }
+      >
         {editing ? (
-          <>
-            <h2>Edit your profile</h2>
-            <ProfileForm handle={profile.handle} bio={profile.bio} onClose={close} box={box} />
-          </>
+          <ProfileForm handle={profile.handle} bio={profile.bio} onClose={close} box={box} />
         ) : (
           <>
-            <div className="row spread">
-              <h2>{profile.handle ?? "(no handle)"}</h2>
-              <button ref={opener} className="secondary" onClick={() => setEditing(true)}>
-                Edit
-              </button>
-            </div>
             {profile.bio && <p>{profile.bio}</p>}
-            <dl className="small">
-              <dt>Public key</dt>
-              <dd>
+            <KeyValue>
+              <Pair name="Public key">
                 <code>{profile.publicKey}</code>
-              </dd>
-              <dt>Profile signed</dt>
-              <dd>{when(profile.updated)}</dd>
-              <dt>Content repository</dt>
-              <dd>
+              </Pair>
+              <Pair name="Profile signed">
+                <Time at={profile.updated} />
+              </Pair>
+              <Pair name="Content repository">
                 <code>{status.meDir}</code>
-              </dd>
-            </dl>
+              </Pair>
+            </KeyValue>
             <CopyMyInfo status={status} />
           </>
         )}
-      </section>
+      </Section>
       <Place status={status} />
     </>
   );
@@ -76,7 +84,7 @@ export function Profile({ status }: { status: Status }) {
  * no one can connect to it, with the commands that take it out. A publish
  * commits only the user's own tree, so it cannot do this.
  */
-function OtherProfiles({ status }: { status: Status }) {
+function OtherProfiles({ status }: { status: You }) {
   const { otherProfiles = [], meDir, shell } = status;
   const { publicKey, handle } = status.profile!;
   // Commits as a publish does, so that git's own name and email are not published.
@@ -84,11 +92,10 @@ function OtherProfiles({ status }: { status: Status }) {
   const { result, copy } = useCopy(commands);
   if (otherProfiles.length === 0) return null;
   return (
-    <section className="card" role="status" aria-label="More than one profile">
-      <h2>No one can add you as a connection</h2>
-      <p className="warning">
+    <Section label="No one can add you as a connection" role="status" aria-label="More than one profile">
+      <Status kind="waits">
         A content repository holds one user, and yours has a profile for another public key as well as your own.
-      </p>
+      </Status>
       <p>Your public key is the one on this page. Your repository also has a profile for:</p>
       <ul>
         {otherProfiles.map((key) => (
@@ -102,17 +109,15 @@ function OtherProfiles({ status }: { status: Status }) {
         Copies may remain, in git's history and with anyone who fetched from you.
       </p>
       <pre>{commands}</pre>
-      <div className="row">
-        <button className="secondary" onClick={copy}>
-          Copy the commands
-        </button>
+      <Actions>
+        <Act onClick={copy}>Copy the commands</Act>
         <CheckAgain />
-      </div>
-      {result === "copied" && <p className="muted small">Copied. Paste them into a terminal.</p>}
+      </Actions>
+      {result === "copied" && <Status kind="done">Copied. Paste them into a terminal.</Status>}
       {result === "failed" && (
-        <p className="small">The browser did not allow the copy. Select the commands above and copy them.</p>
+        <Status kind="failed">The browser did not allow the copy. Select the commands above and copy them.</Status>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -120,7 +125,7 @@ function OtherProfiles({ status }: { status: Status }) {
  * A button that copies the `connection` line for you, as it will stand in the
  * profile of someone who adds you.
  */
-function CopyMyInfo({ status }: { status: Status }) {
+function CopyMyInfo({ status }: { status: You }) {
   const { location, unreadableOrigin } = status;
   const { publicKey, handle } = status.profile!;
   const line =
@@ -138,30 +143,25 @@ function CopyMyInfo({ status }: { status: Status }) {
     return <NoPublicAddress meDir={status.meDir} origin={unreadableOrigin} shell={status.shell} />;
   if (location === undefined) {
     return (
-      <p className="muted small">
+      <Hint>
         Your content repository has no <code>origin</code>, so no one can add you as a connection yet.
-      </p>
+      </Hint>
     );
   }
   return (
-    <div className="copy-info">
-      <button className="secondary small" onClick={copy}>
-        Copy my connection info
-      </button>
-      <div role="status" className="small">
-        {result === "copied" && (
-          <p className="muted">
-            Copied. Send it to someone who wants to read you. They paste it into "Add connection" in their app.
-          </p>
-        )}
+    <Actions>
+      <Act onClick={copy}>Copy my connection info</Act>
+      <Notice kind={result === "failed" ? "failed" : "done"}>
+        {result === "copied" &&
+          'Copied. Send it to someone who wants to read you. They paste it into "Add connection" in their app.'}
         {result === "failed" && (
           <>
             <p>The browser did not allow the copy. This is the line to send:</p>
             <pre>{line}</pre>
           </>
         )}
-      </div>
-    </div>
+      </Notice>
+    </Actions>
   );
 }
 
@@ -169,11 +169,11 @@ function CopyMyInfo({ status }: { status: Status }) {
 function NoPublicAddress({ meDir, origin, shell }: { meDir: string; origin: string; shell: Shell }) {
   return (
     <>
-      <p className="warning">
+      <Status kind="waits">
         No one can add you as a connection yet. People read you over HTTPS, and your content repository only has an SSH
         address.
-      </p>
-      <p className="small">
+      </Status>
+      <p>
         These commands keep that one for publishing, and give people the other. Put in the HTTPS address yourself: your
         git host shows it beside the SSH one.
       </p>
@@ -184,39 +184,37 @@ function NoPublicAddress({ meDir, origin, shell }: { meDir: string; origin: stri
 }
 
 /** The first setup step that is not done yet. */
-export function Setup({ status }: { status: Status }) {
+export function Setup({ status }: { status: You }) {
   if (status.stage === "no-repo") return <NoRepo status={status} />;
   if (status.stage === "no-key") return <NoKey status={status} />;
   if (status.stage === "not-published") return <NotPublished status={status} />;
   return (
-    <section className="card">
+    <Section label="Make your profile">
       <Steps at={2} />
-      <h2>Make your profile</h2>
       <ProfileForm handle={handleIn(status.location)} />
-    </section>
+    </Section>
   );
 }
 
 /** The last step, for a profile that is made and has not reached the host, with why the last try failed. */
-function NotPublished({ status }: { status: Status }) {
+function NotPublished({ status }: { status: You }) {
   const publish = usePublishProfile();
   const { running, error } = useProfilePublish();
   return (
-    <section className="card">
+    <Section label="Publish your profile">
       <Steps at={2} />
-      <h2>Publish your profile</h2>
       <p>
         Your profile is saved on this computer, as <strong>{status.profile!.handle ?? "(no handle)"}</strong>. Once it
         is published people can find you, and you can write.
       </p>
       <ErrorText error={error} />
-      <p className="muted small">{PROFILE_PUBLIC}</p>
-      <div className="row end">
-        <button disabled={running} onClick={() => publish.mutate()}>
+      <Hint>{PROFILE_PUBLIC}</Hint>
+      <Actions>
+        <Button disabled={running} onClick={() => publish.mutate()}>
           {running ? "Publishing…" : "Publish your profile"}
-        </button>
-      </div>
-    </section>
+        </Button>
+      </Actions>
+    </Section>
   );
 }
 
@@ -225,7 +223,7 @@ function Steps({ at }: { at: number }) {
   return (
     <ol className="steps">
       {names.map((n, i) => (
-        <li key={n} className={i < at ? "done" : i === at ? "now" : ""}>
+        <li key={n} className={i < at ? "done" : undefined} aria-current={i === at ? "step" : undefined}>
           {n}
         </li>
       ))}
@@ -234,14 +232,13 @@ function Steps({ at }: { at: number }) {
 }
 
 /** Asks for a handle, and makes a repository named after it. */
-function NoRepo({ status }: { status: Status }) {
+function NoRepo({ status }: { status: You }) {
   const [handle, setHandle] = useState("");
   const create = useCreateRepository();
   return (
     <>
-      <section className="card">
+      <Section label="Choose a handle">
         <Steps at={0} />
-        <h2>Choose a handle</h2>
         <p>Your handle is the name people see on your posts.</p>
         <form
           onSubmit={(e) => {
@@ -256,76 +253,81 @@ function NoRepo({ status }: { status: Status }) {
             <code>{repositoryName(handle.trim() || "<handle>")}</code>. If you have one by that name already, it is
             used.
           </p>
-          <p className="muted small">
+          <Hint>
             The two names do not have to match, and neither has to match your GitHub account. You can change your handle
             at any time, and the repository keeps the name it has.
-          </p>
+          </Hint>
           <ErrorText error={create.error} />
-          <div className="row">
-            <button type="submit" disabled={create.isPending}>
+          <Actions>
+            <Button type="submit" disabled={create.isPending}>
               {create.isPending ? "Making it…" : "Make my repository"}
-            </button>
-          </div>
+            </Button>
+          </Actions>
         </form>
-      </section>
+      </Section>
       <OwnRepository status={status} />
     </>
   );
 }
 
 /** For a repository that the user made, on GitHub or anywhere else. */
-function OwnRepository({ status }: { status: Status }) {
+function OwnRepository({ status }: { status: You }) {
   const [location, setLocation] = useState("");
   const [push, setPush] = useState("");
   const init = useInit();
   return (
-    <details className="card">
+    <details>
       <summary>Use a repository you made yourself</summary>
       <p>
         It can have any name and be on any git host. It has to be public, and empty or already holding your nntp2
         content.
       </p>
-      <p className="muted small">
+      <Hint>
         Publishing needs git on this computer to be signed in there. For GitHub that is SSH, <code>gh auth login</code>,
         or a token in <code>.env</code>. <code>.env.example</code> says how to make one.
-      </p>
+      </Hint>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           init.mutate({ location, ...(push.trim() ? { push } : {}) });
         }}
       >
-        <label>
-          Git URL
-          <input
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder="https://github.com/<account>/<repository>.git"
-            required
-          />
-        </label>
-        <label>
-          Address to push to, if it is another one <span className="muted small">(optional)</span>
-          <input
-            value={push}
-            onChange={(e) => setPush(e.target.value)}
-            placeholder="git@github.com:<account>/<repository>.git"
-          />
-        </label>
-        <p className="muted small">
+        <Field label="Git URL">
+          {(control) => (
+            <input
+              {...control}
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="https://github.com/<account>/<repository>.git"
+              required
+            />
+          )}
+        </Field>
+        <Field label="Address to push to, if it is another one (optional)">
+          {(control) => (
+            <input
+              {...control}
+              value={push}
+              onChange={(e) => setPush(e.target.value)}
+              placeholder="git@github.com:<account>/<repository>.git"
+            />
+          )}
+        </Field>
+        <Hint>
           People read you at the first address, over HTTPS and with no sign-in. The second is for publishing from this
           computer, such as with an SSH key, and nobody else sees it.
-        </p>
+        </Hint>
         <ErrorText error={init.error} />
-        <div className="row">
-          <button type="submit" disabled={init.isPending}>
+        <Actions>
+          <Button type="submit" disabled={init.isPending}>
             {init.isPending ? "Cloning…" : "Clone"}
-          </button>
-        </div>
+          </Button>
+        </Actions>
       </form>
-      <h3>Or clone it yourself</h3>
-      <pre>{cloneByHand(status.meDir, status.shell)}</pre>
-      <CheckAgain />
+      <Section label="Or clone it yourself" level={3}>
+        <pre>{cloneByHand(status.meDir, status.shell)}</pre>
+        <CheckAgain />
+      </Section>
     </details>
   );
 }
@@ -340,21 +342,23 @@ function HandleField(props: {
 }) {
   const { value, onChange, box } = props;
   return (
-    <label>
-      Handle
-      <input
-        ref={box}
-        value={value}
-        onChange={(e) => {
-          const ok = e.target.value === "" || HANDLE.test(e.target.value.trim());
-          // The browser shows this, and sends nothing, until it is put right.
-          e.target.setCustomValidity(ok ? "" : HANDLE_RULE);
-          onChange(e.target.value);
-        }}
-        placeholder="enter name here"
-        required
-      />
-    </label>
+    <Field label="Handle">
+      {(control) => (
+        <input
+          {...control}
+          ref={box}
+          value={value}
+          onChange={(e) => {
+            const ok = e.target.value === "" || HANDLE.test(e.target.value.trim());
+            // The browser shows this, and sends nothing, until it is put right.
+            e.target.setCustomValidity(ok ? "" : HANDLE_RULE);
+            onChange(e.target.value);
+          }}
+          placeholder="enter name here"
+          required
+        />
+      )}
+    </Field>
   );
 }
 
@@ -362,39 +366,36 @@ function HandleField(props: {
 function CheckAgain() {
   const { refetch, isFetching } = useStatus();
   return (
-    <button className="secondary" onClick={() => void refetch()} disabled={isFetching}>
+    <Act onClick={() => void refetch()} disabled={isFetching}>
       Check again
-    </button>
+    </Act>
   );
 }
 
-function NoKey({ status }: { status: Status }) {
+function NoKey({ status }: { status: You }) {
   const keygen = useKeygen();
   return (
-    <section className="card">
+    <Section label="Set up your key">
       <Steps at={1} />
-      <h2>Set up your key</h2>
       <p>
         Your key is your identity. There is no account and no password reset: if the key is lost, the identity is lost
         with it.
       </p>
       <div className="choices">
-        <div>
-          <h3>Create a new identity</h3>
+        <Section label="Create a new identity" level={3}>
           <p>Makes a new key in your content repository. Git is set to ignore it, so it is never published.</p>
           <ErrorText error={keygen.error} />
-          <button onClick={() => keygen.mutate()} disabled={keygen.isPending}>
+          <Button onClick={() => keygen.mutate()} disabled={keygen.isPending}>
             {keygen.isPending ? "Making it…" : "Create a new identity"}
-          </button>
-        </div>
-        <div>
-          <h3>I already have a key</h3>
+          </Button>
+        </Section>
+        <Section label="I already have a key" level={3}>
           <p>Copy your backed-up key file into place, then check again. The key never passes through this page.</p>
           <pre>{copyKey(status.keyFile, status.shell)}</pre>
           <CheckAgain />
-        </div>
+        </Section>
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -420,26 +421,21 @@ function ProfileForm(props: {
       }}
     >
       <HandleField value={handle} onChange={setHandle} box={props.box} />
-      <p className="muted small">
+      <Hint>
         The name people see on your posts. It proves nothing: anyone can pick any handle. Your repository does not have
         to be named after it, and keeps its name when you change it.
-      </p>
-      <label>
-        About you
-        <textarea value={bio} onChange={(e) => setBio(e.target.value)} rows={3} />
-      </label>
-      <p className="muted small">{PROFILE_PUBLIC}</p>
+      </Hint>
+      <Field label="About you">
+        {(control) => <textarea {...control} value={bio} onChange={(e) => setBio(e.target.value)} rows={3} />}
+      </Field>
+      <Hint>{PROFILE_PUBLIC}</Hint>
       <ErrorText error={save.error} />
-      <div className="row end">
-        {onClose && (
-          <button type="button" className="secondary" onClick={onClose}>
-            Cancel
-          </button>
-        )}
-        <button type="submit" disabled={save.isPending}>
+      <Actions>
+        <Button type="submit" disabled={save.isPending}>
           Save and publish
-        </button>
-      </div>
+        </Button>
+        {onClose && <Act onClick={onClose}>Cancel</Act>}
+      </Actions>
     </form>
   );
 }

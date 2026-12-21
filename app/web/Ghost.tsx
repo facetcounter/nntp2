@@ -42,7 +42,7 @@ export function GhostMark({ publicKey, name }: { publicKey: string; name: string
   const label = ghostMarkLabel(who, latest);
   return (
     <>
-      <button className="link ghost-mark" popoverTarget={id} aria-label={label} title={label}>
+      <button className="ghost-mark" popoverTarget={id} aria-label={label} title={label}>
         <GhostIcon />
         {latest > 0 && <span aria-hidden="true">{latest}</span>}
       </button>

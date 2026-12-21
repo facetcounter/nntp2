@@ -3,6 +3,8 @@ import { Questions } from "./AskFirst.tsx";
 import { Look } from "./Look.tsx";
 import { PAGES } from "./usePage.ts";
 import { Act } from "./ui/Act.tsx";
+import { Hint } from "./ui/Hint.tsx";
+import { Section } from "./ui/Section.tsx";
 import { WhenToPublish } from "./WhenToPublish.tsx";
 
 /** `ready` is whether the user is set up. Before that, what belongs to an identity is left out. */
@@ -10,21 +12,20 @@ export function Preferences({ ready }: { ready: boolean }) {
   return (
     <>
       {!ready && <Act href={PAGES.profile}>Back to setting up</Act>}
-      <section className="card">
-        <h2>Preferences</h2>
-        <p className="muted small">
-          These are kept on this computer. A change takes effect at once, and none of it is published.
-        </p>
+      <Section label="Preferences">
+        <Hint>These are kept on this computer. A change takes effect at once, and none of it is published.</Hint>
         <Look />
         {ready && (
           <>
-            <h3>Publishing</h3>
-            <WhenToPublish />
-            <h3>Questions</h3>
-            <Questions />
+            <Section label="Publishing" level={3}>
+              <WhenToPublish />
+            </Section>
+            <Section label="Questions" level={3}>
+              <Questions />
+            </Section>
           </>
         )}
-      </section>
+      </Section>
     </>
   );
 }

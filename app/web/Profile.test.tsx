@@ -22,7 +22,7 @@ test("a repository is named after a handle, and the handle is found in its addre
 });
 
 describe("setting up", () => {
-  const step = (container: HTMLElement) => container.querySelector(".steps .now")!.textContent;
+  const step = (container: HTMLElement) => container.querySelector('[aria-current="step"]')!.textContent;
 
   test("without a repository, it asks for a handle, and makes one named after it", async () => {
     serve({ status: unready("no-repo") });

@@ -1,6 +1,8 @@
-/** A list with a line between its rows. Its children are `Row`s. */
-export function Rows(props: Omit<React.ComponentProps<"ul">, "className">) {
-  return <ul {...props} className="ui-rows" />;
+/** A list with a line between its rows. Its children are `Row`s. `ordered` is for one whose order says something. */
+export function Rows(props: { ordered?: boolean } & Omit<React.ComponentProps<"ul">, "className" | "ref">) {
+  const { ordered = false, ...rest } = props;
+  const List = ordered ? "ol" : "ul";
+  return <List {...rest} className="ui-rows" />;
 }
 
 /** `start` and `end` are the two ends of its line, and `children` is what is under it. */

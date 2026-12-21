@@ -6,7 +6,12 @@ import { Notice } from "./Notice.tsx";
 vi.mock("../api.ts");
 
 test("a notice is in the page before it has something to say", () => {
-  const { rerender } = show(<Notice>{false}</Notice>);
+  const { rerender } = show(
+    <Notice>
+      {false}
+      {undefined}
+    </Notice>,
+  );
   const place = screen.getByRole("status");
   expect(place.childElementCount).toBe(0);
   rerender(<Notice kind="waits">Saved, and not published yet.</Notice>);

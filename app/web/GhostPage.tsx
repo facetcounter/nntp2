@@ -1,5 +1,5 @@
 /** The people one connection answers or follows, and you do not. */
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Answers, GhostView } from "../types.ts";
 import { knowsThem } from "../../src/trust.ts";
 import { setLineField } from "../../src/connectionline.ts";
@@ -15,10 +15,18 @@ import { useCopy } from "./useCopy.ts";
 import { useFeedActions } from "./useFeedActions.ts";
 import { ghostsPage } from "./usePage.ts";
 import { useAskFirst } from "./useAskFirst.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Hint } from "./ui/Hint.tsx";
+import { KeyValue, Pair } from "./ui/KeyValue.tsx";
+import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PublicKey } from "./ui/PublicKey.tsx";
+import { Row, Rows } from "./ui/Rows.tsx";
+import { Section } from "./ui/Section.tsx";
+import { Status } from "./ui/Status.tsx";
 
 /** Since when a connection of yours has followed a ghost, under the connection's name. */
 export const connectedSince = (since: string): string => `Connected since ${day(since)}`;
@@ -44,26 +52,21 @@ export function GhostPage({ connection, ghost }: { connection: string; ghost: st
   }, [heading]);
   const who = data?.connection.name ?? shortKey(connection);
   return (
-    <section className="card">
-      <h2 ref={heading} tabIndex={-1}>
-        People {who} answers or follows that you do not
-      </h2>
-      <p className="muted small">
+    <Section label={`People ${who} answers or follows that you do not`} heading={heading}>
+      <Hint>
         These are ghosts: you see nothing of theirs in your feed. Every name here is what a connection of yours calls
         them, and not proof of who they are.
-      </p>
+      </Hint>
       <ErrorText error={refused ?? error} />
       <Notice>{notice}</Notice>
-      {data?.ghosts.length === 0 && <p className="muted">There is nobody.</p>}
+      {data?.ghosts.length === 0 && <Meta>There is nobody.</Meta>}
       {one !== undefined && data!.ghosts.length > 1 && (
-        <p className="small">
-          <a href={ghostsPage(connection)}>Show all {data!.ghosts.length} people</a>
-        </p>
+        <Act href={ghostsPage(connection)}>Show all {data!.ghosts.length} people</Act>
       )}
       {shown?.map((g) => (
         <Ghost key={g.publicKey} who={who} ghost={g} wanted={g.publicKey === ghost} actions={actions} />
       ))}
-    </section>
+    </Section>
   );
 }
 
@@ -76,7 +79,6 @@ function Ghost(props: {
 }) {
   const { who, ghost, wanted, actions } = props;
   const { publicKey, line, others, answered, answers, threads, copiedFrom, problem } = ghost;
-  const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -86,88 +88,80 @@ function Ghost(props: {
     if (wanted) heading.current?.focus();
   }, [wanted]);
   return (
-    <section className="ghost" aria-labelledby={id} data-testid="ghost">
-      <div className="ghost-top">
-        {/* The handle they chose, as the connection's line has it. */}
-        <h3 ref={heading} id={id} tabIndex={-1}>
-          {line?.handle ?? <PublicKey id={publicKey} />}
-        </h3>
-        <div className="row">
+    <Section
+      // The handle they chose, as the connection's line has it.
+      label={line?.handle ?? <PublicKey id={publicKey} />}
+      level={3}
+      heading={heading}
+      aria-label={line?.handle ?? shortKey(publicKey)}
+      data-testid="ghost"
+      actions={
+        <Actions>
           {ghost.located && (
-            <button
-              className="secondary small"
+            <Act
               aria-disabled={preview.isPending}
               onClick={() => {
                 if (!preview.isPending) told.start();
               }}
             >
               {preview.isPending ? "Reading…" : "Preview their posts"}
-            </button>
+            </Act>
           )}
-          {line !== undefined && (
-            <button className="small" onClick={() => setAdding(true)}>
-              Connect
-            </button>
-          )}
-        </div>
-      </div>
+          {line !== undefined && <Act onClick={() => setAdding(true)}>Connect</Act>}
+        </Actions>
+      }
+    >
       <Key publicKey={publicKey} />
-      <h4>Mutual connections</h4>
-      <div className="mutual">
-        <Mutual
-          name={who}
-          follows={line !== undefined}
-          since={line?.since}
-          stats={[
-            ...(line?.trust === undefined ? [] : [knowsThem(who, line.trust)]),
-            ...(answered.count > 0 ? [answersInWords(who, "them", answered)] : []),
-            ...(answers.count > 0 ? [answersInWords("They", who, answers)] : []),
-          ]}
-        />
-        {others.map((other) => (
+      <Section label="Mutual connections" level={4}>
+        <Rows>
           <Mutual
-            key={other.publicKey}
-            name={followerName(other)}
-            follows
-            since={other.since}
-            stats={other.trust === undefined ? [] : [knowsThem(followerName(other), other.trust)]}
+            name={who}
+            follows={line !== undefined}
+            since={line?.since}
+            stats={[
+              ...(line?.trust === undefined ? [] : [knowsThem(who, line.trust)]),
+              ...(answered.count > 0 ? [answersInWords(who, "them", answered)] : []),
+              ...(answers.count > 0 ? [answersInWords("They", who, answers)] : []),
+            ]}
           />
-        ))}
-      </div>
-      <dl className="small">
+          {others.map((other) => (
+            <Mutual
+              key={other.publicKey}
+              name={followerName(other)}
+              follows
+              since={other.since}
+              stats={other.trust === undefined ? [] : [knowsThem(followerName(other), other.trust)]}
+            />
+          ))}
+        </Rows>
+      </Section>
+      <KeyValue>
         {line !== undefined && (
           <>
-            <dt>Location</dt>
-            <dd>
+            <Pair name="Location">
               <code>{line.location}</code>
-            </dd>
-            <dt>Type</dt>
-            <dd>{line.type}</dd>
+            </Pair>
+            <Pair name="Type">{line.type}</Pair>
           </>
         )}
         {copiedFrom !== undefined && copiedFrom !== line?.location && (
-          <>
-            <dt>Read from</dt>
-            <dd>
-              <code>{copiedFrom}</code>
-            </dd>
-          </>
+          <Pair name="Read from">
+            <code>{copiedFrom}</code>
+          </Pair>
         )}
-      </dl>
-      {problem !== undefined && <p className="warning small">{problem}</p>}
-      <div className="row">
-        {threads.length > 0 && (
-          <button className="secondary small" aria-expanded={open} onClick={() => setOpen(!open)}>
-            Show {who}'s answers
-          </button>
-        )}
-      </div>
+      </KeyValue>
+      {problem !== undefined && <Status kind="waits">{problem}</Status>}
+      {threads.length > 0 && (
+        <Act aria-expanded={open} onClick={() => setOpen(!open)}>
+          Show {who}'s answers
+        </Act>
+      )}
       {open && (
-        <ul className="posts">
+        <Rows>
           {threads.map((t) => (
             <Thread key={threadKey(t)} thread={t} depth={0} actions={actions} />
           ))}
-        </ul>
+        </Rows>
       )}
       <Previewed located={ghost.located} preview={preview} />
       <TellHost asked={told} />
@@ -180,7 +174,7 @@ function Ghost(props: {
           />
         </Dialog>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -192,18 +186,17 @@ function Ghost(props: {
 function Mutual(props: { name: string; follows: boolean; since: string | undefined; stats: readonly string[] }) {
   const { name, follows, since, stats } = props;
   return (
-    <div className="card small" data-testid="mutual">
-      <strong>{name}</strong>
-      {!follows && <div className="muted">Does not follow them</div>}
-      {since !== undefined && <div className="muted">{connectedSince(since)}</div>}
+    <Row data-testid="mutual" start={<strong>{name}</strong>}>
+      {!follows && <Meta>Does not follow them</Meta>}
+      {since !== undefined && <Meta>{connectedSince(since)}</Meta>}
       {stats.length > 0 && (
-        <ul>
+        <ul className="tally">
           {stats.map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ul>
       )}
-    </div>
+    </Row>
   );
 }
 
@@ -212,43 +205,38 @@ function Key({ publicKey }: { publicKey: string }) {
   const [whole, setWhole] = useState(false);
   const { result, copy } = useCopy(publicKey);
   return (
-    <div className="key-line small">
+    <Actions>
       <code className="public-key">{whole ? publicKey : shortKey(publicKey)}</code>
-      <button className="link small" aria-label="Copy public key" onClick={copy}>
+      <Act aria-label="Copy public key" onClick={copy}>
         Copy
-      </button>
-      <button
-        className="link small"
-        aria-label="Show the whole public key"
-        aria-pressed={whole}
-        onClick={() => setWhole(!whole)}
-      >
+      </Act>
+      <Act aria-label="Show the whole public key" aria-pressed={whole} onClick={() => setWhole(!whole)}>
         {whole ? "Hide" : "Show"}
-      </button>
+      </Act>
       <Notice>
         {result === "copied" && "Copied."}
         {result === "failed" && `Your browser did not allow it. The key is ${publicKey}`}
       </Notice>
-    </div>
+    </Actions>
   );
 }
 
 /** Their public posts, once the user asks for them with the button at the top. */
 function Previewed({ located, preview }: { located: boolean; preview: ReturnType<typeof usePreviewGhost> }) {
-  if (!located) return <p className="muted small">None of your connections says where they publish.</p>;
+  if (!located) return <Hint>None of your connections says where they publish.</Hint>;
   const posts = preview.data?.posts;
   return (
     <>
       <Notice>{posts?.length === 0 && "They have no public posts."}</Notice>
       <ErrorText error={preview.error} />
       {posts !== undefined && posts.length > 0 && (
-        <ul className="posts" data-testid="preview">
+        <Rows data-testid="preview">
           {posts.map((post) => (
             <li key={everyVersion(post)}>
               <Item item={post} />
             </li>
           ))}
-        </ul>
+        </Rows>
       )}
     </>
   );

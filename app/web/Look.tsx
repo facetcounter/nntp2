@@ -1,8 +1,11 @@
-import { useId } from "react";
 import { THEMES } from "./themes/list.ts";
-import { type Look as Choice, type Scheme, useTheme } from "./useTheme.ts";
+import { type Look as Chosen, type Scheme, useTheme } from "./useTheme.ts";
+import { Choice, Choices } from "./ui/Choices.tsx";
+import { Field } from "./ui/Field.tsx";
+import { Hint } from "./ui/Hint.tsx";
+import { Section } from "./ui/Section.tsx";
 
-const LOOKS: readonly { readonly look: Choice; readonly name: string }[] = [
+const LOOKS: readonly { readonly look: Chosen; readonly name: string }[] = [
   { look: "system", name: "Match the system" },
   { look: "light", name: "Light" },
   { look: "dark", name: "Dark" },
@@ -16,41 +19,35 @@ const PICKERS: readonly { readonly scheme: Scheme; readonly name: string }[] = [
 /** Chooses between a light and a dark look, and the theme for each. */
 export function Look() {
   const theme = useTheme();
-  const name = useId();
   return (
-    <>
-      <fieldset className="look">
-        <legend>
-          <h3>Look</h3>
-        </legend>
+    <Section label="Look" level={3}>
+      <Choices legend="Look" one line>
         {LOOKS.map((l) => (
-          <label key={l.look} className="check small">
-            <input type="radio" name={name} checked={theme.look === l.look} onChange={() => theme.setLook(l.look)} />
+          <Choice key={l.look} chosen={theme.look === l.look} onChange={() => theme.setLook(l.look)}>
             {l.name}
-          </label>
+          </Choice>
         ))}
-      </fieldset>
-      <details className="more">
+      </Choices>
+      <details>
         <summary>More themes</summary>
         <div className="choices">
           {PICKERS.map(({ scheme, name }) => (
-            <label key={scheme}>
-              {name}
-              <select value={theme[scheme].id} onChange={(e) => theme.setTheme(scheme, e.target.value)}>
-                {THEMES.filter((t) => t.scheme === scheme).map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Field key={scheme} label={name}>
+              {(control) => (
+                <select {...control} value={theme[scheme].id} onChange={(e) => theme.setTheme(scheme, e.target.value)}>
+                  {THEMES.filter((t) => t.scheme === scheme).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
           ))}
         </div>
       </details>
       {/* A theme picked for the look that is not on changes nothing to see. */}
-      <p role="status" className="muted small">
-        Showing now: {theme.showing.name}
-      </p>
-    </>
+      <Hint role="status">Showing now: {theme.showing.name}</Hint>
+    </Section>
   );
 }

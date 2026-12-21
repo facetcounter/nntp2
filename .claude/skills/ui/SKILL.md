@@ -97,8 +97,8 @@ with its test beside it.
 
 | Piece                | What it is                                               |
 |----------------------|----------------------------------------------------------|
-| `Section`            | A label with a line after it, and its actions at the end of the line. The label is a heading |
-| `Rows`, `Row`        | A list with a line between rows. A row has a start, an end, and what is under it |
+| `Section`            | A label with a line after it, and its actions at the end of the line. The label is a heading, of the `level` that its place in the page asks for |
+| `Rows`, `Row`        | A list with a line between rows. A row has a start, an end, and what is under it. `ordered` is for a list in order of time |
 | `Meta`               | One line in monospace: who, when, and what else is true  |
 | `Actions`            | A line of controls, which wraps                          |
 | `Act`                | One control in brackets: a `button`, or an `a` when given `href` |
@@ -153,10 +153,5 @@ with its test beside it.
 
 ## Not built yet
 
-The [ui-revamp](../../../plans/ready/ui-revamp.md) plan moves the app to these
-rules one page at a time. The header, the status line, the left column, the
-posts, the votes and the page of a tag are moved. The other pages, the list of
-what is not published, and the questions that `AskFirst` asks still have the older
-look: cards, buttons with an edge, and sizes that are not in the scale. Write new markup with the
-pieces, and do not add to `.small`, `.muted`, `.row`, `.spread`, `.end`,
-`.card` or `.secondary`, which go.
+The last step of the [ui-revamp](../../../plans/ready/ui-revamp.md) plan is not
+done: `--warn-bg` and `--err-bg` are still on `:root`, and nothing uses them.

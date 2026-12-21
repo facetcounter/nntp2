@@ -53,10 +53,13 @@ test("a colour that is too weak is named, with what it is on", () => {
   assert.throws(() => tooWeak({ "--ink": "#ffffff" }), /no colour --bg/);
 });
 
-test("what is chosen is marked with as much of the accent as is measured", () => {
-  const shares = [...style.matchAll(/background: color-mix\(in srgb, var\(--accent\) (\d+)%, transparent\)/g)];
-  assert.ok(shares.length > 0);
-  for (const [, share] of shares) assert.equal(share, "20");
+test("what is chosen is on a colour that is measured", () => {
+  const chosen = [...style.matchAll(/aria-(?:pressed|current)="(?:true|page)"[^{}]*\{([^}]*)\}/g)].map(
+    ([, rule]) => rule!,
+  );
+  const backgrounds = chosen.flatMap((rule) => /background: ([^;]+);/.exec(rule)?.[1] ?? []);
+  assert.ok(backgrounds.length > 0);
+  for (const background of backgrounds) assert.equal(background, "var(--raised)");
 });
 
 test("every rule takes its colour from a property, and no text has a size in pixels", () => {

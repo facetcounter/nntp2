@@ -1,7 +1,12 @@
 /** The questions that have "Don't show this again", and the boxes under "Preferences" that turn them back on. */
 import { useState } from "react";
 import { QUESTIONS, useAsks, type Question, type useAskFirst } from "./useAskFirst.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
+import { Choice } from "./ui/Choices.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
+import { Hint } from "./ui/Hint.tsx";
 
 /**
  * A question before something is done, with what it means as `children`.
@@ -34,21 +39,14 @@ function Asking(props: {
   return (
     <Dialog title={props.title} onClose={props.cancel}>
       {props.children}
-      <label className="check small">
-        <input type="checkbox" checked={stop} onChange={(e) => setStop(e.target.checked)} />
+      <Choice chosen={stop} onChange={setStop}>
         Don't show this again
-      </label>
-      {stop && (
-        <p className="muted small">From then on you are not asked. You can turn this back on under "Preferences".</p>
-      )}
-      <div className="row end">
-        <button type="button" className="secondary" onClick={props.cancel}>
-          Cancel
-        </button>
-        <button type="button" onClick={() => props.go(stop)}>
-          {props.yes}
-        </button>
-      </div>
+      </Choice>
+      {stop && <Hint>From then on you are not asked. You can turn this back on under "Preferences".</Hint>}
+      <Actions>
+        <Act onClick={props.cancel}>Cancel</Act>
+        <Button onClick={() => props.go(stop)}>{props.yes}</Button>
+      </Actions>
     </Dialog>
   );
 }
@@ -68,20 +66,19 @@ export function TellHost({ asked }: { asked: ReturnType<typeof useAskFirst> }) {
 /** Under "Preferences": a box for each question, which turns it on and off. */
 export function Questions() {
   return (
-    <div className="questions">
+    <>
       {(Object.keys(QUESTIONS) as Question[]).map((about) => (
         <Asks key={about} about={about} />
       ))}
-    </div>
+    </>
   );
 }
 
 function Asks({ about }: { about: Question }) {
   const [asks, setAsks] = useAsks(about);
   return (
-    <label className="check small">
-      <input type="checkbox" checked={asks} onChange={(e) => setAsks(e.target.checked)} />
+    <Choice chosen={asks} onChange={setAsks}>
       {QUESTIONS[about].label}
-    </label>
+    </Choice>
   );
 }

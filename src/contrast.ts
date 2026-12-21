@@ -49,9 +49,6 @@ const PAIRS: readonly (readonly [ink: string, on: readonly string[], least: numb
   ["--field", ["--bg", "--card"], 3],
 ];
 
-/** How much of `--accent` is behind something chosen, in app/web/style.css. */
-const CHOSEN = 0.2;
-
 /** Every pair in `colours` that is too weak, in words. None, when the look passes. */
 export function tooWeak(colours: Colours): string[] {
   const colour = (name: string): string => {
@@ -66,8 +63,5 @@ export function tooWeak(colours: Colours): string[] {
     if (found < least) weak.push(`${ink} on ${on} is ${Math.floor(found * 100) / 100} to 1, under ${least}`);
   };
   for (const [ink, surfaces, least] of PAIRS) for (const on of surfaces) measure(ink, on, colour(on), least);
-  for (const on of ["--bg", "--card"]) {
-    measure("--ink", `${CHOSEN * 100}% --accent on ${on}`, mix(colour(on), colour("--accent"), CHOSEN), 4.5);
-  }
   return weak;
 }

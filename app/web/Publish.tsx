@@ -35,12 +35,17 @@ import {
 import { useAskBeforePublishing } from "./useAskBeforePublishing.ts";
 import { AT_ONCE_MEANS, useWhenToPublish } from "./useWhenToPublish.ts";
 import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
 import { Choice } from "./ui/Choices.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Hint } from "./ui/Hint.tsx";
 import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
+import { Row, Rows } from "./ui/Rows.tsx";
+import { Section as Part } from "./ui/Section.tsx";
+import { Status } from "./ui/Status.tsx";
 import { Tag } from "./ui/Tag.tsx";
 import { Time } from "./ui/Time.tsx";
 
@@ -149,7 +154,7 @@ export function SyncBar() {
       {state !== undefined && <ProfileWaits state={state} />}
       {state !== undefined && (
         <div id="unpublished" popover="auto" data-testid="unpublished">
-          {!pending && !stopped && <p className="small muted">There is nothing to publish.</p>}
+          {!pending && !stopped && <Meta>There is nothing to publish.</Meta>}
           <Stopping state={state} onRemove={setRemoving} />
           {SECTIONS.map((s) => (
             <Unpublished key={s} section={s} state={sectionOf(state, s)} profile={hasProfile(state, s)} />
@@ -200,22 +205,22 @@ export function ConfirmAtOnce(props: { state: PublishState; onYes: () => void; o
       <Stopping state={state} />
       {SECTIONS.map((s) => (
         <Unpublished key={s} section={s} state={sectionOf(state, s)} profile={hasProfile(state, s)}>
-          <p className="warning">{WARNINGS[s]}</p>
+          <Status kind="waits">{WARNINGS[s]}</Status>
         </Unpublished>
       ))}
-      {state.changes.length > 0 && <p className="muted small">{INDEX_NOTE}</p>}
+      {state.changes.length > 0 && <Hint>{INDEX_NOTE}</Hint>}
       {AT_ONCE_NOTES.map((note) => (
         <p key={note}>{note}</p>
       ))}
-      <div className="row end">
+      <Actions>
         {/* It has the focus, so a second Enter chooses nothing. */}
-        <button className="secondary" onClick={onClose} ref={(button) => button?.setAttribute("autofocus", "")}>
+        <Act onClick={onClose} ref={(button) => button?.setAttribute("autofocus", "")}>
           Cancel
-        </button>
-        <button onClick={onYes} disabled={state.problems.length > 0}>
+        </Act>
+        <Button onClick={onYes} disabled={state.problems.length > 0}>
           Publish at once from now on
-        </button>
-      </div>
+        </Button>
+      </Actions>
     </Dialog>
   );
 }
@@ -308,45 +313,37 @@ function Confirm(props: {
         const section = sectionOf(state, s);
         if (section.empty) return null;
         if (!asked.includes(s)) {
-          return (
-            <p key={s} className="small">
-              {alsoPublishes(s, section)}
-            </p>
-          );
+          return <p key={s}>{alsoPublishes(s, section)}</p>;
         }
         return (
           <Unpublished key={s} section={s} state={section} profile={hasProfile(state, s)}>
-            <p className="warning">{WARNINGS[s]}</p>
-            <label className="check small">
-              <input
-                type="checkbox"
-                checked={stop.includes(s)}
-                onChange={(e) => setStop(e.target.checked ? [...stop, s] : stop.filter((other) => other !== s))}
-              />
+            <Status kind="waits">{WARNINGS[s]}</Status>
+            <Choice
+              chosen={stop.includes(s)}
+              onChange={(chosen) => setStop(chosen ? [...stop, s] : stop.filter((other) => other !== s))}
+            >
               Don't show this again
-            </label>
+            </Choice>
           </Unpublished>
         );
       })}
-      {state.changes.length > 0 && <p className="muted small">{INDEX_NOTE}</p>}
+      {state.changes.length > 0 && <Hint>{INDEX_NOTE}</Hint>}
       {state.moving !== undefined && (
-        <p className="small">
+        <p>
           You are moving, so it goes to both places: <code>{state.moving.to}</code> and <code>{state.moving.from}</code>
         </p>
       )}
       <DiscardAll state={state} onPress={onDiscard} />
       {stop.length > 0 && (
-        <p className="muted small">
-          From then on "Publish" does not ask about it. You can turn this back on under "Preferences".
-        </p>
+        <Hint>From then on "Publish" does not ask about it. You can turn this back on under "Preferences".</Hint>
       )}
-      <div className="row end">
+      <Actions>
         {/* It has the focus, so a second Enter publishes nothing. `showModal` looks for the attribute, which React's `autoFocus` does not set. */}
-        <button className="secondary" onClick={onClose} ref={(button) => button?.setAttribute("autofocus", "")}>
+        <Act onClick={onClose} ref={(button) => button?.setAttribute("autofocus", "")}>
           Cancel
-        </button>
-        <button onClick={() => onYes(stop)}>{both ? "Fetch and publish now" : "Publish now"}</button>
-      </div>
+        </Act>
+        <Button onClick={() => onYes(stop)}>{both ? "Fetch and publish now" : "Publish now"}</Button>
+      </Actions>
     </Dialog>
   );
 }
@@ -355,11 +352,9 @@ function Confirm(props: {
 function DiscardAll(props: { state: PublishState; disabled?: boolean; onPress: () => void }) {
   if (props.state.discards.length === 0) return null;
   return (
-    <p>
-      <button type="button" className="link small" disabled={props.disabled} onClick={props.onPress}>
-        Discard all
-      </button>
-    </p>
+    <Act disabled={props.disabled} onClick={props.onPress}>
+      Discard all
+    </Act>
   );
 }
 
@@ -379,15 +374,26 @@ function ConfirmDiscard(props: { state: PublishState; onYes: () => void; onClose
           <Discards list={unsure} />
         </>
       )}
-      <p className="warning">{DISCARD_NOTE}</p>
-      <div className="row end">
+      <Status kind="waits">{DISCARD_NOTE}</Status>
+      <Actions>
         {/* It has the focus, so a second Enter discards nothing. */}
-        <button className="secondary" onClick={props.onClose} ref={(button) => button?.setAttribute("autofocus", "")}>
+        <Act onClick={props.onClose} ref={(button) => button?.setAttribute("autofocus", "")}>
           Cancel
-        </button>
-        <button onClick={props.onYes}>Discard all</button>
-      </div>
+        </Act>
+        <Button danger onClick={props.onYes}>
+          Discard all
+        </Button>
+      </Actions>
     </Dialog>
+  );
+}
+
+/** A list of files, which scrolls by itself: there can be many. */
+function Changes({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="changes">
+      <Rows>{children}</Rows>
+    </div>
   );
 }
 
@@ -395,15 +401,20 @@ function ConfirmDiscard(props: { state: PublishState; onYes: () => void; onClose
 function Discards({ list }: { list: readonly Discarded[] }) {
   if (list.length === 0) return null;
   return (
-    <ul className="changes small">
+    <Changes>
       {list.map((d) => (
-        <li key={d.path}>
-          {d.what}: <span className="type">{BECOMES[d.becomes]}</span>
-          <br />
-          <code className="muted">{d.path}</code>
-        </li>
+        <Row
+          key={d.path}
+          start={
+            <>
+              {d.what}: <Tag>{BECOMES[d.becomes]}</Tag>
+            </>
+          }
+        >
+          <Meta>{d.path}</Meta>
+        </Row>
       ))}
-    </ul>
+    </Changes>
   );
 }
 
@@ -439,20 +450,21 @@ function ConfirmRemove({ what, onClose }: { what: Removable; onClose: () => void
       </p>
       {!image && <p>Other versions of it stay.</p>}
       <p>{SENT_NOTE[what.sent]}</p>
-      <div className="row end">
+      <Actions>
         {/* It has the focus, so a second Enter removes nothing. */}
-        <button className="secondary" onClick={onClose} ref={(button) => button?.setAttribute("autofocus", "")}>
+        <Act onClick={onClose} ref={(button) => button?.setAttribute("autofocus", "")}>
           Cancel
-        </button>
-        <button
+        </Act>
+        <Button
+          danger
           onClick={() => {
             (image ? removeFile : removeItem).mutate(what.ref);
             onClose();
           }}
         >
           Remove
-        </button>
-      </div>
+        </Button>
+      </Actions>
     </Dialog>
   );
 }
@@ -468,36 +480,32 @@ export function Stopping({ state, onRemove }: { state: PublishState; onRemove?: 
     <>
       {state.problems.length > 0 && (
         <>
-          <p className="warning small">These stop a publish:</p>
-          <ul className="small">
-            {state.problems.map((p, i) => {
-              const what = state.removable.find((r) => r.problem === p);
-              return (
-                <li key={p}>
-                  <span id={`${list}-${i}`}>{p}</span>
-                  {what && onRemove && (
-                    <>
-                      {" "}
-                      <button
-                        className="link small"
-                        aria-describedby={`${list}-${i}`}
-                        disabled={busy}
-                        onClick={() => onRemove(what)}
-                      >
-                        Remove
-                      </button>
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <p>These stop a publish:</p>
+          {state.problems.map((p, i) => {
+            const what = state.removable.find((r) => r.problem === p);
+            return (
+              <Status
+                key={p}
+                kind="failed"
+                action={
+                  what &&
+                  onRemove && (
+                    <Act aria-describedby={`${list}-${i}`} disabled={busy} onClick={() => onRemove(what)}>
+                      Remove
+                    </Act>
+                  )
+                }
+              >
+                <span id={`${list}-${i}`}>{p}</span>
+              </Status>
+            );
+          })}
         </>
       )}
       {state.warnings.map((w) => (
-        <p key={w} className="warning small">
+        <Status key={w} kind="waits">
           {w}
-        </p>
+        </Status>
       ))}
     </>
   );
@@ -512,30 +520,33 @@ export function Unpublished(props: {
   children?: React.ReactNode;
 }) {
   const { changes, unpushed, empty } = props.state;
-  const heading = useId();
   if (empty) return null;
   return (
-    <section aria-labelledby={heading} className="publish-section">
-      <h2 id={heading}>{TITLES[props.section]}</h2>
+    <Part label={TITLES[props.section]} aria-label={TITLES[props.section]}>
       {changes.length > 0 && (
-        <ul className="changes small">
+        <Changes>
           {changes.map((c) => (
-            <li key={c.path}>
-              <span className="type">{c.kind}</span> {c.what}
-              <br />
-              <code className="muted">{c.path}</code>
-            </li>
+            <Row
+              key={c.path}
+              start={
+                <>
+                  <Tag>{c.kind}</Tag> {c.what}
+                </>
+              }
+            >
+              <Meta>{c.path}</Meta>
+            </Row>
           ))}
-        </ul>
+        </Changes>
       )}
       {unpushed > 0 && (
-        <p className="small">
+        <p>
           {unpushed} commit{unpushed === 1 ? "" : "s"} not pushed yet.
         </p>
       )}
-      {props.profile && <p className="small">Your profile is in what was not pushed.</p>}
+      {props.profile && <p>Your profile is in what was not pushed.</p>}
       {props.children}
-    </section>
+    </Part>
   );
 }
 
