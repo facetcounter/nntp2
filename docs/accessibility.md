@@ -20,14 +20,18 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 2. Go past the header with "Skip to the content".
 3. Write a post with a title and an image, and describe the image.
 4. Reply to a post. Cancel a reply.
-5. Add a reaction with "+". Close the emoji with Escape. Take a reaction back.
+5. Add a reaction with one of the emoji under a post. Open "More emoji", search
+   for one, close the picker with Escape, open it again and choose one. Take a
+   reaction back.
 6. Edit a post. Cancel an edit.
 7. Remove a post. Cancel a removal.
 8. Add a connection, look at its details, and remove it.
 9. Publish, and look at the list of what is not published.
 10. Change the look and the theme on the Preferences page. Choose "At once" under
     "When to publish", cancel, choose it again and say yes. Then add a reaction:
-    "Published" is read out. Go back to "When I press Publish".
+    "Published" is read out. Go back to "When I press Publish". Do the same with
+    "Publish what you write at once", the box in the bar above the feed: what it
+    does is read out with its name.
 11. Press "Check for updates".
 12. Press the ghost beside a connection's name, go to one of the people in
     the list, preview their posts, press "Connect" and "Cancel", and go

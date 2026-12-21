@@ -1,10 +1,11 @@
 import { useId } from "react";
 import type { PrivateView, ReactionView } from "../types.ts";
+import { AllEmoji } from "./AllEmoji.tsx";
 import { SameReaders } from "./Readers.tsx";
 import type { FeedActions } from "./useFeedActions.ts";
 import { useRespond } from "./useRespond.ts";
 
-/** The emoji offered to add. Any other emoji someone used shows too. */
+/** The emoji offered in the row. Every other one is in the picker, and any that someone used shows too. */
 const OFFERED = ["👍", "❤️", "😂", "🎉", "😮", "😢"];
 
 /** What a reaction's button is called: what it shows, then who. A count of people you have no name for is all there is. */
@@ -13,7 +14,7 @@ function reactionLabel({ emoji, count, names }: ReactionView): string {
   return names.length === 0 ? shown : `${shown}, ${new Intl.ListFormat().format(names)}`;
 }
 
-/** The reactions on one item, the emoji to add, and the reply box. `children` is what else it can do, beside "Reply". */
+/** The reactions on one item, the emoji to add, the picker with every emoji, and the reply box. `children` is what else it can do, beside "Reply". */
 export function Respond({
   reactions,
   refKey,
@@ -28,7 +29,7 @@ export function Respond({
   actions: FeedActions;
   children?: React.ReactNode;
 }) {
-  const { replying, text, setText, opener, box, picker, add, ...respond } = useRespond(refKey, actions);
+  const { replying, text, setText, opener, box, picker, add, more, ...respond } = useRespond(refKey, actions);
   const pickerId = useId();
   const used = new Set(reactions.map((r) => r.emoji));
   return (
@@ -47,28 +48,27 @@ export function Respond({
             {r.emoji} {r.count}
           </button>
         ))}
-        <button ref={add} className="reaction" popoverTarget={pickerId} aria-label="Add a reaction">
-          +
+        {OFFERED.filter((e) => !used.has(e)).map((e) => (
+          <button
+            key={e}
+            className="reaction"
+            aria-label={`React with ${e}`}
+            disabled={actions.busy}
+            onClick={(event) => respond.react(e, event.currentTarget)}
+          >
+            {e}
+          </button>
+        ))}
+        <button ref={add} className="reaction" popoverTarget={pickerId} aria-label="More emoji">
+          …
         </button>
         <button ref={opener} className="link small" onClick={respond.toggle}>
           Reply
         </button>
         {children}
       </div>
-      <div ref={picker} id={pickerId} popover="auto" className="picker">
-        <div className="row reactions">
-          {OFFERED.filter((e) => !used.has(e)).map((e) => (
-            <button
-              key={e}
-              className="reaction"
-              aria-label={`React with ${e}`}
-              disabled={actions.busy}
-              onClick={() => respond.react(e)}
-            >
-              {e}
-            </button>
-          ))}
-        </div>
+      <div ref={picker} id={pickerId} popover="auto" className="picker" onToggle={respond.toggled}>
+        {more && <AllEmoji onPick={respond.pick} />}
       </div>
       {replying && (
         <form

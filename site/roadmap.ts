@@ -59,9 +59,13 @@ export const THEMES: Readonly<Record<string, string>> = {
   "trustworthy-items": "Writing and reading",
   "multiple-refs": "Writing and reading",
   "web-annotations": "Writing and reading",
+  "photo-feed": "Writing and reading",
+  "photo-albums": "Writing and reading",
+  recipes: "Writing and reading",
 
   "keygen-and-profile": "Identity and connections",
   "new-key": "Identity and connections",
+  "existing-identity": "Identity and connections",
   init: "Identity and connections",
   publish: "Identity and connections",
   "publish-first-profile": "Identity and connections",
@@ -99,6 +103,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "shared-authority": "Groups and community",
   tags: "Groups and community",
   events: "Groups and community",
+  offers: "Groups and community",
 
   "where-you-publish": "Hosting and reach",
   "git-hosts": "Hosting and reach",
@@ -120,6 +125,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "update-app": "The app",
   themes: "The app",
   accessibility: "The app",
+  "emoji-picker": "The app",
   "image-sizes": "The app",
   localization: "The app",
 

@@ -133,6 +133,7 @@ The body.
 | `thread`  | 0–1   | The post that started the thread this response is in: `<public key>/<contentid>`. See "Threads". |
 | `file`    | 0–4   | An image this item may show: `<sha256>.<ext>`. See "Files". |
 | `tag`     | 0–8   | A topic the author puts this item under. See "Tags". |
+| `feed`    | 0–1   | `photos` on a photo. See "Photos". |
 
 The key is inside the signed bytes, so a valid file cannot be passed off as
 a different item, a different version, or another user's work.
@@ -704,6 +705,45 @@ Rules for readers:
 3. Ignore a `file` value that does not match `<sha256>.<ext>` with one of
    these extensions, and any after the fourth. Another kind may be added
    later.
+
+### Photos
+
+A photo is a post that is one picture with a short caption, for a feed of
+pictures. It is an ordinary post with one more header, so a reader that does
+not know the header shows it as a post with an image.
+
+```
+type: text/markdown
+file: <sha256>.jpg
+feed: photos
+
+![two loaves on a rack](files/<sha256>.jpg)
+
+Proving overnight was worth it.
+```
+
+Rules for writers:
+
+1. It has `feed: photos`, `type: text/markdown`, exactly one `file`, and no
+   `title`, `ref` or `thread`. It is never a private item.
+2. The body is the image, as "Files" has it. Its description may be empty:
+   `![](files/<sha256>.jpg)`. A caption may follow after one empty line: at
+   most 280 characters, in one paragraph.
+3. The image is square, and at most 1080 pixels on a side.
+
+Rules for readers:
+
+1. An item with `feed: photos` that keeps rule 1 and starts with its image is
+   a photo. One that does not is an ordinary post, and so is one with another
+   value of `feed`. Neither is invalid.
+2. A reader with a feed of pictures shows a photo there and leaves it out of
+   its other feeds. It shows the caption as text and not as Markdown, and
+   cuts it at 280 characters.
+3. It shows an image that is not square in a square, cut at the middle.
+   It orders photos by the `created` of their first version, latest first.
+4. The one response it shows is a heart: a reaction whose body is `❤️`,
+   U+2764 U+FE0F. It shows no other reaction and no reply to a photo. Those
+   are still valid items, and another reader may show them.
 
 ### Editing and removing
 
