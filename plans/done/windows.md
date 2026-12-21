@@ -59,7 +59,7 @@ A `.cmd` file does not have that limit. So:
 
 The README's steps for Windows were then `winget install Git.Git`, a new
 window, `git clone`, `install\install.cmd` and `start.cmd`. One line does all
-of that now, as [one-line-install-windows](../done/one-line-install-windows.md)
+of that now, as [one-line-install-windows](one-line-install-windows.md)
 says.
 
 ### The key file
@@ -250,3 +250,21 @@ Each runs on every system unless one is named.
    publishes a post that a reader on a Mac sees. The workflow cannot show
    this one, because it does not install with winget, sign in or open a
    browser.
+
+## Result
+
+Built as planned, and the check passed on Windows, macOS and Linux. The new
+files are `install/install.cmd`, `install/install.ps1`, `start.cmd`,
+`nntp2.cmd`, `app/web/commands.ts` and `.github/workflows/check.yml`.
+
+On 2026-12-21, a person installed nntp2 on a Windows 10 computer that every
+part of an earlier install had been removed from. They made an identity, added
+a connection, saw its posts and published a post. A Mac cloned it, and nntp2's
+own code there verified the profile and the post.
+
+Two things differ from the plan:
+
+1. The check runs only when someone starts it on GitHub, not for every pull
+   request. The user did not want it to run by itself yet.
+2. One line installs nntp2 now, as
+   [one-line-install-windows](one-line-install-windows.md) says.
