@@ -13,9 +13,7 @@
   --public: #116329;
   --ghost: #8250df;
   --warn: #4d2d00;
-  --warn-bg: #eae6e0;
-  --err: #a40e26;
-  --err-bg: #f4e2e5;
+  --err: #cf222e;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="github-light-high-contrast"] {
@@ -32,9 +30,7 @@
   --public: #024c1a;
   --ghost: #622cbc;
   --warn: #3f2200;
-  --warn-bg: #e8e4e0;
   --err: #a0111f;
-  --err-bg: #f4e2e4;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="xcode-light-hc"] {
@@ -51,9 +47,7 @@
   --public: #355d61;
   --ghost: #9c2191;
   --warn: #78492a;
-  --warn-bg: #efe9e5;
   --err: #ad1805;
-  --err-bg: #f5e3e1;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="nvim-light"] {
@@ -70,9 +64,7 @@
   --public: #005523;
   --ghost: #470045;
   --warn: #6b5300;
-  --warn-bg: #d2d1ce;
   --err: #590008;
-  --err-bg: #d0c7cf;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="zenbones"] {
@@ -89,9 +81,7 @@
   --public: #4f6c31;
   --ghost: #88507d;
   --warn: #944927;
-  --warn-bg: #e5d9d4;
   --err: #a8334c;
-  --err-bg: #e7d7d9;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="vimbones"] {
@@ -108,9 +98,7 @@
   --public: #4f6c31;
   --ghost: #88507d;
   --warn: #944927;
-  --warn-bg: #e5dcb6;
   --err: #a8334c;
-  --err-bg: #e7d9bb;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="neobones-light"] {
@@ -127,9 +115,7 @@
   --public: #3f5a22;
   --ghost: #88507d;
   --warn: #944927;
-  --warn-bg: #dbd9cf;
   --err: #a8334c;
-  --err-bg: #ded7d4;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="breadog"] {
@@ -146,9 +132,7 @@
   --public: #007232;
   --ghost: #9b0097;
   --warn: #8b4c00;
-  --warn-bg: #e5d8ca;
   --err: #b10b00;
-  --err-bg: #e9d0ca;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="clear-paper"] {
@@ -165,9 +149,7 @@
   --public: #095225;
   --ghost: #6b1a63;
   --warn: #594300;
-  --warn-bg: #e7e1d3;
   --err: #891919;
-  --err-bg: #ecdcd6;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="shuimo-day"] {
@@ -184,9 +166,7 @@
   --public: #476444;
   --ghost: #6e4e6b;
   --warn: #7b5f1b;
-  --warn-bg: #e5e1d6;
   --err: #b03a2e;
-  --err-bg: #ecddd8;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="zacess-warm-light"] {
@@ -203,9 +183,7 @@
   --public: #275200;
   --ghost: #742c60;
   --warn: #6a4603;
-  --warn-bg: #e3d6bc;
   --err: #8c1a16;
-  --err-bg: #e8d1be;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="lumina-dusk-light"] {
@@ -222,9 +200,7 @@
   --public: #357545;
   --ghost: #874d82;
   --warn: #854e07;
-  --warn-bg: #e8dfe0;
   --err: #872423;
-  --err-bg: #e9dae4;
   --backdrop: rgb(0 0 0 / 0.4);
 }
 :root[data-theme="tokyonight-night"] {
@@ -241,9 +217,7 @@
   --public: #9ece6a;
   --ghost: #bb9af7;
   --warn: #e0af68;
-  --warn-bg: #322d2e;
   --err: #f7768e;
-  --err-bg: #352632;
   --backdrop: rgb(0 0 0 / 0.7);
 }
 :root[data-theme="github-dark-default"] {
@@ -260,9 +234,7 @@
   --public: #3fb950;
   --ghost: #be8fff;
   --warn: #d29922;
-  --warn-bg: #252118;
   --err: #ff7b72;
-  --err-bg: #2a1e22;
   --backdrop: rgb(0 0 0 / 0.7);
 }
 :root[data-theme="github-dark-high-contrast"] {
@@ -279,9 +251,7 @@
   --public: #28d751;
   --ghost: #cb9eff;
   --warn: #f0b72f;
-  --warn-bg: #1e190e;
   --err: #ff9492;
-  --err-bg: #1f1519;
   --backdrop: rgb(0 0 0 / 0.7);
 }
 :root[data-theme="everforest-dark-hard"] {
@@ -298,9 +268,7 @@
   --public: #a7c080;
   --ghost: #d699b6;
   --warn: #dbbc7f;
-  --warn-bg: #353531;
   --err: #e67e80;
-  --err-bg: #362e31;
   --backdrop: rgb(0 0 0 / 0.7);
 }
 :root[data-theme="kanagawa-dragon"] {
@@ -317,9 +285,7 @@
   --public: #8a9a7b;
   --ghost: #a292a3;
   --warn: #c4b28a;
-  --warn-bg: #2d2924;
-  --err: #e46876;
-  --err-bg: #302022;
+  --err: #c4746e;
   --backdrop: rgb(0 0 0 / 0.7);
 }
 :root[data-theme="ayu-mirage"] {
@@ -336,9 +302,7 @@
   --public: #87d96c;
   --ghost: #dabafa;
   --warn: #facc6e;
-  --warn-bg: #393837;
   --err: #ed8274;
-  --err-bg: #382f38;
   --backdrop: rgb(0 0 0 / 0.7);
 }
 :root[data-theme="iceberg-dark"] {
@@ -355,9 +319,7 @@
   --public: #b4be82;
   --ghost: #a093c7;
   --warn: #e2a478;
-  --warn-bg: #2e292b;
   --err: #e27878;
-  --err-bg: #2e242b;
   --backdrop: rgb(0 0 0 / 0.7);
 }
 :root[data-theme="aura"] {
@@ -374,9 +336,7 @@
   --public: #61ffca;
   --ghost: #a277ff;
   --warn: #ffca85;
-  --warn-bg: #312a28;
   --err: #ff6767;
-  --err-bg: #311e24;
   --backdrop: rgb(0 0 0 / 0.7);
 }
 :root[data-theme="nvim-dark"] {
@@ -393,9 +353,7 @@
   --public: #b3f6c0;
   --ghost: #ffcaff;
   --warn: #fce094;
-  --warn-bg: #302e2a;
   --err: #ffc0b9;
-  --err-bg: #302a2e;
   --backdrop: rgb(0 0 0 / 0.7);
 }
 :root[data-theme="synthwave-everything"] {
@@ -412,9 +370,7 @@
   --public: #72f1b8;
   --ghost: #c792ea;
   --warn: #fede5d;
-  --warn-bg: #43383d;
   --err: #f97e72;
-  --err-bg: #432c40;
   --backdrop: rgb(0 0 0 / 0.7);
 }
 :root[data-theme="vesper"] {
@@ -431,8 +387,6 @@
   --public: #90b99f;
   --ghost: #e29eca;
   --warn: #e6b99d;
-  --warn-bg: #2a2421;
   --err: #f5a191;
-  --err-bg: #2b211f;
   --backdrop: rgb(0 0 0 / 0.7);
 }

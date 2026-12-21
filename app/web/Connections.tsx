@@ -238,7 +238,7 @@ export function AddConnection(props: { onDone: () => void; line?: string; dismis
       {(error !== null || (adding.problem !== undefined && !hasKey)) && location !== "" && (
         <Troubleshoot key={location} who={location} />
       )}
-      <details className="more-options">
+      <details data-testid="more-options">
         <summary>More options</summary>
         <form
           className="add-connection"

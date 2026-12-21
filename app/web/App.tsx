@@ -83,8 +83,8 @@ export function App() {
           </div>
         </header>
         {ready && <SyncBar />}
+        <Stale />
       </div>
-      <Stale />
       {ready ? (
         <Ready status={status} error={error} />
       ) : (
@@ -111,16 +111,14 @@ function Stale() {
   const { data: server } = useServer();
   const { data: status } = useStatus();
   return (
-    <div className="stale">
-      <Notice kind="waits">
-        {server?.stale && (
-          <>
-            The code of nntp2 has changed since this app started. Stop the app in its terminal, and run{" "}
-            <code>{startCommand(status?.shell ?? "sh")}</code> there.
-          </>
-        )}
-      </Notice>
-    </div>
+    <Notice kind="waits">
+      {server?.stale && (
+        <>
+          The code of nntp2 has changed since this app started. Stop the app in its terminal, and run{" "}
+          <code>{startCommand(status?.shell ?? "sh")}</code> there.
+        </>
+      )}
+    </Notice>
   );
 }
 

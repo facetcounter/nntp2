@@ -19,9 +19,7 @@
   --public: #a6e3a1;
   --ghost: #94e2d5;
   --warn: #f9e2af;
-  --warn-bg: #38342c;
   --err: #f38ba8;
-  --err-bg: #3a2434;
   --backdrop: rgb(17 17 27 / 0.7);
 
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -195,9 +193,6 @@ header .wordmark {
   max-height: 40vh;
   overflow-y: auto;
 }
-.stale {
-  padding: 0 var(--s4);
-}
 /* With no room at the side, the connections are above the feed. */
 @media (max-width: 47.5em) {
   .layout {
@@ -223,6 +218,9 @@ p {
 ul {
   margin: var(--s2) 0;
   padding-left: var(--s4);
+}
+details {
+  margin: var(--s2) 0;
 }
 summary {
   width: fit-content;
@@ -250,9 +248,6 @@ code {
   font-size: var(--meta);
   /* A public key or a path is one long word. */
   overflow-wrap: anywhere;
-}
-.public-key {
-  color: var(--public);
 }
 button {
   /* At least 24 by 24 pixels, as WCAG 2.2 asks. Not a height, so that larger text fits. */
@@ -328,7 +323,7 @@ input[hidden] {
 }
 dialog {
   box-sizing: border-box;
-  width: min(560px, calc(100vw - 32px));
+  width: min(560px, calc(100vw - 2 * var(--s4)));
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: var(--s4);
@@ -393,7 +388,7 @@ button.summary:hover {
 }
 [popover] {
   box-sizing: border-box;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw - 2 * var(--s4));
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: var(--s2) var(--s3);
@@ -429,9 +424,6 @@ button.summary:hover {
 .checks {
   list-style: none;
   padding: 0;
-}
-.more-options {
-  margin: var(--s2) 0;
 }
 /* What is under a row of the connections: as wide as what shows of the table, and in view wherever it is scrolled to. */
 .under > td > div {
@@ -642,12 +634,9 @@ emoji-picker {
 .option > .ui-act {
   flex: none;
 }
-.compose details {
-  margin-top: var(--s3);
-}
 
 /*
- * The pieces in ui/, which every page is to be built from. What each is for,
+ * The pieces in ui/, which every page is built from. What each is for,
  * and the rules they keep, are in .claude/skills/ui/SKILL.md.
  */
 [class^="ui-"][hidden] {
@@ -685,9 +674,8 @@ emoji-picker {
   margin: 0;
   padding: 0;
 }
-/* Less under it: a row often ends with a line of controls, which has room of its own. */
 .ui-rows > li {
-  padding: var(--s2) 0 var(--s1);
+  padding: var(--s1) 0;
   overflow-wrap: anywhere;
 }
 /* Between those that show: the first of them has none over it. */
@@ -945,6 +933,9 @@ emoji-picker {
 }
 .ui-table thead tr {
   border-top: 0;
+}
+.ui-key {
+  color: var(--public);
 }
 .ui-tag {
   padding: 0 var(--s1);

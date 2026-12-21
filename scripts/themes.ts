@@ -96,15 +96,13 @@ export function readTerminal(text: string): Terminal {
  */
 export function coloursFrom({ background, foreground, palette }: Terminal, scheme: "light" | "dark"): Colours {
   const raised = (share: number) => mix(background, foreground, share);
-  const tint = (colour: string) => mix(background, colour, 0.12);
   const card = raised(0.04);
-  /** Colour `n`, or its bright form when that is too weak on the page, on a card, or on its own `tint`. */
-  const readable = (n: number, tinted = false): string => {
-    const strong = (colour: string) =>
-      [background, card, ...(tinted ? [tint(colour)] : [])].every((on) => contrast(colour, on) >= 4.5);
+  /** Colour `n`, or its bright form when that is too weak on the page, or on a card. */
+  const readable = (n: number): string => {
+    const strong = (colour: string) => [background, card].every((on) => contrast(colour, on) >= 4.5);
     return strong(palette[n]!) ? palette[n]! : palette[n + 8]!;
   };
-  const [err, pub, warn, accent, ghost] = [readable(1, true), readable(2), readable(3, true), readable(4), readable(5)];
+  const [err, pub, warn, accent, ghost] = [readable(1), readable(2), readable(3), readable(4), readable(5)];
   return {
     "--bg": background,
     "--card": card,
@@ -118,9 +116,7 @@ export function coloursFrom({ background, foreground, palette }: Terminal, schem
     "--public": pub,
     "--ghost": ghost,
     "--warn": warn,
-    "--warn-bg": tint(warn),
     "--err": err,
-    "--err-bg": tint(err),
     "--backdrop": `rgb(0 0 0 / ${scheme === "dark" ? 0.7 : 0.4})`,
   };
 }

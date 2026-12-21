@@ -58,9 +58,9 @@ export function FindConnection(
         )}
       </Field>
       <Actions>
-        <Act type="submit" disabled={find.looking || saving}>
+        <Button type="submit" disabled={find.looking || saving || text.trim() === ""}>
           {find.looking ? "Looking…" : "Find"}
-        </Act>
+        </Button>
       </Actions>
       <ErrorText error={find.error} />
       <Notice kind="waits">

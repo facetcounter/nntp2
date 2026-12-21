@@ -56,7 +56,7 @@ export function Thread(props: {
   }, [looked, isItem]);
   return (
     <li data-testid="thread" hidden={props.hidden}>
-      <div ref={spot} tabIndex={-1} className="spot">
+      <div ref={spot} tabIndex={-1}>
         {thread.item !== undefined ? (
           own.mode === "edit" ? (
             <EditOwn item={thread.item} what={what} own={own} />

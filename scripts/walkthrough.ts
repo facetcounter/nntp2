@@ -381,8 +381,8 @@ class Page {
 
   /** Opens "More options" in the form that adds a connection, where the line and the boxes are. */
   async moreOptions(): Promise<void> {
-    await this.until(`document.querySelector("details.more-options")`, "More options");
-    await this.eval(`document.querySelector("details.more-options").open = true`);
+    await this.until(`document.querySelector("[data-testid=more-options]")`, "More options");
+    await this.eval(`document.querySelector("[data-testid=more-options]").open = true`);
   }
 
   async add(them: Share, alias?: string): Promise<void> {

@@ -104,7 +104,7 @@ export function SyncBar() {
     }
   };
   return (
-    <div className="sync-bar">
+    <div>
       <div className="sync-line">
         <Branch name={status?.branch} />
         <Meta>
