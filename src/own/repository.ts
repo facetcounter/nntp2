@@ -5,14 +5,17 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { exists, isMissing, moveDirectory, shellHere } from "../files.ts";
+import { destinationOf } from "../destination.ts";
 import {
   checkoutBranch,
   clone,
   committedBytes,
   committedTopLevel,
   hasCommits,
+  hasToken,
   isPublished,
   isRepository,
+  pushUrl,
   remoteUrl,
   setPushUrl,
 } from "../git.ts";
@@ -156,12 +159,16 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
   }
   const origin = remoteUrl(meDir);
   const location = origin === undefined ? undefined : publicAddress(origin);
+  const push = pushUrl(meDir);
   const base = {
     publishes: publishesWhen(meDir),
     meDir,
     keyFile,
     shell: shellHere(),
     ...(location === undefined ? {} : { location }),
+    ...(origin === undefined
+      ? {}
+      : { destination: destinationOf({ location: origin, ...(push === undefined ? {} : { push }) }, hasToken()) }),
     ...(origin === undefined || location !== undefined ? {} : { unreadableOrigin: origin }),
   };
   if (!(await exists(keyFile))) return { stage: "no-key", ...base };

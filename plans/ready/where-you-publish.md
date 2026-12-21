@@ -113,8 +113,8 @@ nothing on the host:
 
 ## Steps
 
-1. `destination` in `Status`, with the function that works it out.
-2. `repository test`, in `src/troubleshoot.ts` and `src/verbs/repository.ts`,
+1. Built: `destination` in `Status`, with the function that works it out.
+2. Built: `repository test`, in `src/troubleshoot.ts` and `src/verbs/repository.ts`,
    with its command and its route.
 3. The component for a list of checks, and the card.
 4. The address in the publish dialog, and the link on a publish that failed.

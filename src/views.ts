@@ -30,6 +30,8 @@ export interface Status {
    * nothing about where people can read it. There is then no `location`.
    */
   readonly unreadableOrigin?: string;
+  /** The place the user publishes to. Absent when the content repository has no `origin`. */
+  readonly destination?: Destination;
   /** Set while the user is moving: from when their repository has another address until they end it. */
   readonly moving?: MovingView;
   /**
@@ -38,6 +40,20 @@ export interface Status {
    * a repository with more than one user's profile.
    */
   readonly otherProfiles?: readonly string[];
+}
+
+/** The place a user publishes to. Holds no user name, password or token. */
+export interface Destination {
+  /** What people call it, such as "GitHub", or the name of the host. */
+  readonly name: string;
+  /** The address people read it at, as `location` in `Status`. Absent when nobody could read it. */
+  readonly readAt?: string;
+  /** How this computer publishes to it, and to what address. */
+  readonly publishesWith: string;
+  /** What signs in there. `git` is any sign-in that git has, such as the one of `gh`: which one cannot be told. */
+  readonly signIn: "token" | "ssh" | "git" | "none";
+  /** The same, in words. */
+  readonly signsInWith: string;
 }
 
 /** A move that is going on. What the user publishes goes to `location` in `Status`, and to the old place too. */
@@ -153,18 +169,18 @@ export interface FoundConnections {
   readonly found: readonly Found[];
 }
 
-/** One test of what fetching needs. */
+/** One test of what fetching needs, or what publishing needs. */
 export interface Check {
   /** What was tested, in a few words. */
   readonly name: string;
-  /** `note`: it did not work, and fetching does not need it. */
+  /** `note`: something to know, that stops neither. */
   readonly result: "ok" | "note" | "problem";
   readonly detail: string;
   /** What to do about it. */
   readonly fix?: string;
 }
 
-/** What testing one connection or address found. */
+/** What testing one connection or address found, or the place the user publishes to. */
 export interface Troubleshooting {
   readonly location: string;
   readonly checks: readonly Check[];

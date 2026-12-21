@@ -1,0 +1,58 @@
+/**
+ * The place a user publishes to, in the same four things whatever kind it is.
+ * Worked out from addresses alone, so it uses no network and runs no program.
+ * Runs in a browser.
+ */
+import { githubRepository, isSsh, type OwnAddresses, publicAddress } from "./githubaddress.ts";
+import type { Destination } from "./views.ts";
+
+/** How a push to `to` is signed in. With `token`, there is one for GitHub in `.env`. */
+export function signInFor(to: string, token: boolean): Destination["signIn"] {
+  if (token && githubRepository(to) !== undefined) return "token";
+  if (isSsh(to)) return "ssh";
+  return isWeb(to) ? "git" : "none";
+}
+
+const SIGNS_IN: Readonly<Record<Destination["signIn"], string>> = {
+  token: "the token in .env",
+  ssh: "an SSH key",
+  git: "the sign-in that git has on this computer",
+  none: "nothing",
+};
+
+/**
+ * Describes the place that `origin` in the user's content repository names, and
+ * `push`, when this computer pushes to another address. Nothing in the result
+ * holds a user name, a password or a token.
+ */
+export function destinationOf({ location: origin, push }: OwnAddresses, token: boolean): Destination {
+  const to = push ?? origin;
+  const signIn = signInFor(to, token);
+  // Git uses a token over HTTPS only, also for an SSH address.
+  const over = signIn === "token" || isWeb(to) ? " over HTTPS" : signIn === "ssh" ? " over SSH" : "";
+  const readAt = publicAddress(origin);
+  return {
+    name: nameOf(to),
+    ...(readAt === undefined ? {} : { readAt }),
+    publishesWith: `git push${over}, to ${bare(to)}`,
+    signIn,
+    signsInWith: SIGNS_IN[signIn],
+  };
+}
+
+const isWeb = (address: string): boolean => /^https?:\/\//i.test(address);
+
+/** What people call the host: "GitHub", or its name on the network. */
+function nameOf(address: string): string {
+  if (githubRepository(address) !== undefined) return "GitHub";
+  if (!isWeb(address) && !isSsh(address)) return "A repository on this computer";
+  return /^[^/:]+/.exec(bare(address))?.[0] ?? address;
+}
+
+/** The host and the path of `address`, with no protocol and nothing about who signs in. */
+function bare(address: string): string {
+  if (isWeb(address) || isSsh(address)) {
+    return address.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/^[^/?#]*@/, "");
+  }
+  return publicAddress(address) ?? address;
+}

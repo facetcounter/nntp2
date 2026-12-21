@@ -104,7 +104,9 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    what to do, in words for someone who does not know git. Do not test or
    advise a sign-in: reading never uses one. The page of connections puts the
    result beside the connection it is of by `location`, so always give the
-   address that was tested.
+   address that was tested. `testDestination`, in the same file, is about the
+   user's own place: it leaves nothing there, and is the one that tests and
+   advises a sign-in, by the way that this computer signs in.
 16. Never read an address from anyone's profile unasked, and never change one in
    a line but through `moveConnection`. The [moving skill](../moving/SKILL.md)
    has the rules for someone who publishes somewhere else now.

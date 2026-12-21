@@ -113,9 +113,12 @@ export function quietEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEn
     GIT_SSH_COMMAND:
       env["GIT_SSH_COMMAND"] ??
       `${ownSshCommand(env) ?? "ssh"} -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4`,
-    ...(env["NNTP2_GITHUB_TOKEN"] ? githubTokenConfig(env) : {}),
+    ...(hasToken(env) ? githubTokenConfig(env) : {}),
   };
 }
+
+/** Whether `quietEnv` has a token to sign in to GitHub with. */
+export const hasToken = (env: NodeJS.ProcessEnv = process.env): boolean => Boolean(env["NNTP2_GITHUB_TOKEN"]);
 
 const sshCommands = new Map<string, string | undefined>();
 
@@ -1140,6 +1143,33 @@ export async function pushTo(dir: string, to: string, commit: string): Promise<s
   const settings = ["-c", `http.postBuffer=${POST_BUFFER}`, ...GIVE_UP];
   await gitAsync([...settings, "push", "--quiet", "--", to, `${commit}:refs/heads/${branch}`], dir, undefined, LONG);
   return branch;
+}
+
+/** A branch that no content repository has, so that the host is asked about a new one. */
+const TEST_BRANCH = "nntp2-test";
+
+/**
+ * Asks `origin` whether this computer may push to it, signed in as `push` is.
+ * Sends nothing and makes no branch there. Returns why not. The host does not
+ * run its hooks or its rules for a branch, so a push can still be refused.
+ */
+export async function pushProblem(dir: string): Promise<string | undefined> {
+  try {
+    const commit = headCommit(dir) ?? looseCommit(dir);
+    const args = ["push", "--dry-run", "--quiet", "--", "origin", `${commit}:refs/heads/${TEST_BRANCH}`];
+    await gitAsync([...GIVE_UP, ...args], dir);
+    return undefined;
+  } catch (e) {
+    // The address to push to is as the user typed it, and git can print it.
+    return (e instanceof Error ? e.message : String(e)).replace(/:\/\/[^/\s]*@/g, "://");
+  }
+}
+
+/** An empty commit that is on no branch. With nothing committed, git would refuse a push before it asks the host. */
+function looseCommit(dir: string): string {
+  const tree = gitOn(dir, ["mktree"], "").toString("utf8").trim();
+  const author = authorEnv({ name: "nntp2", email: "test@nntp2.invalid" });
+  return gitOn(dir, ["commit-tree", tree], "Test\n", author).toString("utf8").trim();
 }
 
 /** Makes `branch` of `origin` the upstream of the one here, as `push -u` does. That does nothing when it is given a hash. */

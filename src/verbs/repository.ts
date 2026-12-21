@@ -1,6 +1,6 @@
 /** The user's content repository as a whole: cloning it, checking it and publishing it. */
 import { verifyConnections } from "../connections.ts";
-import { type OwnAddresses, ownAddresses } from "../githubaddress.ts";
+import { type OwnAddresses, ownAddresses, readingAddress } from "../githubaddress.ts";
 import { createRepository, findRepository, GitHubError, inYourAccount } from "../github.ts";
 import { discard, DiscardError } from "../own/discard.ts";
 import { publishesWhen, setPublishesWhen } from "../own/choice.ts";
@@ -11,12 +11,14 @@ import { publish, PublishError, publishProfile, publishState } from "../own/publ
 import { claimDir, initRepository } from "../own/repository.ts";
 import { UpgradeError, upgradeOwn } from "../own/upgrade.ts";
 import { readTree } from "../tree.ts";
+import { testDestination } from "../troubleshoot.ts";
 import type {
   CreatedRepository,
   MovedRepository,
   Publishes,
   PublishState,
   Status,
+  Troubleshooting,
   Upgraded,
   Verified,
 } from "../views.ts";
@@ -30,6 +32,7 @@ import {
   Refused,
   refuseUnpublished,
   refusing,
+  SETUP,
   statusOf,
 } from "./verb.ts";
 
@@ -186,6 +189,31 @@ export const repositoryVerify = defineVerb<void, Verified>({
     const { items, sealed } = await readTree(paths.meDir, profile.publicKey);
     const copies = await verifyConnections(paths.connectionsDir, profile.connections);
     return { own: { items: items.length + sealed.length, problems }, ...copies };
+  },
+});
+
+/**
+ * Tests the place the user publishes to, and leaves nothing there. Works from
+ * the first step of setting up, with no key and nothing written.
+ */
+export const repositoryTest = defineVerb<void, Troubleshooting>({
+  thing: "repository",
+  action: "test",
+  changes: false,
+  network: true,
+  input: nothing,
+  async run(paths) {
+    const { stage, destination, location, unreadableOrigin } = await statusOf(paths);
+    if (stage === "no-repo") {
+      throw new Refused(`there is no content repository at ${paths.meDir}. Run "${SETUP["no-repo"]}" first.`);
+    }
+    const origin = location ?? (unreadableOrigin === undefined ? undefined : readingAddress(unreadableOrigin));
+    if (destination === undefined || origin === undefined) {
+      throw new Refused(`${paths.meDir} has no origin, so there is nowhere to publish. Give it one with git.`);
+    }
+    const { changes, unpushed } =
+      stage === "no-key" ? { changes: [], unpushed: 0 } : await publishState(paths.meDir, paths.keyFile, paths.branch);
+    return testDestination(paths.meDir, origin, destination, { changes: changes.length, unpushed });
   },
 });
 

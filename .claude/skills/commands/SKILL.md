@@ -66,7 +66,8 @@ What a command is called, what it takes and how it prints are in the
    also fails at once with a message instead of hanging the server.
 9. Read with `readFrom` in `src/git.ts`, which has no sign-in, and use
    `quietEnv`, which has the token and the sign-in that git has, only to change
-   the user's own repository. A push goes one way, and nothing tries a second.
+   the user's own repository, or to ask whether it may, as `pushProblem` does.
+   A push goes one way, and nothing tries a second.
    `fetchMain` reads this code and no content. It has the sign-in that git has,
    because a fork can be private, and never the token.
 10. Keep the two addresses of `me/` apart. `remote.origin.url` is the one that

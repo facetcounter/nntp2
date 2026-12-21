@@ -1,17 +1,29 @@
 /**
- * Tests what fetching one repository needs, one thing at a time, and says
- * what to do about each that is wrong. Changes nothing.
+ * Tests what fetching one repository needs, or publishing to the user's own,
+ * one thing at a time, and says what to do about each that is wrong. Changes
+ * nothing.
  */
 import fs from "node:fs/promises";
 import path from "node:path";
 import { profileAt, whereElse } from "./connections.ts";
 import { shellHere } from "./files.ts";
-import { gitVersion, isRepository, readProblem } from "./git.ts";
+import {
+  currentBranch,
+  gitVersion,
+  hasCommit,
+  headCommit,
+  isAhead,
+  isRepository,
+  pushProblem,
+  readProblem,
+  refsAt,
+  wasHere,
+} from "./git.ts";
 import { unreachable } from "./github.ts";
-import { githubRepository, readingAddress, sameAddress } from "./githubaddress.ts";
+import { githubRepository, readingAddress, sameAddress, separateAddresses } from "./githubaddress.ts";
 import { type Connection, dirName, type Profile } from "./profile.ts";
-import { addressWord, installCommand } from "./shell.ts";
-import type { Check, Troubleshooting } from "./views.ts";
+import { addressWord, installCommand, inTurn, shellWord } from "./shell.ts";
+import type { Check, Destination, Troubleshooting } from "./views.ts";
 
 /**
  * Tests everything that fetching `location` needs. `connection` is the one it
@@ -39,14 +51,17 @@ export async function troubleshoot(
   const checks = [git, ...(gitHub === undefined ? [] : [gitHub]), checkReading(problem, moving)];
   // When it cannot be read, this would only fail again.
   if (problem === undefined) checks.push(...(await checkProfile(location, connection, branch)));
-  // The same advice once, under the first test that calls for it.
+  return { location, checks: adviseOnce([...checks, here]) };
+}
+
+/** The same advice once, under the first test that calls for it. */
+function adviseOnce(checks: readonly Check[]): Check[] {
   const given = new Set<string>();
-  const once = [...checks, here].map(({ fix, ...check }): Check => {
+  return checks.map(({ fix, ...check }): Check => {
     if (fix === undefined || given.has(fix)) return check;
     given.add(fix);
     return { ...check, fix };
   });
-  return { location, checks: once };
 }
 
 async function checkGit(): Promise<Check> {
@@ -99,13 +114,12 @@ async function ifTheyMoved(dir: string, connections: readonly Connection[], conn
 const moveThere = (name: string, location?: string) =>
   `To read them there, run: nntp2 connection move ${name}${location === undefined ? "" : ` ${addressWord(location, shellHere())}`}`;
 
-/** What to do about what git said, for the failures that people meet. */
-const FIXES: readonly (readonly [RegExp, string])[] = [
+/** What to do about what git said when the host could not be reached, whoever's repository it is. */
+const NETWORK: readonly (readonly [RegExp, string])[] = [
   [
     /Could not resolve host/i,
     "This computer cannot find the host. Check that you are online, and the spelling of the address.",
   ],
-  [/Host key verification failed/i, "This is an SSH address. Ask its owner for the one over HTTPS."],
   [
     /timed out|timeout|Connection refused|Failed to connect|Couldn't connect/i,
     "Something stops the connection, such as a firewall, a VPN or a proxy. Try another network.",
@@ -114,11 +128,20 @@ const FIXES: readonly (readonly [RegExp, string])[] = [
     /certificate|SSL/i,
     "The connection is not trusted. Check the date and time of this computer, and whether a proxy or security software is in between.",
   ],
+];
+
+/** What to do about what git said, for the failures that people meet with a connection. */
+const FIXES: readonly (readonly [RegExp, string])[] = [
+  ...NETWORK,
+  [/Host key verification failed/i, "This is an SSH address. Ask its owner for the one over HTTPS."],
   [
     /asks for a sign-in|error: 403|not found|does not exist|does not appear to be a git repository/i,
     "Open the address in a browser while signed out. If nothing is there, the address is wrong, or the repository was renamed or is private. Content repositories must be public: ask its owner.",
   ],
 ];
+
+/** What to do when nothing says whose fault it is but the network's. */
+const networkFix = (problem: string): string | undefined => NETWORK.find(([said]) => said.test(problem))?.[1];
 
 function fixFor(problem: string): string | undefined {
   return FIXES.find(([said]) => said.test(problem))?.[1];
@@ -193,6 +216,129 @@ async function checkCopy(dir: string, connection?: Connection): Promise<Check> {
     }
   }
   return { name, result: "ok", detail: copy };
+}
+
+/** What the user has written that is not on the host. */
+export interface Waiting {
+  /** Files that are saved and not committed. */
+  readonly changes: number;
+  /** Commits that were not pushed. */
+  readonly unpushed: number;
+}
+
+/**
+ * Tests the place that the content repository at `meDir` publishes to: whether
+ * anyone can read it, whether this computer may write to it, and whether it has
+ * something newer. Leaves nothing there. `origin` is its address, to show.
+ */
+export async function testDestination(
+  meDir: string,
+  origin: string,
+  destination: Destination,
+  waiting: Waiting,
+): Promise<Troubleshooting> {
+  const [there, refused] = await Promise.all([refsThere(destination.readAt), pushProblem(meDir)]);
+  const checks = [checkPublic(meDir, origin, there), checkPush(meDir, destination, refused)];
+  // When it cannot be read, this would only fail again.
+  if ("refs" in there) checks.push(checkNewer(meDir, there.refs));
+  return { location: destination.readAt ?? origin, checks: adviseOnce([...checks, ...noteWaiting(waiting)]) };
+}
+
+/** What a host has, or why it could not be read. The problem is undefined when there is no address to read. */
+type There = { readonly refs: ReadonlyMap<string, string> } | { readonly problem: string | undefined };
+
+async function refsThere(location: string | undefined): Promise<There> {
+  if (location === undefined) return { problem: undefined };
+  try {
+    return { refs: await refsAt(location) };
+  } catch (e) {
+    return { problem: message(e) };
+  }
+}
+
+function checkPublic(meDir: string, origin: string, there: There): Check {
+  const name = "Anyone can read it";
+  if ("refs" in there) return { name, result: "ok", detail: "It can be read without a sign-in." };
+  if (there.problem === undefined) {
+    return {
+      name,
+      result: "problem",
+      detail: "Only you can read an SSH address, so nobody can read what you publish.",
+      fix: `Give it the address that people read over HTTPS. Run:\n${separateAddresses(meDir, origin, shellHere())}`,
+    };
+  }
+  return {
+    name,
+    result: "problem",
+    detail: `Nobody can read what you publish. ${there.problem}`,
+    fix:
+      networkFix(there.problem) ??
+      "Open the address in a browser while signed out. If nothing is there, the repository is private or the address is wrong. Make it public on its host.",
+  };
+}
+
+function checkPush(meDir: string, destination: Destination, refused: string | undefined): Check {
+  const name = "You can publish to it";
+  if (refused === undefined) {
+    return {
+      name,
+      result: "ok",
+      detail: "The sign-in works and may write. Nothing was sent, so a rule of the host could still refuse a publish.",
+    };
+  }
+  return { name, result: "problem", detail: refused, fix: pushFix(meDir, destination, refused) };
+}
+
+/** What to do when a push was refused, for the way that this computer signs in. */
+function pushFix(meDir: string, { name, signIn }: Destination, refused: string): string {
+  if (signIn === "ssh" && /Host key verification failed/i.test(refused)) {
+    return `This computer does not know ${name} yet. Connect to it once with ssh in a terminal, and check the key that it shows.`;
+  }
+  const network = networkFix(refused);
+  if (network !== undefined) return network;
+  const show = inTurn([`cd ${shellWord(meDir, shellHere())}`, "git remote get-url --push origin"], shellHere());
+  const address = `Check that the address you push to is right and that your account may write there. To see it, run: ${show}`;
+  switch (signIn) {
+    case "token":
+      return `${address}\nThe token in .env signs in. .env.example says what it must be allowed to do. After you change it, start the app again.`;
+    case "ssh":
+      return `${address}\nAn SSH key signs in. Add the public one of this computer to your account at ${name}. If it has a passphrase, run "ssh-add" first.`;
+    case "git":
+      return name === "GitHub"
+        ? `${address}\nThe sign-in that git has is used. Run "gh auth login", then "gh auth setup-git".`
+        : `${address}\nThe sign-in that git has is used. Sign in to ${name} with git in a terminal, and have git keep the sign-in.`;
+    case "none":
+      return address;
+  }
+}
+
+/** Whether the host has a commit that did not come from here, by the rule that a publish goes by. */
+function checkNewer(meDir: string, refs: ReadonlyMap<string, string>): Check {
+  const name = "Nothing there is newer";
+  const branch = currentBranch(meDir);
+  const there = branch === undefined ? undefined : refs.get(`refs/heads/${branch}`);
+  if (there === undefined) return { name, result: "ok", detail: "Nothing is published there yet." };
+  const head = headCommit(meDir);
+  // A commit can be here and not in the branch, when it was only fetched.
+  const known =
+    hasCommit(meDir, there) && ((head !== undefined && isAhead(meDir, there, head)) || wasHere(meDir, there));
+  if (known) return { name, result: "ok", detail: "All that is published there is on this computer." };
+  return {
+    name,
+    result: "problem",
+    detail: "You published from another computer since, and a publish from this one would be refused.",
+    fix: `Get what is there first. Run: ${inTurn([`cd ${shellWord(meDir, shellHere())}`, "git pull --rebase"], shellHere())}`,
+  };
+}
+
+function noteWaiting({ changes, unpushed }: Waiting): Check[] {
+  const of = (n: number, what: string) => (n === 0 ? [] : [`${n} ${what}${n === 1 ? "" : "s"}`]);
+  const waits = [
+    ...of(changes, "changed file"),
+    ...(unpushed === 0 ? [] : [`${of(unpushed, "commit").join("")} not sent`]),
+  ];
+  if (waits.length === 0) return [];
+  return [{ name: "Not everything is published", result: "note", detail: `${waits.join(", and ")}.` }];
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
