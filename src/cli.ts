@@ -9,7 +9,9 @@ import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { config, root } from "./config.ts";
 import { DISCONNECTED } from "./connections.ts";
-import { separateAddresses, shellWord } from "./githubaddress.ts";
+import { shellHere } from "./files.ts";
+import { separateAddresses } from "./githubaddress.ts";
+import { addressWord, updateByHand } from "./shell.ts";
 import { hasMoved, MOVE_NOTE, OLD_PLACE_NOTE, OTHERS_NOTE } from "./moving.ts";
 import { keepBytesOf } from "./own/bytes.ts";
 import { publishesWhen } from "./own/choice.ts";
@@ -306,7 +308,8 @@ const WITH = { with: { type: "string", multiple: true } } as const;
 async function withText(verb: Verb, rest: object, message: string | undefined): Promise<object> {
   if (message !== undefined) return { ...rest, text: message };
   check(verb, { ...rest, text: "-" });
-  if (process.stdin.isTTY) console.error("Type the text, then press Ctrl-D on a line of its own.");
+  const end = process.platform === "win32" ? "Ctrl-Z and then Enter" : "Ctrl-D";
+  if (process.stdin.isTTY) console.error(`Type the text, then press ${end} on a line of its own.`);
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
   return { ...rest, text: Buffer.concat(chunks).toString("utf8") };
@@ -379,7 +382,7 @@ function sayStatus(status: Status): void {
   if (status.moving !== undefined) sayMoving(status.moving);
   if (unreadableOrigin !== undefined) {
     say("\nPeople read you over HTTPS, and that is an SSH address. To give them one, run:");
-    say(separateAddresses(meDir, unreadableOrigin));
+    say(separateAddresses(meDir, unreadableOrigin, shellHere()));
   }
   sayNext(status);
 }
@@ -421,7 +424,7 @@ function sayConnections(
     }
     for (const { name, location } of v.elsewhere ?? []) {
       say(`  ${name} reads ${v.dir} at ${location}`);
-      say(`  To try there, run: nntp2 connection move ${v.dir} ${shellWord(location)}`);
+      say(`  To try there, run: nntp2 connection move ${v.dir} ${addressWord(location, shellHere())}`);
     }
   }
   if (listed.strays.length > 0) {
@@ -844,7 +847,7 @@ function sayApp(state: AppState): void {
   for (const u of updates) say(`  ${u.commit.slice(0, 12)}  ${u.date}  ${u.subject}`);
   if (blocked === undefined) return;
   say(`\n${blocked}`);
-  if (commands.length > 0) say(`Then run:\n\n${commands.join(" &&\n")}`);
+  if (commands.length > 0) say(`Then run:\n\n${updateByHand(commands, state.shell)}`);
 }
 
 /**
@@ -1526,9 +1529,24 @@ function usageOf(commands: readonly Command[]): string {
   return `usage:\n${lines.join("\n")}\nEach takes --json, to print its result as JSON.`;
 }
 
+const HELP: readonly (string | undefined)[] = ["--help", "-h"];
+
 async function main([thing, action, ...args]: string[]): Promise<void> {
+  if (thing === "help" || HELP.includes(thing)) {
+    say(usageOf(COMMANDS));
+    return;
+  }
   const ofThing = COMMANDS.filter((c) => c.verb.thing === thing);
+  if (ofThing.length > 0 && (action === "help" || HELP.includes(action))) {
+    say(usageOf(ofThing));
+    return;
+  }
   const found = ofThing.find((c) => c.verb.action === action);
+  // Only straight after the action: later it could be the value of an option.
+  if (found !== undefined && HELP.includes(args[0])) {
+    say(usageOf([found]));
+    return;
+  }
   if (found === undefined) {
     console.error(usageOf(ofThing.length > 0 ? ofThing : COMMANDS));
     process.exitCode = 2;

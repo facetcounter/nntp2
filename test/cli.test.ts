@@ -6,6 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { root } from "../src/config.ts";
 import { readItem } from "../src/item.ts";
+import { shellHere } from "../src/files.ts";
 import { loadIdentity } from "../src/keys.ts";
 import { readProfile, writeProfile } from "../src/profile.ts";
 import { encryptionOf } from "../src/seal.ts";
@@ -46,7 +47,7 @@ const git = (dir: string, ...args: string[]) => spawnSync("git", ["-C", dir, ...
 /** An empty bare repository, standing in for a new repository on GitHub. */
 function bare(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nntp2-remote-"));
-  assert.equal(spawnSync("git", ["init", "-q", "--bare", dir]).status, 0);
+  assert.equal(spawnSync("git", ["init", "-q", "--bare", "-b", "main", dir]).status, 0);
   return dir;
 }
 
@@ -165,6 +166,27 @@ test("repository init with a URL that cannot be cloned leaves nothing behind", (
   assert.ok(!fs.existsSync(me));
 });
 
+test("help is printed on stdout and exits with 0, and a missing command is still an error", () => {
+  const me = newMe();
+  for (const word of ["--help", "-h", "help"]) {
+    const all = nntp2(me, word);
+    assert.deepEqual([all.status, all.err], [0, ""]);
+    assert.match(all.out, /^usage:\n[^]*nntp2 identity show [^]*nntp2 post create /);
+    const post = nntp2(me, "post", word);
+    assert.deepEqual([post.status, post.err], [0, ""]);
+    assert.match(post.out, /nntp2 post create/);
+    assert.doesNotMatch(post.out, /nntp2 identity/);
+  }
+  const one = nntp2(me, "post", "create", "--help");
+  assert.deepEqual([one.status, one.err], [0, ""]);
+  assert.match(one.out, /^usage:\n {2}nntp2 post create /);
+  for (const args of [[], ["post"], ["nonsense", "--help"]]) {
+    const wrong = nntp2(me, ...args);
+    assert.deepEqual([wrong.status, wrong.out], [2, ""]);
+    assert.match(wrong.err, /^usage:/);
+  }
+});
+
 test("repository init needs exactly one URL", () => {
   const me = newMe();
   assert.equal(nntp2(me, "repository", "init").status, 2);
@@ -209,7 +231,8 @@ test("identity create ignores the key file in git, then writes it for its owner 
   const run = nntp2(me, "identity", "create");
   assert.equal(run.status, 0, run.err);
   assert.match(fs.readFileSync(path.join(me, ".gitignore"), "utf8"), /^\/identity\.key$/m);
-  assert.equal(fs.statSync(path.join(me, "identity.key")).mode & 0o777, 0o600);
+  // Windows has no modes. `test/keyfile.test.ts` checks the permissions there.
+  if (process.platform !== "win32") assert.equal(fs.statSync(path.join(me, "identity.key")).mode & 0o777, 0o600);
   assert.equal(git(me, "check-ignore", "-q", "identity.key").status, 0);
   const secret = fs.readFileSync(path.join(me, "identity.key"), "utf8");
   assert.ok(!run.out.includes(secret.trim()), "the secret must not be printed");
@@ -730,43 +753,67 @@ test("post create --image cleans the image and needs a description for each", as
   assert.equal(nntp2(user.me, "repository", "publish", "--yes").status, 0);
 });
 
-test("app update lists what is new and asks, and without a terminal or --yes it changes nothing", () => {
+test(
+  "app update lists what is new and asks, and without a terminal or --yes it changes nothing",
+  helpers.notOnWindows("the app cannot update itself on Windows"),
+  () => {
+    const code = helpers.ownCode();
+    const app = (...args: string[]) =>
+      spawnSync(process.execPath, [path.join(code.root, "src/cli.ts"), "app", ...args], {
+        env: {
+          PATH: process.env["PATH"] ?? "",
+          NNTP2_ME_DIR: "/nowhere/me",
+          NNTP2_CONNECTIONS_DIR: "/nowhere/connections",
+        },
+        encoding: "utf8",
+        input: "",
+      });
+    const head = () => git(code.root, "rev-parse", "HEAD").stdout.trim();
+    const from = head();
+    const none = app("update");
+    assert.equal(none.status, 0, none.stderr);
+    assert.match(none.stdout, /Nothing new/);
+
+    const commit = code.push("Faster \u001b[2Jfeed", { "src/new.ts": "export {};\n" });
+    assert.match(app("check").stdout, /A new version of nntp2 is available/);
+    const asked = app("update");
+    assert.equal(asked.status, 2);
+    assert.match(asked.stdout, /Faster .*feed/);
+    assert.ok(!asked.stdout.includes("\u001b"), "what an author wrote cannot control the terminal");
+    assert.match(asked.stderr, /--yes/);
+    assert.equal(app("update", "--json").status, 2);
+    assert.equal(head(), from);
+
+    git(code.root, "checkout", "-q", "-b", "try-1");
+    const blocked = app("update", "--yes");
+    assert.equal(blocked.status, 1);
+    assert.match(blocked.stdout, /on the branch try-1/);
+    assert.equal(head(), from);
+
+    git(code.root, "checkout", "-q", "main");
+    const done = app("update", "--yes");
+    assert.equal(done.status, 0, done.stderr);
+    assert.equal(head(), commit);
+    assert.match(done.stdout, /stop it and run "npm start"/);
+  },
+);
+
+test("app show gives the commands for an update that the app cannot do, for the shell of this system", () => {
   const code = helpers.ownCode();
-  const app = (...args: string[]) =>
-    spawnSync(process.execPath, [path.join(code.root, "src/cli.ts"), "app", ...args], {
-      env: {
-        PATH: process.env["PATH"] ?? "",
-        NNTP2_ME_DIR: "/nowhere/me",
-        NNTP2_CONNECTIONS_DIR: "/nowhere/connections",
+  code.push("Another Node", { "mise.toml": "[tools]\n" });
+  const app = (action: string) => {
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [path.join(code.root, "src/cli.ts"), "app", action],
+      {
+        env: { ...process.env, NNTP2_ME_DIR: "/nowhere/me", NNTP2_CONNECTIONS_DIR: "/nowhere/connections" },
+        encoding: "utf8",
       },
-      encoding: "utf8",
-      input: "",
-    });
-  const head = () => git(code.root, "rev-parse", "HEAD").stdout.trim();
-  const from = head();
-  const none = app("update");
-  assert.equal(none.status, 0, none.stderr);
-  assert.match(none.stdout, /Nothing new/);
-
-  const commit = code.push("Faster \u001b[2Jfeed", { "src/new.ts": "export {};\n" });
-  assert.match(app("check").stdout, /A new version of nntp2 is available/);
-  const asked = app("update");
-  assert.equal(asked.status, 2);
-  assert.match(asked.stdout, /Faster .*feed/);
-  assert.ok(!asked.stdout.includes("\u001b"), "what an author wrote cannot control the terminal");
-  assert.match(asked.stderr, /--yes/);
-  assert.equal(app("update", "--json").status, 2);
-  assert.equal(head(), from);
-
-  git(code.root, "checkout", "-q", "-b", "try-1");
-  const blocked = app("update", "--yes");
-  assert.equal(blocked.status, 1);
-  assert.match(blocked.stdout, /on the branch try-1/);
-  assert.equal(head(), from);
-
-  git(code.root, "checkout", "-q", "main");
-  const done = app("update", "--yes");
-  assert.equal(done.status, 0, done.stderr);
-  assert.equal(head(), commit);
-  assert.match(done.stdout, /stop it and run "npm start"/);
+    );
+    assert.equal(status, 0, stderr);
+    return stdout;
+  };
+  assert.match(app("check"), /needs other tools/);
+  const start = shellHere() === "sh" ? " &&\nnpm start\n" : "; if ($?) { .\\start.cmd } } }\n";
+  assert.ok(app("show").endsWith(start), app("show"));
 });

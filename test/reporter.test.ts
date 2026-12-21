@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
+import { pathToFileURL } from "node:url";
 import { root } from "../src/config.ts";
 
 /** Runs files of tests with the reporter, and gives what it prints. */
@@ -19,7 +20,7 @@ async function report(t: TestContext, files: Readonly<Record<string, string>>) {
   const run = spawnSync(
     process.execPath,
     [
-      `--test-reporter=${path.join(root, "test/reporter.ts")}`,
+      `--test-reporter=${pathToFileURL(path.join(root, "test/reporter.ts")).href}`,
       "--test",
       ...Object.keys(files).map((name) => path.join(dir, name)),
     ],

@@ -1,18 +1,13 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { PROFILE_PUBLIC } from "../../src/privacy.ts";
-import type { PublishState } from "../types.ts";
+import type { PublishState, Status } from "../types.ts";
 import { api } from "./api.ts";
-import { base, handleIn, parent, Profile, repositoryName, Setup } from "./Profile.tsx";
+import { handleIn, Profile, repositoryName, Setup } from "./Profile.tsx";
 import { useStatus } from "./queries.ts";
 import { BRIAN, ME, PHIL, serve, show, status, unready } from "./testing.tsx";
 
 vi.mock("./api.ts");
-
-test("the directory and the last name of a path", () => {
-  expect([parent("/home/facet/me"), base("/home/facet/me")]).toEqual(["/home/facet", "me"]);
-  expect([parent("/me"), base("/me")]).toEqual(["/", "me"]);
-});
 
 test("a repository is named after a handle, and the handle is found in its address", () => {
   for (const handle of ["brianKantor", "a.b_c-nntp2", "x"]) {
@@ -81,9 +76,13 @@ describe("setting up", () => {
     );
     expect(screen.queryByRole("textbox"), "a key is never typed into the page").toBeNull();
 
-    vi.mocked(api.keygen).mockResolvedValue(unready("no-profile"));
+    const answer = Promise.withResolvers<Status>();
+    vi.mocked(api.keygen).mockReturnValue(answer.promise);
     await user.click(screen.getByRole("button", { name: "Create a new identity" }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Making it…" }).disabled).toBe(true);
     expect(api.keygen).toHaveBeenCalledTimes(1);
+    answer.resolve(unready("no-profile"));
+    expect(await screen.findByRole("button", { name: "Create a new identity" })).toBeDefined();
   });
 
   test("without a profile, it asks for a handle, and there is nothing to cancel to", async () => {
@@ -204,19 +203,27 @@ describe("your profile", () => {
   });
 
   test("with no origin there is nothing to copy, and it says why", () => {
-    const { stage, publishes, meDir, keyFile, profile } = status();
+    const { stage, publishes, meDir, keyFile, shell, profile } = status();
     serve();
-    show(<Profile status={{ stage, publishes, meDir, keyFile, profile: profile! }} />);
+    show(<Profile status={{ stage, publishes, meDir, keyFile, shell, profile: profile! }} />);
     expect(screen.queryByRole("button", { name: "Copy my connection info" })).toBeNull();
     expect(screen.getByText(/so no one can add you as a connection yet/)).toBeDefined();
   });
 
   test("with only an SSH address there is nothing to copy, and the commands that give people one are shown", () => {
-    const { stage, publishes, meDir, keyFile, profile } = status();
+    const { stage, publishes, meDir, keyFile, shell, profile } = status();
     serve();
     const { container } = show(
       <Profile
-        status={{ stage, publishes, meDir, keyFile, profile: profile!, unreadableOrigin: "git@gitlab.com:a/b.git" }}
+        status={{
+          stage,
+          publishes,
+          meDir,
+          keyFile,
+          shell,
+          profile: profile!,
+          unreadableOrigin: "git@gitlab.com:a/b.git",
+        }}
       />,
     );
     expect(screen.queryByRole("button", { name: "Copy my connection info" })).toBeNull();

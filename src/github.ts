@@ -7,7 +7,9 @@
  * other host works too: the user makes the repository there and gives its URL.
  */
 import { execFile } from "node:child_process";
+import { shellHere } from "./files.ts";
 import { githubRepository, httpsAddress } from "./githubaddress.ts";
+import { installCommand } from "./shell.ts";
 
 /** GitHub could not be asked, or said no. The message says what to do. */
 export class GitHubError extends Error {}
@@ -28,7 +30,7 @@ function gh(args: readonly string[], missing?: RegExp): Promise<string | undefin
       else if (error.code === "ENOENT") {
         reject(
           new GitHubError(
-            "GitHub's command-line tool, gh, is not installed. Run install/install.sh, or find or make the repository on github.com and give its URL.",
+            `GitHub's command-line tool, gh, is not installed. Run ${installCommand(shellHere())}, or find or make the repository on github.com and give its URL.`,
           ),
         );
       } else if (error.code === 4) {

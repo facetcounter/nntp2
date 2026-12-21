@@ -7,7 +7,7 @@ import { writeItem } from "../src/item.ts";
 import { newIdentity } from "../src/keys.ts";
 import { type Connection, writeProfile } from "../src/profile.ts";
 import { readTree, readTrees } from "../src/tree.ts";
-import { tempDir } from "./helpers.ts";
+import { needsLinks, tempDir } from "./helpers.ts";
 import { IMAGES, SVG } from "./images.ts";
 
 const body = (s: string) => new TextEncoder().encode(s);
@@ -139,7 +139,7 @@ test("readTrees reads nothing from a stray, a connection with no copy, or a seco
   assert.deepEqual(texts(items), ["brian"]);
 });
 
-test("readTree follows no link to a profile or an item", async () => {
+test("readTree follows no link to a profile or an item", needsLinks, async () => {
   const { identity, repo, tree, id } = await treeWith();
   for (const file of ["profile.txt", `${id}/2.txt`]) {
     // To a file that would verify, because a link to a device such as /dev/zero would never end if it were followed.
@@ -156,7 +156,7 @@ test("readTree follows no link to a profile or an item", async () => {
   assert.deepEqual(problems.map((p) => path.basename(p.path)).sort(), ["2.txt", "profile.txt"]);
 });
 
-test("readTree checks what is in files/ only when asked, and never follows a link", async () => {
+test("readTree checks what is in files/ only when asked, and never follows a link", needsLinks, async () => {
   const { identity, repo, tree, put } = await treeWith();
   const pk = identity.publicKey;
   const good = await cleanImage(IMAGES.png);

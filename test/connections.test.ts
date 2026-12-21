@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import fsPromises from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import {
@@ -12,6 +13,7 @@ import {
   refreshConnections,
   verifyConnections,
 } from "../src/connections.ts";
+import { moveDirectory, notForWindows } from "../src/files.ts";
 import { writeItem } from "../src/item.ts";
 import { newIdentity } from "../src/keys.ts";
 import { type Connection, writeProfile } from "../src/profile.ts";
@@ -19,6 +21,7 @@ import { profilePath, readOwnProfile, writeOwnProfile } from "../src/own/profile
 import { FORMAT } from "../src/signed.ts";
 import {
   git,
+  needsLinks,
   newUser,
   type NewUser,
   publishedUser,
@@ -192,7 +195,7 @@ test("someone else's profile, put in a connection's directory, is treated as mis
   assert.match(view?.warnings.join(" ") ?? "", /no valid profile/);
 });
 
-test("a profile that is a link is not followed, and is a warning on that connection alone", async () => {
+test("a profile that is a link is not followed, and is a warning on that connection alone", needsLinks, async () => {
   const [phil, brian] = await Promise.all([publishedUser("philLapsley"), publishedUser("brianKantor")]);
   const dir = tempDir("connections");
   // To a file that would verify, because a link to a device such as /dev/zero would never end if it were followed.
@@ -315,6 +318,72 @@ test("connect adds one connection line and makes the copy, named by their handle
   const list = await listConnections(dir, profile.connections);
   assert.deepEqual(list.strays, []);
   assert.deepEqual(list.connections[0]?.warnings, []);
+});
+
+test("connect refuses a name that Windows cannot use, on every system, and takes it with an alias", async () => {
+  const me = await newUser("brianKantor");
+  const dir = tempDir("connections");
+  for (const handle of ["con", "NUL", "aux.txt", "Com1", "lpt9.a.b", "phil."]) {
+    const phil = await publishedUser(handle);
+    await assert.rejects(
+      connectTo(me, dir, phil.url),
+      /Windows cannot make a folder called .* Give them an alias/,
+      handle,
+    );
+    assert.deepEqual((await readOwnProfile(me.me, me.identity.publicKey))?.connections, []);
+    const view = await connectTo(me, dir, phil.url, { alias: "phil" });
+    assert.deepEqual([view.dir, view.warnings], ["phil", []]);
+    await disconnect(me.me, me.identity, dir, "phil");
+  }
+  for (const name of ["con1", "com", "com10", "console", "a.con", "phil.lapsley"])
+    assert.equal(notForWindows(name), false, name);
+});
+
+test("on Windows, a connection whose name cannot be a folder is a warning, and touches no other copy", async (t) => {
+  const phil = await publishedUser("philLapsley");
+  const brian = await publishedUser("brianKantor");
+  const dir = tempDir("connections");
+  const connections = [pull(phil, { alias: "phil" }), pull(brian, { alias: "phil." })];
+  const { platform } = process;
+  t.after(() => Object.defineProperty(process, "platform", { value: platform }));
+  Object.defineProperty(process, "platform", { value: "win32" });
+  const listed = await refreshConnections(dir, connections);
+  assert.deepEqual(
+    listed.connections.map((v) => v.cloned),
+    [true, false],
+  );
+  assert.deepEqual(listed.connections[0]!.warnings, []);
+  assert.match(listed.connections[1]!.warnings.join(), /Windows cannot make a folder called phil\./);
+  assert.deepEqual(fs.readdirSync(dir), ["phil"]);
+});
+
+test("a folder that is in use for a moment is moved, and one that stays in use gives the error", async (t) => {
+  const from = tempDir("from");
+  const to = path.join(tempDir("to"), "there");
+  const busy = Object.assign(new Error("in use"), { code: "EPERM" });
+  const rename = t.mock.method(fsPromises, "rename");
+  rename.mock.mockImplementationOnce(() => Promise.reject(busy));
+  await moveDirectory(from, to);
+  assert.equal(rename.mock.callCount(), 2);
+  assert.ok(fs.existsSync(to));
+  rename.mock.mockImplementation(() => Promise.reject(busy));
+  await assert.rejects(moveDirectory(to, from), busy);
+});
+
+test("a copy whose paths pass 260 characters is made, fetched and deleted", async () => {
+  const me = await newUser("brianKantor");
+  const phil = await publishedUser("philLapsley");
+  const base = tempDir("connections");
+  const dir = path.join(base, "d".repeat(Math.max(1, 180 - base.length)));
+  const view = await connectTo(me, dir, phil.url);
+  assert.deepEqual([view.cloned, view.warnings], [true, []]);
+  const profile = path.join(dir, "philLapsley", phil.identity.publicKey, "profile.txt");
+  assert.ok(profile.length > 260 && fs.existsSync(profile));
+  await publishProfile(phil, "philLapsley", "a later profile");
+  const fetched = await refreshConnections(dir, [view.connection]);
+  assert.deepEqual([fetched.connections[0]!.warnings, fetched.connections[0]!.profile?.bio], [[], "a later profile"]);
+  assert.equal((await disconnect(me.me, me.identity, dir, "philLapsley")).copyRemoved, true);
+  assert.equal(fs.existsSync(path.join(dir, "philLapsley")), false);
 });
 
 test("connect with an alias names the copy and the line by it", async () => {

@@ -1,2 +1,10 @@
+# Every text file has LF endings in every checkout, Windows included. Bash
+# scripts do not run with CRLF, and tests split docs and plans on "\n".
+* text=auto eol=lf
+
+# A command prompt needs CRLF in a .cmd file.
+*.cmd text eol=crlf
+
 # Signed files, and the image one of them names. Git must never change a byte.
+# This comes last, so that it wins over the lines above.
 test/formats/** -text

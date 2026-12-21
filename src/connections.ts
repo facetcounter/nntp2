@@ -7,6 +7,7 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
+import { moveDirectory, notForWindows } from "./files.ts";
 import { clone, isRepository, peek, remoteUrl, update } from "./git.ts";
 import { readingAddress, readWho, sameAddress } from "./githubaddress.ts";
 import { contentRepositories } from "./github.ts";
@@ -50,6 +51,9 @@ import type {
 export type { ConnectionView, Connections };
 export { dirName };
 
+/** Whether `name` can be no folder here. On Windows it may reach another connection's copy, so never touch the disk for it. */
+const unusable = (name: string): boolean => process.platform === "win32" && notForWindows(name);
+
 /** Every connection, and every stray, as they are on disk. No network. */
 export async function listConnections(dir: string, connections: readonly Connection[]): Promise<Connections> {
   const claimed = new Map<string, Connection>();
@@ -64,6 +68,11 @@ export async function listConnections(dir: string, connections: readonly Connect
         cloned: false,
         warnings: [`shares the folder ${name} with ${owner.publicKey.slice(0, 8)}…: give one of them an alias`],
       });
+      continue;
+    }
+    if (unusable(name)) {
+      const warning = `Windows cannot make a folder called ${name}: remove this connection, and add it again with an alias`;
+      views.push({ dir: name, connection: c, cloned: false, warnings: [warning] });
       continue;
     }
     claimed.set(name, c);
@@ -90,20 +99,20 @@ export async function refreshConnections(
   const names = new Set(connections.map((c) => dirName(c).toLowerCase()));
   for (const stray of (await entries(dir)).filter((e) => !names.has(e.toLowerCase()))) {
     // One that cannot be deleted is still listed as a stray.
-    await fs.rm(path.join(dir, stray), { recursive: true, force: true }).catch(() => undefined);
+    await fs.rm(path.join(dir, stray), { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
   }
   const problems = new Map<string, string>();
   const seen = new Set<string>();
   await Promise.all(
     connections.map(async (c) => {
       const name = dirName(c);
-      if (seen.has(name)) return;
+      if (seen.has(name) || unusable(name)) return;
       seen.add(name);
       const copy = path.join(dir, name);
       const before = await lastFetch(copy);
       try {
         if (!isRepository(copy)) {
-          await fs.rm(copy, { recursive: true, force: true });
+          await fs.rm(copy, { recursive: true, force: true, maxRetries: 5 });
           await clone(c.location, copy, branch);
         } else if (remoteUrl(copy) === c.location) await update(copy, branch);
         else {
@@ -159,14 +168,14 @@ async function withIncoming<T>(
     }
     return await use(incoming);
   } finally {
-    await fs.rm(incoming, { recursive: true, force: true });
+    await fs.rm(incoming, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
 /** Gives a checked copy its name, in place of what has it. */
 async function putInPlace(incoming: string, copy: string): Promise<void> {
-  await fs.rm(copy, { recursive: true, force: true });
-  await fs.rename(incoming, copy);
+  await fs.rm(copy, { recursive: true, force: true, maxRetries: 5 });
+  await moveDirectory(incoming, copy);
 }
 
 /** Someone's verified profile, and the name of their copy. */
@@ -179,6 +188,7 @@ interface Read {
 async function profilesOf(dir: string, connections: readonly Connection[]): Promise<Read[]> {
   const read = connections.map(async (c): Promise<Read[]> => {
     const name = dirName(c);
+    if (unusable(name)) return [];
     const profile = (await profilesIn(path.join(dir, name))).profiles.get(c.publicKey);
     return profile === undefined ? [] : [{ name, profile }];
   });
@@ -377,6 +387,10 @@ export async function connect(
       others: [],
     };
     const name = dirName(connection);
+    // On every system, because the same profile may be used on Windows later.
+    if (notForWindows(name)) {
+      throw new ConnectError(`Windows cannot make a folder called ${name}. Give them an alias.`);
+    }
 
     let updated: Profile;
     try {
@@ -470,7 +484,7 @@ export async function moveConnection(
     }
     // Another connection can have a folder of the same name, and then the copy may be theirs.
     const sharing = updated.connections.filter((l) => dirName(l).toLowerCase() === called.toLowerCase());
-    if (sharing.length === 1) {
+    if (sharing.length === 1 && !unusable(called)) {
       // The line is what counts: if this fails, the next fetch makes the copy from its address.
       await putInPlace(incoming, path.join(dir, called)).catch(() => undefined);
     }
@@ -526,9 +540,9 @@ export async function disconnect(meDir: string, identity: Identity, dir: string,
   const folder = dirName(connection);
   const shared = updated.connections.some((c) => dirName(c).toLowerCase() === folder.toLowerCase());
   const copy = path.join(dir, folder);
-  if (shared || !(await exists(copy))) return { connection, copyRemoved: false };
+  if (shared || unusable(folder) || !(await exists(copy))) return { connection, copyRemoved: false };
   try {
-    await fs.rm(copy, { recursive: true, force: true });
+    await fs.rm(copy, { recursive: true, force: true, maxRetries: 5 });
     return { connection, copyRemoved: true };
   } catch (e) {
     return { connection, copyRemoved: false, copyProblem: e instanceof Error ? e.message : String(e) };

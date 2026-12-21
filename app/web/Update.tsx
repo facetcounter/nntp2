@@ -1,5 +1,6 @@
 /** Which version of nntp2 runs, and the way to a new one. */
 import { useState } from "react";
+import { type Shell, updateByHand } from "../../src/shell.ts";
 import type { AppState } from "../types.ts";
 import { Dialog, ErrorText } from "./common.tsx";
 import { useAppState, useCheckForUpdate, useUpdateApp } from "./queries.ts";
@@ -13,7 +14,9 @@ export function Update() {
   const restart = useRestart(update.data);
   const [open, setOpen] = useState(false);
   if (state === undefined) return null;
-  const { date, target, blocked } = state;
+  const { date, blocked, apart } = state;
+  // Whoever works on nntp2 in this copy gets new code in their own way, so nothing is offered.
+  const target = apart ? undefined : state.target;
   return (
     <section className="update small" aria-label="Version" data-testid="update">
       <div role="status">
@@ -26,7 +29,7 @@ export function Update() {
         ) : (
           <p className="muted">
             {date !== undefined && <>Version of {new Date(date).toLocaleDateString()}</>}
-            {check.isSuccess && <> This is the newest version.</>}
+            {check.isSuccess && <> {state.target === undefined ? "This is the newest version." : blocked}</>}
           </p>
         )}
       </div>
@@ -49,7 +52,7 @@ export function Update() {
               Your content is not touched. The app restarts, and anything that you typed and have not posted is lost.
             </p>
           ) : (
-            <HowTo blocked={blocked} commands={state.commands} />
+            <HowTo blocked={blocked} commands={state.commands} shell={state.shell} />
           )}
           <ErrorText error={update.error} />
           <div className="row end">
@@ -99,14 +102,14 @@ function WhatIsNew({ state: { updates, origin } }: { state: AppState }) {
 }
 
 /** Why the app cannot do it, and what to run instead if that helps. */
-function HowTo({ blocked, commands }: { blocked: string; commands: readonly string[] }) {
+function HowTo({ blocked, commands, shell }: { blocked: string; commands: readonly string[]; shell: Shell }) {
   return (
     <>
       <p className="warning">{blocked}</p>
       {commands.length > 0 && (
         <>
           <p>Then run this in a terminal:</p>
-          <pre>{commands.join(" &&\n")}</pre>
+          <pre>{updateByHand(commands, shell)}</pre>
         </>
       )}
     </>

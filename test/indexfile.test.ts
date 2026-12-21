@@ -14,7 +14,7 @@ import { dirName, writeProfile } from "../src/profile.ts";
 import { encryptionOf } from "../src/seal.ts";
 import { FORMAT, InvalidFile, NewerFormat } from "../src/signed.ts";
 import { readTree, readTrees, type Tree } from "../src/tree.ts";
-import { files, git, type NewUser, newUser, publishedUser, remoteFiles, tempDir } from "./helpers.ts";
+import { files, git, type NewUser, needsLinks, newUser, publishedUser, remoteFiles, tempDir } from "./helpers.ts";
 import { IMAGES } from "./images.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -256,12 +256,16 @@ test("a missing or stale index is nothing to publish, and the next publish of an
   assert.equal(pushedIndex(user).items.size, 1);
 });
 
-test("an index that is a link or a directory stops a publish", async () => {
+test("an index that is a link stops a publish", needsLinks, async () => {
   const user = await newUser("brianKantor");
   const problems = async () => (await publishState(user.me, user.keyFile)).problems.join();
   fs.symlinkSync(user.keyFile, indexFile(user));
   assert.match(await problems(), /index\.json: the format has no file or directory by this name/);
-  fs.rmSync(indexFile(user));
+});
+
+test("an index that is a directory stops a publish", async () => {
+  const user = await newUser("brianKantor");
+  const problems = async () => (await publishState(user.me, user.keyFile)).problems.join();
   fs.mkdirSync(indexFile(user));
   fs.writeFileSync(path.join(indexFile(user), "notes.txt"), "mine");
   assert.match(await problems(), /index\.json: the format has no file or directory by this name/);

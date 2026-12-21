@@ -41,7 +41,12 @@ promise below holds. The user can ask for it with `/crypto-review`.
 5. Never overwrite an existing key file. A lost secret is a lost identity,
    and nothing can recover it. `createKeyFile` checks first and then writes
    with the `wx` flag, so a file that appears in between is not replaced.
-6. Create the key file readable by its owner only (mode `0600`).
+6. Create the key file readable by its owner only, with `createKeyFile`. The
+   mode `0600` does that, except on Windows, which ignores it. There `icacls`
+   takes every permission but the user's own off the file while it is still
+   empty, and the secret is written after that. If it fails, there is no key
+   file. Keep the file open in between, so that nobody can put another in its
+   place.
 7. Tests make their own identities with `newIdentity`. Never read the real
    key file in a test.
 

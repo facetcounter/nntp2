@@ -20,8 +20,9 @@ reader that runs in a browser with nothing installed is not written yet.
 
 ## Getting started
 
-You need a Mac or Linux. You do not need to have used a terminal, Homebrew or
-GitHub before.
+You need a Mac, Linux or Windows. You do not need to have used a terminal,
+Homebrew or GitHub before. On Windows, follow ["On Windows"](#on-windows) in
+place of steps 1 and 2.
 
 1. Open a terminal. On a Mac it is the app called Terminal. Paste this
    line into it, and press Return:
@@ -71,6 +72,42 @@ To put nntp2 somewhere else, run `export NNTP2_DIR=<folder>` before you paste
 the line. To read the script before you run it, it is
 [install/get.sh](install/get.sh). You can also clone this repository yourself
 and run `install/install.sh` in it, which is all that the line does.
+
+### On Windows
+
+You need Windows 10 or 11. nntp2 runs as a Windows program, not inside WSL.
+
+1. Open PowerShell from the Start menu, and install git:
+
+   ```
+   winget install --exact --id Git.Git --source winget
+   ```
+
+2. Open a new PowerShell window, which knows where git is, and run these one
+   at a time:
+
+   ```
+   cd ~
+   git clone https://github.com/facetcounter/nntp2.git
+   cd nntp2
+   install\install.cmd
+   ```
+
+   The installer uses winget, which comes with Windows, to get the other tools
+   nntp2 uses. Then it signs you in to GitHub, asks before it does, and starts
+   the app. It changes no settings. It is safe to run again.
+3. Go on with step 3 above.
+
+To start the app another day, double-click `start.cmd` in the `nntp2` folder,
+or run `.\start.cmd` there.
+
+Where this README says `nntp2` or `node src/cli.ts`, run `.\nntp2.cmd` in that
+folder. Give a text of one line with `-m`, and write a longer one in the app or
+pipe it from PowerShell 7. A line break ends what `-m` gets there, and the
+PowerShell that comes with Windows turns letters outside plain English into `?`
+in what it pipes. nntp2 cannot tell either.
+
+The app cannot update itself on Windows. It shows the commands to run instead.
 
 ### Updating
 
@@ -681,6 +718,7 @@ the browser reader share one implementation of the format.
 
 ```
 src/keys.ts      identities, signing and verifying (WebCrypto)
+src/shell.ts     the parts of a command for the user to copy, for PowerShell and for sh
 src/signed.ts    the signed file layout shared by items and profiles, and reading older versions of it
 src/changesets/  what takes a file from one version of the format to the next (none yet)
 src/item.ts      items
@@ -695,7 +733,7 @@ src/githubaddress.ts the addresses of repositories on GitHub, your own two, and 
 src/config.ts    configuration, and the secrets in .env (command-line tool only)
 src/github.ts    what only GitHub can do: making your content repository, listing an account's (Node only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
-src/files.ts     whether a file is there (Node only)
+src/files.ts     whether a file is there, moving a folder, and names Windows refuses (Node only)
 src/own/         your own content, one file for each part of it (Node only)
 src/own/lock.ts  letting one change to your content finish before the next begins
 src/own/write.ts putting a file in place whole, or not at all
@@ -740,6 +778,10 @@ site/            the pages on GitHub Pages: overview, verbs, cryptography, group
 install/get.sh       what the line in "Getting started" runs: gets the code, then runs install.sh
 install/install.sh   installs what nntp2 needs, sets up your terminal, and signs you in to GitHub
 install/Brewfile     the tools Homebrew installs
+install/install.cmd  runs install.ps1 on Windows, which refuses to run it directly
+install/install.ps1  does on Windows what install.sh does, with winget
+start.cmd            starts the app on Windows
+nntp2.cmd            the nntp2 command on Windows
 docs/accessibility.md  what to check by hand in the app, with the keyboard and with a screen reader
 scripts/sim.sh       runs the app for several users
 scripts/experiment.ts starts and resets a branch of everyone's content repository
@@ -844,6 +886,7 @@ same as the route sends, and an error as `{ "error": "<message>" }` on
 standard error. Read that from a script, and not the text, which is for
 people and can change. A command exits with 2 when its arguments are wrong
 and 1 when it fails. `file get` prints the bytes of the image either way.
+`nntp2 --help` prints this list, and `nntp2 post --help` the part about posts.
 
 1. `repository create` makes a public repository called `<name>` in the
    GitHub account that `gh` is signed in to, then does what
@@ -1556,6 +1599,11 @@ of what is built are in `plans/reviews/`.
 again when `mise.toml`, `install/Brewfile` or `package-lock.json` changes.
 The version of Node is pinned in `mise.toml` and managed by
 [mise](https://mise.jdx.dev/).
+
+On Windows, `install\install.cmd` does that, and `npm run check` works as it
+does elsewhere. Type `npm.cmd` for `npm`, after `mise exec --` unless mise is
+active in your shell. The scripts for simulated users, experiments, worktrees
+and the walkthrough need bash, so run those in WSL.
 
 ```
 npm run check        # formatting, lint, type check, then tests

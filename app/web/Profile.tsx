@@ -4,7 +4,9 @@ import { formatConnectionLine } from "../../src/connectionline.ts";
 import { separateAddresses } from "../../src/githubaddress.ts";
 import { PROFILE_PUBLIC } from "../../src/privacy.ts";
 import { HANDLE } from "../../src/profile.ts";
+import type { Shell } from "../../src/shell.ts";
 import type { Status } from "../types.ts";
+import { cloneByHand, copyKey, removeProfiles } from "./commands.ts";
 import { ErrorText, when } from "./common.tsx";
 import { Encryption } from "./Encryption.tsx";
 import { usePanelFocus } from "./focus.ts";
@@ -78,11 +80,10 @@ export function Profile({ status }: { status: Status }) {
  * commits only the user's own tree, so it cannot do this.
  */
 function OtherProfiles({ status }: { status: Status }) {
-  const { otherProfiles = [], meDir } = status;
+  const { otherProfiles = [], meDir, shell } = status;
   const { publicKey, handle } = status.profile!;
   // Commits as a publish does, so that git's own name and email are not published.
-  const author = `-c user.name=${handle ?? publicKey.slice(0, 16)} -c user.email=${publicKey}@nntp2.invalid`;
-  const commands = `cd ${meDir}\ngit rm -r ${otherProfiles.join(" ")}\ngit ${author} commit -m "Remove other profiles"\ngit push`;
+  const commands = removeProfiles(meDir, otherProfiles, { name: handle ?? publicKey.slice(0, 16), publicKey }, shell);
   const { result, copy } = useCopy(commands);
   if (otherProfiles.length === 0) return null;
   return (
@@ -136,7 +137,8 @@ function CopyMyInfo({ status }: { status: Status }) {
           others: [],
         });
   const { result, copy } = useCopy(line);
-  if (unreadableOrigin !== undefined) return <NoPublicAddress meDir={status.meDir} origin={unreadableOrigin} />;
+  if (unreadableOrigin !== undefined)
+    return <NoPublicAddress meDir={status.meDir} origin={unreadableOrigin} shell={status.shell} />;
   if (location === undefined) {
     return (
       <p className="muted small">
@@ -167,7 +169,7 @@ function CopyMyInfo({ status }: { status: Status }) {
 }
 
 /** Stands in for your connection info when nobody can be told where to read you, with the commands that put it right. */
-function NoPublicAddress({ meDir, origin }: { meDir: string; origin: string }) {
+function NoPublicAddress({ meDir, origin, shell }: { meDir: string; origin: string; shell: Shell }) {
   return (
     <>
       <p className="warning">
@@ -178,7 +180,7 @@ function NoPublicAddress({ meDir, origin }: { meDir: string; origin: string }) {
         These commands keep that one for publishing, and give people the other. Put in the HTTPS address yourself: your
         git host shows it beside the SSH one.
       </p>
-      <pre>{separateAddresses(meDir, origin)}</pre>
+      <pre>{separateAddresses(meDir, origin, shell)}</pre>
       <CheckAgain />
     </>
   );
@@ -325,7 +327,7 @@ function OwnRepository({ status }: { status: Status }) {
         </div>
       </form>
       <h3>Or clone it yourself</h3>
-      <pre>{`cd ${parent(status.meDir)}\ngit clone <git URL> ${base(status.meDir)}`}</pre>
+      <pre>{cloneByHand(status.meDir, status.shell)}</pre>
       <CheckAgain />
     </details>
   );
@@ -385,13 +387,13 @@ function NoKey({ status }: { status: Status }) {
           <p>Makes a new key in your content repository. Git is set to ignore it, so it is never published.</p>
           <ErrorText error={keygen.error} />
           <button onClick={() => keygen.mutate()} disabled={keygen.isPending}>
-            Create a new identity
+            {keygen.isPending ? "Making it…" : "Create a new identity"}
           </button>
         </div>
         <div>
           <h3>I already have a key</h3>
           <p>Copy your backed-up key file into place, then check again. The key never passes through this page.</p>
-          <pre>{`cd ${parent(status.keyFile)}\ncp <your backup> ${base(status.keyFile)}\nchmod 600 ${base(status.keyFile)}`}</pre>
+          <pre>{copyKey(status.keyFile, status.shell)}</pre>
           <CheckAgain />
         </div>
       </div>
@@ -455,14 +457,4 @@ export function handleIn(location: string | undefined): string | undefined {
   if (name === undefined || !name.endsWith(REPOSITORY)) return undefined;
   const handle = name.slice(0, -REPOSITORY.length);
   return HANDLE.test(handle) ? handle : undefined;
-}
-
-/** The directory a path is in. */
-export function parent(p: string): string {
-  return p.slice(0, p.lastIndexOf("/")) || "/";
-}
-
-/** The last name in a path. */
-export function base(p: string): string {
-  return p.slice(p.lastIndexOf("/") + 1);
 }

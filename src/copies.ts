@@ -6,6 +6,7 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
+import { moveDirectory } from "./files.ts";
 import { cloneStranger, isRepository, remoteUrl, update } from "./git.ts";
 import type { Item } from "./item.ts";
 import { PUBLIC_KEY } from "./keys.ts";
@@ -92,10 +93,10 @@ async function copyOne(copy: string, publicKey: string, location: string, branch
   try {
     await cloneStranger(location, incoming, branch);
     await checkCopy(incoming, publicKey);
-    await fs.rm(copy, { recursive: true, force: true });
-    await fs.rename(incoming, copy);
+    await fs.rm(copy, { recursive: true, force: true, maxRetries: 5 });
+    await moveDirectory(incoming, copy);
   } finally {
-    await fs.rm(incoming, { recursive: true, force: true });
+    await fs.rm(incoming, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
@@ -164,7 +165,7 @@ export async function deleteCopy(dir: string, publicKey: string): Promise<void> 
   const copy = copyOf(dir, publicKey);
   problems.delete(copy);
   // It is only a cache, so one that cannot be deleted does no harm.
-  await fs.rm(copy, { recursive: true, force: true }).catch(() => undefined);
+  await fs.rm(copy, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
 }
 
 /** The public keys that have a copy in `dir`. Anything else there is left alone. */

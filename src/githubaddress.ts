@@ -3,6 +3,7 @@
  * in, the one people read you at and the one you push to, and what someone may
  * type to say whom they want to read. Runs in a browser.
  */
+import { addressWord, type Shell, shellWord } from "./shell.ts";
 
 export interface GitHubRepository {
   /** The user or organisation it belongs to. */
@@ -88,10 +89,6 @@ export function sameAddress(a: string, b: string): boolean {
   return plain(a) === plain(b);
 }
 
-/** `address` as one word of a command to copy. Someone else can have written it, and a shell would run what is in it. */
-export const shellWord = (address: string): string =>
-  /^[\w@%+=:,./~-]+$/.test(address) && !address.startsWith("~") ? address : `'${address.replaceAll("'", "'\\''")}'`;
-
 /** The two addresses of your own repository. */
 export interface OwnAddresses {
   /** Where people read you. */
@@ -120,8 +117,9 @@ export function ownAddresses(given: string, push?: string): OwnAddresses {
 }
 
 /** The commands that give the clone at `meDir`, whose `origin` is the SSH address `origin`, an address to be read at. */
-export function separateAddresses(meDir: string, origin: string): string {
-  return `cd ${meDir}\ngit remote set-url --push origin ${origin}\ngit remote set-url origin <the HTTPS address>`;
+export function separateAddresses(meDir: string, origin: string, shell: Shell): string {
+  const [dir, address] = [shellWord(meDir, shell), addressWord(origin, shell)];
+  return `cd ${dir}\ngit remote set-url --push origin ${address}\ngit remote set-url origin <the HTTPS address>`;
 }
 
 /** Whom someone wants to read: an account on GitHub, or the git address of a repository anywhere. */

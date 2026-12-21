@@ -5,17 +5,20 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { resolvePath, root } from "../src/config.ts";
-import { git, ownCode, tempDir } from "./helpers.ts";
+import { git, importable, notOnWindows, ownCode, tempDir } from "./helpers.ts";
 
 test("relative paths resolve against the base, not the current directory", () => {
-  assert.equal(resolvePath("/repo", "me"), path.join("/repo", "me"));
-  assert.equal(resolvePath("/repo", "/elsewhere/me"), "/elsewhere/me");
+  assert.equal(resolvePath("/repo", "me"), path.resolve("/repo", "me"));
+  assert.equal(resolvePath("/repo", "/elsewhere/me"), path.resolve("/elsewhere/me"));
 });
 
 test("a leading ~ means the home directory", () => {
   assert.equal(resolvePath("/repo", "~/keys/id.key"), path.join(os.homedir(), "keys/id.key"));
   assert.equal(resolvePath("/repo", "~"), os.homedir());
-  assert.equal(resolvePath("/repo", "~user/x"), path.join("/repo", "~user/x"));
+  assert.equal(resolvePath("/repo", "~user/x"), path.resolve("/repo", "~user/x"));
+  // On other systems a `\` is a letter like any other.
+  const keys = process.platform === "win32" ? path.join(os.homedir(), "keys") : "/repo/~\\keys";
+  assert.equal(resolvePath("/repo", "~\\keys"), keys);
 });
 
 // Loads the config in a fresh process, so the test controls the environment
@@ -27,7 +30,7 @@ function load(env: Record<string, string>, cwd: string): Record<string, string> 
 }
 
 function loading(env: Record<string, string>, cwd = os.tmpdir()) {
-  const script = `import { config } from ${JSON.stringify(path.join(root, "src/config.ts"))};
+  const script = `import { config } from ${importable(path.join(root, "src/config.ts"))};
     console.log(JSON.stringify(config));`;
   return spawnSync(process.execPath, ["--input-type=module", "-e", script], {
     cwd,
@@ -68,14 +71,14 @@ test("environment variables override the files", () => {
     { NODE_CONFIG_DIR: committed(), NNTP2_ME_DIR: "/tmp/elsewhere", NNTP2_KEY_FILE: "~/id.key" },
     os.tmpdir(),
   );
-  assert.equal(config["meDir"], "/tmp/elsewhere");
+  assert.equal(config["meDir"], path.resolve("/tmp/elsewhere"));
   assert.equal(config["keyFile"], path.join(os.homedir(), "id.key"));
   assert.equal(config["connectionsDir"], path.join(root, "connections"));
 });
 
 test("the key file follows your content repository", () => {
   const config = load({ NODE_CONFIG_DIR: committed(), NNTP2_ME_DIR: "/tmp/elsewhere" }, os.tmpdir());
-  assert.equal(config["keyFile"], "/tmp/elsewhere/identity.key");
+  assert.equal(config["keyFile"], path.resolve("/tmp/elsewhere/identity.key"));
   assert.equal(config["connectionsDir"], path.join(root, "connections"));
 });
 
@@ -86,14 +89,15 @@ test("a connections directory where a fetch would delete something else is refus
   fs.mkdirSync(me);
   fs.mkdirSync(keys);
   const link = path.join(tempDir("links"), "user");
-  fs.symlinkSync(user, link);
+  fs.symlinkSync(user, link, "junction");
   const toCode = path.join(tempDir("links"), "src");
-  fs.symlinkSync(path.join(root, "src"), toCode);
+  fs.symlinkSync(path.join(root, "src"), toCode, "junction");
   const keyFile = path.join(keys, "id.key");
   const refused: [dir: string, names: string][] = [
     ["", "the nntp2 code"],
     [root, "the nntp2 code"],
-    [path.dirname(root), "the nntp2 code"],
+    // Often the home directory, which on Windows also holds the temporary one, with `me` in it.
+    [path.dirname(root), "is or holds"],
     [me, "your content repository"],
     [user, "your content repository"],
     [link, "your content repository"],
@@ -134,7 +138,7 @@ test("a directory of ghost copies that is, holds or is inside anything else of y
   ];
   for (const dir of [me, connections, keys]) fs.mkdirSync(dir);
   const link = path.join(tempDir("links"), "connections");
-  fs.symlinkSync(connections, link);
+  fs.symlinkSync(connections, link, "junction");
   const env = { NNTP2_ME_DIR: me, NNTP2_CONNECTIONS_DIR: connections, NNTP2_KEY_FILE: path.join(keys, "id.key") };
   const withDir = (dir: string) => {
     const NODE_CONFIG_DIR = committed();
@@ -219,7 +223,7 @@ test("a fetch with an empty connections.dir deletes nothing", () => {
 
 // What the server and the scripts ask for, in a fresh process as above.
 function serverSettings(env: Record<string, string>): unknown {
-  const script = `import * as c from ${JSON.stringify(path.join(root, "src/config.ts"))};
+  const script = `import * as c from ${importable(path.join(root, "src/config.ts"))};
     console.log(JSON.stringify([c.appPort(), c.walkthroughPort(), c.chromeSetting() ?? null,
       c.simulationDirIn("/beside"), c.experimentsDirIn("/beside")]));`;
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
@@ -232,10 +236,12 @@ function serverSettings(env: Record<string, string>): unknown {
 }
 
 test("the server and the scripts have defaults, and the environment overrides them", () => {
-  assert.deepEqual(serverSettings({}), [4000, 4200, null, "/beside/nntp2-sim", "/beside/nntp2-experiments"]);
+  // The settings are read in a process that runs in the temp directory, which on Windows can be on another drive.
+  const at = (p: string) => path.resolve(os.tmpdir(), p);
+  assert.deepEqual(serverSettings({}), [4000, 4200, null, at("/beside/nntp2-sim"), at("/beside/nntp2-experiments")]);
   assert.deepEqual(
     serverSettings({ PORT: "4100", CHROME: "/chrome", NNTP2_SIM_DIR: "/sim", NNTP2_EXPERIMENTS_DIR: "/experiments" }),
-    [4100, 4100, "/chrome", "/sim", "/experiments"],
+    [4100, 4100, path.resolve(root, "/chrome"), at("/sim"), at("/experiments")],
   );
 });
 
@@ -243,11 +249,17 @@ test("the server and the scripts have defaults, and the environment overrides th
 function walkthroughLog(env: Record<string, string>, local?: object): string {
   const dir = committed();
   if (local !== undefined) fs.writeFileSync(path.join(dir, "local.json"), JSON.stringify(local));
-  const script = `import { walkthroughLogDir } from ${JSON.stringify(path.join(root, "src/config.ts"))};
+  const script = `import { walkthroughLogDir } from ${importable(path.join(root, "src/config.ts"))};
     console.log(walkthroughLogDir());`;
   const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
     cwd: os.tmpdir(),
-    env: { PATH: process.env["PATH"] ?? "", HOME: "/home/phil", NODE_CONFIG_DIR: dir, ...env },
+    env: {
+      PATH: process.env["PATH"] ?? "",
+      HOME: "/home/phil",
+      USERPROFILE: "/home/phil",
+      NODE_CONFIG_DIR: dir,
+      ...env,
+    },
     encoding: "utf8",
   });
   assert.equal(result.status, 0, result.stderr);
@@ -256,11 +268,11 @@ function walkthroughLog(env: Record<string, string>, local?: object): string {
 
 test("the walkthrough's logs are in the checkout, unless the setting or its variable puts them elsewhere", () => {
   assert.equal(walkthroughLog({}), path.join(root, "walkthrough-runs"));
-  assert.equal(walkthroughLog({}, { walkthrough: { log: "~/runs" } }), "/home/phil/runs");
+  assert.equal(walkthroughLog({}, { walkthrough: { log: "~/runs" } }), path.resolve(root, "/home/phil/runs"));
   assert.equal(walkthroughLog({}, { walkthrough: { log: "../runs" } }), path.resolve(root, "../runs"));
   assert.equal(
     walkthroughLog({ NNTP2_WALKTHROUGH_LOG: "/shared/runs" }, { walkthrough: { log: "~/runs" } }),
-    "/shared/runs",
+    path.resolve(root, "/shared/runs"),
   );
 });
 
@@ -272,7 +284,7 @@ test("a bad port stops what uses it, and no other command", () => {
 });
 
 // Neither run gets as far as starting a server.
-test("sim.sh takes its settings from the same files", () => {
+test("sim.sh takes its settings from the same files", notOnWindows("sim.sh is a bash script"), () => {
   const dir = committed();
   fs.writeFileSync(path.join(dir, "local.json"), JSON.stringify({ simulation: { dir: "/no/such/sim" } }));
   const sim = (env: Record<string, string>) =>

@@ -3,7 +3,11 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { type TestContext, test } from "node:test";
+import { type TestContext, test as anywhere } from "node:test";
+import { testsNotOnWindows } from "./helpers.ts";
+
+// get.sh is a bash script, which Windows does not run. The last test only reads it.
+const test = testsNotOnWindows("get.sh is a bash script");
 
 const script = path.resolve(import.meta.dirname, "../install/get.sh");
 const REPO = "https://github.com/facetcounter/nntp2.git";
@@ -164,7 +168,7 @@ test("a download that was cut short runs nothing", (t) => {
   assert.deepEqual(fs.readdirSync(home), []);
 });
 
-test("the README and the script give the same line", () => {
+anywhere("the README and the script give the same line", () => {
   const line = /^#? *(bash -c "\$\(curl .*\)")$/m;
   const readme = fs.readFileSync(path.resolve(import.meta.dirname, "../README.md"), "utf8");
   const inScript = line.exec(fs.readFileSync(script, "utf8"))?.[1];

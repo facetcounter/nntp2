@@ -51,8 +51,10 @@ A `.cmd` file does not have that limit. So:
 3. `start.cmd` at the root changes to its own directory and runs
    `mise exec -- node app/server.ts`. It can be double-clicked. If mise is
    not found, it says to run `install\install.cmd`, then open a new window.
-4. `nntp2.cmd` at the root does the same with `src/cli.ts` and the arguments
-   it was given.
+4. `nntp2.cmd` at the root runs `src/cli.ts` with the arguments it was
+   given. It stays in the directory the user is in, because the file of an
+   `--image` is looked for there, and takes the version of Node from
+   `mise.toml`.
 
 The README's steps for Windows are then `winget install Git.Git`, a new
 window, `git clone`, `install\install.cmd` and `start.cmd`.
@@ -64,6 +66,7 @@ folder. Inside the user's own folder those are fine. In a folder such as
 `C:\nntp2` they can let every account on the computer read it.
 
 1. On Windows, `createKeyFile` makes the file empty with `wx`, runs
+   `icacls <file> /reset`, then
    `icacls <file> /inheritance:r /grant:r *<SID>:F` with the user's SID from
    `whoami /user /fo csv /nh`, and only then writes the secret. A SID is the
    same in every language, and needs no quoting.
@@ -129,17 +132,72 @@ reason it cannot update by itself, and shows `git pull --ff-only`,
 `install\install.cmd` and `start.cmd`. Whichever of the two plans is built
 second does this.
 
+### Found on a real Windows computer
+
+The first run of "Done when", on Windows 10 Home with PowerShell 5.1 and
+4 cores, installed and started without getting stuck, and `icacls` showed one
+account on the key file. It found these. Two are fixed already: gh's question
+about an expiring token, by `--no-expiring` when gh knows it, and "Start the
+app now?", which is gone, so the app starts at a terminal. A clone that
+already holds an identity is the plan `existing-identity`, on every system.
+
+1. Ctrl-C in `start.cmd` stops the app, then cmd asks "Terminate batch job
+   (Y/N)?", then `pause` says "Press any key to continue". Skip `pause` when
+   the code is the one Ctrl-C gives, `-1073741510`, or 58, which is what
+   mise makes of it. cmd's own question cannot
+   be turned off, so the line "Press Ctrl-C to stop it." says to answer Y.
+2. `nntp2 --help` prints the usage on stderr and exits 2, as for a wrong
+   argument. `--help`, `-h` and `help` print it on stdout and exit 0, on every
+   system.
+3. "A new version of nntp2 is available", in `app/web/Update.tsx`, shows on a
+   checkout that is not on `main`, though the app says it updates only `main`.
+   Show it only when the app could update, or when it says how to.
+4. "Create a new identity" shows nothing while it works, for several seconds
+   on a slow computer. It reads "Making it…" and is disabled, as "Make my
+   repository" does in `Profile.tsx`.
+5. npm's notice that a new npm is available comes through
+   `npm.cmd ci --loglevel=error | Out-Null`, because it goes to stderr. Pass
+   `--no-update-notifier`, in `install.ps1` and in `install.sh`.
+
 ## Steps
 
 1. `check.yml`, and a `.gitattributes` for this repository:
    `* text=auto eol=lf` and `*.cmd text eol=crlf`. Bash scripts do not run
    with Windows line endings, and the tests that read `docs/` and `plans/`
    split on `\n`. Ask the user to push, and read what fails on Windows.
+   The first run failed about 85 tests on Windows, most of them because of
+   how the tests are written, not because of nntp2. Step 1b fixes those
+   before the steps below, so that each later step shows its own failures.
+   Step 1b makes the suite run on Windows, in this order:
+   1. `test/onechange.test.ts` hangs until the job's 30 minutes are up.
+      Find why, and fix it first.
+   2. Paths in the tests: `node -e` given `D:\…` as a module address
+      (use `pathToFileURL`), backslashes written unescaped into a
+      gitconfig or a `mise.toml`, and paths compared with `/`.
+   3. Tests of bash scripts and tests whose stand-ins for programs are
+      shell scripts are skipped on Windows, as "What is supported" says.
+      Their own subject still runs there through the other tests.
+   4. git's "fatal: no path specified" from `test/gitfaults.test.ts` and
+      `test/slowclone.test.ts`.
+   5. What is left: the file lists in `test/discard.test.ts` and
+      `test/update.test.ts`, `test/bytes.test.ts`, a folder name with `"`
+      in `test/keyincommits.test.ts`, `test/askinggit.test.ts`, and first of
+      these the server test that gets 200 for `config/default.json`, which
+      must be shown to be the test's fault and not a file served from
+      beside `me/`.
+   Failures that steps 2 to 5 name, such as `0600` and `process.execve`,
+   wait for those steps.
 2. "Git" and "Files and folders".
 3. The key file.
-4. `shell`, `commands.ts` and the message in `src/cli.ts`.
+4. `shell`, `commands.ts` and the message in `src/cli.ts`, then "Updating
+   from the app": the update plan is built, so this plan does that part. On
+   Windows, `process.execve` is missing and `execFile("npm")` cannot start
+   `npm.cmd`, so the app counts Windows as a reason it cannot update by
+   itself, and shows its commands.
 5. `install.cmd`, `install.ps1`, `start.cmd` and `nntp2.cmd`.
 6. The docs, then "Done when" on a real Windows computer.
+7. What that found: "Found on a real Windows computer", and the tests that
+   failed there, then "Done when" again.
 
 ## Tests
 

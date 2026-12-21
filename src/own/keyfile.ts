@@ -2,9 +2,11 @@
  * The user's key file: making it, reading it, and keeping it out of git.
  * Takes every path as an argument. See `src/config.ts` for where they are.
  */
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { exists, isMissing } from "../files.ts";
+import { promisify } from "node:util";
+import { exists, isMissing, shellHere } from "../files.ts";
 import {
   blobNames,
   type Committed,
@@ -16,6 +18,7 @@ import {
   unpushedFiles,
 } from "../git.ts";
 import { type Identity, loadIdentity, newIdentity } from "../keys.ts";
+import { inTurn, shellWord } from "../shell.ts";
 import { changing } from "./lock.ts";
 import { replaceFile } from "./write.ts";
 
@@ -25,15 +28,16 @@ export function inside(dir: string, file: string): boolean {
   return rel !== "" && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
 }
 
-/** `text` as one word of a shell command. */
-const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
+/** One line that goes to `dir` and runs `commands` there, and runs none of them when it cannot go there. */
+const runIn = (dir: string, ...commands: string[]) =>
+  inTurn([`cd ${shellWord(dir, shellHere())}`, ...commands], shellHere());
 
 const notIgnored = (meDir: string, keyFile: string) =>
   `git does not ignore ${keyFile}. Add it to ${path.join(meDir, ".gitignore")}.`;
 
 const tracked = (meDir: string, rel: string) =>
   "Git tracks your key file. This command makes it stop, and keeps the file: " +
-  `cd ${quoted(meDir)} && git rm --cached ${quoted(rel)}`;
+  runIn(meDir, `git rm --cached ${shellWord(rel, shellHere())}`);
 
 /**
  * Throws unless git ignores the key file and does not track it. A key file
@@ -73,10 +77,10 @@ export async function keyInUnpushed(meDir: string, keyFile: string, tip = "HEAD"
   if (!held) return undefined;
   const base = publishedBase(meDir);
   // `read-tree` and not `rm --cached`, which refuses when a file has changed since the commit.
-  const undo = base === undefined ? "git update-ref -d HEAD && git read-tree --empty" : `git reset ${base}`;
+  const undo = base === undefined ? ["git update-ref -d HEAD", "git read-tree --empty"] : [`git reset ${base}`];
   return (
     "A commit that is not published yet holds your private key. This command undoes the commits that are not " +
-    `published, and your files stay as they are: cd ${quoted(meDir)} && ${undo}`
+    `published, and your files stay as they are: ${runIn(meDir, ...undo)}`
   );
 }
 
@@ -141,9 +145,42 @@ export async function createKeyFile(meDir: string, keyFile: string): Promise<Ide
     const identity = await newIdentity();
     await fs.mkdir(path.dirname(keyFile), { recursive: true });
     // "wx" fails if the file appeared since the check above.
-    await fs.writeFile(keyFile, identity.secret + "\n", { flag: "wx", mode: 0o600 });
+    const file = await fs.open(keyFile, "wx", 0o600);
+    // Open until the end: where others can change the folder, the name could come to mean a file of theirs.
+    try {
+      if (process.platform === "win32") await ownerOnlyOnWindows(keyFile);
+      await file.writeFile(identity.secret + "\n");
+    } catch (e) {
+      await file.close();
+      await fs.rm(keyFile, { force: true });
+      throw e;
+    }
+    await file.close();
     return identity;
   });
+}
+
+/**
+ * Takes away every permission on `file` but the user's own. Windows ignores a
+ * mode, and a new file has the permissions of its folder, which can let every
+ * account on the computer read it. Call it before the secret is in the file.
+ */
+async function ownerOnlyOnWindows(file: string): Promise<void> {
+  // By their full paths, because Git for Windows has a `whoami` of its own.
+  const run = (program: string, args: readonly string[]) =>
+    promisify(execFile)(path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", program), args);
+  try {
+    const { stdout } = await run("whoami.exe", ["/user", "/fo", "csv", "/nh"]);
+    // The same in every language, unlike the name of an account.
+    const sid = /"(S-[\d-]+)"\s*$/.exec(stdout)?.[1];
+    if (sid === undefined) throw new Error("whoami gave no SID");
+    // Windows can also give a new file permissions of its own, which turning off the folder's would leave.
+    await run("icacls.exe", [file, "/reset"]);
+    await run("icacls.exe", [file, "/inheritance:r", "/grant:r", `*${sid}:F`]);
+  } catch (e) {
+    const why = e instanceof Error ? e.message.trim() : String(e);
+    throw new Error(`could not make ${file} readable by you alone, so no key was written: ${why}`, { cause: e });
+  }
 }
 
 /** Loads the identity in a key file. */
