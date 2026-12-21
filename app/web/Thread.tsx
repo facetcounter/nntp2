@@ -3,19 +3,21 @@ import { whoCanRead } from "../../src/privacy.ts";
 import type { ItemView, MissingView, MotionView, ThreadView } from "../types.ts";
 import { Acknowledgements } from "./Acknowledgements.tsx";
 import { CheckGhosts } from "./CheckGhosts.tsx";
-import { when } from "./common.tsx";
 import { moveFocus } from "./focus.ts";
 import { GhostAuthor } from "./Ghost.tsx";
 import { everyVersion, versionOf } from "./itemKey.ts";
 import { Markdown } from "./Markdown.ts";
 import { Motion } from "./Motion.tsx";
-import { Own } from "./Own.tsx";
+import { EditOwn, OwnControls } from "./Own.tsx";
 import { Respond } from "./Respond.tsx";
 import { StandIn } from "./StandIn.tsx";
 import { Trustmark, TrustmarkLines } from "./Trustmarks.tsx";
 import type { FeedActions } from "./useFeedActions.ts";
+import { useOwn } from "./useOwn.ts";
+import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PublicKey } from "./ui/PublicKey.tsx";
+import { Time } from "./ui/Time.tsx";
 
 /** Replies indent under their parent up to this depth, and no further. */
 const MAX_INDENT = 4;
@@ -26,7 +28,8 @@ export function threadKey(t: ThreadView): string {
 }
 
 /**
- * One item or placeholder, what it can do, and its replies under it.
+ * One item or placeholder, the one line of what can be done with it, and its
+ * replies under it.
  * `parentVersion` is the version shown of the item this replies to.
  */
 export function Thread(props: {
@@ -44,6 +47,9 @@ export function Thread(props: {
   const [looked, setLooked] = useState<string>();
   const spot = useRef<HTMLDivElement>(null);
   const isItem = thread.item !== undefined;
+  const what = thread.motion !== undefined ? "motion" : depth === 0 ? "post" : "reply";
+  // Here and not beside the item, so that editing it leaves a reply that is being written under it.
+  const own = useOwn(thread.item, what === "post", actions);
   useLayoutEffect(() => {
     // The button is gone once the reply is in its place, whichever comes first. The focus stays here, in the thread.
     if (looked !== undefined && isItem) moveFocus(null, spot.current);
@@ -52,19 +58,16 @@ export function Thread(props: {
     <li data-testid="thread" hidden={props.hidden}>
       <div ref={spot} tabIndex={-1} className="spot">
         {thread.item !== undefined ? (
-          <Own
-            item={thread.item}
-            what={thread.motion !== undefined ? "motion" : depth === 0 ? "post" : "reply"}
-            actions={actions}
-          >
+          own.mode === "edit" ? (
+            <EditOwn item={thread.item} what={what} own={own} />
+          ) : (
             <Item
               item={thread.item}
               toVersion={thread.toVersion}
               parentVersion={parentVersion}
               motion={thread.motion}
-              beside={depth === 0 ? <CheckGhosts post={thread.item} ghosts={hasGhosts(thread)} /> : undefined}
             />
-          </Own>
+          )
         ) : thread.motion !== undefined ? (
           <GoneMotion missing={thread.missing!} motion={thread.motion} />
         ) : thread.missing!.ghost !== undefined ? (
@@ -76,12 +79,18 @@ export function Thread(props: {
       </div>
       <TrustmarkLines marks={thread.trustmarks} />
       <Respond reactions={thread.reactions} refKey={ref} isPrivate={thread.item?.private} actions={actions}>
+        {thread.item?.mine && own.mode !== "edit" && (
+          <OwnControls item={thread.item} what={what} own={own} actions={actions} />
+        )}
         {/* A ghost's file is in no copy here, and a vote has an answer of its own. */}
         {thread.item !== undefined && !thread.item.mine && !thread.item.ghost && thread.motion === undefined && (
           <Trustmark item={thread.item} what={depth === 0 ? "post" : "reply"} marks={thread.trustmarks} />
         )}
+        {depth === 0 && thread.item !== undefined && <CheckGhosts post={thread.item} ghosts={hasGhosts(thread)} />}
+        {thread.item !== undefined && (
+          <Acknowledgements item={thread.item} acknowledgements={thread.acknowledgements} />
+        )}
       </Respond>
-      {thread.item !== undefined && <Acknowledgements item={thread.item} acknowledgements={thread.acknowledgements} />}
       {thread.replies.length > 0 && (
         <ul className={depth < MAX_INDENT ? "replies" : "replies flat"}>
           {thread.replies.map((r) => (
@@ -116,33 +125,25 @@ export function Item(props: {
   toVersion?: number | undefined;
   parentVersion?: number | undefined;
   motion?: MotionView | undefined;
-  /** What goes beside the title, or where a title would be: "Check for ghosts" on the post that starts a thread. */
-  beside?: React.ReactNode;
 }) {
-  const { item, toVersion, parentVersion, motion, beside } = props;
+  const { item, toVersion, parentVersion, motion } = props;
   const readers = whoCanRead(item);
   const toEarlier = toVersion !== undefined && parentVersion !== undefined && toVersion < parentVersion;
   return (
-    <div className={item.ghost ? "by-ghost" : undefined}>
-      <div className="small">
-        {item.ghost ? <GhostAuthor item={item} /> : <Author name={item.name} publicKey={item.author} />}
-        <span className="muted">
-          · {when(item.created)}
-          {item.edited && " · edited"}
-          {toVersion !== undefined && (toEarlier ? " · to an earlier version" : ` · to version ${toVersion}`)}
-        </span>
-      </div>
-      {readers !== undefined && (
-        <p className="private small">
-          <strong>Private.</strong> {readers}
-        </p>
-      )}
-      {(item.title !== undefined || beside !== undefined) && (
-        <div className="beside-title">
-          {item.title !== undefined && <h3>{item.title}</h3>}
-          {beside}
-        </div>
-      )}
+    <div className={item.ghost ? "item by-ghost" : "item"}>
+      <Meta>
+        {item.ghost ? <GhostAuthor item={item} /> : <Author name={item.name} publicKey={item.author} />} ·{" "}
+        <Time at={item.created} />
+        {item.edited && " · edited"}
+        {toVersion !== undefined && (toEarlier ? " · to an earlier version" : ` · to version ${toVersion}`)}
+        {readers !== undefined && (
+          <>
+            {" · "}
+            <strong>Private.</strong> {readers}
+          </>
+        )}
+      </Meta>
+      {item.title !== undefined && <h3>{item.title}</h3>}
       {motion !== undefined ? (
         <Motion motion={motion} />
       ) : item.text !== undefined ? (
@@ -158,7 +159,7 @@ export function Item(props: {
           <p className="text">{item.text}</p>
         )
       ) : (
-        <p className="muted small">This item is {item.type}, which the app cannot show.</p>
+        <Meta>This item is {item.type}, which the app cannot show.</Meta>
       )}
     </div>
   );
@@ -167,10 +168,10 @@ export function Item(props: {
 /** A vote whose motion was removed: its question is the one that its results keep, with proof. */
 function GoneMotion({ missing, motion }: { missing: MissingView; motion: MotionView }) {
   return (
-    <div>
-      <p className="missing small muted">
+    <div className="item">
+      <Meta>
         A vote by <Author name={missing.name} publicKey={missing.author} />, who removed it.
-      </p>
+      </Meta>
       <h3>{motion.title}</h3>
       <Motion motion={motion} />
     </div>
@@ -180,10 +181,10 @@ function GoneMotion({ missing, motion }: { missing: MissingView; motion: MotionV
 /** Where content that something here responds to would be. */
 function Missing({ missing }: { missing: MissingView }) {
   return (
-    <p className="missing small muted">
+    <Meta>
       Something by <Author name={missing.name} publicKey={missing.author} /> that is not here. It may be removed, not
       fetched yet, or from someone you have no connection to.
-    </p>
+    </Meta>
   );
 }
 

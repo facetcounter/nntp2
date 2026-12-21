@@ -26,7 +26,9 @@ async function draw(threads: readonly ThreadView[], chosen: readonly ConnectionV
       kind={threads.some((t) => t.motion !== undefined) ? "votes" : "posts"}
     />,
   );
-  await waitFor(() => expect(shown.container.querySelector(".card > ul, .card > p.muted")).not.toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByTestId("threads") ?? screen.queryByText(/^No (posts|votes) yet/)).not.toBeNull(),
+  );
   return { ...shown, clear };
 }
 
@@ -40,6 +42,9 @@ const said = () =>
     .getAllByRole("status")
     .map((s) => s.textContent)
     .join("");
+/** What "React" offers before every emoji is asked for. */
+const OFFERED = ["👍", "❤️", "😂", "🎉", "😮", "😢"];
+const isOffered = (emoji: string) => screen.queryByRole("button", { name: `React with ${emoji}` }) !== null;
 const reaction = (emoji: string, people: readonly string[], change: Partial<ReactionView> = {}): ReactionView => ({
   emoji,
   count: people.length,
@@ -204,12 +209,15 @@ describe("responding", () => {
       signed({ missing: { ref: `${PHIL}/gone`, author: PHIL }, replies: [], reactions: [reaction("👍", [ME])] }),
     );
     expect(screen.queryByTestId("all-emoji"), "the picker is not drawn yet").toBeNull();
+    expect(isOffered("👍"), "nor are the first few").toBe(false);
+    await user.click(press("React"));
+    expect(OFFERED.map(isOffered)).toEqual(OFFERED.map(() => true));
     await user.click(press("React with 👍"));
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "React with 👍" }), "it is not offered twice").toBeNull(),
     );
     expect(press("👍 1").getAttribute("aria-pressed")).toBe("true");
-    expect(document.activeElement).toBe(press("More emoji"));
+    expect(document.activeElement).toBe(press("React"));
     expect(api.react).toHaveBeenCalledExactlyOnceWith({ ref: `${PHIL}/gone`, emoji: "👍" });
   });
 
@@ -229,20 +237,23 @@ describe("responding", () => {
   });
 
   test("an emoji that is already there is not offered again", async () => {
-    await draw([thread(item(BRIAN, "post"), [], [reaction("👍", [PHIL])])]);
+    const { user } = await draw([thread(item(BRIAN, "post"), [], [reaction("👍", [PHIL])])]);
+    await user.click(press("React"));
     expect(screen.queryByRole("button", { name: "React with 👍" })).toBeNull();
     expect(screen.getByRole("button", { name: "React with 🎉" })).toBeDefined();
   });
 
-  test("the picker with every emoji opens from its button, adds what is chosen and closes", async () => {
+  test('"More emoji" shows every other one, adds what is chosen and closes', async () => {
     const { user } = await draw([thread(item(BRIAN, "post"))]);
     vi.mocked(api.react).mockResolvedValue(signed(thread(item(BRIAN, "post"), [], [reaction("🦔", [ME])])));
+    await user.click(press("React"));
     await user.click(press("More emoji"));
+    expect(press("More emoji").getAttribute("aria-expanded")).toBe("true");
     await user.click(screen.getByTestId("all-emoji"));
     expect(api.react).toHaveBeenCalledExactlyOnceWith({ ref: `${BRIAN}/post/1`, emoji: "🦔" });
     await waitFor(() => expect(screen.queryByTestId("all-emoji")).toBeNull());
     expect(press("🦔 1")).toBeDefined();
-    expect(document.activeElement).toBe(press("More emoji"));
+    expect(document.activeElement).toBe(press("React"));
   });
 
   test("a reaction is called what it shows and who added it, and is pressed when it is yours", async () => {

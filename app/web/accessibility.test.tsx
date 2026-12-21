@@ -139,6 +139,7 @@ test("an open edit, an open reply, the emoji to add, acknowledgements and a trus
   await user.click(press("Cancel"));
   await user.click(press("Edit"));
   await user.click(press("Reply"));
+  await user.click(press("React"));
   await user.click(press("More emoji"));
   await expectAccessible(container);
 });

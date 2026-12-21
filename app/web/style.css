@@ -50,7 +50,7 @@
 body {
   margin: 0;
   font:
-    0.9375rem/1.5 system-ui,
+    var(--text) / 1.45 system-ui,
     -apple-system,
     "Segoe UI",
     sans-serif;
@@ -182,7 +182,10 @@ header .wordmark {
 }
 /* The room at the end is here: under the layout, it would push the left column up at the end of the page. */
 .column {
-  padding: var(--s3) 0 var(--s6);
+  padding: var(--s3) 0;
+}
+.column > main > .ui-section:first-child {
+  margin-top: 0;
 }
 /* Every change that an update brings. There can be many. */
 .updates {
@@ -333,12 +336,12 @@ select {
   display: block;
   width: 100%;
   box-sizing: border-box;
-  margin-top: 4px;
+  margin-top: var(--s1);
   font: inherit;
   font-weight: 400;
-  padding: 6px 8px;
+  padding: var(--s1) var(--s2);
   border: 1px solid var(--field);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--bg);
   color: var(--ink);
 }
@@ -346,8 +349,7 @@ select {
   color: var(--muted);
   opacity: 1;
 }
-input[hidden],
-.posts[hidden] {
+input[hidden] {
   display: none;
 }
 form .row {
@@ -459,9 +461,6 @@ button.choose[aria-pressed="true"] {
 .copy-info p {
   margin: 6px 0 0;
 }
-.filtered {
-  margin: 0 0 8px;
-}
 .end {
   justify-content: flex-end;
   margin-top: 16px;
@@ -567,8 +566,8 @@ button.summary:hover {
   box-sizing: border-box;
   max-width: calc(100vw - 32px);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px 16px;
+  border-radius: var(--radius);
+  padding: var(--s2) var(--s3);
   background: var(--card);
   color: var(--ink);
 }
@@ -750,19 +749,13 @@ button.summary:hover {
   font-family: var(--mono);
   word-break: break-all;
 }
-.compose {
-  margin-top: 8px;
-}
 /* While it is saved. The delay keeps a quick save from flickering. */
 .compose[aria-busy="true"] {
   opacity: 0.6;
   transition: opacity 0.2s 0.2s;
 }
-.card.compose {
-  margin-top: 0;
-}
-.compose textarea {
-  margin-top: 8px;
+.compose > textarea {
+  resize: vertical;
 }
 .compose .row {
   flex-wrap: wrap;
@@ -784,35 +777,38 @@ button.summary:hover {
   background: var(--bg);
 }
 .replies > li {
-  padding: 6px 0;
+  padding-top: var(--s1);
 }
-.posts h3 {
-  margin: 4px 0 0;
+/* A post, a reply or a vote. Its title is as large as its text, so that it reads as part of it. */
+.item h3 {
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
 }
-.posts .private {
-  margin: 4px 0 0;
-}
-.posts .text {
+.item .text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  margin: 4px 0 0;
+  margin: 0;
 }
 .markdown,
 .tags {
   overflow-wrap: anywhere;
 }
 .markdown > * {
-  margin: 6px 0 0;
+  margin: var(--s2) 0 0;
+}
+.markdown > :first-child {
+  margin-top: 0;
 }
 .markdown h4 {
-  font-size: 0.875rem;
+  font-size: var(--text);
 }
 .markdown ul,
 .markdown ol {
-  padding-left: 22px;
+  padding-left: var(--s6);
 }
 .markdown li p {
-  margin: 4px 0 0;
+  margin: var(--s1) 0 0;
 }
 .markdown .task-list-item {
   list-style: none;
@@ -820,11 +816,11 @@ button.summary:hover {
 .markdown input {
   display: inline-block;
   width: auto;
-  margin: 0 4px 0 -18px;
+  margin: 0 var(--s1) 0 calc(-1 * var(--s4));
 }
 .markdown blockquote {
-  border-left: 3px solid var(--line);
-  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  padding-left: var(--s2);
   color: var(--muted);
 }
 .markdown table {
@@ -835,72 +831,42 @@ button.summary:hover {
 .markdown th,
 .markdown td {
   border: 1px solid var(--line);
-  padding: 3px 8px;
+  padding: var(--s1) var(--s2);
   text-align: left;
 }
 .markdown img {
   display: block;
   max-width: 100%;
   max-height: 480px;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 .chosen {
   display: flex;
-  gap: 12px;
-  margin-top: 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 8px;
+  gap: var(--s3);
+  margin-top: var(--s2);
 }
 .chosen > img {
   width: 96px;
   height: 96px;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--radius);
 }
 .chosen > div {
   flex: 1;
 }
-.chosen p {
-  margin: 6px 0 0;
-}
 .replies {
   list-style: none;
-  padding: 0 0 0 16px;
-  margin: 8px 0 0;
-  border-left: 2px solid var(--line);
+  padding: 0 0 0 var(--s3);
+  margin: 0;
+  border-left: 1px solid var(--line);
 }
 .replies.flat {
   padding-left: 0;
   border-left: none;
 }
-.respond {
-  margin-top: 6px;
-}
-.respond .row {
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-}
-/* The buttons of the reply form, which the rule above would pull up against its text box. */
-.respond .compose .row {
-  gap: 8px;
-  margin-top: 8px;
-}
-button.reaction {
-  padding: 1px 8px;
-  font-size: 0.8125rem;
-  background: transparent;
-  color: var(--ink);
-  border-color: var(--field);
-  border-radius: 12px;
-}
-/* The picker with every emoji fills its popover, and takes its colours from the theme. */
-.picker {
-  padding: 0;
-  overflow: hidden;
-}
+/* Every emoji, in the colours of the theme. */
 emoji-picker {
+  margin-top: var(--s2);
   --background: var(--card);
   --border-color: var(--line);
   --button-hover-background: var(--raised);
@@ -914,10 +880,6 @@ emoji-picker {
   max-width: 100%;
   max-height: min(24rem, 70vh);
 }
-button.reaction.mine {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-}
 button.link {
   background: none;
   border: none;
@@ -925,20 +887,16 @@ button.link {
   font-weight: 400;
   padding: 0 4px;
 }
-.missing {
-  font-style: italic;
-  margin: 0;
-}
 /* The ghost beside a name, with the number of people answered in the last fetch. */
 .ghost-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: var(--s1);
   min-width: 1.5rem;
   min-height: 1.5rem;
   color: var(--ghost);
-  font-size: 0.8125rem;
+  font-size: var(--meta);
   text-decoration: none;
   vertical-align: middle;
 }
@@ -957,62 +915,21 @@ button.ghost-mark {
 }
 .ghost-list ul {
   list-style: none;
-  margin: 8px 0 0;
-  padding: 8px 0 0;
-  border-top: 1px solid var(--raised);
+  margin: var(--s2) 0 0;
+  padding: var(--s2) 0 0;
+  border-top: 1px solid var(--line);
 }
 .ghost-list li + li {
-  margin-top: 4px;
+  margin-top: var(--s1);
 }
 /* What someone you do not follow wrote. The word "ghost" is there too, for a screen reader. */
 .by-ghost {
-  border-left: 3px solid var(--ghost);
-  padding-left: 10px;
+  border-left: 2px solid var(--ghost);
+  padding-left: var(--s2);
 }
 .by-ghost .author,
-.by-ghost .author a,
 .by-ghost .author code {
   color: var(--ghost);
-}
-/* Where a missing reply by a ghost would be, in the thread that the answers to it name. */
-.stand-in p {
-  margin: 0 0 2px;
-}
-.stand-in .row {
-  flex-wrap: wrap;
-}
-.trustmarks p {
-  margin: 4px 0 0;
-}
-.acknowledgements .row {
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-}
-.acknowledgements p {
-  margin: 4px 0 0;
-}
-.beside-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 12px;
-}
-.beside-title h3 {
-  flex: 1;
-  min-width: 0;
-}
-.beside-title .check-ghosts {
-  margin-left: auto;
-  text-align: right;
-}
-.check-ghosts .row {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.check-ghosts p {
-  margin: 2px 0 0;
 }
 .ghost {
   margin-top: 16px;
@@ -1107,10 +1024,6 @@ button.ghost-mark {
 .group > p {
   margin: 8px 0 0;
 }
-.own {
-  gap: 0;
-  margin-top: 2px;
-}
 .copy-info pre {
   white-space: pre-wrap;
   word-break: break-all;
@@ -1125,27 +1038,19 @@ button.small {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.motion fieldset {
-  margin: 8px 0 0;
-  padding: 0;
-  border: 0;
-}
-.motion fieldset .check {
-  margin-top: 4px;
-}
-.motion .warning {
-  display: block;
-}
 .tally {
-  margin: 4px 0;
-  padding-left: 20px;
+  list-style: none;
+  margin: var(--s1) 0;
+  padding: 0;
 }
-.waiting {
-  margin: 8px 0 0;
+/* The box for one option of a vote, and the control that takes it out. */
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
 }
-.waiting ul {
-  margin: 0;
-  padding-left: 20px;
+.option > .ui-act {
+  flex: none;
 }
 .compose label {
   display: block;
@@ -1155,7 +1060,7 @@ button.small {
   display: flex;
 }
 .compose details {
-  margin-top: 8px;
+  margin-top: var(--s3);
 }
 
 /*
@@ -1166,13 +1071,13 @@ button.small {
   display: none;
 }
 .ui-section {
-  margin: var(--s4) 0;
+  margin: var(--s3) 0;
 }
 .ui-label {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  margin-bottom: var(--s2);
+  margin-bottom: var(--s1);
 }
 /* The label, and the line that fills what is left. */
 .ui-label > :is(h2, h3) {
@@ -1197,11 +1102,13 @@ button.small {
   margin: 0;
   padding: 0;
 }
+/* Less under it: a row often ends with a line of controls, which has room of its own. */
 .ui-rows > li {
-  padding: var(--s2) 0;
+  padding: var(--s2) 0 var(--s1);
   overflow-wrap: anywhere;
 }
-.ui-rows > li + li {
+/* Between those that show: the first of them has none over it. */
+.ui-rows > li:not([hidden]) ~ li {
   border-top: 1px solid var(--line);
 }
 .ui-row {
@@ -1220,9 +1127,12 @@ button.small {
   margin: 0;
   font-family: var(--mono);
   font-size: var(--meta);
-  line-height: 1.7;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+/* Who wrote it, and what else must not be missed. */
+.ui-meta strong {
+  color: var(--ink);
 }
 .ui-actions {
   display: flex;
@@ -1231,7 +1141,18 @@ button.small {
   gap: 0 var(--s3);
 }
 :is(form, dialog) > .ui-actions {
-  margin-top: var(--s3);
+  margin-top: var(--s2);
+}
+/* What came of a press is under the line, and what a press would do is at its end. */
+.ui-actions > [role="status"] {
+  order: 1;
+  flex-basis: 100%;
+}
+.ui-actions > .ui-hint {
+  flex: 1;
+  min-width: 12rem;
+  margin: 0;
+  text-align: right;
 }
 .ui-act {
   display: inline-flex;
@@ -1339,16 +1260,13 @@ button.small {
   font-size: var(--meta);
 }
 .ui-field > :is(input, textarea, select) {
-  margin-top: var(--s1);
-  padding: var(--s1) var(--s2);
-  border-radius: var(--radius);
   font-size: var(--text);
 }
 .ui-field > [aria-invalid="true"] {
   border-color: var(--err);
 }
 .ui-hint {
-  margin-top: var(--s1);
+  margin: var(--s1) 0 0;
   font-size: var(--meta);
   color: var(--muted);
 }
@@ -1362,6 +1280,12 @@ button.small {
   font-family: var(--mono);
   font-size: var(--meta);
   font-weight: 600;
+}
+.ui-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s3);
+  margin: 0;
 }
 .ui-choice > label {
   display: flex;

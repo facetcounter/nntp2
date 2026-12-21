@@ -2,18 +2,21 @@ import { trustmarkLines } from "../../src/privacy.ts";
 import type { ItemView, TrustmarkView } from "../types.ts";
 import { SameReaders } from "./Readers.tsx";
 import { useTrustmark } from "./useTrustmark.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
+import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
 
 /** Above the reactions: who marked the text shown as trustworthy, and who another text. Nothing when nobody did. */
 export function TrustmarkLines({ marks }: { marks: readonly TrustmarkView[] | undefined }) {
   const { shown, other } = trustmarkLines(marks);
-  if (shown === undefined && other === undefined) return null;
   return (
-    <div className="trustmarks small">
-      {shown !== undefined && <p>{shown}</p>}
-      {other !== undefined && <p className="muted">{other}</p>}
-    </div>
+    <>
+      {shown !== undefined && <Meta>{shown}</Meta>}
+      {other !== undefined && <Meta>{other}</Meta>}
+    </>
   );
 }
 
@@ -28,22 +31,20 @@ export function Trustmark(props: {
   return (
     <>
       {/* One button, so that the focus stays on it when it changes. */}
-      <button className="link small" aria-disabled={busy} onClick={press}>
+      <Act aria-disabled={busy} onClick={press}>
         {label}
-      </button>
+      </Act>
       <Notice>{notice}</Notice>
       {asking && (
         <Dialog title="Mark this as trustworthy?" onClose={cancel}>
           <p>{note}</p>
           <SameReaders of={item.private} what="mark" />
-          <div className="row end">
-            <button className="secondary" onClick={cancel}>
-              Cancel
-            </button>
-            <button disabled={busy} onClick={mark}>
+          <Actions>
+            <Act onClick={cancel}>Cancel</Act>
+            <Button disabled={busy} onClick={mark}>
               Mark as trustworthy
-            </button>
-          </div>
+            </Button>
+          </Actions>
         </Dialog>
       )}
     </>

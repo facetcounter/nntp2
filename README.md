@@ -734,7 +734,7 @@ people's is fetched or shown until you ask.
    connection wrote to them, also what is in the feed under a stand-in. In a
    thread, "Add…" beside a ghost's name leads to that ghost on this page.
 4. "Preview their posts", on that page, copies the ghost's repository and shows
-   their public posts. "Check for ghosts", beside the title of a connection's
+   their public posts. "Check for ghosts", under a connection's
    post, copies the repository of each ghost that its author follows, and shows
    their replies in the thread, in a colour of their own, until you press
    "Hide ghosts" or the app stops.
@@ -1473,8 +1473,8 @@ The page has three parts:
    when it closes, and whether everyone or only the voters can read it. "More"
    has how many must vote, the share an option needs, and who is required.
    Only connections who added you can be chosen, and the form says why another
-   cannot. You vote too, unless you untick "You". Under "Votes" each vote is a card
-   with the question, its options with their counts and who voted for each, who
+   cannot. You vote too, unless you untick "You". Under "Votes" each vote has
+   the question, its options with their counts and who voted for each, who
    has not voted, and the outcome in words, such as "Option 2, "Coffee" leads.
    3 of 5 voted." While you have not voted it has the options as radio buttons
    with "Abstain" and "Vote", and beside it says that a vote is for good. Once
@@ -1539,16 +1539,16 @@ The feed:
    beside a connection's name opens, and not in the feed. See
    [Ghosts](#ghosts).
 4. Under every item and placeholder are its reactions, each an emoji and a
-   count, with yours marked. Pressing one adds or takes back yours. Beside
-   them are 👍 ❤️ 😂 🎉 😮 😢 to add, and "…" opens a picker with every emoji,
-   which can be searched. The picker is
+   count, with yours marked. Pressing one adds or takes back yours. "React"
+   beside them opens a box with 👍 ❤️ 😂 🎉 😮 😢 to add, and "More emoji" there
+   shows every emoji, which can be searched. That picker is
    [emoji-picker-element](https://github.com/nolanlawson/emoji-picker-element),
    and its list is a file among the packages that this computer serves, so
    nothing is asked of another server. "Reply" opens a box in place. These run the
    same code as `nntp2 reply create` and `nntp2 reaction create`, and the top of the page
    then shows there is something to publish. Taking a reaction back says
    whether others may have it.
-   Below them is who acknowledged the item, as in "Acknowledged by brianKantor
+   At the end of the same line is who acknowledged the item, as in "Acknowledged by brianKantor
    and philLapsley", with ", confirmed" after each that its author confirmed.
    Someone else's item has "Acknowledge". It says first what that tells
    everyone who follows you, until you tick "Don't show this again". It then says "You acknowledged this", and

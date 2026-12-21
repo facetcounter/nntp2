@@ -20,9 +20,9 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 2. Go past the header with "Skip to the content".
 3. Write a post with a title and an image, and describe the image.
 4. Reply to a post. Cancel a reply.
-5. Add a reaction with one of the emoji under a post. Open "More emoji", search
-   for one, close the picker with Escape, open it again and choose one. Take a
-   reaction back.
+5. Press "React" under a post and add one of the emoji. Press it again, then
+   "More emoji", and search for one. Close it with Escape, open it again and
+   choose one. Take a reaction back.
 6. Edit a post. Cancel an edit.
 7. Remove a post. Cancel a removal.
 8. Add a connection, look at its details, and remove it.
@@ -36,7 +36,7 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 12. Press the ghost beside a connection's name, go to one of the people in
     the list, preview their posts, press "Connect" and "Cancel", and go
     back to the feed.
-13. Press "Check for ghosts" beside the title of a connection's post, then
+13. Press "Check for ghosts" under a connection's post, then
     "Hide ghosts".
 14. Open "Connections", press "Test all", and open and close the checks of one.
 15. Send a message to two people, answer in the group, edit and remove a message,
@@ -46,7 +46,7 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     open "Move to another place" and close it again.
 17. Press "Votes", and start a vote among two connections, with an option added and one removed.
     Vote on it from another user: the warning is read before "Vote". Follow
-    the line over the feed to the card, sign the result, and cancel once first.
+    the line over the feed to the vote, sign the result, and cancel once first.
 18. Press "Mark as trustworthy" under a connection's post: what it says and who
     can see it are read out. Cancel, then mark it. The focus goes back to the
     button, which is now "Take back your mark". Press it: that copies may remain

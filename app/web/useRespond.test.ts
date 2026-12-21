@@ -62,7 +62,7 @@ test("a reply cannot be sent without text, or while another change runs", () => 
   expect(busy.current.canSend).toBe(false);
 });
 
-test("the picker closes once the reaction is saved, and its button gets the focus", async () => {
+test("the popover closes once the reaction is saved, and its button gets the focus", async () => {
   const { result, actions } = start();
   actions.react.mockResolvedValueOnce(false);
   const picker = document.createElement("div");
@@ -83,35 +83,31 @@ test("the picker closes once the reaction is saved, and its button gets the focu
   expect(document.activeElement).toBe(add);
 });
 
-test("an emoji chosen in the picker while another change runs is dropped", async () => {
+test("an emoji chosen while another change runs is dropped", async () => {
   const { result, actions } = start(feedActions(true));
   await settle(() => result.current.pick("👍"));
   expect(actions.react).not.toHaveBeenCalled();
 });
 
-test("a reaction from the row gives the focus to the button of the picker, unless the user went elsewhere", async () => {
+test("someone who went elsewhere while a reaction was saved keeps their place", async () => {
   const { result, actions } = start();
-  const [pressed, add, elsewhere] = [0, 1, 2].map(() => document.createElement("button"));
-  document.body.append(pressed!, add!, elsewhere!);
+  const [add, elsewhere] = [0, 1].map(() => document.createElement("button"));
+  document.body.append(add!, elsewhere!);
   result.current.add.current = add!;
-
-  pressed!.focus();
-  await settle(() => result.current.react("🎉", pressed!));
-  expect(actions.react).toHaveBeenCalledExactlyOnceWith(REF, "🎉", false);
-  expect(document.activeElement).toBe(add);
-
   elsewhere!.focus();
-  await settle(() => result.current.react("🎉", pressed!));
+  await settle(() => result.current.pick("🎉"));
+  expect(actions.react).toHaveBeenCalledExactlyOnceWith(REF, "🎉", false);
   expect(document.activeElement).toBe(elsewhere);
 });
 
-test("the picker is drawn only while it is open", () => {
+test("every emoji is drawn only when asked for, and the popover opens with the first few again", () => {
   const { result } = start();
   const toggled = (newState: string) =>
     act(() => result.current.toggled({ nativeEvent: Object.assign(new Event("toggle"), { newState }) }));
-  expect(result.current.more).toBe(false);
   toggled("open");
-  expect(result.current.more).toBe(true);
+  expect(result.current.all).toBe(false);
+  act(() => result.current.toggleAll());
+  expect(result.current.all).toBe(true);
   toggled("closed");
-  expect(result.current.more).toBe(false);
+  expect(result.current.all).toBe(false);
 });

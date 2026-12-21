@@ -1,7 +1,11 @@
 import { MOTION_REMOVED, SENT_NOTE } from "../../src/privacy.ts";
 import { SameReaders } from "./Readers.tsx";
 import { type OwnActions, type OwnItem, useOwn } from "./useOwn.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
+import { Hint } from "./ui/Hint.tsx";
 
 /** Shown before an edit is saved. Matches `edited` in src/own/items.ts. */
 const EDIT_NOTE = "Earlier versions stay in your repository, and anyone who fetched them may keep them.";
@@ -12,83 +16,94 @@ const ASK = {
   message: "Remove this message?",
   motion: "Remove this vote?",
 };
+type What = keyof typeof ASK;
+type Owning = ReturnType<typeof useOwn>;
 
-/**
- * An item, and for your own, "Edit" and "Remove". Editing replaces the item
- * with a box holding its text, and for a post its title, until it is saved.
- */
-export function Own(props: { item: OwnItem; what: keyof typeof ASK; actions: OwnActions; children: React.ReactNode }) {
-  const { item, what, actions } = props;
-  const isPost = what === "post";
-  const { mode, title, setTitle, text, setText, opener, box, removeButton, ...own } = useOwn(item, isPost, actions);
-  if (!item.mine) return <>{props.children}</>;
-  if (mode === "edit") {
-    return (
-      <form
-        className="compose"
-        aria-busy={own.saving}
-        onSubmit={(e) => {
-          e.preventDefault();
-          own.save();
-        }}
-      >
-        {isPost && (
-          <input
-            aria-label="Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            readOnly={own.saving}
-            placeholder="Title (optional)"
-          />
-        )}
-        <textarea
-          ref={box}
-          aria-label="Text"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          readOnly={own.saving}
-          rows={3}
-          required
-        />
-        <SameReaders of={item.private} what="edit" />
-        <div className="row">
-          <button type="submit" disabled={!own.canSave}>
-            {own.saving ? "Saving…" : "Save"}
-          </button>
-          <button type="button" className="secondary" disabled={own.saving} onClick={own.cancel}>
-            Cancel
-          </button>
-          <span className="muted small">{EDIT_NOTE}</span>
-        </div>
-      </form>
-    );
-  }
+/** A message, and for your own, "Edit" and "Remove" under it. In a thread they are in the line that has "Reply". */
+export function Own(props: { item: OwnItem; what: What; actions: OwnActions; children: React.ReactNode }) {
+  const { item, what, actions, children } = props;
+  const own = useOwn(item, what === "post", actions);
+  if (!item.mine) return <>{children}</>;
+  if (own.mode === "edit") return <EditOwn item={item} what={what} own={own} />;
   return (
     <>
-      {props.children}
-      <div className="row own">
-        {item.text !== undefined && (
-          <button ref={opener} className="link small" onClick={own.edit}>
-            Edit
-          </button>
-        )}
-        <button ref={removeButton} className="link small" onClick={own.askRemove}>
-          Remove
-        </button>
-      </div>
-      {mode === "remove" && (
+      {children}
+      <Actions>
+        <OwnControls item={item} what={what} own={own} actions={actions} />
+      </Actions>
+    </>
+  );
+}
+
+/** In the place of an item of your own while it is edited: a box with its text, and for a post one with its title. */
+export function EditOwn({ item, what, own }: { item: OwnItem; what: What; own: Owning }) {
+  const { title, setTitle, text, setText, box } = own;
+  return (
+    <form
+      className="compose"
+      aria-busy={own.saving}
+      onSubmit={(e) => {
+        e.preventDefault();
+        own.save();
+      }}
+    >
+      {what === "post" && (
+        <input
+          aria-label="Title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          readOnly={own.saving}
+          placeholder="Title (optional)"
+        />
+      )}
+      <textarea
+        ref={box}
+        aria-label="Text"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        readOnly={own.saving}
+        rows={3}
+        required
+      />
+      <SameReaders of={item.private} what="edit" />
+      <Actions>
+        <Button type="submit" disabled={!own.canSave}>
+          {own.saving ? "Saving…" : "Save"}
+        </Button>
+        <Act disabled={own.saving} onClick={own.cancel}>
+          Cancel
+        </Act>
+        <Hint>{EDIT_NOTE}</Hint>
+      </Actions>
+    </form>
+  );
+}
+
+/** "Edit" and "Remove", for a line of controls, and the question that "Remove" asks. */
+export function OwnControls(props: { item: OwnItem; what: What; own: Owning; actions: OwnActions }) {
+  const { item, what, own, actions } = props;
+  const { opener, removeButton } = own;
+  return (
+    <>
+      {item.text !== undefined && (
+        <Act ref={opener} onClick={own.edit}>
+          Edit
+        </Act>
+      )}
+      <Act ref={removeButton} onClick={own.askRemove}>
+        Remove
+      </Act>
+      {own.mode === "remove" && (
         <Dialog title={ASK[what]} onClose={own.cancel}>
           <p>Remove this from your repository, every version of it?</p>
           <p>{SENT_NOTE[item.sent ?? "maybe"]}</p>
           {what === "motion" && <p>{MOTION_REMOVED}</p>}
-          <div className="row end">
-            <button className="secondary" onClick={own.cancel}>
-              Cancel
-            </button>
-            <button disabled={actions.busy} onClick={own.remove}>
+          <Actions>
+            <Act onClick={own.cancel}>Cancel</Act>
+            <Button danger disabled={actions.busy} onClick={own.remove}>
               Remove
-            </button>
-          </div>
+            </Button>
+          </Actions>
         </Dialog>
       )}
     </>

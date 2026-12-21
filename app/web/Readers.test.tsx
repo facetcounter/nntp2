@@ -122,7 +122,7 @@ describe("in the feed", () => {
   ])("a private post says who can read it: %#", async (shown, words) => {
     serve({ feed: feed(thread(shown)) });
     show(<Feed filter={filterOf()} kind="posts" />);
-    expect((await screen.findByText("Private.")).closest("p")!.textContent).toBe(`Private. ${words}`);
+    expect((await screen.findByText("Private.")).closest("p")!.textContent).toContain(`Private. ${words}`);
   });
 
   test("a public post says nothing of it, and nor does its reply box", async () => {

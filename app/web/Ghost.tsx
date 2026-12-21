@@ -4,6 +4,7 @@ import type { FollowerView, ItemView } from "../types.ts";
 import { shortKey } from "./names.ts";
 import { useGhostMark, useGhosts } from "./queries.ts";
 import { ghostsPage } from "./usePage.ts";
+import { Act } from "./ui/Act.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { PublicKey } from "./ui/PublicKey.tsx";
 
@@ -45,13 +46,7 @@ export function GhostMark({ publicKey, name }: { publicKey: string; name: string
         <GhostIcon />
         {latest > 0 && <span aria-hidden="true">{latest}</span>}
       </button>
-      <div
-        id={id}
-        popover="auto"
-        className="ghost-list small"
-        ref={list}
-        onToggle={(e) => setOpen(e.newState === "open")}
-      >
+      <div id={id} popover="auto" className="ghost-list" ref={list} onToggle={(e) => setOpen(e.newState === "open")}>
         {open && <GhostList connection={publicKey} onGo={() => list.current?.hidePopover()} />}
       </div>
     </>
@@ -67,9 +62,9 @@ function GhostList({ connection, onGo }: { connection: string; onGo: () => void 
   const { data, error } = useGhosts(connection);
   return (
     <>
-      <a href={ghostsPage(connection)} onClick={onGo}>
+      <Act href={ghostsPage(connection)} onClick={onGo}>
         All ghosts
-      </a>
+      </Act>
       <ErrorText error={error} />
       <ul>
         {data?.ghosts.slice(0, LISTED).map((g) => (
@@ -107,13 +102,9 @@ export function GhostAuthor({ item: { author, followed } }: { item: Pick<ItemVie
       {followed !== undefined && (
         <>
           {" "}
-          <a
-            className="small"
-            href={ghostsPage(followed.publicKey, author)}
-            aria-label={`Add connection: ${name ?? shortKey(author)}`}
-          >
+          <Act href={ghostsPage(followed.publicKey, author)} aria-label={`Add connection: ${name ?? shortKey(author)}`}>
             Add…
-          </a>
+          </Act>
         </>
       )}
     </span>

@@ -267,7 +267,7 @@ does is in "The local app" in the [README](../../../README.md).
    would fetch something, as the emoji picker would fetch its list, is given a
    file among the packages instead: `app/web/AllEmoji.tsx` imports the list
    with `?url`. Draw such a picker only while it shows, as `Respond` does.
-   There is a row of emoji under every item, and each picker reads the list.
+   There can be one under every item, and each reads the list.
 33. Make a link of a `#word` in a text only when the item has that tag, and
    only through `app/web/remarkTags.ts`, which finds it in the parsed words and
    so never in code. `Markdown` shows each tag that got no link in a line under
@@ -304,7 +304,7 @@ the [connections skill](../connections/SKILL.md).
    `located` is false. A stand-in and the reply found in its place have one key,
    so `Thread` keeps the result in its own `Notice` and moves the focus there
    once the button is gone.
-6. Offer "Hide ghosts" beside the title of any post whose thread has
+6. Offer "Hide ghosts" in the line of controls of any post whose thread has
    something found in a ghost's repository, also one of yours. It takes out
    what checks and lookups found.
 

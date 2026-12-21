@@ -227,6 +227,12 @@ class Page {
     await this.click(button, `the button ${js(label)}`);
   }
 
+  /** Adds a reaction that nobody gave yet to the item in `scope`, from what "React" opens. */
+  async react(emoji: string, scope: string): Promise<void> {
+    await this.press("React", scope);
+    await this.press(`React with ${emoji}`, scope);
+  }
+
   /**
    * Presses an element, with the mouse. What is above it can grow between
    * looking where it is and pressing there, so a press that missed is made
@@ -471,7 +477,7 @@ async function firstScenarios(everyone: readonly Page[], brian: Page, phil: Page
   await brian.type(REPLY, "reply from brian");
   await brian.press("Reply", formOf(REPLY));
   await brian.feedHas("reply from brian");
-  await brian.press("React with 👍", TOP);
+  await brian.react("👍", TOP);
   await brian.feedHas("👍 1");
   await brian.publish();
   await phil.fetchAll();
@@ -562,8 +568,7 @@ async function laterScenarios(
   await brian.feedHas("👍 1");
   await brian.publish();
   await phil.fetchAll();
-  // The emoji to react with are always there. A reaction that someone gave has a number.
-  check("7 Phil sees no reaction", !(await phil.feed()).includes("👍 1"));
+  check("7 Phil sees no reaction", !(await phil.feed()).includes("👍"));
 
   await scenario(8, "Brian changes their profile");
   await brian.openProfile();
@@ -777,7 +782,7 @@ async function laterScenarios(
   check("18 the new post is first", await facet.eval<boolean>(`${TOP}.innerText.includes("talking to myself")`));
   // Times are in whole seconds, so let one pass: the reaction has to be later than the post.
   await sleep(1100);
-  await facet.press("React with 🎉", item("look at this"));
+  await facet.react("🎉", item("look at this"));
   await facet.until(`${TOP}.innerText.includes("look at this")`, "the photo first");
   check("18 a reaction brings the photo to the top", true);
   const everything = await facet.feed();
@@ -1024,7 +1029,7 @@ async function laterScenarios(
   await scenario(26, "Brian and Phil change what is private");
   await facet.fetchAll();
   const before26 = await facet.feed();
-  await brian.press("React with 👍", item(SECRETLY));
+  await brian.react("👍", item(SECRETLY));
   await brian.until(`${item(SECRETLY)}?.innerText.includes("👍 1")`, "the reaction to the private post");
   await brian.publish();
   await phil.fetchAll();
@@ -1501,7 +1506,7 @@ async function tagScenario(facet: Page, brian: Page, phil: Page): Promise<void> 
   await facet.fetchAll();
   await facet.feedHas(ANSWER);
   const heading = `${PAGE}?.querySelector("h2")?.innerText`;
-  const threads = `[...${PAGE}.querySelectorAll(".posts > li:not([hidden])")].map((l) => l.innerText)`;
+  const threads = `[...${PAGE}.querySelectorAll("[data-testid=threads] > li:not([hidden])")].map((l) => l.innerText)`;
   const only = (...texts: string[]) =>
     `${threads}.length === 1 && ${js(texts)}.every((t) => ${threads}[0].includes(t))`;
   await facet.press("#bread", item(LOAF));
@@ -1509,7 +1514,8 @@ async function tagScenario(facet: Page, brian: Page, phil: Page): Promise<void> 
   check("41 the page of #bread has Brian's post alone", await facet.eval<boolean>(only(LOAF)));
 
   await facet.press("Posts");
-  await facet.until(`${heading} === "Feed"`, "the feed");
+  // Over it is the box for a new post, with a heading of its own.
+  await facet.until(`[...${PAGE}.querySelectorAll("h2")].some((h) => h.innerText === "Feed")`, "the feed");
   await facet.press("#Sourdough", PAGE);
   await facet.until(`${heading} === "#sourdough"`, "the page of #sourdough");
   check(

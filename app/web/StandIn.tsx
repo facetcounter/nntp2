@@ -5,6 +5,10 @@ import { shortKey } from "./names.ts";
 import { useFindGhost } from "./queries.ts";
 import { TellHost } from "./AskFirst.tsx";
 import { useAskFirst } from "./useAskFirst.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Hint } from "./ui/Hint.tsx";
+import { Meta } from "./ui/Meta.tsx";
 
 /** What a lookup of `ref` came to, in words, from the feed it gave. */
 export function lookupResult(feed: Feed, ref: string): string {
@@ -39,19 +43,18 @@ export function StandIn({ missing, onResult }: { missing: MissingView; onResult:
   const told = useAskFirst("ghosts", () => find.mutate(missing.ref));
   const name = ghostName(missing, ghost);
   return (
-    <div className="stand-in by-ghost small">
-      {ghost.earlier && <p className="muted">Earlier replies may be missing.</p>}
-      <p>
+    <div className="by-ghost">
+      {ghost.earlier && <Hint>Earlier replies may be missing.</Hint>}
+      <Meta>
         A reply by someone you do not follow:{" "}
         <GhostAuthor
           item={{ author: missing.author, ...(ghost.followed === undefined ? {} : { followed: ghost.followed }) }}
         />
-      </p>
+      </Meta>
       {ghost.located ? (
-        <div className="row">
+        <Actions>
           {/* Not `disabled`, which would take the focus away from whoever pressed it. */}
-          <button
-            className="link small"
+          <Act
             aria-disabled={find.isPending}
             aria-label={find.isPending ? undefined : `Look for it: the reply by ${name}`}
             onClick={() => {
@@ -59,13 +62,13 @@ export function StandIn({ missing, onResult }: { missing: MissingView; onResult:
             }}
           >
             {find.isPending ? "Looking…" : "Look for it"}
-          </button>
-          <span className="muted">This may read the repositories of several people.</span>
-        </div>
+          </Act>
+          <Hint>This may read the repositories of several people.</Hint>
+        </Actions>
       ) : (
-        <p className="muted">None of your connections says where they publish.</p>
+        <Hint>None of your connections says where they publish.</Hint>
       )}
-      {ghost.problem !== undefined && <p className="muted">{ghost.problem}</p>}
+      {ghost.problem !== undefined && <Hint>{ghost.problem}</Hint>}
       <TellHost asked={told} />
     </div>
   );

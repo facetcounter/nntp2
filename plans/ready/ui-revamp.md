@@ -138,7 +138,7 @@ When a page moves to the pieces, the rules it no longer uses leave
    line at the left, down to the depth there is now.
 5. **Reactions.** The `Actions` line starts with each reaction that someone
    gave and how many, such as "👍 2". Pressing one gives or takes back yours,
-   as now. `[React]` opens a popover with the six of `app/web/quick.ts` and
+   as now. `[React]` opens a popover with the six of `app/web/Respond.tsx` and
    the way to all the others. Six emoji under every post and every reply go.
 6. **Compose** is a `Section` "New post" with the text box, and one line under
    it: "Post", who can read it, `[Add image]`, and at the right what pressing

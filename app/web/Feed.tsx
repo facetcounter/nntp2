@@ -8,8 +8,13 @@ import { PAGES } from "./usePage.ts";
 import { Thread, threadKey } from "./Thread.tsx";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { useFeedActions } from "./useFeedActions.ts";
+import { Act } from "./ui/Act.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
+import { Rows } from "./ui/Rows.tsx";
+import { Section } from "./ui/Section.tsx";
+import { Status } from "./ui/Status.tsx";
 
 /** What each home calls itself, and what it says when it is empty. */
 const WORDS = {
@@ -30,36 +35,31 @@ export function Feed({ filter, kind }: { filter: ConnectionFilter; kind: keyof t
   const isShown = (t: ThreadView) => people.size === 0 || involves(t, people);
   const noneShown = threads?.some(isShown) === false;
   return (
-    <section className="card">
-      <div className="row spread">
-        <h2 ref={heading} tabIndex={-1}>
-          {WORDS[kind].heading}
-        </h2>
-        {/* Here and not among the connections: you are not one of them. */}
-        <button
-          className="choose"
-          aria-pressed={filter.you}
-          title="Show only threads you are part of"
-          onClick={filter.toggleYou}
-        >
+    <Section
+      label={WORDS[kind].heading}
+      heading={heading}
+      // Here and not among the connections: you are not one of them.
+      actions={
+        <Act aria-pressed={filter.you} title="Show only threads you are part of" onClick={filter.toggleYou}>
           Only mine
-        </button>
-      </div>
+        </Act>
+      }
+    >
       {kind === "posts" && <Moved />}
       {feed !== undefined && <Waiting threads={feed.threads} here={kind === "votes"} />}
       <Filtered filter={filter} />
       <ErrorText error={refused ?? error} />
       <Notice>{notice}</Notice>
-      {noneShown && <p className="muted">{people.size === 0 ? WORDS[kind].none : "Nothing from them yet."}</p>}
+      {noneShown && <Meta>{people.size === 0 ? WORDS[kind].none : "Nothing from them yet."}</Meta>}
       {threads !== undefined && threads.length > 0 && (
-        <ul className="posts" hidden={noneShown}>
+        <Rows data-testid="threads" hidden={noneShown}>
           {/* Hidden and not taken out, so that a reply or an edit being written in one is still there afterwards. */}
           {threads.map((t) => (
             <Thread key={threadKey(t)} thread={t} depth={0} actions={actions} hidden={!isShown(t)} />
           ))}
-        </ul>
+        </Rows>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -79,24 +79,15 @@ function Waiting({ threads, here }: { threads: readonly ThreadView[]; here: bool
     card?.focus();
   };
   return (
-    <div className="waiting small" data-testid="waiting">
-      <ul>
+    <div data-testid="waiting">
+      <Status kind="waits" action={<Act onClick={() => setHiddenAt(fetches)}>Not now</Act>}>
         {waiting.map((m) => (
-          <li key={m.key}>
+          <p key={m.key}>
             {m.todo === "vote" ? "A vote waits for you: " : "A result waits for your signature: "}
-            {here ? (
-              <button className="link" onClick={() => go(m.key)}>
-                {m.title}
-              </button>
-            ) : (
-              <a href={PAGES.votes}>{m.title}</a>
-            )}
-          </li>
+            {here ? <Act onClick={() => go(m.key)}>{m.title}</Act> : <Act href={PAGES.votes}>{m.title}</Act>}
+          </p>
         ))}
-      </ul>
-      <button className="link small" onClick={() => setHiddenAt(fetches)}>
-        Not now
-      </button>
+      </Status>
     </div>
   );
 }
@@ -108,15 +99,12 @@ function Filtered({ filter }: { filter: ConnectionFilter }) {
     ...filter.chosen.map(connectionName),
   ]);
   return (
-    <div role="status" className="small">
+    <Notice>
       {(filter.you || filter.chosen.length > 0) && (
-        <p className="row spread filtered">
-          <span>Only threads that {names} posted or took part in.</span>
-          <button className="link small" onClick={filter.clear}>
-            Show all
-          </button>
-        </p>
+        <>
+          Only threads that {names} posted or took part in. <Act onClick={filter.clear}>Show all</Act>
+        </>
       )}
-    </div>
+    </Notice>
   );
 }

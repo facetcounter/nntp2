@@ -164,8 +164,8 @@ one, so each person keeps a copy somewhere safe.
 
 1. **Brian** presses "Reply" under Phil's post, types a reply, and presses
    "Reply".
-2. **Brian** presses 👍 under the post. "…" beside the emoji there opens a picker
-   with every other one.
+2. **Brian** presses "React" under the post, and 👍 in the box that opens. "More
+   emoji" there shows every other one.
 3. **Brian** publishes.
 4. **Phil** presses "Fetch". The reply is not there, because Phil has no
    connection to Brian.
@@ -360,8 +360,8 @@ the feed. Neither mistake changed Brian's profile.
 
 1. **facetcounter-test** presses "Fetch", then posts something of their own.
    It is first in the feed.
-2. **facetcounter-test** presses 🎉 under Phil's photo. The
-   photo moves to the top: the thread with the latest activity is first.
+2. **facetcounter-test** presses "React" under Phil's photo, then 🎉. The photo
+   moves to the top: the thread with the latest activity is first.
 3. **facetcounter-test** presses "brian" in "Connections". Only the thread
    Brian replied in is left, whole, with everyone's part in it.
 4. **facetcounter-test** presses "phil" too. The threads that either Brian or
@@ -585,7 +585,7 @@ because that fetch brought no new answer.
 2. **Brian** presses "Fetch", replies to it, and publishes.
 3. **facetcounter-test** presses "Fetch". The post is there, and Brian's reply
    is not.
-4. **facetcounter-test** presses "Check for ghosts" beside the title of the
+4. **facetcounter-test** presses "Check for ghosts" under the
    post. The button says how many of the people Phil follows have been read.
 
 **facetcounter-test sees** Brian's reply under the post, in the colour of a
@@ -738,7 +738,7 @@ facetcounter-test still follows only Phil, and Phil follows Brian.
 
 **facetcounter-test sees** Brian's reply in its place, in the colour of a ghost,
 by "brianKantor, as phil follows them", with Phil's answer under it, and "The
-reply was found, and is in its place." "Hide ghosts" beside the title of the
+reply was found, and is in its place." "Hide ghosts" under the
 post takes it out, and the stand-in is back.
 
 ## 37. Phil says how well they know Brian
@@ -796,7 +796,7 @@ facetcounter-test. `npm run walkthrough` runs this one straight after 38.
    is for good, presses "Vote" and publishes.
 3. **facetcounter-test** presses "Fetch", chooses "2. The park", presses "Vote"
    and publishes.
-4. **Brian** presses "Fetch". The card has facetcounter-test's vote, by the start
+4. **Brian** presses "Fetch". The question has facetcounter-test's vote, by the start
    of their key, though Brian does not follow them: a fetch reads the voters of
    a vote that names you.
 5. **Phil** presses "Fetch", chooses "1. The library" and presses "Vote".
@@ -809,7 +809,7 @@ facetcounter-test. `npm run walkthrough` runs this one straight after 38.
 
 **All three see** 'Option 2, "The park" won. 3 of 3 voted. Final, signed by 2
 of 3.' The result stands after Brian deleted their vote: the results hold its
-proof. Phil's card has no "Edit", and nobody's has a "Vote" any more.
+proof. Phil's own question has no "Edit", and nobody's has a "Vote" any more.
 
 ## 40. Brian marks Phil's post as trustworthy
 
@@ -926,7 +926,7 @@ Three things are only there:
 | What someone sees | What to do |
 |-------------------|------------|
 | Another person's change is missing | Check that they published, then press "Fetch" |
-| Someone's reply never appears | Add them as a connection, or press "Check for ghosts" beside its title |
+| Someone's reply never appears | Add them as a connection, or press "Check for ghosts" under it |
 | A ghost beside a connection's name | They answer people you do not follow. Press it for the first four, and a link to all of them |
 | "A reply by someone you do not follow" in a thread | A connection answered it. Press "Look for it" to read it from its author's repository |
 | "None of your connections says where they publish" under such a reply | Nobody you follow has a connection line for its author, so it cannot be read |

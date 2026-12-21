@@ -20,8 +20,10 @@ colours and none of these rules.
    filled buttons under each would hide what the post says. It is still a
    `button` when it does something and an `a` when it goes somewhere.
 2. Put one filled button at most on a screen, for the thing that writes:
-   "Post", "Send", "Publish", "Find", "Save and publish". A dialog has one too.
-   With two, neither stands out.
+   "Post", "Send", "Publish", "Find", "Save and publish". With two, neither
+   stands out. A dialog has one of its own, and so has a form that opens in the
+   page. Disable the button of a form while there is nothing to send, which dims
+   it, so that an empty form does not ask to be pressed.
 3. Draw the brackets in the style sheet, with `::before` and `::after`, and
    give them an empty alternative text, `content: "[" / ""`, so that a screen
    reader does not say them. Write `content: "["` on the line before it, for a
@@ -104,7 +106,8 @@ with its test beside it.
 | `Status`             | A sign, a stripe in its colour, a sentence, and the control that settles it |
 | `ErrorText`, `Notice` | A `Status` that is read out when it appears             |
 | `Field`              | A label, its control, a hint under it and its error      |
-| `Choices`, `Choice`  | A `fieldset` of checkboxes, or of radio buttons with `one` |
+| `Choices`, `Choice`  | A `fieldset` of checkboxes, or of radio buttons with `one`. With `line` it goes in an `Actions` |
+| `Hint`               | A sentence of help. At the end of an `Actions` it says what a press would do |
 | `KeyValue`, `Pair`   | A `dl` in two columns                                    |
 | `Table`              | A table that scrolls by itself when it is too wide       |
 | `Tag`                | A word in a thin edge                                    |
@@ -135,11 +138,25 @@ with its test beside it.
    published. When a press takes its own button away, give the focus to what
    stays, as `SyncBar` does with the summary.
 
+## An item in a thread
+
+1. Give each item a `Meta` line, its title and text, and one `Actions` line, and
+   no other line that is always there. A feed has many items, and a line more in
+   each is a screen more to scroll. A new control for an item goes in that line.
+2. Put what a press led to in a `Notice` in that line. The style sheet shows it
+   under the controls, so that none of them moves.
+3. Put the emoji that nobody gave behind "React". Only those that somebody gave
+   say something about the item.
+4. Put what a choice opens under the line that has the choice, as `Compose` does
+   with whom a private post is for. Above it, the choice would move away from
+   under the pointer.
+
 ## Not built yet
 
 The [ui-revamp](../../../plans/ready/ui-revamp.md) plan moves the app to these
-rules one page at a time. The header, the status line and the left column are
-moved. The pages in the main column still have the older look: cards, buttons
-with an edge, and sizes that are not in the scale. Write new markup with the
+rules one page at a time. The header, the status line, the left column, the
+posts, the votes and the page of a tag are moved. The other pages, the list of
+what is not published, and the questions that `AskFirst` asks still have the older
+look: cards, buttons with an edge, and sizes that are not in the scale. Write new markup with the
 pieces, and do not add to `.small`, `.muted`, `.row`, `.spread`, `.end`,
 `.card` or `.secondary`, which go.
