@@ -1,7 +1,7 @@
 # Runs `npm run check` on Windows, macOS and Linux, only when someone starts it
 # from the Actions page on GitHub. A push or a pull request does not start it.
 # The tests never use the network, and it needs no secret.
-# See plans/ready/windows.md.
+# See plans/done/windows.md.
 name: Check
 
 on:

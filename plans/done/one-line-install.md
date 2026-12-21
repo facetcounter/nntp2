@@ -50,7 +50,7 @@ it, and `npm run check` passes.
 
 ## Not in this plan
 
-Windows, which is in [windows](../ready/windows.md), and an app to download
+Windows, which is in [windows](windows.md), and an app to download
 and open with no terminal.
 
 ## Result

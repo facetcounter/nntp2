@@ -47,3 +47,8 @@ no git, and the check passes on Windows.
 
 Built as planned: `install/get.ps1`, `test/getwindows.test.ts`, and the changes
 to the README and the site.
+
+On 2026-12-21 a person installed nntp2 with it on a Windows 10 computer that had
+no git, and it went through without a problem. The tests that run the script
+need Windows, and had not run when this was written, because the check runs
+only when someone starts it.
