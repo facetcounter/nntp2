@@ -7,16 +7,22 @@ import { content, moveFocus } from "./focus.ts";
 import { connectionName } from "./names.ts";
 import { useFollow, useMoved } from "./useFollow.ts";
 import { PAGES } from "./usePage.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Field } from "./ui/Field.tsx";
+import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
+import { Status } from "./ui/Status.tsx";
 
 /** Whether another address is known for `c`. */
 export const canFollow = (c: ConnectionView): boolean => c.moved !== undefined || (c.elsewhere ?? []).length > 0;
 
 /** Each other address that is known for a connection, with the button that reads them there. Nothing with none. */
 export function Follow({ c }: { c: ConnectionView }) {
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   // The button goes with the address, so the row gets the focus.
   const follow = useFollow(c, () =>
     moveFocus(list.current, document.querySelector(`[data-key="${c.connection.publicKey}"]`)),
@@ -25,39 +31,42 @@ export function Follow({ c }: { c: ConnectionView }) {
   return (
     <>
       {canFollow(c) && (
-        <ul ref={list} className="follow" data-testid="follow">
+        <div ref={list} data-testid="follow">
           {c.moved !== undefined && (
-            <li>
+            <Status
+              kind="waits"
+              action={
+                <Act aria-label={`Read them there: ${name}`} disabled={follow.busy} onClick={() => follow.go()}>
+                  Read them there
+                </Act>
+              }
+            >
               <p>
                 {name} publishes somewhere else now: <code>{c.moved}</code>
               </p>
-              <button
-                className="small"
-                aria-label={`Read them there: ${name}`}
-                disabled={follow.busy}
-                onClick={() => follow.go()}
-              >
-                Read them there
-              </button>
-            </li>
+            </Status>
           )}
           {(c.elsewhere ?? []).map((e) => (
-            <li key={e.location}>
+            <Status
+              key={e.location}
+              kind="note"
+              action={
+                <Act
+                  aria-label={`Try there: ${name} at ${e.location}`}
+                  disabled={follow.busy}
+                  onClick={() => follow.go(e.location)}
+                >
+                  Try there
+                </Act>
+              }
+            >
               <p>
                 {e.name} reads {name} at <code>{e.location}</code>
               </p>
-              <button
-                className="secondary small"
-                aria-label={`Try there: ${name} at ${e.location}`}
-                disabled={follow.busy}
-                onClick={() => follow.go(e.location)}
-              >
-                Try there
-              </button>
-            </li>
+            </Status>
           ))}
-          <li className="muted">Their host then sees that someone at your address reads them. {CONNECTION_PUBLIC}</li>
-        </ul>
+          <Hint>Their host then sees that someone at your address reads them. {CONNECTION_PUBLIC}</Hint>
+        </div>
       )}
       <ErrorText error={follow.error} />
       <Question name={name} follow={follow} />
@@ -71,13 +80,13 @@ function Question({ name, follow }: { name: string; follow: ReturnType<typeof us
   return (
     <Dialog title={`Read ${name} there?`} onClose={follow.no}>
       <p>{follow.question}</p>
-      <div className="row end">
+      <Actions>
         {/* It has the focus, so a second Enter changes nothing. */}
-        <button className="secondary" onClick={follow.no} ref={(button) => button?.setAttribute("autofocus", "")}>
+        <Act onClick={follow.no} ref={(button) => button?.setAttribute("autofocus", "")}>
           Cancel
-        </button>
-        <button onClick={follow.yes}>Read them there and publish</button>
-      </div>
+        </Act>
+        <Button onClick={follow.yes}>Read them there and publish</Button>
+      </Actions>
     </Dialog>
   );
 }
@@ -91,7 +100,7 @@ export function ChangeAddress({ c }: { c: ConnectionView }) {
     setDone(true);
   });
   return (
-    <details className="more small">
+    <details>
       <summary>Their address changed</summary>
       <form
         onSubmit={(e) => {
@@ -100,40 +109,38 @@ export function ChangeAddress({ c }: { c: ConnectionView }) {
           follow.go(address.trim());
         }}
       >
-        <label>
-          Their new address
-          <input
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="https://github.com/<them>/<handle>-nntp2.git"
-            readOnly={follow.running}
-            required
-          />
-        </label>
-        <p className="muted">
+        <Field label="Their new address">
+          {(control) => (
+            <input
+              {...control}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="https://github.com/<them>/<handle>-nntp2.git"
+              readOnly={follow.running}
+              required
+            />
+          )}
+        </Field>
+        <Hint>
           Nothing changes unless what is there is signed with the public key above, and is not older than what you have.
           The name you gave them stays. {CONNECTION_PUBLIC}
-        </p>
+        </Hint>
         <ErrorText error={follow.error} />
         <Notice>{done && "You read them at the new address now."}</Notice>
         {follow.question === undefined ? (
-          <div className="row end">
-            <button type="submit" disabled={follow.busy}>
+          <Actions>
+            <Button type="submit" disabled={follow.busy}>
               {follow.running ? "Working…" : "Read them there and publish"}
-            </button>
-          </div>
+            </Button>
+          </Actions>
         ) : (
           // In the form and not in a dialog of its own: this is in a dialog already.
           <div role="alert">
-            <p className="warning">{follow.question}</p>
-            <div className="row end">
-              <button type="button" className="secondary" onClick={follow.no}>
-                No
-              </button>
-              <button type="button" onClick={follow.yes}>
-                Yes, read them there
-              </button>
-            </div>
+            <Status kind="waits">{follow.question}</Status>
+            <Actions>
+              <Act onClick={follow.no}>No</Act>
+              <Button onClick={follow.yes}>Yes, read them there</Button>
+            </Actions>
           </div>
         )}
       </form>
@@ -148,19 +155,25 @@ export function Moved() {
   return (
     <div role="status">
       {only !== undefined && (
-        <div className="moved small" data-testid="moved">
-          <p>{hasMoved(moved.map(connectionName))}</p>
-          {others.length === 0 ? <ReadThere c={only} /> : <a href={PAGES.connections}>See where</a>}
-          <button
-            className="secondary small"
-            onClick={() => {
-              notNow();
-              moveFocus(null, content());
-            }}
-          >
-            Not now
-          </button>
-        </div>
+        <Status
+          kind="waits"
+          data-testid="moved"
+          action={
+            <Actions>
+              {others.length === 0 ? <ReadThere c={only} /> : <Act href={PAGES.connections}>See where</Act>}
+              <Act
+                onClick={() => {
+                  notNow();
+                  moveFocus(null, content());
+                }}
+              >
+                Not now
+              </Act>
+            </Actions>
+          }
+        >
+          {hasMoved(moved.map(connectionName))}
+        </Status>
       )}
     </div>
   );
@@ -171,9 +184,9 @@ function ReadThere({ c }: { c: ConnectionView }) {
   const follow = useFollow(c, () => moveFocus(button.current, content()));
   return (
     <>
-      <button ref={button} className="small" disabled={follow.busy} onClick={() => follow.go()}>
+      <Act ref={button} disabled={follow.busy} onClick={() => follow.go()}>
         Read them there
-      </button>
+      </Act>
       <ErrorText error={follow.error} />
       <Question name={connectionName(c)} follow={follow} />
     </>

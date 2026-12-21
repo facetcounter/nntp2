@@ -7,6 +7,8 @@ import { connectionName } from "./names.ts";
 import { useConnection } from "./queries.ts";
 import { ChooseTrust } from "./Trust.tsx";
 import { useTrustChoice } from "./useTrustChoice.ts";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 
 export function Known({ c }: { c: ConnectionView }) {
@@ -34,7 +36,6 @@ export function TrustForm({ c }: { c: ConnectionView }) {
   const { choice, choose, changed, saving, error, save } = useTrustChoice(c);
   return (
     <form
-      className="trust"
       onSubmit={(e) => {
         e.preventDefault();
         save();
@@ -42,11 +43,11 @@ export function TrustForm({ c }: { c: ConnectionView }) {
     >
       <ChooseTrust value={choice} onChange={choose} disabled={saving} />
       <ErrorText error={error} />
-      <div className="row end">
-        <button type="submit" disabled={!changed || saving}>
+      <Actions>
+        <Button type="submit" disabled={!changed || saving}>
           {saving ? "Saving…" : "Save and publish"}
-        </button>
-      </div>
+        </Button>
+      </Actions>
     </form>
   );
 }

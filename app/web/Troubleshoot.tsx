@@ -2,7 +2,12 @@ import { useState } from "react";
 import type { Check, Troubleshooting } from "../types.ts";
 import { usePanelFocus } from "./focus.ts";
 import { useTroubleshoot } from "./queries.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Hint } from "./ui/Hint.tsx";
+import { Meta } from "./ui/Meta.tsx";
+import { type Kind, Status } from "./ui/Status.tsx";
 
 /**
  * A button that tests what fetching from `who` needs, and shows what it found
@@ -16,42 +21,36 @@ export function Troubleshoot({ who }: { who: string }) {
   const start = () => test.mutate(who);
   if (!open) {
     return (
-      <button
+      <Act
         ref={opener}
-        type="button"
-        className="link small"
         onClick={() => {
           setOpen(true);
           start();
         }}
       >
         Troubleshoot
-      </button>
+      </Act>
     );
   }
   return (
-    <div ref={box} className="troubleshooting" role="group" aria-label="Troubleshooting" tabIndex={-1}>
+    <div ref={box} role="group" aria-label="Troubleshooting" tabIndex={-1}>
       <div role="status">
-        {test.isPending && <p className="muted small">Testing what fetching needs. This can take a minute…</p>}
+        {test.isPending && <Meta>Testing what fetching needs. This can take a minute…</Meta>}
         {test.data !== undefined && <p>{verdict(test.data)}</p>}
       </div>
       <ErrorText error={test.error} />
       {test.data !== undefined && <Checks tested={test.data} />}
-      <div className="row">
-        <button type="button" className="secondary small" onClick={() => setOpen(false)}>
-          Close
-        </button>
-        <button
-          type="button"
-          className="small"
+      <Actions>
+        <Act onClick={() => setOpen(false)}>Close</Act>
+        <Act
           aria-disabled={test.isPending}
           onClick={() => {
             if (!test.isPending) start();
           }}
         >
           Test again
-        </button>
-      </div>
+        </Act>
+      </Actions>
     </div>
   );
 }
@@ -60,15 +59,15 @@ export function Troubleshoot({ who }: { who: string }) {
 export function Checks({ tested }: { tested: Troubleshooting }) {
   return (
     <>
-      <p className="small">
-        Reading <code>{tested.location}</code>
-      </p>
-      <ul className="checks small">
+      <Meta>Reading {tested.location}</Meta>
+      <ul className="checks">
         {tested.checks.map((c) => (
-          <li key={c.name} className={c.result} data-testid="check">
-            <strong>{c.name}:</strong> {RESULTS[c.result]}
-            <p className="muted">{c.detail}</p>
-            {c.fix !== undefined && <p>{c.fix}</p>}
+          <li key={c.name} data-testid="check">
+            <Status kind={KINDS[c.result]}>
+              <strong>{c.name}:</strong> {RESULTS[c.result]}
+              <Hint>{c.detail}</Hint>
+              {c.fix !== undefined && <p>{c.fix}</p>}
+            </Status>
           </li>
         ))}
       </ul>
@@ -76,6 +75,7 @@ export function Checks({ tested }: { tested: Troubleshooting }) {
   );
 }
 
+const KINDS: Readonly<Record<Check["result"], Kind>> = { ok: "done", note: "waits", problem: "failed" };
 const RESULTS: Readonly<Record<Check["result"], string>> = {
   ok: "yes",
   note: "no, but fetching works without it",

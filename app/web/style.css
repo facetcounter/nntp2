@@ -24,7 +24,6 @@
   --err-bg: #3a2434;
   --backdrop: rgb(17 17 27 / 0.7);
 
-  --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* The one scale. Every distance, corner and size of text is one of these: see .claude/skills/ui/SKILL.md. */
@@ -70,8 +69,8 @@ body {
 }
 .skip:focus {
   position: fixed;
-  top: 8px;
-  left: 8px;
+  top: var(--s2);
+  left: var(--s2);
   z-index: 4;
 }
 /* The focus is moved here and cannot be typed or pressed in, so a ring around all of it would say too much. */
@@ -132,7 +131,7 @@ header .wordmark {
 }
 .setup {
   max-width: 720px;
-  padding: 24px 20px 64px;
+  padding: var(--s4);
 }
 .layout {
   display: grid;
@@ -184,7 +183,9 @@ header .wordmark {
 .column {
   padding: var(--s3) 0;
 }
-.column > main > .ui-section:first-child {
+.column > main > .ui-section:first-child,
+.messages > * > .ui-section:first-child,
+.messages > div .ui-section {
   margin-top: 0;
 }
 /* Every change that an update brings. There can be many. */
@@ -196,29 +197,6 @@ header .wordmark {
 }
 .stale {
   padding: 0 var(--s4);
-}
-/* What is public and what is private, apart, where something is published. */
-.publish-section {
-  margin-top: 16px;
-}
-.publish-section h2 {
-  font-size: 1.0625rem;
-  margin: 0;
-}
-.publish-section .check {
-  margin-top: 4px;
-}
-.check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-  font-weight: 400;
-}
-.check input {
-  width: auto;
-  margin: 0;
-  accent-color: var(--accent);
 }
 /* With no room at the side, the connections are above the feed. */
 @media (max-width: 47.5em) {
@@ -232,93 +210,55 @@ header .wordmark {
 }
 h1,
 h2,
-h3 {
-  font-family: var(--serif);
-  font-weight: 600;
-  line-height: 1.2;
-}
-h1 {
-  font-size: 1.25rem;
+h3,
+h4 {
   margin: 0;
+  font-family: var(--mono);
+  font-size: var(--meta);
+  font-weight: 700;
 }
-h2 {
-  font-size: 1.25rem;
-  margin: 0 0 8px;
+p {
+  margin: var(--s2) 0;
 }
-h3 {
-  font-size: 1.0625rem;
-  margin: 16px 0 4px;
+ul {
+  margin: var(--s2) 0;
+  padding-left: var(--s4);
 }
-.card {
-  background: var(--card);
-  border: 1px solid var(--raised);
-  border-radius: 12px;
-  padding: 20px;
-  margin-bottom: 16px;
-}
-.muted {
-  color: var(--muted);
-}
-.small {
-  font-size: 0.8125rem;
-}
-.row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.spread {
-  justify-content: space-between;
+summary {
+  width: fit-content;
+  min-height: 1.5rem;
+  font-family: var(--mono);
+  font-size: var(--meta);
+  line-height: 1.7;
+  color: var(--accent);
+  cursor: pointer;
 }
 pre {
+  margin: var(--s2) 0;
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 12px;
+  border-radius: var(--radius);
+  padding: var(--s2);
   overflow-x: auto;
-  font-size: 0.8125rem;
+  font-size: var(--meta);
 }
 code,
 pre {
   font-family: var(--mono);
 }
 code {
-  font-size: 0.8125rem;
+  font-size: var(--meta);
   /* A public key or a path is one long word. */
   overflow-wrap: anywhere;
 }
 .public-key {
   color: var(--public);
 }
-.type {
-  font-size: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 0 5px;
-}
 button {
-  font: inherit;
-  font-weight: 600;
   /* At least 24 by 24 pixels, as WCAG 2.2 asks. Not a height, so that larger text fits. */
   min-width: 1.5rem;
   min-height: 1.5rem;
-  padding: 6px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
   cursor: pointer;
-  white-space: nowrap;
-}
-button:hover:not(:disabled) {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
-}
-button:is(.link, .choose, .summary, .ui-act):hover:not(:disabled) {
-  box-shadow: none;
-}
-button.secondary {
-  background: transparent;
-  color: var(--accent);
 }
 button:disabled,
 button[aria-disabled="true"] {
@@ -328,7 +268,6 @@ button[aria-disabled="true"] {
 label {
   display: block;
   font-weight: 600;
-  margin-top: 12px;
 }
 input,
 textarea,
@@ -352,58 +291,10 @@ select {
 input[hidden] {
   display: none;
 }
-form .row {
-  margin-top: 16px;
-}
-.look {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.look legend {
-  padding: 0;
-}
-.look .check,
-.questions .check {
-  margin-top: 6px;
-}
-/* What belongs to the choice above it, under its words and not under its button. */
-.look .under {
-  margin-left: 24px;
-}
-.look p.under {
-  margin-top: 2px;
-  margin-bottom: 0;
-}
-.readers fieldset {
-  margin: 8px 0 0;
-  padding: 0;
-  border: 0;
-}
-.readers legend {
-  padding: 0;
-}
-.readers .check {
-  margin-top: 4px;
-}
-/* Under the name it is about, and not under its box. */
-.readers .check + .muted {
-  margin: 0 0 0 24px;
-}
-.readers > p {
-  margin: 8px 0 0;
-}
-.more {
-  margin-top: 12px;
-}
-.more summary {
-  cursor: pointer;
-}
 .choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  margin-top: 8px;
+  gap: 0 var(--s6);
 }
 @media (max-width: 37.5em) {
   .choices {
@@ -412,11 +303,13 @@ form .row {
 }
 .steps {
   display: flex;
-  gap: 16px;
+  gap: 0 var(--s4);
+  flex-wrap: wrap;
   list-style: none;
   padding: 0;
-  margin: 0 0 16px;
-  font-size: 0.8125rem;
+  margin: 0 0 var(--s3);
+  font-family: var(--mono);
+  font-size: var(--meta);
   color: var(--muted);
   counter-reset: step;
 }
@@ -427,43 +320,11 @@ form .row {
   content: counter(step) ". ";
 }
 .steps li.done {
-  color: var(--muted);
   text-decoration: line-through;
 }
-.steps li.now {
-  color: var(--accent);
-  font-weight: 600;
-}
-/* As wide as the name, so that the browser's tooltip, which goes where the pointer is, is always by the name. */
-button.choose {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin-right: auto;
-  padding: 5px 10px;
-  border-color: transparent;
-  background: transparent;
+.steps li[aria-current="step"] {
   color: var(--ink);
-  font-weight: 400;
-  text-align: left;
-  white-space: normal;
-}
-button.choose:hover {
-  border-color: var(--line);
-}
-button.choose[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  font-weight: 600;
-}
-.copy-info {
-  margin-top: 16px;
-}
-.copy-info p {
-  margin: 6px 0 0;
-}
-.end {
-  justify-content: flex-end;
-  margin-top: 16px;
+  font-weight: 700;
 }
 dialog {
   box-sizing: border-box;
@@ -476,7 +337,6 @@ dialog {
   overflow-wrap: anywhere;
 }
 dialog h1 {
-  font-family: var(--mono);
   font-size: var(--text);
   margin: 0 0 var(--s2);
 }
@@ -492,31 +352,6 @@ dialog::backdrop {
   background: var(--backdrop);
   overflow: hidden;
   overscroll-behavior: contain;
-}
-dl {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 12px;
-  margin: 12px 0 0;
-}
-dt {
-  color: var(--muted);
-}
-dd {
-  margin: 0;
-}
-.warning {
-  color: var(--warn);
-  background: var(--warn-bg);
-  border-radius: 4px;
-  padding: 2px 6px;
-  display: inline-block;
-}
-.error {
-  color: var(--err);
-  background: var(--err-bg);
-  border-radius: 6px;
-  padding: 8px 12px;
 }
 /* The status line. What is wrong with a publish is under it. */
 .sync-line {
@@ -551,16 +386,10 @@ button.summary.waits::before {
 button.summary:hover {
   text-decoration: underline;
 }
+/* The files that are not published. There can be many. */
 .changes {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 0;
   max-height: 50vh;
   overflow-y: auto;
-}
-.changes li {
-  margin-top: 6px;
-  overflow-wrap: anywhere;
 }
 [popover] {
   box-sizing: border-box;
@@ -573,14 +402,8 @@ button.summary:hover {
 }
 #unpublished {
   width: 420px;
-  inset: 4rem 20px auto auto;
+  inset: var(--header) var(--s4) auto auto;
   margin: 0;
-}
-#unpublished p {
-  margin: 4px 0;
-}
-#unpublished li {
-  overflow-wrap: anywhere;
 }
 /*
  * Anchor positioning, which not every browser has: each hangs from its button.
@@ -590,7 +413,7 @@ button.summary:hover {
 @supports (position-area: block-end span-inline-end) {
   :is(#unpublished, .picker, .ghost-list) {
     inset: auto;
-    margin: 4px 0 0;
+    margin: var(--s1) 0 0;
     position-area: block-end span-inline-end;
     position-try-fallbacks: flip-inline;
   }
@@ -602,68 +425,20 @@ button.summary:hover {
       flip-block flip-inline;
   }
 }
-.find {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 0 8px;
-  margin-bottom: 12px;
-}
-.find > :not(label, button) {
-  grid-column: 1 / -1;
-}
-.found,
+/* What a test of a connection looked at. */
 .checks {
   list-style: none;
-  margin: 8px 0 0;
   padding: 0;
 }
-/* The profile of each one found, with the button that adds them beside the name. */
-.found .card {
-  margin: 0 0 8px;
-  padding: 10px 12px;
-}
-/* The button keeps its width, and the name and the address beside it wrap. */
-.found .row {
-  align-items: flex-start;
-}
-.found .row > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.found .row > button {
-  flex: none;
-  white-space: nowrap;
-}
-.found pre {
-  margin: 2px 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-/* The two ways to say whom to find, over the box. */
-.find .kinds {
-  margin-bottom: 4px;
-}
-.find .kinds button.choose {
-  margin-right: 0;
-}
 .more-options {
-  margin: 12px 0;
+  margin: var(--s2) 0;
 }
-.found p,
-.checks p {
-  margin: 2px 0;
-}
-.checks li {
-  border-left: 3px solid var(--public);
-  padding-left: 10px;
-  margin-top: 10px;
-}
-.checks .note {
-  border-left-color: var(--warn);
-}
-.checks .problem {
-  border-left-color: var(--err);
+/* What is under a row of the connections: as wide as what shows of the table, and in view wherever it is scrolled to. */
+.under > td > div {
+  position: sticky;
+  left: 0;
+  max-width: 100cqi;
+  overflow-wrap: anywhere;
 }
 /* Beside a connection that waits for the user. The mark is a sign and not only a colour. */
 .needs-you {
@@ -679,72 +454,6 @@ button.summary:hover {
 .needs-you:hover {
   text-decoration: underline;
 }
-/* What to do about someone who moved, or who may have. */
-.follow p {
-  margin: 4px 0;
-}
-.follow > li + li {
-  margin-top: 8px;
-}
-.follow {
-  list-style: none;
-  margin: 4px 0;
-  padding: 0;
-}
-.moved {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--warn-bg);
-}
-.moved p {
-  flex: 1 1 16rem;
-  margin: 0;
-}
-/* A table that is wider than the window scrolls by itself, and not the page. */
-.your-connections {
-  container-type: inline-size;
-  /* Holds the text for a screen reader, which would otherwise make the page wider. */
-  position: relative;
-  overflow-x: auto;
-  margin-top: 12px;
-}
-.your-connections table {
-  width: 100%;
-  min-width: 29rem;
-  border-collapse: collapse;
-}
-.your-connections :is(th, td) {
-  padding: 8px 12px 8px 0;
-  text-align: left;
-  vertical-align: top;
-}
-.your-connections button.link {
-  padding-left: 0;
-}
-.your-connections tbody {
-  border-top: 1px solid var(--line);
-}
-.your-connections .under > td {
-  padding-top: 0;
-}
-/* As wide as what shows of the table, and in view wherever it is scrolled to. */
-.your-connections .under > td > div {
-  position: sticky;
-  left: 0;
-  max-width: 100cqi;
-  overflow-wrap: anywhere;
-}
-.your-connections .actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
 .add-connection textarea {
   font-family: var(--mono);
   word-break: break-all;
@@ -756,25 +465,6 @@ button.summary:hover {
 }
 .compose > textarea {
   resize: vertical;
-}
-.compose .row {
-  flex-wrap: wrap;
-  margin-top: 8px;
-}
-.posts {
-  display: grid;
-  gap: 12px;
-  list-style: none;
-  padding: 0;
-  margin: 12px 0 0;
-}
-/* Each thread is in a box of its own, with its replies. */
-.posts > li {
-  min-width: 0;
-  padding: 12px 16px;
-  border: 1px solid var(--raised);
-  border-radius: 10px;
-  background: var(--bg);
 }
 .replies > li {
   padding-top: var(--s1);
@@ -880,13 +570,6 @@ emoji-picker {
   max-width: 100%;
   max-height: min(24rem, 70vh);
 }
-button.link {
-  background: none;
-  border: none;
-  color: var(--accent);
-  font-weight: 400;
-  padding: 0 4px;
-}
 /* The ghost beside a name, with the number of people answered in the last fetch. */
 .ghost-mark {
   display: inline-flex;
@@ -895,14 +578,12 @@ button.link {
   gap: var(--s1);
   min-width: 1.5rem;
   min-height: 1.5rem;
-  color: var(--ghost);
-  font-size: var(--meta);
-  text-decoration: none;
-  vertical-align: middle;
-}
-button.ghost-mark {
   padding: 0;
+  border: 0;
+  background: none;
   color: var(--ghost);
+  font: inherit;
+  font-size: var(--meta);
 }
 .ghost-mark svg {
   width: 1rem;
@@ -931,107 +612,16 @@ button.ghost-mark {
 .by-ghost .author code {
   color: var(--ghost);
 }
-.ghost {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--raised);
-  overflow-wrap: anywhere;
-}
-/* Their handle, what the connection calls them, their key, and what can be done about them. */
-.ghost-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-}
-.ghost-top h3 {
-  margin: 0;
-}
-.ghost-top .row {
-  margin-left: auto;
-}
-/* The start of their key, and the buttons that copy and show all of it. */
-.key-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 4px;
-  margin-top: 2px;
-}
-.ghost > p {
-  margin: 4px 0;
-}
-.ghost h4 {
-  margin: 12px 0 6px;
-}
-/* Each connection of yours who follows them, in a box of its own. */
-.mutual {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 8px;
-}
-.mutual .card {
-  margin: 0;
-  padding: 10px 12px;
-}
-.mutual ul {
-  margin: 6px 0 0;
-  padding-left: 1.2em;
-}
-.ghost > .row {
-  flex-wrap: wrap;
-  margin-top: 8px;
-}
 /* The groups, and beside them the one that is open. */
 .messages {
   display: grid;
   grid-template-columns: 11rem minmax(0, 1fr);
-  gap: 20px;
+  gap: 0 var(--s6);
 }
 @media (max-width: 37.5em) {
   .messages {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-.messages .readers {
-  margin-top: 0;
-}
-.groups ul,
-.group-people {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-}
-.groups a {
-  display: block;
-  padding: 5px 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--ink);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-.groups a:hover {
-  border-color: var(--line);
-}
-.groups a[aria-current="page"] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-}
-.groups time {
-  display: block;
-}
-.group > p {
-  margin: 8px 0 0;
-}
-.copy-info pre {
-  white-space: pre-wrap;
-  word-break: break-all;
-  margin: 4px 0;
-}
-button.small {
-  padding: 2px 10px;
-  font-size: 0.8125rem;
 }
 /* A vote: the count is written out, so nothing depends on colour. */
 .motion:focus {
@@ -1051,13 +641,6 @@ button.small {
 }
 .option > .ui-act {
   flex: none;
-}
-.compose label {
-  display: block;
-  margin-top: 8px;
-}
-.compose label.check {
-  display: flex;
 }
 .compose details {
   margin-top: var(--s3);
@@ -1080,7 +663,7 @@ button.small {
   margin-bottom: var(--s1);
 }
 /* The label, and the line that fills what is left. */
-.ui-label > :is(h2, h3) {
+.ui-label > :is(h2, h3, h4) {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -1092,7 +675,7 @@ button.small {
   font-weight: 700;
   line-height: 1.7;
 }
-.ui-label > :is(h2, h3)::after {
+.ui-label > :is(h2, h3, h4)::after {
   content: "";
   flex: 1;
   border-top: 1px solid var(--line);
@@ -1155,11 +738,9 @@ button.small {
   text-align: right;
 }
 .ui-act {
-  display: inline-flex;
-  white-space: normal;
+  /* Not a flex box: the brackets go with the words when they wrap. */
+  display: inline-block;
   text-align: left;
-  align-items: center;
-  justify-content: center;
   box-sizing: border-box;
   /* At least 24 by 24 pixels, as for a button. */
   min-width: 1.5rem;
@@ -1172,7 +753,7 @@ button.small {
   font-family: var(--mono);
   font-size: var(--meta);
   font-weight: 400;
-  line-height: 1.7;
+  line-height: 1.85;
   text-decoration: none;
 }
 /* The empty text after the slash keeps a screen reader from saying them. A browser that does not know it takes the first. */
@@ -1193,9 +774,17 @@ button.small {
   color: var(--ink);
   font-weight: 700;
 }
+.ui-button:hover:not(:disabled) {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
+}
 .ui-button {
   padding: 0 var(--s3);
+  border: 1px solid var(--accent);
   border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  white-space: nowrap;
   font-family: var(--mono);
   font-size: var(--meta);
   line-height: 1.7;
@@ -1308,16 +897,20 @@ button.small {
   margin: 0 0 var(--s1) calc(1rem + var(--s2));
 }
 .ui-key-value {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
   gap: var(--s1) var(--s3);
-  margin: 0;
+  margin: var(--s2) 0;
   font-size: var(--text);
 }
 .ui-key-value > dt {
+  color: var(--muted);
   font-family: var(--mono);
   font-size: var(--meta);
 }
 .ui-key-value > dd {
+  margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1330,6 +923,8 @@ button.small {
 }
 .ui-table > table {
   width: 100%;
+  /* Under this it scrolls, or a long address would be one letter wide. */
+  min-width: 29rem;
   border-collapse: collapse;
   font-size: var(--text);
 }
@@ -1344,6 +939,9 @@ button.small {
 }
 .ui-table tr {
   border-top: 1px solid var(--line);
+}
+.ui-table .under {
+  border-top: 0;
 }
 .ui-table thead tr {
   border-top: 0;

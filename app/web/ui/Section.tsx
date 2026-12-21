@@ -5,13 +5,13 @@
 export function Section(
   props: {
     label: React.ReactNode;
-    level?: 2 | 3;
+    level?: 2 | 3 | 4;
     actions?: React.ReactNode;
     heading?: React.Ref<HTMLHeadingElement>;
   } & Omit<React.ComponentProps<"section">, "className">,
 ) {
   const { label, level = 2, actions, heading, children, ...rest } = props;
-  const Heading = level === 2 ? "h2" : "h3";
+  const Heading = `h${level}` as const;
   return (
     <section {...rest} className="ui-section">
       <div className="ui-label">

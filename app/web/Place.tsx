@@ -1,18 +1,25 @@
 /** Where you publish: moving to another address, and while that goes on, who has not followed and ending it. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { MOVE_NOTE, OLD_PLACE_NOTE, OTHERS_NOTE, reminder } from "../../src/moving.ts";
-import type { MovingView, Status } from "../types.ts";
+import type { MovingView, Status as You } from "../types.ts";
 import { Compose } from "./Compose.tsx";
 import { moveFocus, usePanelFocus } from "./focus.ts";
 import { connectionName } from "./names.ts";
 import { useConnections, useFinishMove, useMoveRepository } from "./queries.ts";
 import { noteOn } from "./useReaders.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Field } from "./ui/Field.tsx";
+import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
+import { Section } from "./ui/Section.tsx";
+import { Status } from "./ui/Status.tsx";
 
 /** Nothing when the address that people read you at is not known: the page says elsewhere what to do about that. */
-export function Place({ status }: { status: Status }) {
+export function Place({ status }: { status: You }) {
   const { location, moving, branch } = status;
   const heading = useRef<HTMLHeadingElement>(null);
   const [ended, setEnded] = useState(false);
@@ -25,10 +32,7 @@ export function Place({ status }: { status: Status }) {
   }, [isMoving]);
   if (location === undefined) return null;
   return (
-    <section className="card" data-testid="place">
-      <h2 ref={heading} tabIndex={-1}>
-        Where you publish
-      </h2>
+    <Section label="Where you publish" heading={heading} data-testid="place">
       <p>
         People read you at <code>{location}</code>
       </p>
@@ -38,9 +42,9 @@ export function Place({ status }: { status: Status }) {
       ) : branch === undefined ? (
         <MoveForm />
       ) : (
-        <p className="muted small">You can move only from the default branch.</p>
+        <Hint>You can move only from the default branch.</Hint>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -52,10 +56,10 @@ function MoveForm() {
     <details>
       <summary>Move to another place</summary>
       <p>{MOVE_NOTE}</p>
-      <p className="muted small">
+      <Hint>
         Make the new repository first, on any git host. It has to be public and empty. For a repository that you
         renamed, give its new address.
-      </p>
+      </Hint>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -63,31 +67,35 @@ function MoveForm() {
           move.mutate(request);
         }}
       >
-        <label>
-          New address
-          <input
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder="https://codeberg.org/<account>/<repository>.git"
-            readOnly={move.isPending}
-            required
-          />
-        </label>
-        <label>
-          Address to push to, if it is another one <span className="muted small">(optional)</span>
-          <input
-            value={push}
-            onChange={(e) => setPush(e.target.value)}
-            placeholder="git@codeberg.org:<account>/<repository>.git"
-            readOnly={move.isPending}
-          />
-        </label>
+        <Field label="New address">
+          {(control) => (
+            <input
+              {...control}
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="https://codeberg.org/<account>/<repository>.git"
+              readOnly={move.isPending}
+              required
+            />
+          )}
+        </Field>
+        <Field label="Address to push to, if it is another one (optional)">
+          {(control) => (
+            <input
+              {...control}
+              value={push}
+              onChange={(e) => setPush(e.target.value)}
+              placeholder="git@codeberg.org:<account>/<repository>.git"
+              readOnly={move.isPending}
+            />
+          )}
+        </Field>
         <ErrorText error={move.error} />
-        <div className="row end">
-          <button type="submit" disabled={move.isPending}>
+        <Actions>
+          <Button type="submit" disabled={move.isPending}>
             {move.isPending ? "Moving…" : "Move and publish"}
-          </button>
-        </div>
+          </Button>
+        </Actions>
       </form>
     </details>
   );
@@ -97,7 +105,7 @@ function MoveForm() {
 type Audience = "them" | "everyone";
 
 /** Both addresses, who still reads the old one, the two posts about it, and the end of the move. */
-function Moving(props: { status: Status; moving: MovingView; to: string; onEnded: () => void }) {
+function Moving(props: { status: You; moving: MovingView; to: string; onEnded: () => void }) {
   const { status, moving, to, onEnded } = props;
   const { from, told, stillThere } = moving;
   const finish = useFinishMove();
@@ -125,28 +133,29 @@ function Moving(props: { status: Status; moving: MovingView; to: string; onEnded
         What you publish goes to your old place too: <code>{from}</code>
       </p>
       {!told && (
-        <p className="warning small">
+        <Status kind="waits">
           Your old place does not have your new address yet, so nobody who reads you there is told. The next publish
           tries again.
-        </p>
+        </Status>
       )}
-      <h3>Still reading you at the old place</h3>
-      {stillThere.length === 0 ? (
-        <p>None of your connections, as of your last fetch.</p>
-      ) : (
-        <ul>
-          {stillThere.map((c) => (
-            <li key={c.publicKey}>{c.name}</li>
-          ))}
-        </ul>
-      )}
-      <p className="muted small">{OTHERS_NOTE}</p>
+      <Section label="Still reading you at the old place" level={3}>
+        {stillThere.length === 0 ? (
+          <p>None of your connections, as of your last fetch.</p>
+        ) : (
+          <ul>
+            {stillThere.map((c) => (
+              <li key={c.publicKey}>{c.name}</li>
+            ))}
+          </ul>
+        )}
+        <Hint>{OTHERS_NOTE}</Hint>
+      </Section>
       {writing !== undefined ? (
         <div ref={box} role="group" tabIndex={-1} aria-label={writing === "them" ? "Remind them" : "Tell everyone"}>
           {writing === "them" && leftOut.length > 0 && (
-            <p className="warning small">
+            <Status kind="waits">
               Nothing private can be sent to these, whose nntp2 is too old: {new Intl.ListFormat("en").format(leftOut)}
-            </p>
+            </Status>
           )}
           <Compose
             draft={{
@@ -155,51 +164,37 @@ function Moving(props: { status: Status; moving: MovingView; to: string; onEnded
             }}
             onPosted={() => setWriting(undefined)}
           />
-          <button className="secondary small" onClick={() => setWriting(undefined)}>
-            Close without posting
-          </button>
+          <Act onClick={() => setWriting(undefined)}>Close without posting</Act>
         </div>
       ) : (
-        <div className="row">
+        <Actions>
           {reached.length > 0 && (
-            <button
-              className="secondary small"
-              ref={opened === "them" ? opener : undefined}
-              onClick={() => open("them")}
-            >
+            <Act ref={opened === "them" ? opener : undefined} onClick={() => open("them")}>
               Remind them
-            </button>
+            </Act>
           )}
-          <button
-            className="secondary small"
-            ref={opened === "everyone" ? opener : undefined}
-            onClick={() => open("everyone")}
-          >
+          <Act ref={opened === "everyone" ? opener : undefined} onClick={() => open("everyone")}>
             Tell everyone
-          </button>
-        </div>
+          </Act>
+        </Actions>
       )}
       <ErrorText error={finish.error} />
-      <div className="row end">
-        <button disabled={finish.isPending} onClick={() => end(false)}>
+      <Actions>
+        <Button disabled={finish.isPending} onClick={() => end(false)}>
           Stop publishing to the old place
-        </button>
-      </div>
+        </Button>
+      </Actions>
       {asking !== undefined && (
         <Dialog title="Stop publishing to the old place?" onClose={() => setAsking(undefined)}>
           <p>{asking}</p>
-          <p className="muted small">{OLD_PLACE_NOTE}</p>
-          <div className="row end">
+          <Hint>{OLD_PLACE_NOTE}</Hint>
+          <Actions>
             {/* It has the focus, so a second Enter ends nothing. */}
-            <button
-              className="secondary"
-              onClick={() => setAsking(undefined)}
-              ref={(button) => button?.setAttribute("autofocus", "")}
-            >
+            <Act onClick={() => setAsking(undefined)} ref={(button) => button?.setAttribute("autofocus", "")}>
               Cancel
-            </button>
-            <button onClick={() => end(true)}>Stop publishing there</button>
-          </div>
+            </Act>
+            <Button onClick={() => end(true)}>Stop publishing there</Button>
+          </Actions>
         </Dialog>
       )}
     </>

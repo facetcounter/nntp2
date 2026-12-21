@@ -1,7 +1,15 @@
 import type { Found } from "../types.ts";
 import { Troubleshoot } from "./Troubleshoot.tsx";
 import { type FindBy, type FindTarget, useFindConnection } from "./useFindConnection.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Field } from "./ui/Field.tsx";
+import { Hint } from "./ui/Hint.tsx";
+import { Notice } from "./ui/Notice.tsx";
+import { Row, Rows } from "./ui/Rows.tsx";
+import { Status } from "./ui/Status.tsx";
 
 /** The words of the box for each way to say whom to find. */
 const BY: Readonly<Record<FindBy, { readonly name: string; readonly placeholder: string }>> = {
@@ -22,52 +30,53 @@ export function FindConnection(
   const { text, setText, by, setBy, result, ...find } = useFindConnection(target, start);
   return (
     <form
-      className="find"
       onSubmit={(e) => {
         e.preventDefault();
         find.start();
       }}
     >
-      <div className="row kinds">
+      <Actions>
         {(Object.keys(BY) as FindBy[]).map((way) => (
-          <button key={way} type="button" className="choose" aria-pressed={by === way} onClick={() => setBy(way)}>
+          <Act key={way} aria-pressed={by === way} onClick={() => setBy(way)}>
             {BY[way].name}
-          </button>
+          </Act>
         ))}
-      </div>
-      <label>
-        {BY[by].name}
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={BY[by].placeholder}
-          autoCapitalize="none"
-          autoComplete="off"
-          spellCheck={false}
-          readOnly={saving}
-          required
-        />
-      </label>
-      <button type="submit" className="secondary" disabled={find.looking || saving}>
-        {find.looking ? "Looking…" : "Find"}
-      </button>
+      </Actions>
+      <Field label={BY[by].name}>
+        {(control) => (
+          <input
+            {...control}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={BY[by].placeholder}
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            readOnly={saving}
+            required
+          />
+        )}
+      </Field>
+      <Actions>
+        <Act type="submit" disabled={find.looking || saving}>
+          {find.looking ? "Looking…" : "Find"}
+        </Act>
+      </Actions>
       <ErrorText error={find.error} />
-      <div role="status" className="small">
+      <Notice kind="waits">
         {result?.found.length === 0 && (
-          <p className="warning">
+          <>
             {result.account} has no repository on GitHub whose name ends in -nntp2. Theirs may have another name: ask
             them for its address.
-          </p>
+          </>
         )}
-      </div>
+      </Notice>
       {result !== undefined && result.found.length > 0 && (
-        <ul className="found small">
+        <Rows>
           {result.found.map((f) => (
-            <li key={f.location} className="card" data-testid="found">
-              <FoundProfile found={f} expected={expected} saving={saving} onAdd={() => onAdd(f)} />
-            </li>
+            <FoundProfile key={f.location} found={f} expected={expected} saving={saving} onAdd={() => onAdd(f)} />
           ))}
-        </ul>
+        </Rows>
       )}
     </form>
   );
@@ -83,28 +92,34 @@ function FoundProfile(props: { found: Found; expected: string | undefined; savin
   const { publicKey, handle, bio, location, problem } = found;
   const other = publicKey !== undefined && expected !== undefined && expected !== "" && publicKey !== expected;
   return (
-    <>
-      <div className="row spread">
-        <span>
+    <Row
+      data-testid="found"
+      start={
+        <>
           {publicKey !== undefined && <strong>{handle ?? "(no handle)"} </strong>}
-          <code className="muted">{location}</code>
-        </span>
-        {publicKey !== undefined && problem === undefined && !other && (
-          <button type="button" disabled={saving} onClick={onAdd}>
+          <code>{location}</code>
+        </>
+      }
+      end={
+        publicKey !== undefined &&
+        problem === undefined &&
+        !other && (
+          <Button disabled={saving} onClick={onAdd}>
             {saving ? "Working…" : "Add and publish"}
-          </button>
-        )}
-      </div>
-      {bio !== undefined && <p className="text">{bio}</p>}
+          </Button>
+        )
+      }
+    >
+      {bio !== undefined && <p>{bio}</p>}
       {publicKey !== undefined && (
         <>
-          <p className="muted">Check that this is the public key they gave you:</p>
+          <Hint>Check that this is the public key they gave you:</Hint>
           <pre data-testid="found-key">{publicKey}</pre>
         </>
       )}
-      {other && <p className="warning">This is not the public key you were given for them, which is {expected}.</p>}
-      {problem !== undefined && <p className="warning">{problem}</p>}
+      {other && <Status kind="failed">This is not the public key you were given for them, which is {expected}.</Status>}
+      {problem !== undefined && <Status kind="waits">{problem}</Status>}
       {publicKey === undefined && <Troubleshoot who={location} />}
-    </>
+    </Row>
   );
 }
