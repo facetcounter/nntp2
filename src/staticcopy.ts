@@ -6,16 +6,17 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { atOnce } from "./atonce.ts";
 import { AT_ONCE, fetchFile, type FetchFile, NotServed } from "./fetchfile.ts";
 import { isRepository } from "./git.ts";
-import { INDEX, type Index, readIndex } from "./indexfile.ts";
+import { INDEX, indexedFiles, readIndex } from "./indexfile.ts";
 import type { Bytes } from "./keys.ts";
 import { type Profile, readProfile } from "./profile.ts";
 import { NewerFormat } from "./signed.ts";
 import { BadAddress, filesAt } from "./staticaddress.ts";
 
 /** The most bytes in one file of any kind, the index too. */
-const MOST = 5_000_000;
+export const MOST = 5_000_000;
 /** The most bytes in one user's tree. */
 const MOST_IN_ALL = 1_000_000_000;
 /** The most time one pull may take, in milliseconds. A host could otherwise hold it up for ever, a little at a time. */
@@ -75,7 +76,7 @@ export async function fillFrom(
   const tree = path.join(into, publicKey);
   await fs.mkdir(tree, { recursive: true });
   // Its names lead nowhere else: `readIndex` checks each.
-  const wanted = filesOf(await understood(() => readIndex(rawIndex, publicKey)));
+  const wanted = indexedFiles(await understood(() => readIndex(rawIndex, publicKey)));
   let size = 0;
   let behind = false;
   const get = async ([file, hash]: readonly [string, string]) => {
@@ -99,22 +100,8 @@ export async function fillFrom(
   // First, so that nothing else is fetched when it is no good.
   await get(wanted[0]!);
   await checkProfile(tree, oldTree, publicKey);
-  const left = wanted.slice(1).values();
-  let failed = false;
-  const work = async () => {
-    for (const each of left) {
-      if (failed) return;
-      try {
-        await get(each);
-      } catch (e) {
-        failed = true;
-        throw e;
-      }
-    }
-  };
-  // All of them, also after one failed: the caller deletes `into`, so nothing may still write there.
-  const done = await Promise.allSettled(Array.from({ length: AT_ONCE }, work));
-  for (const each of done) if (each.status === "rejected") throw each.reason;
+  // It waits for all of them, also after one failed: the caller deletes `into`, so nothing may still write there.
+  await atOnce(AT_ONCE, wanted.slice(1), get);
   if (!behind) await fs.writeFile(path.join(tree, INDEX), rawIndex);
   return true;
 }
@@ -141,16 +128,6 @@ async function understood<T>(read: () => T | Promise<T>): Promise<T> {
   } catch (e) {
     throw e instanceof NewerFormat ? new NewerFormat(THEY_ARE_AHEAD) : e;
   }
-}
-
-/** Each file that the index names, by its path in the tree, with its SHA-256. The profile is first. */
-function filesOf(index: Index): (readonly [string, string])[] {
-  const items = [...index.items].flatMap(([id, { versions }]) =>
-    [...versions].map(([version, hash]) => [`${id}/${version}.txt`, hash] as const),
-  );
-  // An image is named by its hash. A list from someone else can hold a name twice.
-  const images = [...new Set(index.files)].map((name) => [`files/${name}`, name.slice(0, 64)] as const);
-  return [["profile.txt", index.profile], ...items, ...images];
 }
 
 /** Where the tree of `publicKey` is, with `/` at the end. */

@@ -30,7 +30,7 @@ test("git ignores .env and not the example, which holds no secret", () => {
   assert.equal(isIgnored(root, ".env"), true);
   assert.equal(isIgnored(root, ".env.example"), false);
   const example = parseEnv(fs.readFileSync(path.join(root, ".env.example"), "utf8"));
-  assert.deepEqual({ ...example }, { NNTP2_GITHUB_TOKEN: "" });
+  assert.deepEqual({ ...example }, { NNTP2_GITHUB_TOKEN: "", NNTP2_S3_KEY_ID: "", NNTP2_S3_SECRET: "" });
 });
 
 test("secrets come from the file, the environment wins, and other names are left out", () => {
@@ -42,6 +42,13 @@ test("secrets come from the file, the environment wins, and other names are left
   fs.writeFileSync(file, `# a comment\nNNTP2_GITHUB_TOKEN=${TOKEN}\nNNTP2_ME_DIR=/elsewhere\n`);
   loadSecrets(file, env);
   assert.deepEqual(env, { NNTP2_GITHUB_TOKEN: TOKEN });
+
+  // The user names a sign-in for a bucket.
+  const bucket = path.join(tempDir("env"), ".env");
+  fs.writeFileSync(bucket, "NNTP2_S3_KEY_ID=a\nNNTP2_R2_SECRET=b\nNNTP2_KEY_FILE=/elsewhere\nAWS_SECRET=c\n");
+  const named: NodeJS.ProcessEnv = {};
+  loadSecrets(bucket, named);
+  assert.deepEqual(named, { NNTP2_S3_KEY_ID: "a", NNTP2_R2_SECRET: "b" });
 
   const set: NodeJS.ProcessEnv = { NNTP2_GITHUB_TOKEN: "" };
   loadSecrets(file, set);

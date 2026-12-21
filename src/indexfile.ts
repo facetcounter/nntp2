@@ -124,6 +124,16 @@ export function readIndex(raw: Bytes, publicKey: string): Index {
   };
 }
 
+/** Each file that the index names, by its path in the tree, with its SHA-256. The profile is first. */
+export function indexedFiles(index: Index): (readonly [string, string])[] {
+  const items = [...index.items].flatMap(([id, { versions }]) =>
+    [...versions].map(([version, hash]) => [`${id}/${version}.txt`, hash] as const),
+  );
+  // An image is named by its hash. A list from someone else can hold a name twice.
+  const images = [...new Set(index.files)].map((name) => [`files/${name}`, name.slice(0, 64)] as const);
+  return [["profile.txt", index.profile], ...items, ...images];
+}
+
 function itemIn(item: Readonly<Record<string, unknown>>, id: string): IndexedItem {
   const versions = Object.entries(object(item["versions"], `"versions" of ${id}`)).map(([name, hash]) => {
     const version = Number(name);

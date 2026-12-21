@@ -56,6 +56,8 @@ test("a static host's address is compared, read and refused beside those of git"
   assert.equal(sameAddress(GOOD, "https://pub.example.com/people/"), false);
   assert.equal(readingAddress("files+https://phil:secret@pub.example.com/people/"), GOOD);
   assert.deepEqual(readWho(GOOD), { location: GOOD });
-  assert.throws(() => ownAddresses(GOOD), /cannot publish to one yet/);
-  assert.throws(() => ownAddresses("https://example.com/phil.git", GOOD), /cannot publish to one yet/);
+  assert.deepEqual(ownAddresses(GOOD), { location: GOOD });
+  assert.throws(() => ownAddresses(GOOD.slice(0, -1)), BadAddress);
+  assert.throws(() => ownAddresses("https://example.com/phil.git", GOOD), /no address to push to/);
+  assert.throws(() => ownAddresses(GOOD, "https://example.com/phil.git"), /no address to push to/);
 });

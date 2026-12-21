@@ -12,6 +12,7 @@ import { DISCONNECTED } from "./connections.ts";
 import { shellHere } from "./files.ts";
 import { separateAddresses } from "./githubaddress.ts";
 import { addressWord, updateByHand } from "./shell.ts";
+import { isStatic } from "./staticaddress.ts";
 import { hasMoved, MOVE_NOTE, OLD_PLACE_NOTE, OTHERS_NOTE } from "./moving.ts";
 import { keepBytesOf } from "./own/bytes.ts";
 import { publishesWhen } from "./own/choice.ts";
@@ -365,7 +366,8 @@ function sayNext({ stage }: Status): void {
 
 /** Says where the new clone is, and what is next. */
 function sayCloned(status: Status): void {
-  say(`${status.meDir} is a clone of ${status.location}, and git ignores your key file there.`);
+  const what = isStatic(status.location ?? "") ? "is made, and people will read you at" : "is a clone of";
+  say(`${status.meDir} ${what} ${status.location}. Git ignores your key file there.`);
   say(NOT_PUBLISHED);
   sayNext(status);
 }
@@ -934,10 +936,27 @@ const COMMANDS: readonly Command[] = [
     },
   }),
   command(repositoryInit, {
-    does: "clone a content repository that you made yourself into me/",
+    does: "clone a content repository that you made yourself into me/, or set up a static host",
     args: ["location"],
-    options: { push: { type: "string" } },
-    usage: "<git-url> [--push <git-url>]",
+    options: {
+      push: { type: "string" },
+      directory: { type: "string" },
+      endpoint: { type: "string" },
+      region: { type: "string" },
+      bucket: { type: "string" },
+      prefix: { type: "string" },
+      "sign-in": { type: "string" },
+      "public-read": { type: "boolean" },
+    },
+    usage:
+      "<git-url> [--push <git-url>] | <files+https-url> --directory <path> | <files+https-url> --endpoint <url> " +
+      "--region <r> --bucket <b> [--prefix <p>] [--sign-in <NAME>] [--public-read]",
+    read: ({ "sign-in": signIn, "public-read": publicRead, ...given }) =>
+      Promise.resolve({
+        ...given,
+        ...(signIn === undefined ? {} : { signIn }),
+        ...(publicRead === undefined ? {} : { publicRead }),
+      }),
     print: sayCloned,
   }),
   command(repositoryVerify, {

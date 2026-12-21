@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
+import { holds, realPath } from "./files.ts";
 
 /** The root of the code repository. Relative paths in config start here. */
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -25,8 +26,11 @@ export const startEnv: Readonly<NodeJS.ProcessEnv> = { ...process.env };
 process.env["NODE_CONFIG_DIR"] ??= path.join(root, "config");
 const { default: raw } = await import("config");
 
-/** What `.env` may hold. Settings that are not secrets go in `config/`. */
-const SECRETS = ["NNTP2_GITHUB_TOKEN"] as const;
+/**
+ * What `.env` may hold: the token for GitHub, and the key id and secret of each
+ * sign-in for a bucket, which the user names. Settings that are not secrets go in `config/`.
+ */
+const SECRETS = /^NNTP2_(GITHUB_TOKEN|[A-Z][A-Z0-9_]*_(KEY_ID|SECRET))$/;
 
 /**
  * Puts the secrets in `file` into `env`, if the file is there. One that is
@@ -36,9 +40,8 @@ const SECRETS = ["NNTP2_GITHUB_TOKEN"] as const;
 export function loadSecrets(file: string, env: NodeJS.ProcessEnv = process.env): void {
   if (!fs.existsSync(file)) return;
   const values = parseEnv(fs.readFileSync(file, "utf8"));
-  for (const name of SECRETS) {
-    const value = values[name];
-    if (value !== undefined) env[name] ??= value;
+  for (const [name, value] of Object.entries(values)) {
+    if (SECRETS.test(name) && value !== undefined) env[name] ??= value;
   }
 }
 
@@ -49,22 +52,6 @@ export function resolvePath(base: string, p: string): string {
   const inHome = p.startsWith("~/") || (process.platform === "win32" && p.startsWith("~\\"));
   if (p === "~" || inHome) p = path.join(os.homedir(), p.slice(1));
   return path.resolve(base, p);
-}
-
-/** `p` with every symbolic link followed, as far as it exists, and in the case it has on disk. */
-function realPath(p: string): string {
-  try {
-    return fs.realpathSync.native(p);
-  } catch {
-    const parent = path.dirname(p);
-    return parent === p ? p : path.join(realPath(parent), path.basename(p));
-  }
-}
-
-/** Whether `p` is `dir` or somewhere under it. */
-function holds(dir: string, p: string): boolean {
-  const rel = path.relative(dir, p);
-  return rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
 }
 
 /**

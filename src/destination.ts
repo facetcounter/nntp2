@@ -4,6 +4,8 @@
  * Runs in a browser.
  */
 import { githubRepository, isSsh, type OwnAddresses, publicAddress } from "./githubaddress.ts";
+import { filesAt, isStatic } from "./staticaddress.ts";
+import type { TargetSettings } from "./targets/target.ts";
 import type { Destination } from "./views.ts";
 
 /** How a push to `to` is signed in. With `token`, there is one for GitHub in `.env`. */
@@ -17,15 +19,22 @@ const SIGNS_IN: Readonly<Record<Destination["signIn"], string>> = {
   token: "the token in .env",
   ssh: "an SSH key",
   git: "the sign-in that git has on this computer",
+  key: "a key in .env",
   none: "nothing",
 };
 
 /**
  * Describes the place that `origin` in the user's content repository names, and
  * `push`, when this computer pushes to another address. Nothing in the result
- * holds a user name, a password or a token.
+ * holds a user name, a password or a token. `target` is where the files go when
+ * `origin` is a static host.
  */
-export function destinationOf({ location: origin, push }: OwnAddresses, token: boolean): Destination {
+export function destinationOf(
+  { location: origin, push }: OwnAddresses,
+  token: boolean,
+  target?: TargetSettings,
+): Destination {
+  if (isStatic(origin)) return staticDestination(origin, target);
   const to = push ?? origin;
   const signIn = signInFor(to, token);
   // Git uses a token over HTTPS only, also for an SSH address.
@@ -38,6 +47,30 @@ export function destinationOf({ location: origin, push }: OwnAddresses, token: b
     signIn,
     signsInWith: SIGNS_IN[signIn],
   };
+}
+
+function staticDestination(location: string, target: TargetSettings | undefined): Destination {
+  const signIn = target?.kind === "s3" ? "key" : "none";
+  return {
+    name: hostOf(location),
+    readAt: location,
+    publishesWith:
+      target === undefined
+        ? "nothing: the settings that say where your files go are missing"
+        : target.kind === "directory"
+          ? `copying files, to ${target.directory}`
+          : `an upload, to the bucket ${target.bucket} at ${new URL(target.endpoint).host}`,
+    signIn,
+    signsInWith: SIGNS_IN[signIn],
+  };
+}
+
+function hostOf(location: string): string {
+  try {
+    return new URL(filesAt(location)!).host;
+  } catch {
+    return location;
+  }
 }
 
 const isWeb = (address: string): boolean => /^https?:\/\//i.test(address);

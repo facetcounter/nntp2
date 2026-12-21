@@ -260,8 +260,8 @@ files. The host stores and serves files and is trusted for nothing else.
 
 Someone's content can also be plain files on a static host, such as a CDN or a
 web server, at an address that starts with `files+https://`. nntp2 reads them
-there, beside your connections who use git. It cannot publish to a static host
-yet: [static-hosting](plans/ready/static-hosting.md) is the plan.
+there, beside your connections who use git. To publish that way yourself, see
+[the next section](#publishing-to-a-static-host).
 
 1. **You need their whole `connection` line.** The address alone does not say
    whose files are there, so `connection create` needs `--key` too.
@@ -285,6 +285,48 @@ yet: [static-hosting](plans/ready/static-hosting.md) is the plan.
 7. **Only connections are read there.** A ghost, or someone in a group whom you
    do not follow, is not read from a static host yet:
    [static-ghosts](plans/todo/static-ghosts.md).
+
+### Publishing to a static host
+
+You can publish to a bucket or a folder in place of a git host, and need no
+account on one. `me/` stays a git repository on your computer, with your
+history. What people get are your files as they are now.
+
+There are two addresses, as there are with git. The one that starts with
+`files+https://` is where people read you. The other says where nntp2 puts your
+files, and only this computer knows it:
+
+```
+nntp2 repository init files+https://<address>/ --directory <path>
+nntp2 repository init files+https://<address>/ --endpoint <url> --region <region> --bucket <bucket>
+```
+
+1. **A folder** is one that a web server gives out, or that another program
+   uploads. It must be there already, and apart from `me/`, which has your
+   private key. Never upload `me/` yourself.
+2. **A bucket** is at any service that speaks the S3 protocol. `--prefix` puts
+   your files under a path in it. Make the bucket public yourself, by the rules
+   of the service. If it can only make files public one at a time, add
+   `--public-read`.
+3. **The key for the bucket** goes in `.env`, as `NNTP2_S3_KEY_ID` and
+   `NNTP2_S3_SECRET`. [.env.example](.env.example) says what it must be allowed
+   to do. For another key, `--sign-in WORK` uses `NNTP2_WORK_KEY_ID` and
+   `NNTP2_WORK_SECRET`. nntp2 never prints either.
+4. **A publish** puts there what is new, then the index, and then deletes what
+   the index does not name. Only `<your public key>/` is touched. One that is cut
+   short is finished by the next. At the end nntp2 reads the index at the public
+   address, and warns you when people do not get the new one.
+5. **Removing a post deletes its file from the host.** People who fetched it, and
+   a CDN for a while, may still have it.
+6. **On another computer**, run the same `repository init` and copy your key file
+   into `me/`. nntp2 gets what is published. A computer that is behind uploads
+   nothing, and says so.
+7. **There are no branches.** With the `branch` setting, nothing is uploaded.
+8. **You may pay for what others fetch**, and you can see who fetches what. A
+   CDN in front of the bucket is only another public address.
+
+Not built yet: setting this up in the app, `repository test` for such a place,
+and moving to one or away from one.
 
 ### Private posts
 
@@ -765,6 +807,8 @@ src/githubaddress.ts the addresses of repositories on GitHub, your own two, and 
 src/staticaddress.ts the address of a static host: telling it apart from a git URL, and checking it
 src/fetchfile.ts fetching one file over HTTPS from an address that someone else chose (Node only)
 src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
+src/targets/     where the files of someone who publishes to a static host are put: a folder, or a bucket (Node only)
+src/atonce.ts    doing a few things at once, until one fails
 src/config.ts    configuration, and the secrets in .env (command-line tool only)
 src/github.ts    what only GitHub can do: making your content repository, listing an account's (Node only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
@@ -780,6 +824,8 @@ src/own/items.ts new items, images, edits, removals, reactions, acknowledgements
 src/own/upgrade.ts signing your files again in the newest format
 src/own/host.ts  what of yours your repository has, after a push that failed
 src/own/place.ts where you publish, and the old place while you move
+src/own/target.ts the settings that say where your files are put, on a static host
+src/own/upload.ts putting the files of a commit on a static host
 src/own/publish.ts what is not published yet, writing the index, and publishing
 src/own/discard.ts putting your content back to what you last published
 src/own/choice.ts when the user chose to publish: on demand, or at once
@@ -848,6 +894,11 @@ nntp2 identity show                            show who you are, and the next st
 nntp2 identity set [--handle <h>] [--bio <text>] [--yes]
                                                change your handle or your bio, sign your profile and publish it
 nntp2 repository create <name>                 make your content repository on GitHub, and clone it into me/
+nntp2 repository init <files+https-url> --directory <path>
+                                               set up me/ to publish to a folder on a web server
+nntp2 repository init <files+https-url> --endpoint <url> --region <r> --bucket <b>
+                      [--prefix <p>] [--sign-in <NAME>] [--public-read]
+                                               set up me/ to publish to a bucket
 nntp2 repository init <git-url> [--push <git-url>]
                                                clone a content repository that you made yourself into me/
 nntp2 repository verify                        check every file in your tree and every copy

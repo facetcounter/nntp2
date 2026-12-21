@@ -115,12 +115,14 @@ export interface OwnAddresses {
  */
 export function ownAddresses(given: string, push?: string): OwnAddresses {
   for (const address of [given, push ?? ""]) {
-    if (isStatic(address)) {
-      throw new Error("nntp2 reads people on a static host, and cannot publish to one yet. Give a git URL.");
-    }
     if (/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*:[^/?#]*@/i.test(address)) {
       throw new Error("That address has a password in it. Give it without one, and sign in to the host with git.");
     }
+  }
+  if (isStatic(given) || isStatic(push ?? "")) {
+    if (push !== undefined) throw new Error("A static host has no address to push to. Say where your files are put.");
+    filesAt(given);
+    return { location: given };
   }
   const location = publicAddress(given);
   if (location === undefined) {

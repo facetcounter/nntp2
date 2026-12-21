@@ -30,7 +30,8 @@ export class DiscardError extends Error {}
  */
 export async function discard(meDir: string, keyFile: string, shown: string, branch?: string): Promise<void> {
   try {
-    await sending(meDir, () => afterSent(meDir, (base) => discardTo(base, meDir, keyFile, shown, branch)));
+    const { publicKey } = await loadKeyFile(keyFile);
+    await sending(meDir, () => afterSent(meDir, publicKey, (base) => discardTo(base, meDir, keyFile, shown, branch)));
   } catch (e) {
     if (e instanceof HostError) throw new DiscardError(`nothing was discarded: ${e.message}`, { cause: e });
     throw e;
