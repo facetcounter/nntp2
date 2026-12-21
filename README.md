@@ -362,6 +362,25 @@ that a few people publish something private in turn, and how many can read each
 one. A message has no title, images, replies or reactions. "Messages" in the
 [format](docs/format.md#messages) has the rules.
 
+### Photos
+
+A photo is one square picture with a short caption, in a feed of its own. It
+is a quieter place than the feed of posts, for someone who wants to share
+pictures and not to start a discussion.
+
+1. **A photo is a picture, a caption and nothing more.** It has no title and
+   answers nothing. The picture is cut square and made small enough for a
+   screen before it is saved.
+2. **The only answer is a heart.** Nobody can reply to a photo. A reply or
+   another emoji that someone writes anyway is not shown.
+3. **Photos are in their own tab**, and not among the posts. They are in the
+   order they were posted, latest first, and a tag shows only the photos
+   that have it. Someone whose
+   app does not know photos yet sees one as a post with a picture.
+4. **A photo is public.** A private item cannot have an image yet.
+
+"Photos" in the [format](docs/format.md#photos) has the rules.
+
 ### Votes
 
 Phil can ask a question with options, and name the connections who may vote
