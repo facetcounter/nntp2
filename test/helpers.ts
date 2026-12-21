@@ -16,9 +16,30 @@ import { createKeyFile } from "../src/own/keyfile.ts";
 import { updateOwnProfile } from "../src/own/profile.ts";
 import { publishProfile as publishOwnProfile } from "../src/own/publish.ts";
 
+/** The names of the folders this process made. Another checkout can run its tests at the same time, so no other is deleted. */
+const made: string[] = [];
+
+/** A fresh folder in the system's temporary folder, deleted when this process ends. */
 export function tempDir(prefix: string): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), `nntp2-${prefix}-`));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `nntp2-${prefix}-`));
+  made.push(path.basename(dir));
+  return dir;
 }
+
+// At the exit, and not after a test: tests share folders, and it runs whether they pass or fail.
+process.on("exit", () => {
+  const temporary = os.tmpdir();
+  for (const name of fs.readdirSync(temporary)) {
+    // A test may have renamed one, to `<name>-gone`. The end of each name is random, so no other starts with it.
+    if (!made.some((own) => name.startsWith(own))) continue;
+    try {
+      // This deletes a link, and not what it points at.
+      fs.rmSync(path.join(temporary, name), { recursive: true, force: true, maxRetries: 5 });
+    } catch {
+      // Windows keeps a folder while a program has a file in it open. That is no fault of the test.
+    }
+  }
+});
 
 /** `file` quoted as an address that `import` takes on every system. On Windows a path such as `D:\x` is not one. */
 export const importable = (file: string): string => JSON.stringify(pathToFileURL(file).href);
