@@ -79,29 +79,34 @@ and run `install/install.sh` in it, which is all that the line does.
 
 You need Windows 10 or 11. nntp2 runs as a Windows program, not inside WSL.
 
-1. Open PowerShell from the Start menu, and install git:
+1. Open PowerShell from the Start menu. Paste this line into it, and press
+   Enter:
 
    ```
-   winget install --exact --id Git.Git --source winget
+   irm https://raw.githubusercontent.com/facetcounter/nntp2/main/install/get.ps1 | iex
    ```
 
-2. Open a new PowerShell window, which knows where git is, and run these one
-   at a time:
+   It puts nntp2 in a folder called `nntp2` in your user folder.
+2. The script says what it does as it goes. Enter means yes.
+   1. It installs the tools nntp2 uses, `git` first. They come from winget,
+      which comes with Windows. Windows may ask you to allow it.
+   2. It signs you in to GitHub, and asks before it does. If you have no
+      account, [make one](https://github.com/signup) first. It is free.
+   3. It starts the app.
 
-   ```
-   cd ~
-   git clone https://github.com/facetcounter/nntp2.git
-   cd nntp2
-   install\install.cmd
-   ```
-
-   The installer uses winget, which comes with Windows, to get the other tools
-   nntp2 uses. Then it signs you in to GitHub, asks before it does, and starts
-   the app. It changes no settings. It is safe to run again.
+   It lists anything that is left to do. It is safe to paste the line again:
+   it then gets the newest version of nntp2, and leaves your posts and your
+   key alone. Stop the app first, with Ctrl-C.
 3. Go on with step 3 above.
 
 To start the app another day, double-click `start.cmd` in the `nntp2` folder,
 or run `.\start.cmd` there.
+
+To put nntp2 somewhere else, run `$env:NNTP2_DIR = "<folder>"` before you
+paste the line. To read the script before you run it, it is
+[install/get.ps1](install/get.ps1). You can also install git, clone this
+repository yourself and run `install\install.cmd` in it, which is all that the
+line does.
 
 Where this README says `nntp2` or `node src/cli.ts`, run `.\nntp2.cmd` in that
 folder. Give a text of one line with `-m`, and write a longer one in the app or
@@ -862,6 +867,7 @@ site/            the pages on GitHub Pages: overview, verbs, cryptography, group
 install/get.sh       what the line in "Getting started" runs: gets the code, then runs install.sh
 install/install.sh   installs what nntp2 needs, sets up your terminal, and signs you in to GitHub
 install/Brewfile     the tools Homebrew installs
+install/get.ps1      what the line in "On Windows" runs: gets git and the code, then runs install.cmd
 install/install.cmd  runs install.ps1 on Windows, which refuses to run it directly
 install/install.ps1  does on Windows what install.sh does, with winget
 start.cmd            starts the app on Windows
