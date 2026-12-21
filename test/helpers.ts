@@ -40,6 +40,17 @@ export const notOnWindows = (reason: string): { skip: string | false } => ({
   skip: process.platform === "win32" && reason,
 });
 
+/** Windows lets only an administrator make a link, or someone in developer mode. A "junction" to a directory needs neither. */
+export const needsLinks = ((): { skip?: string } => {
+  try {
+    fs.symlinkSync("nowhere", path.join(tempDir("link"), "link"));
+    return {};
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EPERM") throw e;
+    return { skip: "this account may not make symbolic links" };
+  }
+})();
+
 /** `test` for a file whose tests all need what Windows does not have. A skip a test gives of its own still holds. */
 export function testsNotOnWindows(reason: string) {
   return (name: string, ...rest: [TestFn] | [TestOptions, TestFn]): void => {

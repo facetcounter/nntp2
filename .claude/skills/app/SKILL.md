@@ -224,6 +224,8 @@ does is in "The local app" in the [README](../../../README.md).
 23. Keep the box of `app/web/Update.tsx` on every screen, also before the user
    is set up and under an error of the status. A profile in a newer format
    leaves nothing else that works, and an update is what puts it right.
+   It offers nothing when `apart` is set, on another branch than `main` or
+   with commits of its own, and says why only after "Check for updates".
 24. Put a way to test a repository wherever the page says that it could not be
    read. The message says what failed, and the user needs what to do. For a
    connection, link to `testConnection` in `app/web/usePage.ts`, which opens

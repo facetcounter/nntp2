@@ -157,7 +157,7 @@ test("install asks Homebrew for the missing tools alone, then lists what is left
   assert.equal(status, 0, stderr);
   assert.match(calls, /^brew bundle install --file .*\/install\/Brewfile skip=git$/m);
   assert.match(calls, /^mise install$/m);
-  assert.match(calls, /^mise exec -- npm ci --loglevel=error$/m);
+  assert.match(calls, /^mise exec -- npm ci --loglevel=error --no-update-notifier$/m);
   assert.match(stdout, /missing {2}gh\n/);
   assert.match(stdout, /Left for you to do:\n {2}Add this line to .*\/\.zshrc.*mise activate zsh/);
   assert.match(stdout, /Sign in to GitHub: {2}gh auth login .*&& gh auth setup-git/);

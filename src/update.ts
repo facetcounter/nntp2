@@ -65,21 +65,24 @@ function whyBlocked(
   origin: string | undefined,
   head: string | undefined,
   latest: string | undefined,
-): Partial<Pick<AppState, "blocked" | "commands">> {
+): Partial<Pick<AppState, "blocked" | "apart" | "commands">> {
   if (origin === undefined) {
     return { blocked: "This copy of nntp2 has no origin, so there is nowhere to get updates from." };
   }
   const branch = currentBranch(root);
   if (branch !== "main") {
     const on = branch === undefined ? "on no branch" : `on the branch ${branch}`;
-    return { blocked: `This copy of nntp2 is ${on}, and only main is updated from here.` };
+    return { blocked: `This copy of nntp2 is ${on}, and only main is updated from here.`, apart: true };
   }
   if (hasTrackedChanges(root)) {
     return { blocked: "Files of nntp2 itself are changed in this copy. Commit them on a branch or undo them first." };
   }
   if (head === undefined || latest === undefined) return {};
   if (!isAhead(root, head, latest)) {
-    return { blocked: "The main branch of this copy has commits of its own that its origin does not have." };
+    return {
+      blocked: "The main branch of this copy has commits of its own that its origin does not have.",
+      apart: true,
+    };
   }
   const changed = changedBetween(root, head, latest);
   const inTheWay = fileInTheWay(root, changed);

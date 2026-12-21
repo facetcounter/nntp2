@@ -111,7 +111,7 @@ test("it asks winget for the missing programs alone", onWindows, () => {
     "mise trust --quiet mise.toml",
     "mise install",
     "mise exec -- node --version",
-    "mise exec -- npm.cmd ci --loglevel=error",
+    "mise exec -- npm.cmd ci --loglevel=error --no-update-notifier",
   ]);
 
   const one = run(["git", "gh"], { SIGNED_IN: "yes" });
@@ -137,7 +137,7 @@ test("it stops at a step that fails, and says what to do", onWindows, () => {
   const tool = run(["git", "gh"], { NO_INSTALL: "yes" });
   assert.equal(tool.status, 2, tool.said);
   assert.match(tool.said, /Not found after installing: mise\./);
-  for (const FAIL of ["install", "exec -- npm.cmd ci --loglevel=error"]) {
+  for (const FAIL of ["install", "exec -- npm.cmd ci --loglevel=error --no-update-notifier"]) {
     const { dir, status, said } = run(TOOLS, { FAIL });
     assert.equal(status, 2, said);
     assert.match(said, /ECONNREFUSED/);

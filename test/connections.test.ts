@@ -21,6 +21,7 @@ import { profilePath, readOwnProfile, writeOwnProfile } from "../src/own/profile
 import { FORMAT } from "../src/signed.ts";
 import {
   git,
+  needsLinks,
   newUser,
   type NewUser,
   publishedUser,
@@ -194,7 +195,7 @@ test("someone else's profile, put in a connection's directory, is treated as mis
   assert.match(view?.warnings.join(" ") ?? "", /no valid profile/);
 });
 
-test("a profile that is a link is not followed, and is a warning on that connection alone", async () => {
+test("a profile that is a link is not followed, and is a warning on that connection alone", needsLinks, async () => {
   const [phil, brian] = await Promise.all([publishedUser("philLapsley"), publishedUser("brianKantor")]);
   const dir = tempDir("connections");
   // To a file that would verify, because a link to a device such as /dev/zero would never end if it were followed.

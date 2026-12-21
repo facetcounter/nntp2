@@ -154,9 +154,8 @@ already holds an identity is the plan `existing-identity`, on every system.
    on a slow computer. It reads "Making it…" and is disabled, as "Make my
    repository" does in `Profile.tsx`.
 5. npm's notice that a new npm is available comes through
-   `npm.cmd ci --loglevel=error | Out-Null`, because it goes to stderr. Set
-   `NPM_CONFIG_UPDATE_NOTIFIER=false` for that run, in `install.ps1` and in
-   `install.sh`.
+   `npm.cmd ci --loglevel=error | Out-Null`, because it goes to stderr. Pass
+   `--no-update-notifier`, in `install.ps1` and in `install.sh`.
 
 ## Steps
 

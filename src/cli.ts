@@ -1529,9 +1529,24 @@ function usageOf(commands: readonly Command[]): string {
   return `usage:\n${lines.join("\n")}\nEach takes --json, to print its result as JSON.`;
 }
 
+const HELP: readonly (string | undefined)[] = ["--help", "-h"];
+
 async function main([thing, action, ...args]: string[]): Promise<void> {
+  if (thing === "help" || HELP.includes(thing)) {
+    say(usageOf(COMMANDS));
+    return;
+  }
   const ofThing = COMMANDS.filter((c) => c.verb.thing === thing);
+  if (ofThing.length > 0 && (action === "help" || HELP.includes(action))) {
+    say(usageOf(ofThing));
+    return;
+  }
   const found = ofThing.find((c) => c.verb.action === action);
+  // Only straight after the action: later it could be the value of an option.
+  if (found !== undefined && HELP.includes(args[0])) {
+    say(usageOf([found]));
+    return;
+  }
   if (found === undefined) {
     console.error(usageOf(ofThing.length > 0 ? ofThing : COMMANDS));
     process.exitCode = 2;

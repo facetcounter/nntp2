@@ -424,5 +424,7 @@ test("the commands say who moved and what to run, and the move publishes the pro
   // A command to copy is safe, whatever someone has for an address.
   await addFollower(paths, "facetcounter-test", phil, "https://example.com/$(id);x");
   fs.renameSync(place, `${place}-away`);
-  assert.ok(nntp2(paths, "connection", "pull").out.includes("connection move phil 'https://example.com/$(id);x'\n"));
+  const pulled = nntp2(paths, "connection", "pull").out;
+  const word = shellHere() === "sh" ? "'https://example.com/$(id);x'" : "'<the address>'";
+  assert.ok(pulled.includes(`connection move phil ${word}\n`), pulled);
 });

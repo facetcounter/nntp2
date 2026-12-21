@@ -813,6 +813,7 @@ same as the route sends, and an error as `{ "error": "<message>" }` on
 standard error. Read that from a script, and not the text, which is for
 people and can change. A command exits with 2 when its arguments are wrong
 and 1 when it fails. `file get` prints the bytes of the image either way.
+`nntp2 --help` prints this list, and `nntp2 post --help` the part about posts.
 
 1. `repository create` makes a public repository called `<name>` in the
    GitHub account that `gh` is signed in to, then does what

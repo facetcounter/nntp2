@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { PROFILE_PUBLIC } from "../../src/privacy.ts";
-import type { PublishState } from "../types.ts";
+import type { PublishState, Status } from "../types.ts";
 import { api } from "./api.ts";
 import { handleIn, Profile, repositoryName, Setup } from "./Profile.tsx";
 import { useStatus } from "./queries.ts";
@@ -76,9 +76,13 @@ describe("setting up", () => {
     );
     expect(screen.queryByRole("textbox"), "a key is never typed into the page").toBeNull();
 
-    vi.mocked(api.keygen).mockResolvedValue(unready("no-profile"));
+    const answer = Promise.withResolvers<Status>();
+    vi.mocked(api.keygen).mockReturnValue(answer.promise);
     await user.click(screen.getByRole("button", { name: "Create a new identity" }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Making it…" }).disabled).toBe(true);
     expect(api.keygen).toHaveBeenCalledTimes(1);
+    answer.resolve(unready("no-profile"));
+    expect(await screen.findByRole("button", { name: "Create a new identity" })).toBeDefined();
   });
 
   test("without a profile, it asks for a handle, and there is nothing to cancel to", async () => {

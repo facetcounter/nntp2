@@ -7,7 +7,7 @@ import { writeItem } from "../src/item.ts";
 import { newIdentity } from "../src/keys.ts";
 import { type Connection, writeProfile } from "../src/profile.ts";
 import { readTree, readTrees } from "../src/tree.ts";
-import { tempDir } from "./helpers.ts";
+import { needsLinks, tempDir } from "./helpers.ts";
 import { IMAGES, SVG } from "./images.ts";
 
 const body = (s: string) => new TextEncoder().encode(s);
@@ -138,17 +138,6 @@ test("readTrees reads nothing from a stray, a connection with no copy, or a seco
   ]);
   assert.deepEqual(texts(items), ["brian"]);
 });
-
-/** Windows lets only an administrator make a link, or someone in developer mode. */
-const needsLinks = (() => {
-  try {
-    fs.symlinkSync("nowhere", path.join(tempDir("link"), "link"));
-    return {};
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "EPERM") throw e;
-    return { skip: "this account may not make symbolic links" };
-  }
-})();
 
 test("readTree follows no link to a profile or an item", needsLinks, async () => {
   const { identity, repo, tree, id } = await treeWith();

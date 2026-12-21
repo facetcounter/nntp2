@@ -387,7 +387,7 @@ function NoKey({ status }: { status: Status }) {
           <p>Makes a new key in your content repository. Git is set to ignore it, so it is never published.</p>
           <ErrorText error={keygen.error} />
           <button onClick={() => keygen.mutate()} disabled={keygen.isPending}>
-            Create a new identity
+            {keygen.isPending ? "Making it…" : "Create a new identity"}
           </button>
         </div>
         <div>

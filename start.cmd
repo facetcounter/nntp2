@@ -8,6 +8,8 @@ where mise >nul 2>nul
 if errorlevel 1 goto missing
 call mise exec -- node app/server.ts
 set "code=%errorlevel%"
+rem This is the code of a program that Ctrl-C stopped, so there is no reason to read.
+if "%code%"=="-1073741510" exit /b %code%
 rem A window that a double click opened would close before anyone read the reason.
 if not "%code%"=="0" pause
 exit /b %code%

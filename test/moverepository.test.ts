@@ -245,7 +245,7 @@ test("moving back to the first place works once the move has ended", async () =>
 test("the address to push to moves with the one that people read, in both directions", async () => {
   const phil = await person("philLapsley");
   const link = path.join(tempDir("link"), "push.git");
-  fs.symlinkSync(phil.url, link);
+  fs.symlinkSync(phil.url, link, "junction");
   git(phil.me, "remote", "set-url", "--push", "origin", link);
   const place = newPlace();
   await run(repositoryMove, phil.paths, { location: place });

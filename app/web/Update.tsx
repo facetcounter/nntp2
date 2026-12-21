@@ -14,7 +14,9 @@ export function Update() {
   const restart = useRestart(update.data);
   const [open, setOpen] = useState(false);
   if (state === undefined) return null;
-  const { date, target, blocked } = state;
+  const { date, blocked, apart } = state;
+  // Whoever works on nntp2 in this copy gets new code in their own way, so nothing is offered.
+  const target = apart ? undefined : state.target;
   return (
     <section className="update small" aria-label="Version" data-testid="update">
       <div role="status">
@@ -27,7 +29,7 @@ export function Update() {
         ) : (
           <p className="muted">
             {date !== undefined && <>Version of {new Date(date).toLocaleDateString()}</>}
-            {check.isSuccess && <> This is the newest version.</>}
+            {check.isSuccess && <> {state.target === undefined ? "This is the newest version." : blocked}</>}
           </p>
         )}
       </div>

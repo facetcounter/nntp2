@@ -186,7 +186,7 @@ mise install || stop "Node was not installed."
 node=$(mise exec -- node --version)
 have "Node $node"
 # Not --silent, which hides errors too.
-mise exec -- npm ci --loglevel=error >/dev/null || stop "The packages that nntp2 needs were not installed."
+mise exec -- npm ci --loglevel=error --no-update-notifier >/dev/null || stop "The packages that nntp2 needs were not installed."
 have "npm packages"
 
 # mise sets MISE_SHELL in a shell where it is active. Elsewhere, `node` is

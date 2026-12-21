@@ -780,6 +780,8 @@ export interface AppState {
   readonly target?: string;
   /** Why the app cannot update this copy, in a sentence or two. */
   readonly blocked?: string;
+  /** Set when this copy does not follow `main`: it is on something else, or has commits of its own. */
+  readonly apart?: true;
   /** What to run in a terminal instead, starting with `cd`. Empty when no command would put it right. */
   readonly commands: readonly string[];
 }

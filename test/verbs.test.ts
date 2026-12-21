@@ -231,11 +231,14 @@ test(
 test("repository create says what to do without gh", async () => {
   const before = process.env["PATH"];
   // Git and nothing else.
+  const windows = process.platform === "win32";
+  const git = spawnSync(windows ? "where" : "which", ["git"], { encoding: "utf8" }).stdout.split(/\r?\n/)[0]!;
   const bin = tempDir("bin");
-  fs.symlinkSync(spawnSync("which", ["git"], { encoding: "utf8" }).stdout.trim(), path.join(bin, "git"));
-  process.env["PATH"] = bin;
+  // On Windows, git needs the files beside it, and has a directory of its own.
+  if (!windows) fs.symlinkSync(git, path.join(bin, "git"));
+  process.env["PATH"] = windows ? path.dirname(git) : bin;
   try {
-    await assert.rejects(run(repositoryCreate, nobody(), { name: "x-nntp2" }), /install\/install\.sh/);
+    await assert.rejects(run(repositoryCreate, nobody(), { name: "x-nntp2" }), /install[/\\]install\.(sh|cmd)/);
   } finally {
     process.env["PATH"] = before;
   }
@@ -912,6 +915,13 @@ test("app show, app check and app update give the same by command and by route, 
       const byCommand = JSON.parse(printed("check")) as { checkedAt: string };
       assert.deepEqual(byCommand, { ...checked, checkedAt: byCommand.checkedAt });
 
+      if (process.platform === "win32") {
+        const refused = await call("POST", "app/update", { commit });
+        assert.equal(refused.status, 400);
+        assert.match(await refused.text(), /cannot update itself on Windows/);
+        assert.deepEqual(restarts, []);
+        return;
+      }
       assert.equal(await sent("POST", "update", { commit }), printed("show"), "the route answers before the switch");
       assert.deepEqual(restarts, [commit]);
       const updated = printed("update", "--yes");

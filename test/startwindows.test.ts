@@ -42,6 +42,15 @@ test("start.cmd starts the app in its own directory, from any other", onWindows,
   assert.equal(run("start.cmd", "", "$env:CODE = 3").status, 3);
 });
 
+test("start.cmd waits for a key after a fault, and not after Ctrl-C", onWindows, () => {
+  const after = ({ said }: { said: string }) => said.slice(said.indexOf("}") + 1).trim();
+  assert.notEqual(after(run("start.cmd", "", "$env:CODE = 3")), "", "pause says something, in the user's language");
+  const stopped = run("start.cmd", "", "$env:CODE = -1073741510");
+  assert.equal(after(stopped), "", stopped.said);
+  // Windows gives the code with a sign or without one.
+  assert.equal((stopped.status ?? 0) | 0, -1073741510);
+});
+
 test("nntp2.cmd passes its arguments on, and looks for files where the user is", onWindows, () => {
   const { elsewhere, status, ran, said } = run("nntp2.cmd", "item post -m 'two words' --image a.png");
   assert.equal(status, 0, said);

@@ -136,10 +136,13 @@ function computer(t: TestContext) {
     fs.rmSync(path.join(dir, name), { force: true });
     fs.writeFileSync(path.join(dir, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
   };
-  // Git's own programs, but for the one that speaks HTTPS.
+  // Git's own programs, but for the one that speaks HTTPS. Windows runs no such
+  // stand-in, and may not allow the links, so a test that runs there uses `web` alone.
+  const windows = process.platform === "win32";
   const programs = tempDir("programs");
   const real = spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout.trim();
-  for (const name of fs.readdirSync(real)) fs.symlinkSync(path.join(real, name), path.join(programs, name));
+  for (const name of windows ? [] : fs.readdirSync(real))
+    fs.symlinkSync(path.join(real, name), path.join(programs, name));
   // Git gives it the address, then says what it wants on standard input.
   script(
     programs,
@@ -162,7 +165,7 @@ function computer(t: TestContext) {
   fs.writeFileSync(config, `[credential]\n helper = ${programInConfig(path.join(bin, "helper"))}\n`);
   setEnv(t, {
     PATH: `${bin}${path.delimiter}${process.env["PATH"]}`,
-    GIT_EXEC_PATH: programs,
+    ...(windows ? {} : { GIT_EXEC_PATH: programs }),
     GIT_SSH_COMMAND: undefined,
     GIT_CONFIG_GLOBAL: config,
     GIT_CONFIG_NOSYSTEM: "1",

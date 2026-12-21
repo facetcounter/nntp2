@@ -36,6 +36,17 @@ test("with nothing new it says how old the code is, and looks when asked", async
   await waitFor(() => expect(said()).toBe("A new version of nntp2 is available"));
 });
 
+test("a copy that does not follow main is offered nothing, and says why when asked", async () => {
+  const blocked = "This copy is on the branch try-1.";
+  const { user, said } = await open(outdated({ blocked, apart: true }));
+  expect(said()).toMatch(/^Version of /);
+  expect(screen.queryByRole("button", { name: "How to update" })).toBeNull();
+  vi.mocked(api.checkApp).mockResolvedValue(outdated({ blocked, apart: true }));
+  await user.click(press("Check for updates"));
+  await waitFor(() => expect(said()).toContain(blocked));
+  expect(said()).not.toContain("newest version");
+});
+
 test("it shows what is new before it updates, waits for the new server, and loads the page again", async () => {
   const { user, said } = await open(outdated());
   await user.click(press("Update"));

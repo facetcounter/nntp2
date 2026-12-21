@@ -70,7 +70,9 @@ the local app's API are two ways to call them, and a script is a third.
    option: each action takes its own arguments, and options are for what
    changes how an action runs, such as `--alias`. A thing with no action
    lists its actions and exits with `2`, so a script that left the action out
-   does not look as if it worked.
+   does not look as if it worked. `--help`, `-h` or `help` in place of the
+   thing or the action, and `--help` or `-h` straight after the action, print
+   the same on standard output and exit with `0`.
 5. Every command takes `--json` and then prints the verb's result as JSON,
    the same shape the route sends. Without it, the command prints text for
    a person. A script must never have to read that text.

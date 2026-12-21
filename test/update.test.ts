@@ -191,6 +191,7 @@ for (const [name, { blocked, does, files = { "main.ts": "two" } }] of Object.ent
     const before = hasGit ? snapshot(c.root) : undefined;
     const state = await appState(c.root);
     assert.match(state.blocked ?? "", blocked);
+    assert.equal(state.apart === true, ["another branch", "no branch", "a commit of its own"].includes(name));
     const npm = fakeNpm();
     await assert.rejects(
       prepareUpdate(c.root, commit, npm.env),

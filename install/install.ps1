@@ -101,7 +101,7 @@ Set-Location -LiteralPath $root
 if ($LASTEXITCODE -ne 0) { Stop-Install "Node was not installed. $reason" }
 Have "Node $(& mise exec -- node --version)"
 # npm.cmd, because Windows refuses to run the script that npm is. Not --silent, which hides errors too.
-& mise exec -- npm.cmd ci --loglevel=error | Out-Null
+& mise exec -- npm.cmd ci --loglevel=error --no-update-notifier | Out-Null
 if ($LASTEXITCODE -ne 0) { Stop-Install "The packages that nntp2 needs were not installed. $reason" }
 Have "npm packages"
 
@@ -157,7 +157,7 @@ Write-Host ""
 # At a terminal, the app starts: that is what the install was for. This
 # window may not have mise on its PATH yet, and this process does.
 if (Test-Terminal) {
-  Write-Host "Press Ctrl-C to stop it."
+  Write-Host 'Press Ctrl-C to stop it. If it then asks "Terminate batch job (Y/N)?", answer Y.'
   & "$root\start.cmd"
   # Not 1, which install.cmd takes to mean that this script could not run.
   if ($LASTEXITCODE -ne 0) { exit 2 }

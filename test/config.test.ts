@@ -89,9 +89,9 @@ test("a connections directory where a fetch would delete something else is refus
   fs.mkdirSync(me);
   fs.mkdirSync(keys);
   const link = path.join(tempDir("links"), "user");
-  fs.symlinkSync(user, link);
+  fs.symlinkSync(user, link, "junction");
   const toCode = path.join(tempDir("links"), "src");
-  fs.symlinkSync(path.join(root, "src"), toCode);
+  fs.symlinkSync(path.join(root, "src"), toCode, "junction");
   const keyFile = path.join(keys, "id.key");
   const refused: [dir: string, names: string][] = [
     ["", "the nntp2 code"],
@@ -137,7 +137,7 @@ test("a directory of ghost copies that is, holds or is inside anything else of y
   ];
   for (const dir of [me, connections, keys]) fs.mkdirSync(dir);
   const link = path.join(tempDir("links"), "connections");
-  fs.symlinkSync(connections, link);
+  fs.symlinkSync(connections, link, "junction");
   const env = { NNTP2_ME_DIR: me, NNTP2_CONNECTIONS_DIR: connections, NNTP2_KEY_FILE: path.join(keys, "id.key") };
   const withDir = (dir: string) => {
     const NODE_CONFIG_DIR = committed();

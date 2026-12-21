@@ -166,6 +166,27 @@ test("repository init with a URL that cannot be cloned leaves nothing behind", (
   assert.ok(!fs.existsSync(me));
 });
 
+test("help is printed on stdout and exits with 0, and a missing command is still an error", () => {
+  const me = newMe();
+  for (const word of ["--help", "-h", "help"]) {
+    const all = nntp2(me, word);
+    assert.deepEqual([all.status, all.err], [0, ""]);
+    assert.match(all.out, /^usage:\n[^]*nntp2 identity show [^]*nntp2 post create /);
+    const post = nntp2(me, "post", word);
+    assert.deepEqual([post.status, post.err], [0, ""]);
+    assert.match(post.out, /nntp2 post create/);
+    assert.doesNotMatch(post.out, /nntp2 identity/);
+  }
+  const one = nntp2(me, "post", "create", "--help");
+  assert.deepEqual([one.status, one.err], [0, ""]);
+  assert.match(one.out, /^usage:\n {2}nntp2 post create /);
+  for (const args of [[], ["post"], ["nonsense", "--help"]]) {
+    const wrong = nntp2(me, ...args);
+    assert.deepEqual([wrong.status, wrong.out], [2, ""]);
+    assert.match(wrong.err, /^usage:/);
+  }
+});
+
 test("repository init needs exactly one URL", () => {
   const me = newMe();
   assert.equal(nntp2(me, "repository", "init").status, 2);
