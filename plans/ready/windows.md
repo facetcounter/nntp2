@@ -57,8 +57,10 @@ A `.cmd` file does not have that limit. So:
    `--image` is looked for there, and takes the version of Node from
    `mise.toml`.
 
-The README's steps for Windows are then `winget install Git.Git`, a new
-window, `git clone`, `install\install.cmd` and `start.cmd`.
+The README's steps for Windows were then `winget install Git.Git`, a new
+window, `git clone`, `install\install.cmd` and `start.cmd`. One line does all
+of that now, as [one-line-install-windows](../done/one-line-install-windows.md)
+says.
 
 ### The key file
 
