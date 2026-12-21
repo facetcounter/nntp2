@@ -51,16 +51,16 @@ test("each other question that was turned off is turned on again here", async ()
   ]);
 });
 
-test("a post being written is still there after a look at the page, and the way back gives the focus to the feed", async () => {
+test("a post being written is still there after a look at the page, and the feed opens again from the header", async () => {
   serve();
   const { user } = show(<App />);
   await user.type(await screen.findByRole("textbox", { name: "Post" }), "Half a thou");
   await user.click(link("Preferences"));
   await screen.findByRole("heading", { name: "Preferences" });
   expect(screen.queryByRole("textbox", { name: "Post" })).toBeNull();
-  await user.click(link("Back to the feed"));
+  await user.click(link("Posts"));
   expect((await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Post" })).value).toBe("Half a thou");
-  expect(document.activeElement).toBe(screen.getByRole("main"));
+  expect(document.activeElement, "the link is still there, so the focus stays on it").toBe(link("Posts"));
 });
 
 test("it opens before the user is set up, without what belongs to an identity, and leads back to the step", async () => {

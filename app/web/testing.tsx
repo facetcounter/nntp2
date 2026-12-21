@@ -66,6 +66,13 @@ document.addEventListener("click", ({ target }) => {
   );
 });
 
+// It draws nothing, so nothing changes its size.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 // Nor does it scroll.
 Element.prototype.scrollIntoView = () => undefined;
 

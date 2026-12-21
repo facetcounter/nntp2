@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   AT_ONCE_NOTES,
   BECOMES,
@@ -12,7 +13,6 @@ import {
   SENT_NOTE,
 } from "../../src/privacy.ts";
 import type { Discarded, PublishState, Removable } from "../types.ts";
-import { when } from "./common.tsx";
 import { lastFetched } from "./fetches.ts";
 import { usePanelFocus } from "./focus.ts";
 import {
@@ -30,21 +30,35 @@ import {
   usePublishState,
   useRemove,
   useRemoveFile,
+  useStatus,
 } from "./queries.ts";
 import { useAskBeforePublishing } from "./useAskBeforePublishing.ts";
 import { AT_ONCE_MEANS, useWhenToPublish } from "./useWhenToPublish.ts";
+import { Act } from "./ui/Act.tsx";
+import { Button } from "./ui/Button.tsx";
+import { Choice } from "./ui/Choices.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
+import { Tag } from "./ui/Tag.tsx";
+import { Time } from "./ui/Time.tsx";
 
 /** Publishing alone, or fetching and publishing. */
 type Kind = "publish" | "both";
 
+/** The branch you are on, when it is not the default one. */
+export function Branch({ name }: { name: string | undefined }) {
+  if (!name) return null;
+  return <Tag title="Publishes to this branch, and reads it from everyone who has it">branch {name}</Tag>;
+}
+
 /**
- * Fetching and publishing, together or each alone, with when you last
- * fetched and what is not published. It stays in view above the feed.
+ * The status line: when you last fetched, what is not published, and fetching
+ * and publishing, together or each alone. It stays in view under the header.
  */
 export function SyncBar() {
+  const { data: status } = useStatus();
   const { data: state, error } = usePublishState();
   const { data: list } = useConnections();
   const fetchAll = useFetchAll();
@@ -58,15 +72,14 @@ export function SyncBar() {
   const [discarding, setDiscarding] = useState(false);
   const discard = useDiscard();
   const chooseWhen = useWhenToPublish();
-  const means = useId();
   // Each dialog closes the list, and what was pressed in it, so the focus goes back to what opens the list.
   const { opener } = usePanelFocus(removing !== undefined || discarding);
   const pending = state !== undefined && (state.changes.length + state.unpushed > 0 || state.moving?.behind === true);
   const stopped = state !== undefined && state.problems.length > 0;
   const last = list && lastFetched(list);
-  // Published at once, something waits only after a publish that did not work. Not while one runs, or
-  // the buttons would come and go with each thing the user does.
-  const canPublish = !atOnce || (pending && !publishing);
+  // Only while pressing one would do something. Published at once, something waits only after a publish that
+  // did not work. Not while one runs, or the buttons would come and go with each thing the user does.
+  const canPublish = pending && !stopped && !(atOnce && publishing);
 
   // `Operations` shows how each is going and how it came out. Both start at
   // once: neither needs the other, and something the user writes during a long
@@ -87,54 +100,46 @@ export function SyncBar() {
   };
   return (
     <div className="sync-bar">
-      <div className="row">
-        {/* With nothing to publish there is nothing to ask, and fetching is all there is to do. */}
-        {canPublish && (
-          <button
-            onClick={() => (pending ? start("both") : fetchAll.mutate())}
-            disabled={fetching || publishing || stopped || state === undefined}
-          >
-            Fetch and publish
-          </button>
-        )}
-        <button className="secondary" onClick={() => fetchAll.mutate()} disabled={fetching}>
-          {fetchAll.isPending ? "Fetching…" : "Fetch"}
-        </button>
-        {canPublish && (
-          <button className="secondary" onClick={() => start("publish")} disabled={publishing || !pending || stopped}>
-            {publish.isPending ? "Publishing…" : "Publish"}
-          </button>
-        )}
-        {/* The same choice as under "Preferences". The words that explain it show when the pointer rests on it. */}
-        <label className="check small" title={AT_ONCE_MEANS}>
-          <input
-            type="checkbox"
-            checked={atOnce}
-            onChange={(e) => chooseWhen.set(e.target.checked)}
-            disabled={!atOnce && !chooseWhen.ready}
-            aria-describedby={means}
-          />
-          Publish what you write at once
-        </label>
-        {/* Outside the label, or it would be part of the name. */}
-        <span id={means} className="unseen">
-          {AT_ONCE_MEANS}
-        </span>
-        <div className="sync-state">
-          <span className="muted">{last === undefined ? "Nothing fetched yet" : `Last fetched ${when(last)}`}</span>
-          {state !== undefined && (
-            <span role="status">
-              <button
-                ref={opener}
-                className={stopped ? "summary stopped" : pending ? "summary" : "summary muted"}
-                data-testid="publish-summary"
-                popoverTarget="unpublished"
-              >
-                {stopped ? "Something stops a publish" : summary(state)} <span aria-hidden="true">▾</span>
-              </button>
-            </span>
+      <div className="sync-line">
+        <Branch name={status?.branch} />
+        <Meta>
+          {last === undefined ? (
+            "Nothing fetched yet"
+          ) : (
+            <>
+              Fetched <Time at={last} />
+            </>
           )}
-        </div>
+        </Meta>
+        <Act onClick={() => fetchAll.mutate()} disabled={fetching}>
+          {fetchAll.isPending ? "Fetching…" : "Fetch"}
+        </Act>
+        {state !== undefined && (
+          <span role="status">
+            <button
+              ref={opener}
+              className={pending || stopped ? "summary waits" : "summary"}
+              data-testid="publish-summary"
+              popoverTarget="unpublished"
+            >
+              {stopped ? "Something stops a publish" : summary(state)} <span aria-hidden="true">▾</span>
+            </button>
+          </span>
+        )}
+        {canPublish && (
+          <>
+            <Button onClick={() => start("publish")} disabled={publishing}>
+              {publish.isPending ? "Publishing…" : "Publish"}
+            </Button>
+            <Act onClick={() => start("both")} disabled={fetching || publishing}>
+              Fetch and publish
+            </Act>
+          </>
+        )}
+        {/* The same choice as under "Preferences". */}
+        <Choice chosen={atOnce} onChange={chooseWhen.set} disabled={!atOnce && !chooseWhen.ready} means={AT_ONCE_MEANS}>
+          Publish what you write at once
+        </Choice>
       </div>
       <ErrorText error={error ?? chooseWhen.error} />
       {chooseWhen.asking !== undefined && (
@@ -171,7 +176,9 @@ export function SyncBar() {
           asked={SECTIONS.filter((s) => ask[s].on)}
           onYes={(stop) => {
             for (const s of stop) ask[s].set(false);
-            setAsking(undefined);
+            // The dialog gives the focus back to the button that opened it, which goes once this is published.
+            flushSync(() => setAsking(undefined));
+            opener.current?.focus();
             go(asking, state);
           }}
           onDiscard={() => {
@@ -246,9 +253,7 @@ function ProfileWaits({ state }: { state: PublishState }) {
       {waits && (
         <>
           <ErrorText error={error} />
-          <button className="secondary small" onClick={() => publish.mutate()}>
-            Try again
-          </button>
+          <Act onClick={() => publish.mutate()}>Try again</Act>
         </>
       )}
     </>

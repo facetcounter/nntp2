@@ -17,28 +17,33 @@ export function Choices(
   );
 }
 
-/** One choice, with its words as `children`. `note` is a line under it. On its own it is a checkbox. */
+/**
+ * One choice, with its words as `children`. `note` is a line under it. `means`
+ * is for where there is no room for one: it shows when the pointer rests on the
+ * choice, and is read out. On its own a choice is a checkbox.
+ */
 export function Choice(props: {
   chosen: boolean;
   onChange: (chosen: boolean) => void;
   disabled?: boolean;
   note?: React.ReactNode;
+  means?: string;
   children: React.ReactNode;
 }) {
-  const { chosen, onChange, disabled = false, note, children } = props;
+  const { chosen, onChange, disabled = false, note, means, children } = props;
   const name = useContext(RadioName);
   const about = useId();
   const noted = note !== undefined && note !== null && note !== false;
   return (
     <div className="ui-choice">
-      <label>
+      <label title={means}>
         <input
           type={name === undefined ? "checkbox" : "radio"}
           name={name}
           checked={chosen}
           disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
-          aria-describedby={noted ? about : undefined}
+          aria-describedby={noted || means !== undefined ? about : undefined}
         />
         <span>{children}</span>
       </label>
@@ -46,6 +51,12 @@ export function Choice(props: {
         <div id={about} className="ui-hint">
           {note}
         </div>
+      )}
+      {/* Outside the label, or it would be part of the name. */}
+      {means !== undefined && !noted && (
+        <span id={about} className="unseen">
+          {means}
+        </span>
       )}
     </div>
   );

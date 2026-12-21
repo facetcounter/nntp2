@@ -41,10 +41,10 @@
 
   color: var(--ink);
   background: var(--bg);
-  /* How tall the header is on one line. What stays in view under it starts there. */
-  --header: 3.75rem;
-  /* So that what gets the focus is not scrolled to under the header and `.sync-bar`. */
-  scroll-padding-top: 12rem;
+  /* How tall the header and the status line are, each on one line. `useHeight` keeps it to what they are. */
+  --header: 4.25rem;
+  /* So that what gets the focus is not scrolled to under them. */
+  scroll-padding-top: calc(var(--header) + var(--s2));
 }
 /* The size of text is here and not on :root, so that 1rem stays the browser's own size, which is 16 pixels at first. */
 body {
@@ -86,34 +86,49 @@ a {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-/* It stays at the top of the window, so that who you are and the ways to the other pages are always in view. */
-header {
+/* The header and the status line stay at the top of the window. */
+.top {
   position: sticky;
   top: 0;
   z-index: 3;
-  box-sizing: border-box;
-  min-height: var(--header);
+  padding: var(--s1) var(--s4);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+header,
+header nav,
+.yours {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
-  padding: 10px 20px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--raised);
+  gap: 0 var(--s4);
 }
-.wordmark {
+header a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 1.5rem;
   font-family: var(--mono);
-  font-weight: 700;
-  color: var(--accent);
+  font-size: var(--meta);
   text-decoration: none;
 }
-/* At the right of the header. */
-header .preferences,
-header .connections-link {
-  margin-left: auto;
+header a:hover {
+  text-decoration: underline;
 }
-header .connections-link + .preferences {
-  margin-left: 0;
+header a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+}
+header h1 {
+  line-height: 1;
+}
+header .wordmark {
+  color: var(--ink);
+  font-weight: 700;
+}
+.yours {
+  margin-left: auto;
 }
 .setup {
   max-width: 720px;
@@ -123,8 +138,8 @@ header .connections-link + .preferences {
   display: grid;
   grid-template-columns: 15rem minmax(0, 720px);
   align-items: start;
-  gap: 24px;
-  padding: 12px 20px 64px;
+  gap: var(--s6);
+  padding: 0 var(--s4);
 }
 /*
  * As tall as the window below the header, with the connections scrolling
@@ -137,83 +152,47 @@ header .connections-link + .preferences {
   flex-direction: column;
   position: sticky;
   top: var(--header);
-  height: calc(100dvh - var(--header) - 12px);
-  padding: 12px 0 0;
+  height: calc(100dvh - var(--header));
   overflow-wrap: anywhere;
 }
 .connections-bar {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px;
+  padding: 0 var(--s1);
 }
 .foot {
   flex: none;
-  padding: 4px;
+  padding: var(--s2) var(--s1);
+  border-top: 1px solid var(--line);
 }
 .operations {
   max-height: 40vh;
   overflow-y: auto;
-  padding: 8px 10px;
-  border: 1px solid var(--raised);
-  border-radius: 8px;
-  background: var(--card);
-}
-.operations p {
-  margin: 0;
 }
 .operations ul {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.operations li {
-  display: flex;
-  flex-direction: column;
-  border-left: 3px solid var(--line);
-  padding-left: 8px;
-}
-.operations li + li {
-  margin-top: 8px;
-}
 .operations time {
-  font-size: 0.6875rem;
+  font-family: var(--mono);
+  font-size: var(--meta);
+  color: var(--muted);
 }
-.operations .running {
-  border-left-color: var(--accent);
-}
-.operations .done {
-  border-left-color: var(--public);
-}
-.operations .partly {
-  border-left-color: var(--warn);
-}
-.operations .failed {
-  border-left-color: var(--err);
-}
-.operations .detail {
-  color: var(--err);
-}
-/* Which version runs, under the box above. */
-.update {
-  margin-top: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--raised);
-  border-radius: 8px;
-  background: var(--card);
-}
-.update > div > p {
-  margin: 0 0 6px;
+/* The room at the end is here: under the layout, it would push the left column up at the end of the page. */
+.column {
+  padding: var(--s3) 0 var(--s6);
 }
 /* Every change that an update brings. There can be many. */
 .updates {
-  margin: 8px 0;
-  padding-left: 20px;
+  margin: var(--s2) 0;
+  padding-left: var(--s4);
   max-height: 40vh;
   overflow-y: auto;
 }
-.stale p {
-  margin: 12px 20px 0;
+.stale {
+  padding: 0 var(--s4);
 }
 /* What is public and what is private, apart, where something is published. */
 .publish-section {
@@ -240,10 +219,6 @@ header .connections-link + .preferences {
 }
 /* With no room at the side, the connections are above the feed. */
 @media (max-width: 47.5em) {
-  /* The bar has more lines here, so it is taller. */
-  :root {
-    scroll-padding-top: 17rem;
-  }
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -251,20 +226,6 @@ header .connections-link + .preferences {
     position: static;
     height: auto;
   }
-}
-.me,
-.connections-link,
-.preferences {
-  padding: 6px 10px;
-  border: 1px solid var(--raised);
-  border-radius: 8px;
-  background: var(--card);
-  color: var(--ink);
-  text-decoration: none;
-}
-:is(.me, .connections-link, .preferences):hover,
-:is(.me, .connections-link, .preferences)[aria-current="page"] {
-  border-color: var(--accent);
 }
 h1,
 h2,
@@ -325,12 +286,6 @@ code {
 }
 .public-key {
   color: var(--public);
-}
-.branch {
-  color: var(--warn);
-  background: var(--warn-bg);
-  border-radius: 4px;
-  padding: 0 6px;
 }
 .type {
   font-size: 0.75rem;
@@ -477,20 +432,6 @@ form .row {
   color: var(--accent);
   font-weight: 600;
 }
-.connections,
-.strays {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0;
-}
-.connections li p {
-  margin: 2px 0 6px;
-}
-.person {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
 /* As wide as the name, so that the browser's tooltip, which goes where the pointer is, is always by the name. */
 button.choose {
   flex: 0 1 auto;
@@ -578,29 +519,38 @@ dd {
   border-radius: 6px;
   padding: 8px 12px;
 }
-/* It stays under the header while the feed scrolls under it. */
-.sync-bar {
-  position: sticky;
-  top: var(--header);
-  z-index: 1;
-  padding: 12px 0;
-  margin-bottom: 4px;
-  background: var(--bg);
-}
-.sync-bar > .row {
-  flex-wrap: wrap;
-}
-/* In the row with the buttons, and not a line of a form. */
-.sync-bar .row > .check {
-  margin: 0 4px;
-}
-.sync-state {
+/* The status line. What is wrong with a publish is under it. */
+.sync-line {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  margin-left: 4px;
-  font-size: 0.75rem;
-  line-height: 1.4;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s3);
+}
+/* What is not published, and what opens the list of it. */
+button.summary {
+  --kind: var(--public);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--kind);
+  font-family: var(--mono);
+  font-size: var(--meta);
+  font-weight: 400;
+}
+button.summary.waits {
+  --kind: var(--warn);
+}
+button.summary::before {
+  content: "✓ ";
+  content: "✓ " / "";
+}
+button.summary.waits::before {
+  content: "! ";
+  content: "! " / "";
+}
+button.summary:hover {
+  text-decoration: underline;
 }
 .changes {
   list-style: none;
@@ -612,25 +562,6 @@ dd {
 .changes li {
   margin-top: 6px;
   overflow-wrap: anywhere;
-}
-button.summary {
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--ink);
-  font-size: inherit;
-  font-weight: 400;
-}
-button.summary:hover {
-  text-decoration: underline;
-}
-button.summary.muted {
-  color: var(--muted);
-}
-button.summary.stopped {
-  color: var(--warn);
-  background: var(--warn-bg);
 }
 [popover] {
   box-sizing: border-box;
@@ -737,19 +668,17 @@ button.summary.stopped {
 }
 /* Beside a connection that waits for the user. The mark is a sign and not only a colour. */
 .needs-you {
-  flex: none;
   display: inline-grid;
   place-items: center;
   min-width: 1.5rem;
   min-height: 1.5rem;
-  border-radius: 50%;
-  background: var(--warn-bg);
   color: var(--warn);
+  font-family: var(--mono);
   font-weight: 700;
   text-decoration: none;
 }
 .needs-you:hover {
-  outline: 1px solid var(--warn);
+  text-decoration: underline;
 }
 /* What to do about someone who moved, or who may have. */
 .follow p {
@@ -776,11 +705,6 @@ button.summary.stopped {
 .moved p {
   flex: 1 1 16rem;
   margin: 0;
-}
-.add {
-  display: inline-block;
-  min-height: 1.5rem;
-  padding: 0 10px;
 }
 /* A table that is wider than the window scrolls by itself, and not the page. */
 .your-connections {
@@ -822,53 +746,12 @@ button.summary.stopped {
   align-items: center;
   gap: 4px;
 }
-.add-connection .line {
-  font-family: ui-monospace, monospace;
-  font-size: 0.8125rem;
+.add-connection textarea {
+  font-family: var(--mono);
   word-break: break-all;
-}
-.add-connection .choices {
-  gap: 12px;
-  margin-top: 0;
 }
 .compose {
   margin-top: 8px;
-}
-/*
- * The homes of posts, votes and messages, as tabs. The open one has no line
- * under it, so that it continues into the frame around its page.
- */
-.homes {
-  display: flex;
-  gap: 4px;
-  margin-top: 12px;
-}
-.homes a {
-  position: relative;
-  top: 1px;
-  padding: 8px 18px;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: 10px 10px 0 0;
-  color: var(--muted);
-  text-decoration: none;
-}
-.homes a:hover {
-  color: var(--ink);
-}
-.homes a[aria-current="page"] {
-  border-color: var(--line);
-  background: var(--bg);
-  color: var(--ink);
-  font-weight: 600;
-}
-.home {
-  border: 1px solid var(--line);
-  border-radius: 0 12px 12px;
-  padding: 16px;
-}
-.home main > :last-child {
-  margin-bottom: 0;
 }
 /* While it is saved. The delay keeps a quick save from flickering. */
 .compose[aria-busy="true"] {
@@ -1347,8 +1230,13 @@ button.small {
   align-items: center;
   gap: 0 var(--s3);
 }
+:is(form, dialog) > .ui-actions {
+  margin-top: var(--s3);
+}
 .ui-act {
   display: inline-flex;
+  white-space: normal;
+  text-align: left;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;

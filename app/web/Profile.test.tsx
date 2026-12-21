@@ -161,7 +161,6 @@ describe("your profile", () => {
     expect(screen.getByRole("heading", { name: "facetcounter-test" })).toBeDefined();
     expect(screen.getByText("I count facets.")).toBeDefined();
     expect(screen.getByText(ME)).toBeDefined();
-    expect(screen.getByRole("link", { name: "Back to the feed" }).getAttribute("href")).toBe("#/");
   });
 
   test("an edit starts from what is there, and closes once it is saved", async () => {

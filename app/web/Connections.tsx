@@ -15,9 +15,18 @@ import { useAddConnection } from "./useAddConnection.ts";
 import { useConnectionDialog } from "./useConnectionDialog.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { ADD_CONNECTION, seeConnection, testConnection } from "./usePage.ts";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Field } from "./ui/Field.tsx";
+import { KeyValue, Pair } from "./ui/KeyValue.tsx";
+import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
+import { Row, Rows } from "./ui/Rows.tsx";
+import { Section } from "./ui/Section.tsx";
+import { Status } from "./ui/Status.tsx";
 
 /** Shown after a connection is removed. Matches `DISCONNECTED` in src/connections.ts. */
 const DISCONNECTED =
@@ -30,45 +39,44 @@ export function ConnectionsBar({ filter }: { filter: ConnectionFilter }) {
 
   return (
     <aside className="connections-bar" aria-label="Connections">
-      <h2 ref={heading} tabIndex={-1}>
-        Connections
-      </h2>
-      <ErrorText error={error} />
-      <Notice>{removed !== undefined && removedText(removed)}</Notice>
-      {list !== undefined && list.connections.length === 0 && (
-        <p className="muted small">No connections in your profile yet.</p>
-      )}
-      {list !== undefined && list.connections.length > 0 && (
-        <ul className="connections">
-          {list.connections.map((c) => (
-            <ConnectionRow
-              key={c.connection.publicKey}
-              c={c}
-              chosen={filter.chosen.some((f) => f.connection.publicKey === c.connection.publicKey)}
-              onToggle={() => filter.toggle(c.connection.publicKey)}
-              onDetails={(button) => open(c, "details", button)}
-            />
-          ))}
-        </ul>
-      )}
-      <a className="add" href={ADD_CONNECTION} aria-label="Add connection">
-        Add
-      </a>
+      <Section
+        label="Connections"
+        heading={heading}
+        actions={
+          <Act href={ADD_CONNECTION} aria-label="Add connection">
+            Add
+          </Act>
+        }
+      >
+        <ErrorText error={error} />
+        <Notice kind="done">{removed !== undefined && removedText(removed)}</Notice>
+        {list !== undefined && list.connections.length === 0 && <Meta>No connections in your profile yet.</Meta>}
+        {list !== undefined && list.connections.length > 0 && (
+          <Rows>
+            {list.connections.map((c) => (
+              <ConnectionRow
+                key={c.connection.publicKey}
+                c={c}
+                chosen={filter.chosen.some((f) => f.connection.publicKey === c.connection.publicKey)}
+                onToggle={() => filter.toggle(c.connection.publicKey)}
+                onDetails={(button) => open(c, "details", button)}
+              />
+            ))}
+          </Rows>
+        )}
+      </Section>
       {list !== undefined && list.strays.length > 0 && (
-        <>
-          <h3>Not in your profile</h3>
-          <p className="muted small">
+        <Section label="Not in your profile" level={3}>
+          <p>
             These are in your connections folder, but no connection in your profile accounts for them. Nothing is read
             from them, and "Fetch" deletes them.
           </p>
-          <ul className="strays">
+          <Rows>
             {list.strays.map((s) => (
-              <li key={s}>
-                <code>{s}</code>
-              </li>
+              <Row key={s} start={<code>{s}</code>} />
             ))}
-          </ul>
-        </>
+          </Rows>
+        </Section>
       )}
       {shown && <ConnectionDialog {...shown} />}
     </aside>
@@ -107,28 +115,34 @@ function ConnectionRow(props: {
   const { c, chosen, onToggle, onDetails } = props;
   const name = connectionName(c);
   return (
-    <li data-testid="connection-row">
-      <div className="person">
-        <button className="choose" aria-pressed={chosen} title="Show only threads they are part of" onClick={onToggle}>
+    <Row
+      data-testid="connection-row"
+      start={
+        <Act aria-pressed={chosen} title="Show only threads they are part of" onClick={onToggle}>
           {name}
-        </button>
-        <NeedsYou c={c} />
-        <GhostMark publicKey={c.connection.publicKey} name={name} />
-        <button className="link" aria-label={`Details of ${name}`} onClick={(e) => onDetails(e.currentTarget)}>
-          <span aria-hidden="true">⋯</span>
-        </button>
-      </div>
+        </Act>
+      }
+      end={
+        <Actions>
+          <NeedsYou c={c} />
+          <GhostMark publicKey={c.connection.publicKey} name={name} />
+          <Act aria-label={`Details of ${name}`} onClick={(e) => onDetails(e.currentTarget)}>
+            <span aria-hidden="true">⋯</span>
+          </Act>
+        </Actions>
+      }
+    >
       {c.warnings.map((w) => (
-        <p key={w} className="warning small">
+        <Status key={w} kind="waits">
           {w}
-        </p>
+        </Status>
       ))}
       {(c.unreachable || !c.cloned) && (
-        <a className="small" href={testConnection(c.connection.publicKey)} aria-label={`Troubleshoot ${name}`}>
+        <Act href={testConnection(c.connection.publicKey)} aria-label={`Troubleshoot ${name}`}>
           Troubleshoot
-        </a>
+        </Act>
       )}
-    </li>
+    </Row>
   );
 }
 
@@ -154,58 +168,45 @@ export function ConnectionDialog(props: {
     return (
       <Dialog key="ask" title={`Remove ${name} from your connections?`} onClose={onClose}>
         <p>This takes the connection out of your profile and deletes its copy. {DISCONNECTED}</p>
-        <div className="row end">
-          <button className="secondary" onClick={() => (start === "remove" ? onClose() : setAsking(false))}>
-            Cancel
-          </button>
-          <button disabled={busy} onClick={remove}>
+        <Actions>
+          <Act onClick={() => (start === "remove" ? onClose() : setAsking(false))}>Cancel</Act>
+          <Button danger disabled={busy} onClick={remove}>
             Remove and publish
-          </button>
-        </div>
+          </Button>
+        </Actions>
       </Dialog>
     );
   }
   return (
     <Dialog key="details" title={name} onClose={onClose}>
-      {profile?.handle !== undefined && profile.handle !== name && (
-        <p className="muted">Calls themselves {profile.handle}</p>
-      )}
+      {profile?.handle !== undefined && profile.handle !== name && <Meta>Calls themselves {profile.handle}</Meta>}
       {profile?.bio && <p>{profile.bio}</p>}
       {c.warnings.map((w) => (
-        <p key={w} className="warning small">
+        <Status key={w} kind="waits">
           {w}
-        </p>
+        </Status>
       ))}
       <Known c={c} />
       <TrustForm c={c} />
-      <dl className="small">
-        <dt>Public key</dt>
-        <dd>
+      <KeyValue>
+        <Pair name="Public key">
           <code>{connection.publicKey}</code>
-        </dd>
-        <dt>Location</dt>
-        <dd>
+        </Pair>
+        <Pair name="Location">
           <code>{connection.location}</code>
-        </dd>
-        <dt>Type</dt>
-        <dd>{connection.type}</dd>
-        <dt>Last fetched</dt>
-        <dd>{c.fetchedAt ? when(c.fetchedAt) : "Never"}</dd>
-      </dl>
+        </Pair>
+        <Pair name="Type">{connection.type}</Pair>
+        <Pair name="Last fetched">{c.fetchedAt ? when(c.fetchedAt) : "Never"}</Pair>
+      </KeyValue>
       <ChangeAddress c={c} />
-      <div className="row end">
-        <button className="secondary" onClick={onClose}>
-          Close
-        </button>
-        <button className="secondary" onClick={() => setAsking(true)}>
-          Remove
-        </button>
-      </div>
+      <Actions>
+        <Act onClick={onClose}>Close</Act>
+        <Act onClick={() => setAsking(true)}>Remove</Act>
+      </Actions>
     </Dialog>
   );
 }
 
-/**
 /**
  * Adds a connection. Finding someone by their handle on GitHub or an address
  * shows their profile, with a button that adds them. "More options" has the
@@ -231,14 +232,14 @@ export function AddConnection(props: { onDone: () => void; line?: string; dismis
         onAdd={adding.add}
         {...(start === undefined ? {} : { start: lineField(start, "location"), expected: lineField(start, "key") })}
       />
-      <p className="small">{CONNECTION_PUBLIC}</p>
+      <p>{CONNECTION_PUBLIC}</p>
       <ErrorText error={error} />
       <Notice kind="waits">{adding.problem}</Notice>
       {(error !== null || (adding.problem !== undefined && !hasKey)) && location !== "" && (
         <Troubleshoot key={location} who={location} />
       )}
       <details className="more-options">
-        <summary className="small">More options</summary>
+        <summary>More options</summary>
         <form
           className="add-connection"
           onSubmit={(e) => {
@@ -246,78 +247,82 @@ export function AddConnection(props: { onDone: () => void; line?: string; dismis
             submit();
           }}
         >
-          <label>
-            Location
-            <input
-              value={location}
-              onChange={(e) => fields.setLocation(e.target.value)}
-              placeholder="https://github.com/<them>/<handle>-nntp2.git"
-              readOnly={saving}
-              required
-            />
-          </label>
-          <div className="choices">
-            <label>
-              Display name <span className="muted small">(optional)</span>
+          <Field label="Location">
+            {(control) => (
               <input
+                {...control}
+                value={location}
+                onChange={(e) => fields.setLocation(e.target.value)}
+                placeholder="https://github.com/<them>/<handle>-nntp2.git"
+                readOnly={saving}
+                required
+              />
+            )}
+          </Field>
+          <Field
+            label="Display name (optional)"
+            hint="The display name is what you call them. It starts as their handle, and changing it changes nothing for them."
+          >
+            {(control) => (
+              <input
+                {...control}
                 value={name}
                 onChange={(e) => fields.setName(e.target.value)}
                 placeholder="enter name here"
                 readOnly={saving}
               />
-            </label>
-            <label>
-              Their public key <span className="muted small">(optional)</span>
+            )}
+          </Field>
+          <Field label="Their public key (optional)">
+            {(control) => (
               <input
+                {...control}
                 value={key}
                 onChange={(e) => fields.setKey(e.target.value)}
                 placeholder="read from their profile"
                 readOnly={saving}
               />
-            </label>
-          </div>
-          <p className="muted small">
-            The display name is what you call them. It starts as their handle, and changing it changes nothing for them.
-          </p>
+            )}
+          </Field>
           <ChooseTrust value={fields.trust} onChange={fields.setTrust} disabled={saving} />
-          <label>
-            Connection
-            <textarea
-              className="line"
-              value={line}
-              onChange={(e) => fields.setLine(e.target.value)}
-              rows={3}
-              spellCheck={false}
-              readOnly={saving}
-              placeholder="connection: key=<public key> type=pull location=<git URL>"
-            />
-          </label>
-          <p className="muted small">
-            This line is what goes in your profile. If they sent you theirs, paste it here. The line and the boxes
-            change each other.
-          </p>
+          <Field
+            label="Connection"
+            hint="This line is what goes in your profile. If they sent you theirs, paste it here. The line and the boxes change each other."
+          >
+            {(control) => (
+              <textarea
+                {...control}
+                value={line}
+                onChange={(e) => fields.setLine(e.target.value)}
+                rows={3}
+                spellCheck={false}
+                readOnly={saving}
+                placeholder="connection: key=<public key> type=pull location=<git URL>"
+              />
+            )}
+          </Field>
           <Notice kind="waits">{problem}</Notice>
           {/* In the page before there is a key, so that it is read out once it is found. */}
           <div role="status">
             {hasKey && problem === undefined && (
               <>
-                <p className="warning small">Check that this is the public key they gave you:</p>
+                <Status kind="waits">Check that this is the public key they gave you:</Status>
                 <pre data-testid="key-to-check">{key}</pre>
               </>
             )}
           </div>
-          <div className="row end">
-            <button type="submit" disabled={saving || looking || problem !== undefined}>
+          <Actions>
+            <Button type="submit" disabled={saving || looking || problem !== undefined}>
               {saving || looking ? "Working…" : hasKey ? "Add and publish" : "Show their public key"}
-            </button>
-          </div>
+            </Button>
+          </Actions>
         </form>
       </details>
-      <div className="row end">
-        <button type="button" className="secondary" disabled={saving} onClick={onDone}>
+      <Actions>
+        <Act disabled={saving} onClick={onDone}>
           {dismiss}
-        </button>
-      </div>
+        </Act>
+      </Actions>
     </>
   );
 }

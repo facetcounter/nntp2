@@ -55,5 +55,10 @@ test("it says what runs, then how it came out, the latest first", async () => {
   expect(await screen.findByText("Fetched. Could not reach brian.")).toBeDefined();
   expect(await screen.findByText("Fetched your messages.")).toBeDefined();
   const items = within(status).getAllByRole("listitem");
-  expect(items.map((li) => li.className)).toEqual(["done", "partly", "failed"]);
+  // Each kind has a sign of its own, which the style sheet draws.
+  expect(items.map((li) => li.firstElementChild!.className)).toEqual([
+    "ui-status ui-done",
+    "ui-status ui-waits",
+    "ui-status ui-failed",
+  ]);
 });

@@ -122,10 +122,24 @@ with its test beside it.
    them.
 5. Draw a new piece in `app/web/accessibility.test.tsx`, with the others.
 
+## The top of the page
+
+1. Mark the open page in the header with `aria-current="page"`, which makes it
+   bold and underlined. The links there have no brackets: they are where you
+   are, and not something to do to a thing on the page.
+2. Put what sticks under the header at `var(--header)`. `useHeight` in
+   `app/web/useHeight.ts` keeps that at the height of the header and the status
+   line, which changes with the window, the size of text and what there is to
+   say.
+3. Show "Publish" and "Fetch and publish" only while something can be
+   published. When a press takes its own button away, give the focus to what
+   stays, as `SyncBar` does with the summary.
+
 ## Not built yet
 
 The [ui-revamp](../../../plans/ready/ui-revamp.md) plan moves the app to these
-rules one page at a time. The pages still have the older look: cards, buttons
+rules one page at a time. The header, the status line and the left column are
+moved. The pages in the main column still have the older look: cards, buttons
 with an edge, and sizes that are not in the scale. Write new markup with the
 pieces, and do not add to `.small`, `.muted`, `.row`, `.spread`, `.end`,
 `.card` or `.secondary`, which go.

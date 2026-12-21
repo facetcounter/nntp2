@@ -11,7 +11,7 @@ import { connectionName } from "./names.ts";
 import { useConnections } from "./queries.ts";
 import { Checks, stopped } from "./Troubleshoot.tsx";
 import { useConnectionDialog } from "./useConnectionDialog.ts";
-import { PAGES, takeAsked, useAskedOfConnections } from "./usePage.ts";
+import { takeAsked, useAskedOfConnections } from "./usePage.ts";
 import { useTests } from "./useTests.ts";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Notice } from "./ui/Notice.tsx";
@@ -45,9 +45,6 @@ function YourConnections() {
 
   return (
     <section className="card">
-      <p className="small">
-        <a href={PAGES.feed}>Back to the feed</a>
-      </p>
       <h2 ref={heading} tabIndex={-1}>
         Your connections
       </h2>
