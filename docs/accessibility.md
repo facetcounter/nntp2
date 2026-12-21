@@ -30,7 +30,7 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 10. Change the look and the theme on the Preferences page. Choose "At once" under
     "When to publish", cancel, choose it again and say yes. Then add a reaction:
     "Published" is read out. Go back to "When I press Publish". Do the same with
-    "Publish what you write at once", the box in the bar above the feed: what it
+    "Publish what you write at once", the box in the status line: what it
     does is read out with its name.
 11. Press "Check for updates".
 12. Press the ghost beside a connection's name, go to one of the people in

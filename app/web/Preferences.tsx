@@ -2,15 +2,14 @@
 import { Questions } from "./AskFirst.tsx";
 import { Look } from "./Look.tsx";
 import { PAGES } from "./usePage.ts";
+import { Act } from "./ui/Act.tsx";
 import { WhenToPublish } from "./WhenToPublish.tsx";
 
 /** `ready` is whether the user is set up. Before that, what belongs to an identity is left out. */
 export function Preferences({ ready }: { ready: boolean }) {
   return (
     <>
-      <p className="small">
-        {ready ? <a href={PAGES.feed}>Back to the feed</a> : <a href={PAGES.profile}>Back to setting up</a>}
-      </p>
+      {!ready && <Act href={PAGES.profile}>Back to setting up</Act>}
       <section className="card">
         <h2>Preferences</h2>
         <p className="muted small">

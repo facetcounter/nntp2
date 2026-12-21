@@ -55,19 +55,19 @@ The [README](../README.md) explains the ideas and the exact rules.
 
 Two actions come up in every scenario:
 
-1. **Publish** makes what you wrote visible to others. In the bar above the
-   feed, press "Publish", read the list of what is not published and the
+1. **Publish** makes what you wrote visible to others. In the status line
+   under the header, press "Publish", read the list of what is not published and the
    warning, then press "Publish now". Your profile needs none of that: when
    you change it, or add or remove a connection, it is published by itself at
    once, and what you wrote still waits. The box at the foot of the left
    column says "Publishing…" and then "Published.", and you can go on in the
-   meantime. The bar then says "Everything is published". Pressing those
+   meantime. The status line then says "Everything is published". Pressing those
    words, or "1 change not published", shows the same list at any time.
    "Don't show this again" makes "Publish" publish at once from then on.
    Leave it alone until scenario 22: the steps before it say what each
    question shows. Someone who chose "At once", as in scenario 34, presses
    nothing.
-2. **Fetch** gets what others published. In the same bar, press "Fetch". The
+2. **Fetch** gets what others published. In the same line, press "Fetch". The
    app does not fetch by itself. The box says when it is done, and whom it
    could not reach.
 
@@ -130,7 +130,7 @@ Only "Preferences", at the top of the page, opens before then.
    made to keep their private key out of git. If it cannot be published, as
    with no network, the page says why and has "Publish your profile" to try
    again. Nobody can post or add anyone before it is out.
-4. The page now shows their profile. Each person presses "Back to the feed".
+4. The page now shows their profile. Each person presses "Posts".
 
 **Each sees** "Everything is published", "No posts yet", and "No connections
 in your profile yet".
@@ -154,7 +154,7 @@ one, so each person keeps a copy somewhere safe.
    "Location", "Display name" and "Their public key" boxes fill in. Changing a
    box changes the line too. Scenario 20 adds someone without a line from them.
 5. **Brian** checks that the public key shown under the boxes is the one Phil
-   gave, and presses "Add and publish", then "Back to the feed". Brian's
+   gave, and presses "Add and publish", then "Posts". Brian's
    profile now lists Phil, for anyone to see.
 
 **Brian sees** philLapsley under "Connections" and the post in the feed.
@@ -384,7 +384,7 @@ shows everything.
    warning, and presses "Fetch and publish now".
 
 **facetcounter-test sees** Phil's new post and "Everything is published". The
-time after "Last fetched" is now.
+time after "Fetched" is now.
 
 ## 20. Phil finds facetcounter-test by a GitHub username
 
@@ -431,8 +431,8 @@ is public and is read with no sign-in, so there is nothing to sign in to here.
 2. **Phil** posts something else and presses "Publish". It is published at
    once, with no question.
 3. **Phil** presses "Preferences" at the top of the page, and ticks "Ask before
-   publishing something public, and show what will be published." Then Phil presses "Back to the
-   feed".
+   publishing something public, and show what will be published." Then Phil presses
+   "Posts".
 4. **Phil** posts a third time and presses "Publish". The question is back.
    **Phil** presses "Cancel", and the top of the page still says "1 change not
    published".
@@ -448,7 +448,7 @@ this branch: it does not turn the question off for Phil's real repository.
 2. **Brian** opens "More themes" and chooses "TokyoNight Night" under "Dark
    theme". The page says "Showing now: TokyoNight Night".
 3. **Brian** reloads the page. It looks the same.
-4. **Brian** chooses "Match the system", then presses "Back to the feed". The
+4. **Brian** chooses "Match the system", then presses "Posts". The
    page is light or dark as the computer is, and uses the theme chosen for that.
 
 **Brian sees** "Everything is published". How the app looks is kept in the
@@ -529,7 +529,7 @@ every text ends with a star, ★.
    same branch as before:
    `npm run sim -- --branch try-1 --newer philLapsley`.
 2. **Phil** looks at the feed. Everyone's posts are there, and each ends with
-   ★. The bar still says "Everything is published": older posts are only shown
+   ★. The status line still says "Everything is published": older posts are only shown
    in the new way, and no file has changed. Brian's and facetcounter-test's
    pages are as they were.
 3. **Phil** opens their profile. "Your content can move to the newest format"
@@ -572,7 +572,7 @@ they like.
    posts". The app says who can see that the posts are read.
    facetcounter-test ticks "Don't show this again", so that it does not ask
    before each read after this one, and presses "Read them".
-7. **facetcounter-test** presses "Back to the feed", then "Fetch".
+7. **facetcounter-test** presses "Posts", then "Fetch".
 
 **facetcounter-test sees**, on the page, "brianKantor" and, under "Mutual
 connections", a box for "phil", Phil's reply under a placeholder, and Brian's posts once they are read. None of
@@ -608,7 +608,7 @@ fetch.", with what to do under it, and the other would be as it is.
 
 ## 31. Phil and Brian send each other messages
 
-1. **Phil** presses "Messages", the tab beside "Votes". At the left it says
+1. **Phil** presses "Messages", beside "Votes" in the header. At the left it says
    "No messages yet." Under "New message", Phil ticks "brianKantor", writes
    "soup on Friday?" and presses "Send".
 2. The app opens the group "brianKantor", and the box at the foot of the left
@@ -679,15 +679,16 @@ post, and "Everything is published". Nobody else sees any of this.
    The app says that everything is published from now on without asking, and
    that anyone can see the time of each thing Brian does. Brian presses "Publish
    at once from now on". The two boxes that start "Ask before publishing" go.
-3. **Brian** goes back to the feed. "Publish what you write at once" in the bar is
-   ticked, and the bar has "Fetch" and no "Publish". That box is the same choice,
+3. **Brian** goes back to the feed. "Publish what you write at once" in the status line
+   is ticked, and the line has "Fetch" and no "Publish". That box is the same choice,
    and ticking it asks the same question.
 4. **Brian** replies "I have butter" to Phil's post, and presses nothing else. No
    question comes. The box at the foot of the left column says "Publishing…",
    then "Published.", and then that it fetched.
 5. **Phil** presses "Fetch".
 6. **Brian** opens "Preferences" again and chooses "When I press Publish". Nothing
-   is asked. "Publish" is back in the bar, and the box there has no tick.
+   is asked. The box in the status line has no tick, and "Publish" is there
+   again when something waits.
 
 **Phil sees** Brian's reply. With no network, Brian's reply would be saved, the
 bar would say "Saved, and not published yet" and why, and the next thing that
@@ -786,7 +787,7 @@ Phil follows Brian and facetcounter-test, and both follow Phil.
 facetcounter-test follows Brian since 38, and Brian does not follow
 facetcounter-test. `npm run walkthrough` runs this one straight after 38.
 
-1. **Everyone** presses "Votes", the tab beside "Posts". **Phil** presses
+1. **Everyone** presses "Votes", beside "Posts" in the header. **Phil** presses
    "Start a vote", asks "Where do we meet next?" with the options "The
    library" and "The park", ticks "brianKantor" and "facetcounter-test", sets
    "Voting closes" to tomorrow, presses "Start the vote" and publishes.

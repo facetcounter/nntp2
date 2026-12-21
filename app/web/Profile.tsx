@@ -21,7 +21,6 @@ import {
 } from "./queries.ts";
 import { Place } from "./Place.tsx";
 import { useCopy } from "./useCopy.ts";
-import { PAGES } from "./usePage.ts";
 import { Upgrade } from "./Upgrade.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 
@@ -33,9 +32,6 @@ export function Profile({ status }: { status: Status }) {
   const { opener, box } = usePanelFocus<HTMLInputElement>(editing);
   return (
     <>
-      <p className="small">
-        <a href={PAGES.feed}>Back to the feed</a>
-      </p>
       <OtherProfiles status={status} />
       <Upgrade />
       <Encryption status={status} />

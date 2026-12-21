@@ -121,8 +121,8 @@ does is in "The local app" in the [README](../../../README.md).
    `shellWord`, and an address with `addressWord`, because someone else may
    have written it. Join commands with `inTurn`: Windows PowerShell has no
    `&&`, and after a `;` the next one runs although a `cd` failed.
-3. Say when something is saved but not published. `SyncBar`, above
-   the feed and the profile, does this. Commit and push what they wrote only when the user
+3. Say when something is saved but not published. `SyncBar`, the
+   status line under the header, does this. Commit and push what they wrote only when the user
    presses "Publish" or "Fetch and publish", never as a side effect of
    saving. The one exception is rule 5. Show the files and the warning first, unless the user has turned
    the question off. There are two questions, one for what is public and one
@@ -149,7 +149,7 @@ does is in "The local app" in the [README](../../../README.md).
    along all that is saved by then. `SyncBar` shows "Publish" only while something
    waits, and says why it does. Nothing may publish or fetch on a timer.
    Choosing it asks, because it is the yes to every publish after it.
-   The box in `SyncBar` and the choice under "Preferences" both use
+   The checkbox in `SyncBar` and the choice under "Preferences" both use
    `useWhenToPublish` and show `ConfirmAtOnce`. Do the same in anything else that
    chooses it, with `AT_ONCE_MEANS` beside it.
 6. Show someone's public key, to check with them, before the button that adds
@@ -221,7 +221,7 @@ does is in "The local app" in the [README](../../../README.md).
 22. Look for a new version of nntp2 only with a fetch or when the user presses
    "Check for updates", and never when the app opens: that would tell the host
    each time someone opens it. One that fails with a fetch is no error.
-23. Keep the box of `app/web/Update.tsx` on every screen, also before the user
+23. Keep `app/web/Update.tsx` on every screen, also before the user
    is set up and under an error of the status. A profile in a newer format
    leaves nothing else that works, and an update is what puts it right.
    It offers nothing when `apart` is set, on another branch than `main` or
@@ -328,8 +328,8 @@ What a user sees is under "The page of messages" in the
    first finds the people whom the second brought word of. `useFetchAll` does.
    A fetch is no change to the groups as far as `useGroupsBusy` goes, so the
    user can send while one runs.
-6. Do not move the focus or the page when a fetch brings messages. The box for
-   activity says how many came.
+6. Do not move the focus or the page when a fetch brings messages. `Operations`, at
+   the foot of the left column, says how many came.
 
 ## Tests
 

@@ -95,7 +95,7 @@ describe("once you are", () => {
     expect(me.getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("textbox", { name: "Post" }), "the feed is hidden").toBeNull();
 
-    await user.click(screen.getByRole("link", { name: "Back to the feed" }));
+    await user.click(screen.getByRole("link", { name: "Posts" }));
     await waitFor(() => expect(screen.queryByText(ME)).toBeNull());
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Post" }).value).toBe("Half a thou");
   });
@@ -155,6 +155,19 @@ describe("once you are", () => {
     await user.click(within(screen.getByTestId("compose")).getByRole("button", { name: "Post" }));
     expect(await screen.findByText("The text of new")).toBeDefined();
     expect(isShown("The text of other")).toBe(true);
+  });
+
+  test("the header has a link to each page, and marks the one that is open", async () => {
+    const { user } = await open();
+    const nav = within(screen.getByRole("navigation"));
+    const links = nav.getAllByRole("link");
+    expect(links.map((a) => a.textContent)).toEqual(["Posts", "Votes", "Messages", "Connections"]);
+    const current = () => links.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent);
+    expect(current()).toEqual(["Posts"]);
+    await user.click(nav.getByRole("link", { name: "Votes" }));
+    await waitFor(() => expect(current()).toEqual(["Votes"]));
+    await user.click(screen.getByRole("link", { name: "Preferences" }));
+    await waitFor(() => expect(current()).toEqual([]));
   });
 
   test("there is no way to sign in to choose", async () => {

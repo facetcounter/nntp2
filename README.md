@@ -1329,56 +1329,55 @@ the Preferences page can be opened before then:
 
 The page has three parts:
 
-1. **The top** has your name, which is a link to your profile page, and at
-   the right "Connections" and "Preferences". It stays in view while the
-   page scrolls.
-2. **The left column** has your connections, with "Add" below them. "!" beside
-   someone says that they moved, could not be reached or have not been fetched,
-   and leads to their row on the page of connections. At its
-   foot is the branch you publish to, when it is not the default one, and a
-   box that says what the app is doing now and how the last three things
-   you did came out, such as "Fetched. Could not reach brian." Under that is
-   a box with the date of the version of nntp2 that runs and "Check for
-   updates", or, when there is a new version, "Update". "Fetch" looks for one
-   too. Until you are set up, that box is under the step you are on.
-3. **The main column** starts with a bar that stays in view as you scroll:
-   "Fetch and publish", "Fetch" and "Publish". "Publish" shows each file that
+1. **The top** has two lines that stay in view while the page scrolls. The
+   first, the header, has "Posts", "Votes", "Messages" and "Connections", and at
+   the right your name with the start of your public key, which is a link to
+   your profile page, and "Preferences". The page that is open is bold and
+   underlined.
+
+   The second is the status line. It has the branch you publish to, when it is
+   not the default one, when you last fetched, with "Fetch", and how much is not
+   published, such as "2 changes not published". Pressing that shows the list
+   without publishing, and what stops a publish if something does. While
+   something waits, "Publish" and "Fetch and publish" are beside it. "Publish" shows each file that
    is not published, what it is and whether it is new, changed or removed,
    with the warning, and publishes when you confirm. "Fetch and publish" asks
-   the same, then does both. With nothing to publish it only fetches. The
+   the same, then does both. The
    question closes when you answer, and you can go on while it runs. Something
    you write after that waits for the next publish. If something else changed
    what there is to publish since you were shown it, such as a command in a
    terminal, nothing is published and you are shown it again. "Don't show this
    again" makes both publish at once from then on. It is kept in the browser,
    for one identity on one branch, and "Ask before publishing" under
-   "Preferences" turns the question back on. At the right of the buttons is
-   when you last fetched, and under it how much is not published, such as "2
-   changes not published". Pressing that shows the list without publishing,
-   and what stops a publish if something does. "Discard all", there and in the
+   "Preferences" turns the question back on. "Discard all", in the list and in the
    question before a publish, asks and then runs the same code as
    `nntp2 repository discard`. Text that you typed and have not posted stays. Your
    profile does not wait for "Publish": it is published by itself when you
-   change it, or add or remove a connection. If that fails, the bar says so
+   change it, or add or remove a connection. If that fails, the status line says so
    and why, with "Try again". A post, reply or reaction of yours that cannot
    be read, and an image that no post uses, have "Remove" beside them there. A
    program that is killed while it saves a post can leave either.
 
-   "Publish what you write at once", a box beside the buttons, is the same
+   "Publish what you write at once", a box at the end of the line, is the same
    choice as "At once" under "Preferences". Both say what it does, the box when
    the pointer rests on it. Turning it on asks first, and turning it off does
    not. With it on, each thing you do is saved and shows, then is published,
-   and then the app fetches. The box in the left column says how that goes.
-   "Publish" and "Fetch and publish" are there only while something waits,
-   which is after a publish that failed, and they do not ask. The bar then says
+   and then the app fetches. The foot of the left column says how that goes.
+   "Publish" and "Fetch and publish" are there only after a publish that
+   failed, and they do not ask. The line then says
    "Saved, and not published yet", and why. The next thing you do tries again.
    Nothing is published or fetched by a timer. Several things done close
    together share a publish.
-
-
-   Below the bar are three tabs, "Posts", "Votes" and "Messages". Each is the
-   home of one kind of thing, and the open tab continues into the frame around
-   it. "Posts" has the box for a new post and the feed. "Votes" has "Start a
+2. **The left column** has your connections, with "Add" above them. "!" beside
+   someone says that they moved, could not be reached or have not been fetched,
+   and leads to their row on the page of connections. Its foot
+   says what the app is doing now and how the last three things
+   you did came out, such as "Fetched. Could not reach brian." Under that is
+   the date of the version of nntp2 that runs and "Check for
+   updates", or, when there is a new version, "Update". "Fetch" looks for one
+   too. Until you are set up, that is under the step you are on.
+3. **The main column** has the page that is open. "Posts" has the box for a new
+   post and the feed. "Votes" has "Start a
    vote" and every vote, with what was written under it. "Messages" has the
    groups. What you were writing in one is still there after a look at
    another. A vote that waits for you is named on "Posts" too, and leads to

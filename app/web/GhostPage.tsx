@@ -13,7 +13,7 @@ import { TellHost } from "./AskFirst.tsx";
 import { Item, Thread, threadKey } from "./Thread.tsx";
 import { useCopy } from "./useCopy.ts";
 import { useFeedActions } from "./useFeedActions.ts";
-import { ghostsPage, PAGES } from "./usePage.ts";
+import { ghostsPage } from "./usePage.ts";
 import { useAskFirst } from "./useAskFirst.ts";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
@@ -45,9 +45,6 @@ export function GhostPage({ connection, ghost }: { connection: string; ghost: st
   const who = data?.connection.name ?? shortKey(connection);
   return (
     <section className="card">
-      <p className="small">
-        <a href={PAGES.feed}>Back to the feed</a>
-      </p>
       <h2 ref={heading} tabIndex={-1}>
         People {who} answers or follows that you do not
       </h2>

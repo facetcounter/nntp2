@@ -46,7 +46,11 @@ async function draw(publish: PublishState, list = connections([connection(BRIAN,
   return user;
 }
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
-const enabled = () => ["Fetch and publish", "Fetch", "Publish"].filter((name) => !button(name).disabled);
+/** The buttons that are there and can be pressed. */
+const enabled = () =>
+  ["Fetch", "Publish", "Fetch and publish"].filter(
+    (name) => screen.queryByRole<HTMLButtonElement>("button", { name })?.disabled === false,
+  );
 const calls = () => ({
   publish: vi.mocked(api.publish).mock.calls.length,
   fetch: vi.mocked(api.refresh).mock.calls.length,
@@ -60,22 +64,24 @@ describe("the bar", () => {
     expect(list.getByText("items/1")).toBeDefined();
     expect(list.getByText("A large file.")).toBeDefined();
     expect(list.getByText("2 commits not pushed yet.")).toBeDefined();
-    expect(enabled()).toEqual(["Fetch and publish", "Fetch", "Publish"]);
+    expect(enabled()).toEqual(["Fetch", "Publish", "Fetch and publish"]);
   });
 
   test("says when you last fetched from anyone", async () => {
     const list = connections([connection(BRIAN, "brian"), connection(PHIL, "phil", { fetchedAt: TUESDAY })]);
     await draw(PENDING, list);
-    expect(await screen.findByText(`Last fetched ${when(TUESDAY)}`)).toBeDefined();
-    expect(screen.queryByText(`Last fetched ${when(MONDAY)}`)).toBeNull();
+    const time = await screen.findByTitle(when(TUESDAY));
+    expect(time.parentElement!.textContent).toMatch(/^Fetched /);
+    expect(screen.queryByTitle(when(MONDAY))).toBeNull();
   });
 
   test("with nothing to publish, all there is to do is fetch, and nothing is asked", async () => {
     const user = await draw(unpublished(), connections());
     expect(screen.getByText("Nothing fetched yet")).toBeDefined();
     expect(screen.getByText("There is nothing to publish.")).toBeDefined();
-    expect(enabled()).toEqual(["Fetch and publish", "Fetch"]);
-    await user.click(button("Fetch and publish"));
+    expect(enabled()).toEqual(["Fetch"]);
+    expect(screen.queryByRole("button", { name: /^(Fetch and p|P)ublish$/ }), "neither would do anything").toBeNull();
+    await user.click(button("Fetch"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(calls()).toEqual({ publish: 0, fetch: 1 });
   });
@@ -137,7 +143,7 @@ describe("the bar of someone who publishes at once", () => {
 
   test("says when something waits, and publishes it with no question", async () => {
     const user = await drawAtOnce(PENDING);
-    expect(shown()).toEqual(["Fetch and publish", "Fetch", "Publish", "1 change not published"]);
+    expect(shown()).toEqual(["Fetch", "1 change not published", "Publish", "Fetch and publish"]);
     expect(screen.getByText("Saved, and not published yet.").closest('[role="status"]')).not.toBeNull();
 
     vi.mocked(api.publish).mockRejectedValue(new Error("no network"));
@@ -199,7 +205,6 @@ describe("the choice of when to publish, in the bar", () => {
 
   test("is a box beside the buttons, which says what it does to the pointer and to a screen reader", async () => {
     await drawChoice(SEEN, "on-demand");
-    expect(box().closest(".row"), "in the row of the buttons").toBe(button("Fetch").closest(".row"));
     expect(box().closest("label")!.title).toBe(AT_ONCE_MEANS);
     expect(document.getElementById(box().getAttribute("aria-describedby")!)!.textContent).toBe(AT_ONCE_MEANS);
   });
@@ -333,6 +338,7 @@ describe("publishing", () => {
     await user.click(button("Publish"));
     await user.click(button("Publish now"));
     expect(screen.queryByRole("dialog"), "it closes at once").toBeNull();
+    expect(document.activeElement, "the button goes once it is published").toBe(screen.getByTestId("publish-summary"));
     expect(calls()).toEqual({ publish: 1, fetch: 0 });
     await waitFor(() => expect(button("Publish").disabled).toBe(false));
     await user.click(button("Publish"));

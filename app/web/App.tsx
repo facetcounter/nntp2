@@ -12,15 +12,17 @@ import { Messages } from "./Messages.tsx";
 import { Operations } from "./Operations.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { Profile, Setup } from "./Profile.tsx";
-import { SyncBar } from "./Publish.tsx";
+import { Branch, SyncBar } from "./Publish.tsx";
 import { useServer, useStatus } from "./queries.ts";
 import { TagPage } from "./TagPage.tsx";
 import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
-import { type Page, PAGES, useGhostsPage, useOpenGroup, useOpenTag, usePage } from "./usePage.ts";
+import { PAGES, useGhostsPage, useOpenGroup, useOpenTag, usePage } from "./usePage.ts";
+import { useHeight } from "./useHeight.ts";
 import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
 import { ErrorText } from "./ui/ErrorText.tsx";
+import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PublicKey } from "./ui/PublicKey.tsx";
 
@@ -53,30 +55,35 @@ export function App() {
       <button className="skip" onClick={() => content()?.focus()}>
         Skip to the content
       </button>
-      <header>
-        <h1>
-          <a className="wordmark" href={PAGES.feed}>
-            nntp2
-          </a>
-        </h1>
-        {ready && (
-          <a className="me" href={PAGES.profile} aria-current={page === "profile" ? "page" : undefined}>
-            <strong>{status.profile!.handle ?? "(no handle)"}</strong> <PublicKey id={status.profile!.publicKey} />
-          </a>
-        )}
-        {ready && (
-          <a
-            className="connections-link"
-            href={PAGES.connections}
-            aria-current={page === "connections" ? "page" : undefined}
-          >
-            Connections
-          </a>
-        )}
-        <a className="preferences" href={PAGES.preferences} aria-current={page === "preferences" ? "page" : undefined}>
-          Preferences
-        </a>
-      </header>
+      <div className="top" ref={useHeight("--header")}>
+        <header>
+          <h1>
+            <a className="wordmark" href={PAGES.feed}>
+              nntp2
+            </a>
+          </h1>
+          {ready && (
+            <nav aria-label="Posts, votes, messages and connections">
+              {HOMES.map(([home, name]) => (
+                <a key={home} href={PAGES[home]} aria-current={page === home ? "page" : undefined}>
+                  {name}
+                </a>
+              ))}
+            </nav>
+          )}
+          <div className="yours">
+            {ready && (
+              <a href={PAGES.profile} aria-current={page === "profile" ? "page" : undefined}>
+                {status.profile!.handle ?? "(no handle)"} <PublicKey id={status.profile!.publicKey} />
+              </a>
+            )}
+            <a href={PAGES.preferences} aria-current={page === "preferences" ? "page" : undefined}>
+              Preferences
+            </a>
+          </div>
+        </header>
+        {ready && <SyncBar />}
+      </div>
       <Stale />
       {ready ? (
         <Ready status={status} error={error} />
@@ -88,7 +95,7 @@ export function App() {
           ) : status !== undefined ? (
             <Setup status={status} />
           ) : (
-            error === null && <p className="muted">Working out who you are…</p>
+            error === null && <Meta>Working out who you are…</Meta>
           )}
           <Branch name={status?.branch} />
           {/* Also under an error: an update may be what puts it right. */}
@@ -117,36 +124,13 @@ function Stale() {
   );
 }
 
-/** The branch you are on, when it is not the default one. */
-function Branch({ name }: { name: string | undefined }) {
-  if (!name) return null;
-  return (
-    <p className="small">
-      <span className="branch" title="Publishes to this branch, and reads it from everyone who has it">
-        branch {name}
-      </span>
-    </p>
-  );
-}
-
-/** The homes of what you read and write, each a tab: the one that is open continues into the frame around its page. */
+/** The pages of what you read and write, and of whom you read. */
 const HOMES = [
   ["feed", "Posts"],
   ["votes", "Votes"],
   ["messages", "Messages"],
+  ["connections", "Connections"],
 ] as const;
-
-function Homes({ page }: { page: Page }) {
-  return (
-    <nav className="homes" aria-label="Posts, votes and messages">
-      {HOMES.map(([home, name]) => (
-        <a key={home} href={PAGES[home]} aria-current={page === home ? "page" : undefined}>
-          {name}
-        </a>
-      ))}
-    </nav>
-  );
-}
 
 /** Your connections at the side, and beside them your posts, votes or messages, or one of the other pages. */
 function Ready({ status, error }: { status: Status; error: Error | null }) {
@@ -168,68 +152,63 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
       <div className="side">
         <ConnectionsBar filter={{ ...filter, toggle }} />
         <div className="foot">
-          <Branch name={status.branch} />
           <Operations />
           <Update />
         </div>
       </div>
       <div className="column">
-        <SyncBar />
-        <Homes page={page} />
-        <div className="home">
-          {/* Hidden and not taken out, so that a post being written is still there after a look at another page. */}
-          <main hidden={page !== "feed"} tabIndex={-1}>
+        {/* Hidden and not taken out, so that a post being written is still there after a look at another page. */}
+        <main hidden={page !== "feed"} tabIndex={-1}>
+          <ErrorText error={error} />
+          {/* A new post shows at once, also when the connections chosen have no part in it. */}
+          <Compose onPosted={filter.clear} />
+          <Feed filter={filter} kind="posts" />
+        </main>
+        {/* Hidden for the same reason: a vote being written, or a reply under one. */}
+        <main hidden={page !== "votes"} tabIndex={-1}>
+          <ErrorText error={error} />
+          <StartVote />
+          <Feed filter={filter} kind="votes" />
+        </main>
+        {/* Read only once it is asked for, and then hidden and not taken out, for the same reason. */}
+        {messagesOpened && (
+          <main hidden={page !== "messages"} tabIndex={-1}>
             <ErrorText error={error} />
-            {/* A new post shows at once, also when the connections chosen have no part in it. */}
-            <Compose onPosted={filter.clear} />
-            <Feed filter={filter} kind="posts" />
+            <Messages open={group} shown={page === "messages"} />
           </main>
-          {/* Hidden for the same reason: a vote being written, or a reply under one. */}
-          <main hidden={page !== "votes"} tabIndex={-1}>
+        )}
+        {/* Hidden once it was open, for the same reason, and so that "Test all" goes on. */}
+        {connectionsOpened && (
+          <main hidden={page !== "connections"} tabIndex={-1}>
             <ErrorText error={error} />
-            <StartVote />
-            <Feed filter={filter} kind="votes" />
+            <ConnectionsPage />
           </main>
-          {/* Read only once it is asked for, and then hidden and not taken out, for the same reason. */}
-          {messagesOpened && (
-            <main hidden={page !== "messages"} tabIndex={-1}>
-              <ErrorText error={error} />
-              <Messages open={group} shown={page === "messages"} />
-            </main>
-          )}
-          {/* Hidden once it was open, for the same reason, and so that "Test all" goes on. */}
-          {connectionsOpened && (
-            <main hidden={page !== "connections"} tabIndex={-1}>
-              <ErrorText error={error} />
-              <ConnectionsPage />
-            </main>
-          )}
-          {/* One for each tag that was open, hidden for the same reason: a reply under a thread there. */}
-          {tagsOpened.map((opened) => (
-            <main key={opened} hidden={opened !== tag} tabIndex={-1}>
-              <ErrorText error={error} />
-              <TagPage tag={opened} />
-            </main>
-          ))}
-          {ghosts !== undefined && (
-            <main tabIndex={-1}>
-              <ErrorText error={error} />
-              <GhostPage key={ghosts.connection} connection={ghosts.connection} ghost={ghosts.ghost} />
-            </main>
-          )}
-          {page === "profile" && (
-            <main tabIndex={-1}>
-              <ErrorText error={error} />
-              <Profile status={status} />
-            </main>
-          )}
-          {page === "preferences" && (
-            <main tabIndex={-1}>
-              <ErrorText error={error} />
-              <Preferences ready />
-            </main>
-          )}
-        </div>
+        )}
+        {/* One for each tag that was open, hidden for the same reason: a reply under a thread there. */}
+        {tagsOpened.map((opened) => (
+          <main key={opened} hidden={opened !== tag} tabIndex={-1}>
+            <ErrorText error={error} />
+            <TagPage tag={opened} />
+          </main>
+        ))}
+        {ghosts !== undefined && (
+          <main tabIndex={-1}>
+            <ErrorText error={error} />
+            <GhostPage key={ghosts.connection} connection={ghosts.connection} ghost={ghosts.ghost} />
+          </main>
+        )}
+        {page === "profile" && (
+          <main tabIndex={-1}>
+            <ErrorText error={error} />
+            <Profile status={status} />
+          </main>
+        )}
+        {page === "preferences" && (
+          <main tabIndex={-1}>
+            <ErrorText error={error} />
+            <Preferences ready />
+          </main>
+        )}
       </div>
     </div>
   );

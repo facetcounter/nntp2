@@ -73,9 +73,9 @@ const THREAD = "[data-testid=thread]:not(li[hidden], li[hidden] *)";
 const TOP = `document.querySelector("${THREAD}")`;
 const item = (text: string) =>
   `[...document.querySelectorAll("${THREAD}")].filter((l) => l.innerText.includes(${js(text)})).at(-1)`;
-/** A box by its label, in `scope`. */
+/** A box by its label, in `scope`. Not by `innerText`, which is empty while the "More options" around it is closed. */
 const field = (label: string, scope = "document") =>
-  `[...${scope}.querySelectorAll("input, textarea")].find((b) => (b.ariaLabel ?? b.labels?.[0]?.innerText ?? "").trim().startsWith(${js(label)}))`;
+  `[...${scope}.querySelectorAll("input, textarea")].find((b) => (b.ariaLabel ?? b.labels?.[0]?.textContent ?? "").trim().startsWith(${js(label)}))`;
 const COMPOSE = `document.querySelector("[data-testid=compose]")`;
 const POST = field("Post", COMPOSE);
 /** The box of the open reply, and of the open edit. */
@@ -93,7 +93,7 @@ const LINE = field("Connection");
 const DIALOG = `document.querySelector("dialog[open]")`;
 /** The page that is open, without the connections at the side. */
 const PAGE = `document.querySelector("main:not([hidden])")`;
-/** Beside "Publish": how much is not published, and the list that the button there opens. */
+/** In the status line: how much is not published, and the list that the button there opens. */
 const SUMMARY = `document.querySelector("[data-testid=publish-summary]").innerText`;
 const UNPUBLISHED = `document.querySelector("[data-testid=unpublished]").textContent`;
 /** The text of every thread. */
@@ -355,7 +355,7 @@ class Page {
     await this.press("Copy my connection info");
     await this.sees("Copied.");
     const line = await this.eval<string>("navigator.clipboard.readText()");
-    await this.press("Back to the feed");
+    await this.press("Posts");
     const m = /^connection: key=(\S+) type=pull location=(\S+) handle=\S+$/.exec(line);
     if (m === null) throw new Error(`${this.name}: not a connection line: ${line}`);
     return { line, key: m[1]!, location: m[2]! };
@@ -391,7 +391,7 @@ class Page {
         (await this.value(LINE)) === them.line + (alias === undefined ? "" : ` alias=${alias}`),
     );
     await this.addShown(them.key);
-    await this.press("Back to the feed");
+    await this.press("Posts");
     await sleep(500);
   }
 
@@ -509,7 +509,7 @@ async function laterScenarios(
   await facet.press("All ghosts");
   await facet.sees("Mutual connections");
   check("4 the page of ghosts has the start of Phil's key", (await facet.text()).includes(philLine.key.slice(0, 8)));
-  await facet.press("Back to the feed");
+  await facet.press("Posts");
   await facet.add(philLine, "phil");
   await facet.feedHas("original text");
   const joined = await facet.feed();
@@ -562,7 +562,8 @@ async function laterScenarios(
   await brian.feedHas("👍 1");
   await brian.publish();
   await phil.fetchAll();
-  check("7 Phil sees no reaction", !(await phil.feed()).includes("👍"));
+  // The emoji to react with are always there. A reaction that someone gave has a number.
+  check("7 Phil sees no reaction", !(await phil.feed()).includes("👍 1"));
 
   await scenario(8, "Brian changes their profile");
   await brian.openProfile();
@@ -574,9 +575,9 @@ async function laterScenarios(
   await brian.profileOut();
   check(
     "8 the top of Brian's page has the new handle",
-    await brian.eval<boolean>(`document.querySelector('a[href="#/profile"] strong').innerText === "brianK"`),
+    await brian.eval<boolean>(String.raw`/^brianK\s/.test(document.querySelector('a[href="#/profile"]').innerText)`),
   );
-  await brian.press("Back to the feed");
+  await brian.press("Posts");
   // Each by the name it has in their own list, which Brian cannot change.
   for (const [p, name] of [
     [facet, "brian"],
@@ -838,7 +839,7 @@ async function laterScenarios(
   // The form is emptied once the connection is saved.
   await phil.until(`!document.querySelector("[data-testid=found]")`, "the new connection");
   await phil.profileOut();
-  await phil.press("Back to the feed");
+  await phil.press("Posts");
   for (const text of ["talking to myself", "answer from facetcounter-test", "🎉 1"]) await phil.feedHas(text);
   check("20 Phil sees what facetcounter-test wrote", true);
 
@@ -863,9 +864,9 @@ async function laterScenarios(
   await phil.sees(VERDICT);
   await phil.press("Close", PAGE);
   await phil.press("Clear", PAGE);
-  await phil.press("Back to the feed");
+  await phil.press("Posts");
   await phil.fetchAll();
-  await phil.sees("Fetched");
+  await phil.sees("Fetched from all your connections.");
   check(
     "21 nobody was added, and fetching works as before",
     (await phil.feed()) === settled && (await phil.eval<string>(people)) === connected,
@@ -890,7 +891,7 @@ async function laterScenarios(
   check("22 nothing is asked after that", await phil.eval<boolean>(`${DIALOG} === null`));
   await phil.press("Preferences");
   await phil.click(option(ASK_PUBLIC), "the box that asks again");
-  await phil.press("Back to the feed");
+  await phil.press("Posts");
   await post("a third note");
   await phil.press("Publish");
   await phil.press("Cancel", DIALOG);
@@ -930,7 +931,7 @@ async function laterScenarios(
   check("23 and after a reload", (await brian.eval<string>(background)) === chosenTheme);
   await brian.click(option("Match the system"), "the system's look");
   check("23 the look goes back to the system's", await brian.eval<boolean>(`localStorage.getItem("look") === null`));
-  await brian.press("Back to the feed");
+  await brian.press("Posts");
   await brian.sees("Everything is published");
   check("23 it is not content", true);
 
@@ -986,7 +987,7 @@ async function laterScenarios(
   await scenario(25, "Brian writes to both, and keeps a note");
   await brian.press("Preferences");
   await brian.click(option(ASK_PUBLIC), "the box that stops the question about public posts");
-  await brian.press("Back to the feed");
+  await brian.press("Posts");
   await postPrivately(brian, "for the two of you", ["philLapsley", "facetcounter-test"]);
   await postPrivately(brian, "a note to myself", []);
   await brian.type(POST, "for everyone");
@@ -1018,7 +1019,7 @@ async function laterScenarios(
   }
   await brian.press("Preferences");
   await brian.click(option(ASK_PUBLIC), "the box that asks about public posts again");
-  await brian.press("Back to the feed");
+  await brian.press("Posts");
 
   await scenario(26, "Brian and Phil change what is private");
   await facet.fetchAll();
@@ -1073,7 +1074,7 @@ async function laterScenarios(
   await phil.sees("Every text ends with a star.");
   await phil.press("Upgrade");
   await phil.until(`!document.body.innerText.includes("Your content can move")`, "the offer to go");
-  await phil.press("Back to the feed");
+  await phil.press("Posts");
   await phil.publish();
   check(
     "27 Phil's post is not marked edited",
@@ -1102,7 +1103,7 @@ async function laterScenarios(
   await brian.openProfile();
   await brian.sees("Your content can move to the newest format");
   check("27 Brian did not have to upgrade for that, and can", true);
-  await brian.press("Back to the feed");
+  await brian.press("Posts");
 
   await scenario(28, "facetcounter-test finds out whom Phil answers");
   await facet.press("Details of brian");
@@ -1138,7 +1139,7 @@ async function laterScenarios(
   await facet.press("Read them", DIALOG);
   await facet.sees("lunch on Friday?");
   check("28 the preview shows Brian's post", true);
-  await facet.press("Back to the feed");
+  await facet.press("Posts");
   check("28 and the feed still does not", !(await facet.feed()).includes("lunch on Friday?"));
   await facet.fetchAll();
   await facet.until(
@@ -1191,13 +1192,13 @@ async function laterScenarios(
       })()`,
     ),
   );
-  await brian.press("Back to the feed");
+  await brian.press("Posts");
 
   await messageScenarios(facet, brian, phil);
 
   await scenario(33, "Phil discards what they did not publish");
   await phil.openProfile();
-  await phil.press("Back to the feed");
+  await phil.press("Posts");
   await phil.until(`${SUMMARY}.includes("Everything is published")`, "nothing to publish");
   const published = await phil.feed();
   await phil.type(POST, "never mind this");
@@ -1266,7 +1267,7 @@ async function trustScenario(facet: Page, phil: Page): Promise<void> {
   await facet.sees("phil knows them well.");
   await facet.sees("Connected since");
   check("37 facetcounter-test sees on Phil's ghost page how well Phil knows Brian", true);
-  await facet.press("Back to the feed");
+  await facet.press("Posts");
 }
 
 /** Scenario 38. facetcounter-test follows only Phil, and Brian and Phil follow each other. */
@@ -1597,7 +1598,7 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
     "34 nothing asks before a publish any more",
     await brian.eval<boolean>(`!${PAGE}.innerText.includes("Ask before publishing")`),
   );
-  await brian.press("Back to the feed");
+  await brian.press("Posts");
   await brian.until(`${inBar}?.checked === true`, "the tick in the bar");
   await brian.press("Reply", item("who has butter?"));
   await brian.type(REPLY, "I have butter");
@@ -1612,7 +1613,7 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
   await brian.press("Preferences");
   await brian.click(option("When I press Publish"), "the choice to publish on demand");
   await brian.until(`${option("When I press Publish")}?.checked === true`, "on demand to be chosen");
-  await brian.press("Back to the feed");
+  await brian.press("Posts");
   await brian.until(`${inBar}?.checked === false`, "the bar with no tick");
 }
 

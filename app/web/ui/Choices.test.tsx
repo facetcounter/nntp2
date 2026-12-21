@@ -29,6 +29,16 @@ test("with one, the choices are radio buttons of one group, apart from any other
   expect(change).toHaveBeenCalledWith(true);
 });
 
+test("what it means shows on hover and is read out, and is not in its name", () => {
+  show(
+    <Choice chosen={false} onChange={vi.fn()} means="Nothing waits.">
+      At once
+    </Choice>,
+  );
+  const box = screen.getByRole<HTMLInputElement>("checkbox", { name: "At once", description: "Nothing waits." });
+  expect(box.labels![0]!.title).toBe("Nothing waits.");
+});
+
 test("otherwise they are checkboxes, and the line under one describes it", async () => {
   const change = vi.fn();
   const { user } = show(

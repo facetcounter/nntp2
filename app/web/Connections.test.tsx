@@ -43,9 +43,9 @@ describe("the list", () => {
     await draw(connections([{ ...brian, unreachable: true }, phil, connection(ME, "facet", { cloned: false })]));
     const links = screen.getAllByRole("link", { name: /^(Troubleshoot|Add) / });
     expect(links.map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([
+      ["Add connection", ADD_CONNECTION],
       ["Troubleshoot brian", testConnection(BRIAN)],
       ["Troubleshoot facet", testConnection(ME)],
-      ["Add connection", ADD_CONNECTION],
     ]);
   });
 
