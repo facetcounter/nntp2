@@ -4,10 +4,9 @@ After: where-you-publish
 
 ## Goal
 
-A user can keep their content repository on GitHub, on Codeberg, on a Forgejo
-or Gitea server of their own, or on any other git host, and setting it up is
-as easy on the first four. People on different hosts read each other without
-noticing.
+A user can keep their content repository on GitHub, on Codeberg or on any
+other git host, and setting it up is as easy on Codeberg as on GitHub. People
+on different hosts read each other without noticing.
 
 ## Design
 
@@ -30,27 +29,29 @@ why that plan comes first.
 2. `github.ts` is what there is now, through `gh`. The rest of what it does,
    such as listing the repositories of an account and the checks for
    `src/troubleshoot.ts`, stays in it and is for GitHub alone.
-3. `forgejo.ts` uses the HTTP API that Forgejo and Gitea share, under
-   `/api/v1`: `GET /user`, `GET /repos/<account>/<name>` and
-   `POST /user/repos`. Codeberg is a Forgejo server, so it needs nothing of
-   its own. Requests go over HTTPS only and do not follow a redirect to
-   another host, which would be given the token.
-4. Any other host, such as GitLab, has no file. The user makes the repository
-   there and pastes its URL, as now. Add one when someone asks for it.
+3. `forgejo.ts` is for Codeberg, which is a Forgejo server. It uses the HTTP
+   API of Forgejo, under `/api/v1`: `GET /user`,
+   `GET /repos/<account>/<name>` and `POST /user/repos`. It takes the host
+   as an argument, so that a server of the user's own can use it later.
+   Requests go over HTTPS only and do not follow a redirect to another host,
+   which would be given the token.
+4. Any other host has no file: GitLab, or a Forgejo or Gitea server of the
+   user's own. The user makes the repository there and pastes its URL, as
+   now, and publishes with a token or an SSH key as "Tokens" says.
 
 ### Making the repository
 
-1. `repository create` takes `host` as well as `name`: a host name, with a
-   port if it has one. Without it, the host is `github.com`.
-2. `github.com` uses `github.ts`. Any other host is asked
-   `GET /api/v1/version`. One that does not answer as Forgejo or Gitea do is
-   refused, with: "Make the repository there yourself, then give its URL."
+1. `repository create` takes `host` as well as `name`: `github.com` or
+   `codeberg.org`. Without it, the host is `github.com`.
+2. `github.com` uses `github.ts`, and `codeberg.org` uses `forgejo.ts`. Any
+   other host is refused, with: "Make the repository there yourself, then
+   give its URL."
 3. The checks are the ones it makes now: `me/` is free, the user is signed
    in, the repository is public, and the `branch` setting allows it.
-4. "Where should your posts be kept?" in the first setup step gets two
-   answers after "GitHub": "Codeberg", and "A Forgejo or Gitea server", which
-   asks for its address. "A git repository you made yourself" stays last.
-5. Forgejo gives both addresses of a repository, `clone_url` and `ssh_url`.
+4. "Where should your posts be kept?" in the first setup step gets one
+   answer after "GitHub": "Codeberg". "A git repository you made yourself"
+   stays last.
+5. Codeberg gives both addresses of a repository, `clone_url` and `ssh_url`.
    The first is always the one people read. The second is the one to push to
    when there is no token to push with.
 
@@ -67,7 +68,7 @@ why that plan comes first.
    `git@<host>:` addresses go over HTTPS when the host has a token. This is
    for pushing to the user's own repository, and reading never gets a token.
 4. The token is how `forgejo.ts` signs in, and is the only way. With no token
-   for the host, `repository create` says which page of the server makes one,
+   for the host, `repository create` says which page of Codeberg makes one,
    what it has to allow, and the line to put in `.env`.
 5. A user who has an SSH key on the host needs no token to publish, only to
    have the repository made for them.
@@ -96,12 +97,15 @@ why that plan comes first.
    new: [move-host](../done/move-host.md).
 3. Images outside git: [blob-storage](../todo/blob-storage.md).
 4. Publishing without git: [static-hosting](static-hosting.md).
+5. Having the repository made on a Forgejo or Gitea server of the user's own:
+   [own-git-server](../todo/own-git-server.md). It was in this plan, and was
+   taken out so that this one needs no server to run or to test against.
 
 ## Steps
 
-1. Try it by hand first, with simulated users and a Forgejo server in a
-   container: `repository init`, publish, connect and pull, over HTTPS and
-   over SSH. Fix what fails.
+1. Try it by hand first, with an account on Codeberg: make a token and a
+   repository, then `repository init`, publish, connect and pull, over HTTPS
+   and over SSH. Fix what fails.
 2. Tokens for each host, in `src/config.ts` and `src/git.ts`.
 3. `src/hosts/`, with GitHub moved and nothing else changed. The tests of
    `repository create` still pass.
@@ -115,10 +119,11 @@ why that plan comes first.
 2. A bad line in `NNTP2_HOST_TOKENS` is refused without printing the token.
 3. `forgejo.ts`, against a small HTTP server in the test: a repository is
    made, one that is there is used, a private one is refused, and a wrong
-   token, a redirect and a server of another kind each say what to do.
+   token and a redirect each say what to do.
 4. The server in that test has no HTTPS. The check for HTTPS is a function of
    its own with its own test, and no setting turns it off.
-5. `repository create` without `host` does what it does now.
+5. `repository create` without `host` does what it does now, and with a
+   host that is neither of the two it is refused before anything is sent.
 6. The setup screen sends the host that was chosen, and the installer does not
    run `gh auth login` for another host.
 7. A repository made with `forgejo.ts` has its HTTPS address as the one people
@@ -134,5 +139,5 @@ why that plan comes first.
 
 ## Done when
 
-Phil sets up in the app on a Forgejo server, Brian is on GitHub, and each
-reads the other's posts. `npm run check` passes.
+By hand, with a real account: Phil sets up in the app on Codeberg, Brian is
+on GitHub, and each reads the other's posts. `npm run check` passes.

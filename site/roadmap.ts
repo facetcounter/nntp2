@@ -108,6 +108,7 @@ export const THEMES: Readonly<Record<string, string>> = {
 
   "where-you-publish": "Hosting and reach",
   "git-hosts": "Hosting and reach",
+  "own-git-server": "Hosting and reach",
   "move-host": "Hosting and reach",
   "static-hosting": "Hosting and reach",
   "browser-reader": "Hosting and reach",
