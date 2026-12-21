@@ -1,9 +1,9 @@
 import { MAX_IMAGES } from "../../src/image.ts";
-import { ErrorText } from "./common.tsx";
 import { AddImage, Chosen } from "./Images.tsx";
 import { ChooseReaders } from "./Readers.tsx";
 import { useAtOnce } from "./queries.ts";
 import { type Draft, useCompose } from "./useCompose.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 /** The box that writes a post, which can start as `draft`. `onPosted` is called once it is saved. */
 export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Draft }) {

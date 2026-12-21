@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { GROUP_NOTE, groupName, PRIVATE_WARNING } from "../../src/privacy.ts";
 import type { GroupView } from "../types.ts";
-import { ErrorText, when } from "./common.tsx";
+import { when } from "./common.tsx";
 import { content, moveFocus } from "./focus.ts";
 import { Group } from "./Group.tsx";
 import { useAtOnce, useGroups } from "./queries.ts";
@@ -10,6 +10,7 @@ import { PersonBox } from "./Readers.tsx";
 import { useNewMessage } from "./useNewMessage.ts";
 import { groupPage, PAGES } from "./usePage.ts";
 import { useVisited } from "./useVisited.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 /** `open` is the id of the group in the address, if there is one. `shown` is whether this page is the one open. */
 export function Messages({ open, shown }: { open: string | undefined; shown: boolean }) {

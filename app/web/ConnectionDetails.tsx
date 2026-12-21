@@ -1,12 +1,13 @@
 /** What is known about one connection, in its dialog: who follows whom since when, how well, and how often each answered. */
 import { followedYouSince, followsYou, knowsYou, youFollowedSince } from "../../src/trust.ts";
 import type { ConnectionView } from "../types.ts";
-import { day, ErrorText } from "./common.tsx";
+import { day } from "./common.tsx";
 import { answersInWords } from "./GhostPage.tsx";
 import { connectionName } from "./names.ts";
 import { useConnection } from "./queries.ts";
 import { ChooseTrust } from "./Trust.tsx";
 import { useTrustChoice } from "./useTrustChoice.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 export function Known({ c }: { c: ConnectionView }) {
   const { data, error } = useConnection(c.connection.publicKey);

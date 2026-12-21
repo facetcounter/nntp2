@@ -12,7 +12,7 @@ import {
   SENT_NOTE,
 } from "../../src/privacy.ts";
 import type { Discarded, PublishState, Removable } from "../types.ts";
-import { Dialog, ErrorText, Notice, when } from "./common.tsx";
+import { when } from "./common.tsx";
 import { lastFetched } from "./fetches.ts";
 import { usePanelFocus } from "./focus.ts";
 import {
@@ -33,6 +33,9 @@ import {
 } from "./queries.ts";
 import { useAskBeforePublishing } from "./useAskBeforePublishing.ts";
 import { AT_ONCE_MEANS, useWhenToPublish } from "./useWhenToPublish.ts";
+import { Dialog } from "./ui/Dialog.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Notice } from "./ui/Notice.tsx";
 
 /** Publishing alone, or fetching and publishing. */
 type Kind = "publish" | "both";
@@ -224,7 +227,7 @@ function ContentWaits({ state }: { state: PublishState }) {
   const waits = !publishing && (changed || committed);
   return (
     <>
-      <Notice className="warning">{waits && "Saved, and not published yet."}</Notice>
+      <Notice kind="waits">{waits && "Saved, and not published yet."}</Notice>
       {waits && <ErrorText error={error} />}
     </>
   );
@@ -239,7 +242,7 @@ function ProfileWaits({ state }: { state: PublishState }) {
   const waits = !running && (state.unpushedProfile || refused);
   return (
     <>
-      <Notice className="warning">{waits && "Your profile is saved, and not published yet."}</Notice>
+      <Notice kind="waits">{waits && "Your profile is saved, and not published yet."}</Notice>
       {waits && (
         <>
           <ErrorText error={error} />

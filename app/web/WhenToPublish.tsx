@@ -1,10 +1,10 @@
 /** Choosing when what you write is published: when you press "Publish", or at once. */
 import { useId } from "react";
-import { ErrorText } from "./common.tsx";
 import { ConfirmAtOnce } from "./Publish.tsx";
 import { usePublishState } from "./queries.ts";
 import { useAskBeforePublishing } from "./useAskBeforePublishing.ts";
 import { AT_ONCE_MEANS, useWhenToPublish } from "./useWhenToPublish.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 export function WhenToPublish() {
   const when = useWhenToPublish();

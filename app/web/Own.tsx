@@ -1,7 +1,7 @@
 import { MOTION_REMOVED, SENT_NOTE } from "../../src/privacy.ts";
-import { Dialog } from "./common.tsx";
 import { SameReaders } from "./Readers.tsx";
 import { type OwnActions, type OwnItem, useOwn } from "./useOwn.ts";
+import { Dialog } from "./ui/Dialog.tsx";
 
 /** Shown before an edit is saved. Matches `edited` in src/own/items.ts. */
 const EDIT_NOTE = "Earlier versions stay in your repository, and anyone who fetched them may keep them.";

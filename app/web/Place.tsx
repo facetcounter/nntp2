@@ -3,11 +3,13 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { MOVE_NOTE, OLD_PLACE_NOTE, OTHERS_NOTE, reminder } from "../../src/moving.ts";
 import type { MovingView, Status } from "../types.ts";
 import { Compose } from "./Compose.tsx";
-import { Dialog, ErrorText, Notice } from "./common.tsx";
 import { moveFocus, usePanelFocus } from "./focus.ts";
 import { connectionName } from "./names.ts";
 import { useConnections, useFinishMove, useMoveRepository } from "./queries.ts";
 import { noteOn } from "./useReaders.ts";
+import { Dialog } from "./ui/Dialog.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Notice } from "./ui/Notice.tsx";
 
 /** Nothing when the address that people read you at is not known: the page says elsewhere what to do about that. */
 export function Place({ status }: { status: Status }) {

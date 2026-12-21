@@ -4,7 +4,7 @@ import { setLineField } from "../../src/connectionline.ts";
 import { GROUP_NOTE, groupName, personName, PRIVATE_WARNING, STOP_NOTE } from "../../src/privacy.ts";
 import type { GroupView, MessageView, PersonView } from "../types.ts";
 import { AskFirst } from "./AskFirst.tsx";
-import { Dialog, ErrorText, Notice, when } from "./common.tsx";
+import { when } from "./common.tsx";
 import { useAskFirst } from "./useAskFirst.ts";
 import { AddConnection } from "./Connections.tsx";
 import { moveFocus } from "./focus.ts";
@@ -13,6 +13,9 @@ import { Markdown } from "./Markdown.ts";
 import { Own } from "./Own.tsx";
 import { useAtOnce, useGroupsBusy, useResumeGroup, useSend, useStopGroup } from "./queries.ts";
 import { useMessageActions } from "./useMessageActions.ts";
+import { Dialog } from "./ui/Dialog.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Notice } from "./ui/Notice.tsx";
 
 /** `shown` is false while something else is open. It is then hidden, and what is being written in it stays. */
 export function Group({ group, shown }: { group: GroupView; shown: boolean }) {

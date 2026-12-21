@@ -2,9 +2,10 @@
 import { useState } from "react";
 import { type Shell, updateByHand } from "../../src/shell.ts";
 import type { AppState } from "../types.ts";
-import { Dialog, ErrorText } from "./common.tsx";
 import { useAppState, useCheckForUpdate, useUpdateApp } from "./queries.ts";
 import { useRestart } from "./useRestart.ts";
+import { Dialog } from "./ui/Dialog.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 /** The box at the foot of the left column, and under a step of setting up. */
 export function Update() {

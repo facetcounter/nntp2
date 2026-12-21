@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { Answers, GhostView } from "../types.ts";
 import { knowsThem } from "../../src/trust.ts";
 import { setLineField } from "../../src/connectionline.ts";
-import { day, Dialog, ErrorText, Notice, PublicKey, when } from "./common.tsx";
+import { day, when } from "./common.tsx";
 import { AddConnection } from "./Connections.tsx";
 import { followerName } from "./Ghost.tsx";
 import { everyVersion } from "./itemKey.ts";
@@ -15,6 +15,10 @@ import { useCopy } from "./useCopy.ts";
 import { useFeedActions } from "./useFeedActions.ts";
 import { ghostsPage, PAGES } from "./usePage.ts";
 import { useAskFirst } from "./useAskFirst.ts";
+import { Dialog } from "./ui/Dialog.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Notice } from "./ui/Notice.tsx";
+import { PublicKey } from "./ui/PublicKey.tsx";
 
 /** Since when a connection of yours has followed a ghost, under the connection's name. */
 export const connectedSince = (since: string): string => `Connected since ${day(since)}`;
@@ -224,7 +228,7 @@ function Key({ publicKey }: { publicKey: string }) {
       >
         {whole ? "Hide" : "Show"}
       </button>
-      <Notice className="muted">
+      <Notice>
         {result === "copied" && "Copied."}
         {result === "failed" && `Your browser did not allow it. The key is ${publicKey}`}
       </Notice>
@@ -238,7 +242,7 @@ function Previewed({ located, preview }: { located: boolean; preview: ReturnType
   const posts = preview.data?.posts;
   return (
     <>
-      <Notice className="muted">{posts?.length === 0 && "They have no public posts."}</Notice>
+      <Notice>{posts?.length === 0 && "They have no public posts."}</Notice>
       <ErrorText error={preview.error} />
       {posts !== undefined && posts.length > 0 && (
         <ul className="posts" data-testid="preview">

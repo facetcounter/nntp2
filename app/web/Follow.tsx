@@ -3,11 +3,13 @@ import { useRef, useState } from "react";
 import { hasMoved } from "../../src/moving.ts";
 import { CONNECTION_PUBLIC } from "../../src/privacy.ts";
 import type { ConnectionView } from "../types.ts";
-import { Dialog, ErrorText, Notice } from "./common.tsx";
 import { content, moveFocus } from "./focus.ts";
 import { connectionName } from "./names.ts";
 import { useFollow, useMoved } from "./useFollow.ts";
 import { PAGES } from "./usePage.ts";
+import { Dialog } from "./ui/Dialog.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Notice } from "./ui/Notice.tsx";
 
 /** Whether another address is known for `c`. */
 export const canFollow = (c: ConnectionView): boolean => c.moved !== undefined || (c.elsewhere ?? []).length > 0;

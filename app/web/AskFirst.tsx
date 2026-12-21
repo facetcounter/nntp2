@@ -1,7 +1,7 @@
 /** The questions that have "Don't show this again", and the boxes under "Preferences" that turn them back on. */
 import { useState } from "react";
-import { Dialog } from "./common.tsx";
 import { QUESTIONS, useAsks, type Question, type useAskFirst } from "./useAskFirst.ts";
+import { Dialog } from "./ui/Dialog.tsx";
 
 /**
  * A question before something is done, with what it means as `children`.

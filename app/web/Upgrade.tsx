@@ -1,7 +1,7 @@
 /** Offers to bring your files forward, when the format has changed since they were signed. */
-import { ErrorText } from "./common.tsx";
 import { content, moveFocus } from "./focus.ts";
 import { useAtOnce, usePublishState, useUpgrade } from "./queries.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 export function Upgrade() {
   const { data: state } = usePublishState();

@@ -7,7 +7,7 @@ import { HANDLE } from "../../src/profile.ts";
 import type { Shell } from "../../src/shell.ts";
 import type { Status } from "../types.ts";
 import { cloneByHand, copyKey, removeProfiles } from "./commands.ts";
-import { ErrorText, when } from "./common.tsx";
+import { when } from "./common.tsx";
 import { Encryption } from "./Encryption.tsx";
 import { usePanelFocus } from "./focus.ts";
 import {
@@ -23,6 +23,7 @@ import { Place } from "./Place.tsx";
 import { useCopy } from "./useCopy.ts";
 import { PAGES } from "./usePage.ts";
 import { Upgrade } from "./Upgrade.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 /** Your profile, and the form that changes it. */
 export function Profile({ status }: { status: Status }) {

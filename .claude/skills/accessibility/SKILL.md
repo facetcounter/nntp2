@@ -23,7 +23,7 @@ person can check.
    `aria-label` that says what it does. When the button shows words or a
    number too, start the label with them: someone who speaks to their computer
    says what they see.
-4. Show an error with `ErrorText` from `app/web/common.tsx`, which has
+4. Show an error with `ErrorText` from `app/web/ui/`, which has
    `role="alert"`, and a notice with `Notice` beside it, so that each is read
    out when it appears. Keep `Notice` in the page when there is nothing to
    say: a screen reader may say nothing about a `role="status"` that arrives

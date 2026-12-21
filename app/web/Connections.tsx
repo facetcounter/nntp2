@@ -2,7 +2,7 @@ import { useState } from "react";
 import { lineField } from "../../src/connectionline.ts";
 import { CONNECTION_PUBLIC } from "../../src/privacy.ts";
 import type { ConnectionView } from "../types.ts";
-import { Dialog, ErrorText, Notice, when } from "./common.tsx";
+import { when } from "./common.tsx";
 import { FindConnection } from "./FindConnection.tsx";
 import { GhostMark } from "./Ghost.tsx";
 import { Known, TrustForm } from "./ConnectionDetails.tsx";
@@ -15,6 +15,9 @@ import { useAddConnection } from "./useAddConnection.ts";
 import { useConnectionDialog } from "./useConnectionDialog.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { ADD_CONNECTION, seeConnection, testConnection } from "./usePage.ts";
+import { Dialog } from "./ui/Dialog.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Notice } from "./ui/Notice.tsx";
 
 /** Shown after a connection is removed. Matches `DISCONNECTED` in src/connections.ts. */
 const DISCONNECTED =
@@ -230,7 +233,7 @@ export function AddConnection(props: { onDone: () => void; line?: string; dismis
       />
       <p className="small">{CONNECTION_PUBLIC}</p>
       <ErrorText error={error} />
-      <Notice className="warning">{adding.problem}</Notice>
+      <Notice kind="waits">{adding.problem}</Notice>
       {(error !== null || (adding.problem !== undefined && !hasKey)) && location !== "" && (
         <Troubleshoot key={location} who={location} />
       )}
@@ -293,7 +296,7 @@ export function AddConnection(props: { onDone: () => void; line?: string; dismis
             This line is what goes in your profile. If they sent you theirs, paste it here. The line and the boxes
             change each other.
           </p>
-          <Notice className="warning">{problem}</Notice>
+          <Notice kind="waits">{problem}</Notice>
           {/* In the page before there is a key, so that it is read out once it is found. */}
           <div role="status">
             {hasKey && problem === undefined && (
