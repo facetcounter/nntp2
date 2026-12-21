@@ -1,8 +1,9 @@
 import { trustmarkLines } from "../../src/privacy.ts";
 import type { ItemView, TrustmarkView } from "../types.ts";
-import { Dialog, Notice } from "./common.tsx";
 import { SameReaders } from "./Readers.tsx";
 import { useTrustmark } from "./useTrustmark.ts";
+import { Dialog } from "./ui/Dialog.tsx";
+import { Notice } from "./ui/Notice.tsx";
 
 /** Above the reactions: who marked the text shown as trustworthy, and who another text. Nothing when nobody did. */
 export function TrustmarkLines({ marks }: { marks: readonly TrustmarkView[] | undefined }) {
@@ -30,7 +31,7 @@ export function Trustmark(props: {
       <button className="link small" aria-disabled={busy} onClick={press}>
         {label}
       </button>
-      <Notice className="muted">{notice}</Notice>
+      <Notice>{notice}</Notice>
       {asking && (
         <Dialog title="Mark this as trustworthy?" onClose={cancel}>
           <p>{note}</p>

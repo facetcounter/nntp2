@@ -1,11 +1,11 @@
 import type { GhostCheck, ItemView } from "../types.ts";
-import { Notice } from "./common.tsx";
 import { everyVersion } from "./itemKey.ts";
 import { shortKey } from "./names.ts";
 import { useCheckGhosts, useFeed, useGhostProgress, useHideGhosts } from "./queries.ts";
 import { TellHost } from "./AskFirst.tsx";
 import { ghostsPage } from "./usePage.ts";
 import { useAskFirst } from "./useAskFirst.ts";
+import { Notice } from "./ui/Notice.tsx";
 
 /** What a check of `who`'s post found, in words. */
 export function checkResult(who: string, { of, failed, replies }: GhostCheck): string {
@@ -66,7 +66,7 @@ function Check({ post, ghosts }: { post: ItemView; ghosts: boolean }) {
           </button>
         )}
       </div>
-      <Notice className="muted">{found && checkResult(post.name ?? shortKey(post.author), found)}</Notice>
+      <Notice>{found && checkResult(post.name ?? shortKey(post.author), found)}</Notice>
       {found !== undefined && found.failed > 0 && <a href={ghostsPage(post.author)}>See why they could not be read</a>}
       <TellHost asked={told} />
     </div>

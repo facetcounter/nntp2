@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { PRIVATE_WARNING } from "../../src/privacy.ts";
-import { ErrorText } from "./common.tsx";
 import { usePanelFocus } from "./focus.ts";
 import { useAtOnce } from "./queries.ts";
 import { PersonBox } from "./Readers.tsx";
 import { LEAST, MOST_OPTIONS, useStartVote } from "./useStartVote.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 /** "Start a vote", and the form it opens: the question, the options, who may vote and when it ends. */
 export function StartVote() {

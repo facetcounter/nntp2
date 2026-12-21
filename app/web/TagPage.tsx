@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { withTag } from "../../src/feed.ts";
-import { ErrorText, Notice } from "./common.tsx";
 import { useFeed } from "./queries.ts";
 import { Thread, threadKey } from "./Thread.tsx";
 import { useFeedActions } from "./useFeedActions.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Notice } from "./ui/Notice.tsx";
 
 /** The page of one tag: each thread in the feed that has it anywhere, whole. Whichever connections are chosen, it has them all. */
 export function TagPage({ tag }: { tag: string }) {

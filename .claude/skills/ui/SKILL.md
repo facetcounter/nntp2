@@ -32,7 +32,8 @@ colours and none of these rules.
 4. Do not use `text-transform`. `innerText` follows it, so a script would no
    longer find the words that are in the markup.
 5. Show what is chosen with `--raised` behind it and bold text, everywhere in
-   the same way.
+   the same way. Everything in it is in `--ink`: `--muted` on `--raised` is too
+   weak in a third of the themes.
 
 ## Layout
 
@@ -87,28 +88,44 @@ A colour means one thing everywhere.
 2. Do not use `--accent` for what cannot be pressed. When it is on headings and
    edges too, the user cannot tell what a press would do something to.
 
+## The pieces
+
+Build a page from the components in `app/web/ui/`, each in a file of its own
+with its test beside it.
+
+| Piece                | What it is                                               |
+|----------------------|----------------------------------------------------------|
+| `Section`            | A label with a line after it, and its actions at the end of the line. The label is a heading |
+| `Rows`, `Row`        | A list with a line between rows. A row has a start, an end, and what is under it |
+| `Meta`               | One line in monospace: who, when, and what else is true  |
+| `Actions`            | A line of controls, which wraps                          |
+| `Act`                | One control in brackets: a `button`, or an `a` when given `href` |
+| `Button`             | The filled button. `danger` is for one that cannot be taken back |
+| `Status`             | A sign, a stripe in its colour, a sentence, and the control that settles it |
+| `ErrorText`, `Notice` | A `Status` that is read out when it appears             |
+| `Field`              | A label, its control, a hint under it and its error      |
+| `Choices`, `Choice`  | A `fieldset` of checkboxes, or of radio buttons with `one` |
+| `KeyValue`, `Pair`   | A `dl` in two columns                                    |
+| `Table`              | A table that scrolls by itself when it is too wide       |
+| `Tag`                | A word in a thin edge                                    |
+| `Time`               | A moment, shown short, with the whole of it on hover     |
+| `Dialog`             | A question that must be answered before going on         |
+| `PublicKey`          | The start and end of a public key                        |
+
+1. A piece takes no `className`. When a page needs one to look different,
+   change the piece, so that it changes everywhere.
+2. `Act` and `Button` send no form unless you give them `type="submit"`. A
+   control that sends one by accident publishes what is not finished.
+3. Give a `Status` no `role` in a list that is itself read out, such as the
+   operations. A screen reader would otherwise say it twice.
+4. The classes of the pieces begin with `ui-`, and only `app/web/ui/` uses
+   them.
+5. Draw a new piece in `app/web/accessibility.test.tsx`, with the others.
+
 ## Not built yet
 
 The [ui-revamp](../../../plans/ready/ui-revamp.md) plan moves the app to these
-rules one page at a time.
-
-1. The pages still have the older look: cards, buttons with an edge, and sizes
-   that are not in the scale. Write new markup by the rules above, and do not
-   add to `.small`, `.muted`, `.row`, `.spread`, `.end`, `.card` or
-   `.secondary`, which go.
-2. The shared pieces are to be in `app/web/ui/`:
-
-   | Piece      | What it is                                               |
-   |------------|----------------------------------------------------------|
-   | `Section`  | A label with a line after it, and its actions at the end of the line |
-   | `Rows`     | A list with a line between rows                          |
-   | `Meta`     | One line in monospace: who, when, and what else is true  |
-   | `Actions`  | A line of controls in brackets, which wraps              |
-   | `Act`      | One control in brackets: a `button`, or an `a` when given `href` |
-   | `Button`   | The filled button. `danger` is for one that cannot be taken back |
-   | `Status`   | A sign, a stripe in its colour, a sentence, and the control that settles it |
-   | `Field`    | A label, its control, a hint under it and its error      |
-   | `Choices`  | A `fieldset` of radio buttons or checkboxes              |
-   | `KeyValue` | A `dl` in two columns                                    |
-   | `Table`    | A table that scrolls by itself when it is too wide       |
-   | `Tag`      | A word in a thin edge                                    |
+rules one page at a time. The pages still have the older look: cards, buttons
+with an edge, and sizes that are not in the scale. Write new markup with the
+pieces, and do not add to `.small`, `.muted`, `.row`, `.spread`, `.end`,
+`.card` or `.secondary`, which go.

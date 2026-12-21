@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { startCommand } from "../../src/shell.ts";
 import type { Status } from "../types.ts";
-import { ErrorText, Notice, PublicKey } from "./common.tsx";
 import { ConnectionsBar } from "./Connections.tsx";
 import { ConnectionsPage } from "./ConnectionsPage.tsx";
 import { Compose } from "./Compose.tsx";
@@ -21,6 +20,9 @@ import { useConnectionFilter } from "./useConnectionFilter.ts";
 import { type Page, PAGES, useGhostsPage, useOpenGroup, useOpenTag, usePage } from "./usePage.ts";
 import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Notice } from "./ui/Notice.tsx";
+import { PublicKey } from "./ui/PublicKey.tsx";
 
 export function App() {
   const { data: status, error } = useStatus();
@@ -103,7 +105,7 @@ function Stale() {
   const { data: status } = useStatus();
   return (
     <div className="stale">
-      <Notice className="warning">
+      <Notice kind="waits">
         {server?.stale && (
           <>
             The code of nntp2 has changed since this app started. Stop the app in its terminal, and run{" "}

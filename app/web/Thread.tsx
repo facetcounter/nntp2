@@ -3,7 +3,7 @@ import { whoCanRead } from "../../src/privacy.ts";
 import type { ItemView, MissingView, MotionView, ThreadView } from "../types.ts";
 import { Acknowledgements } from "./Acknowledgements.tsx";
 import { CheckGhosts } from "./CheckGhosts.tsx";
-import { Notice, PublicKey, when } from "./common.tsx";
+import { when } from "./common.tsx";
 import { moveFocus } from "./focus.ts";
 import { GhostAuthor } from "./Ghost.tsx";
 import { everyVersion, versionOf } from "./itemKey.ts";
@@ -14,6 +14,8 @@ import { Respond } from "./Respond.tsx";
 import { StandIn } from "./StandIn.tsx";
 import { Trustmark, TrustmarkLines } from "./Trustmarks.tsx";
 import type { FeedActions } from "./useFeedActions.ts";
+import { Notice } from "./ui/Notice.tsx";
+import { PublicKey } from "./ui/PublicKey.tsx";
 
 /** Replies indent under their parent up to this depth, and no further. */
 const MAX_INDENT = 4;
@@ -70,7 +72,7 @@ export function Thread(props: {
         ) : (
           <Missing missing={thread.missing!} />
         )}
-        {(thread.missing?.ghost !== undefined || looked !== undefined) && <Notice className="muted">{looked}</Notice>}
+        {(thread.missing?.ghost !== undefined || looked !== undefined) && <Notice>{looked}</Notice>}
       </div>
       <TrustmarkLines marks={thread.trustmarks} />
       <Respond reactions={thread.reactions} refKey={ref} isPrivate={thread.item?.private} actions={actions}>

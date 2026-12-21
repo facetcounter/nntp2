@@ -53,7 +53,7 @@ MDN teams. How the front end's own code is built is in the
 2. Ask in a `dialog` opened with `showModal()` when the user must answer
    before going on, such as before a removal. It holds the focus, closes
    with Escape, and makes the rest of the page inert. `Dialog` in
-   `app/web/common.tsx` does this. Put "Cancel" first when the other button
+   `app/web/ui/` does this. Put "Cancel" first when the other button
    cannot be undone: the first button has the focus, so a second Enter then
    does nothing.
 3. Show a menu or a picker that floats over the page, such as the list of

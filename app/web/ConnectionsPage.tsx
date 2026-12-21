@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { trustOf } from "../../src/profile.ts";
 import { SHORT } from "../../src/trust.ts";
 import type { ConnectionView } from "../types.ts";
-import { ErrorText, Notice, when } from "./common.tsx";
+import { when } from "./common.tsx";
 import { AddConnection, ConnectionDialog, removedText } from "./Connections.tsx";
 import { canFollow, Follow } from "./Follow.tsx";
 import { moveFocus } from "./focus.ts";
@@ -13,6 +13,8 @@ import { Checks, stopped } from "./Troubleshoot.tsx";
 import { useConnectionDialog } from "./useConnectionDialog.ts";
 import { PAGES, takeAsked, useAskedOfConnections } from "./usePage.ts";
 import { useTests } from "./useTests.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Notice } from "./ui/Notice.tsx";
 
 export function ConnectionsPage() {
   return (

@@ -52,8 +52,9 @@ read by people in every zone.
 
 1. Format a time with `when` in `app/web/common.tsx`, and a day with no time,
    for a claim that is about days such as since when someone has followed
-   someone, with `day` beside it. Both use the zone and the language of the
-   browser. Do not write a second formatter for the same
+   someone, with `day` beside it. Show who wrote what and when with `Time` from
+   `app/web/ui/`, which is short and has the whole moment on hover. All use the
+   zone and the language of the browser. Do not write a second formatter for the same
    form, and do not name a zone or a language in the call.
 2. Format as late as possible, in the component. State, queries and props
    hold the UTC string, so that nothing has to read a formatted time back.

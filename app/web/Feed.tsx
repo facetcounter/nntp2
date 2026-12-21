@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { MotionView, ThreadView } from "../types.ts";
-import { ErrorText, Notice } from "./common.tsx";
 import { Moved } from "./Follow.tsx";
 import { involves } from "./involves.ts";
 import { connectionName } from "./names.ts";
@@ -9,6 +8,8 @@ import { PAGES } from "./usePage.ts";
 import { Thread, threadKey } from "./Thread.tsx";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { useFeedActions } from "./useFeedActions.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Notice } from "./ui/Notice.tsx";
 
 /** What each home calls itself, and what it says when it is empty. */
 const WORDS = {

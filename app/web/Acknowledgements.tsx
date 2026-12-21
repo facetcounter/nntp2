@@ -1,8 +1,8 @@
 import type { AcknowledgementView, ItemView } from "../types.ts";
 import { AskFirst } from "./AskFirst.tsx";
-import { Notice } from "./common.tsx";
 import { shortKey } from "./names.ts";
 import { useAcknowledgements } from "./useAcknowledgements.ts";
+import { Notice } from "./ui/Notice.tsx";
 
 /**
  * Under an item: who acknowledged it, "Acknowledge" on someone else's, and
@@ -54,7 +54,7 @@ export function Acknowledgements({
           </button>
         </div>
       )}
-      <Notice className="muted">{a.notice}</Notice>
+      <Notice>{a.notice}</Notice>
       <AskFirst title="Acknowledge this?" yes="Acknowledge" asked={a.told}>
         <p>{a.warning}</p>
       </AskFirst>

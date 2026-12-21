@@ -1,9 +1,11 @@
 import { useId } from "react";
 import { VOTE_WARNING } from "../../src/privacy.ts";
 import type { MotionView, VoterView } from "../types.ts";
-import { Dialog, ErrorText, when } from "./common.tsx";
+import { when } from "./common.tsx";
 import { shortKey } from "./names.ts";
 import { useMotion } from "./useMotion.ts";
+import { Dialog } from "./ui/Dialog.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 /** What to call a voter. */
 const voterName = ({ name, publicKey, me }: VoterView) => (me ? "you" : (name ?? shortKey(publicKey)));

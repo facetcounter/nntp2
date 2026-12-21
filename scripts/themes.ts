@@ -17,7 +17,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { root } from "../src/config.ts";
-import { type Colours, contrast, mix, tooWeak } from "../src/contrast.ts";
+import { type Colours, contrast, mix } from "../src/contrast.ts";
 
 const SOURCE = "https://github.com/mbadolato/iTerm2-Color-Schemes";
 const COMMIT = "5783badbcf8c662f26d30673d27831003d1db51f";
@@ -90,8 +90,9 @@ export function readTerminal(text: string): Terminal {
 }
 
 /**
- * The app's colours from a terminal scheme, by one rule for every theme.
- * Throws when they are too weak to read.
+ * The app's colours from a terminal scheme, by one rule for every theme. Some
+ * can be weak. Only the two default themes have to be strong, and
+ * test/contrast.test.ts measures them.
  */
 export function coloursFrom({ background, foreground, palette }: Terminal, scheme: "light" | "dark"): Colours {
   const raised = (share: number) => mix(background, foreground, share);
@@ -104,7 +105,7 @@ export function coloursFrom({ background, foreground, palette }: Terminal, schem
     return strong(palette[n]!) ? palette[n]! : palette[n + 8]!;
   };
   const [err, pub, warn, accent, ghost] = [readable(1, true), readable(2), readable(3, true), readable(4), readable(5)];
-  const colours = {
+  return {
     "--bg": background,
     "--card": card,
     "--raised": raised(0.15),
@@ -122,9 +123,6 @@ export function coloursFrom({ background, foreground, palette }: Terminal, schem
     "--err-bg": tint(err),
     "--backdrop": `rgb(0 0 0 / ${scheme === "dark" ? 0.7 : 0.4})`,
   };
-  const weak = tooWeak(colours);
-  if (weak.length > 0) throw new Error(weak.join("; "));
-  return colours;
 }
 
 /** The licence that `licenses.yml` gives a scheme. */

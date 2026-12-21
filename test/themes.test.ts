@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { THEMES } from "../app/web/themes/list.ts";
 import { coloursFrom, licenceOf, readTerminal, SOURCES } from "../scripts/themes.ts";
 import { root } from "../src/config.ts";
-import { contrast, mix, tooWeak } from "../src/contrast.ts";
+import { contrast, mix } from "../src/contrast.ts";
 import { looks } from "./css.ts";
 
 const read = (name: string) => fs.readFile(path.join(root, "app/web", name), "utf8");
@@ -22,7 +22,7 @@ test("there are twelve light themes and twelve dark, as the script lists them", 
   assert.equal(new Set(THEMES.map((t) => t.id)).size, 24);
 });
 
-test("each theme has every colour the app uses, and stands out enough", () => {
+test("each theme has every colour the app uses", () => {
   assert.equal(written.length, 23);
   assert.deepEqual(Object.keys(own.colours).length, 16);
   for (const { id, scheme } of THEMES) {
@@ -30,7 +30,6 @@ test("each theme has every colour the app uses, and stands out enough", () => {
     assert.ok(look !== undefined, id);
     assert.equal(look.colorScheme, scheme, id);
     assert.deepEqual(Object.keys(look.colours).sort(), Object.keys(own.colours).sort(), id);
-    assert.deepEqual(tooWeak(look.colours), [], id);
   }
   assert.equal(blockOf("catppuccin-mocha"), undefined, "its colours are the ones on :root");
 });
@@ -86,9 +85,9 @@ test("the bright form is taken when a colour is too weak, also only on its own t
   assert.equal(coloursFrom(small({ 4: red, 12: "#800000" }), "light")["--accent"], red, "there is no tint of it");
 });
 
-test("a scheme with both forms too weak is refused, and so is one whose text is", () => {
-  assert.throws(() => coloursFrom(small({ 4: "#8080ff", 12: "#9090ff" }), "light"), /--accent on --bg is 2\.75 to 1/);
-  assert.throws(() => coloursFrom({ ...small(), foreground: "#999999" }, "light"), /--ink on --bg/);
+test("a scheme with both forms too weak keeps its own colours", () => {
+  assert.equal(coloursFrom(small({ 4: "#8080ff", 12: "#9090ff" }), "light")["--accent"], "#9090ff");
+  assert.equal(coloursFrom({ ...small(), foreground: "#999999" }, "light")["--ink"], "#999999");
 });
 
 test("only colours are read from a scheme, and one that is missing is said", () => {

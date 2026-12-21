@@ -1,9 +1,9 @@
 /** Offers to put your encryption key in your profile, when it was signed before there was one. */
 import { PROFILE_PUBLIC } from "../../src/privacy.ts";
 import type { Status } from "../types.ts";
-import { ErrorText } from "./common.tsx";
 import { content, moveFocus } from "./focus.ts";
 import { useSetProfile } from "./queries.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 export function Encryption({ status }: { status: Status }) {
   const profile = status.profile!;

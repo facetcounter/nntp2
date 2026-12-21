@@ -1,7 +1,7 @@
 import type { Found } from "../types.ts";
-import { ErrorText } from "./common.tsx";
 import { Troubleshoot } from "./Troubleshoot.tsx";
 import { type FindBy, type FindTarget, useFindConnection } from "./useFindConnection.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 /** The words of the box for each way to say whom to find. */
 const BY: Readonly<Record<FindBy, { readonly name: string; readonly placeholder: string }>> = {

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { Check, Troubleshooting } from "../types.ts";
-import { ErrorText } from "./common.tsx";
 import { usePanelFocus } from "./focus.ts";
 import { useTroubleshoot } from "./queries.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
 
 /**
  * A button that tests what fetching from `who` needs, and shows what it found

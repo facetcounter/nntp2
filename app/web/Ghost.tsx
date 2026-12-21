@@ -1,10 +1,11 @@
 /** The ghost beside a name. See "Ghosts" in the app skill. */
 import { useId, useRef, useState } from "react";
 import type { FollowerView, ItemView } from "../types.ts";
-import { ErrorText, PublicKey } from "./common.tsx";
 import { shortKey } from "./names.ts";
 import { useGhostMark, useGhosts } from "./queries.ts";
 import { ghostsPage } from "./usePage.ts";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { PublicKey } from "./ui/PublicKey.tsx";
 
 /** A ghost in the colour of the text around it. A screen reader does not read it: whatever it is in has a name. */
 function GhostIcon() {

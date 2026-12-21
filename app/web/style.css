@@ -355,7 +355,7 @@ button {
 button:hover:not(:disabled) {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
 }
-button:is(.link, .choose, .summary):hover:not(:disabled) {
+button:is(.link, .choose, .summary, .ui-act):hover:not(:disabled) {
   box-shadow: none;
 }
 button.secondary {
@@ -529,15 +529,16 @@ dialog {
   box-sizing: border-box;
   width: min(560px, calc(100vw - 32px));
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 20px;
+  border-radius: var(--radius);
+  padding: var(--s4);
   background: var(--card);
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 dialog h1 {
-  font-size: 1.25rem;
-  margin: 0 0 8px;
+  font-family: var(--mono);
+  font-size: var(--text);
+  margin: 0 0 var(--s2);
 }
 dialog pre {
   white-space: pre-wrap;
@@ -1223,12 +1224,6 @@ button.ghost-mark {
 .group > p {
   margin: 8px 0 0;
 }
-.notice {
-  color: var(--ink);
-  background: var(--warn-bg);
-  border-radius: 6px;
-  padding: 8px 12px;
-}
 .own {
   gap: 0;
   margin-top: 2px;
@@ -1278,4 +1273,273 @@ button.small {
 }
 .compose details {
   margin-top: 8px;
+}
+
+/*
+ * The pieces in ui/, which every page is to be built from. What each is for,
+ * and the rules they keep, are in .claude/skills/ui/SKILL.md.
+ */
+[class^="ui-"][hidden] {
+  display: none;
+}
+.ui-section {
+  margin: var(--s4) 0;
+}
+.ui-label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+}
+/* The label, and the line that fills what is left. */
+.ui-label > :is(h2, h3) {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--meta);
+  font-weight: 700;
+  line-height: 1.7;
+}
+.ui-label > :is(h2, h3)::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+.ui-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ui-rows > li {
+  padding: var(--s2) 0;
+  overflow-wrap: anywhere;
+}
+.ui-rows > li + li {
+  border-top: 1px solid var(--line);
+}
+.ui-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+}
+.ui-start {
+  flex: 1;
+  min-width: 0;
+}
+.ui-end {
+  flex: none;
+}
+.ui-meta {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--meta);
+  line-height: 1.7;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ui-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s3);
+}
+.ui-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  /* At least 24 by 24 pixels, as for a button. */
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: var(--meta);
+  font-weight: 400;
+  line-height: 1.7;
+  text-decoration: none;
+}
+/* The empty text after the slash keeps a screen reader from saying them. A browser that does not know it takes the first. */
+.ui-act::before {
+  content: "[";
+  content: "[" / "";
+}
+.ui-act::after {
+  content: "]";
+  content: "]" / "";
+}
+.ui-act:hover:not(:disabled, [aria-disabled="true"]) {
+  text-decoration: underline;
+}
+/* What is chosen looks the same everywhere. All of it is in `--ink`: `--muted` is too weak on `--raised` in some themes. */
+.ui-act:is([aria-pressed="true"], [aria-current="page"]) {
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 700;
+}
+.ui-button {
+  padding: 0 var(--s3);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: var(--meta);
+  line-height: 1.7;
+}
+.ui-danger {
+  border-color: var(--err);
+  background: var(--err);
+  color: var(--bg);
+}
+.ui-status {
+  --kind: var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s2);
+  margin: var(--s2) 0;
+  padding: 0 var(--s2);
+  border-left: 2px solid var(--kind);
+  font-size: var(--text);
+  line-height: 1.45;
+}
+.ui-status::before {
+  color: var(--kind);
+  font-family: var(--mono);
+  font-weight: 700;
+}
+.ui-done {
+  --kind: var(--public);
+}
+.ui-done::before {
+  content: "✓";
+  content: "✓" / "";
+}
+.ui-waits {
+  --kind: var(--warn);
+}
+.ui-waits::before {
+  content: "!";
+  content: "!" / "";
+}
+.ui-failed {
+  --kind: var(--err);
+}
+.ui-failed::before {
+  content: "×";
+  content: "×" / "";
+}
+.ui-said {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ui-said > p {
+  margin: 0;
+}
+.ui-field {
+  margin-top: var(--s3);
+}
+.ui-field > label {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--meta);
+}
+.ui-field > :is(input, textarea, select) {
+  margin-top: var(--s1);
+  padding: var(--s1) var(--s2);
+  border-radius: var(--radius);
+  font-size: var(--text);
+}
+.ui-field > [aria-invalid="true"] {
+  border-color: var(--err);
+}
+.ui-hint {
+  margin-top: var(--s1);
+  font-size: var(--meta);
+  color: var(--muted);
+}
+.ui-choices {
+  margin: var(--s3) 0 0;
+  padding: 0;
+  border: 0;
+}
+.ui-choices > legend {
+  padding: 0;
+  font-family: var(--mono);
+  font-size: var(--meta);
+  font-weight: 600;
+}
+.ui-choice > label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 1.5rem;
+  margin: 0;
+  font-size: var(--text);
+  font-weight: 400;
+}
+.ui-choice input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+/* Under the words, and not under the box. */
+.ui-choice > .ui-hint {
+  margin: 0 0 var(--s1) calc(1rem + var(--s2));
+}
+.ui-key-value {
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+  margin: 0;
+  font-size: var(--text);
+}
+.ui-key-value > dt {
+  font-family: var(--mono);
+  font-size: var(--meta);
+}
+.ui-key-value > dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* One that is wider than the window scrolls by itself, and not the page. */
+.ui-table {
+  container-type: inline-size;
+  /* Holds the text for a screen reader, which would otherwise make the page wider. */
+  position: relative;
+  overflow-x: auto;
+}
+.ui-table > table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text);
+}
+.ui-table :is(th, td) {
+  padding: var(--s1) var(--s3) var(--s1) 0;
+  text-align: left;
+  vertical-align: baseline;
+}
+.ui-table th {
+  font-family: var(--mono);
+  font-size: var(--meta);
+}
+.ui-table tr {
+  border-top: 1px solid var(--line);
+}
+.ui-table thead tr {
+  border-top: 0;
+}
+.ui-tag {
+  padding: 0 var(--s1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: var(--meta);
 }

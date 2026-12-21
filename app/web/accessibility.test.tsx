@@ -28,6 +28,23 @@ import {
   unpublished,
   unready,
 } from "./testing.tsx";
+import { Act } from "./ui/Act.tsx";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
+import { Choice, Choices } from "./ui/Choices.tsx";
+import { Dialog } from "./ui/Dialog.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Field } from "./ui/Field.tsx";
+import { KeyValue, Pair } from "./ui/KeyValue.tsx";
+import { Meta } from "./ui/Meta.tsx";
+import { Notice } from "./ui/Notice.tsx";
+import { PublicKey } from "./ui/PublicKey.tsx";
+import { Row, Rows } from "./ui/Rows.tsx";
+import { Section } from "./ui/Section.tsx";
+import { Status } from "./ui/Status.tsx";
+import { Table } from "./ui/Table.tsx";
+import { Tag } from "./ui/Tag.tsx";
+import { Time } from "./ui/Time.tsx";
 import { PAGES, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
@@ -415,5 +432,66 @@ test("the question before everything is discarded", async () => {
   await user.click(screen.getByTestId("publish-summary"));
   await user.click(press("Discard all", screen.getByTestId("unpublished")));
   expect(screen.getByRole("dialog", { name: "Discard all changes?" })).toBeDefined();
+  await expectAccessible(container);
+});
+
+test("every piece that the pages are built from", async () => {
+  const nothing = () => {};
+  const { container } = show(
+    <main>
+      <h1>Pieces</h1>
+      <Section label="Connections" actions={<Act>Add</Act>}>
+        <Rows>
+          <Row start="brian" end={<Act aria-pressed>Show</Act>}>
+            <Meta>
+              <PublicKey id={BRIAN} /> <Time at={MONDAY} /> <Tag>vote</Tag>
+            </Meta>
+          </Row>
+        </Rows>
+        <Actions>
+          <Button>Post</Button>
+          <Button danger>Remove</Button>
+          <Act href="#/votes">Votes</Act>
+        </Actions>
+      </Section>
+      <Status kind="waits" action={<Act>Publish</Act>}>
+        Not published yet.
+      </Status>
+      <Notice kind="done">Published.</Notice>
+      <ErrorText error={new Error("It broke.")} />
+      <Field label="Location" hint="Where it is." error="That is no address.">
+        {(control) => <input {...control} />}
+      </Field>
+      <Choices legend="Look" one>
+        <Choice chosen onChange={nothing} note="As the system has it.">
+          Match the system
+        </Choice>
+        <Choice chosen={false} onChange={nothing}>
+          Dark
+        </Choice>
+      </Choices>
+      <Choice chosen={false} onChange={nothing}>
+        Ask again
+      </Choice>
+      <KeyValue>
+        <Pair name="Handle">brianKantor</Pair>
+      </KeyValue>
+      <Table>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>brian</td>
+          </tr>
+        </tbody>
+      </Table>
+      <Dialog title="Sure?" onClose={nothing}>
+        <Button>Yes</Button>
+      </Dialog>
+    </main>,
+  );
   await expectAccessible(container);
 });

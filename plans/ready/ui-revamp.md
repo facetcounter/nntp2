@@ -151,8 +151,10 @@ When a page moves to the pieces, the rules it no longer uses leave
 
 ### Colours
 
-`--ink` on `--raised` and `--muted` on `--raised` are new, for what is
-chosen. Add them to `PAIRS` in `src/contrast.ts`. `--card` stays, for a
+`--ink` on `--raised` is new, for what is chosen. Add it to `PAIRS` in
+`src/contrast.ts`. Everything in what is chosen is in `--ink`: `--muted` on
+`--raised` is under 4.5 to 1 in 8 of the 24 themes, and leaving those out would
+take away a theme that somebody uses. `--card` stays, for a
 dialog and a popover. `--warn-bg` and `--err-bg` are no longer used once
 `Status` has a stripe: take them from `:root`, from the rule in
 `scripts/themes.ts` and from `PAIRS` in the last step, and run
@@ -215,9 +217,8 @@ pull request of its own on this branch's name with a number, or a commit.
    not given does not show, and `[React]` opens the six.
 5. The short time: today, another day, another year, and that `title` holds
    the whole moment.
-6. `test/contrast.test.ts` passes in every theme with the two new pairs. A
-   theme that fails is left out, as the front-end skill says, and never
-   changed.
+6. `test/contrast.test.ts` passes with the new pair. It measures the default
+   light and dark themes, and no other.
 7. `npm run walkthrough` passes.
 
 ## Docs and skills

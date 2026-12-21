@@ -1395,9 +1395,11 @@ computer, takes effect at once and is never published:
 
 1. **Look.** "Match the system", which is the choice at first, "Light" or
    "Dark". "More themes" has twelve light and twelve dark themes, one of each
-   to use. They are well-known terminal colour schemes, come with the app, and
-   are all easy to read: text has the contrast that
-   [WCAG 2.2](https://www.w3.org/TR/WCAG22/) asks for at level AA.
+   to use. They are well-known terminal colour schemes and come with the app. In the
+   two that are used at first, "GitHub Light Default" and "Catppuccin
+   Mocha", text has the contrast that
+   [WCAG 2.2](https://www.w3.org/TR/WCAG22/) asks for at level AA. In another
+   one it can be weaker.
    `app/web/themes/NOTICE.md` says whose they are.
 2. **Publishing.** "When to publish" is "When I press Publish", which is the
    choice at first, or "At once". "At once" asks one time, with what waits now
