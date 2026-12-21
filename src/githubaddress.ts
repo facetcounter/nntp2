@@ -4,6 +4,7 @@
  * type to say whom they want to read. Runs in a browser.
  */
 import { addressWord, type Shell, shellWord } from "./shell.ts";
+import { filesAt, isStatic } from "./staticaddress.ts";
 
 export interface GitHubRepository {
   /** The user or organisation it belongs to. */
@@ -83,10 +84,20 @@ export function publicAddress(address: string): string | undefined {
  */
 export function sameAddress(a: string, b: string): boolean {
   const plain = (address: string): string => {
+    if (isStatic(address)) return oneSpelling(withoutSignIn(address));
     const found = githubRepository(withoutSignIn(address));
     return found === undefined ? (publicAddress(address) ?? address) : httpsAddress(found).toLowerCase();
   };
   return plain(a) === plain(b);
+}
+
+/** The address of a static host as the parser writes it, with its host in lower case. A malformed one stays as it is. */
+function oneSpelling(address: string): string {
+  try {
+    return `files+${filesAt(address) ?? address}`;
+  } catch {
+    return address;
+  }
 }
 
 /** The two addresses of your own repository. */
@@ -104,6 +115,9 @@ export interface OwnAddresses {
  */
 export function ownAddresses(given: string, push?: string): OwnAddresses {
   for (const address of [given, push ?? ""]) {
+    if (isStatic(address)) {
+      throw new Error("nntp2 reads people on a static host, and cannot publish to one yet. Give a git URL.");
+    }
     if (/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*:[^/?#]*@/i.test(address)) {
       throw new Error("That address has a password in it. Give it without one, and sign in to the host with git.");
     }

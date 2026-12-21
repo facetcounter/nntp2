@@ -31,7 +31,8 @@ What a command is called, what it takes and how it prints are in the
    stand-in for `gh` on `PATH`, as `withGitHub` in `test/verbs.test.ts` does.
    `computer` in `test/reading.test.ts` mocks `fetch`, and serves local
    repositories at addresses on GitHub.
-4. `src/git.ts` is the only file that runs git. Pass it paths relative to
+4. `src/git.ts` is the only file that runs git. Never give it the address of a
+   static host: look with `isStatic` in `src/staticaddress.ts` first. Pass it paths relative to
    the repository, with `/` on Windows too. Start every run with
    `LONG_PATHS`, or git on Windows stops at 260 characters. Git resolves symlinks, and on macOS the temp directory is
    one, so absolute paths can look like they are outside the repository.
@@ -111,7 +112,8 @@ What a command is called, what it takes and how it prints are in the
 17. Give git a list of paths on standard input, NUL between them, and read
    long output with `gitOn`. An upgrade changes every file at once, and the
    arguments of a program hold only some thousands of paths.
-18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/copies.ts`, `src/ghosts.ts`,
+18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/copies.ts`, `src/fetchfile.ts`,
+   `src/staticcopy.ts`, `src/ghosts.ts`,
    `src/groups.ts`, `src/since.ts`, `src/tree.ts`,
    `src/troubleshoot.ts`, `src/update.ts`, `src/github.ts` and `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
    builds the feed from items already read, must still run in a browser. See the

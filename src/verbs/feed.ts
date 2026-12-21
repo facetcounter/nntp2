@@ -15,7 +15,7 @@ import { movedNames } from "../connections.ts";
 import { readVoterCopies, strangersOf } from "../motions.ts";
 import { motionsIn, motionViews } from "../votes.ts";
 import { checksOf, locationsOf, type Lookup, lookupsOf, type PostCheck } from "../ghosts.ts";
-import { addedByFetch } from "../git.ts";
+import { addedByFetch, isRepository } from "../git.ts";
 import type { Item } from "../item.ts";
 import { dirName, type Profile } from "../profile.ts";
 import { formatRef, type Ref } from "../ref.ts";
@@ -106,8 +106,10 @@ export async function feedOf(paths: Paths): Promise<Feed> {
     profile.connections
       .filter((c) => authors.has(c.publicKey))
       .map(async (c) => {
+        const copy = path.join(paths.connectionsDir, dirName(c));
+        // Nothing says what a pull from a static host added, and what is always new would never be read.
         // A copy that git cannot read has nothing that is known to be old.
-        const files = await addedByFetch(path.join(paths.connectionsDir, dirName(c))).catch(() => undefined);
+        const files = isRepository(copy) ? await addedByFetch(copy).catch(() => undefined) : new Set<string>();
         if (files !== undefined) added.set(c.publicKey, files);
       }),
   );

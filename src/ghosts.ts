@@ -12,6 +12,7 @@ import { latestOf, tally } from "./answers.ts";
 import { fewAtOnce, makeCopy, problemOf, readCopy } from "./copies.ts";
 import { buildThreads, contentKey, type FeedOptions, followerView, type GhostContent } from "./feed.ts";
 import { openPeek, type Peeked } from "./git.ts";
+import { isStatic, ONLY_CONNECTIONS } from "./staticaddress.ts";
 import { isAcknowledgement } from "./acknowledgement.ts";
 import { isReaction, type Item, readItem } from "./item.ts";
 import { isMessage } from "./message.ts";
@@ -129,6 +130,7 @@ export async function lookFor(missing: string, post: string, from: LookingFrom):
         const why: string[] = [];
         for (const location of locations) {
           try {
+            if (isStatic(location)) throw new Error(ONLY_CONNECTIONS);
             repository = await openPeek(location, from.branch, { stranger: true });
             break;
           } catch (e) {

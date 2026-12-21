@@ -1,6 +1,7 @@
 /**
- * Your connections, as local copies of their repositories in the connections
- * directory. The directory is a cache of your profile's connections: anything
+ * Your connections, as local copies in the connections directory: a clone of
+ * their repository, or the files of someone who publishes on a static host.
+ * The directory is a cache of your profile's connections: anything
  * else in it is deleted. This reads the copies and fetches them, and never
  * writes in them any other way. Every problem with one connection becomes a warning on
  * that connection, so one bad repository never stops the rest from showing.
@@ -34,6 +35,8 @@ import {
   removeOwnConnection,
   whyNot,
 } from "./own/profile.ts";
+import { BadAddress, filesAt, isStatic, NEEDS_KEY } from "./staticaddress.ts";
+import { fillFrom, hasTree, isBehind, staticProfile, THEY_ARE_AHEAD } from "./staticcopy.ts";
 import { readTree } from "./tree.ts";
 import type {
   ConnectionView,
@@ -97,7 +100,8 @@ export async function refreshConnections(
   await fs.mkdir(dir, { recursive: true });
   // Without case, because on some disks `Phil` and `phil` are one folder.
   const names = new Set(connections.map((c) => dirName(c).toLowerCase()));
-  for (const stray of (await entries(dir)).filter((e) => !names.has(e.toLowerCase()))) {
+  const strays = (await entries(dir)).filter((e) => !names.has(e.toLowerCase()));
+  for (const stray of [...strays, ...(await leftOver(dir))]) {
     // One that cannot be deleted is still listed as a stray.
     await fs.rm(path.join(dir, stray), { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
   }
@@ -111,10 +115,11 @@ export async function refreshConnections(
       const copy = path.join(dir, name);
       const before = await lastFetch(copy);
       try {
-        if (!isRepository(copy)) {
+        if (isStatic(c.location)) await pullFiles(dir, c, copy);
+        else if (!isRepository(copy) && !(await hasTree(copy, c.publicKey))) {
           await fs.rm(copy, { recursive: true, force: true, maxRetries: 5 });
           await clone(c.location, copy, branch);
-        } else if (remoteUrl(copy) === c.location) await update(copy, branch);
+        } else if (isRepository(copy) && remoteUrl(copy) === c.location) await update(copy, branch);
         else {
           await withIncoming(dir, c.location, { branch }, async (incoming) => {
             onlyTheirs(await profilesIn(incoming), c.publicKey);
@@ -151,18 +156,66 @@ export async function refreshConnections(
   };
 }
 
-/** Copies `location` under a dot name beside the other copies, and deletes whatever of it `use` leaves there. */
+/** The start of the name of a copy that is being made. */
+const INCOMING = ".incoming-";
+
+/** How old a copy that is being made has to be, in milliseconds, before nothing can be at work on it. */
+const ABANDONED = 2 * 60 * 60_000;
+
+/** The names of the copies that a program was making when it was stopped. One that is new may be another program's. */
+async function leftOver(dir: string): Promise<string[]> {
+  const names = (await fs.readdir(dir).catch((): string[] => [])).filter((name) => name.startsWith(INCOMING));
+  const old = await Promise.all(
+    names.map(async (name) => {
+      const stat = await fs.lstat(path.join(dir, name)).catch(() => undefined);
+      return stat !== undefined && Date.now() - stat.mtimeMs > ABANDONED;
+    }),
+  );
+  return names.filter((_, i) => old[i]);
+}
+
+/**
+ * Brings `copy` up to date with the files on the static host in the line `c`,
+ * or makes it. The time of a pull that worked is the time of its directory:
+ * there is no git to keep one.
+ */
+async function pullFiles(dir: string, c: Connection, copy: string): Promise<void> {
+  const incoming = await fs.mkdtemp(path.join(dir, INCOMING));
+  try {
+    if (await fillFrom(c.location, c.publicKey, incoming, copy)) await putInPlace(incoming, copy);
+    const now = new Date();
+    await fs.utimes(copy, now, now);
+  } finally {
+    await fs.rm(incoming, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+/**
+ * Copies `location` under a dot name beside the other copies, and deletes
+ * whatever of it `use` leaves there. A static host needs `publicKey`, which
+ * says whose files to copy.
+ */
 async function withIncoming<T>(
   dir: string,
   location: string,
-  { branch, httpsOnly = false }: { readonly branch?: string | undefined; readonly httpsOnly?: boolean },
+  {
+    branch,
+    httpsOnly = false,
+    publicKey,
+  }: {
+    readonly branch?: string | undefined;
+    readonly httpsOnly?: boolean;
+    readonly publicKey?: string | undefined;
+  },
   use: (incoming: string) => Promise<T>,
 ): Promise<T> {
+  if (isStatic(location) && publicKey === undefined) throw new ConnectError(NEEDS_KEY);
   await fs.mkdir(dir, { recursive: true });
-  const incoming = await fs.mkdtemp(path.join(dir, ".incoming-"));
+  const incoming = await fs.mkdtemp(path.join(dir, INCOMING));
   try {
     try {
-      await clone(location, incoming, branch, { httpsOnly });
+      if (isStatic(location)) await fillFrom(location, publicKey!, incoming);
+      else await clone(location, incoming, branch, { httpsOnly });
     } catch (e) {
       throw new ConnectError(`could not copy ${location}: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -253,7 +306,7 @@ export async function readingElsewhere(
 export class ConnectError extends Error {}
 
 export interface ConnectRequest {
-  /** Where they publish: a git URL. */
+  /** Where they publish: a git URL, or the address of a static host, which needs `key` too. */
   readonly location: string;
   /** A name of your own for them. One that is the same as their handle is not recorded. */
   readonly alias?: string;
@@ -262,9 +315,6 @@ export interface ConnectRequest {
   /** How far you know and trust them, as `trust` in the line. */
   readonly trust?: Trust;
 }
-
-/** What to say about a user whose files are in a newer format than this code reads. */
-const THEY_ARE_AHEAD = "They publish with a newer version of nntp2. Update nntp2 to read everything they publish.";
 
 /**
  * The one profile of a content repository. Refuses a repository with none, or
@@ -294,8 +344,22 @@ function onlyTheirs(found: Profiles, publicKey: string): Profile {
   throw new ConnectError(`the profile there is for ${profile.publicKey}, and your connection is to ${publicKey}`);
 }
 
-/** Reads the one profile at `location`, and checks it, without keeping a copy of the repository. */
-export async function profileAt(location: string, branch?: string): Promise<Profile> {
+/**
+ * Reads the one profile at `location`, and checks it, without keeping a copy
+ * of the repository. A static host cannot say whose files it has, so one needs
+ * `publicKey`. It is not used for a repository.
+ */
+export async function profileAt(location: string, branch?: string, publicKey?: string): Promise<Profile> {
+  if (isStatic(location)) {
+    checkAddress(location);
+    if (publicKey === undefined) throw new ConnectError(NEEDS_KEY);
+    try {
+      return await staticProfile(location, publicKey);
+    } catch (e) {
+      if (e instanceof NewerFormat) throw new ConnectError(THEY_ARE_AHEAD, { cause: e });
+      throw new ConnectError(`could not read their profile at ${location}: ${message(e)}`, { cause: e });
+    }
+  }
   let files;
   try {
     const wanted = (name: string) => (PUBLIC_KEY.test(name) ? `${name}/profile.txt` : undefined);
@@ -360,7 +424,8 @@ export async function connect(
   branch?: string,
 ): Promise<ConnectionView> {
   const { location, alias, key, trust } = request;
-  if (location === "" || /\s/.test(location)) throw new ConnectError("a location is a git URL with no spaces");
+  if (location === "") throw new ConnectError("a location is a git URL with no spaces");
+  checkAddress(location);
   if (alias !== undefined && !HANDLE.test(alias)) {
     throw new ConnectError("an alias is 1 to 64 letters, digits, '.', '_' or '-', and does not start with a dot");
   }
@@ -371,7 +436,7 @@ export async function connect(
   if (own === undefined)
     throw new ConnectError(`you have no profile yet. Run "nntp2 identity set --handle <h>" first.`);
 
-  return withIncoming(dir, location, { branch }, async (incoming) => {
+  return withIncoming(dir, location, { branch, publicKey: key }, async (incoming) => {
     const profile = onlyProfile(await profilesIn(incoming));
     const publicKey = profile.publicKey;
     if (key !== undefined && key !== publicKey) {
@@ -447,7 +512,7 @@ export async function moveConnection(
       `${called} does not say that they publish anywhere else. Ask them for the address, and give it after their name.`,
     );
   }
-  if (/\s/.test(to)) throw new ConnectError("a location is a git URL with no spaces");
+  checkAddress(to);
   if (sameAddress(to, from)) throw new ConnectError(`you read ${called} at that address already`);
 
   // One that is in anybody's profile may be there for the user to copy, so only one that is in none was typed.
@@ -459,7 +524,7 @@ export async function moveConnection(
   ];
   const httpsOnly = claimed.some((l) => l !== undefined && sameAddress(l, to));
 
-  return withIncoming(dir, to, { branch, httpsOnly }, async (incoming) => {
+  return withIncoming(dir, to, { branch, httpsOnly, publicKey }, async (incoming) => {
     const profile = onlyTheirs(await profilesIn(incoming), publicKey);
     if (here.newer.includes(publicKey)) {
       throw new ConnectError(
@@ -490,6 +555,16 @@ export async function moveConnection(
     }
     return { changed: { name: called, publicKey, from, to } };
   });
+}
+
+/** Refuses an address that nobody could be read at. */
+function checkAddress(location: string): void {
+  if (/\s/.test(location)) throw new ConnectError("a location is a git URL with no spaces");
+  try {
+    filesAt(location);
+  } catch (e) {
+    throw e instanceof BadAddress ? new ConnectError(e.message, { cause: e }) : e;
+  }
 }
 
 /** The one connection that `name` means. */
@@ -593,11 +668,16 @@ async function entries(dir: string): Promise<string[]> {
 
 /** Builds the view of one connection. Never throws. */
 async function view(copy: string, name: string, c: Connection): Promise<ConnectionView> {
-  if (!(await exists(copy)) || !isRepository(copy)) {
+  const cloned = isRepository(copy);
+  if (!cloned && !(await hasTree(copy, c.publicKey))) {
     return { dir: name, connection: c, cloned: false, warnings: ["not fetched yet"] };
   }
   const warnings: string[] = [];
-  const remote = remoteUrl(copy);
+  // Without a `.git` of its own, git would answer for a repository that this one is in.
+  const remote = cloned ? remoteUrl(copy) : isStatic(c.location) ? undefined : "a static host";
+  if (!cloned && (await isBehind(copy, c.publicKey))) {
+    warnings.push("Some files are not up to date yet. Pull again later.");
+  }
   if (remote !== undefined && remote !== c.location) {
     warnings.push(
       `the copy is from ${remote}, but your connection says ${c.location}. The next fetch makes it again from there.`,
@@ -681,9 +761,9 @@ async function profilesIn(copy: string): Promise<Profiles> {
   return readProfiles(files);
 }
 
-/** When git last fetched the copy, or when it was cloned if never since. */
+/** When git last fetched the copy, or when it was cloned if never since. For one with no git, when it was last pulled. */
 async function lastFetch(copy: string): Promise<string | undefined> {
-  for (const file of [path.join(copy, ".git", "FETCH_HEAD"), path.join(copy, ".git")]) {
+  for (const file of [path.join(copy, ".git", "FETCH_HEAD"), path.join(copy, ".git"), copy]) {
     try {
       return (await fs.stat(file)).mtime.toISOString();
     } catch {
@@ -692,6 +772,8 @@ async function lastFetch(copy: string): Promise<string | undefined> {
   }
   return undefined;
 }
+
+const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 async function exists(file: string): Promise<boolean> {
   try {
