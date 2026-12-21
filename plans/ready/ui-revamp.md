@@ -217,9 +217,8 @@ pull request of its own on this branch's name with a number, or a commit.
    not given does not show, and `[React]` opens the six.
 5. The short time: today, another day, another year, and that `title` holds
    the whole moment.
-6. `test/contrast.test.ts` passes in every theme with the new pair. A
-   theme that fails is left out, as the front-end skill says, and never
-   changed.
+6. `test/contrast.test.ts` passes with the new pair. It measures the default
+   light and dark themes, and no other.
 7. `npm run walkthrough` passes.
 
 ## Docs and skills

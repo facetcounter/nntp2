@@ -35,9 +35,10 @@ person can check.
    alone someone who has gone on to something else.
 6. Always have an option that works well for people. Where the user can choose,
    such as between themes, not every choice has to meet every guideline, but
-   at least one must, and it must be easy to find. For themes that is the
-   default, and at least one light and one dark. Someone may like a theme with
-   weaker contrast, and nobody may be left with only such themes.
+   at least one must, and it must be easy to find. For themes those are the
+   default light one and the default dark one, and `test/contrast.test.ts`
+   measures only them. Someone may like a theme with weaker contrast, and nobody
+   may be left with only such themes.
 
 ## Finding elements in tests and scripts
 

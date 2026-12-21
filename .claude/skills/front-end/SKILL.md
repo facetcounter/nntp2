@@ -113,15 +113,18 @@ about themes and words.
    Add a new colour on `:root` and to that rule together.
 2. To add a theme, add it to `SOURCES` in `scripts/themes.ts`, run
    `npm run themes`, and add its project, copyright line and licence to
-   `app/web/themes/NOTICE.md`. Never change a published colour to make a theme
-   pass the contrast test: leave the theme out. Add only a theme whose licence
+   `app/web/themes/NOTICE.md`. Never change a published colour: it is the
+   work of whoever made the scheme. The contrast test measures only the default
+   light and dark themes, the first of each in `SOURCES`, and both have to
+   pass. Why the others need not is rule 6 under "What everyone needs" in the
+   [accessibility skill](../accessibility/SKILL.md). Add only a theme whose licence
    is known and is one that `NOTICE.md` already has. Each of those may be used
    in code under this repository's licence, which "Licence" in the
    [README](../../../README.md#licence) names. Another one has to be checked
    against it first.
 3. When the page puts a colour on another that it was not on before, add the
-   pair to `PAIRS` in `src/contrast.ts`. The test then measures it in every
-   theme.
+   pair to `PAIRS` in `src/contrast.ts`. The test then measures it in the
+   default light and dark themes.
 4. Write text that the user reads so that it can be translated: whole
    sentences in one piece, never built by joining parts, and with the
    number passed in, never tested by hand for "s". Word order and plurals

@@ -2,12 +2,24 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
+import { THEMES } from "../app/web/themes/list.ts";
 import { root } from "../src/config.ts";
 import { contrast, mix, tooWeak } from "../src/contrast.ts";
 import { looks } from "./css.ts";
 
 const style = await fs.readFile(path.join(root, "app/web/style.css"), "utf8");
 const [own] = looks(style);
+/** The theme on `:root`, as test/themes.test.ts checks. */
+const OWN = "catppuccin-mocha";
+const themes = looks(await fs.readFile(path.join(root, "app/web/themes/themes.css"), "utf8"));
+
+/** The first of each scheme, as `useTheme` takes it. The colours of one of them are on `:root`, and it has no block. */
+const defaultLook = (scheme: "light" | "dark") => {
+  const { id } = THEMES.find((t) => t.scheme === scheme)!;
+  const look = themes.find((l) => l.selector === `:root[data-theme="${id}"]`) ?? (id === OWN ? own : undefined);
+  assert.ok(look !== undefined, id);
+  return look;
+};
 
 test("contrast is as WCAG measures it", () => {
   assert.equal(contrast("#000000", "#ffffff"), 21);
@@ -26,15 +38,18 @@ test("colours mix in sRGB, each channel rounded", () => {
   assert.equal(mix("#ff0000", "#0000ff", 0.25), "#bf0040");
 });
 
-test("every colour the app puts on another stands out enough", () => {
-  assert.equal(own?.selector, ":root");
-  assert.deepEqual(tooWeak(own.colours), []);
-});
+// Only these two. The others are there for whoever likes them: see "What everyone needs" in the accessibility skill.
+for (const scheme of ["light", "dark"] as const) {
+  test(`in the default ${scheme} theme, every colour the app puts on another stands out enough`, () => {
+    assert.deepEqual(tooWeak(defaultLook(scheme).colours), []);
+  });
+}
 
 test("a colour that is too weak is named, with what it is on", () => {
-  const weak = tooWeak({ ...own!.colours, "--field": "#45475a" });
+  const { colours } = defaultLook("dark");
+  const weak = tooWeak({ ...colours, "--field": colours["--raised"]! });
   assert.equal(weak.length, 2);
-  assert.match(weak[0]!, /^--field on --bg is 1\.9\d? to 1, under 3$/);
+  assert.match(weak[0]!, /^--field on --bg is 1\.\d+ to 1, under 3$/);
   assert.throws(() => tooWeak({ "--ink": "#ffffff" }), /no colour --bg/);
 });
 
