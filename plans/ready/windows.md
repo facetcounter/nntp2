@@ -66,6 +66,7 @@ folder. Inside the user's own folder those are fine. In a folder such as
 `C:\nntp2` they can let every account on the computer read it.
 
 1. On Windows, `createKeyFile` makes the file empty with `wx`, runs
+   `icacls <file> /reset`, then
    `icacls <file> /inheritance:r /grant:r *<SID>:F` with the user's SID from
    `whoami /user /fo csv /nh`, and only then writes the secret. A SID is the
    same in every language, and needs no quoting.
@@ -142,7 +143,8 @@ already holds an identity is the plan `existing-identity`, on every system.
 
 1. Ctrl-C in `start.cmd` stops the app, then cmd asks "Terminate batch job
    (Y/N)?", then `pause` says "Press any key to continue". Skip `pause` when
-   the code is the one Ctrl-C gives, `-1073741510`. cmd's own question cannot
+   the code is the one Ctrl-C gives, `-1073741510`, or 58, which is what
+   mise makes of it. cmd's own question cannot
    be turned off, so the line "Press Ctrl-C to stop it." says to answer Y.
 2. `nntp2 --help` prints the usage on stderr and exits 2, as for a wrong
    argument. `--help`, `-h` and `help` print it on stdout and exit 0, on every

@@ -9,7 +9,9 @@ if errorlevel 1 goto missing
 call mise exec -- node app/server.ts
 set "code=%errorlevel%"
 rem This is the code of a program that Ctrl-C stopped, so there is no reason to read.
+rem mise passes on only its last 8 bits, which are 58.
 if "%code%"=="-1073741510" exit /b %code%
+if "%code%"=="58" exit /b %code%
 rem A window that a double click opened would close before anyone read the reason.
 if not "%code%"=="0" pause
 exit /b %code%

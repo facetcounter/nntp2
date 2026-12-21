@@ -58,7 +58,7 @@ const BODIES: Readonly<Record<string, readonly string[]>> = {
  * no terminal.
  */
 function run(tools: readonly string[], env: Record<string, string> = {}, typed?: string) {
-  const dir = path.join(tempDir("install"), "Phil's own nntp2");
+  const dir = path.join(fs.realpathSync.native(tempDir("install")), "Phil's own nntp2");
   const [bin, spare, log] = ["bin", "spare", "log"].map((name) => path.join(dir, name)) as [string, string, string];
   for (const made of [bin, spare]) fs.mkdirSync(made, { recursive: true });
   fs.writeFileSync(log, "");
@@ -164,7 +164,7 @@ test("it signs in to GitHub only after a yes, and lists it otherwise", onWindows
   assert.match(yes.said, /^Ready\.\r?$/m);
 
   const old = run(TOOLS, { OLD_GH: "yes" }, "\n");
-  assert.deepEqual(gh(old), [login.replace(" --no-expiring", "")], "an older gh does not know the option");
+  assert.deepEqual(gh(old), [login.replace(" --no-expiring", ""), setup], "an older gh does not know the option");
 
   for (const left of [run(TOOLS), run(TOOLS, {}, "n\n")]) {
     assert.equal(left.status, 0, left.said);

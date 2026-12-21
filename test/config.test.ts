@@ -96,7 +96,8 @@ test("a connections directory where a fetch would delete something else is refus
   const refused: [dir: string, names: string][] = [
     ["", "the nntp2 code"],
     [root, "the nntp2 code"],
-    [path.dirname(root), "the nntp2 code"],
+    // Often the home directory, which on Windows also holds the temporary one, with `me` in it.
+    [path.dirname(root), "is or holds"],
     [me, "your content repository"],
     [user, "your content repository"],
     [link, "your content repository"],

@@ -69,7 +69,7 @@ test("each command quotes a path with a space and a quote in it", () => {
   );
   assert.match(
     copyKey("C:\\Phil's own\\my key", "powershell"),
-    /^cd 'C:\\Phil''s own'\ncp <your backup> 'my key'\nicacls 'my key' /,
+    /^cd 'C:\\Phil''s own'\ncp <your backup> 'my key'\nicacls 'my key' \/reset\nicacls 'my key' \/inheritance:r /,
   );
   for (const [dir, shell, cd] of [
     [sh, "sh", "cd '/home/Phil'\\''s own/me'"],

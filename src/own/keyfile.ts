@@ -174,6 +174,8 @@ async function ownerOnlyOnWindows(file: string): Promise<void> {
     // The same in every language, unlike the name of an account.
     const sid = /"(S-[\d-]+)"\s*$/.exec(stdout)?.[1];
     if (sid === undefined) throw new Error("whoami gave no SID");
+    // Windows can also give a new file permissions of its own, which turning off the folder's would leave.
+    await run("icacls.exe", [file, "/reset"]);
     await run("icacls.exe", [file, "/inheritance:r", "/grant:r", `*${sid}:F`]);
   } catch (e) {
     const why = e instanceof Error ? e.message.trim() : String(e);

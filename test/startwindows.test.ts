@@ -47,8 +47,8 @@ test("start.cmd waits for a key after a fault, and not after Ctrl-C", onWindows,
   assert.notEqual(after(run("start.cmd", "", "$env:CODE = 3")), "", "pause says something, in the user's language");
   const stopped = run("start.cmd", "", "$env:CODE = -1073741510");
   assert.equal(after(stopped), "", stopped.said);
-  // Windows gives the code with a sign or without one.
-  assert.equal((stopped.status ?? 0) | 0, -1073741510);
+  // mise can pass on the last 8 bits alone.
+  assert.equal((stopped.status ?? 0) & 0xff, 58);
 });
 
 test("nntp2.cmd passes its arguments on, and looks for files where the user is", onWindows, () => {

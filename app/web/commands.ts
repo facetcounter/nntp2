@@ -27,7 +27,8 @@ export function copyKey(keyFile: string, shell: Shell): string {
   const own =
     shell === "sh"
       ? `chmod 600 ${file}`
-      : `icacls ${file} /inheritance:r /grant:r "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):F"`;
+      : // The first takes off permissions of the file's own, which the second would leave.
+        `icacls ${file} /reset\nicacls ${file} /inheritance:r /grant:r "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):F"`;
   return `${cd(parent(keyFile, shell), shell)}\ncp <your backup> ${file}\n${own}`;
 }
 
