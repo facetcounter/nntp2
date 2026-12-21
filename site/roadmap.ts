@@ -119,6 +119,8 @@ export const THEMES: Readonly<Record<string, string>> = {
   "getting-started": "Hosting and reach",
   "one-line-install": "Hosting and reach",
   windows: "Hosting and reach",
+  "desktop-app": "Hosting and reach",
+  "without-node": "Hosting and reach",
 
   "local-app": "The app",
   "app-layout": "The app",
@@ -129,6 +131,8 @@ export const THEMES: Readonly<Record<string, string>> = {
   "emoji-picker": "The app",
   "image-sizes": "The app",
   localization: "The app",
+  "two-arrangements": "The app",
+  "text-size": "The app",
 
   ethics: "The project",
   funding: "The project",
