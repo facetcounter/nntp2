@@ -362,6 +362,25 @@ that a few people publish something private in turn, and how many can read each
 one. A message has no title, images, replies or reactions. "Messages" in the
 [format](docs/format.md#messages) has the rules.
 
+### Tags
+
+A tag is a topic that you put a post or a reply under, by writing `#bread` in
+it. The reader can show everything that you and your connections wrote under
+one tag. It gives the feed topics, as newsgroups gave Usenet.
+
+1. **Nobody owns a tag.** There is no list of them and nothing to join. A tag
+   is the same tag when its characters are the same.
+2. **A tag is on what its author put it on.** A reply does not take the tags
+   of the post it answers. The page of a tag shows each thread that has the
+   tag anywhere in it.
+3. **You see a tag as far as you read.** The page has what you and your
+   connections wrote, and nothing from anyone else.
+4. **A tag on a private post is private.** Only the people who can read the
+   post see it.
+
+A tag has lowercase letters, digits and hyphens, and capitals that you type
+are made lowercase. "Tags" in the [format](docs/format.md#tags) has the rules.
+
 ### Votes
 
 Phil can ask a question with options, and name the connections who may vote
