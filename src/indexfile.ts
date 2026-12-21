@@ -9,6 +9,7 @@ import type { Item } from "./item.ts";
 import type { Bytes } from "./keys.ts";
 import { isSealed, PRIVATE_TYPE } from "./private.ts";
 import { formatRef, ID, parseRef, type Ref, VERSION } from "./ref.ts";
+import { isTag } from "./tags.ts";
 import { checkFormat, FORMAT, InvalidFile, time } from "./signed.ts";
 
 /** The name of the index in a user's tree. */
@@ -22,6 +23,7 @@ export interface IndexedItem {
   readonly type: string;
   readonly title?: string;
   readonly refs: readonly Ref[];
+  readonly tags: readonly string[];
 }
 
 export interface Index {
@@ -79,13 +81,14 @@ export function buildIndex(publicKey: string, tree: Listed): string {
 
 /** What the index says about the latest version. For a private item, only what anyone can read in its file. */
 function claims(item: Item) {
-  const { created, type, title, refs } = item;
+  const { created, type, title, refs, tags } = item;
   if (item.to !== undefined || isSealed(item)) return { created, type: PRIVATE_TYPE };
   return {
     created,
     type,
     ...(title === undefined ? {} : { title }),
     ...(refs.length === 0 ? {} : { refs: refs.map(formatRef) }),
+    ...(tags.length === 0 ? {} : { tags }),
   };
 }
 
@@ -140,6 +143,10 @@ function itemIn(item: Readonly<Record<string, unknown>>, id: string): IndexedIte
       const ref = parseRef(text);
       if (ref === undefined) throw new InvalidFile(`bad ref ${JSON.stringify(text)} in the index`);
       return ref;
+    }),
+    tags: (item["tags"] === undefined ? [] : strings(item["tags"], "tags")).map((tag) => {
+      if (!isTag(tag)) throw new InvalidFile(`bad tag ${JSON.stringify(tag)} in the index`);
+      return tag;
     }),
   };
 }

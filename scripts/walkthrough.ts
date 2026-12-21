@@ -1231,6 +1231,7 @@ async function laterScenarios(
   await acknowledgementScenario(facet, brian, phil);
   await voteScenario(facet, brian, phil);
   await trustmarkScenario(facet, brian, phil);
+  await tagScenario(facet, brian, phil);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -1469,6 +1470,55 @@ async function trustmarkScenario(facet: Page, brian: Page, phil: Page): Promise<
   await brian.press("Take back your mark", item(MONDAY));
   await brian.until(`${item(MONDAY)}.innerText.includes("Removed from your repository.")`, "the mark to be gone");
   check("40 Brian takes the mark back", await brian.eval<boolean>(`!${item(MONDAY)}.innerText.includes("You marked")`));
+}
+
+/** Scenario 41, the last: the page of a tag stays in the document, hidden, with threads that the feed has too. */
+async function tagScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(41, "Brian and Phil write tags");
+  const [LOAF, QUESTION, ANSWER] = [
+    "Proving overnight #bread",
+    "what is everyone baking?",
+    "mostly #Sourdough, and #123 of them",
+  ];
+  const linksIn = (text: string) => `[...${item(text)}.querySelectorAll(".markdown a")].map((a) => a.innerText).join()`;
+  for (const text of [LOAF, QUESTION]) {
+    await brian.type(POST, text);
+    await brian.press("Post", COMPOSE);
+    await brian.feedHas(text);
+  }
+  check("41 the tag in Brian's post is a link", (await brian.eval<string>(linksIn(LOAF))) === "#bread");
+  await brian.publish();
+
+  await phil.fetchAll();
+  await phil.press("Reply", item(QUESTION));
+  await phil.type(REPLY, ANSWER);
+  await phil.press("Reply", formOf(REPLY));
+  await phil.feedHas(ANSWER);
+  check("41 #Sourdough is a link, and #123 is not", (await phil.eval<string>(linksIn(ANSWER))) === "#Sourdough");
+  await phil.publish();
+
+  await facet.fetchAll();
+  await facet.feedHas(ANSWER);
+  const heading = `${PAGE}?.querySelector("h2")?.innerText`;
+  const threads = `[...${PAGE}.querySelectorAll(".posts > li:not([hidden])")].map((l) => l.innerText)`;
+  const only = (...texts: string[]) =>
+    `${threads}.length === 1 && ${js(texts)}.every((t) => ${threads}[0].includes(t))`;
+  await facet.press("#bread", item(LOAF));
+  await facet.until(`${heading} === "#bread"`, "the page of #bread");
+  check("41 the page of #bread has Brian's post alone", await facet.eval<boolean>(only(LOAF)));
+
+  await facet.press("Posts");
+  await facet.until(`${heading} === "Feed"`, "the feed");
+  await facet.press("#Sourdough", PAGE);
+  await facet.until(`${heading} === "#sourdough"`, "the page of #sourdough");
+  check(
+    "41 the page of #sourdough has the whole thread, though only Phil's reply has the tag",
+    await facet.eval<boolean>(only(QUESTION, ANSWER)),
+  );
+
+  await facet.eval(`location.hash = "#/tag/croissant"`);
+  await facet.until(`${PAGE}?.innerText.includes("Nothing you read has this tag.")`, "the page of a tag nobody used");
+  check("41 a tag that nobody used has a page that says so", true);
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

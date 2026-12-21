@@ -14,9 +14,10 @@ import { Preferences } from "./Preferences.tsx";
 import { Profile, Setup } from "./Profile.tsx";
 import { SyncBar } from "./Publish.tsx";
 import { useServer, useStatus } from "./queries.ts";
+import { TagPage } from "./TagPage.tsx";
 import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
-import { type Page, PAGES, useGhostsPage, useOpenGroup, usePage } from "./usePage.ts";
+import { type Page, PAGES, useGhostsPage, useOpenGroup, useOpenTag, usePage } from "./usePage.ts";
 import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
 
@@ -24,6 +25,7 @@ export function App() {
   const { data: status, error } = useStatus();
   const ready = status?.stage === "ready";
   const page = usePage();
+  const tag = useOpenTag();
   useTheme();
   // Nothing but the setup steps and the preferences works before the steps are done.
   useEffect(() => {
@@ -31,11 +33,14 @@ export function App() {
   }, [status, ready, page]);
   // A step that is done takes its button out of the page, and a page that closes
   // takes the link that closed it. What shows next gets the focus.
-  const shown = status && `${status.stage} ${page}`;
+  const shown = status && [status.stage, page, tag].join(" ");
   const was = useRef(shown);
   useLayoutEffect(() => {
     // Not when the page first opens: the focus then starts at its top.
-    if (was.current !== undefined && was.current !== shown) moveFocus(null, content());
+    // The link that was pressed can be on a page that is hidden now, as one to a tag is.
+    if (was.current !== undefined && was.current !== shown) {
+      moveFocus(document.activeElement?.closest("main[hidden]") ?? null, content());
+    }
     was.current = shown;
   }, [shown]);
 
@@ -144,6 +149,8 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
   const page = usePage();
   const ghosts = useGhostsPage();
   const group = useOpenGroup();
+  const tag = useOpenTag();
+  const tagsOpened = useVisited(tag);
   const messagesOpened = useVisited(page === "messages" ? page : undefined).length > 0;
   const connectionsOpened = useVisited(page === "connections" ? page : undefined).length > 0;
   const filter = useConnectionFilter();
@@ -193,6 +200,13 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
               <ConnectionsPage />
             </main>
           )}
+          {/* One for each tag that was open, hidden for the same reason: a reply under a thread there. */}
+          {tagsOpened.map((opened) => (
+            <main key={opened} hidden={opened !== tag} tabIndex={-1}>
+              <ErrorText error={error} />
+              <TagPage tag={opened} />
+            </main>
+          ))}
           {ghosts !== undefined && (
             <main tabIndex={-1}>
               <ErrorText error={error} />

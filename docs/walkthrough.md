@@ -51,6 +51,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [38. Acknowledge a post, and confirm that](#38-brian-acknowledges-phils-post-and-phil-confirms-it) | Phil, Brian, facetcounter-test | All three |
 | [39. Vote, and sign the result](#39-phil-starts-a-vote-among-three) | Phil, Brian, facetcounter-test | All three |
 | [40. Mark a post as trustworthy](#40-brian-marks-phils-post-as-trustworthy) | Phil, Brian, facetcounter-test | Brian, facetcounter-test |
+| [41. Put a post and a reply under a tag](#41-brian-and-phil-write-tags) | Brian, Phil, facetcounter-test | facetcounter-test |
 
 Two actions come up in every scenario:
 
@@ -831,6 +832,26 @@ Brian and Phil follow each other, and facetcounter-test follows both since 38.
 **facetcounter-test sees** that Brian believed the first text, and never that
 Brian believed the second.
 
+## 41. Brian and Phil write tags
+
+Brian and Phil follow each other, and facetcounter-test follows both since 38.
+`npm run walkthrough` runs this one straight after 40.
+
+1. **Brian** posts "Proving overnight #bread", then "what is everyone baking?",
+   and publishes. In the first, `#bread` is a link.
+2. **Phil** presses "Fetch", replies "mostly #Sourdough, and #123 of them" to the
+   second, and publishes. `#Sourdough` is a link, and `#123` is not.
+3. **facetcounter-test** presses "Fetch", then `#bread` in Brian's post. The page
+   of the tag opens, with "#bread" at its top and that thread alone.
+4. **facetcounter-test** presses "Posts", then `#Sourdough` in Phil's reply. The
+   page is headed "#sourdough", and has Brian's second post with the reply under
+   it, although only the reply has the tag.
+5. **facetcounter-test** changes the end of the address to `#/tag/croissant`, and
+   reads "Nothing you read has this tag."
+
+**facetcounter-test sees** what Brian and Phil wrote under each tag, and only
+that.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -876,6 +897,7 @@ says how to choose.
 | "Upgrade", on the profile page when the format has changed | `repository upgrade` |
 | Your profile page | `identity show` |
 | The feed | `feed show` |
+| The page of a tag | `feed show --tag <tag>` |
 | The page that a ghost opens | `ghost list <connection>` |
 | "Preview their posts" | `ghost preview <public key>` |
 | "Check for ghosts" | `ghost check <ref>` |

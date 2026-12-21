@@ -6,11 +6,13 @@ import {
   ghostsPage,
   groupPage,
   PAGES,
+  tagPage,
   takeAsked,
   testConnection,
   useAskedOfConnections,
   useGhostsPage,
   useOpenGroup,
+  useOpenTag,
   usePage,
 } from "./usePage.ts";
 
@@ -26,6 +28,10 @@ test.each([
   [PAGES.messages, "messages"],
   [groupPage(PHIL), "messages"],
   ["#/messages/phil", "feed"],
+  [tagPage("bread"), "tag"],
+  ["#/tag/", "feed"],
+  ["#/tag/Bread", "feed"],
+  ["#/tag/bread/rye", "feed"],
   [PAGES.connections, "connections"],
   [ADD_CONNECTION, "connections"],
   [testConnection(PHIL), "connections"],
@@ -61,6 +67,13 @@ test("the page of messages says which group is open, if one is", () => {
   expect(run(useOpenGroup).result.current).toBe(PHIL);
   history.replaceState(null, "", `/${PAGES.messages}`);
   expect(run(useOpenGroup).result.current).toBeUndefined();
+});
+
+test("the page of a tag says which one it is of", () => {
+  history.replaceState(null, "", `/${tagPage("rye-2")}`);
+  expect(run(useOpenTag).result.current).toBe("rye-2");
+  history.replaceState(null, "", "/#/tag/a_b");
+  expect(run(useOpenTag).result.current).toBeUndefined();
 });
 
 test.each([

@@ -3,12 +3,13 @@
  * plain link, and the browser's back button and reload keep to it.
  */
 import { useSyncExternalStore } from "react";
+import { isTag } from "../../src/tags.ts";
 
-/** The page of ghosts is one for each connection. */
-export type Page = "feed" | "votes" | "profile" | "preferences" | "messages" | "connections" | "ghosts";
+/** The page of ghosts is one for each connection, and that of a tag one for each tag. */
+export type Page = "feed" | "votes" | "profile" | "preferences" | "messages" | "connections" | "ghosts" | "tag";
 
 /** The address of each page that there is one of, for `href`. */
-export const PAGES: Readonly<Record<Exclude<Page, "ghosts">, string>> = {
+export const PAGES: Readonly<Record<Exclude<Page, "ghosts" | "tag">, string>> = {
   feed: "#/",
   votes: "#/votes",
   profile: "#/profile",
@@ -39,6 +40,17 @@ export const groupPage = (id: string): string => `${PAGES.messages}/${id}`;
 
 const GROUP = /^#\/messages\/([0-9a-f]{64})$/;
 
+const TAG = "#/tag/";
+
+/** The address of the page of one tag. */
+export const tagPage = (tag: string): string => `${TAG}${tag}`;
+
+/** The tag whose page `hash` is the address of, if it is of one. */
+function tagOf(hash: string): string | undefined {
+  const tag = hash.startsWith(TAG) ? hash.slice(TAG.length) : "";
+  return isTag(tag) ? tag : undefined;
+}
+
 function useHash(): string {
   return useSyncExternalStore(
     (changed) => {
@@ -53,6 +65,7 @@ export function usePage(): Page {
   const hash = useHash();
   if (GHOSTS.test(hash)) return "ghosts";
   if (GROUP.test(hash)) return "messages";
+  if (tagOf(hash) !== undefined) return "tag";
   if (ASKED.test(hash)) return "connections";
   // Anything else is the feed.
   return (Object.keys(PAGES) as (keyof typeof PAGES)[]).find((page) => PAGES[page] === hash) ?? "feed";
@@ -63,6 +76,9 @@ export function useGhostsPage(): { readonly connection: string; readonly ghost?:
   const [, connection, ghost] = GHOSTS.exec(useHash()) ?? [];
   return connection === undefined ? undefined : { connection, ...(ghost === undefined ? {} : { ghost }) };
 }
+
+/** The tag whose page is open. Undefined on any other page. */
+export const useOpenTag = (): string | undefined => tagOf(useHash());
 
 /** The id of the group that is open. Undefined when none is. */
 export const useOpenGroup = (): string | undefined => GROUP.exec(useHash())?.[1];

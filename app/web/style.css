@@ -901,7 +901,8 @@ button.summary.stopped {
   overflow-wrap: anywhere;
   margin: 4px 0 0;
 }
-.markdown {
+.markdown,
+.tags {
   overflow-wrap: anywhere;
 }
 .markdown > * {

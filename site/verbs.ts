@@ -140,7 +140,7 @@ export const VERBS: readonly Verb[] = [
     name: "feed show",
     changes: false,
     context: "reading",
-    does: "Builds your feed from your own tree and your connections' copies: threads, the latest activity first, with reactions counted.",
+    does: "Builds your feed from your own tree and your connections' copies: threads, the latest activity first, with reactions counted. With a tag, it gives only the threads that have it.",
   },
   {
     name: "ghost list",

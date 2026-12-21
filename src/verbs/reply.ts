@@ -4,6 +4,7 @@ import { isMessage } from "../message.ts";
 import { isSealed } from "../private.ts";
 import { formatRef, type Ref } from "../ref.ts";
 import { writeOwnItem } from "../own/items.ts";
+import { tagsIn } from "../tags.ts";
 import type { Signed } from "../views.ts";
 import { feedOf, inFeed } from "./feed.ts";
 import { refField, textField } from "./input.ts";
@@ -37,6 +38,7 @@ export const replyCreate = defineVerb<{ ref: Ref; text: string }, Signed>({
     const key = await writeOwnItem(paths.meDir, user.identity, {
       refs: [ref],
       ...(thread === undefined ? {} : { thread }),
+      tags: tagsIn(text),
       body,
       ...readersOf(who),
     });

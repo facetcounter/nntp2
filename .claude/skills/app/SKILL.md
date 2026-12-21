@@ -260,6 +260,15 @@ does is in "The local app" in the [README](../../../README.md).
    file among the packages instead: `app/web/AllEmoji.tsx` imports the list
    with `?url`. Draw such a picker only while it shows, as `Respond` does.
    There is a row of emoji under every item, and each picker reads the list.
+33. Make a link of a `#word` in a text only when the item has that tag, and
+   only through `app/web/remarkTags.ts`, which finds it in the parsed words and
+   so never in code. `Markdown` shows each tag that got no link in a line under
+   the text, so that every tag can be pressed. An address in the text that leads
+   into this app stays no link: `safeUrl` refuses it.
+34. Fill the page of a tag, `app/web/TagPage.tsx`, with `withTag` from the feed
+   that the page already has, and ask the server for nothing. A user can write a
+   reply there, so a page that was open is hidden and not taken out, and so is a
+   thread that lost the tag.
 
 ## Ghosts
 

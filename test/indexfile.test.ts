@@ -46,7 +46,10 @@ test("a tree gives the index in the format's shape, and readIndex reads it back"
   fs.writeFileSync(path.join(tree, "files", image), IMAGES.png);
   const first = { author: pk, id: id(1), version: 1 };
   const reaction = await add({ id: id(3), type: REACTION_TYPE, refs: [first] }, "🎉");
-  const reply = await add({ id: id(2), title: 'Re: "é"', refs: [first, { author: pk, id: id(9) }] }, "Yes.");
+  const reply = await add(
+    { id: id(2), title: 'Re: "é"', refs: [first, { author: pk, id: id(9) }], tags: ["rye", "bread"] },
+    "Yes.",
+  );
   // Version 10 comes after 2, though not as text.
   const posts = [
     await add({ id: id(1), title: "Before", files: [image] }, "Hello."),
@@ -81,6 +84,10 @@ test("a tree gives the index in the format's shape, and readIndex reads it back"
       "refs": [
         "${pk}/${id(1)}/1",
         "${pk}/${id(9)}"
+      ],
+      "tags": [
+        "rye",
+        "bread"
       ]
     },
     "${id(3)}": {
@@ -113,9 +120,11 @@ test("a tree gives the index in the format's shape, and readIndex reads it back"
     created: "2026-12-10T00:00:00Z",
     type: "text/markdown",
     refs: [],
+    tags: [],
   });
   assert.equal(index.items.get(id(2))!.title, 'Re: "é"');
   assert.deepEqual(index.items.get(id(2))!.refs, [first, { author: pk, id: id(9) }]);
+  assert.deepEqual(index.items.get(id(2))!.tags, ["rye", "bread"]);
 });
 
 test("the same tree read in another order gives the same bytes", async () => {
@@ -132,11 +141,12 @@ test("the index says of a private item only what its file says, also when it was
   const { identity, repo, add } = await repository();
   const pk = identity.publicKey;
   const refs = [{ author: pk, id: id(9) }];
-  await add({ id: id(1), title: "Dinner", refs, readers: [] }, "At eight.");
+  await add({ id: id(1), title: "Dinner", refs, tags: ["sourdough"], readers: [] }, "At eight.");
   const opened = await readTree(repo, pk, { encryption: await encryptionOf(identity) });
   assert.equal(opened.items[0]!.title, "Dinner");
   const text = buildIndex(pk, opened);
   assert.equal(text, buildIndex(pk, await readTree(repo, pk)), "opening it changes nothing");
+  assert.ok(!text.includes("sourdough") && !text.includes("tags"));
   assert.ok(!text.includes("Dinner") && !text.includes(id(9)));
   assert.equal(readIndex(bytes(text), pk).items.get(id(1))!.type, PRIVATE_TYPE);
 });
@@ -179,6 +189,9 @@ test("readIndex refuses what is malformed, and ignores what it does not know", (
     "a title that is a number": withItem({ title: 1 }),
     "a bad ref": withItem({ refs: ["../x"] }),
     "a ref that is no list": withItem({ refs: `${pk}/${id(1)}` }),
+    "a tag in capitals": withItem({ tags: ["Bread"] }),
+    "a tag that is a number": withItem({ tags: [1] }),
+    "a tag that is no list": withItem({ tags: "bread" }),
     "no files": { ...good, files: undefined },
     "a file with ..": { ...good, files: ["../identity.key"] },
     "a file with /": { ...good, files: [`x/${hash}.jpg`] },

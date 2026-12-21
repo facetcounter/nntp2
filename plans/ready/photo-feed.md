@@ -1,7 +1,5 @@
 # Photo feed
 
-After: tags
-
 ## Goal
 
 A user can post one square photo with a short caption and tags, and their
@@ -18,8 +16,8 @@ user, and "Photos" in the [format](../../docs/format.md#photos) has the
 `feed` header and the rules for writers and readers. This plan has what our
 own tool and app do.
 
-It waits for tags because a caption carries them: `tagsIn` and the `tag`
-header come from that plan.
+A caption carries tags: `tagsIn` in `src/tags.ts` finds them, and `writeItem`
+writes the `tag` headers.
 
 ### What was decided
 

@@ -146,7 +146,12 @@ export function Item(props: {
       ) : item.text !== undefined ? (
         item.type.split(";")[0]!.trim().toLowerCase() === "text/markdown" ? (
           // No author for a ghost: the server has none of their images, so each shows as what it is said to show.
-          <Markdown text={item.text} files={item.files} {...(item.ghost ? {} : { author: item.author })} />
+          <Markdown
+            text={item.text}
+            files={item.files}
+            tags={item.tags}
+            {...(item.ghost ? {} : { author: item.author })}
+          />
         ) : (
           <p className="text">{item.text}</p>
         )

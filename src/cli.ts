@@ -1140,9 +1140,12 @@ const COMMANDS: readonly Command[] = [
   }),
 
   command(feedShow, {
-    does: "show what you and your connections wrote",
-    print({ threads, ghosts, moved = [] }) {
-      if (threads.length === 0) say(`Nothing here yet. Write something with "nntp2 post create".`);
+    does: "show what you and your connections wrote, or only the threads with a tag",
+    options: { tag: { type: "string" } },
+    usage: "[--tag <tag>]",
+    print({ threads, ghosts, moved = [] }, { tag }) {
+      if (threads.length === 0 && tag !== undefined) say("Nothing you read has this tag.");
+      else if (threads.length === 0) say(`Nothing here yet. Write something with "nntp2 post create".`);
       else {
         const waiting = waitingLines(threads);
         if (waiting.length > 0) say(`${waiting.join("\n")}\n`);

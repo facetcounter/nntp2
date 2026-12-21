@@ -13,6 +13,7 @@ const thread = (author: string, reacted: readonly string[] = [], replies: readon
     created: "2026-01-01T00:00:00Z",
     edited: false,
     type: "text/markdown",
+    tags: [],
     files: [],
   },
   reactions:

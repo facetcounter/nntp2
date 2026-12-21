@@ -28,7 +28,7 @@ import {
   unpublished,
   unready,
 } from "./testing.tsx";
-import { PAGES } from "./usePage.ts";
+import { PAGES, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
 // The picker keeps its list in IndexedDB, which the stand-in page has not got. Its element stays an empty one here.
@@ -89,6 +89,22 @@ test("the feed and the connections, with an image, a placeholder and a warning",
   const { container } = await open();
   expect(container.querySelector(".markdown img"), "the image is shown").not.toBeNull();
   expect(screen.getByText("could not reach them")).toBeDefined();
+  await expectAccessible(container);
+});
+
+test("the page of a tag, with a thread and with none", async () => {
+  history.replaceState(null, "", `/${tagPage("bread")}`);
+  const posts = [
+    thread(item(BRIAN, "loaf", { name: "brian", text: "Proving #bread", tags: ["bread"] })),
+    thread(item(PHIL, "other", { name: "phil", tags: ["rye"] })),
+  ];
+  serve({ connections: connections([connection(BRIAN, "brian")]), feed: feed(...posts) });
+  const { container } = show(<App />);
+  await screen.findByRole("heading", { name: "#bread" });
+  expect((await screen.findAllByRole("link", { name: "#bread" })).length).toBeGreaterThan(0);
+  await expectAccessible(container);
+  location.hash = tagPage("oat");
+  await screen.findByText("Nothing you read has this tag.");
   await expectAccessible(container);
 });
 

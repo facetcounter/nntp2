@@ -8,7 +8,7 @@ import { isQuick, SHORT } from "./quick.ts";
 
 vi.mock("./quick.ts", { spy: true });
 
-const render = (text: string, item: { author?: string; files?: string[] } = {}) =>
+const render = (text: string, item: { author?: string; files?: string[]; tags?: string[] } = {}) =>
   renderToStaticMarkup(createElement(Markdown, { text, ...item }));
 
 test("Markdown is rendered, and a single line break is kept", () => {
@@ -56,6 +56,54 @@ test("only whole web and mail addresses become links", () => {
     expect(safeUrl(bad), bad).toBe("");
   }
   expect(render("[x](javascript:alert(1)) [y](/api/identity/show) [z](&#106;avascript:alert(1))")).not.toMatch(/<a\b/);
+});
+
+const TAG_LINK = '<a href="#/tag/bread">';
+
+test("a tag in the words is a link to its page only when the item has it", () => {
+  const tags = ["bread", "rye"];
+  expect(render("Proving #Bread, (#rye) and #oat.", { tags })).toBe(
+    '<div class="markdown"><p>Proving <a href="#/tag/bread">#Bread</a>, (<a href="#/tag/rye">#rye</a>) and #oat.</p></div>',
+  );
+  expect(render("#bread")).not.toMatch(/<a\b/);
+  for (const text of [
+    "one\n#bread\ntwo",
+    "- #bread",
+    "# #bread",
+    "> #bread",
+    "**well, #bread it is**",
+    "a  \n#bread",
+  ]) {
+    expect(render(text, { tags: ["bread"] }), text).toContain(`${TAG_LINK}#bread</a>`);
+  }
+});
+
+test("a tag that nothing in the text links to is under it", () => {
+  const row = '<p class="small tags" data-testid="tags">Tags: <a href="#/tag/bread">#bread</a></p>';
+  for (const text of [
+    "Proving",
+    "`#bread`",
+    "```\n#bread\n```",
+    "[about #bread now](https://a.example)",
+    "*#bread*",
+    "#bread`x`",
+    "#bread*x*",
+    "`x`#bread",
+  ]) {
+    const out = render(text, { tags: ["bread"] });
+    expect(out, text).toContain(row);
+    expect(out.split(TAG_LINK), text).toHaveLength(2);
+  }
+  expect(render("#rye #oat", { tags: ["bread", "rye", "oat"] })).toContain(row);
+  // Too long to be formatted, so nothing in it is a link.
+  expect(render(`#bread ${"a".repeat(50_000)}`, { tags: ["bread"] })).toContain(row);
+  expect(render("Proving")).not.toContain("Tags:");
+});
+
+test("no address that an author writes leads to a page of this app", () => {
+  for (const text of ["[x](#/tag/bread)", "[x][y]\n\n[y]: #/tag/bread", "<#/tag/bread>", "![x](#/tag/bread)"]) {
+    expect(render(text, { tags: [] }), text).not.toMatch(/<a\b/);
+  }
 });
 
 test("an image is a link to it, and is not loaded", () => {

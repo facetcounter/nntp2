@@ -87,16 +87,26 @@ function everything(dir: string): Buffer[] {
 
 test("Phil writes to Brian, who reads it, replies and reacts, and the third sees none of it", async () => {
   const [phil, brian, tester] = await threePeople();
-  const post = await run(postCreate, phil, { title: "Dinner", text: "At eight, in secret.", to: ["briankantor"] });
+  const post = await run(postCreate, phil, {
+    title: "Dinner",
+    text: "At eight, in secret. #sourdough",
+    to: ["briankantor"],
+  });
   assert.equal(post.notes, undefined);
   const mine = itemsIn(post.feed.threads)[0]!;
   assert.equal(whoCanRead(mine), "You sent this to brianKantor.");
   await send(phil, brian, tester);
 
   const got = (await threads(brian))[0]!.item!;
-  assert.deepEqual([got.title, got.text, got.name], ["Dinner", "At eight, in secret.", "philLapsley"]);
+  assert.deepEqual([got.title, got.text, got.name], ["Dinner", "At eight, in secret. #sourdough", "philLapsley"]);
   assert.equal(whoCanRead(got), "philLapsley says this is for you.");
   assert.deepEqual(await threads(tester), [], "no post and no placeholder");
+  const tagged = async (who: Person) => itemsIn((await run(feedShow, who, { tag: "sourdough" })).threads);
+  assert.deepEqual(
+    (await tagged(brian)).map((i) => i.key),
+    [post.key],
+  );
+  assert.deepEqual(await tagged(tester), []);
 
   const reply = await run(replyCreate, brian, { ref: post.key, text: "I will be there." });
   await run(reactionCreate, brian, { ref: post.key, emoji: "🎉" });
@@ -130,7 +140,8 @@ test("Phil writes to Brian, who reads it, replies and reacts, and the third sees
   for (const who of [phil, brian, tester]) {
     for (const dir of [who.paths.meDir, who.paths.connectionsDir]) {
       for (const bytes of everything(dir)) {
-        for (const word of ["Dinner", "in secret", "I will be there", "🎉"]) assert.ok(!bytes.includes(word), word);
+        for (const word of ["Dinner", "in secret", "sourdough", "I will be there", "🎉"])
+          assert.ok(!bytes.includes(word), word);
       }
     }
     assert.doesNotMatch(git(who.paths.meDir, "log", "-p", "--format=%B"), /Dinner|in secret|I will be there/);

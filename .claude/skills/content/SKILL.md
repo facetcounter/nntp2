@@ -43,6 +43,12 @@ description: Read this when you add a kind of content, change what is stored in 
    the item answered as the feed has it, also one found in a ghost's
    repository, and `editOwnItem` keeps it. Work out none for an item that has
    none: a guess would place a reply in the wrong thread for every reader.
+9. A post or a reply has the tags that its author wrote in its body as
+   `#words`, as "Tags" in the [format](../../../docs/format.md) says. Whatever
+   writes one, or an edit of one, takes them from `tagsIn` in `src/tags.ts`,
+   and never from an option or a box: the text and the header could then
+   disagree. Whatever reads takes `tags` of the `Item`, and never looks for
+   `#words` in a body to decide what is under a tag.
 
 ## The owner controls it
 
