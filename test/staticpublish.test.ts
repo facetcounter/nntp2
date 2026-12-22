@@ -13,7 +13,7 @@ const { updateOwnProfile } = await import("../src/own/profile.ts");
 const { publish, publishProfile, publishState } = await import("../src/own/publish.ts");
 const { initRepository } = await import("../src/own/repository.ts");
 const { targetFrom } = await import("../src/targets/target.ts");
-const { repositoryInit, repositoryMove, repositoryTest } = await import("../src/verbs/repository.ts");
+const { repositoryInit, repositoryMove } = await import("../src/verbs/repository.ts");
 const { directoryTarget } = await import("../src/targets/directory.ts");
 const { git, tempDir } = await import("./helpers.ts");
 const { IMAGES } = await import("./images.ts");
@@ -151,7 +151,6 @@ test("setting up needs a target, takes an empty place or one user's, and nothing
     signIn: "none",
     signsInWith: "nothing",
   });
-  await assert.rejects(repositoryTest.run(paths), /cannot test a static host yet/);
 });
 
 test("a user cannot move to a static host or away from one yet", async () => {

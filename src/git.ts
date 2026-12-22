@@ -76,18 +76,23 @@ export function ownGitFile(dir: string, name: string): string {
 }
 
 /**
- * Where git keeps `info/attributes` for the working tree at `dir`: in the
+ * Where git keeps `info/<name>` for the working tree at `dir`: in the
  * directory that a worktree shares with its clone, which the `commondir` file
  * of its own git directory names. It is where `git rev-parse --git-path`
  * puts it. Runs no git.
  */
-function attributesFile(dir: string): string {
+function infoFile(dir: string, name: "attributes" | "exclude"): string {
   const gitDir = gitDirOf(dir);
   if (gitDir === undefined) throw new Error(`${dir} is not a git repository`);
   const commonDir = path.join(gitDir, "commondir");
   const common = fs.existsSync(commonDir) ? path.resolve(gitDir, fs.readFileSync(commonDir, "utf8").trim()) : gitDir;
-  return path.join(common, "info", "attributes");
+  return path.join(common, "info", name);
 }
+
+const attributesFile = (dir: string) => infoFile(dir, "attributes");
+
+/** Where git keeps what it ignores in `dir` that is never committed. Runs no git. */
+export const excludeFile = (dir: string) => infoFile(dir, "exclude");
 
 /** Reports whether git ignores `file`, a path relative to the repository at `dir`. */
 export function isIgnored(dir: string, file: string): boolean {

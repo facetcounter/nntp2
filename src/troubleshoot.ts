@@ -85,6 +85,10 @@ async function troubleshootStatic(
   return { location, checks: adviseOnce([check, here]) };
 }
 
+/** `checks`, with what is not published yet after them, and the same advice once. */
+export const withWaiting = (checks: readonly Check[], waiting: Waiting): Check[] =>
+  adviseOnce([...checks, ...noteWaiting(waiting)]);
+
 /** The same advice once, under the first test that calls for it. */
 function adviseOnce(checks: readonly Check[]): Check[] {
   const given = new Set<string>();

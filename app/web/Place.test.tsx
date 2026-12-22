@@ -116,6 +116,42 @@ test("on a branch there is no way to move", async () => {
   expect(screen.queryByText("Move to another place")).toBeNull();
 });
 
+test("the card says how you publish, and its test shows each check", async () => {
+  const destination = {
+    name: "pub.example.com",
+    readAt: "files+https://pub.example.com/",
+    publishesWith: "an upload, to the bucket posts at s3.example.com",
+    signIn: "key" as const,
+    signsInWith: "a key in .env",
+  };
+  const { user } = open(status({ location: destination.readAt, destination }));
+  expect(
+    await screen.findByText(
+      "You publish with an upload, to the bucket posts at s3.example.com. It signs in with a key in .env.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText("Move to another place"), "nntp2 cannot move from a static host yet").toBeNull();
+  expect(screen.getByText(/cannot move away from a bucket/)).toBeDefined();
+
+  const check = (name: string, result: "ok" | "note" | "problem", fix?: string) => ({
+    name,
+    result,
+    detail: `${name}, in detail`,
+    ...(fix === undefined ? {} : { fix }),
+  });
+  vi.mocked(api.testPlace).mockResolvedValue({
+    location: destination.readAt,
+    checks: [check("Anyone can read it", "problem", "Make it public."), check("Not everything is published", "note")],
+  });
+  await user.click(screen.getByText("Test"));
+  const panel = await screen.findByRole("group", { name: "Test of where you publish" });
+  expect(await within(panel).findByText(/Something stops a publish/)).toBeDefined();
+  const [read, waits] = within(panel).getAllByTestId("check");
+  expect(read!.textContent).toContain("Make it public.");
+  expect(waits!.textContent).toContain("not yet");
+  expect(api.testPlace).toHaveBeenCalledOnce();
+});
+
 test("what the old place lacks can be published with nothing else, and the question names both places", async () => {
   const moving = { from: OLD, to: NEW, behind: true };
   serve({ publish: unpublished({ moving }) });

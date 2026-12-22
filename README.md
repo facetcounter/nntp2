@@ -332,8 +332,29 @@ nntp2 repository init files+https://<address>/ --endpoint <url> --region <region
 8. **You may pay for what others fetch**, and you can see who fetches what. A
    CDN in front of the bucket is only another public address.
 
-Not built yet: setting this up in the app, `repository test` for such a place,
-and moving to one or away from one.
+In the app, "Publish to a bucket or a web server" in the first setup step
+asks for the same settings, and never for the key. "Test" under "Where you
+publish" runs `repository test`, which puts a small file,
+`<your public key>/nntp2-test.txt`, there and deletes it. Moving to a static
+host, or away from one, is not built yet.
+
+#### Setting up a bucket
+
+nntp2 has not been tried with a real bucket yet. Any service that speaks the
+S3 protocol should do, and each says in its own words how to do these:
+
+1. Make a bucket, and note its endpoint, its region, and its name. The
+   endpoint is the address of the service, such as `https://s3.example.com`,
+   with no bucket in it. A service with no regions takes `auto`.
+2. Let anyone read it without a sign-in: a public bucket, a policy that lets
+   everyone get its files, or `--public-read` for a service that can only make
+   each file public. Leave listing it closed.
+3. Make a key that may list, read, write and delete in that bucket, and in no
+   other. Put its id and its secret in `.env`.
+4. Find the address that the bucket's files are read at over HTTPS, or that of
+   a CDN in front of it. With `files+` in front, that is your public address.
+5. Run `repository init`, then `repository test`. The test reads a file it
+   put there through the public address, so it tells you whether step 2 worked.
 
 ### Private posts
 
@@ -1390,7 +1411,9 @@ the Preferences page can be opened before then:
    yourself" takes a git URL instead, and the address to push to if it is
    another one. "Clone" then runs the same code as `nntp2 repository init`. It also
    shows the `git clone` command, with "Check again", for a user who would
-   rather clone by hand.
+   rather clone by hand. "Publish to a bucket or a web server" takes the
+   address people read you at and a bucket or a folder, as under "Publishing to
+   a static host", and "Set up" runs `nntp2 repository init` with them.
 2. **No key.** `me/` exists but `identity.key` does not. The app offers two
    ways forward. "Create a new identity" runs the same code as
    `nntp2 identity create`. "I already have a key" says to copy your backed-up key
@@ -1410,7 +1433,8 @@ the Preferences page can be opened before then:
    Its address is always one they can read with no sign-in, whichever you push
    to. If `me/` has only an SSH address that says nothing about that one, the
    page shows the commands that add it.
-   Under that is where you publish, with "Move to another place", as
+   Under that is where you publish: how this computer publishes there, "Test",
+   which runs the same checks as `nntp2 repository test`, and "Move to another place", as
    [Moving to another place](#moving-to-another-place) says. While you move, it
    shows both addresses, who still reads the old one, and "Stop publishing to
    the old place".

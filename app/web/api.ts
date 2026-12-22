@@ -44,6 +44,21 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
 }
 
 /** An image to post: the bytes of its file in base64, and what it shows. */
+/**
+ * What `repository init` takes: a git URL, with `push` when this computer pushes
+ * to another one, or the address of a static host and where its files are put.
+ */
+export interface InitRequest {
+  readonly location: string;
+  readonly push?: string;
+  readonly directory?: string;
+  readonly endpoint?: string;
+  readonly region?: string;
+  readonly bucket?: string;
+  readonly prefix?: string;
+  readonly publicRead?: boolean;
+}
+
 export interface PostImage {
   readonly data: string;
   readonly alt: string;
@@ -75,7 +90,7 @@ export const api = {
   /** Makes the repository in the user's GitHub account, unless it is there already, and clones it. */
   createRepository: (name: string) => call<Status>("POST", "repository/create", { name }),
   /** `push` is the address to push to, when it is not the one people read. */
-  init: (request: { location: string; push?: string }) => call<Status>("POST", "repository/init", request),
+  init: (request: InitRequest) => call<Status>("POST", "repository/init", request),
   /** Moves your repository. What you publish goes to both places until `finishMove`. */
   moveRepository: (request: { location: string; push?: string }) =>
     call<MovedRepository>("POST", "repository/move", request),
@@ -96,6 +111,8 @@ export const api = {
   refresh: () => call<Connections>("POST", "connection/pull"),
   /** `who` is a connection's public key or an address. */
   troubleshoot: (who: string) => call<Troubleshooting>("POST", "connection/troubleshoot", { who }),
+  /** Tests the place the user publishes to: that anyone can read it, that this computer can publish to it, and that nothing there is newer. */
+  testPlace: () => call<Troubleshooting>("POST", "repository/test", {}),
   /**
    * Reads a connection at another address: the one it moved to, or `location`. A result with a `question` changed
    * nothing, and `confirm` is a yes to it.

@@ -1,11 +1,13 @@
 /** Where you publish: moving to another address, and while that goes on, who has not followed and ending it. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { MOVE_NOTE, OLD_PLACE_NOTE, OTHERS_NOTE, reminder } from "../../src/moving.ts";
+import { isStatic } from "../../src/staticaddress.ts";
 import type { MovingView, Status as You } from "../types.ts";
 import { Compose } from "./Compose.tsx";
 import { moveFocus, usePanelFocus } from "./focus.ts";
 import { connectionName } from "./names.ts";
-import { useConnections, useFinishMove, useMoveRepository } from "./queries.ts";
+import { useConnections, useFinishMove, useMoveRepository, useTestPlace } from "./queries.ts";
+import { Checks, stopped } from "./Troubleshoot.tsx";
 import { noteOn } from "./useReaders.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
@@ -20,7 +22,7 @@ import { Status } from "./ui/Status.tsx";
 
 /** Nothing when the address that people read you at is not known: the page says elsewhere what to do about that. */
 export function Place({ status }: { status: You }) {
-  const { location, moving, branch } = status;
+  const { location, moving, branch, destination } = status;
   const heading = useRef<HTMLHeadingElement>(null);
   const [ended, setEnded] = useState(false);
   const isMoving = moving !== undefined;
@@ -36,15 +38,72 @@ export function Place({ status }: { status: You }) {
       <p>
         People read you at <code>{location}</code>
       </p>
+      {destination !== undefined && (
+        <p>
+          You publish with {destination.publishesWith}.
+          {destination.signIn !== "none" && <> It signs in with {destination.signsInWith}.</>}
+        </p>
+      )}
+      <TestPlace />
       <Notice>{ended && moving === undefined && OLD_PLACE_NOTE}</Notice>
       {moving !== undefined ? (
         <Moving status={status} moving={moving} to={location} onEnded={() => setEnded(true)} />
+      ) : isStatic(location) ? (
+        <Hint>You cannot move away from a bucket or a web server yet.</Hint>
       ) : branch === undefined ? (
         <MoveForm />
       ) : (
         <Hint>You can move only from the default branch.</Hint>
       )}
     </Section>
+  );
+}
+
+/** A button that tests the place, and shows what it found in its place. */
+function TestPlace() {
+  const [open, setOpen] = useState(false);
+  const { opener, box } = usePanelFocus<HTMLDivElement>(open);
+  const test = useTestPlace();
+  const start = () => test.mutate();
+  if (!open) {
+    return (
+      <Act
+        ref={opener}
+        onClick={() => {
+          setOpen(true);
+          start();
+        }}
+      >
+        Test
+      </Act>
+    );
+  }
+  return (
+    <div ref={box} role="group" aria-label="Test of where you publish" tabIndex={-1}>
+      <div role="status">
+        {test.isPending && <Hint>Testing where you publish. This can take a minute…</Hint>}
+        {test.data !== undefined && (
+          <p>
+            {stopped(test.data)
+              ? "Something stops a publish, or stops people reading you. What to do is under the tests that failed."
+              : "Nothing stops a publish now."}
+          </p>
+        )}
+      </div>
+      <ErrorText error={test.error} />
+      {test.data !== undefined && <Checks tested={test.data} note="not yet" />}
+      <Actions>
+        <Act onClick={() => setOpen(false)}>Close</Act>
+        <Act
+          aria-disabled={test.isPending}
+          onClick={() => {
+            if (!test.isPending) start();
+          }}
+        >
+          Test again
+        </Act>
+      </Actions>
+    </div>
   );
 }
 
