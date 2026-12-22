@@ -15,6 +15,7 @@ import {
 import type { Discarded, PublishState, Removable } from "../types.ts";
 import { lastFetched } from "./fetches.ts";
 import { usePanelFocus } from "./focus.ts";
+import { shortAddress } from "./names.ts";
 import {
   useAtOnce,
   useConnections,
@@ -328,11 +329,7 @@ function Confirm(props: {
         );
       })}
       {state.changes.length > 0 && <Hint>{INDEX_NOTE}</Hint>}
-      {state.moving !== undefined && (
-        <p>
-          You are moving, so it goes to both places: <code>{state.moving.to}</code> and <code>{state.moving.from}</code>
-        </p>
-      )}
+      <Goes state={state} />
       <DiscardAll state={state} onPress={onDiscard} />
       {stop.length > 0 && (
         <Hint>From then on "Publish" does not ask about it. You can turn this back on under "Preferences".</Hint>
@@ -345,6 +342,28 @@ function Confirm(props: {
         <Button onClick={() => onYes(stop)}>{both ? "Fetch and publish now" : "Publish now"}</Button>
       </Actions>
     </Dialog>
+  );
+}
+
+/** Where a publish goes. What is private can be opened by nobody else, so only with something public does it say that anyone can read it. */
+function Goes({ state }: { state: PublishState }) {
+  const { data: status } = useStatus();
+  if (state.moving !== undefined) {
+    return (
+      <p>
+        You are moving, so it goes to both places: <code>{state.moving.to}</code> and <code>{state.moving.from}</code>
+      </p>
+    );
+  }
+  if (status?.location === undefined) {
+    // An SSH address that does not say where people read it.
+    return status?.destination && <p>This goes out with {status.destination.publishesWith}.</p>;
+  }
+  const place = <code>{shortAddress(status.location)}</code>;
+  return sectionOf(state, "public").empty ? (
+    <p>This goes to {place}.</p>
+  ) : (
+    <p>This goes to {place}, where anyone can read it.</p>
   );
 }
 

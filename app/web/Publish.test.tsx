@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import type { Publishes, PublishState } from "../types.ts";
 import { api } from "./api.ts";
@@ -330,6 +330,19 @@ describe("publishing", () => {
     await user.click(dialog.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(calls()).toEqual({ publish: 0, fetch: 0 });
+  });
+
+  test("says where it goes, and that anyone can read it there only when something is public", async () => {
+    const user = await draw(PENDING);
+    await user.click(button("Publish"));
+    const github = "github.com/facetcounter-test/facetcounter-test-nntp2";
+    expect(screen.getByRole("dialog").textContent).toContain(`This goes to ${github}, where anyone can read it.`);
+    await user.click(button("Cancel"));
+    cleanup();
+
+    const again = await draw(unpublished({ changes: [SECRET] }));
+    await again.click(button("Publish"));
+    expect(screen.getByRole("dialog").textContent).toContain(`This goes to ${github}.`);
   });
 
   test("happens once, on yes, and asks again the next time", async () => {

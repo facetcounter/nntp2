@@ -27,6 +27,9 @@ export const testConnection = (publicKey: string): string => `${PAGES.connection
 /** The address that opens the page of connections at one of them, by its public key, and does nothing else. */
 export const seeConnection = (publicKey: string): string => `${testConnection(publicKey)}/see`;
 
+/** The address that opens the profile page and tests where the user publishes. */
+export const TEST_PLACE = `${PAGES.profile}/test`;
+
 const ASKED = /^#\/connections\/(add|[0-9a-f]{64}(?:\/see)?)$/;
 
 /** The address of the page of one connection's ghosts, or of one ghost on it. Each is a public key. */
@@ -67,6 +70,7 @@ export function usePage(): Page {
   if (GROUP.test(hash)) return "messages";
   if (tagOf(hash) !== undefined) return "tag";
   if (ASKED.test(hash)) return "connections";
+  if (hash === TEST_PLACE) return "profile";
   // Anything else is the feed.
   return (Object.keys(PAGES) as (keyof typeof PAGES)[]).find((page) => PAGES[page] === hash) ?? "feed";
 }
@@ -97,5 +101,15 @@ export const useAskedOfConnections = (): string | undefined => ASKED.exec(useHas
 export function takeAsked(asked: string): boolean {
   if (ASKED.exec(location.hash)?.[1] !== asked) return false;
   location.replace(PAGES.connections);
+  return true;
+}
+
+/** Whether the link to the profile page asked for a test of where the user publishes. */
+export const useAskedToTestPlace = (): boolean => useHash() === TEST_PLACE;
+
+/** Takes that out of the address, as `takeAsked` does, and returns whether it was still there. */
+export function takeTestPlace(): boolean {
+  if (location.hash !== TEST_PLACE) return false;
+  location.replace(PAGES.profile);
   return true;
 }

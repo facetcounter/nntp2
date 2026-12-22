@@ -27,6 +27,7 @@ import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
 import type { Words } from "./operations.ts";
+import { TEST_PLACE } from "./usePage.ts";
 
 const STATUS = ["status"];
 const CONNECTIONS = ["connections"];
@@ -43,6 +44,8 @@ const PUBLISH_PROFILE = [...PUBLISH, "profile"];
 const APP = ["app"];
 const SERVER = ["server"];
 const GHOSTS = ["ghosts"];
+/** The key of the test of where the user publishes. */
+const TEST = ["place", "test"];
 /** The key of what is known about one connection, before its public key. */
 const CONNECTION = ["connection"];
 const GROUPS = ["groups"];
@@ -130,13 +133,31 @@ export const useInit = () =>
     failed: "Could not set up your content repository.",
     done: "Your content repository is ready.",
   });
-/** Tests the place the user publishes to. */
-export const useTestPlace = () =>
-  useQuestion(api.testPlace, {
-    doing: "Testing where you publish…",
-    failed: "Could not test where you publish.",
-    done: "Tested where you publish.",
-  });
+/**
+ * Tests the place the user publishes to, and says how the last test went. That
+ * is read from the cache, because a link can start one as the page opens, and
+ * React's strict mode then takes the hook that started it away from it.
+ */
+export function useTestPlace() {
+  const { mutate } = useQuestion(
+    api.testPlace,
+    {
+      doing: "Testing where you publish…",
+      failed: "Could not test where you publish.",
+      done: "Tested where you publish.",
+    },
+    { mutationKey: TEST, gcTime: Infinity },
+  );
+  const last = useMutationState({
+    filters: { mutationKey: TEST },
+    select: ({ state }) => ({
+      isPending: state.status === "pending",
+      data: state.data as Troubleshooting | undefined,
+      error: state.error,
+    }),
+  }).at(-1);
+  return { mutate, ...(last ?? { isPending: false, data: undefined, error: null }) };
+}
 export const useKeygen = () =>
   useChange(STATUS, api.keygen, {
     doing: "Creating your key…",
@@ -167,6 +188,9 @@ const published = (done: string): Pick<Words<PublishState>, "done" | "partly"> =
   done: ({ moving }) => (moving?.behind ? `${done} Your old place could not be reached.` : done),
   partly: ({ moving }) => moving?.behind === true,
 });
+
+/** Beside every publish that failed. */
+const TEST_LINK = { help: { href: TEST_PLACE, text: "Test where you publish" } };
 
 /** Moves your repository to another address. */
 export const useMoveRepository = () =>
@@ -225,7 +249,7 @@ function usePublishAtOnce() {
   const { mutate } = useChange(
     PUBLISH,
     () => api.publishAtOnce(),
-    { doing: "Publishing…", failed: "Saved, and not published yet.", ...published("Published.") },
+    { doing: "Publishing…", failed: "Saved, and not published yet.", ...TEST_LINK, ...published("Published.") },
     {
       mutationKey: PUBLISH_AT_ONCE,
       scope: ONE_PUBLISH,
@@ -282,6 +306,7 @@ export function usePublishProfile() {
     {
       doing: "Publishing your profile…",
       failed: "Your profile is saved, and not published yet.",
+      ...TEST_LINK,
       ...published("Published your profile."),
     },
     {
@@ -753,7 +778,7 @@ export function usePublish() {
   return useChange(
     PUBLISH,
     (shown: string) => api.publish(shown),
-    { doing: "Publishing…", failed: "Could not publish.", ...published("Published.") },
+    { doing: "Publishing…", failed: "Could not publish.", ...TEST_LINK, ...published("Published.") },
     {
       mutationKey: PUBLISH_CONTENT,
       scope: ONE_PUBLISH,

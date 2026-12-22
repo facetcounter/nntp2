@@ -2,8 +2,9 @@ import { act, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { api } from "./api.ts";
 import { Operations } from "./Operations.tsx";
-import { useFetchAll, useReply } from "./queries.ts";
-import { BRIAN, connection, connections, groups, show, signed } from "./testing.tsx";
+import { useFetchAll, usePublish, usePublishProfile, useReply } from "./queries.ts";
+import { TEST_PLACE } from "./usePage.ts";
+import { BRIAN, connection, connections, groups, show, signed, unpublished } from "./testing.tsx";
 
 vi.mock("./api.ts");
 
@@ -61,4 +62,32 @@ test("it says what runs, then how it came out, the latest first", async () => {
     "ui-status ui-waits",
     "ui-status ui-failed",
   ]);
+});
+
+test("a publish that fails links to the test of where you publish, and one that works does not", async () => {
+  function Publishing() {
+    const publish = usePublish();
+    const profile = usePublishProfile();
+    return (
+      <>
+        <button onClick={() => publish.mutate("shown")}>Publish</button>
+        <button onClick={() => profile.mutate()}>Profile</button>
+        <Operations />
+      </>
+    );
+  }
+  const { user } = show(<Publishing />);
+  const links = () => screen.queryAllByRole("link", { name: "Test where you publish" });
+  vi.mocked(api.publish).mockResolvedValue(unpublished());
+  await user.click(screen.getByRole("button", { name: "Publish" }));
+  await screen.findByText("Published.");
+  expect(links()).toHaveLength(0);
+  vi.mocked(api.publish).mockRejectedValue(new Error("the push failed"));
+  await user.click(screen.getByRole("button", { name: "Publish" }));
+  await screen.findByText("the push failed");
+  expect(links().map((link) => link.getAttribute("href"))).toEqual([TEST_PLACE]);
+  vi.mocked(api.publishProfile).mockRejectedValue(new Error("no network"));
+  await user.click(screen.getByRole("button", { name: "Profile" }));
+  await screen.findByText("no network");
+  expect(links()).toHaveLength(2);
 });

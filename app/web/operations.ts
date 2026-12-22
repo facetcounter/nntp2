@@ -5,11 +5,19 @@
 import { MutationCache } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
+/** A link to a page of the app, with its words. */
+export interface Help {
+  readonly href: string;
+  readonly text: string;
+}
+
 /** What to say about one kind of change while it runs and after. */
 export interface Words<Result> {
   readonly doing: string;
   readonly failed: string;
   readonly done: string | ((result: Result) => string);
+  /** Where the user can find out why it failed. */
+  readonly help?: Help;
   /** Whether it worked only in part, which shows as a warning. */
   readonly partly?: (result: Result) => boolean;
 }
@@ -20,6 +28,8 @@ export interface Operation {
   readonly text: string;
   /** Why it failed. */
   readonly detail?: string;
+  /** Where to find out more about why it failed. */
+  readonly help?: Help;
   /** When it started, and once it is over, when it ended. */
   readonly at: number;
 }
@@ -56,14 +66,17 @@ export const mutationCache = new MutationCache({
       at: Date.now(),
     });
   },
-  onError: (error, _input, _context, mutation) =>
+  onError: (error, _input, _context, mutation) => {
+    const { failed, help } = wordsOf(mutation);
     report({
       id: mutation.mutationId,
       state: "failed",
-      text: wordsOf(mutation).failed,
+      text: failed,
       detail: error.message,
+      ...(help === undefined ? {} : { help }),
       at: Date.now(),
-    }),
+    });
+  },
 });
 
 export function useOperations(): readonly Operation[] {

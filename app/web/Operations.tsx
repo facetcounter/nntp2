@@ -1,4 +1,5 @@
 import { type Operation, useOperations } from "./operations.ts";
+import { Act } from "./ui/Act.tsx";
 import { Meta } from "./ui/Meta.tsx";
 import { type Kind, Status } from "./ui/Status.tsx";
 import { Time } from "./ui/Time.tsx";
@@ -25,6 +26,12 @@ export function Operations() {
                 <Status kind={KINDS[o.state]}>
                   <Time at={new Date(o.at).toISOString()} /> <span>{o.text}</span>{" "}
                   {o.detail !== undefined && <span>{o.detail}</span>}
+                  {/* Under the words: the column is too narrow for it beside them. */}
+                  {o.help !== undefined && (
+                    <div>
+                      <Act href={o.help.href}>{o.help.text}</Act>
+                    </div>
+                  )}
                 </Status>
               </li>
             ))}

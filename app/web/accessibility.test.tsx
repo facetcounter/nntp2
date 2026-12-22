@@ -102,6 +102,13 @@ test.each(["no-repo", "no-key", "no-profile", "not-published"] as const)("settin
   await expectAccessible(container);
 });
 
+test.each(["A git repository you made yourself", "A bucket or a web server"])("setting up on: %s", async (name) => {
+  serve({ status: unready("no-repo") });
+  const { user, container } = show(<App />);
+  await user.click(await screen.findByRole("radio", { name }));
+  await expectAccessible(container);
+});
+
 test("the feed and the connections, with an image, a placeholder and a warning", async () => {
   const { container } = await open();
   expect(container.querySelector(".markdown img"), "the image is shown").not.toBeNull();
