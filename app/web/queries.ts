@@ -126,9 +126,16 @@ export const useCreateRepository = () =>
   });
 export const useInit = () =>
   useChange(STATUS, api.init, {
-    doing: "Cloning your content repository…",
-    failed: "Could not clone your content repository.",
-    done: "Cloned your content repository.",
+    doing: "Setting up your content repository…",
+    failed: "Could not set up your content repository.",
+    done: "Your content repository is ready.",
+  });
+/** Tests the place the user publishes to. */
+export const useTestPlace = () =>
+  useQuestion(api.testPlace, {
+    doing: "Testing where you publish…",
+    failed: "Could not test where you publish.",
+    done: "Tested where you publish.",
   });
 export const useKeygen = () =>
   useChange(STATUS, api.keygen, {

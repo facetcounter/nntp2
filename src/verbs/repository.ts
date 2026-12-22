@@ -11,9 +11,11 @@ import { BadTarget, targetFrom, type TargetSettings } from "../targets/target.ts
 import { finishMove, MoveError, moveRepository } from "../own/move.ts";
 import { publish, PublishError, publishProfile, publishState } from "../own/publish.ts";
 import { claimDir, initRepository } from "../own/repository.ts";
+import { loadKeyFile } from "../own/keyfile.ts";
+import { checkTarget } from "../own/targettest.ts";
 import { UpgradeError, upgradeOwn } from "../own/upgrade.ts";
 import { readTree } from "../tree.ts";
-import { testDestination } from "../troubleshoot.ts";
+import { testDestination, withWaiting } from "../troubleshoot.ts";
 import type {
   CreatedRepository,
   MovedRepository,
@@ -241,9 +243,13 @@ export const repositoryTest = defineVerb<void, Troubleshooting>({
     if (destination === undefined || origin === undefined) {
       throw new Refused(`${paths.meDir} has no origin, so there is nowhere to publish. Give it one with git.`);
     }
-    if (isStatic(origin)) throw new Refused("nntp2 cannot test a static host yet.");
     const { changes, unpushed } =
       stage === "no-key" ? { changes: [], unpushed: 0 } : await publishState(paths.meDir, paths.keyFile, paths.branch);
+    if (isStatic(origin)) {
+      const publicKey = stage === "no-key" ? undefined : (await loadKeyFile(paths.keyFile)).publicKey;
+      const checks = await checkTarget(paths.meDir, origin, publicKey);
+      return { location: origin, checks: withWaiting(checks, { changes: changes.length, unpushed }) };
+    }
     return testDestination(paths.meDir, origin, destination, { changes: changes.length, unpushed });
   },
 });

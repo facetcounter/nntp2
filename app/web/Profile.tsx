@@ -266,6 +266,7 @@ function NoRepo({ status }: { status: You }) {
         </form>
       </Section>
       <OwnRepository status={status} />
+      <StaticPlace />
     </>
   );
 }
@@ -328,6 +329,101 @@ function OwnRepository({ status }: { status: You }) {
         <pre>{cloneByHand(status.meDir, status.shell)}</pre>
         <CheckAgain />
       </Section>
+    </details>
+  );
+}
+
+/** For someone who publishes to a bucket or to a folder that a web server gives out, with no git host. */
+function StaticPlace() {
+  const [location, setLocation] = useState("");
+  const [kind, setKind] = useState<"bucket" | "folder">("bucket");
+  const [bucket, setBucket] = useState({ endpoint: "", region: "", bucket: "", prefix: "" });
+  const [publicRead, setPublicRead] = useState(false);
+  const [directory, setDirectory] = useState("");
+  const init = useInit();
+  const text = (label: string, value: string, set: (v: string) => void, placeholder: string, required = true) => (
+    <Field label={label}>
+      {(control) => (
+        <input
+          {...control}
+          value={value}
+          onChange={(e) => set(e.target.value)}
+          placeholder={placeholder}
+          required={required}
+        />
+      )}
+    </Field>
+  );
+  const of = (name: keyof typeof bucket) => (v: string) => setBucket((b) => ({ ...b, [name]: v }));
+  return (
+    <details>
+      <summary>Publish to a bucket or a web server</summary>
+      <p>
+        Your posts are kept on this computer, and copied as plain files to a bucket or to a folder that a web server
+        gives out. You need no account on a git host. Make the place public first, as the README says under
+        &ldquo;Publishing to a static host&rdquo;.
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const where =
+            kind === "folder"
+              ? { directory: directory.trim() }
+              : {
+                  endpoint: bucket.endpoint.trim(),
+                  region: bucket.region.trim(),
+                  bucket: bucket.bucket.trim(),
+                  ...(bucket.prefix.trim() === "" ? {} : { prefix: bucket.prefix.trim() }),
+                  ...(publicRead ? { publicRead } : {}),
+                };
+          init.mutate({ location: location.trim(), ...where });
+        }}
+      >
+        {text("Address people read you at", location, setLocation, "files+https://<address>/")}
+        <Hint>
+          It starts with <code>files+https://</code>, and is the address of the place your files are served from, with a
+          CDN in front of it if you have one.
+        </Hint>
+        <fieldset>
+          <legend>Where your files are put</legend>
+          {(["bucket", "folder"] as const).map((k) => (
+            <label key={k}>
+              <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />{" "}
+              {k === "bucket" ? "A bucket, at a service that speaks the S3 protocol" : "A folder on this computer"}
+            </label>
+          ))}
+        </fieldset>
+        {kind === "folder" ? (
+          <>
+            {text("Folder", directory, setDirectory, "/srv/www/nntp2")}
+            <Hint>
+              The whole path of a folder that is there already. It cannot be your content repository, or in it.
+            </Hint>
+          </>
+        ) : (
+          <>
+            {text("Endpoint", bucket.endpoint, of("endpoint"), "https://<service address>")}
+            {text("Region", bucket.region, of("region"), "auto")}
+            {text("Bucket", bucket.bucket, of("bucket"), "<bucket>")}
+            {text("Path in the bucket (optional)", bucket.prefix, of("prefix"), "nntp2/", false)}
+            <label>
+              <input type="checkbox" checked={publicRead} onChange={(e) => setPublicRead(e.target.checked)} /> Make each
+              file public as it is put there, for a service that cannot make a whole bucket public
+            </label>
+            <Hint>
+              The key for the bucket goes in <code>.env</code>, as <code>NNTP2_S3_KEY_ID</code> and{" "}
+              <code>NNTP2_S3_SECRET</code>. <code>.env.example</code> says what it must be allowed to do. This page
+              never asks for it.
+            </Hint>
+          </>
+        )}
+        <ErrorText error={init.error} />
+        <Actions>
+          <Button type="submit" disabled={init.isPending}>
+            {init.isPending ? "Setting up…" : "Set up"}
+          </Button>
+        </Actions>
+      </form>
     </details>
   );
 }

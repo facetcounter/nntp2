@@ -152,6 +152,7 @@ What a command is called, what it takes and how it prints are in the
 | `place.ts`         | Where the user publishes, and the old place while they move |
 | `target.ts`        | `keepTarget`, `targetSettings`, `openTarget`: where the files go on a static host |
 | `upload.ts`        | `upload`, and `uploadedCommit`, which asks the target what arrived |
+| `targettest.ts`    | `checkTarget`: `repository test` for a static host |
 | `publish.ts`       | `publishState`, `publish`, `publishProfile` |
 | `discard.ts`       | `discard` |
 | `move.ts`          | `moveRepository`, `finishMove` |
@@ -160,7 +161,7 @@ What a command is called, what it takes and how it prints are in the
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
    file may import them. `choice.ts`, `keyfile.ts`, `bytes.ts` and `profile.ts` each import
    only from those above them in the table, `target.ts` from none, `upload.ts` only from
-   `target.ts`, `host.ts` only from `lock.ts` and `upload.ts`, and
+   `target.ts`, `targettest.ts` only from those two, `host.ts` only from `lock.ts` and `upload.ts`, and
    `place.ts` only from `lock.ts`, `write.ts` and `profile.ts`.
    The others import from those and never from each other, so there is no
    loop. The exceptions are `discard.ts`, which imports from `publish.ts`:
@@ -351,7 +352,9 @@ What the user sees is under "Publishing to a static host" in the
 6. Keep the settings of a target on the remote `origin` in `me/`, through
    `keepTarget`, so that they go with the address they belong to. Keep what signs
    in in `.env`, and out of every message: a host can repeat what it was sent.
-7. In a test, start from `test/statichost.ts`. It puts a stand-in for
+7. Ignore the key file in `.git/info/exclude`, and not in a `.gitignore`, which
+   would wait to be published and never be uploaded.
+8. In a test, start from `test/statichost.ts`. It puts a stand-in for
    `fetchFile` in place, because the public address is read at the end.
 
 ## Commits that were not pushed

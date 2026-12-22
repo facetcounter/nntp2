@@ -67,6 +67,35 @@ describe("setting up", () => {
     });
   });
 
+  test("a bucket or a folder can be set up instead, and the page never asks for the key", async () => {
+    serve({ status: unready("no-repo") });
+    const { user } = show(<Setup status={unready("no-repo")} />);
+    await user.click(screen.getByText("Publish to a bucket or a web server"));
+    expect(screen.queryByLabelText(/secret/i)).toBeNull();
+    const type = (label: string, text: string) => user.type(screen.getByRole("textbox", { name: label }), text);
+    await type("Address people read you at", "files+https://pub.example.com/ ");
+    await type("Endpoint", "https://s3.example.com");
+    await type("Region", "auto");
+    await type("Bucket", "posts");
+    vi.mocked(api.init).mockRejectedValue(new Error("the sign-in for the bucket is missing"));
+    await user.click(screen.getByRole("button", { name: "Set up" }));
+    expect(api.init).toHaveBeenLastCalledWith({
+      location: "files+https://pub.example.com/",
+      endpoint: "https://s3.example.com",
+      region: "auto",
+      bucket: "posts",
+    });
+    expect((await screen.findByRole("alert")).textContent).toBe("the sign-in for the bucket is missing");
+
+    await user.click(screen.getByRole("radio", { name: "A folder on this computer" }));
+    await type("Folder", "/srv/www/nntp2");
+    await user.click(screen.getByRole("button", { name: "Set up" }));
+    expect(api.init).toHaveBeenLastCalledWith({
+      location: "files+https://pub.example.com/",
+      directory: "/srv/www/nntp2",
+    });
+  });
+
   test("without a key, it offers a new one or says where to copy one", async () => {
     serve({ status: unready("no-key") });
     const { user, container } = show(<Setup status={unready("no-key")} />);

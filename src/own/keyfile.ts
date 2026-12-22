@@ -10,15 +10,18 @@ import { exists, isMissing, shellHere } from "../files.ts";
 import {
   blobNames,
   type Committed,
+  excludeFile,
   isIgnored,
   isRepository,
   isTracked,
   publishedBase,
   publishedFiles,
+  remoteUrl,
   unpushedFiles,
 } from "../git.ts";
 import { type Identity, loadIdentity, newIdentity } from "../keys.ts";
 import { inTurn, shellWord } from "../shell.ts";
+import { isStatic } from "../staticaddress.ts";
 import { changing } from "./lock.ts";
 import { replaceFile } from "./write.ts";
 
@@ -110,7 +113,7 @@ export async function keyState(meDir: string, keyFile: string): Promise<{ proble
 }
 
 /**
- * Adds the key file to the content repository's `.gitignore`, unless git
+ * Adds the key file to the content repository's `.gitignore`, or for a static host to `.git/info/exclude`, unless git
  * already ignores it. Does nothing when the key file is outside the content
  * repository. Does not commit the change.
  */
@@ -120,7 +123,9 @@ export async function ignoreKeyFile(meDir: string, keyFile: string): Promise<voi
     const rel = path.relative(meDir, keyFile);
     if (isIgnored(meDir, rel)) return;
     const pattern = "/" + rel.split(path.sep).join("/");
-    const ignore = path.join(meDir, ".gitignore");
+    // A static host gets only the files of the tree, so a .gitignore would be a change that is never published.
+    const ignore = isStatic(remoteUrl(meDir) ?? "") ? excludeFile(meDir) : path.join(meDir, ".gitignore");
+    await fs.mkdir(path.dirname(ignore), { recursive: true });
     const before = (await exists(ignore)) ? await fs.readFile(ignore, "utf8") : "";
     const gap = before === "" || before.endsWith("\n") ? "" : "\n";
     await replaceFile(meDir, ignore, `${before}${gap}# Your private key. Never commit it.\n${pattern}\n`);

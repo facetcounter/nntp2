@@ -56,7 +56,7 @@ export function Troubleshoot({ who }: { who: string }) {
 }
 
 /** What a test looked at, one thing at a time, with what to do about each that is wrong. */
-export function Checks({ tested }: { tested: Troubleshooting }) {
+export function Checks({ tested, note = RESULTS.note }: { tested: Troubleshooting; note?: string }) {
   return (
     <>
       <Meta>Reading {tested.location}</Meta>
@@ -64,7 +64,7 @@ export function Checks({ tested }: { tested: Troubleshooting }) {
         {tested.checks.map((c) => (
           <li key={c.name} data-testid="check">
             <Status kind={KINDS[c.result]}>
-              <strong>{c.name}:</strong> {RESULTS[c.result]}
+              <strong>{c.name}:</strong> {c.result === "note" ? note : RESULTS[c.result]}
               <Hint>{c.detail}</Hint>
               {c.fix !== undefined && <p>{c.fix}</p>}
             </Status>

@@ -864,6 +864,8 @@ says how to choose.
 |------------|---------|
 | "Make my repository" | `repository create <handle>-nntp2` |
 | "Clone" | `repository init <git-url>`, with `--push <git-url>` if you push to another address |
+| "Set up", under "Publish to a bucket or a web server" | `repository init <files+https-url> --directory <path>`, or `--endpoint <url> --region <r> --bucket <b>` |
+| "Test", under "Where you publish" | `repository test` |
 | "Create a new identity" | `identity create` |
 | "Save and publish" | `identity set --handle <h> --bio <text>` |
 | "Publish your profile", and "Try again" over the feed | `repository publish --only profile` |

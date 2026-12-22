@@ -248,9 +248,10 @@ The README says these where it describes the choice:
 5. Built: `repository init`, with an empty target and with one that has a tree.
 6. Built: `src/targets/s3.ts`, the settings and the secrets. `Status` has the
    right `destination` too. No real bucket was tried.
-7. `repositoryTest` in `src/verbs/repository.ts` refuses a static host until
-   this step: take that out there. The setup screen, the card,
-   `repository test`, the messages, and the README on setting up a bucket.
+7. Built: the setup screen, the card, `repository test`, the messages, and
+   the README on setting up a bucket. The revamped card had no "You publish
+   with" and no test, so they were added for every kind of place. The README
+   names no host, since none was tried.
 
 Steps 1 to 3 let people read someone who publishes this way, and can be a
 pull request of their own. They should reach people before the rest.
