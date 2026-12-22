@@ -56,6 +56,10 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     your own that someone acknowledged, press "Confirm" and their name.
 20. Press "Look for it" under a reply by someone you do not follow: whether it
     was found is read out, and the focus stays in the thread.
+21. Write a post with a `#tag` in it, and press the tag: the link says which
+    tag it is, and the focus goes to the page of the tag. Press "Posts" to go
+    back, then open the address of a tag nobody used and find "Nothing you
+    read has this tag."
 
 With the keyboard, look for these:
 

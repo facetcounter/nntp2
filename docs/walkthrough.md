@@ -691,7 +691,7 @@ post, and "Everything is published". Nobody else sees any of this.
    again when something waits.
 
 **Phil sees** Brian's reply. With no network, Brian's reply would be saved, the
-bar would say "Saved, and not published yet" and why, and the next thing that
+status line would say "Saved, and not published yet" and why, and the next thing that
 Brian does would send both.
 
 ## 35. Phil moves to another place
