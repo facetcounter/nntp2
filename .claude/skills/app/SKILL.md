@@ -230,8 +230,10 @@ does is in "The local app" in the [README](../../../README.md).
    read. The message says what failed, and the user needs what to do. For a
    connection, link to `testConnection` in `app/web/usePage.ts`, which opens
    the page of connections and tests it. For an address that is no connection
-   yet, put `Troubleshoot` beside it. Both show `Checks` from
-   `app/web/Troubleshoot.tsx`.
+   yet, put `Troubleshoot` beside it. For the user's own place, link to
+   `TEST_PLACE`, which opens the profile page and tests it: `help` in the words
+   of a change puts such a link beside its failure in `Operations`. All of them
+   show `Checks` from `app/web/Troubleshoot.tsx`.
 25. Keep the page of connections, `app/web/ConnectionsPage.tsx`, about other
    people. Say what is known about one of them in the row under their own, where
    the warnings and the checks are. Test nobody until the user presses: a test
@@ -277,6 +279,12 @@ does is in "The local app" in the [README](../../../README.md).
    that the page already has, and ask the server for nothing. A user can write a
    reply there, so a page that was open is hidden and not taken out, and so is a
    thread that lost the tag.
+35. Make a new kind of place to publish one more answer to "Where should your
+   posts be kept?", in `PLACES` in `app/web/Profile.tsx`, and let it fill in the
+   same card, `app/web/Place.tsx`, from `destination` in `Status`. Never add a
+   mode or a switch for it: a user publishes to one place. List only what works.
+   Name no place on the "Publish" button. The question before a publish says
+   where it goes.
 
 ## Ghosts
 

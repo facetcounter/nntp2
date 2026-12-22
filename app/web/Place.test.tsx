@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { MovingView, Status } from "../types.ts";
 import { api } from "./api.ts";
 import { Place } from "./Place.tsx";
 import { SyncBar } from "./Publish.tsx";
 import { useStatus } from "./queries.ts";
+import { PAGES, TEST_PLACE } from "./usePage.ts";
 import {
   BRIAN,
   connection,
@@ -130,6 +131,8 @@ test("the card says how you publish, and its test shows each check", async () =>
       "You publish with an upload, to the bucket posts at s3.example.com. It signs in with a key in .env.",
     ),
   ).toBeDefined();
+  expect(screen.getByText("pub.example.com")).toBeDefined();
+  expect(api.testPlace, "nothing is tested until asked").not.toHaveBeenCalled();
   expect(screen.queryByText("Move to another place"), "nntp2 cannot move from a static host yet").toBeNull();
   expect(screen.getByText(/cannot move away from a bucket/)).toBeDefined();
 
@@ -150,6 +153,46 @@ test("the card says how you publish, and its test shows each check", async () =>
   expect(read!.textContent).toContain("Make it public.");
   expect(waits!.textContent).toContain("not yet");
   expect(api.testPlace).toHaveBeenCalledOnce();
+});
+
+const GIT = {
+  name: "GitHub",
+  readAt: OLD,
+  publishesWith: "git push over SSH, to github.com/facetcounter-test/facetcounter-test-nntp2.git",
+  signIn: "ssh" as const,
+  signsInWith: "an SSH key",
+};
+
+test("the link beside a publish that failed runs the test once, and again when it is pressed again", async () => {
+  vi.mocked(api.testPlace).mockResolvedValue({ location: OLD, checks: [] });
+  history.replaceState(null, "", `/${TEST_PLACE}`);
+  const { user } = open(status({ destination: GIT }));
+  expect(await screen.findByText("GitHub")).toBeDefined();
+  expect(await screen.findByText("Nothing stops a publish now.")).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Test of where you publish" }));
+  expect(api.testPlace).toHaveBeenCalledOnce();
+  expect(location.hash).toBe(PAGES.profile);
+
+  await user.click(button("Test again"));
+  expect(api.testPlace).toHaveBeenCalledTimes(2);
+  act(() => {
+    location.hash = TEST_PLACE;
+  });
+  await waitFor(() => expect(api.testPlace).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(location.hash).toBe(PAGES.profile));
+  await user.click(button("Close"));
+  expect(document.activeElement, "it stays closed").toBe(button("Test"));
+});
+
+test("a place that does not say where people read you can still be tested, and has nothing to move", async () => {
+  const { stage, publishes, meDir, keyFile, shell } = status();
+  const { publishesWith, signIn, signsInWith } = GIT;
+  const destination = { name: "gitlab.com", publishesWith, signIn, signsInWith };
+  open({ stage, publishes, meDir, keyFile, shell, unreadableOrigin: "git@gitlab.com:a/b.git", destination });
+  expect(await screen.findByText("gitlab.com")).toBeDefined();
+  expect(button("Test")).toBeDefined();
+  expect(screen.queryByText(/^People read you at/)).toBeNull();
+  expect(screen.queryByText("Move to another place")).toBeNull();
 });
 
 test("what the old place lacks can be published with nothing else, and the question names both places", async () => {

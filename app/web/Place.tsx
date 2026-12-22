@@ -1,5 +1,5 @@
-/** Where you publish: moving to another address, and while that goes on, who has not followed and ending it. */
-import { useLayoutEffect, useRef, useState } from "react";
+/** Where you publish: what the place is, a test of it, moving to another address, and while that goes on, who has not followed and ending it. */
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MOVE_NOTE, OLD_PLACE_NOTE, OTHERS_NOTE, reminder } from "../../src/moving.ts";
 import { isStatic } from "../../src/staticaddress.ts";
 import type { MovingView, Status as You } from "../types.ts";
@@ -8,6 +8,7 @@ import { moveFocus, usePanelFocus } from "./focus.ts";
 import { connectionName } from "./names.ts";
 import { useConnections, useFinishMove, useMoveRepository, useTestPlace } from "./queries.ts";
 import { Checks, stopped } from "./Troubleshoot.tsx";
+import { takeTestPlace, useAskedToTestPlace } from "./usePage.ts";
 import { noteOn } from "./useReaders.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
@@ -20,7 +21,7 @@ import { Notice } from "./ui/Notice.tsx";
 import { Section } from "./ui/Section.tsx";
 import { Status } from "./ui/Status.tsx";
 
-/** Nothing when the address that people read you at is not known: the page says elsewhere what to do about that. */
+/** Nothing when the content repository has no `origin`. With one that does not say where people read you, the page says elsewhere what to do. */
 export function Place({ status }: { status: You }) {
   const { location, moving, branch, destination } = status;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -32,12 +33,19 @@ export function Place({ status }: { status: You }) {
     if (was.current !== isMoving) moveFocus(null, heading.current);
     was.current = isMoving;
   }, [isMoving]);
-  if (location === undefined) return null;
+  if (location === undefined && destination === undefined) return null;
   return (
     <Section label="Where you publish" heading={heading} data-testid="place">
-      <p>
-        People read you at <code>{location}</code>
-      </p>
+      {destination !== undefined && (
+        <p>
+          <strong>{destination.name}</strong>
+        </p>
+      )}
+      {location !== undefined && (
+        <p>
+          People read you at <code>{location}</code>
+        </p>
+      )}
       {destination !== undefined && (
         <p>
           You publish with {destination.publishesWith}.
@@ -46,7 +54,7 @@ export function Place({ status }: { status: You }) {
       )}
       <TestPlace />
       <Notice>{ended && moving === undefined && OLD_PLACE_NOTE}</Notice>
-      {moving !== undefined ? (
+      {location === undefined ? null : moving !== undefined ? (
         <Moving status={status} moving={moving} to={location} onEnded={() => setEnded(true)} />
       ) : isStatic(location) ? (
         <Hint>You cannot move away from a bucket or a web server yet.</Hint>
@@ -64,7 +72,17 @@ function TestPlace() {
   const [open, setOpen] = useState(false);
   const { opener, box } = usePanelFocus<HTMLDivElement>(open);
   const test = useTestPlace();
-  const start = () => test.mutate();
+  const { mutate, isPending } = test;
+  const start = () => mutate();
+  const asked = useAskedToTestPlace();
+  // "Test where you publish", beside a publish that failed, is a link to here.
+  if (asked && !open) setOpen(true);
+  useEffect(() => {
+    if (!asked || !takeTestPlace()) return;
+    if (!isPending) mutate();
+    // One that is open already does not get the focus by opening.
+    box.current?.focus();
+  }, [asked, isPending, mutate, box]);
   if (!open) {
     return (
       <Act

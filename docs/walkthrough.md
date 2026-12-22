@@ -57,7 +57,7 @@ Two actions come up in every scenario:
 
 1. **Publish** makes what you wrote visible to others. In the status line
    under the header, press "Publish", read the list of what is not published and the
-   warning, then press "Publish now". Your profile needs none of that: when
+   warning, which says where it goes, then press "Publish now". Your profile needs none of that: when
    you change it, or add or remove a connection, it is published by itself at
    once, and what you wrote still waits. The box at the foot of the left
    column says "Publishing…" and then "Published.", and you can go on in the
@@ -117,8 +117,8 @@ Only "Preferences", at the top of the page, opens before then.
 
 1. Each person types a handle and presses "Make my repository". The app makes
    a public repository on GitHub, named `<handle>-nntp2`, or uses the one that
-   is there. Someone who made their own opens "Use a repository you made
-   yourself", pastes its git URL into "Git URL", and presses "Clone". Or they
+   is there. "GitHub" is chosen under "Where should your posts be kept?".
+   Someone who made their own chooses "A git repository you made yourself", pastes its git URL into "Git URL", and presses "Clone". Or they
    run the commands shown under "Or clone it yourself" in a terminal, and press
    "Check again".
 2. Each person presses "Create a new identity". Someone who has a key from
@@ -864,7 +864,7 @@ says how to choose.
 |------------|---------|
 | "Make my repository" | `repository create <handle>-nntp2` |
 | "Clone" | `repository init <git-url>`, with `--push <git-url>` if you push to another address |
-| "Set up", under "Publish to a bucket or a web server" | `repository init <files+https-url> --directory <path>`, or `--endpoint <url> --region <r> --bucket <b>` |
+| "Set up", under "A bucket or a web server" | `repository init <files+https-url> --directory <path>`, or `--endpoint <url> --region <r> --bucket <b>` |
 | "Test", under "Where you publish" | `repository test` |
 | "Create a new identity" | `identity create` |
 | "Save and publish" | `identity set --handle <h> --bio <text>` |
@@ -941,6 +941,7 @@ Three things are only there:
 | "your repository has commits that this computer does not have" | You published from another computer. Bring this one up to date with git |
 | "could not copy …" when adding a connection | Press "Troubleshoot" under the error |
 | "Saved, and not published yet" | Read why, and put it right. The next thing you do tries again, and so does "Publish" |
+| "Could not publish." at the foot of the left column | Read why, and press "Test where you publish" beside it. It opens your profile page and tests the place, and says what to do |
 | "Your profile is saved, and not published yet" | Read why, put it right, and press "Try again" |
 | "… has no repository on GitHub whose name ends in -nntp2" after "Find" | Ask them for the address of their repository, and find that |
 | "this repository has no profile yet" | Ask its owner to publish |

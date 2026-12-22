@@ -1,7 +1,5 @@
 # Flat files on a CDN
 
-After: where-you-publish
-
 ## Goal
 
 A user can publish their content as plain files on a CDN or any other static
@@ -13,8 +11,8 @@ This is about where the data is fetched from: what a connection's `location`
 points at. The page that shows it is [browser-reader](../todo/browser-reader.md).
 
 A static host cannot list a directory, so a reader finds the files through the
-index, which [index-json](../done/index-json.md) built. Build
-[where-you-publish](where-you-publish.md) first: a static host is one more
+index, which [index-json](../done/index-json.md) built. With
+[where-you-publish](../done/where-you-publish.md), a static host is one more
 destination, shown on its card and chosen in its question.
 
 ## Design

@@ -1,7 +1,5 @@
 # Any git host
 
-After: where-you-publish
-
 ## Goal
 
 A user can keep their content repository on GitHub, on Codeberg or on any

@@ -116,10 +116,13 @@ nothing on the host:
 1. Built: `destination` in `Status`, with the function that works it out.
 2. Built: `repository test`, in `src/troubleshoot.ts` and `src/verbs/repository.ts`,
    with its command and its route.
-3. The component for a list of checks, and the card.
-4. The address in the publish dialog, and the link on a publish that failed.
-5. The question in the first setup step.
-6. The documents.
+3. Built: the component for a list of checks, and the card. #152 (static-hosting,
+   step 7) built the component, "You publish with" and "Test". The name of the
+   destination was left.
+4. Built: the address in the publish dialog, and the link on a publish that failed.
+5. Built: the question in the first setup step. #152 had added the form for a
+   bucket or a web server, outside any question.
+6. Built: the documents.
 
 ## Tests
 
@@ -163,3 +166,32 @@ nothing on the host:
 2. After Phil's address to push to is changed to a repository Phil cannot
    write to, "You can publish to it" fails, and says what to do.
 3. `npm run check` passes.
+
+## Result
+
+1. **`destination`:** `src/destination.ts`, in `Status`.
+2. **`repository test`:** `testDestination` in `src/troubleshoot.ts`, and for a
+   static host `src/own/targettest.ts`, which #152 added.
+3. **The card:** `app/web/Place.tsx`, with `Checks` from
+   `app/web/Troubleshoot.tsx`.
+4. **Publishing:** the address in the dialog of `app/web/Publish.tsx`, and `help`
+   in `app/web/operations.ts` for the link, which leads to `TEST_PLACE` in
+   `app/web/usePage.ts`.
+5. **Setting up:** the question in `app/web/Profile.tsx`.
+
+What differs from the plan:
+
+1. The question has a third answer, "A bucket or a web server", because
+   static-hosting was built first.
+2. The dialog says "where anyone can read it" only when something public is in
+   the publish. While the user is moving, it names both places, as before.
+3. Everything typed is kept when the answer changes, and not only the handle.
+   The handle is needed for GitHub alone, which names the repository after it.
+   With the other answers it is filled in when the profile is made.
+4. The card also shows for an SSH address that does not say where people read
+   the user. It has the test and nothing to move, so that the link beside a
+   failed publish always leads to a test.
+5. The link is beside each publish that failed: of everything, of the profile,
+   and at once.
+6. The verbs skill needed no change: its rules for the network and for results
+   covered `repository test`.

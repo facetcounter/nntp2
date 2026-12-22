@@ -1,5 +1,5 @@
 /** The profile page: who you are, and before that the steps that set you up. */
-import { useState } from "react";
+import { useId, useState } from "react";
 import { formatConnectionLine } from "../../src/connectionline.ts";
 import { separateAddresses } from "../../src/githubaddress.ts";
 import { PROFILE_PUBLIC } from "../../src/privacy.ts";
@@ -24,6 +24,7 @@ import { Upgrade } from "./Upgrade.tsx";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
+import { Choice, Choices } from "./ui/Choices.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Field } from "./ui/Field.tsx";
 import { Hint } from "./ui/Hint.tsx";
@@ -185,13 +186,15 @@ function NoPublicAddress({ meDir, origin, shell }: { meDir: string; origin: stri
 
 /** The first setup step that is not done yet. */
 export function Setup({ status }: { status: You }) {
-  if (status.stage === "no-repo") return <NoRepo status={status} />;
+  // From the first step to the last. After a reload the name of the repository may say it.
+  const [handle, setHandle] = useState("");
+  if (status.stage === "no-repo") return <NoRepo status={status} handle={handle} onHandle={setHandle} />;
   if (status.stage === "no-key") return <NoKey status={status} />;
   if (status.stage === "not-published") return <NotPublished status={status} />;
   return (
     <Section label="Make your profile">
       <Steps at={2} />
-      <ProfileForm handle={handleIn(status.location)} />
+      <ProfileForm handle={HANDLE.test(handle.trim()) ? handle.trim() : handleIn(status.location)} />
     </Section>
   );
 }
@@ -231,54 +234,87 @@ function Steps({ at }: { at: number }) {
   );
 }
 
-/** Asks for a handle, and makes a repository named after it. */
-function NoRepo({ status }: { status: You }) {
-  const [handle, setHandle] = useState("");
+const PLACES = [
+  ["github", "GitHub"],
+  ["own", "A git repository you made yourself"],
+  ["static", "A bucket or a web server"],
+] as const;
+type PlaceKind = (typeof PLACES)[number][0];
+
+/**
+ * Asks for a handle and where the posts are kept. A new kind of place is one
+ * more answer. The form of each stays in the page while another is chosen, so
+ * that nothing typed is lost.
+ */
+function NoRepo(props: { status: You; handle: string; onHandle: (handle: string) => void }) {
+  const { status, handle, onHandle } = props;
+  const [kind, setKind] = useState<PlaceKind>("github");
+  const id = useId();
+  const form = (of: PlaceKind) => ({ id: `${id}-${of}`, hidden: kind !== of });
+  return (
+    <Section label="Choose a handle">
+      <Steps at={0} />
+      <p>Your handle is the name people see on your posts.</p>
+      {/* Only the repository that the app makes is named after it. The other answers can do without. */}
+      <HandleField value={handle} onChange={onHandle} form={form(kind).id} required={kind === "github"} />
+      <Choices legend="Where should your posts be kept?" one>
+        {PLACES.map(([of, name]) => (
+          <Choice key={of} chosen={kind === of} onChange={() => setKind(of)}>
+            {name}
+          </Choice>
+        ))}
+      </Choices>
+      <OnGitHub {...form("github")} handle={handle} />
+      <OwnRepository {...form("own")} status={status} />
+      <StaticPlace {...form("static")} />
+    </Section>
+  );
+}
+
+/** What the form of each answer is given: `id` ties the box for the handle to it. */
+interface PlaceForm {
+  readonly id: string;
+  readonly hidden: boolean;
+}
+
+/** Makes a repository on GitHub, named after the handle. */
+function OnGitHub({ id, hidden, handle }: PlaceForm & { handle: string }) {
   const create = useCreateRepository();
   return (
-    <>
-      <Section label="Choose a handle">
-        <Steps at={0} />
-        <p>Your handle is the name people see on your posts.</p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            create.mutate(repositoryName(handle.trim()));
-          }}
-        >
-          <HandleField value={handle} onChange={setHandle} />
-          <p>
-            Your posts are kept in a public repository of your own on GitHub, which is where people read them from. This
-            makes it for you, in the account this computer is signed in to:{" "}
-            <code>{repositoryName(handle.trim() || "<handle>")}</code>. If you have one by that name already, it is
-            used.
-          </p>
-          <Hint>
-            The two names do not have to match, and neither has to match your GitHub account. You can change your handle
-            at any time, and the repository keeps the name it has.
-          </Hint>
-          <ErrorText error={create.error} />
-          <Actions>
-            <Button type="submit" disabled={create.isPending}>
-              {create.isPending ? "Making it…" : "Make my repository"}
-            </Button>
-          </Actions>
-        </form>
-      </Section>
-      <OwnRepository status={status} />
-      <StaticPlace />
-    </>
+    <form
+      id={id}
+      hidden={hidden}
+      onSubmit={(e) => {
+        e.preventDefault();
+        create.mutate(repositoryName(handle.trim()));
+      }}
+    >
+      <p>
+        Your posts are kept in a public repository of your own on GitHub, which is where people read them from. This
+        makes it for you, in the account this computer is signed in to:{" "}
+        <code>{repositoryName(handle.trim() || "<handle>")}</code>. If you have one by that name already, it is used.
+      </p>
+      <Hint>
+        The two names do not have to match, and neither has to match your GitHub account. You can change your handle at
+        any time, and the repository keeps the name it has.
+      </Hint>
+      <ErrorText error={create.error} />
+      <Actions>
+        <Button type="submit" disabled={create.isPending}>
+          {create.isPending ? "Making it…" : "Make my repository"}
+        </Button>
+      </Actions>
+    </form>
   );
 }
 
 /** For a repository that the user made, on GitHub or anywhere else. */
-function OwnRepository({ status }: { status: You }) {
+function OwnRepository({ id, hidden, status }: PlaceForm & { status: You }) {
   const [location, setLocation] = useState("");
   const [push, setPush] = useState("");
   const init = useInit();
   return (
-    <details>
-      <summary>Use a repository you made yourself</summary>
+    <div hidden={hidden}>
       <p>
         It can have any name and be on any git host. It has to be public, and empty or already holding your nntp2
         content.
@@ -288,6 +324,7 @@ function OwnRepository({ status }: { status: You }) {
         or a token in <code>.env</code>. <code>.env.example</code> says how to make one.
       </Hint>
       <form
+        id={id}
         onSubmit={(e) => {
           e.preventDefault();
           init.mutate({ location, ...(push.trim() ? { push } : {}) });
@@ -329,12 +366,12 @@ function OwnRepository({ status }: { status: You }) {
         <pre>{cloneByHand(status.meDir, status.shell)}</pre>
         <CheckAgain />
       </Section>
-    </details>
+    </div>
   );
 }
 
 /** For someone who publishes to a bucket or to a folder that a web server gives out, with no git host. */
-function StaticPlace() {
+function StaticPlace({ id, hidden }: PlaceForm) {
   const [location, setLocation] = useState("");
   const [kind, setKind] = useState<"bucket" | "folder">("bucket");
   const [bucket, setBucket] = useState({ endpoint: "", region: "", bucket: "", prefix: "" });
@@ -356,14 +393,14 @@ function StaticPlace() {
   );
   const of = (name: keyof typeof bucket) => (v: string) => setBucket((b) => ({ ...b, [name]: v }));
   return (
-    <details>
-      <summary>Publish to a bucket or a web server</summary>
+    <div hidden={hidden}>
       <p>
         Your posts are kept on this computer, and copied as plain files to a bucket or to a folder that a web server
         gives out. You need no account on a git host. Make the place public first, as the README says under
         &ldquo;Publishing to a static host&rdquo;.
       </p>
       <form
+        id={id}
         onSubmit={(e) => {
           e.preventDefault();
           const where =
@@ -384,15 +421,13 @@ function StaticPlace() {
           It starts with <code>files+https://</code>, and is the address of the place your files are served from, with a
           CDN in front of it if you have one.
         </Hint>
-        <fieldset>
-          <legend>Where your files are put</legend>
+        <Choices legend="Where your files are put" one>
           {(["bucket", "folder"] as const).map((k) => (
-            <label key={k}>
-              <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />{" "}
+            <Choice key={k} chosen={kind === k} onChange={() => setKind(k)}>
               {k === "bucket" ? "A bucket, at a service that speaks the S3 protocol" : "A folder on this computer"}
-            </label>
+            </Choice>
           ))}
-        </fieldset>
+        </Choices>
         {kind === "folder" ? (
           <>
             {text("Folder", directory, setDirectory, "/srv/www/nntp2")}
@@ -406,10 +441,9 @@ function StaticPlace() {
             {text("Region", bucket.region, of("region"), "auto")}
             {text("Bucket", bucket.bucket, of("bucket"), "<bucket>")}
             {text("Path in the bucket (optional)", bucket.prefix, of("prefix"), "nntp2/", false)}
-            <label>
-              <input type="checkbox" checked={publicRead} onChange={(e) => setPublicRead(e.target.checked)} /> Make each
-              file public as it is put there, for a service that cannot make a whole bucket public
-            </label>
+            <Choice chosen={publicRead} onChange={setPublicRead}>
+              Make each file public as it is put there, for a service that cannot make a whole bucket public
+            </Choice>
             <Hint>
               The key for the bucket goes in <code>.env</code>, as <code>NNTP2_S3_KEY_ID</code> and{" "}
               <code>NNTP2_S3_SECRET</code>. <code>.env.example</code> says what it must be allowed to do. This page
@@ -424,7 +458,7 @@ function StaticPlace() {
           </Button>
         </Actions>
       </form>
-    </details>
+    </div>
   );
 }
 
@@ -435,14 +469,18 @@ function HandleField(props: {
   value: string;
   onChange: (value: string) => void;
   box?: React.Ref<HTMLInputElement> | undefined;
+  /** The id of the form it is sent with, when that is not the one around it. */
+  form?: string;
+  required?: boolean;
 }) {
-  const { value, onChange, box } = props;
+  const { value, onChange, box, form, required = true } = props;
   return (
     <Field label="Handle">
       {(control) => (
         <input
           {...control}
           ref={box}
+          form={form}
           value={value}
           onChange={(e) => {
             const ok = e.target.value === "" || HANDLE.test(e.target.value.trim());
@@ -451,7 +489,7 @@ function HandleField(props: {
             onChange(e.target.value);
           }}
           placeholder="enter name here"
-          required
+          required={required}
         />
       )}
     </Field>

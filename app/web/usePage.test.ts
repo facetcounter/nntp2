@@ -8,8 +8,11 @@ import {
   PAGES,
   tagPage,
   takeAsked,
+  takeTestPlace,
+  TEST_PLACE,
   testConnection,
   useAskedOfConnections,
+  useAskedToTestPlace,
   useGhostsPage,
   useOpenGroup,
   useOpenTag,
@@ -22,6 +25,7 @@ test.each([
   ["", "feed"],
   [PAGES.feed, "feed"],
   [PAGES.profile, "profile"],
+  [TEST_PLACE, "profile"],
   [PAGES.preferences, "preferences"],
   [ghostsPage(PHIL), "ghosts"],
   [ghostsPage(PHIL, BRIAN), "ghosts"],
@@ -91,4 +95,14 @@ test("what was asked is taken out of the address, once", () => {
   expect(takeAsked(PHIL)).toBe(true);
   expect(location.hash).toBe(PAGES.connections);
   expect(takeAsked(PHIL)).toBe(false);
+});
+
+test("the test of where you publish is asked for by its address, once", () => {
+  history.replaceState(null, "", `/${PAGES.profile}`);
+  expect(run(useAskedToTestPlace).result.current).toBe(false);
+  expect(takeTestPlace()).toBe(false);
+  history.replaceState(null, "", `/${TEST_PLACE}`);
+  expect(run(useAskedToTestPlace).result.current).toBe(true);
+  expect(takeTestPlace()).toBe(true);
+  expect(location.hash).toBe(PAGES.profile);
 });

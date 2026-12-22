@@ -150,8 +150,8 @@ you: its address is in their profiles, and renaming it changes that.
 
 The app makes the repository with `gh`, which the script installs. You can
 make it yourself instead, on GitHub or any other git host: public, with
-nothing in it. Then paste its `https://` address under "Use a repository you
-made yourself". That is where people read you, with no sign-in. Only publishing
+nothing in it. Under "Where should your posts be kept?", choose "A git
+repository you made yourself", and paste its `https://` address. That is where people read you, with no sign-in. Only publishing
 needs one, and it goes through git, so anything that signs git in works:
 `gh auth login`, an SSH key, or [a token](#a-github-token). With an SSH key,
 give the SSH address too, as the address to push to. `nntp2 repository test`
@@ -332,8 +332,9 @@ nntp2 repository init files+https://<address>/ --endpoint <url> --region <region
 8. **You may pay for what others fetch**, and you can see who fetches what. A
    CDN in front of the bucket is only another public address.
 
-In the app, "Publish to a bucket or a web server" in the first setup step
-asks for the same settings, and never for the key. "Test" under "Where you
+In the app, "A bucket or a web server" is an answer to "Where should your posts
+be kept?" in the first setup step. It asks for the same settings, and never for
+the key. "Test" under "Where you
 publish" runs `repository test`, which puts a small file,
 `<your public key>/nntp2-test.txt`, there and deletes it. Moving to a static
 host, or away from one, is not built yet.
@@ -1406,22 +1407,27 @@ on the profile page, which shows the first step that is not done yet. Only
 the Preferences page can be opened before then:
 
 1. **No content repository.** `me/` is missing or is not a git repository.
-   The app asks for a handle, and "Make my repository" runs the same code as
-   `nntp2 repository create <handle>-nntp2`. "Use a repository you made
-   yourself" takes a git URL instead, and the address to push to if it is
-   another one. "Clone" then runs the same code as `nntp2 repository init`. It also
-   shows the `git clone` command, with "Check again", for a user who would
-   rather clone by hand. "Publish to a bucket or a web server" takes the
-   address people read you at and a bucket or a folder, as under "Publishing to
-   a static host", and "Set up" runs `nntp2 repository init` with them.
+   The app asks for a handle, and then "Where should your posts be kept?":
+   1. "GitHub", which is chosen at first. "Make my repository" runs the same
+      code as `nntp2 repository create <handle>-nntp2`.
+   2. "A git repository you made yourself" takes a git URL, and the address to
+      push to if it is another one. "Clone" then runs the same code as
+      `nntp2 repository init`. It also shows the `git clone` command, with
+      "Check again", for a user who would rather clone by hand.
+   3. "A bucket or a web server" takes the address people read you at and a
+      bucket or a folder, as under "Publishing to a static host", and "Set up"
+      runs `nntp2 repository init` with them.
+
+   What you typed stays when you choose another answer. Only GitHub needs the
+   handle here, to name the repository.
 2. **No key.** `me/` exists but `identity.key` does not. The app offers two
    ways forward. "Create a new identity" runs the same code as
    `nntp2 identity create`. "I already have a key" says to copy your backed-up key
    file to `me/identity.key` and press "Check again". The secret never
    passes through the browser.
 3. **No profile.** The app asks for a handle and an optional bio, with the
-   handle from the first step filled in, as the name of the repository has it, and
-   says what becomes public. "Save and publish" signs the profile and publishes it.
+   handle from the first step filled in, or the one that the name of the
+   repository has, and says what becomes public. "Save and publish" signs the profile and publishes it.
 4. **Not published.** The profile is saved, and did not reach the host. The
    app says why, and "Publish your profile" runs the same code as
    `nntp2 repository publish --only profile`. Nothing can be posted, and nobody
@@ -1433,7 +1439,8 @@ the Preferences page can be opened before then:
    Its address is always one they can read with no sign-in, whichever you push
    to. If `me/` has only an SSH address that says nothing about that one, the
    page shows the commands that add it.
-   Under that is where you publish: how this computer publishes there, "Test",
+   Under that is "Where you publish", which tests nothing until you ask: the
+   name of the place, the address people read you at, how this computer publishes there, "Test",
    which runs the same checks as `nntp2 repository test`, and "Move to another place", as
    [Moving to another place](#moving-to-another-place) says. While you move, it
    shows both addresses, who still reads the old one, and "Stop publishing to
@@ -1459,7 +1466,7 @@ The page has three parts:
    without publishing, and what stops a publish if something does. While
    something waits, "Publish" and "Fetch and publish" are beside it. "Publish" shows each file that
    is not published, what it is and whether it is new, changed or removed,
-   with the warning, and publishes when you confirm. "Fetch and publish" asks
+   with the warning and the address it goes to, and publishes when you confirm. "Fetch and publish" asks
    the same, then does both. The
    question closes when you answer, and you can go on while it runs. Something
    you write after that waits for the next publish. If something else changed

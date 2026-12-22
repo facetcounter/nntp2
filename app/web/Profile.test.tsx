@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { PROFILE_PUBLIC } from "../../src/privacy.ts";
 import type { PublishState, Status } from "../types.ts";
@@ -47,8 +47,9 @@ describe("setting up", () => {
   test("a repository that the user made can be cloned instead", async () => {
     serve({ status: unready("no-repo") });
     const { user, container } = show(<Setup status={unready("no-repo")} />);
-    expect(container.querySelector("details")!.open).toBe(false);
-    await user.click(screen.getByText("Use a repository you made yourself"));
+    expect(screen.queryByRole("button", { name: "Clone" })).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "A git repository you made yourself" }));
+    expect(screen.queryByRole("button", { name: "Make my repository" })).toBeNull();
     expect(container.querySelector("pre")!.textContent, "the command starts where it has to run").toBe(
       "cd /home/facet/nntp2\ngit clone <git URL> me",
     );
@@ -67,10 +68,48 @@ describe("setting up", () => {
     });
   });
 
+  test("one question asks where posts are kept, and another answer keeps what was typed", async () => {
+    serve({ status: unready("no-repo") });
+    const { user } = show(<Setup status={unready("no-repo")} />);
+    const question = within(screen.getByRole("group", { name: "Where should your posts be kept?" }));
+    const answer = (name: string) => question.getByRole<HTMLInputElement>("radio", { name });
+    expect(question.getAllByRole("radio")).toHaveLength(3);
+    expect(answer("GitHub").checked).toBe(true);
+    const handle = screen.getByRole<HTMLInputElement>("textbox", { name: "Handle" });
+    await user.type(handle, "brianKantor");
+
+    await user.click(answer("A git repository you made yourself"));
+    expect(handle.value).toBe("brianKantor");
+    await user.type(screen.getByRole("textbox", { name: "Git URL" }), "https://example.com/me.git");
+    vi.mocked(api.init).mockRejectedValue(new Error("no such repository"));
+    await user.type(handle, "{Enter}");
+    expect(api.init, "Enter in the handle sends the answer that is chosen").toHaveBeenCalledExactlyOnceWith({
+      location: "https://example.com/me.git",
+    });
+    expect(api.createRepository).not.toHaveBeenCalled();
+
+    await user.click(answer("GitHub"));
+    expect(screen.queryByRole("textbox", { name: "Git URL" })).toBeNull();
+    vi.mocked(api.createRepository).mockRejectedValue(new Error("not signed in to GitHub"));
+    await user.click(screen.getByRole("button", { name: "Make my repository" }));
+    expect(api.createRepository).toHaveBeenCalledExactlyOnceWith("brianKantor-nntp2");
+    await user.click(answer("A git repository you made yourself"));
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Git URL" }).value).toBe("https://example.com/me.git");
+  });
+
+  test("the handle typed first is there when the profile is made, whatever the repository is called", async () => {
+    serve({ status: unready("no-repo") });
+    const { user, rerender } = show(<Setup status={unready("no-repo")} />);
+    await user.type(screen.getByLabelText("Handle"), "brianKantor");
+    rerender(<Setup status={unready("no-key")} />);
+    rerender(<Setup status={{ ...unready("no-profile"), location: "https://example.com/blog.git" }} />);
+    expect(screen.getByLabelText<HTMLInputElement>("Handle").value).toBe("brianKantor");
+  });
+
   test("a bucket or a folder can be set up instead, and the page never asks for the key", async () => {
     serve({ status: unready("no-repo") });
     const { user } = show(<Setup status={unready("no-repo")} />);
-    await user.click(screen.getByText("Publish to a bucket or a web server"));
+    await user.click(screen.getByRole("radio", { name: "A bucket or a web server" }));
     expect(screen.queryByLabelText(/secret/i)).toBeNull();
     const type = (label: string, text: string) => user.type(screen.getByRole("textbox", { name: label }), text);
     await type("Address people read you at", "files+https://pub.example.com/ ");
@@ -172,7 +211,7 @@ describe("setting up", () => {
     }
     const { user } = show(<Page />);
     await screen.findByRole("heading", { name: "Choose a handle" });
-    await user.click(screen.getByText("Use a repository you made yourself"));
+    await user.click(screen.getByRole("radio", { name: "A git repository you made yourself" }));
     serve({ status: unready("no-key") });
     await user.click(screen.getByRole("button", { name: "Check again" }));
     expect(await screen.findByRole("heading", { name: "Set up your key" })).toBeDefined();
