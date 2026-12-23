@@ -2,7 +2,7 @@
  * A target that is a bucket, at any service that speaks the S3 protocol. Signs
  * its own requests, with AWS Signature Version 4. Node only.
  */
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import type { S3Settings, Target } from "./target.ts";
 
 /** What signs in. Neither is ever in a message. */
@@ -143,7 +143,11 @@ export function s3Target(settings: S3Settings, key: S3Key, again: readonly numbe
     top: async () => [...new Set((await names(prefix, true)).map((name) => name.replace(/\/$/, "")))],
     list: async (under) => (await names(`${prefix}${under}/`, false)).map((name) => `${under}/${name}`),
     async get(file) {
-      const answer = await send(`read ${file}`, { method: "GET", url: at(file), headers: {} });
+      const url = at(file);
+      // Google keeps a public file for as long as its `cache-control` says, and gives that copy to its owner too. An
+      // address that is new each time has no copy. S3 ignores a name that starts with "x-".
+      url.search = `x-fresh=${randomUUID()}`;
+      const answer = await send(`read ${file}`, { method: "GET", url, headers: {} });
       if (answer.status !== 404) return new Uint8Array(await answer.arrayBuffer());
       await answer.body?.cancel();
       return undefined;

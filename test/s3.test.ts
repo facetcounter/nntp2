@@ -40,9 +40,13 @@ test("requests are signed as the examples of AWS say", () => {
 
 const KEY = { id: "the-key-id", secret: "the-secret" };
 
-/** A bucket called `posts`, which lists two files at a time. Checks each signature as the service would. */
+/**
+ * A bucket called `posts`, which lists two files at a time. Checks each signature as the service would. Keeps each
+ * file it gave by its whole address and gives that again, also when signed for, as Google Cloud Storage does.
+ */
 async function bucket(t: TestContext, more: Partial<S3Settings> = {}) {
   const held = new Map<string, { body: Buffer; headers: http.IncomingHttpHeaders }>();
+  const cache = new Map<string, Buffer>();
   const asked: string[] = [];
   /** Answers to give in place of the right one, first to last. */
   const instead: { status: number; body?: string; headers?: Record<string, string> }[] = [];
@@ -74,8 +78,9 @@ async function bucket(t: TestContext, more: Partial<S3Settings> = {}) {
       if (req.method === "PUT") held.set(file, { body, headers: req.headers });
       else if (req.method === "DELETE") return void res.writeHead(held.delete(file) ? 204 : 404).end();
       else if (file !== "") {
-        const found = held.get(file);
-        return void res.writeHead(found === undefined ? 404 : 200).end(found?.body);
+        const found = cache.get(req.url!) ?? held.get(file)?.body;
+        if (found !== undefined) cache.set(req.url!, found);
+        return void res.writeHead(found === undefined ? 404 : 200).end(found);
       } else return void res.end(list(url.searchParams));
       res.end();
     });
@@ -126,6 +131,17 @@ test("a bucket is listed, read, written and emptied, under its prefix alone", as
   await target.delete("aa/1.txt");
   await target.delete("aa/1.txt");
   assert.equal(held.has("my posts (1)/aa/1.txt"), false);
+});
+
+test("a file is read as it is now, from a host that keeps old copies", async (t) => {
+  const { target } = await bucket(t);
+  const read = async () => new TextDecoder().decode(await target.get("aa/index.json"));
+  await target.put("aa/index.json", bytes("old"));
+  assert.equal(await read(), "old");
+  await target.put("aa/index.json", bytes("new"));
+  assert.equal(await read(), "new");
+  await target.delete("aa/index.json");
+  assert.equal(await target.get("aa/index.json"), undefined);
 });
 
 test("an image is kept for long and the rest for a minute, and a file is public only when asked", async (t) => {
