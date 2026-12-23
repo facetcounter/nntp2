@@ -3,14 +3,15 @@
  * Worked out from addresses alone, so it uses no network and runs no program.
  * Runs in a browser.
  */
-import { githubRepository, isSsh, type OwnAddresses, publicAddress } from "./githubaddress.ts";
+import { gitHost, githubRepository, isSsh, type OwnAddresses, publicAddress } from "./githubaddress.ts";
 import { filesAt, isStatic } from "./staticaddress.ts";
 import type { TargetSettings } from "./targets/target.ts";
 import type { Destination } from "./views.ts";
 
-/** How a push to `to` is signed in. With `token`, there is one for GitHub in `.env`. */
-export function signInFor(to: string, token: boolean): Destination["signIn"] {
-  if (token && githubRepository(to) !== undefined) return "token";
+/** How a push to `to` is signed in. `tokens` are the hosts that `.env` has a token for. */
+export function signInFor(to: string, tokens: ReadonlySet<string>): Destination["signIn"] {
+  const host = githubRepository(to) === undefined ? gitHost(to) : "github.com";
+  if (host !== undefined && tokens.has(host)) return "token";
   if (isSsh(to)) return "ssh";
   return isWeb(to) ? "git" : "none";
 }
@@ -32,12 +33,12 @@ const SIGNS_IN: Readonly<Record<Destination["signIn"], string>> = {
  */
 export function destinationOf(
   { location: origin, push }: OwnAddresses,
-  token: boolean,
+  tokens: ReadonlySet<string>,
   target?: TargetSettings,
 ): Destination {
   if (isStatic(origin)) return staticDestination(origin, target);
   const to = push ?? origin;
-  const signIn = signInFor(to, token);
+  const signIn = signInFor(to, tokens);
   // Git uses a token over HTTPS only, also for an SSH address.
   const over = signIn === "token" || isWeb(to) ? " over HTTPS" : signIn === "ssh" ? " over SSH" : "";
   const readAt = publicAddress(origin);

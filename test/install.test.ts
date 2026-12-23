@@ -202,7 +202,7 @@ test("install leaves Homebrew alone when every tool is here, however it was inst
 const ACTIVATE = /^eval "\$\(.*\/mise activate zsh\)"$/m;
 
 test("at a terminal, yes to everything sets up the shell, signs in, and starts the app", () => {
-  const { status, stdout, calls, rc } = run(["git", "gh", "mise"], {}, "\ny\n", "alias x=y");
+  const { status, stdout, calls, rc } = run(["git", "gh", "mise"], {}, "\ny\ny\n", "alias x=y");
   assert.equal(status, 0, stdout);
   assert.match(rc, /^alias x=y\n/, "what was there stays");
   assert.match(rc, ACTIVATE);
@@ -218,13 +218,23 @@ test("at a terminal, yes to everything sets up the shell, signs in, and starts t
 });
 
 test("no to everything changes nothing, lists what is left, and starts the app without asking", () => {
-  const { status, stdout, calls, rc } = run(["git", "gh", "mise"], {}, "n\nn\n", "");
+  const { status, stdout, calls, rc } = run(["git", "gh", "mise"], {}, "n\ny\nn\n", "");
   assert.equal(status, 0, stdout);
   assert.equal(rc, "");
   assert.doesNotMatch(calls, /^gh/m);
   assert.match(stdout, /Left for you to do:\n {2}Add this line.*\n {2}Sign in to GitHub/);
   assert.doesNotMatch(stdout, /Start the app now/);
   assert.match(calls, /^mise exec -- npm start$/m);
+});
+
+test("posts on another git host skip signing in to GitHub, which is not left to do", () => {
+  const { status, stdout, calls } = run(["git", "gh", "mise"], { MISE_SHELL: "zsh" }, "n\n");
+  assert.equal(status, 0, stdout);
+  assert.match(stdout, /Will they be on GitHub\?/);
+  assert.doesNotMatch(calls, /^gh auth login/m);
+  assert.doesNotMatch(stdout, /github\.com\/signup|Sign in to GitHub/);
+  assert.match(stdout, /The app says what your git host needs/);
+  assert.match(stdout, /^Ready\.$/m);
 });
 
 test("with no terminal, the app is not started", () => {
@@ -234,15 +244,16 @@ test("with no terminal, the app is not started", () => {
 });
 
 test("a gh that cannot ask for a token that lasts signs in without asking for one", () => {
-  const { status, stdout, calls } = run(["git", "gh", "mise"], { MISE_SHELL: "zsh", OLD_GH: "yes" }, "y\n");
+  const { status, stdout, calls } = run(["git", "gh", "mise"], { MISE_SHELL: "zsh", OLD_GH: "yes" }, "y\ny\n");
   assert.equal(status, 0, stdout);
   assert.match(calls, /^gh auth login --hostname github\.com --git-protocol https --web$/m);
 });
 
 test("a sign-in that fails is left to do, and git is not set up with it", () => {
   const env = { MISE_SHELL: "zsh", NO_LOGIN: "yes" };
-  const { status, stdout, calls } = run(["git", "gh", "mise"], env, "y\nn\n");
+  const { status, stdout, calls } = run(["git", "gh", "mise"], env, "y\ny\nn\n");
   assert.equal(status, 0, stdout);
+  assert.match(calls, /^gh auth login/m);
   assert.doesNotMatch(calls, /setup-git/);
   assert.match(stdout, /Left for you to do:\n {2}Sign in to GitHub/);
 });
@@ -285,7 +296,7 @@ test("with bash on a Mac, the line goes into the first file that bash reads", ()
 });
 
 test("a startup file that cannot be written is left to do, and the rest goes on", () => {
-  const { status, stdout, calls } = run(ALL, { ZDOTDIR: "/nowhere" }, "y\ny\nn\n");
+  const { status, stdout, calls } = run(ALL, { ZDOTDIR: "/nowhere" }, "y\ny\ny\nn\n");
   assert.equal(status, 0, stdout);
   assert.match(stdout, /\/nowhere\/\.zshrc cannot be written to/);
   assert.match(calls, /^gh auth login/m);
@@ -321,7 +332,7 @@ test("it does not ask for Homebrew when every tool is here", () => {
 });
 
 test("setting up git is left to do when it fails, and offered again the next time", () => {
-  const failed = run(ALL, { MISE_SHELL: "zsh", NO_SETUP: "yes" }, "y\nn\n");
+  const failed = run(ALL, { MISE_SHELL: "zsh", NO_SETUP: "yes" }, "y\ny\nn\n");
   assert.equal(failed.status, 0, failed.stdout);
   assert.match(failed.stdout, /Left for you to do:\n {2}Sign git in to GitHub: {2}gh auth setup-git/);
 

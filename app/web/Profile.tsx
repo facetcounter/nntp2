@@ -239,6 +239,7 @@ function Steps({ at }: { at: number }) {
 /** The answers to "Where should your posts be kept?", which a move asks too. */
 export const PLACES = [
   ["github", "GitHub"],
+  ["codeberg", "Codeberg"],
   ["own", "A git repository you made yourself"],
   ["static", "A bucket or a web server"],
   ["sftp", "A web server, with SFTP"],
@@ -260,7 +261,12 @@ function NoRepo(props: { status: You; handle: string; onHandle: (handle: string)
       <Steps at={0} />
       <p>Your handle is the name people see on your posts.</p>
       {/* Only the repository that the app makes is named after it. The other answers can do without. */}
-      <HandleField value={handle} onChange={onHandle} form={form(kind).id} required={kind === "github"} />
+      <HandleField
+        value={handle}
+        onChange={onHandle}
+        form={form(kind).id}
+        required={kind === "github" || kind === "codeberg"}
+      />
       <Choices legend="Where should your posts be kept?" one>
         {PLACES.map(([of, name]) => (
           <Choice key={of} chosen={kind === of} onChange={() => setKind(of)}>
@@ -268,7 +274,13 @@ function NoRepo(props: { status: You; handle: string; onHandle: (handle: string)
           </Choice>
         ))}
       </Choices>
-      <OnGitHub {...form("github")} handle={handle} />
+      {/* One form for both hosts, which has nothing typed in it to keep. */}
+      <OnHost
+        key={kind === "codeberg" ? "codeberg" : "github"}
+        {...form(kind === "codeberg" ? "codeberg" : "github")}
+        handle={handle}
+        host={kind === "codeberg" ? "codeberg.org" : "github.com"}
+      />
       <OwnRepository {...form("own")} status={status} />
       <StaticPlace {...form("static")} />
       <SftpPlace {...form("sftp")} />
@@ -282,27 +294,35 @@ interface PlaceForm {
   readonly hidden: boolean;
 }
 
-/** Makes a repository on GitHub, named after the handle. */
-function OnGitHub({ id, hidden, handle }: PlaceForm & { handle: string }) {
+/** Makes a repository on GitHub or on Codeberg, named after the handle. */
+function OnHost({ id, hidden, handle, host }: PlaceForm & { handle: string; host: "github.com" | "codeberg.org" }) {
   const create = useCreateRepository();
+  const name = host === "github.com" ? "GitHub" : "Codeberg";
   return (
     <form
       id={id}
       hidden={hidden}
       onSubmit={(e) => {
         e.preventDefault();
-        create.mutate(repositoryName(handle.trim()));
+        create.mutate({ name: repositoryName(handle.trim()), host });
       }}
     >
       <p>
-        Your posts are kept in a public repository of your own on GitHub, which is where people read them from. This
-        makes it for you, in the account this computer is signed in to:{" "}
+        Your posts are kept in a public repository of your own on {name}, which is where people read them from. This
+        makes it for you, in the account{" "}
+        {host === "github.com" ? "this computer is signed in to" : "of the token in .env"}:{" "}
         <code>{repositoryName(handle.trim() || "<handle>")}</code>. If you have one by that name already, it is used.
       </p>
       <Hint>
-        The two names do not have to match, and neither has to match your GitHub account. You can change your handle at
+        The two names do not have to match, and neither has to match your {name} account. You can change your handle at
         any time, and the repository keeps the name it has.
       </Hint>
+      {host !== "github.com" && (
+        <Hint>
+          It needs a token for {name} in <code>.env</code>, as <code>NNTP2_HOST_TOKENS={host}=&lt;token&gt;</code>.{" "}
+          <code>.env.example</code> says how to make one. Publishing then uses it, or an SSH key you added there.
+        </Hint>
+      )}
       <ErrorText error={create.error} />
       <Actions>
         <Button type="submit" disabled={create.isPending}>

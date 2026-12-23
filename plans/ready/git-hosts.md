@@ -63,7 +63,8 @@ why that plan comes first.
 3. `quietEnv` in `src/git.ts` sets up each host as it does GitHub: the token
    is given to that host alone, over HTTPS, and comes from the environment,
    so that it is never in a URL, a file, an argument or what git prints.
-   `git@<host>:` addresses go over HTTPS when the host has a token. This is
+   `git@<host>:` and `ssh://git@<host>/` addresses go over HTTPS when the host
+   has a token. Codeberg's `ssh_url` is the second kind. This is
    for pushing to the user's own repository, and reading never gets a token.
 4. The token is how `forgejo.ts` signs in, and is the only way. With no token
    for the host, `repository create` says which page of Codeberg makes one,
@@ -103,12 +104,21 @@ why that plan comes first.
 
 1. Try it by hand first, with an account on Codeberg: make a token and a
    repository, then `repository init`, publish, connect and pull, over HTTPS
-   and over SSH. Fix what fails.
-2. Tokens for each host, in `src/config.ts` and `src/git.ts`.
+   and over SSH. Fix what fails. Over SSH nothing failed: `repository init`
+   with the HTTPS address and `--push` with the SSH one, a publish, Phil on
+   GitHub following and pulling, and a post removed, as `codebergTest` in
+   nntp2-hosting-test. Over HTTPS it needs step 2.
+2. Tokens for each host, in `src/config.ts` and `src/git.ts`. Built: a
+   dry-run push to Codeberg signs in with its token, to the HTTPS address and
+   to the SSH one, as `x-access-token`, and a wrong token is refused. A round
+   of `codebergTest` passes with the token and with SSH turned off.
 3. `src/hosts/`, with GitHub moved and nothing else changed. The tests of
-   `repository create` still pass.
+   `repository create` still pass. Built.
 4. `forgejo.ts`, and `host` in `repository create`, its command and its route.
-5. The setup screen, the messages and the installer.
+   Built. A repository it makes keeps `ssh_url` as the address to push to, so
+   that a token sends it over HTTPS and an SSH key without a token works too.
+5. The setup screen, the messages and the installer. Built. Left: "Done
+   when", by hand in the app.
 
 ## Tests
 

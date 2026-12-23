@@ -46,17 +46,20 @@ place of steps 1 and 2.
       password you log in to your computer with.
    2. It adds the lines to your terminal's startup file that let it find
       those tools.
-   3. It signs you in to GitHub, the website that will hold your posts. If
-      you have no account, [make one](https://github.com/signup) first. It is
-      free.
+   3. It asks whether your posts will be on GitHub, and then signs you in
+      to it. If you have no account, [make one](https://github.com/signup)
+      first. It is free. For Codeberg, or another git host, answer no: the
+      app says what it needs.
    4. It starts the app.
 
    It lists anything that is left to do. It is safe to paste the line again:
    it then gets the newest version of nntp2, and leaves your posts and your
    key alone. Stop the app first, with Ctrl-C.
 3. Open <http://localhost:4000>. The app asks for a handle, makes a public
-   repository on GitHub for your posts, creates your identity, and publishes
-   your profile: your handle, what you say about yourself and your public key.
+   repository on GitHub or on [Codeberg](https://codeberg.org) for your posts,
+   creates your identity, and publishes your profile: your handle, what you
+   say about yourself and your public key. Codeberg needs a token in `.env`,
+   as ["A token for a git host"](#a-token-for-a-git-host) says.
 4. Back up `me/identity.key` somewhere private. It is your identity, and
    nobody can reset it.
 5. Write a post and press "Publish", or choose under "Preferences" to publish
@@ -148,12 +151,13 @@ you: its address is in their profiles, and renaming it changes that.
 
 ### Without the GitHub command-line tool
 
-The app makes the repository with `gh`, which the script installs. You can
-make it yourself instead, on GitHub or any other git host: public, with
+The app makes the repository on GitHub with `gh`, which the script installs,
+and on Codeberg with a token. You can make it yourself instead, on GitHub or
+any other git host, such as GitLab or a server of your own: public, with
 nothing in it. Under "Where should your posts be kept?", choose "A git
 repository you made yourself", and paste its `https://` address. That is where people read you, with no sign-in. Only publishing
 needs one, and it goes through git, so anything that signs git in works:
-`gh auth login`, an SSH key, or [a token](#a-github-token). With an SSH key,
+`gh auth login`, an SSH key, or [a token](#a-token-for-a-git-host). With an SSH key,
 give the SSH address too, as the address to push to. `nntp2 repository test`
 says whether both work.
 
@@ -926,7 +930,7 @@ src/staticcopy.ts filling the copy of someone who publishes on a static host (No
 src/targets/     where the files of someone who publishes to a static host are put: a folder, a bucket, or a web server with SFTP (Node only)
 src/atonce.ts    doing a few things at once, until one fails
 src/config.ts    configuration, and the secrets in .env (command-line tool only)
-src/github.ts    what only GitHub can do: making your content repository, listing an account's (Node only)
+src/hosts/       the git hosts that can make your content repository, and what only GitHub can do (Node only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
 src/files.ts     whether a file is there, moving a folder, and names Windows refuses (Node only)
 src/own/         your own content, one file for each part of it (Node only)
@@ -1010,7 +1014,7 @@ nntp2 identity create                          create your key
 nntp2 identity show                            show who you are, and the next step of setting up
 nntp2 identity set [--handle <h>] [--bio <text>] [--yes]
                                                change your handle or your bio, sign your profile and publish it
-nntp2 repository create <name>                 make your content repository on GitHub, and clone it into me/
+nntp2 repository create <name> [--host <host>] make your content repository on GitHub or Codeberg, and clone it into me/
 nntp2 repository init <files+https-url> --directory <path>
                                                set up me/ to publish to a folder on a web server
 nntp2 repository init <files+https-url> --endpoint <url> --region <r> --bucket <b>
@@ -1102,7 +1106,13 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
 
 1. `repository create` makes a public repository called `<name>` in the
    GitHub account that `gh` is signed in to, then does what
-   `repository init` does with it. If the account has one by that name, it
+   `repository init` does with it. With `--host codeberg.org` it makes it on
+   Codeberg instead, in the account of the token for `codeberg.org` in
+   `NNTP2_HOST_TOKENS`, and asks over HTTPS alone. People read the
+   `https://` address, and it pushes to the SSH one, which git sends over
+   HTTPS with the token, or over SSH with a key and no token. Any other host
+   is refused: make the repository there, and give its URL to
+   `repository init`. If the account has one by that name, it
    makes nothing and uses that, so it also sets up another computer, and can
    be run again if it failed. It refuses a private repository, which nobody
    could read. By convention `<name>` is `<handle>-nntp2`.
@@ -2078,10 +2088,12 @@ None of the three can be or hold another.
 To change a setting on your machine, create `config/local.json` with just the
 values that differ. Git ignores it.
 
-#### A GitHub token
+#### A token for a git host
 
-On a machine where git is not signed in to GitHub, publishing needs a personal
-access token in `.env`, at the root of this repository. Reading never needs one:
+On a machine where git is not signed in to your git host, publishing needs a
+token in `.env`, at the root of this repository: `NNTP2_GITHUB_TOKEN` for
+GitHub, and `NNTP2_HOST_TOKENS` for any other, as `<host>=<token>` with a
+space between them, such as `codeberg.org=<token>`. Reading never needs one:
 
 ```
 cp .env.example .env
@@ -2089,15 +2101,17 @@ cp .env.example .env
 
 1. [.env.example](.env.example) says how to make the token and what it may
    do. Git ignores `.env`. Keep the token out of `config/`.
-2. Restart the app after changing `.env`. `NNTP2_GITHUB_TOKEN` in the
-   environment wins over the file.
-3. With a token, `repository publish` pushes to github.com over HTTPS and uses
+2. Restart the app after changing `.env`. Either in the environment wins
+   over the file.
+3. With a token, `repository publish` pushes to that host over HTTPS and uses
    the token instead of your SSH key or `gh`, also when the address to push to
-   is a `git@github.com:` one. If the token fails, nothing else is tried. The
-   token is used for nothing but changing your own repository, and other hosts
-   are never given it.
+   is a `git@<host>:` or `ssh://git@<host>/` one. If the token fails, nothing
+   else is tried. A token is used for nothing but changing your own
+   repository, and other hosts are never given it. `github.com` goes in
+   `NNTP2_GITHUB_TOKEN`, and is refused in `NNTP2_HOST_TOKENS`.
 4. Only the tools use it. A `git` command you run yourself
-   does not, and `repository create` needs `gh auth login`.
+   does not, and `repository create` on GitHub needs `gh auth login`.
+   On Codeberg it signs in with the token alone.
 5. Every user run from this checkout uses the same token, so for simulated
    users it must cover each of their repositories. A worktree needs a
    `.env` of its own.

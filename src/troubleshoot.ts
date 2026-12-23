@@ -19,7 +19,7 @@ import {
   refsAt,
   wasHere,
 } from "./git.ts";
-import { unreachable } from "./github.ts";
+import { unreachable } from "./hosts/github.ts";
 import { githubRepository, readingAddress, sameAddress, separateAddresses } from "./githubaddress.ts";
 import { isStatic } from "./staticaddress.ts";
 import { hasTree } from "./staticcopy.ts";
@@ -354,7 +354,7 @@ function pushFix(meDir: string, { name, signIn }: Destination, refused: string):
     case "git":
       return name === "GitHub"
         ? `${address}\nThe sign-in that git has is used. Run "gh auth login", then "gh auth setup-git".`
-        : `${address}\nThe sign-in that git has is used. Sign in to ${name} with git in a terminal, and have git keep the sign-in.`;
+        : `${address}\nThe sign-in that git has is used. Put a token for ${name} in .env, as .env.example says, or sign in to it with git in a terminal and have git keep the sign-in.`;
     case "key":
     case "none":
       return address;

@@ -241,7 +241,7 @@ const NPM_TIMEOUT = 10 * 60_000;
 
 function npmCi(dir: string, env: NodeJS.ProcessEnv): Promise<void> {
   // A package can run a script when it is installed, and has no business with the token.
-  const without = { ...env, NNTP2_GITHUB_TOKEN: undefined };
+  const without = { ...env, NNTP2_GITHUB_TOKEN: undefined, NNTP2_HOST_TOKENS: undefined };
   const options = { cwd: dir, env: without, timeout: NPM_TIMEOUT, maxBuffer: 64 * 1024 * 1024 };
   return new Promise((resolve, reject) => {
     execFile("npm", ["ci", "--no-audit", "--no-fund"], options, (error, _stdout, stderr) => {

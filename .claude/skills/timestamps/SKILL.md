@@ -30,7 +30,7 @@ read by people in every zone.
    They give the zone of the server.
 6. When a message made in `src/` has to say when, say how long:
    "Try again in 12 minutes." That is true in every zone, as `tryAgain` in
-   `src/github.ts` does. A clock time goes to the page as a field, and the
+   `src/hosts/github.ts` does. A clock time goes to the page as a field, and the
    page formats it.
 
 ## Reading and comparing

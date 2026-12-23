@@ -19,20 +19,20 @@ test("GitHub is described over HTTPS, over SSH and with a token, always read at 
   const web = "git push over HTTPS, to github.com/philLapsley/philLapsley-nntp2.git";
   const ssh = "git push over SSH, to github.com:philLapsley/philLapsley-nntp2.git";
   const git = "the sign-in that git has on this computer";
-  assert.deepEqual(destinationOf({ location: HTTPS }, false), {
+  assert.deepEqual(destinationOf({ location: HTTPS }, new Set()), {
     ...github,
     publishesWith: web,
     signIn: "git",
     signsInWith: git,
   });
   for (const addresses of [{ location: HTTPS, push: SSH }, { location: SSH }]) {
-    assert.deepEqual(destinationOf(addresses, false), {
+    assert.deepEqual(destinationOf(addresses, new Set()), {
       ...github,
       publishesWith: ssh,
       signIn: "ssh",
       signsInWith: "an SSH key",
     });
-    const { signsInWith, publishesWith } = destinationOf(addresses, true);
+    const { signsInWith, publishesWith } = destinationOf(addresses, new Set(["github.com"]));
     assert.equal(signsInWith, "the token in .env");
     assert.match(publishesWith, /^git push over HTTPS/, "git uses a token over HTTPS only");
   }
@@ -40,17 +40,30 @@ test("GitHub is described over HTTPS, over SSH and with a token, always read at 
 
 test("another host has its own name, and the token is never for it", () => {
   const location = "https://gitlab.com/phil/x.git";
-  assert.deepEqual(destinationOf({ location }, true), {
+  assert.deepEqual(destinationOf({ location }, new Set(["github.com"])), {
     name: "gitlab.com",
     readAt: location,
     publishesWith: "git push over HTTPS, to gitlab.com/phil/x.git",
     signIn: "git",
     signsInWith: "the sign-in that git has on this computer",
   });
-  const two = destinationOf({ location, push: "ssh://git@gitlab.com:22/phil/x.git" }, true);
+  const two = destinationOf({ location, push: "ssh://git@gitlab.com:22/phil/x.git" }, new Set(["github.com"]));
   assert.deepEqual([two.name, two.readAt, two.signIn], ["gitlab.com", location, "ssh"]);
   assert.equal(two.publishesWith, "git push over SSH, to gitlab.com:22/phil/x.git");
-  assert.equal(destinationOf({ location: "git@gitlab.com:phil/x.git" }, false).readAt, undefined);
+  assert.equal(destinationOf({ location: "git@gitlab.com:phil/x.git" }, new Set()).readAt, undefined);
+});
+
+test("another host with a token of its own signs in with it over HTTPS, also for an SSH address", () => {
+  const location = "https://codeberg.org/philLapsley/philLapsley-nntp2.git";
+  for (const push of [undefined, "ssh://git@codeberg.org/philLapsley/philLapsley-nntp2.git"]) {
+    const one = destinationOf({ location, ...(push === undefined ? {} : { push }) }, new Set(["codeberg.org"]));
+    assert.deepEqual(
+      [one.name, one.readAt, one.signIn, one.signsInWith],
+      ["codeberg.org", location, "token", "the token in .env"],
+    );
+    assert.match(one.publishesWith, /^git push over HTTPS, to /);
+  }
+  assert.equal(destinationOf({ location }, new Set(["evilcodeberg.org", "github.com"])).signIn, "git");
 });
 
 test("no user name and no password is in the description, whatever was typed into git's settings", async () => {
@@ -159,7 +172,7 @@ test("a web server with SFTP is described with sftp, the user and the host, and 
     user: "brianKantor",
     folder: "example.com/nntp2",
   } as const;
-  assert.deepEqual(destinationOf({ location: "files+https://example.com/nntp2/" }, true, target), {
+  assert.deepEqual(destinationOf({ location: "files+https://example.com/nntp2/" }, new Set(["github.com"]), target), {
     name: "example.com",
     readAt: "files+https://example.com/nntp2/",
     publishesWith: "sftp, as brianKantor, to example.com/nntp2 on ssh.example.com",

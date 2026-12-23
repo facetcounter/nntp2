@@ -876,7 +876,7 @@ says how to choose.
 
 | In the app | Command |
 |------------|---------|
-| "Make my repository" | `repository create <handle>-nntp2` |
+| "Make my repository" | `repository create <handle>-nntp2`, with `--host codeberg.org` under "Codeberg" |
 | "Clone" | `repository init <git-url>`, with `--push <git-url>` if you push to another address |
 | "Set up", under "A bucket or a web server" | `repository init <files+https-url> --directory <path>`, or `--endpoint <url> --region <r> --bucket <b>` |
 | "Test", under "Where you publish" | `repository test` |

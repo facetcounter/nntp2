@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   gitAddress,
+  gitHost,
   githubRepository,
   ownAddresses,
   publicAddress,
@@ -162,4 +163,20 @@ test("your two addresses come from the one you give, or from both", () => {
       (e) => e instanceof Error && /has a password in it/.test(e.message) && !e.message.includes("ghp_secret"),
     );
   }
+});
+
+test("the host of an address is the one git reaches, over HTTPS or SSH, and of nothing else", () => {
+  const cases: [string, string | undefined][] = [
+    ["https://codeberg.org/philLapsley/philLapsley-nntp2.git", "codeberg.org"],
+    ["https://Codeberg.ORG/philLapsley/philLapsley-nntp2.git", "codeberg.org"],
+    ["https://git.example.org:8443/phil/x.git", "git.example.org:8443"],
+    ["git@codeberg.org:philLapsley/philLapsley-nntp2.git", "codeberg.org"],
+    ["codeberg.org:philLapsley/philLapsley-nntp2.git", "codeberg.org"],
+    ["ssh://git@codeberg.org/philLapsley/philLapsley-nntp2.git", "codeberg.org"],
+    ["ssh://git@codeberg.org:2222/philLapsley/philLapsley-nntp2.git", "codeberg.org"],
+    ["http://codeberg.org/philLapsley/philLapsley-nntp2.git", undefined],
+    ["/srv/git/phil", undefined],
+    ["files+https://example.org/phil/", undefined],
+  ];
+  for (const [address, host] of cases) assert.equal(gitHost(address), host, address);
 });

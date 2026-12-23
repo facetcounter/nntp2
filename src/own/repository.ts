@@ -14,7 +14,6 @@ import {
   committedBytes,
   committedTopLevel,
   hasCommits,
-  hasToken,
   headCommit,
   isPublished,
   isRepository,
@@ -23,6 +22,7 @@ import {
   pushUrl,
   remoteUrl,
   setPushUrl,
+  tokenHosts,
 } from "../git.ts";
 import { type OwnAddresses, publicAddress } from "../githubaddress.ts";
 import { NotServed } from "../fetchfile.ts";
@@ -182,7 +182,7 @@ function checkContentRepository(meDir: string, url: string): void {
       : `it holds ${trees.length} users' trees`;
   throw new Error(
     `${url} is not a content repository: ${what}. Give the URL of your own <handle>-nntp2 repository, ` +
-      "created empty on GitHub with no README, license or .gitignore.",
+      "created empty on your git host with no README, license or .gitignore.",
   );
 }
 
@@ -237,7 +237,11 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
     ...(origin === undefined
       ? {}
       : {
-          destination: destinationOf({ location: origin, ...(push === undefined ? {} : { push }) }, hasToken(), target),
+          destination: destinationOf(
+            { location: origin, ...(push === undefined ? {} : { push }) },
+            tokenHosts(),
+            target,
+          ),
         }),
     ...(origin === undefined || location !== undefined ? {} : { unreadableOrigin: origin }),
   };

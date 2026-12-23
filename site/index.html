@@ -119,13 +119,14 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/facetcounter/nntp2/main/
               <a href="https://github.com/facetcounter/nntp2/blob/main/install/get.ps1">read that script</a> too.
             </li>
             <li>
-              Follow what it says. It installs the tools nntp2 uses, signs you in to GitHub, which will hold your posts,
-              and starts the app. It asks before each thing that matters. If you have no GitHub account,
+              Follow what it says. It installs the tools nntp2 uses, signs you in to GitHub if your posts will be kept
+              there, and starts the app. It asks before each thing that matters. If you have no GitHub account,
               <a href="https://github.com/signup">make one</a> first. It is free.
             </li>
             <li>
               Open <a href="http://localhost:4000">localhost:4000</a> and choose a handle. The app makes your key pair
-              and a public repository on GitHub for your posts, and publishes your profile.
+              and a public repository on GitHub or on Codeberg for your posts, and publishes your profile. Codeberg
+              needs a token, as the README says.
             </li>
             <li>
               Back up the file <code>me/identity.key</code> somewhere private. It is your private key:

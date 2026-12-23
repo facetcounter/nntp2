@@ -166,7 +166,13 @@ const SIGNED = { key: `${ME}/after/1`, feed: after.feed };
 const PHILS = "https://example.com/phil.git";
 
 const CHANGES = [
-  change("useCreateRepository", useCreateRepository, api.createRepository, "facetcounter-test-nntp2", "status"),
+  change(
+    "useCreateRepository",
+    useCreateRepository,
+    api.createRepository,
+    { name: "facetcounter-test-nntp2", host: "github.com" as const },
+    "status",
+  ),
   change("useInit", useInit, api.init, { location: PHILS }, "status"),
   change("useKeygen", useKeygen, api.keygen, undefined, "status"),
   change("useSetProfile", useSetProfile, api.profile, { handle: "facetcounter-test", bio: "" }, "status"),

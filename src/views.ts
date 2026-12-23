@@ -91,8 +91,10 @@ export interface MovedRepository extends Status {
 
 /** What `repository create` gives: the user's status, and whether the repository had to be made. */
 export interface CreatedRepository extends Status {
-  /** False when GitHub had it already, and it was only cloned. */
+  /** False when the host had it already, and it was only cloned. */
   readonly created: boolean;
+  /** The host's name, such as "GitHub". */
+  readonly host: string;
 }
 
 export interface ConnectionView {

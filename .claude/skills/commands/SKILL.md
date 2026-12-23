@@ -21,13 +21,22 @@ What a command is called, what it takes and how it prints are in the
    three take every path as an argument and never import `src/config.ts`.
    Tests then point them anywhere, and simulated users need nothing more
    than different paths.
-3. `src/github.ts` is the only file that runs `gh` or calls GitHub's API. It
+3. `src/hosts/` holds the git hosts that can make the user's repository. Each
+   is a `GitHost`, from `src/hosts/host.ts`: the account that is signed in,
+   finding a repository and making one. `repository create` takes them from
+   `MAKERS` in `src/hosts/hosts.ts`, by the host's name, and names the host
+   in its messages with `name`. `src/hosts/forgejo.ts` is Codeberg, through
+   Forgejo's API: it signs in with the host's token alone, asks over HTTPS
+   alone, with `httpsOnly`, and follows no redirect, which would give the
+   token to another address. Its tests run against a small server, in
+   `test/forgejo.test.ts`, and nothing turns the check for HTTPS off.
+   `src/hosts/github.ts` is the only file that runs `gh` or calls GitHub's API. It
    uses `gh` only to make the user's repository. It lists an account's and tests
    whether GitHub answers through the API, with no sign-in. Everything else
    works with any git host, so do not build on GitHub anywhere else. The
    exceptions are `src/githubaddress.ts`, which knows GitHub's addresses, and
    `src/git.ts`, where `anonymousEnv` reads an SSH address on GitHub over HTTPS
-   and the token is for GitHub alone. A test never reaches GitHub: put a
+   and `quietEnv`, which gives `NNTP2_GITHUB_TOKEN` to github.com. A test never reaches GitHub: put a
    stand-in for `gh` on `PATH`, as `withGitHub` in `test/verbs.test.ts` does.
    `computer` in `test/reading.test.ts` mocks `fetch`, and serves local
    repositories at addresses on GitHub.
@@ -79,7 +88,10 @@ What a command is called, what it takes and how it prints are in the
    password. Read them with `remoteUrl` and `pushUrl`, and not with
    `git remote get-url`, which applies the user's own `insteadOf` rules.
 11. Give git a secret only through the environment, as `quietEnv` does with
-   the GitHub token. Never put one in a URL, an argument or git's
+   each token. A token goes to its own host alone: `NNTP2_GITHUB_TOKEN` to
+   github.com, and each in `NNTP2_HOST_TOKENS` to the host named with it, with
+   a credential helper for that host and nothing for a host whose name ends
+   or begins the same. `withoutToken` takes all of them out for reading. Never put one in a URL, an argument or git's
    configuration files: git prints URLs in its errors, and other programs
    can read the rest.
 12. Put any shape that the local app's front end also needs in
@@ -115,7 +127,7 @@ What a command is called, what it takes and how it prints are in the
 18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/copies.ts`, `src/fetchfile.ts`,
    `src/staticcopy.ts`, `src/targets/directory.ts`, `src/targets/s3.ts`, `src/targets/sftp.ts`, `src/ghosts.ts`,
    `src/groups.ts`, `src/since.ts`, `src/tree.ts`,
-   `src/troubleshoot.ts`, `src/update.ts`, `src/github.ts` and `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
+   `src/troubleshoot.ts`, `src/update.ts`, `src/hosts/` and `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
    builds the feed from items already read, must still run in a browser. See the
    [structure skill](../structure/SKILL.md).
 19. Each run of git costs about 30 ms to start, and most block the whole

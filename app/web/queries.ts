@@ -123,7 +123,7 @@ async function replace(client: QueryClient, key: QueryKey, state: unknown): Prom
 
 export const useCreateRepository = () =>
   useChange(STATUS, api.createRepository, {
-    doing: "Setting up your content repository on GitHub…",
+    doing: "Setting up your content repository…",
     failed: "Could not set up your content repository.",
     done: "Your content repository is ready.",
   });

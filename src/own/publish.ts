@@ -119,7 +119,7 @@ async function stateAndTree(
   if (tree.size > LARGE_TREE) {
     warnings.push(
       `Everything you publish comes to ${sizeText(tree.size)}. Everyone who reads you copies all of it, ` +
-        "and GitHub asks for repositories under about 1 GB.",
+        "and your git host may ask for repositories under about 1 GB.",
     );
   }
   const formats = [...(tree.profile === undefined ? [] : [tree.profile]), ...tree.items].map((file) => file.format);
