@@ -344,7 +344,9 @@ What the user sees is under "Publishing to a static host" in the
    address, which can be a CDN with an old one. Stop with `PublishedElsewhere`
    when it is of no commit that this computer sent. Do not accept one of any
    older published commit: another computer can have gone back to that content
-   by deleting a post, and the upload would bring the post back.
+   by deleting a post, and the upload would bring the post back. A host can
+   keep old copies too: `get` in `src/targets/s3.ts` asks for a new address
+   each time, so that Google Cloud Storage does not give one.
 4. Delete only under `<public key>/`. The rest of the place can be someone's site.
 5. A target only lists, gets, puts and deletes. Add a kind as a file in
    `src/targets/`, with its settings in `targetFrom`. It decides nothing about
