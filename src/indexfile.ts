@@ -94,7 +94,7 @@ function claims(item: Item) {
 
 const HASH = /^[0-9a-f]{64}$/;
 /** An image of a kind that this code may not know. */
-const ANY_FILE = /^[0-9a-f]{64}\.[a-z0-9]+$/;
+export const ANY_FILE = /^[0-9a-f]{64}\.[a-z0-9]+$/;
 
 /**
  * Parses the index of the tree of `publicKey`. Checks every name and hash, so

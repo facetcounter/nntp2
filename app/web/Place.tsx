@@ -19,6 +19,7 @@ import { Field } from "./ui/Field.tsx";
 import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PLACES, type PlaceKind, repositoryName } from "./Profile.tsx";
+import { NO_SFTP, SftpFields, sftpRequest } from "./SftpPlace.tsx";
 import { NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
 import { Choice, Choices } from "./ui/Choices.tsx";
 import { Section } from "./ui/Section.tsx";
@@ -138,6 +139,7 @@ function MoveForm({ status }: { status: You }) {
   const [location, setLocation] = useState("");
   const [push, setPush] = useState("");
   const [files, setFiles] = useState(NO_STATIC);
+  const [server, setServer] = useState(NO_SFTP);
   const move = useMoveRepository();
   const typed = (label: string, value: string, set: (v: string) => void, placeholder: string, required = true) => (
     <Field label={label}>
@@ -162,6 +164,7 @@ function MoveForm({ status }: { status: You }) {
           e.preventDefault();
           if (kind === "github") move.mutate({ name: name.trim() });
           else if (kind === "static") move.mutate(staticRequest(files));
+          else if (kind === "sftp") move.mutate(sftpRequest(server));
           else move.mutate({ location: location.trim(), ...(push.trim() === "" ? {} : { push: push.trim() }) });
         }}
       >
@@ -187,6 +190,8 @@ function MoveForm({ status }: { status: You }) {
             </Hint>
             <StaticFields value={files} onChange={setFiles} />
           </>
+        ) : kind === "sftp" ? (
+          <SftpFields value={server} onChange={setServer} />
         ) : (
           <>
             <Hint>

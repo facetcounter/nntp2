@@ -115,7 +115,7 @@ in, make the bucket, make it public. They use the request signing of
 
 1. Netlify and Firebase: [deploy-hosts](deploy-hosts.md) adds them here.
 2. A web server with SFTP, which has nothing to make:
-   [sftp-hosting](sftp-hosting.md).
+   [sftp-hosting](../done/sftp-hosting.md).
 3. Tokens for git hosts, which [git-hosts](git-hosts.md) has.
 4. Signing in through the host's own page in a browser. Each host would
    have to know nntp2 as an app, and nobody runs nntp2 to register one.

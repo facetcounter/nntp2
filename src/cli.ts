@@ -900,12 +900,17 @@ const TARGET_OPTIONS = {
   prefix: { type: "string" },
   "sign-in": { type: "string" },
   "public-read": { type: "boolean" },
+  host: { type: "string" },
+  port: { type: "string" },
+  user: { type: "string" },
+  folder: { type: "string" },
 } as const;
 
 /** The places that `repository init` and `repository move` take. */
 const PLACE_USAGE =
   "<git-url> [--push <git-url>] | <files+https-url> --directory <path> | <files+https-url> --endpoint <url> " +
-  "--region <r> --bucket <b> [--prefix <p>] [--sign-in <NAME>] [--public-read]";
+  "--region <r> --bucket <b> [--prefix <p>] [--sign-in <NAME>] [--public-read] | <files+https-url> --host <h> " +
+  "[--port <n>] --user <u> --folder <path>";
 
 /** The options of a target as a verb takes them. */
 function targetInput<T extends { readonly "sign-in"?: string; readonly "public-read"?: boolean }>({

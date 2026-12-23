@@ -5,7 +5,7 @@ Confirmed: no
 
 ## Where
 
-`src/own/`, `src/profile.ts`.
+`src/own/`, `src/profile.ts`, `src/cli.ts`.
 
 ## What happens
 
@@ -17,3 +17,7 @@ Confirmed: no
    bytes.
 3. No test fails when an item may pass as a profile (`src/profile.ts`).
    Another check covers it today.
+4. `repository publish` on the command line prints the warnings of a publish
+   only while the user moves (`sayPublished` in `src/cli.ts`). After an upload
+   to a static host nobody hears that people do not get the new index, or that
+   a web server kept a file that no tree has. `--json` has them.

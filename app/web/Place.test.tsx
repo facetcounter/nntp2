@@ -116,7 +116,11 @@ test("a move asks where the posts should be kept, with the answers of the first 
   await user.click(await screen.findByText("Move to another place"));
   const question = within(screen.getByRole("group", { name: "Where should your posts be kept?" }));
   const answers = question.getAllByRole("radio").map((r) => r.closest("label")?.textContent);
-  expect(answers).toEqual(["A git repository you made yourself", "A bucket or a web server"]);
+  expect(answers).toEqual([
+    "A git repository you made yourself",
+    "A bucket or a web server",
+    "A web server, with SFTP",
+  ]);
   await user.click(question.getByRole("radio", { name: "A bucket or a web server" }));
   await user.type(
     screen.getByRole("textbox", { name: "Address people read you at" }),
@@ -132,11 +136,30 @@ test("a move asks where the posts should be kept, with the answers of the first 
   });
 });
 
+test("a move to a web server with SFTP sends its host, user and folder, and no password", async () => {
+  const { user } = open(status());
+  await user.click(await screen.findByText("Move to another place"));
+  await user.click(screen.getByRole("radio", { name: "A web server, with SFTP" }));
+  expect(screen.queryByLabelText(/password/i)).toBeNull();
+  const type = (label: string, text: string) => user.type(screen.getByRole("textbox", { name: label }), text);
+  await type("Address people read you at", "files+https://brian.example.com/nntp2/");
+  await type("Host", "ssh.example.com");
+  await type("User", "brianKantor");
+  await type("Folder on the server", "brian.example.com/nntp2");
+  await user.click(button("Move and publish"));
+  expect(api.moveRepository).toHaveBeenLastCalledWith({
+    location: "files+https://brian.example.com/nntp2/",
+    host: "ssh.example.com",
+    user: "brianKantor",
+    folder: "brian.example.com/nntp2",
+  });
+});
+
 test("from a bucket, GitHub is an answer, and makes the repository named after the handle", async () => {
   const { user } = open(status({ location: "files+https://pub.example.com/" }));
   await user.click(await screen.findByText("Move to another place"));
   const question = within(screen.getByRole("group", { name: "Where should your posts be kept?" }));
-  expect(question.getAllByRole("radio")).toHaveLength(3);
+  expect(question.getAllByRole("radio")).toHaveLength(4);
   const name = screen.getByRole<HTMLInputElement>("textbox", { name: "Name of the repository" });
   expect(name.value).toMatch(/-nntp2$/);
   vi.mocked(api.moveRepository).mockRejectedValueOnce(new Error("no"));

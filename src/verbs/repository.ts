@@ -122,7 +122,19 @@ export const repositoryCreate = defineVerb<{ name: string }, CreatedRepository>(
 type InitRequest = OwnAddresses & { readonly target?: TargetSettings };
 
 /** What a static host's target takes, as `repository init` and `repository move` take it. */
-const TARGET_FIELDS = ["directory", "endpoint", "region", "bucket", "prefix", "signIn", "publicRead"] as const;
+const TARGET_FIELDS = [
+  "directory",
+  "endpoint",
+  "region",
+  "bucket",
+  "prefix",
+  "signIn",
+  "publicRead",
+  "host",
+  "port",
+  "user",
+  "folder",
+] as const;
 
 /** Where the files go, from what was given. Undefined for a git URL. */
 function targetField(given: unknown, location: string): TargetSettings | undefined {
@@ -134,6 +146,10 @@ function targetField(given: unknown, location: string): TargetSettings | undefin
     prefix: trimmedField(given, "prefix"),
     signIn: trimmedField(given, "signIn"),
     publicRead: flagField(given, "publicRead") || undefined,
+    host: trimmedField(given, "host"),
+    port: trimmedField(given, "port"),
+    user: trimmedField(given, "user"),
+    folder: trimmedField(given, "folder"),
   };
   if (!isStatic(location)) {
     const [extra] = Object.entries(named).find(([, value]) => value !== undefined) ?? [];

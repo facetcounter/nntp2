@@ -123,7 +123,7 @@ export async function upload(
       meDir,
       batch.flatMap(([file]) => committed.get(file) ?? []),
     );
-    await atOnce(AT_ONCE, batch, async ([file, hash]) => {
+    await atOnce(target.atOnce ?? AT_ONCE, batch, async ([file, hash]) => {
       const raw = bytes.get(committed.get(file) ?? "");
       if (raw === undefined || createHash("sha256").update(raw).digest("hex") !== hash) {
         throw new Error(`${file} is not what your index says. Publish again, which makes a new index.`);
@@ -133,10 +133,17 @@ export async function upload(
   }
   if (!same(before, next)) await target.put(index, next);
   const strays = [...there].filter((file) => file !== index && !wanted.has(file));
-  await atOnce(AT_ONCE, strays, (file) => target.delete(file));
+  const left = strays.filter((file) => target.keeps?.(file) === true);
+  await atOnce(
+    target.atOnce ?? AT_ONCE,
+    strays.filter((file) => !left.includes(file)),
+    (file) => target.delete(file),
+  );
   if (to === undefined) await noteOnOrigin(meDir, commit);
   else if (to.remote !== undefined) await noteOn(meDir, to.remote, commit);
-  return publicProblem(location, index, next);
+  const kept =
+    left.length === 0 ? [] : [`These are left where they are, since no tree has such a name: ${left.join(", ")}.`];
+  return [...kept, await publicProblem(location, index, next)].filter((w) => w !== undefined).join("\n") || undefined;
 }
 
 /** Each file that an index names, by its path from the top, with its SHA-256. */
