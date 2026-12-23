@@ -130,10 +130,14 @@ function TestPlace() {
 /**
  * Asks where the posts should be kept, as the first step of setting up does,
  * with the boxes of each answer. GitHub is left out for someone who is there:
- * its answer is the repository they have.
+ * its answer is the repository they have. Codeberg is left out: a move makes a
+ * repository on GitHub alone, and one made on Codeberg is a git repository of
+ * your own.
  */
 function MoveForm({ status }: { status: You }) {
-  const answers = PLACES.filter(([of]) => of !== "github" || githubRepository(status.location ?? "") === undefined);
+  const answers = PLACES.filter(
+    ([of]) => of !== "codeberg" && (of !== "github" || githubRepository(status.location ?? "") === undefined),
+  );
   const [kind, setKind] = useState<PlaceKind>(answers[0]![0]);
   const [name, setName] = useState(repositoryName(status.profile?.handle ?? ""));
   const [location, setLocation] = useState("");
