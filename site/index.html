@@ -171,11 +171,16 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/facetcounter/nntp2/main/
               <p>
                 nntp2 is a protocol and a free program, not a company, and it is not for profit. The code is under the
                 AGPL, and anyone may build their own software for the format. Today's version publishes content to
-                GitHub. That
+                GitHub or another git host, or
                 <a data-plan="static-hosting" href="https://github.com/facetcounter/nntp2/tree/main/plans"
-                  >will expand</a
+                  >to a bucket at a storage service</a
                 >
-                to any place you can put a file that has a URL.
+                such as Cloudflare R2 or Amazon S3, with no account on a git host. Each of these is still a company that
+                can stop serving your files. You can move from one git host to another, and moving between a git host
+                and a bucket
+                <a data-plan="move-between-kinds" href="https://github.com/facetcounter/nntp2/tree/main/plans"
+                  >is planned</a
+                >, and can change.
               </p>
             </div>
             <div data-isnt="algorithm">

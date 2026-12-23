@@ -1,8 +1,8 @@
 # nntp2
 
 A platform for creating and sharing content, with no server to trust. Content
-and responses are static files, signed by their authors, published to GitHub
-at first and to any static host later.
+and responses are static files, signed by their authors, published to a git
+host such as GitHub, or to a bucket on a static host.
 
 Status: the file format, the command-line tool and the local app work. A
 reader that runs in a browser with nothing installed is not written yet.
@@ -341,12 +341,27 @@ host, or away from one, is not built yet.
 
 #### Setting up a bucket
 
-nntp2 has not been tried with a real bucket yet. Any service that speaks the
-S3 protocol should do, and each says in its own words how to do these:
+Any service that speaks the S3 protocol should do. These were tried in
+December 2026, with a user publishing, being read and removing a post on each:
+
+| Host | Endpoint | Region | People read at | To make it public |
+|---|---|---|---|---|
+| Cloudflare R2 | `https://<account id>.r2.cloudflarestorage.com` | `auto` | `https://pub-<id>.r2.dev/`, or your own domain | Turn on the bucket's r2.dev address |
+| Amazon S3 | `https://s3.<region>.amazonaws.com` | such as `us-west-2` | `https://<bucket>.s3.<region>.amazonaws.com/` | A bucket policy that lets everyone `s3:GetObject`, with "Block public access" off for policies |
+| Backblaze B2 | `https://s3.<region>.backblazeb2.com` | such as `us-west-004` | such as `https://f004.backblazeb2.com/file/<bucket>/`: a file's "Friendly URL" shows it | A public bucket |
+| Gcore | `https://<location>.storage.gcore.dev` | the location's code, such as `s-scl2` | `https://<bucket>.<location>.storage.gcore.dev/` | A public bucket |
+| Google Cloud Storage | `https://storage.googleapis.com` | `auto` | `https://storage.googleapis.com/<bucket>/` | `allUsers` as Storage Legacy Object Reader, and not Storage Object Viewer, which lets anyone list the bucket too. The key is an HMAC key |
+| bunny.net | the S3 address of the storage zone's region, such as `https://la-s3.storage.bunnycdn.com` | such as `la` | the pull zone, `https://<pull zone>.b-cdn.net/` | A pull zone in front of the storage zone, which must be made with S3 on |
+
+Google Cloud Storage gives people the old index for up to a minute after you
+publish, and `repository publish` warns of it. DigitalOcean Spaces, which needs
+`--public-read`, has not been tried. Each service says in its own words how to
+do these:
 
 1. Make a bucket, and note its endpoint, its region, and its name. The
    endpoint is the address of the service, such as `https://s3.example.com`,
-   with no bucket in it. A service with no regions takes `auto`.
+   with no bucket in it, even where the service shows one. A service with no
+   regions takes `auto`.
 2. Let anyone read it without a sign-in: a public bucket, a policy that lets
    everyone get its files, or `--public-read` for a service that can only make
    each file public. Leave listing it closed.

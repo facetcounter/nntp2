@@ -5,11 +5,11 @@ anything that speaks its protocol, in place of the content repository.
 Images are in the git repository today, at most four for each post and
 five megabytes each. Git keeps every one for good and a host limits how
 large a repository grows, so video, audio and many images need another
-place. It is the same direction as [static-hosting](../ready/static-hosting.md): the
+place. It is the same direction as [static-hosting](../done/static-hosting.md): the
 place the data is fetched from.
 
 The images of a post need none of this to be on a CDN: they are files in the
-tree, and [static-hosting](../ready/static-hosting.md) publishes the whole
+tree, and [static-hosting](../done/static-hosting.md) publishes the whole
 tree. This is for video, audio, many images, and media in private posts.
 
 This is an exploration. It says what is known, and one thing is decided.

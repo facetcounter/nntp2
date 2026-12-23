@@ -296,3 +296,41 @@ Brian publishes to a real bucket with no account on a git host, Phil adds him
 with his `connection` line and sees his posts, and Phil's own are still on
 GitHub. After Brian removes a post, its file is gone from the bucket.
 `npm run check` passes.
+
+## Result
+
+Built as designed, in the steps above. `src/staticaddress.ts`,
+`src/fetchfile.ts`, `src/staticcopy.ts`, `src/targets/`, `src/own/target.ts`,
+`src/own/upload.ts`, `src/destination.ts`, the setup step and the card in
+`app/web/`, `repository init` and `repository test`, and their tests.
+
+It was tried in December 2026 with a user for each of six hosts: Cloudflare
+R2, Amazon S3, Backblaze B2, Gcore, Google Cloud Storage and bunny.net's S3
+mode. On each, the user published to a bucket of its own with no account on a
+git host. The other five, and Phil from GitHub, added it by address and public
+key and read its new post, and Phil's own posts were still read from GitHub.
+After it removed the post and published, the bucket no longer had the post's
+files, asked through the host's API, and nobody's feed had the post after a
+pull. The scripts that did this are outside this repository: they set up the
+users from a file of settings and the buckets' keys, which must not be
+published. DigitalOcean Spaces, the one host that needs `publicRead`, was not
+tried.
+
+What differs from the plan:
+
+1. Google Cloud Storage: `allUsers` as Storage Object Viewer also lets anyone
+   list the bucket. Storage Legacy Object Reader lets them read the files
+   alone, and was used. The README says so.
+2. Google Cloud Storage keeps a public file for as long as its
+   `cache-control` says, also when it is asked for with a signature. Reading
+   the index from the target could then give one up to a minute old, so that
+   a publish from another computer in that minute was not seen. `get` in
+   `src/targets/s3.ts` now asks for the file as it is now:
+   [old-index-from-cache](../../issues/fixed/old-index-from-cache.md).
+3. Readers on Google Cloud Storage can get the old index for up to a minute
+   after a publish. `publish` warns of that as it was designed to, and a pull
+   a minute later has the new one.
+4. An endpoint with a path in it, such as the bucket's name, is taken, and
+   every file is put under that path in the bucket. `repository test` then
+   finds that nobody can read the files, without saying why:
+   [endpoint-with-a-path](../../issues/open/endpoint-with-a-path.md).

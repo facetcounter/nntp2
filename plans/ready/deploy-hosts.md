@@ -1,6 +1,6 @@
 # Publish to Netlify and Firebase Hosting
 
-After: static-hosting, connect-an-account
+After: connect-an-account
 
 ## Goal
 
@@ -12,7 +12,7 @@ read them at the address the host gives the site.
 
 Both hosts take a whole site at once. They are sent a hash for every file,
 ask for the files they lack, and then show the new site in one step. That is
-not the list, get, put and delete of [static-hosting](static-hosting.md), so
+not the list, get, put and delete of [static-hosting](../done/static-hosting.md), so
 it is a second kind of upload. It waits for that plan, which has the address,
 pulling and the test, and for [connect-an-account](connect-an-account.md),
 which has the sign-in and the screen.
