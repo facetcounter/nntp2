@@ -13,7 +13,7 @@ import { shellHere } from "./files.ts";
 import { separateAddresses } from "./githubaddress.ts";
 import { addressWord, updateByHand } from "./shell.ts";
 import { isStatic } from "./staticaddress.ts";
-import { hasMoved, MOVE_NOTE, OLD_PLACE_NOTE, OTHERS_NOTE } from "./moving.ts";
+import { hasMoved, MOVE_NOTE, oldPlaceNote, OTHERS_NOTE } from "./moving.ts";
 import { keepBytesOf } from "./own/bytes.ts";
 import { publishesWhen } from "./own/choice.ts";
 import { edited } from "./own/items.ts";
@@ -891,6 +891,35 @@ async function confirmUpdate(yes: boolean, json: boolean): Promise<{ commit: str
 
 const REF = "<public key>/<contentid>[/<version>]";
 
+/** What `repository init` and `repository move` take for a static host's target. */
+const TARGET_OPTIONS = {
+  directory: { type: "string" },
+  endpoint: { type: "string" },
+  region: { type: "string" },
+  bucket: { type: "string" },
+  prefix: { type: "string" },
+  "sign-in": { type: "string" },
+  "public-read": { type: "boolean" },
+} as const;
+
+/** The places that `repository init` and `repository move` take. */
+const PLACE_USAGE =
+  "<git-url> [--push <git-url>] | <files+https-url> --directory <path> | <files+https-url> --endpoint <url> " +
+  "--region <r> --bucket <b> [--prefix <p>] [--sign-in <NAME>] [--public-read]";
+
+/** The options of a target as a verb takes them. */
+function targetInput<T extends { readonly "sign-in"?: string; readonly "public-read"?: boolean }>({
+  "sign-in": signIn,
+  "public-read": publicRead,
+  ...given
+}: T) {
+  return {
+    ...given,
+    ...(signIn === undefined ? {} : { signIn }),
+    ...(publicRead === undefined ? {} : { publicRead }),
+  };
+}
+
 const COMMANDS: readonly Command[] = [
   command(identityCreate, {
     does: "create your key",
@@ -938,25 +967,9 @@ const COMMANDS: readonly Command[] = [
   command(repositoryInit, {
     does: "clone a content repository that you made yourself into me/, or set up a static host",
     args: ["location"],
-    options: {
-      push: { type: "string" },
-      directory: { type: "string" },
-      endpoint: { type: "string" },
-      region: { type: "string" },
-      bucket: { type: "string" },
-      prefix: { type: "string" },
-      "sign-in": { type: "string" },
-      "public-read": { type: "boolean" },
-    },
-    usage:
-      "<git-url> [--push <git-url>] | <files+https-url> --directory <path> | <files+https-url> --endpoint <url> " +
-      "--region <r> --bucket <b> [--prefix <p>] [--sign-in <NAME>] [--public-read]",
-    read: ({ "sign-in": signIn, "public-read": publicRead, ...given }) =>
-      Promise.resolve({
-        ...given,
-        ...(signIn === undefined ? {} : { signIn }),
-        ...(publicRead === undefined ? {} : { publicRead }),
-      }),
+    options: { push: { type: "string" }, ...TARGET_OPTIONS },
+    usage: PLACE_USAGE,
+    read: (given) => Promise.resolve(targetInput(given)),
     print: sayCloned,
   }),
   command(repositoryVerify, {
@@ -1020,12 +1033,18 @@ const COMMANDS: readonly Command[] = [
     print: (state) => sayPublished("Pushed. It is published.", state),
   }),
   command(repositoryMove, {
-    does: "move your content repository to another address, or end the move",
+    does: "move your content repository to another place, of any kind, or end the move",
     last: "location",
-    options: { push: { type: "string" }, finish: { type: "boolean" }, yes: { type: "boolean" } },
-    usage: "<git-url> [--push <git-url>] [--yes] | --finish [--yes]",
+    options: {
+      push: { type: "string" },
+      ...TARGET_OPTIONS,
+      name: { type: "string" },
+      finish: { type: "boolean" },
+      yes: { type: "boolean" },
+    },
+    usage: `${PLACE_USAGE} [--yes] | --name <github-repository> [--yes] | --finish [--yes]`,
     async read({ yes, ...request }, json) {
-      const input = { ...request, confirm: yes === true };
+      const input = { ...targetInput(request), confirm: yes === true };
       check(repositoryMove, input);
       if (request.finish === true || yes === true) return input;
       if (json) throw new UsageError("--json does not ask. Pass --yes to move.");
@@ -1042,9 +1061,9 @@ const COMMANDS: readonly Command[] = [
       return false;
     },
     signed: ({ finish }) => finish !== true,
-    print({ location, moving, question }) {
+    print({ location, moving, question, left }) {
       if (question !== undefined) return;
-      if (moving === undefined) say(`What you publish goes to ${location} alone from now on. ${OLD_PLACE_NOTE}`);
+      if (moving === undefined) say(`What you publish goes to ${location} alone from now on. ${oldPlaceNote(left)}`);
       else {
         say(`You publish at ${location} now, and at ${moving.from} too until you end the move.`);
         say('"nntp2 identity show" says who still reads you there.');

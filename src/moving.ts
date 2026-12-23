@@ -2,6 +2,8 @@
  * What the command and the app both say about moving to another address. Words
  * only, so that a page can use it.
  */
+import type { Left } from "./views.ts";
+
 const listOf = (names: readonly string[]): string => new Intl.ListFormat("en").format(names);
 
 /** What a move does, said before one. */
@@ -10,9 +12,16 @@ export const MOVE_NOTE =
   "From then on what you publish goes to both places, so nobody who reads you at the old one misses anything. " +
   "That goes on until you stop publishing to the old place.";
 
-/** Said once a move has ended. */
-export const OLD_PLACE_NOTE =
-  "Leave the old repository where it is. People who have not fetched since you moved find you through it.";
+/** Said once a move has ended, with what is left at the old place when that is known. */
+export function oldPlaceNote(left?: Left): string {
+  const note = "Leave the old place as it is. People who have not fetched since you moved find you through it.";
+  if (left?.costs !== true) return note;
+  const signIn =
+    left.signIn.length === 0
+      ? ""
+      : ` Its sign-in is still in .env, and nothing uses it now: you may delete the lines ${listOf(left.signIn)}.`;
+  return `${note} It may cost money to keep, and taking it away loses only those people.${signIn}`;
+}
 
 /** Beside the connections who still read the user at the old place. */
 export const OTHERS_NOTE = "Only your connections are listed. Others may read you there too.";

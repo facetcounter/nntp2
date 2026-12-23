@@ -73,10 +73,20 @@ export interface StillThere {
   readonly name: string;
 }
 
+/** What is left behind at a place that the user no longer publishes to. */
+export interface Left {
+  /** Whether the place may cost money, as one that is not a git host can. */
+  readonly costs: boolean;
+  /** The lines in `.env` that sign in there, and nowhere that the user publishes now. */
+  readonly signIn: readonly string[];
+}
+
 /** What `repository move` gives: the user's status as it is now. */
 export interface MovedRepository extends Status {
   /** Set when the move was not ended, because someone would lose the user. `confirm` is a yes. */
   readonly question?: string;
+  /** Set when a move was ended: what is left at the old place. */
+  readonly left?: Left;
 }
 
 /** What `repository create` gives: the user's status, and whether the repository had to be made. */

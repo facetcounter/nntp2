@@ -1,7 +1,5 @@
 # Connect an account you already have
 
-After: move-between-kinds
-
 ## Goal
 
 Someone who already has an account with Amazon S3, Gcore or DigitalOcean can
@@ -13,7 +11,7 @@ app makes the bucket, makes it public, tests it and uploads.
 [static-hosting](../done/static-hosting.md) publishes to a bucket whose settings the
 user wrote by hand. This plan writes them for the user. It waits for that
 plan, which has the upload, and for
-[move-between-kinds](move-between-kinds.md), because connecting a place when
+[move-between-kinds](../done/move-between-kinds.md), because connecting a place when
 there is one already is a move.
 
 What is said of each host was read in its documents in December 2026, and no
