@@ -140,9 +140,7 @@ function endpointFrom(text: string): string {
     throw new BadTarget("the endpoint is an address that starts with https://");
   }
   if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "" || url.pathname !== "/") {
-    throw new BadTarget(
-      'the endpoint is the host alone, such as "https://s3.example.com". The bucket is apart from it',
-    );
+    throw new BadTarget(`the endpoint is the service's address alone, with no bucket in it: ${url.origin}`);
   }
   return url.origin;
 }

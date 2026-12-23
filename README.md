@@ -121,11 +121,13 @@ The app cannot update itself on Windows. It shows the commands to run instead.
 
 ### Updating
 
-"Fetch" also looks for a new version of nntp2. When there is one, the app
-says so at the bottom left, and "Update" lists what changed and where it comes
-from. "Update now" gets it, installs what it needs and starts the app again.
-Your posts, your key and your connections are not touched. "Check for updates"
-looks without a fetch.
+The app looks for a new version of nntp2 when it opens, and again with each
+"Fetch". This tells the host of nntp2's code, which is GitHub unless you cloned
+it from somewhere else, that someone at your address opened the app. When there
+is a new version, the app says so at the bottom left, and "Update" lists what
+changed and where it comes from. "Update now" gets it, installs what it needs
+and starts the app again. Your posts, your key and your connections are not
+touched. "Check for updates" looks without a fetch.
 
 The app updates only a copy that is on `main` with nothing changed in it, and
 only ever forward. Otherwise it says why it will not, and has "How to update"

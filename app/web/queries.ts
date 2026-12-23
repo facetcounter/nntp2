@@ -464,8 +464,11 @@ function usePullGroups() {
   });
 }
 
-/** Looks for a new version. One that fails is no error of the fetch that it came with, and changes nothing. */
-async function checkQuietly(client: QueryClient): Promise<void> {
+/**
+ * Looks for a new version when the user did not ask: as the app opens, and with
+ * a fetch. One that fails is no error, and changes nothing.
+ */
+export async function checkQuietly(client: QueryClient): Promise<void> {
   try {
     await replace(client, APP, await api.checkApp());
   } catch {
