@@ -57,6 +57,10 @@ export interface InitRequest {
   readonly bucket?: string;
   readonly prefix?: string;
   readonly publicRead?: boolean;
+  readonly host?: string;
+  readonly port?: string;
+  readonly user?: string;
+  readonly folder?: string;
 }
 
 export interface PostImage {
@@ -93,7 +97,7 @@ export const api = {
   /** `push` is the address to push to, when it is not the one people read. */
   init: (request: InitRequest) => call<Status>("POST", "repository/init", request),
   /** Moves your repository. What you publish goes to both places until `finishMove`. */
-  moveRepository: (request: { location: string; push?: string }) =>
+  moveRepository: (request: InitRequest | { name: string }) =>
     call<MovedRepository>("POST", "repository/move", request),
   /** A result with a `question` changed nothing, and `confirm` is a yes to it. */
   finishMove: (confirm: boolean) => call<MovedRepository>("POST", "repository/move", { finish: true, confirm }),

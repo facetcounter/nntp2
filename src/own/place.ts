@@ -5,15 +5,14 @@
  * Takes every path as an argument. See `src/config.ts` for where they are.
  */
 import {
+  BEFORE_MOVE,
   beforeMove,
-  commitBeforeMove,
   fileAt,
   isAhead,
   peek,
-  pushBeforeMove,
   pushUrl,
   remoteUrl,
-  signInHint,
+  sentTo,
   unpushed,
   upstreamCommit,
 } from "../git.ts";
@@ -22,6 +21,7 @@ import { publicAddress, readingAddress, sameAddress } from "../githubaddress.ts"
 import { type Profile, readProfile } from "../profile.ts";
 import { addressWord, shellWord } from "../shell.ts";
 import type { PublishState } from "../views.ts";
+import { placeOf } from "./places/kind.ts";
 
 /** An address of the user's own, to show. With no sign-in in it, whatever was typed into git's settings. */
 const shown = (address: string): string => publicAddress(address) ?? readingAddress(address);
@@ -37,7 +37,7 @@ export function oldPlace(meDir: string): string | undefined {
 export function movingNow(meDir: string): PublishState["moving"] {
   const from = oldPlace(meDir);
   if (from === undefined) return undefined;
-  const there = commitBeforeMove(meDir);
+  const there = sentTo(meDir, BEFORE_MOVE);
   const published = upstreamCommit(meDir);
   const behind = published !== undefined && (there === undefined || !isAhead(meDir, published, there));
   return { from: shown(from), to: shown(remoteUrl(meDir) ?? ""), behind };
@@ -45,7 +45,7 @@ export function movingNow(meDir: string): PublishState["moving"] {
 
 /** Whether the old place has the profile that says where the user publishes now, as of the last push there. No network. */
 export async function toldOldPlace(meDir: string, publicKey: string): Promise<boolean> {
-  const there = commitBeforeMove(meDir);
+  const there = sentTo(meDir, BEFORE_MOVE);
   const raw = there === undefined ? undefined : fileAt(meDir, there, `${publicKey}/profile.txt`);
   if (raw === undefined) return false;
   try {
@@ -105,19 +105,18 @@ export async function movedAway(meDir: string, publicKey: string, message: strin
 }
 
 /**
- * Pushes `tip` to the old place too, while a move is going on, once the new
- * place has it. Returns why it could not. That is no failure of the publish:
- * the next one tries again.
+ * Sends `tip` to the old place too, while a move is going on, once the new
+ * place has it. Returns why it could not, or a warning. That is no failure of
+ * the publish: the next one tries again.
  */
-export async function publishOldPlace(meDir: string, tip: string): Promise<string | undefined> {
+export async function publishOldPlace(meDir: string, publicKey: string, tip: string): Promise<string | undefined> {
   if (oldPlace(meDir) === undefined || unpushed(meDir, tip) > 0) return undefined;
-  const there = commitBeforeMove(meDir);
-  if (there !== undefined && isAhead(meDir, tip, there)) return undefined;
   try {
-    await pushBeforeMove(meDir, tip);
-    return undefined;
+    const old = placeOf(meDir, publicKey, BEFORE_MOVE);
+    const there = old.sent();
+    if (there !== undefined && isAhead(meDir, tip, there)) return undefined;
+    return await old.send(tip);
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    return `${message}${signInHint(message)}`;
+    return e instanceof Error ? e.message : String(e);
   }
 }

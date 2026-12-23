@@ -690,14 +690,14 @@ export function committedTopLevel(dir: string): string[] {
  * the one in the clone's own settings: `git remote get-url` would apply the
  * user's own rules for addresses, which can turn it into another.
  */
-export function remoteUrl(dir: string): string | undefined {
-  const { status, stdout } = git(dir, ["config", "--local", "--get", "remote.origin.url"]);
+export function remoteUrl(dir: string, remote = "origin"): string | undefined {
+  const { status, stdout } = git(dir, ["config", "--local", "--get", `remote.${remote}.url`]);
   return status === 0 ? stdout.trim() : undefined;
 }
 
-/** Where the clone at `dir` pushes, when that is not the URL of `origin`. */
-export function pushUrl(dir: string): string | undefined {
-  const { status, stdout } = git(dir, ["config", "--local", "--get", "remote.origin.pushurl"]);
+/** Where the clone at `dir` pushes, when that is not the URL of `origin`, or of `remote`. */
+export function pushUrl(dir: string, remote = "origin"): string | undefined {
+  const { status, stdout } = git(dir, ["config", "--local", "--get", `remote.${remote}.pushurl`]);
   return status === 0 ? stdout.trim() : undefined;
 }
 
@@ -728,17 +728,16 @@ export async function setOrigin(dir: string, { location, push }: OwnAddresses): 
 }
 
 /** The remote that keeps the address from before a move, until the user ends the move. */
-const BEFORE_MOVE = "nntp2-before-move";
-
-const beforeMoveRef = (dir: string): string => `refs/remotes/${BEFORE_MOVE}/${currentBranch(dir) ?? ""}`;
+export const BEFORE_MOVE = "nntp2-before-move";
 
 /** The address that people read before the move that is going on, or undefined when none is. */
-export function beforeMove(dir: string): string | undefined {
-  const { status, stdout } = git(dir, ["config", "--local", "--get", `remote.${BEFORE_MOVE}.url`]);
-  return status === 0 ? stdout.trim() : undefined;
-}
+export const beforeMove = (dir: string): string | undefined => remoteUrl(dir, BEFORE_MOVE);
 
-/** Keeps the addresses that `origin` has now as those from before a move. `commit` is the last that was published there. */
+/**
+ * Keeps the addresses that `origin` has now as those from before a move, with
+ * nntp2's own settings of it, such as a target. `commit` is the last that was
+ * published there.
+ */
 export async function keepBeforeMove(dir: string, commit: string): Promise<void> {
   const location = remoteUrl(dir);
   if (location === undefined) throw new Error(`${dir} has no origin`);
@@ -746,7 +745,12 @@ export async function keepBeforeMove(dir: string, commit: string): Promise<void>
   await gitAsync(["remote", "add", "--", BEFORE_MOVE, location], dir);
   const push = pushUrl(dir);
   if (push !== undefined) await gitAsync(["remote", "set-url", "--push", "--", BEFORE_MOVE, push], dir);
-  await gitAsync(["update-ref", beforeMoveRef(dir), commit], dir);
+  const { stdout } = git(dir, ["config", "--local", "-z", "--get-regexp", "^remote\\.origin\\.nntp2-"]);
+  for (const entry of stdout.split("\0").filter((e) => e !== "")) {
+    const [name, value] = [entry.slice(0, entry.indexOf("\n")), entry.slice(entry.indexOf("\n") + 1)];
+    await gitAsync(["config", "--local", `remote.${BEFORE_MOVE}.${name.slice("remote.origin.".length)}`, value], dir);
+  }
+  await noteOn(dir, BEFORE_MOVE, commit);
 }
 
 /** Forgets the addresses from before a move. It changes nothing there. */
@@ -754,15 +758,19 @@ export async function dropBeforeMove(dir: string): Promise<void> {
   if (beforeMove(dir) !== undefined) await gitAsync(["remote", "remove", BEFORE_MOVE], dir);
 }
 
-/** The newest commit that the place from before the move is known to have. No network. */
-export function commitBeforeMove(dir: string): string | undefined {
-  return commitAt(dir, beforeMoveRef(dir))?.commit;
+const sentRef = (dir: string, remote: string): string => `refs/remotes/${remote}/${currentBranch(dir) ?? ""}`;
+
+/** The newest commit that `remote` is known to have on the branch named as the current one. No network. */
+export const sentTo = (dir: string, remote: string): string | undefined => commitAt(dir, sentRef(dir, remote))?.commit;
+
+/** Notes that `remote` has `commit` on the branch named as the current one. No network. */
+export async function noteOn(dir: string, remote: string, commit: string): Promise<void> {
+  await gitAsync(["update-ref", sentRef(dir, remote), commit], dir);
 }
 
-/** Pushes `commit` to the place from before the move, to the branch named as the current one. */
-export async function pushBeforeMove(dir: string, commit: string): Promise<void> {
-  await pushTo(dir, BEFORE_MOVE, commit);
-}
+/** The commits that `tip` has which changed `file`, newest first. No network. */
+export const commitsChanging = (dir: string, tip: string, file: string): string[] =>
+  listCommits(dir, [tip, "--", `:(literal)${file}`]);
 
 /** The newest commit of the upstream branch, or undefined with none. No network. */
 export const upstreamCommit = (dir: string): string | undefined => commitAt(dir, "@{upstream}")?.commit;

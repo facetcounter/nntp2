@@ -183,8 +183,9 @@ answered the other.
 
 ### When someone you read has moved
 
-Someone can move their repository to another host. Their profile then says where
-they publish now, signed with the same key. `nntp2 connection pull` and
+Someone can move to another place: another git host, a bucket or a web
+server, of any kind. Their profile then says where they publish now, signed
+with the same key. `nntp2 connection pull` and
 `nntp2 connection list` tell you, and nothing changes until you say so:
 
 ```
@@ -192,7 +193,8 @@ nntp2 connection move philLapsley
 ```
 
 This reads them at the new address, keeps the name you gave them, and publishes
-your profile, where the address is. In the app, "!" beside someone under
+your profile, where the address is. When the new place is of another kind, the
+copy of them is made again. In the app, "!" beside someone under
 "Connections" says that there is something for you to do, and leads to it. For
 someone who moved, press "Read them there".
 
@@ -203,13 +205,25 @@ address changed" under "⋯" in the app.
 
 ### Moving to another place
 
-You can move your repository to another host, or rename it, and keep the people
-who read you. Make the new repository first, public and empty. Then give its
-address under "Move to another place" on your profile page, or run:
+You can move to another place, and keep the people who read you: from a git
+host to a bucket or a web server, from one of those back to a git host, or
+between two of one kind, such as to another git host or a repository you
+renamed. Make the new place first, public, and empty or holding only what you
+published there before. Then choose it under "Move to another place" on your
+profile page, which asks "Where should your posts be kept?" as the first step
+did, or run:
 
 ```
 nntp2 repository move <git-url>
+nntp2 repository move <files+https-url> --directory <path>
+nntp2 repository move <files+https-url> --endpoint <url> --region <r> --bucket <b>
+nntp2 repository move <files+https-url> --host <h> --user <u> --folder <path>
+nntp2 repository move --name <repository>
 ```
+
+A static host takes the same options as `repository init`, as "Publishing to a
+static host" and "Publishing to a web server with SFTP" say. `--name` makes the repository in your account on GitHub,
+or uses the one you have by that name.
 
 1. **It copies what you published** to the new place, and signs your new address
    into your profile. What you have not published yet stays on your computer.
@@ -220,8 +234,11 @@ nntp2 repository move <git-url>
    "Remind them" writes a private post to them, and "Tell everyone" a public
    one. Nothing is sent until you post and publish it.
 4. **You end it** with "Stop publishing to the old place", or
-   `nntp2 repository move --finish`. Leave the old repository where it is:
-   people who have not fetched since you moved find you through it.
+   `nntp2 repository move --finish`. Leave the old place as it is: people who
+   have not fetched since you moved find you through it. A bucket or a web
+   server may cost money to keep, and taking it away loses only those people.
+   Its sign-in stays in `.env`, and nntp2 names the lines that nothing uses
+   any more, for you to delete.
 
 ## The idea
 
@@ -299,8 +316,8 @@ there, beside your connections who use git. To publish that way yourself, see
 
 ### Publishing to a static host
 
-You can publish to a bucket or a folder in place of a git host, and need no
-account on one. `me/` stays a git repository on your computer, with your
+You can publish to a bucket, a folder or a web server in place of a git host,
+and need no account on one. `me/` stays a git repository on your computer, with your
 history. What people get are your files as they are now.
 
 There are two addresses, as there are with git. The one that starts with
@@ -310,6 +327,7 @@ files, and only this computer knows it:
 ```
 nntp2 repository init files+https://<address>/ --directory <path>
 nntp2 repository init files+https://<address>/ --endpoint <url> --region <region> --bucket <bucket>
+nntp2 repository init files+https://<address>/ --host <host> --user <user> --folder <folder>
 ```
 
 1. **A folder** is one that a web server gives out, or that another program
@@ -323,22 +341,25 @@ nntp2 repository init files+https://<address>/ --endpoint <url> --region <region
    `NNTP2_S3_SECRET`. [.env.example](.env.example) says what it must be allowed
    to do. For another key, `--sign-in WORK` uses `NNTP2_WORK_KEY_ID` and
    `NNTP2_WORK_SECRET`. nntp2 never prints either.
-4. **A publish** puts there what is new, then the index, and then deletes what
+4. **A web server** is reached with SFTP and your SSH key, as
+   [Publishing to a web server with SFTP](#publishing-to-a-web-server-with-sftp)
+   says.
+5. **A publish** puts there what is new, then the index, and then deletes what
    the index does not name. Only `<your public key>/` is touched. One that is cut
    short is finished by the next. At the end nntp2 reads the index at the public
    address, and warns you when people do not get the new one.
-5. **Removing a post deletes its file from the host.** People who fetched it, and
+6. **Removing a post deletes its file from the host.** People who fetched it, and
    a CDN for a while, may still have it.
-6. **On another computer**, run the same `repository init` and copy your key file
+7. **On another computer**, run the same `repository init` and copy your key file
    into `me/`. nntp2 gets what is published. A computer that is behind uploads
    nothing, and says so.
-7. **There are no branches.** With the `branch` setting, nothing is uploaded.
-8. **You may pay for what others fetch**, and you can see who fetches what. A
+8. **There are no branches.** With the `branch` setting, nothing is uploaded.
+9. **You may pay for what others fetch**, and you can see who fetches what. A
    CDN in front of the bucket is only another public address.
 
-In the app, "A bucket or a web server" is an answer to "Where should your posts
-be kept?" in the first setup step. It asks for the same settings, and never for
-the key. "Test" under "Where you
+In the app, "A bucket or a web server" and "A web server, with SFTP" are
+answers to "Where should your posts be kept?" in the first setup step. They ask
+for the same settings, and never for a key or a password. "Test" under "Where you
 publish" runs `repository test`, which puts a small file,
 `<your public key>/nntp2-test.txt`, there and deletes it. Moving to a static
 host, or away from one, is not built yet.
@@ -375,6 +396,57 @@ do these:
    a CDN in front of it. With `files+` in front, that is your public address.
 5. Run `repository init`, then `repository test`. The test reads a file it
    put there through the public address, so it tells you whether step 2 worked.
+
+#### Publishing to a web server with SFTP
+
+Ordinary web hosting that you reach with SFTP will do, with the SSH key you
+have, and no account anywhere else. nntp2 runs the `sftp` program of OpenSSH,
+which macOS, Linux and Windows 10 and later have. Where it is missing,
+`repository test` says so, and how to add it.
+
+```
+nntp2 repository init files+https://example.com/nntp2/ --host ssh.example.com --user brianKantor --folder example.com/nntp2
+```
+
+1. **`--folder`** is the folder on the server that the public address shows,
+   from the folder you are in when you sign in, or from `/`. It is made when it
+   is not there. A host or a user that could be read as an option, and a folder
+   with anything but letters, digits, `.`, `_`, `-` and `/`, are refused.
+   `--port` is for a server that is not on 22.
+2. **Your SSH key signs in**, or the key agent. nntp2 never asks for a password,
+   never keeps one, and runs `sftp` so that it asks for nothing. Your host says
+   how to add your public key to the server.
+3. **nntp2 never accepts the key of a server.** Connect once yourself with
+   `ssh <user>@<host>`, check the key it shows with your host, and let `ssh`
+   keep it. When the key changes, a publish stops and says that the server may
+   not be the one it was.
+4. **A file arrives whole**: it is sent as `<name>.nntp2-part` and renamed. One
+   that a publish left halfway is deleted by the next.
+5. **Only what a tree can hold is deleted.** Anything else in
+   `<your public key>/`, such as a page of your site, is left there, and a
+   publish says so.
+6. **The server decides how long a file is kept by a cache.** nntp2 cannot set
+   it, as it does for a bucket. nntp2 itself keeps no copy, and a browser or a
+   CDN in front of the server can. DreamHost says two days. On Apache, as most
+   shared hosting is, a file `.htaccess` in the folder can say less, where the
+   host allows it, and turn off the list of a folder that it gives anyone,
+   which nntp2 does not need:
+
+   ```
+   Options -Indexes
+   <Files "index.json">
+     Header set Cache-Control "public, max-age=60"
+   </Files>
+   ```
+
+   nntp2 never lists, changes or deletes a name that starts with `.`.
+
+Tried in December 2026 on DreamHost shared hosting, whose host is
+`<server>.dreamhost.com` and whose folder is the domain's name, such as
+`example.com`.
+
+"You publish with" on the profile page then says `sftp`, the user, the folder
+and the host, and that an SSH key signs in.
 
 ### Private posts
 
@@ -855,7 +927,7 @@ src/githubaddress.ts the addresses of repositories on GitHub, your own two, and 
 src/staticaddress.ts the address of a static host: telling it apart from a git URL, and checking it
 src/fetchfile.ts fetching one file over HTTPS from an address that someone else chose (Node only)
 src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
-src/targets/     where the files of someone who publishes to a static host are put: a folder, or a bucket (Node only)
+src/targets/     where the files of someone who publishes to a static host are put: a folder, a bucket, or a web server with SFTP (Node only)
 src/atonce.ts    doing a few things at once, until one fails
 src/config.ts    configuration, and the secrets in .env (command-line tool only)
 src/hosts/       the git hosts that can make your content repository, and what only GitHub can do (Node only)
@@ -948,6 +1020,8 @@ nntp2 repository init <files+https-url> --directory <path>
 nntp2 repository init <files+https-url> --endpoint <url> --region <r> --bucket <b>
                       [--prefix <p>] [--sign-in <NAME>] [--public-read]
                                                set up me/ to publish to a bucket
+nntp2 repository init <files+https-url> --host <h> [--port <n>] --user <u> --folder <path>
+                                               set up me/ to publish to a web server with SFTP
 nntp2 repository init <git-url> [--push <git-url>]
                                                clone a content repository that you made yourself into me/
 nntp2 repository verify                        check every file in your tree and every copy
@@ -960,8 +1034,13 @@ nntp2 repository discard [--yes]               put your content back to what you
 nntp2 repository set --publish <at-once | on-demand> [--yes]
                                                choose when what you write is published
 nntp2 repository move <git-url> [--push <git-url>] [--yes]
-                                               publish at another address from now on, and at the old one too
-nntp2 repository move --finish [--yes]         stop publishing at the old address
+nntp2 repository move <files+https-url> --directory <path> [--yes]
+nntp2 repository move <files+https-url> --endpoint <url> --region <r> --bucket <b> [--prefix <p>]
+                      [--sign-in <NAME>] [--public-read] [--yes]
+nntp2 repository move <files+https-url> --host <h> [--port <n>] --user <u> --folder <path> [--yes]
+nntp2 repository move --name <repository> [--yes]
+                                               publish at another place from now on, and at the old one too
+nntp2 repository move --finish [--yes]         stop publishing at the old place
 nntp2 connection list                          list your connections and their copies
 nntp2 connection show <name or public key>     say since when, how well and how often, from what is on disk
 nntp2 connection find <GitHub username or address>
@@ -1147,15 +1226,17 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    updated cannot read them until they do. Your profile moves forward by
    itself the next time it changes.
 
-   `repository move` reads the new address with no sign-in, and refuses one
-   that holds anything but your own commits. It pushes the last commit you
-   published, reads the address again to see that others can, and only then
-   gives `origin` the new address and signs it into your profile as
-   `location`. If any of that fails, `me/` is as it was, and a move that was
-   cut short can be run again. The old address stays in `me/` as the git remote
-   `nntp2-before-move`, and every publish goes there after `origin`. A publish
-   that does not reach it still succeeds, with a warning. `--finish` removes
-   that remote. It asks first when the old place never got your new address, or
+   `repository move` reads the new place with no sign-in, and refuses one
+   that holds anything but your own commits, or for a static host, the index
+   of one. It sends the last commit you published, with a push or an upload,
+   reads the place again to see that others get it, and only then gives
+   `origin` the new address, with the settings of a static host's target, and
+   signs it into your profile as `location`. If any of that fails, `me/` is
+   as it was, and a move that was cut short can be run again. The old place
+   stays in `me/` as the git remote `nntp2-before-move`, with its settings,
+   and every publish goes there after `origin`. A publish that does not reach
+   it still succeeds, with a warning. `--finish` removes that remote and its
+   settings. It asks first when the old place never got your new address, or
    when a connection of yours still reads you there. Another move has to wait
    until this one is finished. It refuses with the `branch` setting on, and
    other branches are not moved. `repository changes` has a problem when your
@@ -1442,6 +1523,9 @@ the Preferences page can be opened before then:
    3. "A bucket or a web server" takes the address people read you at and a
       bucket or a folder, as under "Publishing to a static host", and "Set up"
       runs `nntp2 repository init` with them.
+   4. "A web server, with SFTP" takes the address people read you at, the
+      host, the port if it is not 22, the user and the folder, as under
+      "Publishing to a web server with SFTP".
 
    What you typed stays when you choose another answer. Only GitHub needs the
    handle here, to name the repository.

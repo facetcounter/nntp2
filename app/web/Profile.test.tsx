@@ -78,6 +78,7 @@ describe("setting up", () => {
       "Codeberg",
       "A git repository you made yourself",
       "A bucket or a web server",
+      "A web server, with SFTP",
     ]);
     expect(answer("GitHub").checked).toBe(true);
     const handle = screen.getByRole<HTMLInputElement>("textbox", { name: "Handle" });
@@ -150,6 +151,28 @@ describe("setting up", () => {
       location: "files+https://pub.example.com/",
       directory: "/srv/www/nntp2",
     });
+  });
+
+  test("a web server with SFTP can be set up, and the page never asks for a password", async () => {
+    serve({ status: unready("no-repo") });
+    const { user } = show(<Setup status={unready("no-repo")} />);
+    await user.click(screen.getByRole("radio", { name: "A web server, with SFTP" }));
+    expect(screen.queryByLabelText(/password/i)).toBeNull();
+    const type = (label: string, text: string) => user.type(screen.getByRole("textbox", { name: label }), text);
+    await type("Address people read you at", "files+https://brian.example.com/nntp2/");
+    await type("Host", "ssh.example.com ");
+    await type("User", "brianKantor");
+    await type("Folder on the server", "brian.example.com/nntp2");
+    await user.click(screen.getByRole("button", { name: "Set up" }));
+    expect(api.init).toHaveBeenLastCalledWith({
+      location: "files+https://brian.example.com/nntp2/",
+      host: "ssh.example.com",
+      user: "brianKantor",
+      folder: "brian.example.com/nntp2",
+    });
+    await type("Port (optional)", "2222");
+    await user.click(screen.getByRole("button", { name: "Set up" }));
+    expect(api.init).toHaveBeenLastCalledWith(expect.objectContaining({ port: "2222" }));
   });
 
   test("without a key, it offers a new one or says where to copy one", async () => {

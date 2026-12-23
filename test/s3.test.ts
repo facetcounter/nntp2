@@ -197,7 +197,10 @@ test("the settings of a target are checked, and those that are missing are named
     signIn: "S3",
     publicRead: false,
   });
-  assert.throws(() => targetFrom({}), /directory, or for a bucket endpoint, region and bucket/);
+  assert.throws(
+    () => targetFrom({}),
+    /directory, for a bucket endpoint, region and bucket, or for a web server host, user and folder/,
+  );
   assert.throws(() => targetFrom({ endpoint: s3.endpoint }), /missing: region, bucket/);
   for (const bad of [
     { directory: "public" },

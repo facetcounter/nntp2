@@ -45,7 +45,7 @@ export const VERBS: readonly Verb[] = [
   {
     name: "repository init",
     changes: true,
-    does: "Clones a content repository that you made yourself, on any git host, and makes git ignore the key file. The address people read you at and the one you push to can differ. It can also set up a folder or an S3 bucket to publish your files to, with no git host.",
+    does: "Clones a content repository that you made yourself, on any git host, and makes git ignore the key file. The address people read you at and the one you push to can differ. It can also set up a folder, an S3 bucket or a web server with SFTP to publish your files to, with no git host.",
   },
   {
     name: "repository verify",
@@ -90,7 +90,7 @@ export const VERBS: readonly Verb[] = [
     name: "repository move",
     changes: true,
     context: "publishing",
-    does: "Copies what you have published to another address, and signs that address into your profile, so that people can follow you. What you publish goes to both places until you end the move.",
+    does: "Copies what you have published to another place, of any kind, and signs its address into your profile, so that people can follow you. What you publish goes to both places until you end the move.",
   },
   {
     name: "connection list",

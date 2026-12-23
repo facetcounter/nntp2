@@ -2,6 +2,7 @@
 import { verifyConnections } from "../connections.ts";
 import { type OwnAddresses, ownAddresses, readingAddress } from "../githubaddress.ts";
 import { BadTokens } from "../git.ts";
+import { github } from "../hosts/github.ts";
 import { HostError } from "../hosts/host.ts";
 import { isMaker, type Maker, makerNamed, MAKERS } from "../hosts/hosts.ts";
 import { discard, DiscardError } from "../own/discard.ts";
@@ -133,6 +134,21 @@ export const repositoryCreate = defineVerb<{ name: string; host: Maker }, Create
 /** What `repository init` takes. A static host needs a target, and no other place has one. */
 type InitRequest = OwnAddresses & { readonly target?: TargetSettings };
 
+/** What a static host's target takes, as `repository init` and `repository move` take it. */
+const TARGET_FIELDS = [
+  "directory",
+  "endpoint",
+  "region",
+  "bucket",
+  "prefix",
+  "signIn",
+  "publicRead",
+  "host",
+  "port",
+  "user",
+  "folder",
+] as const;
+
 /** Where the files go, from what was given. Undefined for a git URL. */
 function targetField(given: unknown, location: string): TargetSettings | undefined {
   const named = {
@@ -143,6 +159,10 @@ function targetField(given: unknown, location: string): TargetSettings | undefin
     prefix: trimmedField(given, "prefix"),
     signIn: trimmedField(given, "signIn"),
     publicRead: flagField(given, "publicRead") || undefined,
+    host: trimmedField(given, "host"),
+    port: trimmedField(given, "port"),
+    user: trimmedField(given, "user"),
+    folder: trimmedField(given, "folder"),
   };
   if (!isStatic(location)) {
     const [extra] = Object.entries(named).find(([, value]) => value !== undefined) ?? [];
@@ -175,7 +195,27 @@ export const repositoryInit = defineVerb<InitRequest, Status>({
   },
 });
 
-type MoveRequest = { readonly to: OwnAddresses } | { readonly finish: true; readonly confirm: boolean };
+type MoveRequest =
+  { readonly to: InitRequest } | { readonly name: string } | { readonly finish: true; readonly confirm: boolean };
+
+/**
+ * The address of the repository `name` in the user's account on GitHub, made
+ * public and empty when the account does not have it, as `repository create`
+ * makes one, for a move there.
+ */
+async function onGitHub(name: string): Promise<OwnAddresses> {
+  const fullName = `${await refusing(github.account(), HostError)}/${name}`;
+  let hosted = await refusing(github.find(fullName), HostError);
+  if (hosted === undefined) {
+    await refusing(github.create(fullName), HostError);
+    hosted = await refusing(github.find(fullName), HostError);
+  }
+  if (hosted === undefined) throw new Refused(`GitHub made ${fullName} and does not show it yet. Try again.`);
+  if (!hosted.isPublic) {
+    throw new Refused(`${fullName} is on GitHub already and is private, so nobody could read what you publish.`);
+  }
+  return addressesFrom(hosted.location, hosted.push);
+}
 
 /**
  * Moves the user's repository to another address, or with `finish` ends that
@@ -188,24 +228,34 @@ export const repositoryMove = defineVerb<MoveRequest, MovedRepository>({
   changes: true,
   publishes: "profile",
   input(given) {
-    onlyFields(given, "location", "push", "finish", "confirm");
+    onlyFields(given, "location", "push", "name", "finish", "confirm", ...TARGET_FIELDS);
     const location = trimmedField(given, "location");
     const push = trimmedField(given, "push");
+    const name = trimmedField(given, "name");
     if (flagField(given, "finish")) {
-      if (location !== undefined || push !== undefined) throw new Refused("give an address or finish, and not both");
+      if (location !== undefined || push !== undefined || name !== undefined) {
+        throw new Refused("give an address or finish, and not both");
+      }
       return { finish: true, confirm: flagField(given, "confirm") };
     }
-    if (location === undefined) throw new Refused("give the git URL of the place you move to");
-    if (/\s/.test(location) || /\s/.test(push ?? "")) throw new Refused("a git URL has no spaces");
-    return { to: addressesFrom(location, push) };
+    if (name !== undefined) {
+      if (location !== undefined || push !== undefined) throw new Refused("give an address or a name, and not both");
+      if (!REPOSITORY_NAME.test(name)) throw new Refused(`${JSON.stringify(name)} cannot be the name of a repository`);
+      return { name };
+    }
+    if (location === undefined) throw new Refused("give the address of the place you move to");
+    if (/\s/.test(location) || /\s/.test(push ?? "")) throw new Refused("an address has no spaces");
+    const target = targetField(given, location);
+    return { to: { ...addressesFrom(location, push), ...(target === undefined ? {} : { target }) } };
   },
   async run(paths, request) {
     const { identity } = await publishedUser(paths);
-    if ("to" in request) {
+    if (!("finish" in request)) {
       if (paths.branch !== undefined) {
         throw new Refused(`only the default branch can move, and the branch setting is ${paths.branch}`);
       }
-      await refusing(moveRepository(paths.meDir, identity, request.to), MoveError);
+      const to = "to" in request ? request.to : await onGitHub(request.name);
+      await refusing(moveRepository(paths.meDir, identity, to), MoveError);
       return statusOf(paths);
     }
     const status = await statusOf(paths);
@@ -217,8 +267,8 @@ export const repositoryMove = defineVerb<MoveRequest, MovedRepository>({
       );
       if (question !== undefined) return { ...status, question };
     }
-    await refusing(finishMove(paths.meDir), MoveError);
-    return statusOf(paths);
+    const left = await refusing(finishMove(paths.meDir, identity.publicKey), MoveError);
+    return { ...(await statusOf(paths)), left };
   },
 });
 

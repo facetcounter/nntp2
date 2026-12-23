@@ -123,7 +123,10 @@ test("setting up needs a target, takes an empty place or one user's, and nothing
   const paths = { meDir: path.join(ws, "me"), keyFile: path.join(ws, "me", "identity.key"), connectionsDir: ws };
   const init = (given: object) =>
     (async () => repositoryInit.run(paths, repositoryInit.input({ location: LOCATION, ...given })))();
-  await assert.rejects(init({}), /directory, or for a bucket endpoint, region and bucket/);
+  await assert.rejects(
+    init({}),
+    /directory, for a bucket endpoint, region and bucket, or for a web server host, user and folder/,
+  );
   const s3 = { endpoint: "https://s3.example.com", region: "auto", bucket: "posts", signIn: "NOT_THERE" };
   await assert.rejects(init({ endpoint: s3.endpoint }), /missing: region, bucket/);
   await assert.rejects(init(s3), /NNTP2_NOT_THERE_KEY_ID and NNTP2_NOT_THERE_SECRET/);
@@ -153,10 +156,14 @@ test("setting up needs a target, takes an empty place or one user's, and nothing
   });
 });
 
-test("a user cannot move to a static host or away from one yet", async () => {
-  const { me, keyFile } = await brian();
-  const paths = { meDir: me, keyFile, connectionsDir: tempDir("connections") } as never;
-  for (const location of ["https://example.com/brian.git", "files+https://other.example.com/"]) {
-    await assert.rejects(repositoryMove.run(paths, repositoryMove.input({ location })), /cannot move to a static host/);
-  }
+test("a move to a static host needs where its files go, and a move to a git URL takes none", () => {
+  const cases: [unknown, RegExp][] = [
+    [{ location: "files+https://other.example.com/" }, /needs to know where to put your files/],
+    [{ location: "https://example.com/brian.git", directory: "/srv/www" }, /directory is for a static host/],
+    [{ location: "files+https://other.example.com/", name: "brian-nntp2" }, /an address or a name, and not both/],
+  ];
+  for (const [given, why] of cases) assert.throws(() => repositoryMove.input(given), why, JSON.stringify(given));
+  assert.deepEqual(repositoryMove.input({ location: "files+https://other.example.com/", directory: "/srv/www" }), {
+    to: { location: "files+https://other.example.com/", target: { kind: "directory", directory: "/srv/www" } },
+  });
 });

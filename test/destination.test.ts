@@ -163,3 +163,20 @@ test("an SSH address alone cannot be read by anyone, and no address at all is re
   await assert.rejects(tested(pathsOf(user)), /has no origin/);
   assert.ok(fs.existsSync(user.keyFile));
 });
+
+test("a web server with SFTP is described with sftp, the user and the host, and an SSH key signs in", () => {
+  const target = {
+    kind: "sftp",
+    host: "ssh.example.com",
+    port: 22,
+    user: "brianKantor",
+    folder: "example.com/nntp2",
+  } as const;
+  assert.deepEqual(destinationOf({ location: "files+https://example.com/nntp2/" }, new Set(["github.com"]), target), {
+    name: "example.com",
+    readAt: "files+https://example.com/nntp2/",
+    publishesWith: "sftp, as brianKantor, to example.com/nntp2 on ssh.example.com",
+    signIn: "ssh",
+    signsInWith: "an SSH key",
+  });
+});

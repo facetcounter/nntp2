@@ -92,7 +92,7 @@ post that the user removed is then still there.
    a version and drops it, which sends nothing and changes nothing people
    get.
 4. A move to and from either works with no more code, as
-   [move-between-kinds](move-between-kinds.md) says.
+   [move-between-kinds](../done/move-between-kinds.md) says.
 
 ### Left out
 
