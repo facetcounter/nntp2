@@ -20,6 +20,7 @@ import {
 } from "./queries.ts";
 import { Place } from "./Place.tsx";
 import { SftpPlace } from "./SftpPlace.tsx";
+import { NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
 import { useCopy } from "./useCopy.ts";
 import { Upgrade } from "./Upgrade.tsx";
 import { Act } from "./ui/Act.tsx";
@@ -235,13 +236,14 @@ function Steps({ at }: { at: number }) {
   );
 }
 
-const PLACES = [
+/** The answers to "Where should your posts be kept?", which a move asks too. */
+export const PLACES = [
   ["github", "GitHub"],
   ["own", "A git repository you made yourself"],
   ["static", "A bucket or a web server"],
   ["sftp", "A web server, with SFTP"],
 ] as const;
-type PlaceKind = (typeof PLACES)[number][0];
+export type PlaceKind = (typeof PLACES)[number][0];
 
 /**
  * Asks for a handle and where the posts are kept. A new kind of place is one
@@ -375,26 +377,8 @@ function OwnRepository({ id, hidden, status }: PlaceForm & { status: You }) {
 
 /** For someone who publishes to a bucket or to a folder that a web server gives out, with no git host. */
 function StaticPlace({ id, hidden }: PlaceForm) {
-  const [location, setLocation] = useState("");
-  const [kind, setKind] = useState<"bucket" | "folder">("bucket");
-  const [bucket, setBucket] = useState({ endpoint: "", region: "", bucket: "", prefix: "" });
-  const [publicRead, setPublicRead] = useState(false);
-  const [directory, setDirectory] = useState("");
+  const [value, setValue] = useState(NO_STATIC);
   const init = useInit();
-  const text = (label: string, value: string, set: (v: string) => void, placeholder: string, required = true) => (
-    <Field label={label}>
-      {(control) => (
-        <input
-          {...control}
-          value={value}
-          onChange={(e) => set(e.target.value)}
-          placeholder={placeholder}
-          required={required}
-        />
-      )}
-    </Field>
-  );
-  const of = (name: keyof typeof bucket) => (v: string) => setBucket((b) => ({ ...b, [name]: v }));
   return (
     <div hidden={hidden}>
       <p>
@@ -406,54 +390,10 @@ function StaticPlace({ id, hidden }: PlaceForm) {
         id={id}
         onSubmit={(e) => {
           e.preventDefault();
-          const where =
-            kind === "folder"
-              ? { directory: directory.trim() }
-              : {
-                  endpoint: bucket.endpoint.trim(),
-                  region: bucket.region.trim(),
-                  bucket: bucket.bucket.trim(),
-                  ...(bucket.prefix.trim() === "" ? {} : { prefix: bucket.prefix.trim() }),
-                  ...(publicRead ? { publicRead } : {}),
-                };
-          init.mutate({ location: location.trim(), ...where });
+          init.mutate(staticRequest(value));
         }}
       >
-        {text("Address people read you at", location, setLocation, "files+https://<address>/")}
-        <Hint>
-          It starts with <code>files+https://</code>, and is the address of the place your files are served from, with a
-          CDN in front of it if you have one.
-        </Hint>
-        <Choices legend="Where your files are put" one>
-          {(["bucket", "folder"] as const).map((k) => (
-            <Choice key={k} chosen={kind === k} onChange={() => setKind(k)}>
-              {k === "bucket" ? "A bucket, at a service that speaks the S3 protocol" : "A folder on this computer"}
-            </Choice>
-          ))}
-        </Choices>
-        {kind === "folder" ? (
-          <>
-            {text("Folder", directory, setDirectory, "/srv/www/nntp2")}
-            <Hint>
-              The whole path of a folder that is there already. It cannot be your content repository, or in it.
-            </Hint>
-          </>
-        ) : (
-          <>
-            {text("Endpoint", bucket.endpoint, of("endpoint"), "https://<service address>")}
-            {text("Region", bucket.region, of("region"), "auto")}
-            {text("Bucket", bucket.bucket, of("bucket"), "<bucket>")}
-            {text("Path in the bucket (optional)", bucket.prefix, of("prefix"), "nntp2/", false)}
-            <Choice chosen={publicRead} onChange={setPublicRead}>
-              Make each file public as it is put there, for a service that cannot make a whole bucket public
-            </Choice>
-            <Hint>
-              The key for the bucket goes in <code>.env</code>, as <code>NNTP2_S3_KEY_ID</code> and{" "}
-              <code>NNTP2_S3_SECRET</code>. <code>.env.example</code> says what it must be allowed to do. This page
-              never asks for it.
-            </Hint>
-          </>
-        )}
+        <StaticFields value={value} onChange={setValue} />
         <ErrorText error={init.error} />
         <Actions>
           <Button type="submit" disabled={init.isPending}>

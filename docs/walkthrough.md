@@ -704,10 +704,17 @@ Only by hand: `npm run walkthrough` does not run this one. nntp2 refuses to move
 while it publishes to a branch, so it needs the real repositories of Phil and
 Brian, with `npm run sim` and no `--branch`. What you do here stays public.
 
-1. Make a public, empty repository for Phil, on any git host.
-2. **Phil** presses their name, then "Move to another place", gives the address,
-   and presses "Move and publish". The page shows both addresses, and
-   "brianKantor" under "Still reading you at the old place".
+This moves Phil from GitHub to a place of another kind, a folder that a web
+server gives out, and back.
+
+1. Make a folder that a public web server gives out, as "Publishing to a static
+   host" in the README says, and note the address it is served at.
+2. **Phil** presses their name, then "Move to another place". Under "Where
+   should your posts be kept?" the answers are those of the first step, with
+   no "GitHub". Phil chooses "A bucket or a web server", gives the address
+   with `files+https://` in front, chooses "A folder on this computer", gives
+   the folder, and presses "Move and publish". The page shows both addresses,
+   and "brianKantor" under "Still reading you at the old place".
 3. **Phil** posts "soup at my new place" and publishes. The question names both
    places.
 4. **Brian** presses "Fetch", and sees the post. Over the feed is
@@ -720,10 +727,13 @@ Brian, with `npm run sim` and no `--branch`. What you do here stays public.
    "Stop publishing to the old place", posts "only here now" and publishes.
 7. **Brian** presses "Fetch".
 
-**Brian sees** "only here now". The old repository does not have it.
+**Brian sees** "only here now". The repository on GitHub does not have it, and
+Phil's page said to leave it as it is, and that a web server may cost money.
 
-To put Phil back, move to the old address in the same way, let Brian follow, and
-finish.
+To put Phil back, **Phil** presses "Move to another place", chooses "GitHub",
+keeps the name of the repository Phil had, and presses "Move and publish". It
+holds only what Phil published before, so the move takes it. Brian fetches and
+follows as in steps 4 and 5, and Phil finishes.
 
 ## 36. facetcounter-test sees Phil's answer to Brian in its thread
 
@@ -897,7 +907,7 @@ says how to choose.
 | "Publish" | `repository publish` |
 | "Discard all" | `repository discard` |
 | "When to publish", on the Preferences page | `repository set --publish at-once`, or `on-demand` |
-| "Move and publish", on your profile page | `repository move <git-url>`, with `--push <git-url>` if you push to another address |
+| "Move and publish", on your profile page | `repository move <git-url>`, with `--push <git-url>` if you push to another address, or `<files+https-url>` with the options of `repository init`, or `--name <repository>` for GitHub |
 | "Stop publishing to the old place" | `repository move --finish` |
 | "Read them there" | `connection move <name>` |
 | "Try there", and "Their address changed" | `connection move <name> <address>` |

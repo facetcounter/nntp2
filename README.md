@@ -179,8 +179,9 @@ answered the other.
 
 ### When someone you read has moved
 
-Someone can move their repository to another host. Their profile then says where
-they publish now, signed with the same key. `nntp2 connection pull` and
+Someone can move to another place: another git host, a bucket or a web
+server, of any kind. Their profile then says where they publish now, signed
+with the same key. `nntp2 connection pull` and
 `nntp2 connection list` tell you, and nothing changes until you say so:
 
 ```
@@ -188,7 +189,8 @@ nntp2 connection move philLapsley
 ```
 
 This reads them at the new address, keeps the name you gave them, and publishes
-your profile, where the address is. In the app, "!" beside someone under
+your profile, where the address is. When the new place is of another kind, the
+copy of them is made again. In the app, "!" beside someone under
 "Connections" says that there is something for you to do, and leads to it. For
 someone who moved, press "Read them there".
 
@@ -199,13 +201,25 @@ address changed" under "⋯" in the app.
 
 ### Moving to another place
 
-You can move your repository to another host, or rename it, and keep the people
-who read you. Make the new repository first, public and empty. Then give its
-address under "Move to another place" on your profile page, or run:
+You can move to another place, and keep the people who read you: from a git
+host to a bucket or a web server, from one of those back to a git host, or
+between two of one kind, such as to another git host or a repository you
+renamed. Make the new place first, public, and empty or holding only what you
+published there before. Then choose it under "Move to another place" on your
+profile page, which asks "Where should your posts be kept?" as the first step
+did, or run:
 
 ```
 nntp2 repository move <git-url>
+nntp2 repository move <files+https-url> --directory <path>
+nntp2 repository move <files+https-url> --endpoint <url> --region <r> --bucket <b>
+nntp2 repository move <files+https-url> --host <h> --user <u> --folder <path>
+nntp2 repository move --name <repository>
 ```
+
+A static host takes the same options as `repository init`, as "Publishing to a
+static host" and "Publishing to a web server with SFTP" say. `--name` makes the repository in your account on GitHub,
+or uses the one you have by that name.
 
 1. **It copies what you published** to the new place, and signs your new address
    into your profile. What you have not published yet stays on your computer.
@@ -216,8 +230,11 @@ nntp2 repository move <git-url>
    "Remind them" writes a private post to them, and "Tell everyone" a public
    one. Nothing is sent until you post and publish it.
 4. **You end it** with "Stop publishing to the old place", or
-   `nntp2 repository move --finish`. Leave the old repository where it is:
-   people who have not fetched since you moved find you through it.
+   `nntp2 repository move --finish`. Leave the old place as it is: people who
+   have not fetched since you moved find you through it. A bucket or a web
+   server may cost money to keep, and taking it away loses only those people.
+   Its sign-in stays in `.env`, and nntp2 names the lines that nothing uses
+   any more, for you to delete.
 
 ## The idea
 
@@ -1013,8 +1030,13 @@ nntp2 repository discard [--yes]               put your content back to what you
 nntp2 repository set --publish <at-once | on-demand> [--yes]
                                                choose when what you write is published
 nntp2 repository move <git-url> [--push <git-url>] [--yes]
-                                               publish at another address from now on, and at the old one too
-nntp2 repository move --finish [--yes]         stop publishing at the old address
+nntp2 repository move <files+https-url> --directory <path> [--yes]
+nntp2 repository move <files+https-url> --endpoint <url> --region <r> --bucket <b> [--prefix <p>]
+                      [--sign-in <NAME>] [--public-read] [--yes]
+nntp2 repository move <files+https-url> --host <h> [--port <n>] --user <u> --folder <path> [--yes]
+nntp2 repository move --name <repository> [--yes]
+                                               publish at another place from now on, and at the old one too
+nntp2 repository move --finish [--yes]         stop publishing at the old place
 nntp2 connection list                          list your connections and their copies
 nntp2 connection show <name or public key>     say since when, how well and how often, from what is on disk
 nntp2 connection find <GitHub username or address>
@@ -1194,15 +1216,17 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    updated cannot read them until they do. Your profile moves forward by
    itself the next time it changes.
 
-   `repository move` reads the new address with no sign-in, and refuses one
-   that holds anything but your own commits. It pushes the last commit you
-   published, reads the address again to see that others can, and only then
-   gives `origin` the new address and signs it into your profile as
-   `location`. If any of that fails, `me/` is as it was, and a move that was
-   cut short can be run again. The old address stays in `me/` as the git remote
-   `nntp2-before-move`, and every publish goes there after `origin`. A publish
-   that does not reach it still succeeds, with a warning. `--finish` removes
-   that remote. It asks first when the old place never got your new address, or
+   `repository move` reads the new place with no sign-in, and refuses one
+   that holds anything but your own commits, or for a static host, the index
+   of one. It sends the last commit you published, with a push or an upload,
+   reads the place again to see that others get it, and only then gives
+   `origin` the new address, with the settings of a static host's target, and
+   signs it into your profile as `location`. If any of that fails, `me/` is
+   as it was, and a move that was cut short can be run again. The old place
+   stays in `me/` as the git remote `nntp2-before-move`, with its settings,
+   and every publish goes there after `origin`. A publish that does not reach
+   it still succeeds, with a warning. `--finish` removes that remote and its
+   settings. It asks first when the old place never got your new address, or
    when a connection of yours still reads you there. Another move has to wait
    until this one is finished. It refuses with the `branch` setting on, and
    other branches are not moved. `repository changes` has a problem when your

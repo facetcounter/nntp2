@@ -349,6 +349,6 @@ test("the command asks before it moves, says both places, and ends with who is l
   assert.match(ended.err, /nothing was changed\. .*brianKantor.* Pass --yes/);
   const yes = nntp2(phil, "repository", "move", "--finish", "--yes");
   assert.equal(yes.status, 0, yes.err);
-  assert.match(yes.out, /Leave the old repository where it is/);
+  assert.match(yes.out, /Leave the old place as it is/);
   assert.doesNotMatch(yes.out, /Published/);
 });

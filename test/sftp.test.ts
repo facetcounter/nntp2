@@ -282,3 +282,19 @@ test("Brian publishes a post, an image, an edit and a removal, and the test says
   assert.match(canPublish!.detail, /accepted no SSH key of yours for brianKantor/);
   assert.match(canPublish!.fix!, /authorized_keys/);
 });
+
+test("someone on a git host moves to a web server with SFTP, and the move publishes there", async () => {
+  const { repositoryMove } = await import("../src/verbs/repository.ts");
+  const { setUpUser } = await import("./helpers.ts");
+  newServer();
+  const folder = "example.com/nntp2";
+  host.folder = path.join(server.root, folder);
+  host.served = undefined;
+  const user = await setUpUser("brianKantor");
+  const paths = { meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") };
+  const given = { location: "files+https://pub.example.com/", host: "example.com", user: "brianKantor", folder };
+  await repositoryMove.run(paths, repositoryMove.input(given));
+  const key = user.identity.publicKey;
+  assert.ok(fs.existsSync(path.join(host.folder, key, INDEX)), "the new place has the index");
+  assert.ok(runs().length > 0, "it went through sftp");
+});

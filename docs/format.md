@@ -854,8 +854,8 @@ files+https://<address>/
 
 ### Moving
 
-A user is their public key and not an address, so moving to another repository
-breaks no `ref`. People who read the user still have the old address in their
+A user is their public key and not an address, so moving to another place, of
+any kind, breaks no `ref`. People who read the user still have the old address in their
 `connection` lines. A `location` header says "this is where I publish now":
 
 ```
@@ -868,20 +868,23 @@ location: https://codeberg.org/philLapsley/philLapsley-nntp2.git
    no such header.
 2. A reader ignores one that is malformed or is given twice, and keeps the
    rest of the profile.
-3. A tool keeps it whenever it signs the profile again. The old repository
-   should stay, with the header in it: people who have not read it since the
-   move find the user through it.
+3. A tool keeps it whenever it signs the profile again. The old place should
+   stay, with the header in it: people who have not read it since the move
+   find the user through it. A static host has the files of one commit and no
+   history, and that is enough: its profile has the header.
 4. A user has moved when the verified profile at the address in a
    `connection` line names another address. Two addresses on github.com are the
    same when they name the same repository, in HTTPS or SSH form and without
-   regard to case. Two static hosts are the same when their addresses are,
-   without regard to the case of the host's name.
+   regard to case. Two addresses of static hosts are the same when their hosts
+   are the same without regard to case, and their paths are the same. An
+   address of a static host and a git URL are never the same: the user moved
+   when one names the other.
 5. A reader tells its user, and does not read the new address until that user
    asks. Reading it tells a host that the user did not choose who is reading,
    and the `connection` line is that user's own signed statement. It then reads
    the address over HTTPS only: whoever wrote it could otherwise name a file or
    a program on the reader's computer.
-6. Before it changes a `connection` line, it checks that the new repository has
+6. Before it changes a `connection` line, it checks that the new place has
    one valid profile, for the public key in the line, whose `updated` is not
    before that of the profile it has. A host could otherwise bring back an old
    one. It changes `location` in the line and nothing else.

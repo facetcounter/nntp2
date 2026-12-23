@@ -156,8 +156,11 @@ What differs from the plan:
 3. A `list` gives every file it finds, as for every target, and `keeps` says
    which are left. The checks of nntp2-hosting-test list a file of their own,
    which no tree has.
-4. `repository move` takes none of the four: it takes no target for a bucket
-   or a folder either. Moving between kinds is the plan move-between-kinds.
+4. `repository move` takes the same four, and "Move to another place" has the
+   answer, since move-between-kinds was merged first. Its options are in
+   `TARGET_OPTIONS` in `src/cli.ts` and `TARGET_FIELDS` in
+   `src/verbs/repository.ts`, which both verbs use, and the boxes are
+   `SftpFields` in `app/web/SftpPlace.tsx`, which both pages use.
 5. A folder holds letters, digits, `.`, `_`, `-` and `/` only, which also
    refuses a space and a pattern such as `*` that `sftp` would expand.
 6. "Done when" ran as `sftpTest` in nntp2-hosting-test, on DreamHost shared

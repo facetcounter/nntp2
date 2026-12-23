@@ -90,7 +90,7 @@ export const VERBS: readonly Verb[] = [
     name: "repository move",
     changes: true,
     context: "publishing",
-    does: "Copies what you have published to another address, and signs that address into your profile, so that people can follow you. What you publish goes to both places until you end the move.",
+    does: "Copies what you have published to another place, of any kind, and signs its address into your profile, so that people can follow you. What you publish goes to both places until you end the move.",
   },
   {
     name: "connection list",

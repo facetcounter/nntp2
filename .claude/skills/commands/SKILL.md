@@ -166,17 +166,19 @@ What a command is called, what it takes and how it prints are in the
 | `publish.ts`       | `publishState`, `publish`, `publishProfile` |
 | `discard.ts`       | `discard` |
 | `move.ts`          | `moveRepository`, `finishMove` |
+| `places/`          | A place of each kind, `git.ts` and `files.ts`, and `placeOf` in `kind.ts`, as the [moving skill](../moving/SKILL.md) says |
 | `stopped.ts`       | `stoppedGroups` and `setStopped`, the groups the user does not read |
 
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
    file may import them. `choice.ts`, `keyfile.ts`, `bytes.ts` and `profile.ts` each import
    only from those above them in the table, `target.ts` from none, `upload.ts` only from
    `target.ts`, `targettest.ts` only from those two, `host.ts` only from `lock.ts` and `upload.ts`, and
-   `place.ts` only from `lock.ts`, `write.ts` and `profile.ts`.
+   `places/` only from `target.ts` and `upload.ts`, and
+   `place.ts` only from `lock.ts`, `write.ts`, `profile.ts` and `places/`.
    The others import from those and never from each other, so there is no
    loop. The exceptions are `discard.ts`, which imports from `publish.ts`:
    both go by the same list and the same `hash`, and `publish.ts` and `move.ts`,
-   which import from `place.ts`.
+   which import from `place.ts`, and `move.ts` from `places/` and `target.ts` too.
 2. Import a function from the file it is in. Do not add an `index.ts` that
    passes everything on: the imports then no longer say what a file depends
    on.

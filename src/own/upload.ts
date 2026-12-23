@@ -5,11 +5,22 @@
 import { createHash } from "node:crypto";
 import { atOnce } from "../atonce.ts";
 import { fetchFile } from "../fetchfile.ts";
-import { blobs, committedFiles, fileAt, isAhead, neverSent, noteOnOrigin, remoteUrl, upstreamCommit } from "../git.ts";
+import {
+  blobs,
+  committedFiles,
+  fileAt,
+  isAhead,
+  neverSent,
+  noteOn,
+  noteOnOrigin,
+  remoteUrl,
+  upstreamCommit,
+} from "../git.ts";
 import { INDEX, type Index, indexedFiles, readIndex } from "../indexfile.ts";
 import type { Bytes } from "../keys.ts";
 import { filesAt } from "../staticaddress.ts";
 import { MOST } from "../staticcopy.ts";
+import type { TargetSettings } from "../targets/target.ts";
 import { openTarget, targetSettings } from "./target.ts";
 
 /** The target has what was never here. Nothing was uploaded. */
@@ -56,6 +67,17 @@ export async function uploadedCommit(meDir: string, publicKey: string): Promise<
   return commit;
 }
 
+/** A place to upload to that is not `origin`, such as the one from before a move, or the one a move goes to. */
+export interface UploadTo {
+  readonly settings: TargetSettings;
+  /** The address people read. */
+  readonly location: string;
+  /** The remote of `me/` that it is, to note what it got. None for a place that is not one yet. */
+  readonly remote?: string;
+  /** The commit of `me/` whose index is `there`, or undefined when it is none. */
+  readonly known: (there: Bytes) => string | undefined;
+}
+
 /**
  * Puts the tree of `publicKey` in `commit` on the target: what is new or has
  * other bytes, then the index, and then deletes what the index does not name.
@@ -65,17 +87,25 @@ export async function uploadedCommit(meDir: string, publicKey: string): Promise<
  *
  * Returns a warning when people do not get the new index at the public address.
  */
-export async function upload(meDir: string, publicKey: string, commit: string): Promise<string | undefined> {
-  const target = await openTarget(targetSettings(meDir), meDir);
+export async function upload(
+  meDir: string,
+  publicKey: string,
+  commit: string,
+  to?: UploadTo,
+): Promise<string | undefined> {
+  const location = to?.location ?? remoteUrl(meDir) ?? "";
+  const target = await openTarget(to?.settings ?? targetSettings(meDir), meDir);
   const index = `${publicKey}/${INDEX}`;
   const next = fileAt(meDir, commit, index);
   if (next === undefined) throw new Error("the commit has no index");
   // From the target itself: a CDN can have an old one.
   const before = await target.get(index);
   if (before !== undefined) {
-    const from = commitWith(meDir, index, before);
+    const from = to === undefined ? commitWith(meDir, index, before) : to.known(before);
     if (from === undefined || !isAhead(meDir, from, commit)) {
-      throw new PublishedElsewhere(meDir, remoteUrl(meDir) ?? "");
+      if (to !== undefined)
+        throw new Error(`${location} has what was never published from here. Nothing was uploaded.`);
+      throw new PublishedElsewhere(meDir, location);
     }
   }
 
@@ -109,10 +139,11 @@ export async function upload(meDir: string, publicKey: string, commit: string): 
     strays.filter((file) => !left.includes(file)),
     (file) => target.delete(file),
   );
-  await noteOnOrigin(meDir, commit);
+  if (to === undefined) await noteOnOrigin(meDir, commit);
+  else if (to.remote !== undefined) await noteOn(meDir, to.remote, commit);
   const kept =
     left.length === 0 ? [] : [`These are left where they are, since no tree has such a name: ${left.join(", ")}.`];
-  return [...kept, await publicProblem(meDir, index, next)].filter((w) => w !== undefined).join("\n") || undefined;
+  return [...kept, await publicProblem(location, index, next)].filter((w) => w !== undefined).join("\n") || undefined;
 }
 
 /** Each file that an index names, by its path from the top, with its SHA-256. */
@@ -120,8 +151,8 @@ const pathsOf = (index: Index): Map<string, string> =>
   new Map(indexedFiles(index).map(([file, hash]) => [`${index.author}/${file}`, hash]));
 
 /** What is wrong when people do not get `index` at the public address. */
-async function publicProblem(meDir: string, file: string, index: Bytes): Promise<string | undefined> {
-  const url = `${filesAt(remoteUrl(meDir) ?? "") ?? ""}${file}`;
+async function publicProblem(location: string, file: string, index: Bytes): Promise<string | undefined> {
+  const url = `${filesAt(location) ?? ""}${file}`;
   const wait = "If this is new, or you just published, wait a few minutes: a CDN can keep an old copy for a while.";
   try {
     if (same(await fetchFile(url, MOST), index)) return undefined;
