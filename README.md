@@ -611,6 +611,49 @@ one tag. It gives the feed topics, as newsgroups gave Usenet.
 A tag has lowercase letters, digits and hyphens, and capitals that you type
 are made lowercase. "Tags" in the [format](docs/format.md#tags) has the rules.
 
+### Links to items
+
+You can point at something that someone wrote from the words of your own
+post, reply, offer or event: "Phil explains it better than I can", with a
+link to what Phil wrote. It is how a post is passed on to the people who
+read you. The app does not have it yet: it is
+[planned](plans/ready/item-links.md).
+
+1. **A link is not a reply.** What you write answers nothing by having one,
+   and the thing you link to is not moved or marked.
+2. **A link on a line of its own shows the item**, as a small card with who
+   wrote it, its title and its first words. Inside a sentence it is a link.
+   Either opens the item where it is.
+3. **You find what to link to as you write.** A finder in the box searches
+   what you and your connections wrote, as "Search" does.
+4. **A link is to the item as it is now**, and never to one version.
+5. **Nothing is fetched to show a link.** When you do not have the item, the
+   app says whose it is and offers "Try to fetch". The first time, it
+   explains what fetching tells the host of that person, and you can tell it
+   not to explain again.
+6. **Public to public only, for now.** A private post and a message cannot
+   have a link, and a link to a private item shows nothing of it. A
+   [stub](plans/todo/links-in-private-items.md) has what comes after.
+
+"Links to items" in the [format](docs/format.md#links-to-items) has the rules.
+
+### Search
+
+You can search everything your reader has: what you and your connections
+wrote, by its words. The app does not have it yet: it is
+[planned](plans/ready/reader-wide-search.md).
+
+1. **It searches what you read, and no further.** Posts, replies, photos,
+   offers, events, and the private posts and messages that you can open.
+   Nobody you do not read is searched.
+2. **Every word has to be there.** A word matches the start of a word, so
+   "prov" finds "proving". Capitals and accents do not count.
+3. **A phrase in quotes** matches those words together, in that order.
+   `#bread` matches the tag.
+4. **The latest comes first.** Nothing is ranked.
+5. **It keeps nothing.** There is no index on your disk, so the words of a
+   private post are written nowhere that they were not already.
+
 ### Photos
 
 A photo is one square picture with a short caption, in a feed of its own. It
@@ -630,6 +673,67 @@ pictures and not to start a discussion. The app does not have it yet: it is
 4. **A photo is public.** A private item cannot have an image yet.
 
 "Photos" in the [format](docs/format.md#photos) has the rules.
+
+### Offers
+
+An offer says that you have something for the people who read you: a thing to
+give away, a thing to lend, help with something, or something to teach.
+People give to those they know before they sell to strangers, and a plain
+post cannot say whether the thing is still there. The app does not have
+offers yet: they are [planned](plans/ready/offers.md).
+
+1. **An offer has a kind.** "Give away", "Lend", "Help" and "Teach" are the
+   four. Each has a title, words, and pictures if you like.
+2. **Offers are in their own tab**, and not among the posts. You can see one
+   kind alone, or one tag. Someone whose app does not know offers yet sees
+   one as a post.
+3. **You arrange it in a message.** Every offer has "Message", which opens
+   your chat with its author, or starts one. Who gets a thing, and when to
+   collect it, is settled there and stays private. You can message only
+   someone who reads you, as "Messages" says, and the app tells you when the
+   author does not.
+4. **A thing is available or not.** The owner of a thing to give away or to
+   lend switches it to "Not available" when it is gone or lent out, and back
+   when it can be had again. The offer does not say who has it.
+5. **Help and teaching can gather interest.** Anyone can press "Interested"
+   on one, and everyone who reads the offer sees who did. The author sees
+   only the people they read.
+6. **Teaching can have dates.** Each date is an event under the offer, and
+   the offer shows the ones to come. A [plan](plans/ready/scheduled-offers.md)
+   has this.
+7. **An offer can end.** You give it a last day when you write it, or switch
+   it to "Not available" when you like.
+8. **An offer is public**, with who is interested in it. A private item
+   cannot have an image yet, and there are no private offers.
+9. **No money.** An offer is never a sale.
+
+"Offers" in the [format](docs/format.md#offers) has the rules.
+
+### Events
+
+An event says that something happens at a time, and asks who is coming. The
+app does not have events yet: they are [planned](plans/ready/events.md).
+
+1. **An event has a title, a start, and an end if you like.** Where it is,
+   and anything else, is in its words. Each reader sees the time in their own
+   time zone.
+2. **Events are in their own tab**, soonest first, and one that is past
+   drops out.
+3. **You answer yes, no or maybe.** Everyone who reads the event sees who
+   answered what, of the people they read. You can change your answer or
+   take it back.
+4. **A date is not moved.** To change one, you cancel the event and write
+   another, so nobody is counted as coming to a date they did not answer.
+5. **A cancelled event stays**, marked "Cancelled", until its date has
+   passed, so that the people who answered see it.
+6. **Nothing limits how many come.** Someone with room for six says so in
+   the words.
+7. **A private event will be for a list of people**, as a group of messages
+   is: only they see it, and only they see who is coming. That is a
+   [stub](plans/todo/private-events.md) so far, and an event is public until
+   it is built.
+
+"Events" and "Answers" in the [format](docs/format.md#events) have the rules.
 
 ### Votes
 
