@@ -67,6 +67,24 @@ export function isSsh(address: string): boolean {
 }
 
 /**
+ * The name of the host that git reaches `address` at, in lower case, such as
+ * `codeberg.org`: over HTTPS with its port when it is not 443, and over SSH
+ * without its port, which is SSH's. Undefined for any other address.
+ */
+export function gitHost(address: string): string | undefined {
+  if (/^https:\/\//i.test(address)) {
+    try {
+      return new URL(address).host.toLowerCase();
+    } catch {
+      return undefined;
+    }
+  }
+  if (!isSsh(address)) return undefined;
+  const found = /^[a-z0-9+.-]+:\/\/(?:[^/?#@]*@)?([^/?#:]+)/i.exec(address) ?? /^(?:[^/:@]*@)?([^/:]+):/.exec(address);
+  return found?.[1]?.toLowerCase();
+}
+
+/**
  * The address people read, with no sign-in, for a repository that you reach at
  * `address`. Undefined for an SSH address on a host other than GitHub, because
  * the public one cannot be known from it. Never holds a user name or a password.

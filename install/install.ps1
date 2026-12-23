@@ -1,8 +1,8 @@
 # Sets up everything nntp2 needs on Windows. install.cmd runs it. It does what
 # install.sh does on a Mac: the tools, then Node, then the npm packages, then
-# signing in to GitHub. It says what each thing is, and asks before it signs
-# in. With no terminal to ask at, it lists that instead. It changes no
-# settings, and is safe to run again.
+# signing in to GitHub, when the posts will be there. It says what each thing
+# is, and asks before it signs in. With no terminal to ask at, it lists that
+# instead. It changes no settings, and is safe to run again.
 #
 # It runs in Windows PowerShell 5.1, the one that comes with Windows. That one
 # reads this file as plain ASCII, has no `&&`, and with ErrorActionPreference
@@ -34,6 +34,13 @@ function Test-Terminal { return -not [Console]::IsInputRedirected }
 function Ask($question) {
   if (-not (Test-Terminal)) { return $false }
   return (Read-Host "$question [Y/n]") -match '^\s*(y|yes)?\s*$'
+}
+
+# Whether the posts will be on GitHub, which is the one host that is signed in to here.
+function Test-OnGitHub {
+  Write-Host ""
+  Write-Host "Your posts are kept on a git host, such as GitHub or Codeberg, where people read them."
+  return Ask "Will they be on GitHub?"
 }
 
 # Whether a program is there and runs.
@@ -115,6 +122,8 @@ if ($LASTEXITCODE -eq 0) {
     if (Ask "Sign git in too?") { Set-UpGit }
     else { $todo += "Sign git in to GitHub, unless it is in another way:  gh auth setup-git --hostname github.com" }
   }
+} elseif ((Test-Terminal) -and -not (Test-OnGitHub)) {
+  Write-Host "Then nothing here signs in. The app says what your git host needs when you set it up."
 } else {
   Write-Host ""
   Write-Host "GitHub is a website that will hold your posts, so that people can read them. It"

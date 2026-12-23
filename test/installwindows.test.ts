@@ -158,20 +158,24 @@ test("it signs in to GitHub only after a yes, and lists it otherwise", onWindows
   const setup = "gh auth setup-git --hostname github.com";
   const gh = (result: { calls: string[] }) => result.calls.filter((c) => c.startsWith("gh"));
 
-  const yes = run(TOOLS, {}, "\n");
+  const yes = run(TOOLS, {}, "\n\n");
   assert.equal(yes.status, 0, yes.said);
   assert.deepEqual(gh(yes), [login, setup]);
   assert.match(yes.said, /^Ready\.\r?$/m);
 
-  const old = run(TOOLS, { OLD_GH: "yes" }, "\n");
+  const old = run(TOOLS, { OLD_GH: "yes" }, "\n\n");
   assert.deepEqual(gh(old), [login.replace(" --no-expiring", ""), setup], "an older gh does not know the option");
 
-  for (const left of [run(TOOLS), run(TOOLS, {}, "n\n")]) {
+  for (const left of [run(TOOLS), run(TOOLS, {}, "y\nn\n")]) {
     assert.equal(left.status, 0, left.said);
     assert.deepEqual(gh(left), []);
     assert.match(left.said, /Left for you to do:\r?\n {2}Sign in to GitHub: {2}gh auth login/);
   }
-  const failed = run(TOOLS, { NO_LOGIN: "yes" }, "y\nn\n");
+  const elsewhere = run(TOOLS, {}, "n\n");
+  assert.deepEqual(gh(elsewhere), [], "posts on another git host need no sign-in to GitHub");
+  assert.doesNotMatch(elsewhere.said, /Sign in to GitHub/);
+  assert.match(elsewhere.said, /The app says what your git host needs/);
+  const failed = run(TOOLS, { NO_LOGIN: "yes" }, "y\ny\nn\n");
   assert.deepEqual(gh(failed), [login]);
   assert.match(failed.said, /Left for you to do/);
 

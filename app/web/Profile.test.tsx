@@ -40,7 +40,7 @@ describe("setting up", () => {
     await user.type(screen.getByLabelText("Handle"), "brianKantor ");
     expect(screen.getByText("brianKantor-nntp2"), "it says what it will make").toBeDefined();
     await user.click(make);
-    expect(api.createRepository).toHaveBeenCalledExactlyOnceWith("brianKantor-nntp2");
+    expect(api.createRepository).toHaveBeenCalledExactlyOnceWith({ name: "brianKantor-nntp2", host: "github.com" });
     expect((await screen.findByRole("alert")).textContent).toBe("not signed in to GitHub");
   });
 
@@ -73,7 +73,12 @@ describe("setting up", () => {
     const { user } = show(<Setup status={unready("no-repo")} />);
     const question = within(screen.getByRole("group", { name: "Where should your posts be kept?" }));
     const answer = (name: string) => question.getByRole<HTMLInputElement>("radio", { name });
-    expect(question.getAllByRole("radio")).toHaveLength(3);
+    expect(question.getAllByRole("radio").map((r) => r.parentElement?.textContent)).toEqual([
+      "GitHub",
+      "Codeberg",
+      "A git repository you made yourself",
+      "A bucket or a web server",
+    ]);
     expect(answer("GitHub").checked).toBe(true);
     const handle = screen.getByRole<HTMLInputElement>("textbox", { name: "Handle" });
     await user.type(handle, "brianKantor");
@@ -92,9 +97,21 @@ describe("setting up", () => {
     expect(screen.queryByRole("textbox", { name: "Git URL" })).toBeNull();
     vi.mocked(api.createRepository).mockRejectedValue(new Error("not signed in to GitHub"));
     await user.click(screen.getByRole("button", { name: "Make my repository" }));
-    expect(api.createRepository).toHaveBeenCalledExactlyOnceWith("brianKantor-nntp2");
+    expect(api.createRepository).toHaveBeenCalledExactlyOnceWith({ name: "brianKantor-nntp2", host: "github.com" });
     await user.click(answer("A git repository you made yourself"));
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Git URL" }).value).toBe("https://example.com/me.git");
+  });
+
+  test("Codeberg makes the repository there, and says that it needs a token", async () => {
+    serve({ status: unready("no-repo") });
+    const { user } = show(<Setup status={unready("no-repo")} />);
+    await user.type(screen.getByRole("textbox", { name: "Handle" }), "philLapsley");
+    await user.click(screen.getByRole("radio", { name: "Codeberg" }));
+    expect(screen.getByText(/NNTP2_HOST_TOKENS=codeberg\.org=/)).toBeDefined();
+    vi.mocked(api.createRepository).mockRejectedValue(new Error("there is no token for codeberg.org in .env"));
+    await user.click(screen.getByRole("button", { name: "Make my repository" }));
+    expect(api.createRepository).toHaveBeenCalledExactlyOnceWith({ name: "philLapsley-nntp2", host: "codeberg.org" });
+    expect((await screen.findByRole("alert")).textContent).toBe("there is no token for codeberg.org in .env");
   });
 
   test("the handle typed first is there when the profile is made, whatever the repository is called", async () => {

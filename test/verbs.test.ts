@@ -174,11 +174,17 @@ test(
   notOnWindows("the stand-in for gh is a bash script"),
   async () => {
     refusesInputs(repositoryCreate, {}, { name: "" }, { name: "a b" }, { name: "someone/else" }, { name: "--public" });
+    // A host that nntp2 cannot make a repository on is refused before anything is sent.
+    refusesInputs(
+      repositoryCreate,
+      { name: "x-nntp2", host: "gitlab.com" },
+      { name: "x-nntp2", host: "github.com.evil" },
+    );
     await withGitHub(async ({ calls }) => {
       const paths = nobody();
       const name = "brianKantor-nntp2";
       const made = await run(repositoryCreate, paths, { name: ` ${name} ` });
-      assert.deepEqual([made.created, made.stage], [true, "no-key"]);
+      assert.deepEqual([made.created, made.stage, made.host], [true, "no-key", "GitHub"]);
       assert.match(made.location!, /\/facetcounter-test\/brianKantor-nntp2$/, "in the account that is signed in");
       assert.match(calls(), /^repo create facetcounter-test\/brianKantor-nntp2 --public /m);
       await run(identityCreate, paths);
@@ -228,6 +234,25 @@ test(
     });
   },
 );
+
+test("repository create on Codeberg says how to make a token when there is none, and sends nothing", async (t) => {
+  const web = t.mock.method(globalThis, "fetch", () => Promise.reject(new TypeError("fetch failed")));
+  const before = process.env["NNTP2_HOST_TOKENS"];
+  delete process.env["NNTP2_HOST_TOKENS"];
+  try {
+    await assert.rejects(run(repositoryCreate, nobody(), { name: "x-nntp2", host: "Codeberg.org " }), (e) => {
+      return e instanceof Refused && /codeberg\.org\/user\/settings\/applications/.test(e.message);
+    });
+    process.env["NNTP2_HOST_TOKENS"] = "codeberg.org";
+    await assert.rejects(run(repositoryCreate, nobody(), { name: "x-nntp2", host: "codeberg.org" }), (e) => {
+      return e instanceof Refused && /NNTP2_HOST_TOKENS/.test(e.message);
+    });
+  } finally {
+    if (before === undefined) delete process.env["NNTP2_HOST_TOKENS"];
+    else process.env["NNTP2_HOST_TOKENS"] = before;
+  }
+  assert.equal(web.mock.callCount(), 0);
+});
 
 test("repository create says what to do without gh", async () => {
   const before = process.env["PATH"];

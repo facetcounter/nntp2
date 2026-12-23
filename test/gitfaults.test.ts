@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { changes, clone, commit, push, update } from "../src/git.ts";
+import { changes, clone, commit, push, signInHint, update } from "../src/git.ts";
 import { removeOwnItem, writeOwnPost } from "../src/own/items.ts";
 import { publish, publishState } from "../src/own/publish.ts";
 import { refreshConnections } from "../src/connections.ts";
@@ -271,3 +271,14 @@ test(
     await failing;
   },
 );
+
+test("a push that git could not sign in for says what signs in at that host", () => {
+  const failed = (host: string) => `fatal: could not read Username for 'https://${host}': terminal prompts disabled`;
+  assert.match(signInHint(failed("github.com")), /gh auth login/);
+  const codeberg = signInHint(failed("codeberg.org"));
+  assert.match(codeberg, /not signed in to codeberg\.org/);
+  assert.match(codeberg, /NNTP2_HOST_TOKENS=codeberg\.org=<token>/);
+  assert.match(codeberg, /SSH key/);
+  assert.doesNotMatch(codeberg, /gh auth/);
+  assert.equal(signInHint("fatal: the remote end hung up"), "");
+});

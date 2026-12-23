@@ -11,7 +11,7 @@ import path from "node:path";
 import { moveDirectory, notForWindows } from "./files.ts";
 import { clone, isRepository, peek, remoteUrl, update } from "./git.ts";
 import { readingAddress, readWho, sameAddress } from "./githubaddress.ts";
-import { contentRepositories } from "./github.ts";
+import { contentRepositories } from "./hosts/github.ts";
 import { type Bytes, type Identity, PUBLIC_KEY } from "./keys.ts";
 import {
   type Connection,

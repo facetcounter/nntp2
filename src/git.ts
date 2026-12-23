@@ -107,8 +107,9 @@ export function isTracked(dir: string, file: string): boolean {
 
 /**
  * The environment for pushing to your own repository, signed in however git on
- * this computer is, or with the token. Git must never stop to ask for a
- * password or a host key: there may be no terminal.
+ * this computer is, or with the token for its host. Git must never stop to ask
+ * for a password or a host key: there may be no terminal. Throws `BadTokens`
+ * when `NNTP2_HOST_TOKENS` cannot be read.
  */
 export function quietEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return {
@@ -118,12 +119,54 @@ export function quietEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEn
     GIT_SSH_COMMAND:
       env["GIT_SSH_COMMAND"] ??
       `${ownSshCommand(env) ?? "ssh"} -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=4`,
-    ...(hasToken(env) ? githubTokenConfig(env) : {}),
+    ...tokenConfig(env),
   };
 }
 
-/** Whether `quietEnv` has a token to sign in to GitHub with. */
-export const hasToken = (env: NodeJS.ProcessEnv = process.env): boolean => Boolean(env["NNTP2_GITHUB_TOKEN"]);
+/** `NNTP2_HOST_TOKENS` cannot be read. The message never holds a token. */
+export class BadTokens extends Error {}
+
+/** A host in `NNTP2_HOST_TOKENS`: a name such as `codeberg.org`, in lower case, with no port, user or path. */
+const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+
+/**
+ * The token for each git host other than GitHub, by the host's name, from
+ * `NNTP2_HOST_TOKENS`: `<host>=<token>`, with spaces between them. Refuses
+ * a bad entry, github.com, whose token is `NNTP2_GITHUB_TOKEN`, and a host
+ * that is there twice.
+ */
+export function hostTokens(env: NodeJS.ProcessEnv = process.env): Map<string, string> {
+  const tokens = new Map<string, string>();
+  const entries = (env["NNTP2_HOST_TOKENS"] ?? "").split(/\s+/).filter((entry) => entry !== "");
+  entries.forEach((entry, i) => {
+    const at = entry.indexOf("=");
+    const [host, token] = [entry.slice(0, Math.max(at, 0)), entry.slice(at + 1)];
+    const which = `NNTP2_HOST_TOKENS in .env, in its entry ${i + 1}`;
+    if (at <= 0 || token === "" || !HOST.test(host)) {
+      throw new BadTokens(
+        `${which}: write each as <host>=<token>, with the host in lower case, such as codeberg.org=<token>, and spaces between them.`,
+      );
+    }
+    if (host === "github.com") throw new BadTokens(`${which}: the token for github.com goes in NNTP2_GITHUB_TOKEN.`);
+    if (tokens.has(host)) throw new BadTokens(`${which}: ${host} is there twice.`);
+    tokens.set(host, token);
+  });
+  return tokens;
+}
+
+/**
+ * The hosts that `quietEnv` has a token for. One whose tokens cannot be read
+ * is left out: a push says why.
+ */
+export function tokenHosts(env: NodeJS.ProcessEnv = process.env): Set<string> {
+  let hosts: string[] = [];
+  try {
+    hosts = [...hostTokens(env).keys()];
+  } catch (e) {
+    if (!(e instanceof BadTokens)) throw e;
+  }
+  return new Set([...(env["NNTP2_GITHUB_TOKEN"] ? ["github.com"] : []), ...hosts]);
+}
 
 const sshCommands = new Map<string, string | undefined>();
 
@@ -144,22 +187,33 @@ function ownSshCommand(env: NodeJS.ProcessEnv): string | undefined {
 }
 
 /**
- * Settings, for one run of git, that make it use the token in
- * `NNTP2_GITHUB_TOKEN` for github.com and no other host. The helper reads
- * the token from the environment, so it is never in a URL, in a file, in an
+ * Settings, for one run of git, that make it use each token for its own host
+ * and no other: `NNTP2_GITHUB_TOKEN` for github.com, and those in
+ * `NNTP2_HOST_TOKENS`. Each token is put in a variable of its own, which the
+ * helper for that host reads, so that it is never in a URL, in a file, in an
  * argument or in what git prints.
  */
-function githubTokenConfig(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const helper = `!f() { test "$1" = get && printf 'username=x-access-token\\npassword=%s\\n' "$NNTP2_GITHUB_TOKEN"; }; f`;
-  const settings = [
-    // Empty drops the helpers set up on this machine, which would answer first or save the token.
-    ["credential.https://github.com.helper", ""],
-    ["credential.https://github.com.helper", helper],
-    // A token works only over HTTPS. Remotes and profiles keep the address they have.
-    ["url.https://github.com/.insteadOf", "git@github.com:"],
-    ["url.https://github.com/.insteadOf", "ssh://git@github.com/"],
-  ] as const;
-  return moreConfig(env, settings);
+function tokenConfig(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const others = [...hostTokens(env)];
+  // Each host, and the variable that holds its token.
+  const tokens: [string, string][] = [
+    ...(env["NNTP2_GITHUB_TOKEN"] ? [["github.com", "NNTP2_GITHUB_TOKEN"] as [string, string]] : []),
+    ...others.map(([host], i): [string, string] => [host, `NNTP2_HOST_TOKEN_${i}`]),
+  ];
+  if (tokens.length === 0) return {};
+  const variables = Object.fromEntries(others.map(([, token], i) => [`NNTP2_HOST_TOKEN_${i}`, token]));
+  const settings = tokens.flatMap(([host, variable]) => {
+    const helper = `!f() { test "$1" = get && printf 'username=x-access-token\\npassword=%s\\n' "$${variable}"; }; f`;
+    return [
+      // Empty drops the helpers set up on this machine, which would answer first or save the token.
+      [`credential.https://${host}.helper`, ""],
+      [`credential.https://${host}.helper`, helper],
+      // A token works only over HTTPS. Remotes and profiles keep the address they have.
+      [`url.https://${host}/.insteadOf`, `git@${host}:`],
+      [`url.https://${host}/.insteadOf`, `ssh://git@${host}/`],
+    ] as const;
+  });
+  return { ...variables, ...moreConfig(env, settings) };
 }
 
 /** The variables that add `settings` to those that `env` already gives git. */
@@ -173,10 +227,10 @@ function moreConfig(env: NodeJS.ProcessEnv, settings: readonly (readonly [string
   return out;
 }
 
-/** `env` without the token, which is for publishing and nothing else. */
+/** `env` without the tokens, which are for publishing and nothing else. */
 function withoutToken(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const rest = { ...env };
-  delete rest["NNTP2_GITHUB_TOKEN"];
+  for (const name of Object.keys(rest)) if (/^NNTP2_(GITHUB_TOKEN|HOST_TOKENS?(_\d+)?)$/.test(name)) delete rest[name];
   return rest;
 }
 
@@ -1202,11 +1256,20 @@ async function follow(dir: string, branch: string): Promise<void> {
   await gitAsync(["config", `branch.${branch}.merge`, `refs/heads/${branch}`], dir);
 }
 
-/** What to do about a push that failed with `message`, after it, or nothing. Signed in to `gh` is not yet signed in for git. */
-export const signInHint = (message: string): string =>
-  /could not read Username for 'https:\/\/github\.com/.test(message)
-    ? `\nGit is not signed in to GitHub. Run "gh auth login", then "gh auth setup-git".`
-    : "";
+/**
+ * What to do about a push that failed with `message`, after it, or nothing:
+ * what signs in at the host that git is not signed in to. Signed in to `gh` is
+ * not yet signed in for git.
+ */
+export function signInHint(message: string): string {
+  const host = /could not read Username for 'https:\/\/([^/':]+)/.exec(message)?.[1]?.toLowerCase();
+  if (host === undefined) return "";
+  if (host === "github.com") return `\nGit is not signed in to GitHub. Run "gh auth login", then "gh auth setup-git".`;
+  return (
+    `\nGit is not signed in to ${host}. Put a token for it in .env, as NNTP2_HOST_TOKENS=${host}=<token>, ` +
+    "or add an SSH key to your account there and push to the repository's SSH address."
+  );
+}
 
 /**
  * Deletes `branch` from `origin`, if it is there. Refuses the default

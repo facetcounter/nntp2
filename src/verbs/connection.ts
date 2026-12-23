@@ -15,7 +15,7 @@ import {
 } from "../connections.ts";
 import { deleteCopy } from "../copies.ts";
 import { readingAddress } from "../githubaddress.ts";
-import { GitHubError } from "../github.ts";
+import { GitHubError } from "../hosts/github.ts";
 import { CannotEdit, editOwnConnection } from "../own/profile.ts";
 import { connectionsCalled, dirName, type Trust, trustOf } from "../profile.ts";
 import { encryptionOf } from "../seal.ts";

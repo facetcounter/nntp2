@@ -1,24 +1,18 @@
 /**
- * What only GitHub can do: making the user's content repository, and listing
- * the repositories of an account. The first goes through GitHub's own
+ * GitHub, as a `GitHost` in `host.ts`, and what only GitHub can do: listing
+ * the repositories of an account, and the check for `src/troubleshoot.ts`. The first goes through GitHub's own
  * command-line tool, `gh`, which holds the user's sign-in. The second asks
  * GitHub's API with no sign-in, as everything that reads does. This is the only
- * file that does either, apart from git itself running `gh` for a push. Any
- * other host works too: the user makes the repository there and gives its URL.
+ * file that does either, apart from git itself running `gh` for a push.
  */
 import { execFile } from "node:child_process";
-import { shellHere } from "./files.ts";
-import { githubRepository, httpsAddress } from "./githubaddress.ts";
-import { installCommand } from "./shell.ts";
+import { shellHere } from "../files.ts";
+import { githubRepository, httpsAddress } from "../githubaddress.ts";
+import { installCommand } from "../shell.ts";
+import { type GitHost, type Hosted, HostError } from "./host.ts";
 
 /** GitHub could not be asked, or said no. The message says what to do. */
-export class GitHubError extends Error {}
-
-export interface Hosted {
-  /** Its git URL, over SSH or HTTPS as the user chose for `gh`. */
-  readonly location: string;
-  readonly isPublic: boolean;
-}
+export class GitHubError extends HostError {}
 
 /** Runs `gh`, which never stops to ask. `missing` stands for GitHub's answer that there is no such repository. */
 function gh(args: readonly string[], missing?: RegExp): Promise<string | undefined> {
@@ -45,13 +39,13 @@ function gh(args: readonly string[], missing?: RegExp): Promise<string | undefin
   });
 }
 
-/** `<account>/<name>` in the account that `gh` is signed in to. Throws when there is none. */
-export async function inYourAccount(name: string): Promise<string> {
-  return `${(await gh(["api", "user", "--jq", ".login"])) ?? ""}/${name}`;
+/** The account that `gh` is signed in to. Throws when there is none. */
+async function account(): Promise<string> {
+  return (await gh(["api", "user", "--jq", ".login"])) ?? "";
 }
 
 /** The repository `<account>/<name>`, or undefined if GitHub has none. */
-export async function findRepository(fullName: string): Promise<Hosted | undefined> {
+async function findRepository(fullName: string): Promise<Hosted | undefined> {
   const found = await gh(
     ["repo", "view", fullName, "--json", "url,sshUrl,visibility"],
     /Could not resolve to a Repository/,
@@ -63,9 +57,12 @@ export async function findRepository(fullName: string): Promise<Hosted | undefin
 }
 
 /** Makes `<account>/<name>` on GitHub, public and with nothing in it. */
-export async function createRepository(fullName: string): Promise<void> {
+async function createRepository(fullName: string): Promise<void> {
   await gh(["repo", "create", fullName, "--public", "--description", "Signed posts, written with nntp2"]);
 }
+
+/** GitHub, through `gh`, which holds the user's sign-in. */
+export const github: GitHost = { name: "GitHub", account, find: findRepository, create: createRepository };
 
 const API = "https://api.github.com/";
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Sets up everything nntp2 needs, for someone who may never have used a
 # terminal, Homebrew or GitHub: the tools in Brewfile, then Node, then the npm
-# packages, then signing in to GitHub. It says what each thing is, and asks
-# before it installs Homebrew, changes your shell's startup file or signs in.
+# packages, then signing in to GitHub, when the posts will be there. It says
+# what each thing is, and asks before it installs Homebrew, changes your
+# shell's startup file or signs in.
 # With no terminal to ask at, it does none of those and lists them instead.
 # Safe to run again.
 set -euo pipefail
@@ -129,6 +130,13 @@ git_is_set_up() {
   [ "$(gh config get git_protocol --host github.com 2>/dev/null || true)" = ssh ]
 }
 
+# Whether the posts will be on GitHub, which is the one host that is signed in to here.
+on_github() {
+  echo
+  echo "Your posts are kept on a git host, such as GitHub or Codeberg, where people read them."
+  ask "Will they be on GitHub?"
+}
+
 # Publishing needs a GitHub account, and git on this computer signed in to it.
 sign_in() {
   echo
@@ -231,6 +239,8 @@ if gh auth token >/dev/null 2>&1; then
       later "Sign git in to GitHub, unless it is in another way:  gh auth setup-git --hostname github.com"
     fi
   fi
+elif [ -t 0 ] && ! on_github; then
+  echo "Then nothing here signs in. The app says what your git host needs when you set it up."
 else
   sign_in
 fi

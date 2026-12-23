@@ -59,14 +59,22 @@ test("an address is read over HTTPS on GitHub and as it is written elsewhere, wh
     '[url "git@github.com:"]\n insteadOf = https://github.com/\n[url "https://github.com/"]\n insteadOf = git@github.com:\n' +
       '[url "git@gitlab.com:"]\n insteadOf = https://gitlab.com/\n',
   );
-  const env = { PATH: process.env["PATH"], HOME: home, GIT_CONFIG_NOSYSTEM: "1", NNTP2_GITHUB_TOKEN: "secret" };
+  const env = {
+    PATH: process.env["PATH"],
+    HOME: home,
+    GIT_CONFIG_NOSYSTEM: "1",
+    NNTP2_GITHUB_TOKEN: "secret",
+    NNTP2_HOST_TOKENS: "gitlab.com=secret",
+  };
   for (const location of [HTTPS, SSH, SSH.replace("git@github.com:", "ssh://git@github.com/")]) {
     assert.equal(asked(anonymousEnv(location, env), location), HTTPS);
   }
   for (const location of ["git@gitlab.com:a/b.git", "https://gitlab.com/a/b.git", "/srv/git/phil"]) {
     assert.equal(asked(anonymousEnv(location, env), location), location);
   }
-  assert.doesNotMatch(JSON.stringify(anonymousEnv(HTTPS, env)), /secret|NNTP2_GITHUB_TOKEN/);
+  for (const location of [HTTPS, "https://gitlab.com/a/b.git"]) {
+    assert.doesNotMatch(JSON.stringify(anonymousEnv(location, env)), /secret|NNTP2_(GITHUB|HOST)_TOKEN/);
+  }
   assert.equal(env.NNTP2_GITHUB_TOKEN, "secret", "a push still has it");
 });
 
@@ -147,7 +155,7 @@ function computer(t: TestContext) {
   script(
     programs,
     "git-remote-https",
-    `echo "https $2 token=$NNTP2_GITHUB_TOKEN" >> '${log}'
+    `echo "https $2 token=$NNTP2_GITHUB_TOKEN$NNTP2_HOST_TOKENS$NNTP2_HOST_TOKEN_0" >> '${log}'
      while read -r line; do
        case "$line" in
          capabilities) printf 'connect\\n\\n' ;;
@@ -170,6 +178,7 @@ function computer(t: TestContext) {
     GIT_CONFIG_GLOBAL: config,
     GIT_CONFIG_NOSYSTEM: "1",
     NNTP2_GITHUB_TOKEN: "ghp_secret",
+    NNTP2_HOST_TOKENS: "codeberg.org=cb_secret",
   });
   const web = t.mock.method(globalThis, "fetch", () => Promise.reject(new TypeError("fetch failed")));
   return {

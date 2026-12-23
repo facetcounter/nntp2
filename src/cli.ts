@@ -923,14 +923,15 @@ const COMMANDS: readonly Command[] = [
   }),
 
   command(repositoryCreate, {
-    does: "make your content repository on GitHub, if it is not there, and clone it into me/",
+    does: "make your content repository on GitHub, or with --host codeberg.org on Codeberg, if it is not there, and clone it into me/",
     args: ["name"],
-    usage: "<name>",
+    options: { host: { type: "string" } },
+    usage: "<name> [--host github.com|codeberg.org]",
     print(status) {
       say(
         status.created
           ? `Made ${status.location}, public and empty.`
-          : `GitHub has ${status.location} already, so nothing was made there.`,
+          : `${status.host} has ${status.location} already, so nothing was made there.`,
       );
       sayCloned(status);
     },

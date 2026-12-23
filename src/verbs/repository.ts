@@ -1,7 +1,9 @@
 /** The user's content repository as a whole: cloning it, checking it and publishing it. */
 import { verifyConnections } from "../connections.ts";
 import { type OwnAddresses, ownAddresses, readingAddress } from "../githubaddress.ts";
-import { createRepository, findRepository, GitHubError, inYourAccount } from "../github.ts";
+import { BadTokens } from "../git.ts";
+import { HostError } from "../hosts/host.ts";
+import { isMaker, type Maker, makerNamed, MAKERS } from "../hosts/hosts.ts";
 import { discard, DiscardError } from "../own/discard.ts";
 import { publishesWhen, setPublishesWhen } from "../own/choice.ts";
 import { changing } from "../own/lock.ts";
@@ -67,11 +69,11 @@ const REPOSITORY_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/;
 const CLONE_TRIES = 4;
 
 /**
- * Makes the user's content repository on GitHub, unless their account has it
- * already, and clones it. Makes nothing that it could not then clone, and can
+ * Makes the user's content repository on GitHub or on Codeberg, as `host`
+ * says, unless their account has it already, and clones it. Makes nothing that it could not then clone, and can
  * be run again if the clone fails.
  */
-export const repositoryCreate = defineVerb<{ name: string }, CreatedRepository>({
+export const repositoryCreate = defineVerb<{ name: string; host: Maker }, CreatedRepository>({
   thing: "repository",
   action: "create",
   changes: true,
@@ -83,28 +85,38 @@ export const repositoryCreate = defineVerb<{ name: string }, CreatedRepository>(
         "give the name for your repository, such as <handle>-nntp2: letters, digits, '.', '_' and '-', and no more than 100",
       );
     }
-    return { name };
+    const host = trimmedField(given, "host")?.toLowerCase() ?? MAKERS[0];
+    if (!isMaker(host)) {
+      throw new Refused(
+        `nntp2 makes a repository on ${MAKERS.join(" or ")}. Make the repository there yourself, then give its URL.`,
+      );
+    }
+    return { name, host };
   },
-  async run(paths, { name }) {
+  async run(paths, { name, host: hostName }) {
     await refuseUnlessFree(paths);
-    const fullName = await refusing(inYourAccount(name), GitHubError);
-    let hosted = await refusing(findRepository(fullName), GitHubError);
+    const host = await refusing(
+      Promise.resolve().then(() => makerNamed(hostName)),
+      BadTokens,
+    );
+    const fullName = `${await refusing(host.account(), HostError)}/${name}`;
+    let hosted = await refusing(host.find(fullName), HostError);
     const created = hosted === undefined;
     if (hosted === undefined) {
       if (paths.branch !== undefined) {
-        throw new Refused(`${fullName} is not on GitHub yet. Make it and publish without a branch first.`);
+        throw new Refused(`${fullName} is not on ${host.name} yet. Make it and publish without a branch first.`);
       }
-      await refusing(createRepository(fullName), GitHubError);
-      hosted = await refusing(findRepository(fullName), GitHubError);
+      await refusing(host.create(fullName), HostError);
+      hosted = await refusing(host.find(fullName), HostError);
     }
-    if (hosted === undefined) throw new Refused(`GitHub made ${fullName} and does not show it yet. Try again.`);
+    if (hosted === undefined) throw new Refused(`${host.name} made ${fullName} and does not show it yet. Try again.`);
     if (!hosted.isPublic) {
       throw new Refused(
-        `${fullName} is on GitHub already and is private, so nobody could read what you publish. ` +
+        `${fullName} is on ${host.name} already and is private, so nobody could read what you publish. ` +
           "Make it public there, or choose another name.",
       );
     }
-    const addresses = addressesFrom(hosted.location);
+    const addresses = addressesFrom(hosted.location, hosted.push);
     for (let left = created ? CLONE_TRIES : 1; ; left--) {
       try {
         await initRepository(paths.meDir, paths.keyFile, addresses, paths.branch);
@@ -114,7 +126,7 @@ export const repositoryCreate = defineVerb<{ name: string }, CreatedRepository>(
         await new Promise((resolve) => setTimeout(resolve, 1000));
       }
     }
-    return { ...(await statusOf(paths)), created };
+    return { ...(await statusOf(paths)), created, host: host.name };
   },
 });
 
