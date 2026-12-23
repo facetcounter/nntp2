@@ -95,12 +95,42 @@ async function open(change: Parameters<typeof serve>[0] = {}) {
 const press = (name: string | RegExp, scope: HTMLElement = document.body) =>
   within(scope).getAllByRole("button", { name })[0]!;
 
-test.each(["no-repo", "no-key", "no-profile", "not-published"] as const)("setting up, at %s", async (stage) => {
-  serve({ status: unready(stage) });
+test.each(["no-repo", "no-key", "wrong-key", "no-profile", "not-published"] as const)(
+  "setting up, at %s",
+  async (stage) => {
+    serve({ status: unready(stage) });
+    const { container } = show(<App />);
+    await screen.findByRole("heading", { level: 2 });
+    await expectAccessible(container);
+  },
+);
+
+test("setting up, at no-key in a repository that holds an identity", async () => {
+  serve({ status: { ...unready("no-key"), committedKey: BRIAN } });
   const { container } = show(<App />);
-  await screen.findByRole("heading", { level: 2 });
+  await screen.findByRole("heading", { name: "Copy your key into place" });
   await expectAccessible(container);
 });
+
+test.each([undefined, PHIL])(
+  "setting up, with an identity in the repository, and the key here: %s",
+  async (keyHere) => {
+    serve({ status: unready("no-repo") });
+    const existing = { repository: "brian/brianKantor-nntp2", publicKey: BRIAN, ...(keyHere && { keyHere }) };
+    vi.mocked(api.createRepository).mockResolvedValue({
+      ...unready("no-repo"),
+      created: false,
+      host: "GitHub",
+      question: "Continue as this identity?",
+      existing,
+    });
+    const { user, container } = show(<App />);
+    await user.type(await screen.findByRole("textbox", { name: "Handle" }), "brianKantor");
+    await user.click(screen.getByRole("button", { name: "Make my repository" }));
+    await screen.findByRole("heading", { name: "Choose an identity" });
+    await expectAccessible(container);
+  },
+);
 
 test.each(["A git repository you made yourself", "A bucket or a web server"])("setting up on: %s", async (name) => {
   serve({ status: unready("no-repo") });

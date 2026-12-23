@@ -24,7 +24,7 @@ export const VERBS: readonly Verb[] = [
     name: "identity create",
     changes: true,
     context: "identity",
-    does: "Makes your key pair and writes the private key to one file on your machine. It never overwrites a key that is there.",
+    does: "Makes your key pair and writes the private key to one file on your machine. It never overwrites a key that is there, and makes none for a repository that holds an identity already.",
   },
   {
     name: "identity show",
@@ -40,7 +40,7 @@ export const VERBS: readonly Verb[] = [
   {
     name: "repository create",
     changes: true,
-    does: "Makes a public repository for your content in your GitHub account, unless it is there already, and clones it to your machine.",
+    does: "Makes a public repository for your content in your GitHub account, unless it is there already, and clones it to your machine. When it holds an identity whose key is not on this machine, it asks before it goes on.",
   },
   {
     name: "repository init",

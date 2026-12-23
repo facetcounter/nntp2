@@ -36,9 +36,21 @@ import type { TargetSettings } from "../targets/target.ts";
 import type { Status } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
 import { publishesWhen } from "./choice.ts";
-import { ignoreKeyFile, loadKeyFile } from "./keyfile.ts";
-import { readOwnProfile } from "./profile.ts";
+import { committedKeys, ignoreKeyFile, loadKeyFile } from "./keyfile.ts";
+import { profilePath, readOwnProfile } from "./profile.ts";
 import { keepTarget, openTarget, targetSettings } from "./target.ts";
+
+/** The repository holds an identity whose key file is not here, and nobody said to continue as it. Nothing was changed. */
+export class HoldsIdentity extends Error {
+  readonly publicKey: string;
+  /** The public key of the key file that is here, if there is one. */
+  readonly keyHere: string | undefined;
+  constructor(url: string, publicKey: string, keyHere: string | undefined) {
+    super(`${url} already holds the identity ${publicKey}`);
+    this.publicKey = publicKey;
+    this.keyHere = keyHere;
+  }
+}
 
 /**
  * Clones the user's content repository into `meDir` from the address people
@@ -58,6 +70,9 @@ import { keepTarget, openTarget, targetSettings } from "./target.ts";
  *
  * A static host needs `target`, which says where the files are put. There is
  * nothing to clone: `makeFrom` says what it does.
+ *
+ * With `asks`, throws `HoldsIdentity` for a new clone that holds an identity
+ * whose key is not in the key file, unless that is the one in `agreed`.
  */
 export async function initRepository(
   meDir: string,
@@ -65,6 +80,7 @@ export async function initRepository(
   addresses: OwnAddresses,
   branch?: string,
   target?: TargetSettings,
+  asks?: { readonly agreed: string | undefined },
 ): Promise<Status> {
   const { location } = addresses;
   if (isStatic(location) !== (target !== undefined)) throw new Error("a static host, and nothing else, has a target");
@@ -72,18 +88,26 @@ export async function initRepository(
     throw new Error(`a static host has no branches, and the branch setting is ${branch}. Set up without it.`);
   }
   if ((await claimDir(meDir, location)) === "cloned already") checkContentRepository(meDir, location);
-  else await cloneInto(meDir, addresses, branch, target);
+  else {
+    await cloneInto(meDir, addresses, branch, target, async (copy) => {
+      const [owner] = committedKeys(copy);
+      if (asks === undefined || owner === undefined || owner === asks.agreed) return;
+      const keyHere = (await exists(keyFile)) ? (await loadKeyFile(keyFile)).publicKey : undefined;
+      if (keyHere !== owner) throw new HoldsIdentity(location, owner, keyHere);
+    });
+  }
   await keepBytesOf(meDir, keyFile);
   await ignoreKeyFile(meDir, keyFile);
   return ownStatus(meDir, keyFile);
 }
 
-/** Does the cloning for `initRepository`, and never deletes anything in `meDir`. */
+/** Does the cloning for `initRepository`, and never deletes anything in `meDir`. `look` can throw to stop it before the clone is in place. */
 async function cloneInto(
   meDir: string,
   { location: url, push }: OwnAddresses,
-  branch?: string,
-  target?: TargetSettings,
+  branch: string | undefined,
+  target: TargetSettings | undefined,
+  look: (copy: string) => Promise<void>,
 ): Promise<void> {
   const parent = path.dirname(path.resolve(meDir));
   await fs.mkdir(parent, { recursive: true });
@@ -102,6 +126,7 @@ async function cloneInto(
       await checkoutBranch(copy, branch);
     }
     checkContentRepository(copy, url);
+    await look(copy);
     await moveInto(meDir, copy, url);
   } finally {
     await fs.rm(incoming, { recursive: true, force: true, maxRetries: 5 });
@@ -245,13 +270,31 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
         }),
     ...(origin === undefined || location !== undefined ? {} : { unreadableOrigin: origin }),
   };
-  if (!(await exists(keyFile))) return { stage: "no-key", ...base };
+  if (!(await exists(keyFile))) {
+    const [owner, ...more] = committedKeys(meDir);
+    return { stage: "no-key", ...base, ...(owner === undefined || more.length > 0 ? {} : { committedKey: owner }) };
+  }
   const { publicKey } = await loadKeyFile(keyFile);
   const profile = await readOwnProfile(meDir, publicKey);
-  if (profile === undefined) return { stage: "no-profile", ...base, publicKey };
+  if (profile === undefined) {
+    const owner = await otherOwner(meDir, publicKey);
+    if (owner !== undefined) return { stage: "wrong-key", ...base, publicKey, committedKey: owner };
+    return { stage: "no-profile", ...base, publicKey };
+  }
   const otherProfiles = await otherCommittedProfiles(meDir, publicKey);
   const stage = isPublished(meDir, `${publicKey}/profile.txt`) ? "ready" : "not-published";
   return { stage, ...base, publicKey, profile, ...(otherProfiles.length === 0 ? {} : { otherProfiles }) };
+}
+
+/**
+ * The public key that the content repository belongs to, when `publicKey` has
+ * no profile and one other user's tree is committed. The key file is then not
+ * the one of this repository.
+ */
+export async function otherOwner(meDir: string, publicKey: string): Promise<string | undefined> {
+  if (await exists(profilePath(meDir, publicKey))) return undefined;
+  const [owner, ...more] = committedKeys(meDir);
+  return more.length > 0 || owner === publicKey ? undefined : owner;
 }
 
 /** The settings of the target, or undefined when they are not right. A publish says why. */

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { PROFILE_PUBLIC } from "../../src/privacy.ts";
-import type { PublishState, Status } from "../types.ts";
+import type { CreatedRepository, PublishState, Status } from "../types.ts";
 import { api } from "./api.ts";
 import { handleIn, Profile, repositoryName, Setup } from "./Profile.tsx";
 import { useStatus } from "./queries.ts";
@@ -191,6 +191,91 @@ describe("setting up", () => {
     expect(api.keygen).toHaveBeenCalledTimes(1);
     answer.resolve(unready("no-profile"));
     expect(await screen.findByRole("button", { name: "Create a new identity" })).toBeDefined();
+  });
+
+  /** What `repository create` gives when the repository holds an identity. */
+  const asks = (existing: CreatedRepository["existing"] & {}): CreatedRepository => ({
+    ...unready("no-repo"),
+    created: false,
+    host: "GitHub",
+    question: "Continue as this identity?",
+    existing,
+  });
+  const askedFor = async (existing: CreatedRepository["existing"] & {}) => {
+    serve({ status: unready("no-repo") });
+    const shown = show(<Setup status={unready("no-repo")} />);
+    vi.mocked(api.createRepository).mockResolvedValueOnce(asks(existing));
+    await shown.user.type(screen.getByRole("textbox", { name: "Handle" }), "brianKantor");
+    await shown.user.click(screen.getByRole("button", { name: "Make my repository" }));
+    await screen.findByRole("heading", { name: "Choose an identity" });
+    return shown;
+  };
+  const HELD = { repository: "brian/brianKantor-nntp2", publicKey: BRIAN };
+
+  test("a repository that holds an identity is asked about, and Continue is a yes to the key that was shown", async () => {
+    const { user, container } = await askedFor(HELD);
+    expect(step(container)).toBe("Handle and repository");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Choose an identity" }));
+    expect(screen.getByText(HELD.repository)).toBeDefined();
+    expect(screen.getByText(BRIAN), "whole").toBeDefined();
+    expect(screen.getByRole("heading", { name: "Start a new identity" })).toBeDefined();
+    expect(screen.queryByRole("radio"), "it is in place of the form").toBeNull();
+    expect(container.querySelector("pre"), "me/ has to stay free").toBeNull();
+
+    vi.mocked(api.createRepository).mockRejectedValueOnce(new Error("no network"));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(api.createRepository).toHaveBeenLastCalledWith({
+      name: "brianKantor-nntp2",
+      host: "github.com",
+      confirm: true,
+      shown: BRIAN,
+    });
+    expect((await screen.findByRole("alert")).textContent).toBe("no network");
+    expect(screen.getByText(BRIAN), "the question stays").toBeDefined();
+  });
+
+  test("another handle makes another repository, with no yes, and is asked about in the same way", async () => {
+    const { user, rerender } = await askedFor(HELD);
+    const box = screen.getByRole<HTMLInputElement>("textbox", { name: "Handle" });
+    expect(box.value).toBe("");
+    const make = screen.getByRole<HTMLButtonElement>("button", { name: "Make my repository" });
+    expect(make.disabled).toBe(true);
+    await user.type(box, "philLapsley");
+    const second = { repository: "brian/philLapsley-nntp2", publicKey: PHIL };
+    vi.mocked(api.createRepository).mockResolvedValueOnce(asks(second));
+    await user.click(make);
+    expect(api.createRepository).toHaveBeenLastCalledWith({ name: "philLapsley-nntp2", host: "github.com" });
+    expect(await screen.findByText(second.repository)).toBeDefined();
+    expect(screen.queryByText(BRIAN)).toBeNull();
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Handle" }).value).toBe("");
+
+    rerender(<Setup status={unready("no-profile")} />);
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Handle" }).value).toBe("philLapsley");
+  });
+
+  test("with a key on this computer already, the second choice is for that key", async () => {
+    await askedFor({ ...HELD, keyHere: PHIL });
+    expect(screen.getByRole("heading", { name: "Use the key on this computer" })).toBeDefined();
+    expect(screen.getByText(PHIL)).toBeDefined();
+    expect(screen.queryByText(/new identity/)).toBeNull();
+  });
+
+  test("in a repository that holds an identity, the key step only says where to copy its key", () => {
+    const { container } = show(<Setup status={{ ...unready("no-key"), committedKey: BRIAN }} />);
+    expect(step(container)).toBe("Key");
+    expect(screen.getByText(BRIAN)).toBeDefined();
+    expect(container.querySelector("pre")!.textContent).toMatch(/^cd .*\ncp <your backup> nntp2\.key/);
+    expect(screen.getByRole("button", { name: "Check again" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Create a new identity" })).toBeNull();
+  });
+
+  test("a key file for another identity is shown with both keys, and no command that writes over it", () => {
+    const { container } = show(<Setup status={unready("wrong-key")} />);
+    expect(step(container)).toBe("Key");
+    expect(screen.getByText(BRIAN)).toBeDefined();
+    expect(screen.getByText(ME)).toBeDefined();
+    expect(container.querySelector("pre")).toBeNull();
+    expect(screen.getByRole("button", { name: "Check again" })).toBeDefined();
   });
 
   test("without a profile, it asks for a handle, and there is nothing to cancel to", async () => {

@@ -125,7 +125,7 @@ export const useCreateRepository = () =>
   useChange(STATUS, api.createRepository, {
     doing: "Setting up your content repository…",
     failed: "Could not set up your content repository.",
-    done: "Your content repository is ready.",
+    done: ({ question }) => (question === undefined ? "Your content repository is ready." : "Nothing was changed yet."),
   });
 export const useInit = () =>
   useChange(STATUS, api.init, {

@@ -139,7 +139,8 @@ export const status = (change: Partial<Status> = {}): Status => ({
 export const unready = (stage: Exclude<Status["stage"], "ready">): Status => {
   if (stage === "not-published") return status({ stage });
   const { publishes, meDir, keyFile, shell } = status();
-  return { stage, publishes, meDir, keyFile, shell };
+  const keys = stage === "wrong-key" ? { publicKey: ME, committedKey: BRIAN } : {};
+  return { stage, publishes, meDir, keyFile, shell, ...keys };
 };
 
 export const connection = (

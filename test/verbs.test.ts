@@ -194,7 +194,7 @@ test(
       // The same person on another computer, or after the clone failed. The handle and the name differ, and that is fine.
       const before = calls().length;
       const again = nobody();
-      const found = nntp2(again, "repository", "create", name);
+      const found = nntp2(again, "repository", "create", name, "--yes");
       assert.equal(found.status, 0, found.err);
       assert.match(found.out, /GitHub has .* already/);
       assert.doesNotMatch(calls().slice(before), /repo create/);
@@ -203,6 +203,64 @@ test(
       const second = await run(repositoryCreate, again, { name: "other" }).catch((e: unknown) => e);
       assert.match((second as Refused).message, /already a git repository/);
       assert.doesNotMatch(calls(), /other/, "GitHub is not asked when there is nowhere to clone to");
+    });
+  },
+);
+
+test(
+  "repository create asks before it uses a repository that holds an identity",
+  notOnWindows("the stand-in for gh is a bash script"),
+  async () => {
+    const name = "brianKantor-nntp2";
+    const key = "a".repeat(64);
+    refusesInputs(repositoryCreate, { name, confirm: true }, { name, confirm: true, shown: "yes" });
+    await withGitHub(async () => {
+      const first = nobody();
+      const { location } = await run(repositoryCreate, first, { name });
+      const empty = nobody();
+      const none = await run(repositoryCreate, empty, { name });
+      assert.deepEqual([none.stage, none.question], ["no-key", undefined], "an empty one asks nothing");
+      const { publicKey } = await run(identityCreate, first);
+      await run(identitySet, first, { handle: "brianKantor" });
+      await publishShown(first);
+
+      const paths = nobody();
+      const left = () => fs.readdirSync(path.dirname(paths.meDir));
+      for (const input of [{ name }, { name, confirm: true, shown: key }, { name, shown: publicKey }]) {
+        const asked = await run(repositoryCreate, paths, input);
+        assert.deepEqual([asked.stage, asked.created], ["no-repo", false]);
+        assert.deepEqual(asked.existing, { repository: `facetcounter-test/${name}`, publicKey });
+        assert.ok(asked.question!.includes(publicKey!));
+        assert.deepEqual(left(), [], "no me/, and no clone beside it");
+      }
+
+      const quiet = nntp2(paths, "repository", "create", name);
+      assert.equal(quiet.status, 1);
+      assert.match(quiet.err, /nothing was changed\. There is already an identity at .* Pass --yes/);
+      assert.ok(quiet.err.includes(publicKey!));
+      const json = nntp2(paths, "repository", "create", name, "--json");
+      assert.equal(json.status, 1);
+      assert.equal((JSON.parse(json.out) as { existing: { publicKey: string } }).existing.publicKey, publicKey);
+      assert.deepEqual(left(), []);
+
+      const another = await run(repositoryCreate, paths, { name: "philLapsley-nntp2" });
+      assert.deepEqual([another.stage, another.created, another.committedKey], ["no-key", true, undefined]);
+
+      const yes = await run(repositoryCreate, nobody(), { name, confirm: true, shown: publicKey });
+      assert.deepEqual([yes.stage, yes.committedKey, yes.location], ["no-key", publicKey, location]);
+      const byJson = nntp2(nobody(), "repository", "create", name, "--yes", "--json");
+      assert.equal(byJson.status, 0, byJson.err);
+      assert.equal((JSON.parse(byJson.out) as { committedKey: string }).committedKey, publicKey);
+
+      // A key file kept outside `me/`: the right one asks nothing, and another one is named.
+      const kept = { ...nobody(), keyFile: path.join(tempDir("key"), "identity.key") };
+      fs.copyFileSync(first.keyFile, kept.keyFile);
+      assert.equal((await run(repositoryCreate, kept, { name })).stage, "ready");
+      const elsewhere = { ...nobody(), keyFile: path.join(tempDir("key"), "identity.key") };
+      fs.copyFileSync((await newUser("philLapsley")).keyFile, elsewhere.keyFile);
+      const { existing } = await run(repositoryCreate, elsewhere, { name });
+      assert.match(existing!.keyHere!, /^[0-9a-f]{64}$/);
+      assert.notEqual(existing!.keyHere, publicKey);
     });
   },
 );

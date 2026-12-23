@@ -10,6 +10,7 @@ import { exists, isMissing, shellHere } from "../files.ts";
 import {
   blobNames,
   type Committed,
+  committedTopLevel,
   excludeFile,
   isIgnored,
   isRepository,
@@ -19,7 +20,7 @@ import {
   remoteUrl,
   unpushedFiles,
 } from "../git.ts";
-import { type Identity, loadIdentity, newIdentity } from "../keys.ts";
+import { type Identity, loadIdentity, newIdentity, PUBLIC_KEY } from "../keys.ts";
 import { inTurn, shellWord } from "../shell.ts";
 import { isStatic } from "../staticaddress.ts";
 import { changing } from "./lock.ts";
@@ -133,13 +134,44 @@ export async function ignoreKeyFile(meDir: string, keyFile: string): Promise<voi
 }
 
 /**
+ * The public keys whose trees are committed in the content repository. A tree
+ * counts whatever is in it: the folder alone says whose repository it is.
+ */
+export const committedKeys = (meDir: string): string[] =>
+  committedTopLevel(meDir).filter((name) => PUBLIC_KEY.test(name));
+
+/** What to do when the content repository belongs to `owner`, whose key file is not at `keyFile`. */
+export const needsKeyOf = (owner: string, keyFile: string): string =>
+  `This content repository already holds the identity ${owner}. Copy its key file to ${keyFile}: ` +
+  "it is on the computer it was made on, or in your backup.";
+
+/** Throws when the content repository is someone's already: a second identity in it would stop everyone from connecting. */
+function checkBelongsToNobody(meDir: string, keyFile: string): void {
+  // Without its own repository, git would find the one that holds `meDir`.
+  if (!isRepository(meDir)) return;
+  const [owner, ...more] = committedKeys(meDir);
+  if (owner === undefined) return;
+  if (more.length > 0) {
+    throw new Error(
+      `${meDir} is not a content repository: it holds ${more.length + 1} users' trees. No key was made. ` +
+        "Use a repository of your own, with nothing in it.",
+    );
+  }
+  throw new Error(
+    `${needsKeyOf(owner, keyFile)} No key was made. For a new identity, make a new repository with another name.`,
+  );
+}
+
+/**
  * Creates a new identity and writes its key file, readable by its owner
- * only. Never overwrites a key file. If the key file is inside the content
+ * only. Never overwrites a key file, and makes none for a content repository
+ * that belongs to another key. If the key file is inside the content
  * repository, makes git ignore it first.
  */
 export async function createKeyFile(meDir: string, keyFile: string): Promise<Identity> {
   return changing(meDir, async () => {
     if (await exists(keyFile)) throw new Error(`${keyFile} already exists. Not overwriting it.`);
+    checkBelongsToNobody(meDir, keyFile);
     if (inside(meDir, keyFile)) {
       if (!isRepository(meDir)) {
         throw new Error(`${meDir} is not a git repository. Clone your content repository there first.`);
