@@ -127,13 +127,19 @@ The body.
 | `id`      | 1     | Content id.                                              |
 | `version` | 1     | Version of this content, starting at 1.                  |
 | `created` | 1     | When this version was made, as claimed by the author. See "Times". |
-| `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, `application/x-nntp2-ack` for an acknowledgement, `application/x-nntp2-trustmark` for a trust mark, and `application/x-nntp2-private` for a private item. `application/x-nntp2-message`, for a message, occurs only inside a private item. `application/x-nntp2-motion`, `application/x-nntp2-vote` and `application/x-nntp2-result` are under "Votes". |
+| `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, `application/x-nntp2-answer` for an answer, `application/x-nntp2-ack` for an acknowledgement, `application/x-nntp2-trustmark` for a trust mark, and `application/x-nntp2-private` for a private item. `application/x-nntp2-message`, for a message, occurs only inside a private item. `application/x-nntp2-motion`, `application/x-nntp2-vote` and `application/x-nntp2-result` are under "Votes". |
 | `title`   | 0–1   | Display title.                                           |
 | `ref`     | 0+    | An item this one responds to.                            |
 | `thread`  | 0–1   | The post that started the thread this response is in: `<public key>/<contentid>`. See "Threads". |
 | `file`    | 0–4   | An image this item may show: `<sha256>.<ext>`. See "Files". |
 | `tag`     | 0–8   | A topic the author puts this item under. See "Tags". |
-| `feed`    | 0–1   | `photos` on a photo. See "Photos". |
+| `feed`    | 0–1   | `photos` on a photo, `offers` on an offer, `events` on an event. See "Photos", "Offers" and "Events". |
+| `offer`   | 0–1   | The kind of an offer. See "Offers". |
+| `until`   | 0–1   | When an offer ends. See "Offers". |
+| `available` | 0–1 | `no` on an offer that cannot be had now. See "Offers". |
+| `when`    | 0–1   | When an event starts. See "Events". |
+| `ends`    | 0–1   | When an event is over. See "Events". |
+| `cancelled` | 0–1 | `yes` on an event that is called off. See "Events". |
 
 The key is inside the signed bytes, so a valid file cannot be passed off as
 a different item, a different version, or another user's work.
@@ -213,6 +219,47 @@ Rules for readers:
 2. Use only the header. `#bread` in a body is text, and a reader may show it
    as a link to the tag when the item has that tag.
 3. The tags of a piece of content are those of its latest version.
+
+### Links to items
+
+An author can point at another item from the words of their own. It is a
+Markdown link whose address is `nntp2:` and a reference with no version:
+
+```
+Phil explains it better than I can:
+
+[Proving overnight](nntp2:<public key>/<contentid>)
+```
+
+A link is not a response. The item that has one answers nothing with it, is
+in no thread because of it, and has no `ref` for it.
+
+Rules for writers:
+
+1. A link is in the body of a public item whose type is `text/markdown`. A
+   private item has none, and so a message has none.
+2. It names a public item, by anyone. It never names a version: a link is to
+   the content as it is now.
+3. A link that stands alone in a paragraph asks to be shown as the item
+   itself. One inside a sentence is a link in the words.
+
+Rules for readers:
+
+1. An address that is `nntp2:` and anything but a public key, `/` and a
+   content id is not a link. The reader shows its words as text. The same
+   goes for every `nntp2:` link in a private item, and in a body that is
+   shown as text and not as Markdown.
+2. A link is to the latest version that the reader has.
+3. A reader may show a link that stands alone in a paragraph as a short form
+   of the item: who wrote it, its title and its first words. It shows no
+   link inside that short form as an item, so nothing is shown inside itself.
+4. When the reader does not have the item, or has it and it is private, it
+   shows a placeholder, as "What a reader must tolerate" says. It says whose
+   the item is when it knows a name for the key.
+5. Showing a link never fetches anything. A reader may fetch the item when
+   its user asks, from where the user or a connection says its author
+   publishes, as rule 3 for readers under "Messages" has it.
+6. A link moves nothing: not the item that has it, and not the item it names.
 
 ### Reactions
 
@@ -744,6 +791,162 @@ Rules for readers:
 4. The one response it shows is a heart: a reaction whose body is `❤️`,
    U+2764 U+FE0F. It shows no other reaction and no reply to a photo. Those
    are still valid items, and another reader may show them.
+
+### Offers
+
+An offer says that its author has something for the people who read them: a
+thing to give away, a thing to lend, help with something, or something to
+teach. It is an ordinary post with more headers, so a reader that does not
+know them shows it as a post.
+
+```
+type: text/markdown
+title: A bread tin, two pound
+feed: offers
+offer: lend
+available: no
+
+Collect it from me in Berkeley. I need it back within a month.
+```
+
+| Header      | Value |
+|-------------|-------|
+| `offer`     | The kind: 1 to 64 characters, each a lowercase letter `a` to `z`, a digit or a hyphen. `give`, `lend`, `help` and `teach` have a meaning here. |
+| `available` | `no`: what is offered cannot be had now. |
+| `until`     | A time, as "Times" has it. The offer has ended from that moment. |
+
+Rules for writers:
+
+1. It has `feed: offers`, `type: text/markdown`, one `offer`, a `title`, and
+   no `ref` or `thread`. It may have `file` and `tag` headers as any post
+   does. It is never a private item.
+2. `give` is a thing the author gives away for good. `lend` is a thing they
+   want back. `help` is work they will do, and `teach` is something they will
+   show others how to do. A tool writes another kind only when its user asks
+   for one.
+3. The state of an offer is in its latest version. To change it, the author
+   edits the offer, as "Editing and removing" has it. Nobody else can.
+4. `available: no` says that the thing is given, is lent out, or that the
+   author takes on no more for now. The next version without it says that
+   the offer can be had again. An offer does not say who has a thing.
+5. Someone who would like the help or the teaching publishes an answer to the
+   offer whose body is `interested`, as "Answers" has it. A question about an
+   offer is an ordinary reply.
+6. The author of a `teach` gives it dates by publishing events that answer
+   it, as "Events" has it. No other kind has dates.
+7. Who gets a thing, and when, is agreed somewhere else, such as in
+   "Messages". Nothing in an offer records it.
+
+Rules for readers:
+
+1. An item with `feed: offers` that keeps rule 1 is an offer. One that does
+   not is an ordinary post. Neither is invalid.
+2. A reader with a list of offers shows an offer there and leaves it out of
+   its other feeds. It shows a kind it does not know as an offer of no
+   particular kind.
+3. It ignores an `available` that is not `no` and an `until` that is not a
+   time. Neither makes the item invalid.
+4. An offer has ended when its `until` is not after the reader's own clock.
+   A reader still shows an ended offer to someone who asks for those, and
+   says that it has ended.
+5. An offer with `available: no` has not ended. The reader says that it is
+   not available.
+6. On a `help` or a `teach` it shows who is interested. It shows no reaction
+   on an offer. It shows the replies as a thread under the offer.
+7. A reader has the answers of the people its user reads, and no others. The
+   author of an offer sees the interest of someone only when the author
+   reads them.
+8. It orders offers by the `created` of their first version, latest first.
+
+An offer is public, with who is interested in it.
+
+### Events
+
+An event says that something happens at a time, and asks who is coming. It is
+an ordinary post with more headers, so a reader that does not know them shows
+it as a post, or as a reply when it has a `ref`.
+
+```
+type: text/markdown
+title: Shaping a loaf
+feed: events
+when: 2027-01-09T18:00:00Z
+ends: 2027-01-09T20:00:00Z
+
+At my place. Bring an apron.
+```
+
+| Header      | Value |
+|-------------|-------|
+| `when`      | A time, as "Times" has it. The event starts then. |
+| `ends`      | A time, later than `when`. The event is over then. |
+| `cancelled` | `yes`: the event will not happen. |
+
+Rules for writers:
+
+1. It has `feed: events`, `type: text/markdown`, a `title` and one `when`.
+   It may have `file` and `tag` headers as any post does.
+2. An event on its own has no `ref` and no `thread`.
+3. A date of an offer is an event with exactly one `ref`, which names a
+   `teach` offer by the same author with no version, and a `thread` that
+   names it too. An offer can have any number of them.
+4. To call an event off, the author writes a version with `cancelled: yes`,
+   and leaves the item where it is, so that those who answered are told. A
+   tool does not change the `when` of an event that is published: its author
+   cancels it and writes another, and the answers stay with the one they
+   were given to.
+5. Someone who is asked publishes an answer to the event whose body is `yes`,
+   `no` or `maybe`, as "Answers" has it.
+6. An event that is a private item is for a list of people, and "Private
+   items" has no rules for one yet. Until it has, an event is never private.
+
+Rules for readers:
+
+1. An item with `feed: events` that keeps rule 1, and rule 2 or rule 3, is an
+   event. One that does not is an ordinary post or an ordinary reply. Neither
+   is invalid.
+2. It ignores an `ends` that is not a time or is not later than `when`, and a
+   `cancelled` that is not `yes`.
+3. An event is past when its `ends`, or its `when` if it has no `ends`, is
+   before the reader's own clock.
+4. A reader with a list of events shows an event there and leaves it out of
+   its other feeds. It orders them by `when`, soonest first.
+5. It shows the dates of an offer with the offer, soonest first, and only
+   those that are not past. It still shows a past one to someone who asks
+   for those.
+6. It shows a cancelled event that is not past, and says that it is
+   cancelled. It shows the answers to it as given before that.
+7. It shows who answered `yes`, `maybe` and `no`, of the people its user
+   reads. It shows no reaction on an event. It shows the replies as a thread
+   under the event.
+
+### Answers
+
+An answer is one word that a user gives to an offer or an event. It is an
+item with:
+
+1. `type: application/x-nntp2-answer`.
+2. Exactly one `ref`, with no version.
+3. No `title`, `file` or `tag`.
+4. A body that is one of four words and nothing else: `interested`, `yes`,
+   `no` or `maybe`.
+
+Rules for readers:
+
+1. An item of this type that breaks any of those rules is treated as
+   missing. It is not shown as a reply, and it does not make a thread or
+   move one.
+2. `interested` is an answer to an offer whose kind is `help` or `teach`.
+   `yes`, `no` and `maybe` are answers to an event. An answer to anything
+   else, or with the wrong word for what it answers, is treated as missing.
+3. A user has one answer to a piece of content. To change it, they publish
+   the next version of the same item. If a tree holds more than one for the
+   same content, the reader uses the one whose latest version has the latest
+   `created`.
+4. To take an answer back, the user removes the item. As with any removal,
+   copies may remain.
+5. An answer belongs to the content, whichever version that is at. It stays
+   when the offer or the event is edited, and when an event is cancelled.
 
 ### Editing and removing
 
