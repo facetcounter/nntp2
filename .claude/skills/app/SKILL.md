@@ -109,7 +109,8 @@ does is in "The local app" in the [README](../../../README.md).
 1. Show the first setup step that is not done, as `ownStatus` reports it,
    on the profile page, and send the user there from any other page but
    Preferences. Do not let them skip ahead: nothing else works before the
-   steps are done. The last step is `not-published`: a profile that is saved
+   steps are done. When the repository holds an identity already, `committedKey`
+   says whose, and the key step offers no new one. The last step is `not-published`: a profile that is saved
    and did not reach the host, since nobody could find out who wrote what came
    after it. What Preferences holds, such as the look, may be what
    someone needs to get past the step they are on.

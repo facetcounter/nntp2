@@ -47,7 +47,13 @@ promise below holds. The user can ask for it with `/crypto-review`.
    empty, and the secret is written after that. If it fails, there is no key
    file. Keep the file open in between, so that nobody can put another in its
    place.
-7. Tests make their own identities with `newIdentity`. Never read the real
+7. Never make a key for a content repository that belongs to another one. Nobody
+   can connect to a repository with two users. `createKeyFile` refuses when any
+   `<public key>/` tree is committed. A key file for another key than the
+   committed tree is the stage `wrong-key`, and `identityOf` refuses there, so
+   that nothing is signed with it. Do not show a command that writes over that
+   file: it may be the only copy.
+8. Tests make their own identities with `newIdentity`. Never read the real
    key file in a test.
 
 ## Signing and verifying

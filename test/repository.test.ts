@@ -3,13 +3,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { pushUrl, remoteUrl } from "../src/git.ts";
+import { createKeyFile } from "../src/own/keyfile.ts";
 import { publish } from "../src/own/publish.ts";
-import { ownStatus } from "../src/own/repository.ts";
+import { initRepository, ownStatus } from "../src/own/repository.ts";
 import { FORMAT } from "../src/signed.ts";
 import { identityCreate, identitySet } from "../src/verbs/identity.ts";
 import { repositoryChanges, repositoryInit, repositoryPublish } from "../src/verbs/repository.ts";
 import { Refused } from "../src/verbs/verb.ts";
-import { git, newUser, remoteFiles, signedAt, tempDir } from "./helpers.ts";
+import { emptyRepo, git, newUser, publishedUser, remoteFiles, signedAt, tempDir } from "./helpers.ts";
 
 test("the status names other profiles that are committed, until their removal is committed", async () => {
   const user = await newUser("brianKantor");
@@ -39,6 +40,44 @@ test("the status names other profiles that are committed, until their removal is
   git(user.me, "rm", "-rq", key);
   git(user.me, "commit", "-qm", "remove");
   assert.equal(await others(), undefined);
+});
+
+test("the status names the key that a clone belongs to, until the key file is that one", async () => {
+  const brian = await publishedUser("brianKantor");
+  const owner = brian.identity.publicKey;
+  const me = path.join(tempDir("ws"), "me");
+  const keyFile = path.join(me, "identity.key");
+  const cloned = await initRepository(me, keyFile, { location: brian.url });
+  assert.deepEqual([cloned.stage, cloned.committedKey, cloned.publicKey], ["no-key", owner, undefined]);
+
+  const elsewhere = path.join(tempDir("key"), "identity.key");
+  const other = await createKeyFile(emptyRepo(), elsewhere);
+  const wrong = await ownStatus(me, elsewhere);
+  assert.deepEqual([wrong.stage, wrong.committedKey, wrong.publicKey], ["wrong-key", owner, other.publicKey]);
+
+  fs.writeFileSync(keyFile, brian.identity.secret);
+  const right = await ownStatus(me, keyFile);
+  assert.deepEqual([right.stage, right.committedKey], ["ready", undefined]);
+  fs.rmSync(path.join(me, owner, "profile.txt"));
+  const noProfile = await ownStatus(me, keyFile);
+  assert.deepEqual([noProfile.stage, noProfile.committedKey], ["no-profile", undefined]);
+});
+
+test("an empty clone belongs to nobody, and neither does one with two users", async () => {
+  const me = emptyRepo();
+  const missing = path.join(me, "identity.key");
+  const empty = await ownStatus(me, missing);
+  assert.deepEqual([empty.stage, "committedKey" in empty], ["no-key", false]);
+  for (const key of ["a".repeat(64), "b".repeat(64)]) {
+    fs.mkdirSync(path.join(me, key));
+    // The folder alone says whose it is, whatever is in it.
+    fs.writeFileSync(path.join(me, key, "profile.txt"), "not a profile");
+    git(me, "add", key);
+    git(me, "commit", "-qm", "a tree");
+    assert.equal((await ownStatus(me, missing)).committedKey, key.startsWith("a") ? key : undefined);
+  }
+  await assert.rejects(createKeyFile(me, missing), /holds 2 users' trees/);
+  assert.ok(!fs.existsSync(missing));
 });
 
 const SSH = "git@github.com:brianKantor/brianKantor-nntp2.git";
