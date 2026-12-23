@@ -53,8 +53,8 @@ does is in "The local app" in the [README](../../../README.md).
    and only the commit that they saw. New code can read the key file. `app
    update` therefore takes the whole hash from the page and refuses when it is
    no longer the newest one known. Never update as a side effect of anything
-   else. Looking for a new version with a fetch is fine, because it runs
-   nothing.
+   else. Looking for a new version as the app opens or with a fetch is fine,
+   because it runs nothing.
 6. Start the app again with `startEnv` from `src/config.ts`, and never with
    `process.env`, which holds the secrets from `.env` by then. One that is set
    wins over the file, so the app would keep an old token.
@@ -218,9 +218,11 @@ does is in "The local app" in the [README](../../../README.md).
 21. Say beside any box that writes something private who can read it, and who
    is left out: `ChooseReaders` and `SameReaders` in `app/web/Readers.tsx`.
    Take the words from `src/privacy.ts`, which the command line uses too.
-22. Look for a new version of nntp2 only with a fetch or when the user presses
-   "Check for updates", and never when the app opens: that would tell the host
-   each time someone opens it. One that fails with a fetch is no error.
+22. Look for a new version of nntp2 once when the app opens, with a fetch, and
+   when the user presses "Check for updates". Without the first, the app offers
+   the version it last saw, which can be days old. It tells the host of nntp2's
+   code each time someone opens the app, so do not look at any other time.
+   Only one that the user asked for shows an error when it fails.
 23. Keep `app/web/Update.tsx` on every screen, also before the user
    is set up and under an error of the status. A profile in a newer format
    leaves nothing else that works, and an update is what puts it right.

@@ -215,3 +215,18 @@ test("the settings of a target are checked, and those that are missing are named
     assert.throws(() => targetFrom(bad), BadTarget, JSON.stringify(bad));
   }
 });
+
+test("an endpoint with more than the service's address is refused, and the message gives the address alone", () => {
+  const service = "https://abc.r2.cloudflarestorage.com";
+  for (const endpoint of [
+    `${service}/posts`,
+    `${service}/posts/`,
+    `${service}/?a=b`,
+    `${service}/#a`,
+    "https://id:secret@abc.r2.cloudflarestorage.com/posts",
+  ]) {
+    assert.throws(() => targetFrom({ endpoint, region: "auto", bucket: "posts" }), {
+      message: `the endpoint is the service's address alone, with no bucket in it: ${service}`,
+    });
+  }
+});
