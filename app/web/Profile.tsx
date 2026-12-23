@@ -19,6 +19,7 @@ import {
   useStatus,
 } from "./queries.ts";
 import { Place } from "./Place.tsx";
+import { SftpPlace } from "./SftpPlace.tsx";
 import { useCopy } from "./useCopy.ts";
 import { Upgrade } from "./Upgrade.tsx";
 import { Act } from "./ui/Act.tsx";
@@ -238,6 +239,7 @@ const PLACES = [
   ["github", "GitHub"],
   ["own", "A git repository you made yourself"],
   ["static", "A bucket or a web server"],
+  ["sftp", "A web server, with SFTP"],
 ] as const;
 type PlaceKind = (typeof PLACES)[number][0];
 
@@ -267,6 +269,7 @@ function NoRepo(props: { status: You; handle: string; onHandle: (handle: string)
       <OnGitHub {...form("github")} handle={handle} />
       <OwnRepository {...form("own")} status={status} />
       <StaticPlace {...form("static")} />
+      <SftpPlace {...form("sftp")} />
     </Section>
   );
 }

@@ -8,7 +8,7 @@ anywhere else. People read them at the address of their website.
 
 ## Design
 
-This is one more target for [static-hosting](../done/static-hosting.md), which has
+This is one more target for [static-hosting](static-hosting.md), which has
 the address, the order of an upload, pulling and the test. It waits for that
 plan. A target is four functions: list, get, put and delete.
 
@@ -114,3 +114,57 @@ server may not be the one it was.
 Brian publishes to a real web host with his SSH key and no other account,
 Phil adds him with his `connection` line and sees his posts, and a post that
 Brian removes is gone from the server. `npm run check` passes.
+
+## Result
+
+A user publishes to a folder on a web server with `repository init
+files+https://<address>/ --host <h> [--port <n>] --user <u> --folder <path>`,
+or "A web server, with SFTP" in the app, and signs in with their SSH key.
+
+1. `src/targets/target.ts`: `SftpSettings`, and `sftpHost`, `sftpUser` and
+   `sftpPath`, which `targetFrom` uses. `Target` has two optional members:
+   `atOnce`, how many puts or deletes to start at once, and `keeps`, a stray
+   that is left where it is.
+2. `src/targets/sftp.ts`: the target. Puts and deletes asked for in the same
+   tick go in one run, up to 20. Each run is in a folder of its own, made for
+   it, and nothing else on this computer is sent.
+3. `src/own/target.ts` keeps `nntp2-host`, `nntp2-port`, `nntp2-user` and
+   `nntp2-folder` with `origin`. `src/own/upload.ts` uses `atOnce` and
+   `keeps`, and warns of what it kept. `src/own/targettest.ts` gives the fix
+   that `SftpProblem` carries. `src/destination.ts` describes the card.
+4. `src/cli.ts`, `src/verbs/repository.ts`, `app/web/api.ts`,
+   `app/web/SftpPlace.tsx` and one answer in `app/web/Profile.tsx`.
+5. `test/sftp.test.ts` and `test/fakesftp.ts`, the stand-in. A test in
+   `test/destination.test.ts` and in `app/web/Profile.test.tsx`.
+6. The README, the commands skill, the site's front page and the stub
+   `plans/todo/ftps.md`. A fault found on the way, that the command line hides
+   the warnings of a publish, is in `issues/open/publishing-small-faults.md`.
+
+What differs from the plan:
+
+1. Step 1 had no container: neither Docker nor Podman was there. It ran
+   against the `sshd` of macOS, as an ordinary user on `127.0.0.1`, with only
+   `internal-sftp` and keys of its own, through `repository init`, `test` and
+   `publish`. A publish, an edit, an image, a removal, a rename onto a file,
+   a page of the site that was left, an unknown key, a changed key, a refused
+   key and a missing `sftp` all did what the plan says. That server has the
+   rename of OpenSSH, so the fallback for one without it is tried only with
+   the stand-in.
+2. A rename that fails is tried once more after the old file is removed,
+   whatever the reason. The client cannot tell from `sftp` whether the server
+   lacks the rename of OpenSSH.
+3. A `list` gives every file it finds, as for every target, and `keeps` says
+   which are left. The checks of nntp2-hosting-test list a file of their own,
+   which no tree has.
+4. `repository move` takes none of the four: it takes no target for a bucket
+   or a folder either. Moving between kinds is the plan move-between-kinds.
+5. A folder holds letters, digits, `.`, `_`, `-` and `/` only, which also
+   refuses a space and a pattern such as `*` that `sftp` would expand.
+6. "Done when" ran as `sftpTest` in nntp2-hosting-test, on DreamHost shared
+   hosting, in place of Brian and Phil, whom other work used at the time. The
+   checks of the host, setup and `repository test` passed. A post with an
+   image was published and read over HTTPS with `refreshConnections` in
+   place of Phil, and after its removal its file, its image and their folders
+   were gone from the server and from what was read. DreamHost serves files
+   for two days of cache and lists a folder to anyone, which the README says
+   how to change.

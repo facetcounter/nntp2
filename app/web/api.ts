@@ -57,6 +57,10 @@ export interface InitRequest {
   readonly bucket?: string;
   readonly prefix?: string;
   readonly publicRead?: boolean;
+  readonly host?: string;
+  readonly port?: string;
+  readonly user?: string;
+  readonly folder?: string;
 }
 
 export interface PostImage {

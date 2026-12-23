@@ -17,6 +17,10 @@ export interface Target {
   put(file: string, bytes: Bytes): Promise<void>;
   /** Deletes a file. One that is not there is no error. */
   delete(file: string): Promise<void>;
+  /** How many puts or deletes to start at once, for a target that does many in one go. */
+  readonly atOnce?: number;
+  /** Whether a file that the index does not name is left where it is: one that no tree has, beside a website. */
+  keeps?(file: string): boolean;
 }
 
 export interface DirectorySettings {
@@ -39,7 +43,19 @@ export interface S3Settings {
   readonly publicRead: boolean;
 }
 
-export type TargetSettings = DirectorySettings | S3Settings;
+/** A folder on a web server, reached with the `sftp` program and an SSH key. */
+export interface SftpSettings {
+  readonly kind: "sftp";
+  /** A host name or an IP address, as `sftpHost` checks it. */
+  readonly host: string;
+  readonly port: number;
+  /** As `sftpUser` checks it. */
+  readonly user: string;
+  /** The folder on the server that the public address shows, as `sftpPath` checks it, with no `/` at the end. */
+  readonly folder: string;
+}
+
+export type TargetSettings = DirectorySettings | S3Settings | SftpSettings;
 
 /** The settings as they are typed or kept. */
 export interface GivenSettings {
@@ -50,6 +66,10 @@ export interface GivenSettings {
   readonly prefix?: string | undefined;
   readonly signIn?: string | undefined;
   readonly publicRead?: boolean | undefined;
+  readonly host?: string | undefined;
+  readonly port?: string | undefined;
+  readonly user?: string | undefined;
+  readonly folder?: string | undefined;
 }
 
 /** Settings that name no target. The message says what is wrong or missing. */
@@ -58,6 +78,17 @@ export class BadTarget extends Error {}
 /** Checks the settings of a target. Throws `BadTarget`, and names those that are missing. */
 export function targetFrom(given: GivenSettings): TargetSettings {
   const { directory, endpoint, region, bucket, prefix = "", signIn = "S3", publicRead = false } = given;
+  const sftp = { host: given.host, user: given.user, folder: given.folder };
+  if ([...Object.values(sftp), given.port].some((v) => v !== undefined)) {
+    if (
+      directory !== undefined ||
+      [endpoint, region, bucket, given.prefix, given.signIn].some((v) => v !== undefined) ||
+      publicRead
+    ) {
+      throw new BadTarget("give a folder, a bucket or a web server to put the files on, and only one");
+    }
+    return sftpFrom(sftp, given.port);
+  }
   const s3 = { endpoint, region, bucket };
   const forS3 = Object.values({ ...s3, prefix: given.prefix, signIn: given.signIn }).some((v) => v !== undefined);
   if (directory !== undefined) {
@@ -71,7 +102,7 @@ export function targetFrom(given: GivenSettings): TargetSettings {
   const missing = Object.entries(s3).flatMap(([name, value]) => (value === undefined ? [name] : []));
   if (missing.length === 3) {
     throw new BadTarget(
-      "a static host needs to know where to put your files: directory, or for a bucket endpoint, region and bucket",
+      "a static host needs to know where to put your files: directory, for a bucket endpoint, region and bucket, or for a web server host, user and folder",
     );
   }
   if (missing.length > 0) throw new BadTarget(`these settings of the bucket are missing: ${missing.join(", ")}`);
@@ -114,4 +145,48 @@ function endpointFrom(text: string): string {
     );
   }
   return url.origin;
+}
+
+function sftpFrom(
+  given: { host?: string | undefined; user?: string | undefined; folder?: string | undefined },
+  port = "22",
+): SftpSettings {
+  const missing = Object.entries(given).flatMap(([name, value]) => (value === undefined ? [name] : []));
+  if (missing.length > 0) throw new BadTarget(`these settings of the web server are missing: ${missing.join(", ")}`);
+  const { host, user, folder } = given as { host: string; user: string; folder: string };
+  if (!sftpHost(host)) throw new BadTarget("the host is a name such as example.com, or an IP address");
+  if (!sftpUser(user)) {
+    throw new BadTarget('the user is letters, digits, ".", "_" or "-", and does not start with "-"');
+  }
+  if (!/^[1-9][0-9]{0,4}$/.test(port) || Number(port) > 65535) throw new BadTarget("the port is a number, such as 22");
+  // A folder of "/" or "." would be the whole server, or all of the user's home.
+  const trimmed = folder.replace(/\/+$/, "");
+  if (!sftpPath(trimmed) || trimmed === "." || trimmed === "") {
+    throw new BadTarget(
+      'the folder is a path on the server, such as example.com/nntp2, of letters, digits, ".", "_", "-" and "/"',
+    );
+  }
+  return { kind: "sftp", host, port: Number(port), user, folder: trimmed };
+}
+
+const LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?";
+
+/** Whether `text` is a host name, an IPv4 address or an IPv6 one. Nothing that `sftp` could read as an option. */
+export function sftpHost(text: string): boolean {
+  if (text.length > 253) return false;
+  return new RegExp(`^${LABEL}(?:\\.${LABEL})*$`).test(text) || (/^[0-9A-Fa-f:.]+$/.test(text) && text.includes(":"));
+}
+
+/** Whether `text` can be the user that `sftp` signs in as. */
+export function sftpUser(text: string): boolean {
+  return /^[A-Za-z0-9._][A-Za-z0-9._-]{0,63}$/.test(text);
+}
+
+/**
+ * Whether `text` is a path that can be sent to `sftp` in quotes, as it is.
+ * Refuses a quote, a backslash, a space, a newline, a pattern such as `*`, a
+ * part that is `..`, and a start of `-`.
+ */
+export function sftpPath(text: string): boolean {
+  return /^[A-Za-z0-9._/][A-Za-z0-9._/-]*$/.test(text) && !text.split("/").includes("..");
 }

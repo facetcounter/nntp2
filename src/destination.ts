@@ -26,7 +26,8 @@ const SIGNS_IN: Readonly<Record<Destination["signIn"], string>> = {
 /**
  * Describes the place that `origin` in the user's content repository names, and
  * `push`, when this computer pushes to another address. Nothing in the result
- * holds a user name, a password or a token. `target` is where the files go when
+ * holds a password or a token, or a user name from an address. The user that
+ * `sftp` signs in as is a setting, and is shown. `target` is where the files go when
  * `origin` is a static host.
  */
 export function destinationOf(
@@ -50,7 +51,7 @@ export function destinationOf(
 }
 
 function staticDestination(location: string, target: TargetSettings | undefined): Destination {
-  const signIn = target?.kind === "s3" ? "key" : "none";
+  const signIn = target?.kind === "s3" ? "key" : target?.kind === "sftp" ? "ssh" : "none";
   return {
     name: hostOf(location),
     readAt: location,
@@ -59,7 +60,9 @@ function staticDestination(location: string, target: TargetSettings | undefined)
         ? "nothing: the settings that say where your files go are missing"
         : target.kind === "directory"
           ? `copying files, to ${target.directory}`
-          : `an upload, to the bucket ${target.bucket} at ${new URL(target.endpoint).host}`,
+          : target.kind === "sftp"
+            ? `sftp, as ${target.user}, to ${target.folder} on ${target.host}`
+            : `an upload, to the bucket ${target.bucket} at ${new URL(target.endpoint).host}`,
     signIn,
     signsInWith: SIGNS_IN[signIn],
   };

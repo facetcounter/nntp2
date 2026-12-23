@@ -113,7 +113,7 @@ What a command is called, what it takes and how it prints are in the
    long output with `gitOn`. An upgrade changes every file at once, and the
    arguments of a program hold only some thousands of paths.
 18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/copies.ts`, `src/fetchfile.ts`,
-   `src/staticcopy.ts`, `src/targets/directory.ts`, `src/targets/s3.ts`, `src/ghosts.ts`,
+   `src/staticcopy.ts`, `src/targets/directory.ts`, `src/targets/s3.ts`, `src/targets/sftp.ts`, `src/ghosts.ts`,
    `src/groups.ts`, `src/since.ts`, `src/tree.ts`,
    `src/troubleshoot.ts`, `src/update.ts`, `src/github.ts` and `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
    builds the feed from items already read, must still run in a browser. See the
@@ -134,6 +134,16 @@ What a command is called, what it takes and how it prints are in the
    gives the upstream and every branch of `origin` from one `for-each-ref`.
    Do not keep git's answers from one question to the next: one that is
    stale could make a publish send the wrong thing.
+21. Run another program, such as `sftp` in `src/targets/sftp.ts`, with fixed
+   options and checked arguments. Give it no option from a setting: the
+   options are in `sftpArguments`, and the user's settings come after `--`.
+   Check every setting and path with a plain function first, as `sftpHost`,
+   `sftpUser` and `sftpPath` in `src/targets/target.ts` do, and refuse what
+   does not pass, in place of escaping it. A setting that starts with `-`
+   would be read as an option, and `ProxyCommand` runs anything. Make it ask
+   for nothing, with `BatchMode=yes`, and never accept a key it does not know.
+   Give it only files of its own to send, in a folder it makes, so that no
+   setting can send `me/`.
 
 ## The user's own content
 
@@ -350,14 +360,22 @@ What the user sees is under "Publishing to a static host" in the
 4. Delete only under `<public key>/`. The rest of the place can be someone's site.
 5. A target only lists, gets, puts and deletes. Add a kind as a file in
    `src/targets/`, with its settings in `targetFrom`. It decides nothing about
-   what is published.
+   what is published. Two members are optional: `atOnce`, for a target that
+   sends many files in one go, as `src/targets/sftp.ts` does, and `keeps`,
+   for a stray that `upload` leaves and reports, as a page of a website
+   beside the tree. `list` still gives every file it finds.
 6. Keep the settings of a target on the remote `origin` in `me/`, through
    `keepTarget`, so that they go with the address they belong to. Keep what signs
    in in `.env`, and out of every message: a host can repeat what it was sent.
+   A web server needs nothing there: `sftp` signs in with the user's own SSH
+   key or agent.
 7. Ignore the key file in `.git/info/exclude`, and not in a `.gitignore`, which
    would wait to be published and never be uploaded.
 8. In a test, start from `test/statichost.ts`. It puts a stand-in for
-   `fetchFile` in place, because the public address is read at the end.
+   `fetchFile` in place, because the public address is read at the end. For
+   a web server, `test/sftp.test.ts` also puts `test/fakesftp.ts` in place of
+   the `sftp` program, run with `process.execPath` so that it works on
+   Windows too. Never reach a real server from a test.
 
 ## Commits that were not pushed
 

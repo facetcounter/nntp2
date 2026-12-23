@@ -7,6 +7,7 @@ import { fetchFile } from "../fetchfile.ts";
 import { INDEX } from "../indexfile.ts";
 import { filesAt } from "../staticaddress.ts";
 import { MOST } from "../staticcopy.ts";
+import { SftpProblem } from "../targets/sftp.ts";
 import type { Target } from "../targets/target.ts";
 import type { Check } from "../views.ts";
 import { openTarget, targetSettings } from "./target.ts";
@@ -20,6 +21,8 @@ const TEST_TEXT = new TextEncoder().encode(
 );
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** What to do about `e`: for a web server, what `sftp` needs. */
+const fixFor = (e: unknown) => (e instanceof SftpProblem ? e.fix : SETTINGS);
 
 /**
  * The three checks, in that order. Before a key there is no tree, and the test
@@ -62,7 +65,7 @@ const PUBLISH = "You can publish to it";
 const NEWER = "Nothing there is newer";
 
 const SETTINGS =
-  'Check where your files are put: the folder, or the endpoint, region and bucket. They are in "git config --get-regexp nntp2" in your content repository. For a bucket, check that the key in .env may list, read, write and delete in it.';
+  'Check where your files are put: the folder, the endpoint, region and bucket, or the host, user and folder of the web server. They are in "git config --get-regexp nntp2" in your content repository. For a bucket, check that the key in .env may list, read, write and delete in it.';
 
 /** Reads `there` at the public address. Undefined when there is nothing to read. */
 async function checkRead(location: string, there: { file: string } | undefined): Promise<Check> {
@@ -90,7 +93,7 @@ async function checkRead(location: string, there: { file: string } | undefined):
 
 /** Whether the test file was put, and deleted. */
 async function checkPublish(target: Target, file: string, put: unknown, inTree: boolean): Promise<Check> {
-  if (put !== undefined) return { name: PUBLISH, result: "problem", detail: message(put), fix: SETTINGS };
+  if (put !== undefined) return { name: PUBLISH, result: "problem", detail: message(put), fix: fixFor(put) };
   try {
     await target.delete(file);
   } catch (e) {

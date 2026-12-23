@@ -123,7 +123,10 @@ test("setting up needs a target, takes an empty place or one user's, and nothing
   const paths = { meDir: path.join(ws, "me"), keyFile: path.join(ws, "me", "identity.key"), connectionsDir: ws };
   const init = (given: object) =>
     (async () => repositoryInit.run(paths, repositoryInit.input({ location: LOCATION, ...given })))();
-  await assert.rejects(init({}), /directory, or for a bucket endpoint, region and bucket/);
+  await assert.rejects(
+    init({}),
+    /directory, for a bucket endpoint, region and bucket, or for a web server host, user and folder/,
+  );
   const s3 = { endpoint: "https://s3.example.com", region: "auto", bucket: "posts", signIn: "NOT_THERE" };
   await assert.rejects(init({ endpoint: s3.endpoint }), /missing: region, bucket/);
   await assert.rejects(init(s3), /NNTP2_NOT_THERE_KEY_ID and NNTP2_NOT_THERE_SECRET/);

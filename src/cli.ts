@@ -947,10 +947,15 @@ const COMMANDS: readonly Command[] = [
       prefix: { type: "string" },
       "sign-in": { type: "string" },
       "public-read": { type: "boolean" },
+      host: { type: "string" },
+      port: { type: "string" },
+      user: { type: "string" },
+      folder: { type: "string" },
     },
     usage:
       "<git-url> [--push <git-url>] | <files+https-url> --directory <path> | <files+https-url> --endpoint <url> " +
-      "--region <r> --bucket <b> [--prefix <p>] [--sign-in <NAME>] [--public-read]",
+      "--region <r> --bucket <b> [--prefix <p>] [--sign-in <NAME>] [--public-read] | <files+https-url> --host <h> " +
+      "[--port <n>] --user <u> --folder <path>",
     read: ({ "sign-in": signIn, "public-read": publicRead, ...given }) =>
       Promise.resolve({
         ...given,
