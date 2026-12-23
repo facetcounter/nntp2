@@ -118,9 +118,13 @@ Only "Preferences", at the top of the page, opens before then.
 1. Each person types a handle and presses "Make my repository". The app makes
    a public repository on GitHub, named `<handle>-nntp2`, or uses the one that
    is there. "GitHub" is chosen under "Where should your posts be kept?".
-   Someone who made their own chooses "A git repository you made yourself", pastes its git URL into "Git URL", and presses "Clone". Or they
-   run the commands shown under "Or clone it yourself" in a terminal, and press
-   "Check again".
+   Someone who made their own chooses "A git repository you made yourself",
+   pastes its git URL into "Git URL", and presses "Clone". Or they run the
+   commands shown under "Or clone it yourself" in a terminal, and press
+   "Check again". Someone with no account on a git host chooses "A bucket or
+   a web server", fills in what "Publishing to a static host" in the
+   [README](../README.md#publishing-to-a-static-host) says, and presses
+   "Set up". The scenarios here use GitHub.
 2. Each person presses "Create a new identity". Someone who has a key from
    another computer copies the key file into place instead, as the page says,
    and presses "Check again".
