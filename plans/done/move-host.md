@@ -222,7 +222,7 @@ one only when that worked and has a valid profile for the key.
 2. Following a move without asking.
 3. Making the new repository for the user. They make it, or
    [git-hosts](../ready/git-hosts.md) does once it is built.
-4. Moving to a static host. [static-hosting](../ready/static-hosting.md) adds
+4. Moving to a static host. [static-hosting](../done/static-hosting.md) adds
    the pushing. The header and the reader's side need no change for it.
 5. Changing the key. A new key is a new user.
 6. Using the header for ghosts and for people in a group who are not

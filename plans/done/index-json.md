@@ -73,7 +73,7 @@ private, which its file says already.
 ### Reading it
 
 Nothing in the tools reads an index from a git repository: they have the
-files. [static-hosting](../ready/static-hosting.md) is the first to read one.
+files. [static-hosting](../done/static-hosting.md) is the first to read one.
 
 ## Steps
 

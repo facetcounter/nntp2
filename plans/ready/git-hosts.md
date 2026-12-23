@@ -94,7 +94,7 @@ why that plan comes first.
    profile of everyone who reads you, and they would stop getting anything
    new: [move-host](../done/move-host.md).
 3. Images outside git: [blob-storage](../todo/blob-storage.md).
-4. Publishing without git: [static-hosting](static-hosting.md).
+4. Publishing without git: [static-hosting](../done/static-hosting.md).
 5. Having the repository made on a Forgejo or Gitea server of the user's own:
    [own-git-server](../todo/own-git-server.md). It was in this plan, and was
    taken out so that this one needs no server to run or to test against.

@@ -1,7 +1,5 @@
 # Publish to a web server with SFTP
 
-After: static-hosting
-
 ## Goal
 
 A user with ordinary web hosting, which is reached with SFTP, can publish
@@ -10,7 +8,7 @@ anywhere else. People read them at the address of their website.
 
 ## Design
 
-This is one more target for [static-hosting](static-hosting.md), which has
+This is one more target for [static-hosting](../done/static-hosting.md), which has
 the address, the order of an upload, pulling and the test. It waits for that
 plan. A target is four functions: list, get, put and delete.
 

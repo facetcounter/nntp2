@@ -1,7 +1,5 @@
 # Move between any two places
 
-After: static-hosting
-
 ## Goal
 
 A user can move from any place they publish to any other, and the people who

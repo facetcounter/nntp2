@@ -1,6 +1,6 @@
 # Connect an account you already have
 
-After: static-hosting, move-between-kinds
+After: move-between-kinds
 
 ## Goal
 
@@ -10,7 +10,7 @@ app makes the bucket, makes it public, tests it and uploads.
 
 ## Design
 
-[static-hosting](static-hosting.md) publishes to a bucket whose settings the
+[static-hosting](../done/static-hosting.md) publishes to a bucket whose settings the
 user wrote by hand. This plan writes them for the user. It waits for that
 plan, which has the upload, and for
 [move-between-kinds](move-between-kinds.md), because connecting a place when
