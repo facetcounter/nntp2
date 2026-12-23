@@ -409,7 +409,7 @@ async function publishNow(
     pushed = true;
   }
   // While the user moves, the old place gets the same. One that cannot be reached is a warning in the state.
-  const missed = tip === undefined ? undefined : await publishOldPlace(meDir, tip);
+  const missed = tip === undefined ? undefined : await publishOldPlace(meDir, own, tip);
   if (missed !== undefined) warnings.push(`The old place: ${missed}`);
   const state = await publishState(meDir, keyFile, branch);
   return { committed, pushed, state: { ...state, warnings: [...state.warnings, ...warnings] } };

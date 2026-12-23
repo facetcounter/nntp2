@@ -21,7 +21,7 @@ task matches its `description`. People can read them here.
 | [crypto-review](crypto-review/SKILL.md)          | Nothing: the user asks for it with `/crypto-review`, to check keys, signing and encryption in code or a plan |
 | [front-end](front-end/SKILL.md)                    | React components and hooks in `app/web/`: state, tests, text, colours and themes |
 | [keys-and-encryption](keys-and-encryption/SKILL.md) | Keys, signing, verifying, encryption, key files    |
-| [moving](moving/SKILL.md)                         | Moving a repository to another address, following someone who moved, and the `location` header |
+| [moving](moving/SKILL.md)                         | Moving to another place of any kind, `src/own/places/`, following someone who moved, and the `location` header |
 | [nit-review](nit-review/SKILL.md)                 | Nothing: the user asks for it with `/nit-review`, to find small things to tidy in code that is already written |
 | [plans](plans/SKILL.md)                            | Anything in `plans/` or `issues/`: adding work or a fault, planning it, finishing it |
 | [site](site/SKILL.md)                              | The pages on GitHub Pages in `site/`, and what they may say |

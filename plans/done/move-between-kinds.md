@@ -154,3 +154,60 @@ Against local bare repositories and the `directory` target, with no network:
    out. Brian fetches, is told, follows, and sees what Phil posts next.
 2. Phil moves back, and Brian follows again.
 3. `npm run check` passes.
+
+## Result
+
+`repository move` takes a place of any kind, and a move between two kinds is
+the same code as one between two git hosts.
+
+1. `src/own/places/kind.ts` has `Place`, `placeOf` for a remote of `me/` and
+   `placeAt` for the place a move goes to before it is a remote.
+   `src/own/places/git.ts` and `src/own/places/files.ts` give its functions.
+   `src/own/move.ts` and `publishOldPlace` in `src/own/place.ts` use only
+   those, and `test/moveplaces.test.ts` checks that neither names a kind.
+2. `src/git.ts`: `remoteUrl` and `pushUrl` take a remote, `sentTo` and
+   `noteOn` take the place of `commitBeforeMove` and `pushBeforeMove`, which
+   are gone, `commitsChanging` lists the commits that changed a file, and
+   `keepBeforeMove` copies the `nntp2-` settings of `origin`.
+   `src/own/publish.ts` changed in one line, to give the public key to
+   `publishOldPlace`.
+3. `src/own/upload.ts` uploads to a place that is not `origin` with
+   `UploadTo`. `src/own/target.ts` reads the settings of any remote, takes
+   them out with `undefined`, and gives `signInNames`.
+4. `repository move` takes the options of a static host's target, as
+   `repository init` does, and `--name` for a repository on GitHub. `--finish`
+   gives `left`, and `oldPlaceNote` in `src/moving.ts` says the words for any
+   kind from it.
+5. The app: "Move to another place" asks "Where should your posts be kept?"
+   with `PLACES` from `app/web/Profile.tsx`. The boxes of a static host are in
+   `app/web/StaticFields.tsx`, which the first step uses too.
+6. Tests: `test/moveplaces.test.ts`, for each of git to files, files to git
+   and files to files, and for the refusals, the warning, `--finish` and
+   moving back. Every test of move-host passes as it was, except for the
+   sentence after `--finish`.
+7. Tried by hand on real buckets, with `nntp2-hosting-test`: `r2Test` moved
+   from Cloudflare R2 to a prefix of the Amazon S3 bucket, published to both,
+   `s3Test` was told, the move ended and named the R2 lines of `.env`, and
+   `r2Test` moved back to R2 and ended again. The files under the prefix were
+   deleted afterwards.
+
+What differs from the plan:
+
+1. `Place` has a sixth function, `left`, for what is said after `--finish`.
+   Otherwise `finishMove` would have to ask the kind of the old place.
+2. `check` returns why people do not get the commit, and not a yes or a no,
+   so that the message of a git host can still name the default branch.
+3. `holds` of a static host finds the commit by the bytes of the index, in the
+   commits that `HEAD` has. A place that holds only someone else's tree holds
+   "nothing" for the user, because a folder can be shared with a site.
+   `holds(false)` looks only at what people read, the branch of a git
+   repository, for the old place: another branch there can be of another
+   checkout, as with the `branch` setting, and must not stop the move.
+4. The answer "GitHub" in the app needed `--name`, which finds or makes the
+   repository as `repository create` does. It is a function of its own in
+   `src/verbs/repository.ts`, beside `repositoryCreate`, so that git-hosts,
+   which changes `repository create`, can take both in hand at once. GitHub
+   is left out of the answers only for someone who is on GitHub.
+5. "Done when" 1 and 2 need a folder behind a public web server, and the
+   folder of `nntp2-hosting-test` is not set up. They are scenario 35 of the
+   walkthrough, by hand.

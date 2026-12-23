@@ -106,9 +106,53 @@ test("ending the move asks when someone is still there, and says to leave the ol
   vi.mocked(api.status).mockResolvedValue(status({ location: NEW }));
   await user.click(dialog.getByRole("button", { name: "Stop publishing there" }));
   expect(api.finishMove).toHaveBeenLastCalledWith(true);
-  expect(await screen.findByText(/^Leave the old repository where it is/)).toBeDefined();
+  expect(await screen.findByText(/^Leave the old place as it is/)).toBeDefined();
   expect(screen.getByText("Move to another place")).toBeDefined();
   expect(api.publishProfile).not.toHaveBeenCalled();
+});
+
+test("a move asks where the posts should be kept, with the answers of the first step but the one you are at", async () => {
+  const { user } = open(status());
+  await user.click(await screen.findByText("Move to another place"));
+  const question = within(screen.getByRole("group", { name: "Where should your posts be kept?" }));
+  const answers = question.getAllByRole("radio").map((r) => r.closest("label")?.textContent);
+  expect(answers).toEqual(["A git repository you made yourself", "A bucket or a web server"]);
+  await user.click(question.getByRole("radio", { name: "A bucket or a web server" }));
+  await user.type(
+    screen.getByRole("textbox", { name: "Address people read you at" }),
+    "files+https://pub.example.com/",
+  );
+  await user.click(screen.getByRole("radio", { name: "A folder on this computer" }));
+  await user.type(screen.getByRole("textbox", { name: "Folder" }), "/srv/www/nntp2");
+  vi.mocked(api.moveRepository).mockRejectedValueOnce(new Error("no"));
+  await user.click(button("Move and publish"));
+  expect(api.moveRepository).toHaveBeenLastCalledWith({
+    location: "files+https://pub.example.com/",
+    directory: "/srv/www/nntp2",
+  });
+});
+
+test("from a bucket, GitHub is an answer, and makes the repository named after the handle", async () => {
+  const { user } = open(status({ location: "files+https://pub.example.com/" }));
+  await user.click(await screen.findByText("Move to another place"));
+  const question = within(screen.getByRole("group", { name: "Where should your posts be kept?" }));
+  expect(question.getAllByRole("radio")).toHaveLength(3);
+  const name = screen.getByRole<HTMLInputElement>("textbox", { name: "Name of the repository" });
+  expect(name.value).toMatch(/-nntp2$/);
+  vi.mocked(api.moveRepository).mockRejectedValueOnce(new Error("no"));
+  await user.click(button("Move and publish"));
+  expect(api.moveRepository).toHaveBeenLastCalledWith({ name: name.value });
+});
+
+test("ending a move away from a bucket says that it may cost money, and which lines of .env nothing uses", async () => {
+  const { user } = open(at());
+  vi.mocked(api.finishMove).mockResolvedValueOnce({
+    ...status({ location: NEW }),
+    left: { costs: true, signIn: ["NNTP2_S3_KEY_ID", "NNTP2_S3_SECRET"] },
+  });
+  vi.mocked(api.status).mockResolvedValue(status({ location: NEW }));
+  await user.click(await screen.findByRole("button", { name: "Stop publishing to the old place" }));
+  expect(await screen.findByText(/may cost money.*the lines NNTP2_S3_KEY_ID and NNTP2_S3_SECRET.$/)).toBeDefined();
 });
 
 test("on a branch there is no way to move", async () => {
@@ -133,8 +177,7 @@ test("the card says how you publish, and its test shows each check", async () =>
   ).toBeDefined();
   expect(screen.getByText("pub.example.com")).toBeDefined();
   expect(api.testPlace, "nothing is tested until asked").not.toHaveBeenCalled();
-  expect(screen.queryByText("Move to another place"), "nntp2 cannot move from a static host yet").toBeNull();
-  expect(screen.getByText(/cannot move away from a bucket/)).toBeDefined();
+  expect(screen.getByText("Move to another place"), "a static host can be moved from").toBeDefined();
 
   const check = (name: string, result: "ok" | "note" | "problem", fix?: string) => ({
     name,

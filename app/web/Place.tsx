@@ -1,8 +1,8 @@
 /** Where you publish: what the place is, a test of it, moving to another address, and while that goes on, who has not followed and ending it. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { MOVE_NOTE, OLD_PLACE_NOTE, OTHERS_NOTE, reminder } from "../../src/moving.ts";
-import { isStatic } from "../../src/staticaddress.ts";
-import type { MovingView, Status as You } from "../types.ts";
+import { githubRepository } from "../../src/githubaddress.ts";
+import { MOVE_NOTE, oldPlaceNote, OTHERS_NOTE, reminder } from "../../src/moving.ts";
+import type { Left, MovedRepository, MovingView, Status as You } from "../types.ts";
 import { Compose } from "./Compose.tsx";
 import { moveFocus, usePanelFocus } from "./focus.ts";
 import { connectionName } from "./names.ts";
@@ -18,6 +18,9 @@ import { ErrorText } from "./ui/ErrorText.tsx";
 import { Field } from "./ui/Field.tsx";
 import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
+import { PLACES, type PlaceKind, repositoryName } from "./Profile.tsx";
+import { NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
+import { Choice, Choices } from "./ui/Choices.tsx";
 import { Section } from "./ui/Section.tsx";
 import { Status } from "./ui/Status.tsx";
 
@@ -25,7 +28,7 @@ import { Status } from "./ui/Status.tsx";
 export function Place({ status }: { status: You }) {
   const { location, moving, branch, destination } = status;
   const heading = useRef<HTMLHeadingElement>(null);
-  const [ended, setEnded] = useState(false);
+  const [ended, setEnded] = useState<MovedRepository["left"]>();
   const isMoving = moving !== undefined;
   const was = useRef(isMoving);
   // The button that started or ended a move goes with it.
@@ -53,13 +56,11 @@ export function Place({ status }: { status: You }) {
         </p>
       )}
       <TestPlace />
-      <Notice>{ended && moving === undefined && OLD_PLACE_NOTE}</Notice>
+      <Notice>{ended !== undefined && moving === undefined && oldPlaceNote(ended)}</Notice>
       {location === undefined ? null : moving !== undefined ? (
-        <Moving status={status} moving={moving} to={location} onEnded={() => setEnded(true)} />
-      ) : isStatic(location) ? (
-        <Hint>You cannot move away from a bucket or a web server yet.</Hint>
+        <Moving status={status} moving={moving} to={location} onEnded={setEnded} />
       ) : branch === undefined ? (
-        <MoveForm />
+        <MoveForm status={status} />
       ) : (
         <Hint>You can move only from the default branch.</Hint>
       )}
@@ -125,48 +126,83 @@ function TestPlace() {
   );
 }
 
-function MoveForm() {
+/**
+ * Asks where the posts should be kept, as the first step of setting up does,
+ * with the boxes of each answer. GitHub is left out for someone who is there:
+ * its answer is the repository they have.
+ */
+function MoveForm({ status }: { status: You }) {
+  const answers = PLACES.filter(([of]) => of !== "github" || githubRepository(status.location ?? "") === undefined);
+  const [kind, setKind] = useState<PlaceKind>(answers[0]![0]);
+  const [name, setName] = useState(repositoryName(status.profile?.handle ?? ""));
   const [location, setLocation] = useState("");
   const [push, setPush] = useState("");
+  const [files, setFiles] = useState(NO_STATIC);
   const move = useMoveRepository();
+  const typed = (label: string, value: string, set: (v: string) => void, placeholder: string, required = true) => (
+    <Field label={label}>
+      {(control) => (
+        <input
+          {...control}
+          value={value}
+          onChange={(e) => set(e.target.value)}
+          placeholder={placeholder}
+          readOnly={move.isPending}
+          required={required}
+        />
+      )}
+    </Field>
+  );
   return (
     <details>
       <summary>Move to another place</summary>
       <p>{MOVE_NOTE}</p>
-      <Hint>
-        Make the new repository first, on any git host. It has to be public and empty. For a repository that you
-        renamed, give its new address.
-      </Hint>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const request = { location: location.trim(), ...(push.trim() === "" ? {} : { push: push.trim() }) };
-          move.mutate(request);
+          if (kind === "github") move.mutate({ name: name.trim() });
+          else if (kind === "static") move.mutate(staticRequest(files));
+          else move.mutate({ location: location.trim(), ...(push.trim() === "" ? {} : { push: push.trim() }) });
         }}
       >
-        <Field label="New address">
-          {(control) => (
-            <input
-              {...control}
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="https://codeberg.org/<account>/<repository>.git"
-              readOnly={move.isPending}
-              required
-            />
-          )}
-        </Field>
-        <Field label="Address to push to, if it is another one (optional)">
-          {(control) => (
-            <input
-              {...control}
-              value={push}
-              onChange={(e) => setPush(e.target.value)}
-              placeholder="git@codeberg.org:<account>/<repository>.git"
-              readOnly={move.isPending}
-            />
-          )}
-        </Field>
+        <Choices legend="Where should your posts be kept?" one>
+          {answers.map(([of, label]) => (
+            <Choice key={of} chosen={kind === of} onChange={() => setKind(of)}>
+              {label}
+            </Choice>
+          ))}
+        </Choices>
+        {kind === "github" ? (
+          <>
+            {typed("Name of the repository", name, setName, "<handle>-nntp2")}
+            <Hint>
+              It is made in the account this computer is signed in to, public and empty. If you have one by that name
+              already, it is used.
+            </Hint>
+          </>
+        ) : kind === "static" ? (
+          <>
+            <Hint>
+              Make the place public first, as the README says under &ldquo;Publishing to a static host&rdquo;.
+            </Hint>
+            <StaticFields value={files} onChange={setFiles} />
+          </>
+        ) : (
+          <>
+            <Hint>
+              Make the new repository first, on any git host. It has to be public and empty. For a repository that you
+              renamed, give its new address.
+            </Hint>
+            {typed("New address", location, setLocation, "https://codeberg.org/<account>/<repository>.git")}
+            {typed(
+              "Address to push to, if it is another one (optional)",
+              push,
+              setPush,
+              "git@codeberg.org:<account>/<repository>.git",
+              false,
+            )}
+          </>
+        )}
         <ErrorText error={move.error} />
         <Actions>
           <Button type="submit" disabled={move.isPending}>
@@ -178,11 +214,14 @@ function MoveForm() {
   );
 }
 
+/** What is left at an old place, when the server does not say. */
+const NOTHING_LEFT: Left = { costs: false, signIn: [] };
+
 /** Who a post about the move is for. */
 type Audience = "them" | "everyone";
 
 /** Both addresses, who still reads the old one, the two posts about it, and the end of the move. */
-function Moving(props: { status: You; moving: MovingView; to: string; onEnded: () => void }) {
+function Moving(props: { status: You; moving: MovingView; to: string; onEnded: (left: Left) => void }) {
   const { status, moving, to, onEnded } = props;
   const { from, told, stillThere } = moving;
   const finish = useFinishMove();
@@ -200,7 +239,7 @@ function Moving(props: { status: You; moving: MovingView; to: string; onEnded: (
   const end = (confirm: boolean) => {
     setAsking(undefined);
     void finish.mutateAsync(confirm).then(
-      ({ question }) => (question === undefined ? onEnded() : setAsking(question)),
+      ({ question, left }) => (question === undefined ? onEnded(left ?? NOTHING_LEFT) : setAsking(question)),
       () => undefined,
     );
   };
@@ -264,7 +303,7 @@ function Moving(props: { status: You; moving: MovingView; to: string; onEnded: (
       {asking !== undefined && (
         <Dialog title="Stop publishing to the old place?" onClose={() => setAsking(undefined)}>
           <p>{asking}</p>
-          <Hint>{OLD_PLACE_NOTE}</Hint>
+          <Hint>{oldPlaceNote()}</Hint>
           <Actions>
             {/* It has the focus, so a second Enter ends nothing. */}
             <Act onClick={() => setAsking(undefined)} ref={(button) => button?.setAttribute("autofocus", "")}>

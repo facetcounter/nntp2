@@ -1,6 +1,6 @@
 ---
 name: moving
-description: Read this when you change how a user moves their repository, in `src/own/move.ts`, `src/own/place.ts` or `src/moving.ts`, how nntp2 follows someone whose repository has another address now, in `moveConnection` and `whereElse` in `src/connections.ts` or `app/web/Follow.tsx`, `sameAddress` in `src/githubaddress.ts`, or the `location` header of a profile.
+description: Read this when you change how a user moves their repository, in `src/own/move.ts`, `src/own/place.ts`, `src/own/places/` or `src/moving.ts`, how nntp2 follows someone whose repository has another address now, in `moveConnection` and `whereElse` in `src/connections.ts` or `app/web/Follow.tsx`, `sameAddress` in `src/githubaddress.ts`, or the `location` header of a profile.
 ---
 
 # Moving
@@ -36,10 +36,33 @@ How a profile says that its owner moved, and what a reader must do, is under
 8. Give `elsewhere` only when a fetch failed. Someone who can be read says
    themselves where they publish.
 
+## A place
+
+1. A place is where the user publishes: a remote of `me/`, `origin` now and
+   `nntp2-before-move` while a move lasts, or the place a move goes to before
+   it is one. `src/own/places/` has a file for each kind, `git.ts` and
+   `files.ts`, and each gives the functions of `Place` in `kind.ts`:
+   `address`, `holds`, `send`, `sent`, `check` and `left`.
+2. Get one with `placeOf` for a remote, or `placeAt` for one that is not a
+   remote yet, both in `kind.ts`. Nothing outside `src/own/places/` asks what
+   kind a place is, and `test/moveplaces.test.ts` checks `move.ts` and
+   `place.ts` for it. A kind that comes later adds its file and changes
+   nothing in the move.
+3. Keep a target's settings on the remote they belong to. `keepBeforeMove` in
+   `src/git.ts` copies every `nntp2-` setting of `origin` with its address,
+   and removing the remote removes them.
+4. `holds` of a static host reads only the index of the user's own tree. The
+   rest of the place can be someone's site, and is never "something else".
+   Ask the old place with `holds(false)`, which reads only the branch of a git
+   repository: another branch there can be of another checkout of the user's.
+5. An upload to a place that is not `origin` goes through `UploadTo` in
+   `src/own/upload.ts`, whose `known` says which commit of `me/` an index
+   there is of. An upload to `origin` keeps its own, stricter rule.
+
 ## Moving the user's own repository
 
-1. Copy to the new place only the commit that was last published, from
-   `upstreamCommit`, and never `HEAD`. A commit that was never pushed may hold
+1. Send to the new place only the commit that was last published, from
+   `publishedBase`, and never `HEAD`. A commit that was never pushed may hold
    what the user does not want public.
 2. Change nothing in `me/` before the new place was read again with no sign-in
    and has that commit. A private repository, or a wrong address, would otherwise
@@ -48,7 +71,7 @@ How a profile says that its owner moved, and what a reader must do, is under
    `origin`, then sign the profile. Each step can be the last one before a crash,
    and running the same move again goes on from there. Store no other record of
    a move.
-4. Push to `origin` first and to the old place after it. A failure at the old
+4. Send to `origin` first and to the old place after it. A failure at the old
    place is a warning and `moving.behind`, and never fails the publish: its host
    may be the reason for the move.
 5. Only the user ends a move. The tool cannot know who still reads the old place,
@@ -56,7 +79,10 @@ How a profile says that its owner moved, and what a reader must do, is under
 6. Never post a reminder. `reminder` is what a post starts as, and the user posts
    and publishes it.
 7. Put words that the command and the app both say in `src/moving.ts`, which a
-   browser can load.
+   browser can load. `oldPlaceNote` takes the `left` of the old place, so that
+   the words for a bucket come from the place and not from a test of its kind.
+8. After a move ends, name the lines of `.env` that only the old place used,
+   and never delete them: the user may keep them for another place.
 
 ## In the app
 
