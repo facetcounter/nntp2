@@ -262,6 +262,20 @@ describe("one item", () => {
     expect(box.value).toBe("");
   });
 
+  test("the card of a link in a post opens the item that it names, marked and with the focus", async () => {
+    const ref = `${PHIL}/${id(1)}`;
+    const linking = item(BRIAN, id(8), {
+      ...brian,
+      text: `Phil explains it:\n\n[the loaf](nntp2:${ref})`,
+      links: [{ ref, author: PHIL, ...phil, item: { kind: "post", created: MONDAY, title: "Proving overnight" } }],
+    });
+    const { user } = await open("", { feed: feed(thread(linking), ...FEED.threads) });
+    await user.click(within(await screen.findByTestId("item-card")).getByRole("link", { name: "Proving overnight" }));
+    await waitFor(() => expect(opened()?.textContent).toContain("In the cold."));
+    expect(location.hash).toBe(itemPage(ref));
+    expect(document.activeElement).toBe(opened());
+  });
+
   test("a vote opens among the votes", async () => {
     await open(itemPage(`${PHIL}/${id(4)}`));
     await waitFor(() => expect(opened()?.textContent).toContain("Tea?"));

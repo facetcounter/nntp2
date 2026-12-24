@@ -618,8 +618,7 @@ are made lowercase. "Tags" in the [format](docs/format.md#tags) has the rules.
 You can point at something that someone wrote from the words of your own
 post, reply, offer or event: "Phil explains it better than I can", with a
 link to what Phil wrote. It is how a post is passed on to the people who
-read you. The app does not have it yet: it is
-[planned](plans/ready/item-links.md).
+read you.
 
 1. **A link is not a reply.** What you write answers nothing by having one,
    and the thing you link to is not moved or marked.
@@ -1847,6 +1846,16 @@ The feed:
    is never in `me/`. For an image over 5 MB, the app offers to make it
    smaller. "Private" lists your connections with a box for each, and says what
    a private post does not protect. With nobody ticked, only you can read it.
+   "Link to an item" opens a finder under it, and so does typing `[[` in the box.
+   It lists the latest eight public posts and replies that match what you type
+   there, from what the page has already, and asks the server for nothing. The
+   arrow keys and Enter choose one, or a press. That puts a
+   [link to it](#links-to-items) where the cursor was, in place of the `[[`, with
+   its title or first words selected so that you can type over them. On an empty line the link
+   gets a paragraph of its own, and so shows as a card. Escape closes the finder
+   and leaves the `[[`. The box for a reply and the one that edits
+   a post or a reply have the finder too. The boxes for anything private, such as a
+   message, do not, because no link can be in those.
 2. The feed shows the posts in your tree and in each connection's copy as
    threads, the one with the latest activity first. Activity is a post, a
    reply, a reaction or an edit anywhere in the thread, at the time its

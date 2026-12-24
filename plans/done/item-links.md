@@ -208,3 +208,42 @@ post with a link in it, and a second `ref` on a reply had no use of its own.
 3. Someone who reads Brian and not Phil sees "A post by someone you do not
    read", presses "Try to fetch", reads the dialog, and sees the post.
 4. `npm run check` passes.
+
+## Result
+
+Built as planned, in two pull requests. The first, #170, had steps 1 to 6 and 8:
+reading, showing and fetching. The second had the finder, the scenario and
+the docs. What the second touched:
+
+1. `app/web/useLinkFinder.ts` and `app/web/LinkFinder.tsx`, new, with their
+   tests. The finder reads the feed that the page has with `useFeed(false)`, which
+   never asks for it.
+2. `app/web/Compose.tsx` and `app/web/Respond.tsx`, where the reply box is now
+   a component of its own, `ReplyForm`, so that an item has a finder only
+   while it is being answered.
+3. `app/web/style.css` for the finder, `app/types.ts` for the shapes of a search,
+   and `app/web/testing.tsx`, whose popovers now close with Escape and give the
+   focus back, as a browser's do.
+4. Scenario 44 in `scripts/walkthrough.ts` and `docs/walkthrough.md`, a task in
+   `docs/accessibility.md`, "The local app" in the README, and the app and
+   web-platform skills.
+
+What differs from the plan, or that it left open:
+
+1. The boxes for an offer and an event have no finder, because neither is
+   built. The box that edits a post or a reply has one, in `app/web/Own.tsx`,
+   which the plan does not name: the user asked for it.
+2. On an empty line straight under or over other words, the link gets an empty
+   line between. In Markdown it would otherwise be in their paragraph, and show as
+   a link and not as a card.
+3. The first words of an item with no title are cut at 60 characters, as the
+   words of a link and not a summary. An item with no words at all gives "A post by"
+   and its author.
+4. Marks in a title, such as brackets and `#`, get a backslash in the link, so
+   that they do not end it or give the post a tag.
+5. The first result is chosen from the start, so Enter takes it. The arrow keys
+   go round from the last to the first.
+6. `[[` opens nothing in a code span either, and only when it is typed: not when
+   it is pasted, nor when a third bracket is typed after two.
+7. A card and a link open the item at an address that
+   `reader-wide-search` builds.

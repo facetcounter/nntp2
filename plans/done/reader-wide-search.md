@@ -6,7 +6,7 @@ A user can search all that their reader has: what they and their connections
 wrote, by its words, with a box at the top of the app that shows what matches
 as they type. They can narrow it to one kind, one person or one tag, and
 pressing a result opens the item where it lives. The same search is a
-command, and is what [item-links](item-links.md) uses to find the item to
+command, and is what [item-links](../done/item-links.md) uses to find the item to
 link to.
 
 ## Design

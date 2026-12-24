@@ -72,6 +72,13 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     said to be the current one. Go back, press the slash key and clear the box. Type
     a slash in a post, which stays there. Turn off "Press / to search" under
     "Preferences", and press it again: nothing happens.
+24. In the box for a post, type a few words, start a new line and type `[[`. The
+    finder opens with the focus in its field. Type a word: how many were found is
+    read out. Go through them with the arrow keys: each is read out. Press
+    Escape: the focus is in the box, after the two brackets. Type `[[` again on
+    another line, and choose one with Enter: the focus is back in the box, with
+    the words of the link selected. Do it once more from "Link to an item", in
+    the box for a reply, and in the box that "Edit" opens. Then press the link and the card in what you posted.
 
 With the keyboard, look for these:
 

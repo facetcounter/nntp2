@@ -52,19 +52,31 @@ HTMLDialogElement.prototype.close = function () {
   setTimeout(() => this.dispatchEvent(new Event("close")));
 };
 
-// Nor can it open a popover, which it hides. A button opens and closes its own here, and nothing else closes one.
+// Nor can it open a popover, which it hides. A button opens and closes its own here, and Escape closes any that is open.
+// The focus goes back to what had it, as in a browser.
+const hadFocus = new WeakMap<HTMLElement, Element | null>();
+HTMLElement.prototype.showPopover = function () {
+  hadFocus.set(this, document.activeElement);
+  this.style.display = "block";
+  this.dispatchEvent(Object.assign(new Event("toggle"), { newState: "open" }));
+};
 HTMLElement.prototype.hidePopover = function () {
+  if (this.contains(document.activeElement)) (hadFocus.get(this) as HTMLElement | null | undefined)?.focus();
   this.style.display = "";
   this.dispatchEvent(Object.assign(new Event("toggle"), { newState: "closed" }));
 };
+document.addEventListener("keydown", ({ key }) => {
+  if (key !== "Escape") return;
+  for (const popover of document.querySelectorAll<HTMLElement>("[popover]")) {
+    if (popover.style.display === "block") popover.hidePopover();
+  }
+});
 document.addEventListener("click", ({ target }) => {
   const button = (target as Element).closest("button[popovertarget]");
   const popover = button && document.getElementById(button.getAttribute("popovertarget")!);
   if (!popover) return;
-  popover.style.display = popover.style.display === "" ? "block" : "";
-  popover.dispatchEvent(
-    Object.assign(new Event("toggle"), { newState: popover.style.display === "" ? "closed" : "open" }),
-  );
+  if (popover.style.display === "") popover.showPopover();
+  else popover.hidePopover();
 });
 
 // It draws nothing, so nothing changes its size.

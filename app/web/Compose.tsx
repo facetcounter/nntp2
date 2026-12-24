@@ -1,8 +1,11 @@
+import { useId, useRef } from "react";
 import { MAX_IMAGES } from "../../src/image.ts";
 import { AddImage, Chosen } from "./Images.tsx";
+import { LinkFinder, LinkHint } from "./LinkFinder.tsx";
 import { ChooseReaders, PrivateReaders } from "./Readers.tsx";
 import { useAtOnce } from "./queries.ts";
 import { type Draft, useCompose } from "./useCompose.ts";
+import { useLinkFinder } from "./useLinkFinder.ts";
 import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
@@ -25,6 +28,9 @@ export function WhatItDoes() {
 /** The box that writes a post, which can start as `draft`. `onPosted` is called once it is saved. */
 export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Draft }) {
   const { title, setTitle, text, setText, images, readers, ...post } = useCompose(onPosted, draft);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const finder = useLinkFinder({ box, text, setText, offered: !readers.isPrivate });
+  const hint = useId();
   return (
     <Section label="New post">
       <form
@@ -44,13 +50,16 @@ export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Dra
           placeholder="Title (optional)"
         />
         <textarea
+          ref={box}
           aria-label="Post"
+          aria-describedby={finder.offered ? hint : undefined}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={finder.typed}
           readOnly={post.saving}
           rows={draft === undefined ? 2 : 12}
           placeholder="Write a post. Markdown works, and #tags."
         />
+        <LinkHint finder={finder} id={hint} />
         {images.map((image) => (
           <Chosen
             key={image.id}
@@ -72,6 +81,7 @@ export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Dra
           {images.length < MAX_IMAGES && !readers.isPrivate && (
             <AddImage onAdd={post.addImage} disabled={post.saving} />
           )}
+          <LinkFinder finder={finder} disabled={post.saving} />
           <WhatItDoes />
         </Actions>
         {/* Under the line, so that choosing "Private" does not move it from under the pointer. */}

@@ -1,9 +1,7 @@
 # Links in private items
 
-After: item-links
-
 A private post, a private reply or a message can link to another item, and a
-link can name a private item. [item-links](../ready/item-links.md) allows
+link can name a private item. [item-links](../done/item-links.md) allows
 neither: a link is in a public item and names a public one. So a message
 about an offer can only give its title.
 

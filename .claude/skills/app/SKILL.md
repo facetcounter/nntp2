@@ -304,6 +304,11 @@ does is in "The local app" in the [README](../../../README.md).
    `useOpened` marks the item, scrolls to it and gives it the focus. A new kind of
    item, or a new place where items live, goes in `placeOf` there. Keep that page
    open when the item is removed, because it says what became of it.
+39. Give a box that writes or edits a post or a reply the finder of an item to link to,
+   with `useLinkFinder`, `LinkFinder` and `LinkHint`, and set `offered` to false
+   while what is written is private. The finder runs `search` from
+   `src/search.ts` with `public`, on the feed that `useFeed(false)` gives. Without
+   the `false` it would ask the server each time a box opens.
 
 ## Ghosts
 
