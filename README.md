@@ -1284,7 +1284,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    the command that puts it right. If your key was published before, it warns
    you that others can sign as you. It then verifies every file in `<public key>/` and refuses if any
    has a problem. It commits `<public key>/` and `.gitignore`, and nothing
-   else in `me/`, then pushes to `origin`. The commit is by your handle, with
+   else in `me/`, then pushes to `origin`. Your posts and images go even when
+   your git settings ignore files with such names. The commit is by your handle, with
    the address `<public key>@nntp2.invalid`, so your own git name and email
    are never published. It shows each file, what it is and whether it is new,
    changed or removed, in two lists, "Public" and "Private". Each has a
@@ -1314,8 +1315,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    After a push that failed it reads your repository first, as a publish does,
    and what arrived stays. If it cannot read it, it discards nothing.
    Otherwise it uses no network. It changes nothing in `me/` but `.gitignore`
-   and the files in `<public key>/`, and leaves your key file and the files
-   that git ignores. What a publish committed and could not push, git can keep
+   and the files in `<public key>/`, and leaves your key file and any
+   other file that git ignores and nntp2 did not write. What a publish committed and could not push, git can keep
    in its own directory in `me/` for some weeks, also after you discard it. So
    this is no way to wipe something from your disk.
    **`repository set --publish at-once`** publishes everything you do from then
