@@ -221,6 +221,20 @@ test("the key file stays, wherever it is, and git still ignores it", async () =>
   assert.match(git(user.me, "check-ignore", moved), /my\.key/);
 });
 
+test("the key file stays when me/ is named through a link, and nothing ignores it yet", async () => {
+  const user = await setUpUser("philLapsley");
+  const key = fs.readFileSync(user.keyFile);
+  const moved = path.join(user.me, user.identity.publicKey, "my.key");
+  fs.renameSync(user.keyFile, moved);
+  const link = path.join(tempDir("links"), "me");
+  fs.symlinkSync(user.me, link, "junction");
+  const there = { ...user, me: link, keyFile: moved };
+  await write(there, "x");
+  await discard(there);
+  assert.deepEqual(fs.readFileSync(moved), key);
+  assert.match(git(user.me, "check-ignore", moved), /my\.key/);
+});
+
 test("a broken post, and a broken profile, that stop a publish go as well", async () => {
   const { user } = await withPosts();
   const before = disk(user);
