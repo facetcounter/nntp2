@@ -734,7 +734,7 @@ emoji-picker {
   margin-top: var(--s2);
 }
 /* What came of a press is under the line, and what a press would do is at its end. */
-.ui-actions > [role="status"] {
+.ui-actions > :is([role="status"], [role="alert"]) {
   order: 1;
   flex-basis: 100%;
 }

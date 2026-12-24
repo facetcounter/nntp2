@@ -13,8 +13,9 @@ import { isStatic } from "../staticaddress.ts";
 import { BadTarget, targetFrom, type TargetSettings } from "../targets/target.ts";
 import { finishMove, MoveError, moveRepository } from "../own/move.ts";
 import { publish, PublishError, publishProfile, publishState } from "../own/publish.ts";
-import { claimDir, initRepository } from "../own/repository.ts";
+import { claimDir, HoldsIdentity, initRepository } from "../own/repository.ts";
 import { loadKeyFile } from "../own/keyfile.ts";
+import { PUBLIC_KEY } from "../keys.ts";
 import { checkTarget } from "../own/targettest.ts";
 import { UpgradeError, upgradeOwn } from "../own/upgrade.ts";
 import { readTree } from "../tree.ts";
@@ -73,8 +74,12 @@ const CLONE_TRIES = 4;
  * Makes the user's content repository on GitHub or on Codeberg, as `host`
  * says, unless their account has it already, and clones it. Makes nothing that it could not then clone, and can
  * be run again if the clone fails.
+ *
+ * Changes nothing and gives a question when the repository holds an identity
+ * whose key file is not here. `agreed` is the public key that the user was
+ * shown and said yes to.
  */
-export const repositoryCreate = defineVerb<{ name: string; host: Maker }, CreatedRepository>({
+export const repositoryCreate = defineVerb<{ name: string; host: Maker; agreed?: string }, CreatedRepository>({
   thing: "repository",
   action: "create",
   changes: true,
@@ -92,9 +97,14 @@ export const repositoryCreate = defineVerb<{ name: string; host: Maker }, Create
         `nntp2 makes a repository on ${MAKERS.join(" or ")}. Make the repository there yourself, then give its URL.`,
       );
     }
-    return { name, host };
+    if (!flagField(given, "confirm")) return { name, host };
+    const agreed = stringField(given, "shown") ?? "";
+    if (!PUBLIC_KEY.test(agreed)) {
+      throw new Refused('say which identity you were shown: "shown" is the public key that came with the question.');
+    }
+    return { name, host, agreed };
   },
-  async run(paths, { name, host: hostName }) {
+  async run(paths, { name, host: hostName, agreed }) {
     await refuseUnlessFree(paths);
     const host = await refusing(
       Promise.resolve().then(() => makerNamed(hostName)),
@@ -120,9 +130,21 @@ export const repositoryCreate = defineVerb<{ name: string; host: Maker }, Create
     const addresses = addressesFrom(hosted.location, hosted.push);
     for (let left = created ? CLONE_TRIES : 1; ; left--) {
       try {
-        await initRepository(paths.meDir, paths.keyFile, addresses, paths.branch);
+        await initRepository(paths.meDir, paths.keyFile, addresses, paths.branch, undefined, { agreed });
         break;
       } catch (e) {
+        if (e instanceof HoldsIdentity) {
+          const { publicKey, keyHere } = e;
+          return {
+            ...(await statusOf(paths)),
+            created,
+            host: host.name,
+            question:
+              `There is already an identity at ${fullName}, with the public key ${publicKey}. You need its key file, ` +
+              "which is on the computer you made it on, or in your backup. Continue as this identity?",
+            existing: { repository: fullName, publicKey, ...(keyHere === undefined ? {} : { keyHere }) },
+          };
+        }
         if (left <= 1) throw new Refused(e instanceof Error ? e.message : String(e), { cause: e });
         await new Promise((resolve) => setTimeout(resolve, 1000));
       }
@@ -305,10 +327,13 @@ export const repositoryTest = defineVerb<void, Troubleshooting>({
     if (destination === undefined || origin === undefined) {
       throw new Refused(`${paths.meDir} has no origin, so there is nowhere to publish. Give it one with git.`);
     }
-    const { changes, unpushed } =
-      stage === "no-key" ? { changes: [], unpushed: 0 } : await publishState(paths.meDir, paths.keyFile, paths.branch);
+    // A key file for another repository says nothing about this one.
+    const noKey = stage === "no-key" || stage === "wrong-key";
+    const { changes, unpushed } = noKey
+      ? { changes: [], unpushed: 0 }
+      : await publishState(paths.meDir, paths.keyFile, paths.branch);
     if (isStatic(origin)) {
-      const publicKey = stage === "no-key" ? undefined : (await loadKeyFile(paths.keyFile)).publicKey;
+      const publicKey = noKey ? undefined : (await loadKeyFile(paths.keyFile)).publicKey;
       const checks = await checkTarget(paths.meDir, origin, publicKey);
       return { location: origin, checks: withWaiting(checks, { changes: changes.length, unpushed }) };
     }

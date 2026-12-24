@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { checkImage, checkSize, FILE_NAME } from "./image.ts";
+import { changes } from "./git.ts";
 import { INDEX } from "./indexfile.ts";
 import { type Item, type ItemKey, readItem } from "./item.ts";
 import type { Bytes } from "./keys.ts";
@@ -120,6 +121,22 @@ export async function readTree(
 
 /** The path of an item, relative to the repository. */
 export const ITEM_PATH = /^[0-9a-f]{64}\/[0-9a-f]{32}\/[1-9][0-9]*\.txt$/;
+
+/** Whether a publish may send `file`, a path relative to the content repository, going by its name alone. */
+function isOwnFile(file: string): boolean {
+  if (file === ".gitignore" || ITEM_PATH.test(file)) return true;
+  const [author = "", name = "", image, ...more] = file.split("/");
+  if (!/^[0-9a-f]{64}$/.test(author) || more.length > 0) return false;
+  return image === undefined ? name === "profile.txt" || name === INDEX : name === FILES && FILE_NAME.test(image);
+}
+
+/**
+ * The `changes` under `paths` in the user's own content repository, with the
+ * posts, images and other files of the format that git ignores: the user's git
+ * settings are for other work, and must not hold back a post. Any other file
+ * that git ignores is left out, such as a key file.
+ */
+export const ownChanges = (meDir: string, paths: readonly string[]) => changes(meDir, paths, isOwnFile);
 
 /**
  * The images in a tree that no item uses, so that nothing is lost with them.

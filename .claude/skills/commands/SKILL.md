@@ -164,7 +164,7 @@ What a command is called, what it takes and how it prints are in the
 | `lock.ts`          | `changing`, which lets one change finish before the next begins, and `sending`, which does that for publishes |
 | `write.ts`         | `replaceFile`, which puts a file in place whole |
 | `choice.ts`        | `publishesWhen`, `setPublishesWhen`: whether the user publishes at once |
-| `keyfile.ts`       | `createKeyFile`, `loadKeyFile`, and keeping the key file out of git |
+| `keyfile.ts`       | `createKeyFile`, `loadKeyFile`, `committedKeys`, which says whose repository it is, and keeping the key file out of git |
 | `bytes.ts`         | `keepOwnBytes`, `keepBytesOf` |
 | `profile.ts`       | The profile and its `connection` lines |
 | `repository.ts`    | `initRepository`, `claimDir`, `ownStatus` |
@@ -318,7 +318,11 @@ What a command is called, what it takes and how it prints are in the
 
 1. Stage only `<public key>/` and `.gitignore`, by path. Never `git add -A`
    on the whole content repository: a stray file there, such as notes or a
-   copied key, would be published, and publishing is permanent.
+   copied key, would be published, and publishing is permanent. List what
+   changed there with `ownChanges` in `src/tree.ts`, and not with `changes`
+   in `src/git.ts`. It has the posts and images that the user's git settings
+   ignore, which would otherwise be left out without a word, and no other
+   ignored file.
 2. Call `keyState` and verify the whole tree with `readTree` before
    any commit, and `keyInUnpushed` again before the push, as "The secret" in
    the [keys-and-encryption skill](../keys-and-encryption/SKILL.md) says. One problem in the tree stops the publish, and nothing is

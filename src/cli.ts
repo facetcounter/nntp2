@@ -12,7 +12,7 @@ import { DISCONNECTED } from "./connections.ts";
 import { shellHere } from "./files.ts";
 import { separateAddresses } from "./githubaddress.ts";
 import { withReferences } from "./links.ts";
-import { addressWord, updateByHand } from "./shell.ts";
+import { addressWord, copyKey, inTurnLines } from "./shell.ts";
 import { isStatic } from "./staticaddress.ts";
 import { hasMoved, MOVE_NOTE, oldPlaceNote, OTHERS_NOTE } from "./moving.ts";
 import { keepBytesOf } from "./own/bytes.ts";
@@ -85,7 +85,7 @@ import {
   repositoryUpgrade,
   repositoryVerify,
 } from "./verbs/repository.ts";
-import { publishedUser, Refused, SETUP, type Verb, WrongInput } from "./verbs/verb.ts";
+import { keyProblem, publishedUser, Refused, SETUP, type Verb, WrongInput } from "./verbs/verb.ts";
 import type {
   Answers,
   AppState,
@@ -190,8 +190,9 @@ function command<
       if (input === undefined) return;
       const paths = { ...config, root };
       let result = await verb.run(paths, check(verb, input));
-      // With --json nothing is asked, and the question is in what is printed.
-      const again = json ? undefined : await how.asks?.(result, given);
+      // With --json nothing is asked, and the question is in what is printed. With --yes there is an answer already.
+      const answered = (given as { readonly yes?: unknown }).yes === true;
+      const again = json && !answered ? undefined : await how.asks?.(result, given);
       if (again === false) return;
       if (again !== undefined) result = await verb.run(paths, check(verb, again));
       // The bytes of an image are the one result that is not JSON.
@@ -361,8 +362,11 @@ const CONNECT_NOTES = `Check that this is the public key they gave you.
 ${CONNECTION_PUBLIC}`;
 
 /** Says what to run next, until the user is set up. */
-function sayNext({ stage }: Status): void {
-  if (stage !== "ready") say(`Next, run "${SETUP[stage]}".`);
+function sayNext({ stage, committedKey, keyFile, publicKey }: Status): void {
+  if (committedKey !== undefined) say(keyProblem(committedKey, keyFile, publicKey));
+  // Not at `wrong-key`: it would write over a key file that may be the only copy.
+  if (stage === "no-key" && committedKey !== undefined) say(`Next, run:\n\n${copyKey(keyFile, shellHere())}`);
+  else if (stage !== "ready" && stage !== "wrong-key") say(`Next, run "${SETUP[stage]}".`);
 }
 
 /** Says where the new clone is, and what is next. */
@@ -868,7 +872,7 @@ function sayApp(state: AppState): void {
   for (const u of updates) say(`  ${u.commit.slice(0, 12)}  ${u.date}  ${u.subject}`);
   if (blocked === undefined) return;
   say(`\n${blocked}`);
-  if (commands.length > 0) say(`Then run:\n\n${updateByHand(commands, state.shell)}`);
+  if (commands.length > 0) say(`Then run:\n\n${inTurnLines(commands, state.shell)}`);
 }
 
 /**
@@ -961,9 +965,21 @@ const COMMANDS: readonly Command[] = [
   command(repositoryCreate, {
     does: "make your content repository on GitHub, or with --host codeberg.org on Codeberg, if it is not there, and clone it into me/",
     args: ["name"],
-    options: { host: { type: "string" } },
-    usage: "<name> [--host github.com|codeberg.org]",
+    options: { host: { type: "string" }, yes: { type: "boolean" } },
+    usage: "<name> [--host github.com|codeberg.org] [--yes]",
+    async asks({ question, existing }, given) {
+      if (question === undefined || existing === undefined) return undefined;
+      const agreed = { ...given, confirm: true, shown: existing.publicKey };
+      if (given.yes === true) return agreed;
+      // With no terminal, `failed` gives the question.
+      if (!process.stdin.isTTY) return undefined;
+      if (await agrees(question, "continue as this identity")) return agreed;
+      const other = existing.keyHere === undefined ? "start a new identity" : `use the key ${existing.keyHere}`;
+      say(`Nothing was changed. To ${other}, run "nntp2 repository create" with another name.`);
+      return false;
+    },
     print(status) {
+      if (status.question !== undefined) return;
       say(
         status.created
           ? `Made ${status.location}, public and empty.`
@@ -971,6 +987,10 @@ const COMMANDS: readonly Command[] = [
       );
       sayCloned(status);
     },
+    failed: ({ question }) =>
+      question === undefined
+        ? undefined
+        : `nothing was changed. ${question} Pass --yes to do that, or give another name.`,
   }),
   command(repositoryInit, {
     does: "clone a content repository that you made yourself into me/, or set up a static host",

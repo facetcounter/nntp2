@@ -19,7 +19,7 @@ import {
 import { shellHere } from "../files.ts";
 import { publicAddress, readingAddress, sameAddress } from "../githubaddress.ts";
 import { type Profile, readProfile } from "../profile.ts";
-import { addressWord, shellWord } from "../shell.ts";
+import { addressWord, inTurnLines, shellWord } from "../shell.ts";
 import type { PublishState } from "../views.ts";
 import { placeOf } from "./places/kind.ts";
 
@@ -79,8 +79,17 @@ export function wrongPlace(meDir: string, profile: Profile | undefined): string[
 
 /** The commands that make the clone at `meDir` read and publish at `location`, and get what is there. */
 function pointAt(meDir: string, location: string): string {
-  const push = pushUrl(meDir) === undefined ? "" : "git remote set-url --push origin <the address you push to there>\n";
-  return `cd ${shellWord(meDir, shellHere())}\ngit remote set-url origin ${addressWord(location, shellHere())}\n${push}git pull --rebase`;
+  const shell = shellHere();
+  const push = pushUrl(meDir) === undefined ? [] : ["git remote set-url --push origin <the address you push to there>"];
+  return inTurnLines(
+    [
+      `cd ${shellWord(meDir, shell)}`,
+      `git remote set-url origin ${addressWord(location, shell)}`,
+      ...push,
+      "git pull --rebase",
+    ],
+    shell,
+  );
 }
 
 /**

@@ -1,14 +1,15 @@
 /** The profile page: who you are, and before that the steps that set you up. */
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { formatConnectionLine } from "../../src/connectionline.ts";
 import { separateAddresses } from "../../src/githubaddress.ts";
 import { PROFILE_PUBLIC } from "../../src/privacy.ts";
 import { HANDLE } from "../../src/profile.ts";
 import type { Shell } from "../../src/shell.ts";
-import type { Status as You } from "../types.ts";
+import type { CreatedRepository, Status as You } from "../types.ts";
+import type { NewRepository } from "./api.ts";
 import { cloneByHand, copyKey, removeProfiles } from "./commands.ts";
 import { Encryption } from "./Encryption.tsx";
-import { usePanelFocus } from "./focus.ts";
+import { moveFocus, usePanelFocus } from "./focus.ts";
 import {
   useCreateRepository,
   useInit,
@@ -191,7 +192,10 @@ export function Setup({ status }: { status: You }) {
   // From the first step to the last. After a reload the name of the repository may say it.
   const [handle, setHandle] = useState("");
   if (status.stage === "no-repo") return <NoRepo status={status} handle={handle} onHandle={setHandle} />;
-  if (status.stage === "no-key") return <NoKey status={status} />;
+  if (status.stage === "no-key") {
+    return status.committedKey === undefined ? <NoKey status={status} /> : <CopyKey status={status} />;
+  }
+  if (status.stage === "wrong-key") return <WrongKey status={status} />;
   if (status.stage === "not-published") return <NotPublished status={status} />;
   return (
     <Section label="Make your profile">
@@ -256,6 +260,37 @@ function NoRepo(props: { status: You; handle: string; onHandle: (handle: string)
   const [kind, setKind] = useState<PlaceKind>("github");
   const id = useId();
   const form = (of: PlaceKind) => ({ id: `${id}-${of}`, hidden: kind !== of });
+  const create = useCreateRepository();
+  // Kept apart from what `create` gives, which is gone while the next try runs.
+  const [asked, setAsked] = useState<Asked>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const was = useRef(asked);
+  useLayoutEffect(() => {
+    if (was.current === asked) return;
+    was.current = asked;
+    moveFocus(null, heading.current);
+  }, [asked]);
+  const make = (request: NewRepository) =>
+    create.mutate(request, {
+      onSuccess: ({ existing }) => setAsked(existing && { ...existing, name: request.name, host: request.host }),
+    });
+  if (asked !== undefined) {
+    return (
+      <ExistingIdentity
+        key={`${asked.repository} ${asked.publicKey}`}
+        asked={asked}
+        keyFile={status.keyFile}
+        heading={heading}
+        busy={create.isPending}
+        error={create.error}
+        onContinue={() => make({ name: asked.name, host: asked.host, confirm: true, shown: asked.publicKey })}
+        onOther={(other) => {
+          onHandle(other);
+          make({ name: repositoryName(other), host: asked.host });
+        }}
+      />
+    );
+  }
   return (
     <Section label="Choose a handle">
       <Steps at={0} />
@@ -280,10 +315,85 @@ function NoRepo(props: { status: You; handle: string; onHandle: (handle: string)
         {...form(kind === "codeberg" ? "codeberg" : "github")}
         handle={handle}
         host={kind === "codeberg" ? "codeberg.org" : "github.com"}
+        create={create}
+        onMake={make}
       />
       <OwnRepository {...form("own")} status={status} />
       <StaticPlace {...form("static")} />
       <SftpPlace {...form("sftp")} />
+    </Section>
+  );
+}
+
+/** An identity that is in the repository already, with what was asked for when it was found. */
+type Asked = NonNullable<CreatedRepository["existing"]> & Pick<NewRepository, "name" | "host">;
+
+/** Asks whose repository it will be, in place of the form, when the one of that name holds an identity. */
+function ExistingIdentity(props: {
+  asked: Asked;
+  keyFile: string;
+  heading: React.Ref<HTMLHeadingElement>;
+  busy: boolean;
+  error: Error | null;
+  onContinue: () => void;
+  onOther: (handle: string) => void;
+}) {
+  const { asked, keyFile, heading, busy, error, onContinue, onOther } = props;
+  const { repository, publicKey, keyHere } = asked;
+  const [other, setOther] = useState("");
+  return (
+    <Section label="Choose an identity" heading={heading}>
+      <Steps at={0} />
+      <Status kind="waits">
+        There is already an identity at <code>{repository}</code>.
+      </Status>
+      <KeyValue>
+        <Pair name="Its public key">
+          <code>{publicKey}</code>
+        </Pair>
+      </KeyValue>
+      <Section label="Continue as this identity" level={3}>
+        <p>
+          You need its key file, which is on the computer you made it on, or in your backup. The next step says where to
+          copy it.
+        </p>
+        <Actions>
+          <Button onClick={onContinue} disabled={busy}>
+            Continue
+          </Button>
+        </Actions>
+      </Section>
+      <Section label={keyHere === undefined ? "Start a new identity" : "Use the key on this computer"} level={3}>
+        {keyHere === undefined ? (
+          <p>Type another handle. People who follow the one above will not follow the new one.</p>
+        ) : (
+          <>
+            <p>
+              Type another handle. The new repository is then for the key in <code>{keyFile}</code>. People who follow
+              the one above will not follow this one.
+            </p>
+            <KeyValue>
+              <Pair name="The key on this computer">
+                <code>{keyHere}</code>
+              </Pair>
+            </KeyValue>
+          </>
+        )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onOther(other.trim());
+          }}
+        >
+          <HandleField value={other} onChange={setOther} />
+          <Actions>
+            <Act type="submit" disabled={busy || other.trim() === ""}>
+              Make my repository
+            </Act>
+          </Actions>
+        </form>
+      </Section>
+      <ErrorText error={error} />
     </Section>
   );
 }
@@ -295,8 +405,15 @@ interface PlaceForm {
 }
 
 /** Makes a repository on GitHub or on Codeberg, named after the handle. */
-function OnHost({ id, hidden, handle, host }: PlaceForm & { handle: string; host: "github.com" | "codeberg.org" }) {
-  const create = useCreateRepository();
+function OnHost(
+  props: PlaceForm & {
+    handle: string;
+    host: NewRepository["host"];
+    create: ReturnType<typeof useCreateRepository>;
+    onMake: (request: NewRepository) => void;
+  },
+) {
+  const { id, hidden, handle, host, create, onMake } = props;
   const name = host === "github.com" ? "GitHub" : "Codeberg";
   return (
     <form
@@ -304,14 +421,15 @@ function OnHost({ id, hidden, handle, host }: PlaceForm & { handle: string; host
       hidden={hidden}
       onSubmit={(e) => {
         e.preventDefault();
-        create.mutate({ name: repositoryName(handle.trim()), host });
+        onMake({ name: repositoryName(handle.trim()), host });
       }}
     >
       <p>
         Your posts are kept in a public repository of your own on {name}, which is where people read them from. This
         makes it for you, in the account{" "}
         {host === "github.com" ? "this computer is signed in to" : "of the token in .env"}:{" "}
-        <code>{repositoryName(handle.trim() || "<handle>")}</code>. If you have one by that name already, it is used.
+        <code>{repositoryName(handle.trim() || "<handle>")}</code>. If you have one by that name already, it is used,
+        and you are asked first when it holds an identity.
       </p>
       <Hint>
         The two names do not have to match, and neither has to match your {name} account. You can change your handle at
@@ -323,7 +441,8 @@ function OnHost({ id, hidden, handle, host }: PlaceForm & { handle: string; host
           <code>.env.example</code> says how to make one. Publishing then uses it, or an SSH key you added there.
         </Hint>
       )}
-      <ErrorText error={create.error} />
+      {/* Not what the other host said. */}
+      <ErrorText error={create.variables?.host === host ? create.error : null} />
       <Actions>
         <Button type="submit" disabled={create.isPending}>
           {create.isPending ? "Making it…" : "Make my repository"}
@@ -466,6 +585,53 @@ function CheckAgain() {
     <Act onClick={() => void refetch()} disabled={isFetching}>
       Check again
     </Act>
+  );
+}
+
+/** For a repository that holds an identity whose key is not in the key file. Offers no new key: it would be a second user. */
+function CopyKey({ status }: { status: You }) {
+  return (
+    <Section label="Copy your key into place">
+      <Steps at={1} />
+      <p>This repository already holds an identity.</p>
+      <KeyValue>
+        <Pair name="Its public key">
+          <code>{status.committedKey}</code>
+        </Pair>
+      </KeyValue>
+      <p>
+        Its key file is on the computer it was made on, or in your backup. Copy it into place, then check again. The key
+        never passes through this page.
+      </p>
+      <pre>{copyKey(status.keyFile, status.shell)}</pre>
+      <CheckAgain />
+    </Section>
+  );
+}
+
+/** For a key file that is not the one of this repository. Shows no command: it would write over what may be the only copy. */
+function WrongKey({ status }: { status: You }) {
+  return (
+    <Section label="This is another identity's key">
+      <Steps at={1} />
+      <Status kind="waits">The key file on this computer does not belong to this repository.</Status>
+      <KeyValue>
+        <Pair name="The repository is for">
+          <code>{status.committedKey}</code>
+        </Pair>
+        <Pair name="The key file is for">
+          <code>{status.publicKey}</code>
+        </Pair>
+        <Pair name="Key file">
+          <code>{status.keyFile}</code>
+        </Pair>
+      </KeyValue>
+      <p>
+        Put the right key file in place of this one, then check again. First keep this one somewhere else, outside the
+        content repository: it may be the only copy of a key you use somewhere.
+      </p>
+      <CheckAgain />
+    </Section>
   );
 }
 

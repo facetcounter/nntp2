@@ -4,10 +4,11 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { blobs, changes, committedFiles, currentBranch, fileAt, headCommit, moveBranch, unstage } from "../git.ts";
+import { blobs, committedFiles, currentBranch, fileAt, headCommit, moveBranch, unstage } from "../git.ts";
+import { ownChanges } from "../tree.ts";
 import { keepBytesOf } from "./bytes.ts";
 import { afterSent, HostError } from "./host.ts";
-import { ignoreKeyFile, loadKeyFile } from "./keyfile.ts";
+import { ignoreKeyFile, keyPathIn, loadKeyFile } from "./keyfile.ts";
 import { sending } from "./lock.ts";
 import { publishPaths, publishState } from "./publish.ts";
 import { replaceFile } from "./write.ts";
@@ -25,7 +26,7 @@ export class DiscardError extends Error {}
  * else would be discarded by now, nothing is.
  *
  * Changes nothing but `.gitignore` and the files in `<public key>/` that
- * differ from what is published. A file there that git ignores stays, and so
+ * differ from what is published. One that `ownChanges` leaves out stays, and so
  * does the key file. One that is cut short can be run again, and ends the same.
  */
 export async function discard(meDir: string, keyFile: string, shown: string, branch?: string): Promise<void> {
@@ -68,9 +69,10 @@ async function discardTo(
   if (headCommit(meDir) !== base) await moveBranch(meDir, base);
   await unstage(meDir, paths);
 
-  // Wherever it is, also with no line in `.gitignore`.
-  const isKey = (file: string) => path.resolve(meDir, file) === path.resolve(keyFile);
-  const differs = changes(meDir, paths).filter((c) => !isKey(c.path));
+  // Wherever it is, also with no line in `.gitignore`. When it is a link, both the link and the key stay.
+  const key = keyPathIn(meDir, keyFile);
+  const isKey = (file: string) => path.normalize(file) === key || path.resolve(meDir, file) === path.resolve(keyFile);
+  const differs = ownChanges(meDir, paths).filter((c) => !isKey(c.path));
   for (const { path: file } of differs.filter((c) => c.kind === "new")) {
     await fs.rm(path.join(meDir, file), { force: true });
   }

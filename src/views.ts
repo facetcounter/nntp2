@@ -6,7 +6,7 @@ import type { Connection, Profile, Trust } from "./profile.ts";
 import type { Shell } from "./shell.ts";
 
 /** How far a user has got with setting up their content repository. */
-export type Stage = "no-repo" | "no-key" | "no-profile" | "not-published" | "ready";
+export type Stage = "no-repo" | "no-key" | "wrong-key" | "no-profile" | "not-published" | "ready";
 
 /** When what the user writes is published: when they ask for it, or with each thing they do. */
 export type Publishes = "on-demand" | "at-once";
@@ -22,6 +22,12 @@ export interface Status {
   /** For the commands that the page shows. The browser can be on another system, and must not guess. */
   readonly shell: Shell;
   readonly publicKey?: string;
+  /**
+   * The public key whose tree is committed in the content repository, when the
+   * key file is missing or is for another key. Set only at `no-key` and
+   * `wrong-key`, and only when there is exactly one tree.
+   */
+  readonly committedKey?: string;
   readonly profile?: Profile;
   /** The address people read you at. Absent when the content repository has no `origin`, or none that gives one. */
   readonly location?: string;
@@ -95,6 +101,19 @@ export interface CreatedRepository extends Status {
   readonly created: boolean;
   /** The host's name, such as "GitHub". */
   readonly host: string;
+  /** Set when nothing was changed, because the repository holds an identity. `confirm`, with its key as `shown`, is a yes. */
+  readonly question?: string;
+  /** Set beside `question`: the identity that is there. */
+  readonly existing?: ExistingIdentity;
+}
+
+/** The identity that a repository on a host holds already. */
+export interface ExistingIdentity {
+  /** The repository, as `<account>/<name>`. */
+  readonly repository: string;
+  readonly publicKey: string;
+  /** The public key of the key file on this computer, when there is one. It is another. */
+  readonly keyHere?: string;
 }
 
 export interface ConnectionView {

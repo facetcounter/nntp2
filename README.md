@@ -1121,7 +1121,8 @@ nntp2 identity create                          create your key
 nntp2 identity show                            show who you are, and the next step of setting up
 nntp2 identity set [--handle <h>] [--bio <text>] [--yes]
                                                change your handle or your bio, sign your profile and publish it
-nntp2 repository create <name> [--host <host>] make your content repository on GitHub or Codeberg, and clone it into me/
+nntp2 repository create <name> [--host <host>] [--yes]
+                                               make your content repository on GitHub or Codeberg, and clone it into me/
 nntp2 repository init <files+https-url> --directory <path>
                                                set up me/ to publish to a folder on a web server
 nntp2 repository init <files+https-url> --endpoint <url> --region <r> --bucket <b>
@@ -1222,7 +1223,12 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    is refused: make the repository there, and give its URL to
    `repository init`. If the account has one by that name, it
    makes nothing and uses that, so it also sets up another computer, and can
-   be run again if it failed. It refuses a private repository, which nobody
+   be run again if it failed. When that repository holds an identity whose key
+   file is not at `identity.keyFile`, it first says whose public key that is
+   and asks `Continue as this identity?`. After a yes it clones, and prints the
+   command that copies the key file in. After a no nothing is changed, and
+   another name starts a new identity. `--yes` is the yes without a terminal.
+   With neither, it prints the question and exits with `1`. It refuses a private repository, which nobody
    could read. By convention `<name>` is `<handle>-nntp2`.
 
    `repository init` clones a repository that you made, with nothing in it,
@@ -1247,10 +1253,15 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
 2. `identity create` makes the key file. It never overwrites one. Before it
    writes the key, it adds the key file to the content repository's
    `.gitignore` if git does not already ignore it, then checks that git
-   ignores it.
+   ignores it. It refuses, and makes no key, when a `<public key>/` tree is
+   committed: the repository then belongs to that key, and nobody can connect
+   to one with two users. Copy that key's file into place, or make a new
+   repository with another name.
 3. `identity show` prints your public key, your handle, your bio and where
    your content repository is, and the command for the next step of setting
-   up if one is left. `identity set` writes `<public key>/profile.txt` again
+   up if one is left. When the repository belongs to a key that is not in the
+   key file, it says which key that is and what to do. Until that is put right,
+   every command that signs refuses. `identity set` writes `<public key>/profile.txt` again
    with a new `updated` time, keeping the connections, whichever of the
    handle and the bio you did not give, and any headers it does not know. It
    then publishes your profile. Until your profile has been published once, it
@@ -1275,7 +1286,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    the command that puts it right. If your key was published before, it warns
    you that others can sign as you. It then verifies every file in `<public key>/` and refuses if any
    has a problem. It commits `<public key>/` and `.gitignore`, and nothing
-   else in `me/`, then pushes to `origin`. The commit is by your handle, with
+   else in `me/`, then pushes to `origin`. Your posts and images go even when
+   your git settings ignore files with such names. The commit is by your handle, with
    the address `<public key>@nntp2.invalid`, so your own git name and email
    are never published. It shows each file, what it is and whether it is new,
    changed or removed, in two lists, "Public" and "Private". Each has a
@@ -1305,8 +1317,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    After a push that failed it reads your repository first, as a publish does,
    and what arrived stays. If it cannot read it, it discards nothing.
    Otherwise it uses no network. It changes nothing in `me/` but `.gitignore`
-   and the files in `<public key>/`, and leaves your key file and the files
-   that git ignores. What a publish committed and could not push, git can keep
+   and the files in `<public key>/`, and leaves your key file and any
+   other file that git ignores and nntp2 did not write. What a publish committed and could not push, git can keep
    in its own directory in `me/` for some weeks, also after you discard it. So
    this is no way to wipe something from your disk.
    **`repository set --publish at-once`** publishes everything you do from then
@@ -1651,19 +1663,33 @@ the Preferences page can be opened before then:
 
    What you typed stays when you choose another answer. Only GitHub needs the
    handle here, to name the repository.
+
+   When the account has a repository of that name and it holds an identity
+   whose key file is not on this computer, the app changes nothing and shows
+   the repository and the public key in place of the form. "Continue" clones it,
+   and the next step says where to copy the key file. "Start a new identity"
+   takes another handle, and makes a repository named after that. When there is
+   a key file for another identity already, that choice is "Use the key on this
+   computer".
 2. **No key.** `me/` exists but `identity.key` does not. The app offers two
    ways forward. "Create a new identity" runs the same code as
    `nntp2 identity create`. "I already have a key" says to copy your backed-up key
    file to `me/identity.key` and press "Check again". The secret never
-   passes through the browser.
-3. **No profile.** The app asks for a handle and an optional bio, with the
+   passes through the browser. When the repository already holds an identity,
+   the app shows its public key and only says where to copy its key file. It
+   offers no new identity, because nobody can connect to a repository with two.
+3. **The wrong key.** The key file is for another public key than the one the
+   repository belongs to. The app shows both, and says to put the right key file
+   in place, to keep the other one somewhere else, and to press "Check again".
+   It never deletes a key file, which may be the only copy.
+4. **No profile.** The app asks for a handle and an optional bio, with the
    handle from the first step filled in, or the one that the name of the
    repository has, and says what becomes public. "Save and publish" signs the profile and publishes it.
-4. **Not published.** The profile is saved, and did not reach the host. The
+5. **Not published.** The profile is saved, and did not reach the host. The
    app says why, and "Publish your profile" runs the same code as
    `nntp2 repository publish --only profile`. Nothing can be posted, and nobody
    added, before it is out.
-5. **Ready.** The profile page shows your handle, bio and public key, with
+6. **Ready.** The profile page shows your handle, bio and public key, with
    "Edit". "Copy my connection info" copies the `connection` line for you,
    exactly as it will stand in the profile of someone who adds you. They
    paste it into "Add connection".

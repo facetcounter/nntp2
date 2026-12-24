@@ -4,8 +4,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { createKeyFile, loadKeyFile } from "../src/own/keyfile.ts";
-import { emptyRepo, tempDir } from "./helpers.ts";
+import { createKeyFile, keyState, loadKeyFile } from "../src/own/keyfile.ts";
+import { emptyRepo, git, tempDir } from "./helpers.ts";
 
 const windows = process.platform === "win32";
 const onlyOnWindows = { skip: !windows && "it is about the permissions of Windows" };
@@ -18,6 +18,34 @@ test("a new key file holds the key, and a second one is refused", async () => {
   await assert.rejects(createKeyFile(me, keyFile), /already exists/);
   assert.equal((await loadKeyFile(keyFile)).publicKey, publicKey);
   if (!windows) assert.equal(fs.statSync(keyFile).mode & 0o777, 0o600);
+});
+
+test("git ignores a new key file in me/ when a link leads to either of them", async () => {
+  for (const linked of ["me/", "the key file"]) {
+    const me = emptyRepo();
+    const link = path.join(tempDir("links"), "me");
+    fs.symlinkSync(me, link, "junction");
+    const [meDir, keyDir] = linked === "me/" ? [link, me] : [me, link];
+    const keyFile = path.join(keyDir, "identity.key");
+    await createKeyFile(meDir, keyFile);
+    assert.equal(git(me, "status", "--porcelain", "-uall"), "?? .gitignore\n", linked);
+    assert.deepEqual((await keyState(meDir, keyFile)).problems, [], linked);
+    fs.rmSync(path.join(me, ".gitignore"));
+    assert.match((await keyState(meDir, keyFile)).problems.join(), /git does not ignore/, linked);
+  }
+});
+
+const linksToFiles = { skip: windows && "a link to a file needs a permission there" };
+test("a key file that is itself a link counts as in me/ when the link or the key is there", linksToFiles, async () => {
+  for (const inMe of ["the link", "the key"]) {
+    const [me, outside] = [emptyRepo(), tempDir("key")];
+    const [linkDir, realDir] = inMe === "the link" ? [me, outside] : [outside, me];
+    const real = path.join(realDir, "real.key");
+    fs.writeFileSync(real, "x");
+    const keyFile = path.join(linkDir, "identity.key");
+    fs.symlinkSync(real, keyFile);
+    assert.match((await keyState(me, keyFile)).problems.join(), /git does not ignore/, inMe);
+  }
 });
 
 test("on Windows, only its owner can read a key file in a folder that everyone can read", onlyOnWindows, async () => {

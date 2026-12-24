@@ -20,7 +20,7 @@ import {
 import { shellHere } from "../files.ts";
 import { sameAddress } from "../githubaddress.ts";
 import type { Identity } from "../keys.ts";
-import { shellWord } from "../shell.ts";
+import { inTurnLines, shellWord } from "../shell.ts";
 import type { Left } from "../views.ts";
 import { changing } from "./lock.ts";
 import { oldPlace } from "./place.ts";
@@ -125,7 +125,7 @@ async function refuseMissing(meDir: string, old: Place): Promise<void> {
 const behind = (meDir: string): MoveError =>
   new MoveError(
     "you published something that is not on this computer, and the move would leave it behind. " +
-      `Get it first, then move:\ncd ${shellWord(meDir, shellHere())}\ngit pull --rebase`,
+      `Get it first, then move:\n${inTurnLines([`cd ${shellWord(meDir, shellHere())}`, "git pull --rebase"], shellHere())}`,
   );
 
 /** What anyone finds at the new place. */

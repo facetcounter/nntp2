@@ -109,7 +109,8 @@ does is in "The local app" in the [README](../../../README.md).
 1. Show the first setup step that is not done, as `ownStatus` reports it,
    on the profile page, and send the user there from any other page but
    Preferences. Do not let them skip ahead: nothing else works before the
-   steps are done. The last step is `not-published`: a profile that is saved
+   steps are done. When the repository holds an identity already, `committedKey`
+   says whose, and the key step offers no new one. The last step is `not-published`: a profile that is saved
    and did not reach the host, since nobody could find out who wrote what came
    after it. What Preferences holds, such as the look, may be what
    someone needs to get past the step they are on.
@@ -119,8 +120,9 @@ does is in "The local app" in the [README](../../../README.md).
    knows and the browser must not guess. `src/shell.ts` has the parts, and
    the messages from `src/` use them too, with `shellHere`. Quote a path with
    `shellWord`, and an address with `addressWord`, because someone else may
-   have written it. Join commands with `inTurn`: Windows PowerShell has no
-   `&&`, and after a `;` the next one runs although a `cd` failed.
+   have written it. Join commands with `inTurn`, or with `inTurnLines`
+   for a block of them: after a new line or a `;` the next one runs although a
+   `cd` failed, and Windows PowerShell has no `&&`.
 3. Say when something is saved but not published. `SyncBar`, the
    status line under the header, does this. Commit and push what they wrote only when the user
    presses "Publish" or "Fetch and publish", never as a side effect of

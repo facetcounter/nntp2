@@ -1,15 +1,17 @@
 /** Choosing images for a post. They stay in the page until the post is sent. */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, sizeText } from "../../src/image.ts";
 import { choose, type ChosenImage } from "./chosenImage.ts";
 import { useMakeSmaller } from "./useMakeSmaller.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
 import { Status } from "./ui/Status.tsx";
 
-/** A button that asks for an image file. */
+/** A button that asks for an image file, and says so when that cannot be read. It goes in an `Actions`. */
 export function AddImage({ onAdd, disabled = false }: { onAdd: (image: ChosenImage) => void; disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<Error | null>(null);
   return (
     <>
       <Act disabled={disabled} onClick={() => input.current?.click()}>
@@ -24,12 +26,14 @@ export function AddImage({ onAdd, disabled = false }: { onAdd: (image: ChosenIma
           const file = e.target.files?.[0];
           // So that choosing the same file again is a change.
           const clear = e.target;
-          if (file)
-            void choose(file)
-              .then(onAdd)
-              .finally(() => (clear.value = ""));
+          if (file === undefined) return;
+          setError(null);
+          void choose(file)
+            .then(onAdd, () => setError(new Error("That file could not be read.")))
+            .finally(() => (clear.value = ""));
         }}
       />
+      <ErrorText error={error} />
     </>
   );
 }

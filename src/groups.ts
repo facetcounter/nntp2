@@ -5,7 +5,7 @@
  */
 import { copiesIn, type Copy, deleteCopy, fewAtOnce, makeCopy, noteProblem, problemOf, readCopy } from "./copies.ts";
 import { followerView } from "./feed.ts";
-import { changes, isRepository, unpushedFiles } from "./git.ts";
+import { isRepository, unpushedFiles } from "./git.ts";
 import type { Item } from "./item.ts";
 import { firstLocation, type Group, type GroupMessage, groupsOf, isMessage } from "./message.ts";
 import { personName } from "./privacy.ts";
@@ -14,6 +14,7 @@ import { formatRef } from "./ref.ts";
 import type { Encryption } from "./seal.ts";
 import { sentOf } from "./own/host.ts";
 import { stoppedGroups } from "./own/stopped.ts";
+import { ownChanges } from "./tree.ts";
 import type { GroupView, MessageView, PersonView } from "./views.ts";
 
 /** The most people who are not connections to read in one fetch. A message can name 254. */
@@ -207,7 +208,7 @@ function warningsOf(circle: Circle, person: PersonView): string[] {
 function unpublishedPaths(meDir: string, publicKey: string): ReadonlySet<string> {
   if (!isRepository(meDir)) return new Set();
   return new Set([
-    ...changes(meDir, [publicKey]).map((c) => c.path),
+    ...ownChanges(meDir, [publicKey]).map((c) => c.path),
     ...unpushedFiles(meDir).flatMap((files) => files.map((f) => f.path)),
   ]);
 }

@@ -6,10 +6,11 @@ import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { exists, isMissing, shellHere } from "../files.ts";
+import { exists, holds, isMissing, realPath, shellHere } from "../files.ts";
 import {
   blobNames,
   type Committed,
+  committedTopLevel,
   excludeFile,
   isIgnored,
   isRepository,
@@ -19,16 +20,21 @@ import {
   remoteUrl,
   unpushedFiles,
 } from "../git.ts";
-import { type Identity, loadIdentity, newIdentity } from "../keys.ts";
+import { type Identity, loadIdentity, newIdentity, PUBLIC_KEY } from "../keys.ts";
 import { inTurn, shellWord } from "../shell.ts";
 import { isStatic } from "../staticaddress.ts";
 import { changing } from "./lock.ts";
 import { replaceFile } from "./write.ts";
 
-/** Whether `file` is `dir` or somewhere under it. */
-export function inside(dir: string, file: string): boolean {
-  const rel = path.relative(dir, file);
-  return rel !== "" && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
+/**
+ * Where the key file is in the content repository, as a path relative to it, or undefined when it is outside. Follows
+ * every symbolic link first. A key file that is itself a link counts where the key is, or else where the link is.
+ */
+export function keyPathIn(meDir: string, keyFile: string): string | undefined {
+  const me = realPath(meDir);
+  const link = path.join(realPath(path.dirname(keyFile)), path.basename(keyFile));
+  const found = [realPath(keyFile), link].find((file) => file !== me && holds(me, file));
+  return found === undefined ? undefined : path.relative(me, found);
 }
 
 /** One line that goes to `dir` and runs `commands` there, and runs none of them when it cannot go there. */
@@ -48,8 +54,8 @@ const tracked = (meDir: string, rel: string) =>
  * commits that are there already: before a push, use `keyState`.
  */
 export function checkKeyIgnored(meDir: string, keyFile: string): void {
-  if (!inside(meDir, keyFile)) return;
-  const rel = path.relative(meDir, keyFile);
+  const rel = keyPathIn(meDir, keyFile);
+  if (rel === undefined) return;
   if (!isIgnored(meDir, rel)) {
     throw new Error(notIgnored(meDir, keyFile));
   }
@@ -75,7 +81,7 @@ async function keyFinder(keyFile: string): Promise<(file: Committed) => boolean>
  */
 export async function keyInUnpushed(meDir: string, keyFile: string, tip = "HEAD"): Promise<string | undefined> {
   const isKey = await keyFinder(keyFile);
-  const at = inside(meDir, keyFile) ? path.relative(meDir, keyFile).split(path.sep).join("/") : undefined;
+  const at = keyPathIn(meDir, keyFile)?.split(path.sep).join("/");
   const held = unpushedFiles(meDir, tip).some((files) => files.some((f) => isKey(f) || (!f.removed && f.path === at)));
   if (!held) return undefined;
   const base = publishedBase(meDir);
@@ -94,7 +100,7 @@ export async function keyInUnpushed(meDir: string, keyFile: string, tip = "HEAD"
  */
 export async function keyState(meDir: string, keyFile: string): Promise<{ problems: string[]; warnings: string[] }> {
   const problems: string[] = [];
-  const rel = inside(meDir, keyFile) ? path.relative(meDir, keyFile) : undefined;
+  const rel = keyPathIn(meDir, keyFile);
   if (rel !== undefined && !isIgnored(meDir, rel)) problems.push(notIgnored(meDir, keyFile));
   // Only this key, and not an older one at its path: the user may have replaced that one for this reason.
   const published = publishedFiles(meDir)
@@ -118,9 +124,9 @@ export async function keyState(meDir: string, keyFile: string): Promise<{ proble
  * repository. Does not commit the change.
  */
 export async function ignoreKeyFile(meDir: string, keyFile: string): Promise<void> {
-  if (!inside(meDir, keyFile)) return;
+  const rel = keyPathIn(meDir, keyFile);
+  if (rel === undefined) return;
   await changing(meDir, async () => {
-    const rel = path.relative(meDir, keyFile);
     if (isIgnored(meDir, rel)) return;
     const pattern = "/" + rel.split(path.sep).join("/");
     // A static host gets only the files of the tree, so a .gitignore would be a change that is never published.
@@ -133,14 +139,45 @@ export async function ignoreKeyFile(meDir: string, keyFile: string): Promise<voi
 }
 
 /**
+ * The public keys whose trees are committed in the content repository. A tree
+ * counts whatever is in it: the folder alone says whose repository it is.
+ */
+export const committedKeys = (meDir: string): string[] =>
+  committedTopLevel(meDir).filter((name) => PUBLIC_KEY.test(name));
+
+/** What to do when the content repository belongs to `owner`, whose key file is not at `keyFile`. */
+export const needsKeyOf = (owner: string, keyFile: string): string =>
+  `This content repository already holds the identity ${owner}. Copy its key file to ${keyFile}: ` +
+  "it is on the computer it was made on, or in your backup.";
+
+/** Throws when the content repository is someone's already: a second identity in it would stop everyone from connecting. */
+function checkBelongsToNobody(meDir: string, keyFile: string): void {
+  // Without its own repository, git would find the one that holds `meDir`.
+  if (!isRepository(meDir)) return;
+  const [owner, ...more] = committedKeys(meDir);
+  if (owner === undefined) return;
+  if (more.length > 0) {
+    throw new Error(
+      `${meDir} is not a content repository: it holds ${more.length + 1} users' trees. No key was made. ` +
+        "Use a repository of your own, with nothing in it.",
+    );
+  }
+  throw new Error(
+    `${needsKeyOf(owner, keyFile)} No key was made. For a new identity, make a new repository with another name.`,
+  );
+}
+
+/**
  * Creates a new identity and writes its key file, readable by its owner
- * only. Never overwrites a key file. If the key file is inside the content
+ * only. Never overwrites a key file, and makes none for a content repository
+ * that belongs to another key. If the key file is inside the content
  * repository, makes git ignore it first.
  */
 export async function createKeyFile(meDir: string, keyFile: string): Promise<Identity> {
   return changing(meDir, async () => {
     if (await exists(keyFile)) throw new Error(`${keyFile} already exists. Not overwriting it.`);
-    if (inside(meDir, keyFile)) {
+    checkBelongsToNobody(meDir, keyFile);
+    if (keyPathIn(meDir, keyFile) !== undefined) {
       if (!isRepository(meDir)) {
         throw new Error(`${meDir} is not a git repository. Clone your content repository there first.`);
       }

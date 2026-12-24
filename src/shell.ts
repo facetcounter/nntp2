@@ -34,8 +34,8 @@ export function inTurn(commands: readonly string[], shell: Shell): string {
   return commands.reduceRight((rest, command) => `${command}; if ($?) { ${rest} }`);
 }
 
-/** What to run instead of an update from the app. */
-export const updateByHand = (commands: readonly string[], shell: Shell): string =>
+/** As `inTurn`, with each command on a line of its own where the shell can do that. */
+export const inTurnLines = (commands: readonly string[], shell: Shell): string =>
   shell === "sh" ? commands.join(" &&\n") : inTurn(commands, shell);
 
 /** Installs what nntp2 needs, from its own directory. */
@@ -44,3 +44,31 @@ export const installCommand = (shell: Shell): string =>
 
 /** Starts the app, from its own directory. PowerShell refuses to run `npm`, which is a script there. */
 export const startCommand = (shell: Shell): string => (shell === "sh" ? "npm start" : ".\\start.cmd");
+
+/** Where the last name in `p` starts. */
+const lastName = (p: string, shell: Shell): number =>
+  Math.max(p.lastIndexOf("/"), shell === "powershell" ? p.lastIndexOf("\\") : -1) + 1;
+
+/** The directory a path is in. */
+export function parent(p: string, shell: Shell): string {
+  const dir = p.slice(0, lastName(p, shell));
+  // The top of a disk keeps its slash: `C:` alone is another place.
+  return /^([A-Za-z]:)?[\\/]$/.test(dir) ? dir : dir.slice(0, -1);
+}
+
+/** The last name in a path. */
+export const base = (p: string, shell: Shell): string => p.slice(lastName(p, shell));
+
+/** Puts a key file in place, and lets only its owner read it, as `createKeyFile` does. */
+export function copyKey(keyFile: string, shell: Shell): string {
+  const file = shellWord(base(keyFile, shell), shell);
+  const own =
+    shell === "sh"
+      ? [`chmod 600 ${file}`]
+      : [
+          // Takes off permissions of the file's own, which the next would leave.
+          `icacls ${file} /reset`,
+          `icacls ${file} /inheritance:r /grant:r "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):F"`,
+        ];
+  return inTurnLines([`cd ${shellWord(parent(keyFile, shell), shell)}`, `cp <your backup> ${file}`, ...own], shell);
+}

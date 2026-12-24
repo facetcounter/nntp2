@@ -93,7 +93,10 @@ the local app's API are two ways to call them, and a script is a third.
    something changes nothing and gives a `question` in its result, as
    `connection move` does. `confirm: true` in the input is a yes. The command
    asks through `asks`, and the app shows the question. Do not publish after a
-   result with a question: nothing was changed.
+   result with a question: nothing was changed. When the yes is for something
+   that can be another by the next call, take what the user saw as `shown`, and
+   ask again when it differs, as `repository create` does with the public key of
+   the identity that a repository holds.
 9. `atOnce: true` in place of `confirm` and `shown` publishes everything that is
    saved. It is refused unless the user chose "at once", which is in `me/`, so a
    stray request cannot publish for someone who did not. That choice was their yes
