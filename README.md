@@ -1028,6 +1028,7 @@ src/connectionline.ts a connection line as text to copy, paste and edit
 src/contrast.ts  how well one colour stands out on another, for the themes and their tests
 src/image.ts     images: their names and limits, and removing what a camera wrote in them
 src/ref.ts       references
+src/links.ts     the links to items in a text, and the first words of an item for a card
 src/indexfile.ts the index: the list of everything a user publishes, with the hash of each file
 src/githubaddress.ts the addresses of repositories on GitHub, your own two, and what someone types to find one
 src/staticaddress.ts the address of a static host: telling it apart from a git URL, and checking it
@@ -1195,6 +1196,7 @@ nntp2 result create <motion> [--yes]           sign the result of a vote that is
 nntp2 item edit <content> [--title <t>] [-m <text>] [--leave-out]
                                                sign the next version of your own content
 nntp2 item remove <content>[/<version>]        delete your own content, or one version of it
+nntp2 item find <public key>/<contentid>       read one item that a link names and you do not have
 nntp2 file get <public key> <name> [--out <path>]
                                                write an image from a post to stdout, or to a file
 nntp2 file remove <name>                       delete an image of yours that no post uses
@@ -1435,6 +1437,20 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     was in a publish that failed, which may have sent it. Images that nothing
     else of yours uses go too. Git keeps every image ever pushed, so this does
     not make your repository smaller.
+
+    `item find` reads the newest version of one item that is not here from its
+    author's repository, at the address that you or a connection has for them,
+    and prints it. It checks the signature, reads no other file of theirs, and
+    keeps no copy. It refuses when nobody says where they publish. When the item
+    is not there it says so, and exits with 1. Of a private item it says only
+    whose it is. An item that you have is read from your disk, with no network.
+
+    A text may have links to items, as "Links to items" in the
+    [format](docs/format.md#links-to-items) says. `post create`, `reply create`,
+    `message create` and `item edit` refuse one in anything private, and one to an
+    item on this machine that is private. They say which link, write nothing, and
+    exit with 2. `feed show` prints a link as its words and the reference after
+    them.
 11. `connection remove` takes a connection's line out of your profile and
     deletes its copy. Name it by its public key or the name of its copy. It
     says that the line was public while it was there.
@@ -1758,9 +1774,9 @@ computer, takes effect at once and is never published:
    for what is private. That one is for this browser alone. All of it shows once
    you are set up.
 3. **Questions.** Whether the app asks before it reads people you do not
-   follow, before it acknowledges something public, and before your first
-   message in a group. Each of those questions
-   has "Don't show this again", and the box here turns it back on. They are for
+   follow, before it fetches an item that a link names, before it acknowledges
+   something public, and before your first message in a group. Each of those
+   questions has "Don't show this again", and the box here turns it back on. They are for
    this browser alone, and show once you are set up.
 
 Pressing a connection shows only the threads they are part of: those where
@@ -1833,6 +1849,19 @@ The feed:
    A tag that the author wrote, such as `#bread`, is a link to the page of that
    tag. A tag of the item that nothing in its text links to is in a line under
    it, such as "Tags: #bread".
+   A [link to an item](#links-to-items) in a sentence opens that item. With
+   nothing to open, its words are followed by "(not here)" or "(private)". One
+   alone in its paragraph shows as a card: what the item is, who wrote it and
+   when, its title and its first words as text, with no images. Pressing the card
+   opens the item. An item shows at most five cards, and the links after them are
+   links in the words. The card of a private item says only whose it is.
+   The card of an item that is not here says whose it is, and has "Try to fetch"
+   when you or a connection says where they publish. The first press opens a
+   dialog that says what fetching tells their host, until you tick "Don't show
+   this again". "Questions" under "Preferences" turns it back on. It runs the same
+   code as `nntp2 item find`. What it found shows in the card, in the colour of a
+   ghost when you do not read its author, until the app stops. It is in no thread,
+   so that card opens nothing.
 7. The server reads the trees from disk for every request, with no cache.
    The feed reads them again after any change, after "Fetch", and when
    you come back to the window.

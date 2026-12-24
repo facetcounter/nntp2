@@ -320,16 +320,27 @@ export async function readTrees(
   connections: readonly Connection[],
   encryption?: Encryption,
 ): Promise<Item[]> {
+  return (await readTreesApart(meDir, publicKey, connectionsDir, connections, encryption)).items;
+}
+
+/** As `readTrees`, with the private items that do not open apart, in `sealed`. */
+export async function readTreesApart(
+  meDir: string,
+  publicKey: string,
+  connectionsDir: string,
+  connections: readonly Connection[],
+  encryption?: Encryption,
+): Promise<{ items: Item[]; sealed: Item[] }> {
   const trees = await Promise.all(
     sources(meDir, publicKey, connectionsDir, connections).map(async ([repo, key]) => {
       try {
-        return (await readTree(repo, key, encryption === undefined ? {} : { encryption })).items;
+        return await readTree(repo, key, encryption === undefined ? {} : { encryption });
       } catch {
-        return [];
+        return { items: [], sealed: [] };
       }
     }),
   );
-  return trees.flat();
+  return { items: trees.flatMap((tree) => tree.items), sealed: trees.flatMap((tree) => tree.sealed) };
 }
 
 /** The entries of a directory, sorted by name, or undefined if it does not exist. */

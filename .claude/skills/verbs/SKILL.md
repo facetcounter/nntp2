@@ -145,7 +145,9 @@ the local app's API are two ways to call them, and a script is a third.
    is a 500. `NotFound` is a `Refused` that a route answers with 404.
 2. Check what can be checked from the input alone in `input`, and what needs
    the disk in `run`. A command exits with `2` for the first, because its
-   arguments are wrong, and with `1` for the second.
+   arguments are wrong, and with `1` for the second. Throw `WrongInput` in `run`
+   when what was given is wrong and only the disk could tell, as for a link to a
+   private item. A command exits with `2` for that too.
 3. Refuse a field that the verb does not know, with `onlyFields`, when someone
    who sends it would think that it did something.
 4. Start `run` with `publishedUser` when the verb changes what the user wrote

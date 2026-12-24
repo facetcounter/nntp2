@@ -290,6 +290,12 @@ export const VERBS: readonly Verb[] = [
     does: "Deletes your own content from your tree, every version or one. It says whether it was ever published: then copies may remain.",
   },
   {
+    name: "item find",
+    changes: false,
+    context: "reading",
+    does: "Reads one item that a link names and you do not have from its author's repository, after you ask, and checks it. It keeps no copy.",
+  },
+  {
     name: "file get",
     changes: false,
     context: "reading",

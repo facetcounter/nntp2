@@ -32,7 +32,7 @@ import { voteCreate } from "../src/verbs/vote.ts";
 import { identityCreate, identitySet, identityShow } from "../src/verbs/identity.ts";
 import { VERBS } from "../src/verbs/index.ts";
 import { MAX_TEXT } from "../src/verbs/input.ts";
-import { itemEdit, itemRemove } from "../src/verbs/item.ts";
+import { itemEdit, itemFind, itemRemove } from "../src/verbs/item.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "../src/verbs/acknowledgement.ts";
@@ -775,13 +775,13 @@ test("a command with --json prints what its route sends", async () => {
       reads: connectionList,
     },
   ];
-  // `repository create` needs GitHub, and has a test of its own. So have the two that give no state, the one that needs
+  // `repository create` needs GitHub, and has a test of its own. So have the ones that give no state, the one that needs
   // a post that was cut short, the ones for ghosts and for groups, and the ones that are about the code and not about what the user wrote.
   const ghosts = [ghostList, ghostPreview, ghostCheck, ghostFind];
   const groups = [groupList, groupPull, groupStop, groupResume, messageCreate];
   // Votes need two people who follow each other, and have tests of their own.
   const votes = [motionCreate, motionList, motionPull, voteCreate, resultCreate];
-  const noState = [fileGet, connectionFind, connectionShow, connectionTroubleshoot, repositoryTest];
+  const noState = [fileGet, itemFind, connectionFind, connectionShow, connectionTroubleshoot, repositoryTest];
   const apart = [
     ...noState,
     fileRemove,

@@ -7,6 +7,7 @@ import {
   feedNames,
   type FeedOptions,
   followerView,
+  linkViews,
   repliesUnder,
   type Threads,
   withTag,
@@ -14,7 +15,7 @@ import {
 import { movedNames } from "../connections.ts";
 import { readVoterCopies, strangersOf } from "../motions.ts";
 import { motionsIn, motionViews } from "../votes.ts";
-import { checksOf, locationsOf, type Lookup, lookupsOf, type PostCheck } from "../ghosts.ts";
+import { type Address, checksOf, fetchedOf, locationsOf, type Lookup, lookupsOf, type PostCheck } from "../ghosts.ts";
 import { addedByFetch, isRepository } from "../git.ts";
 import type { Item } from "../item.ts";
 import { dirName, type Profile } from "../profile.ts";
@@ -22,9 +23,9 @@ import { formatRef, type Ref } from "../ref.ts";
 import { sentOf } from "../own/host.ts";
 import { type Encryption, encryptionOf } from "../seal.ts";
 import { isTag } from "../tags.ts";
-import { readProfiles, readTrees } from "../tree.ts";
+import { readProfiles, readTreesApart } from "../tree.ts";
 import { markedTexts } from "../trustmark.ts";
-import type { Feed, GhostCheck, StandInView } from "../views.ts";
+import type { Feed, FollowerView, GhostCheck, StandInView } from "../views.ts";
 import { onlyFields, stringField } from "./input.ts";
 import { defineVerb, type Paths, readyUser, Refused } from "./verb.ts";
 
@@ -32,6 +33,8 @@ import { defineVerb, type Paths, readyUser, Refused } from "./verb.ts";
 export interface Library {
   readonly profile: Profile;
   readonly items: readonly Item[];
+  /** The private items that do not open for the user. Nothing shows them, but a link to one says that it is private. */
+  readonly sealed: readonly Item[];
   /** Each connection's own profile, by public key. */
   readonly profiles: ReadonlyMap<string, Profile>;
   readonly names: ReadonlyMap<string, string>;
@@ -45,20 +48,47 @@ export async function readLibrary(paths: Paths): Promise<Library> {
   const { identity, profile } = await readyUser(paths);
   const { publicKey, connections } = profile;
   const encryption = await encryptionOf(identity);
-  const items = await readTrees(paths.meDir, publicKey, paths.connectionsDir, connections, encryption);
+  const { items, sealed } = await readTreesApart(paths.meDir, publicKey, paths.connectionsDir, connections, encryption);
   const profiles = await readProfiles(paths.connectionsDir, connections);
   const encryptKeys = new Map(
     [...profiles].flatMap(([key, { encryptKey }]) => (encryptKey === undefined ? [] : [[key, encryptKey] as const])),
   );
-  return {
+  const library = {
     profile,
     items,
+    sealed,
     profiles,
     names: feedNames(profile),
     options: { encryptKeys, connections: new Set(connections.map((c) => c.publicKey)) },
     encryption,
   };
+  return { ...library, options: { ...library.options, linkOf: linksTo(paths, library) } };
 }
+
+/** What a link to an item names, for whoever has `items`, with what `item find` read since this process started. */
+export const linksTo = (paths: Paths, { items, sealed, profile, profiles, names, options: { connections } }: Library) =>
+  linkViews([...items, ...sealed], profile.publicKey, names, {
+    connections,
+    followed: (author) => followerOf(author, profiles.keys(), profiles, names),
+    fetched: fetchedOf(paths.meDir),
+    located: (author) => addressesOf(author, { profile, profiles }).length > 0,
+  });
+
+/** Where the user says that `author` publishes, and then where each connection does, each address once. */
+export function addressesOf(author: string, { profile, profiles }: Pick<Library, "profile" | "profiles">): Address[] {
+  const own = lineOf(profile, author)?.location;
+  const others = [...new Set(locationsOf(author, profiles))].filter((location) => location !== own);
+  return [
+    ...(own === undefined ? [] : [{ location: own, stranger: false }]),
+    ...others.map((location) => ({ location, stranger: true })),
+  ];
+}
+
+/** The library with what checks and lookups of ghosts found. */
+export const wholeLibrary = (paths: Paths, library: Library): Library => ({
+  ...library,
+  items: withReplies(library, checksOf(paths.meDir), lookupsOf(paths.meDir)).items,
+});
 
 /** The threads, and what they were built from: the library, with what checks and lookups of ghosts found. No network. */
 export async function threadsOf(
@@ -88,6 +118,7 @@ export async function threadsOf(
     standIn: standInOf(library, problems),
     motions,
     texts: await markedTexts(items),
+    linkOf: linksTo(paths, { ...library, items }),
     ...(sent === undefined ? {} : { sent: ({ author, id }) => sent(`${author}/${id}/`) }),
   });
   return { library, built, checks };
@@ -137,7 +168,7 @@ export async function votingItems(paths: Paths, { profile, items, encryption }: 
  */
 export async function inFeed(paths: Paths, ref: Ref): Promise<Item | undefined> {
   const id = contentKey(ref);
-  const { items } = withReplies(await readLibrary(paths), checksOf(paths.meDir), lookupsOf(paths.meDir));
+  const { items } = wholeLibrary(paths, await readLibrary(paths));
   return items.filter((item) => contentKey(item.key) === id).sort((a, b) => b.key.version - a.key.version)[0];
 }
 
@@ -161,16 +192,29 @@ function placedBy(found: ReadonlyMap<string, Lookup>) {
 function standInOf({ profiles, names }: Library, problems: ReadonlyMap<string, string>) {
   return (ref: string, answeredBy: readonly string[]): StandInView => {
     const [author] = ref.split("/") as [string];
-    const follower = [...answeredBy, ...profiles.keys()].find((key) => lineOf(profiles.get(key), author) !== undefined);
-    const line = follower === undefined ? undefined : lineOf(profiles.get(follower), author);
+    const followed = followerOf(author, [...answeredBy, ...profiles.keys()], profiles, names);
     const problem = problems.get(ref);
     return {
-      ...(line === undefined ? {} : { followed: followerView(follower!, line, names) }),
+      ...(followed === undefined ? {} : { followed }),
       located: locationsOf(author, profiles).length > 0,
       earlier: true,
       ...(problem === undefined ? {} : { problem }),
     };
   };
+}
+
+/** The first of `people` whose profile has a line for `author`, and what it calls them. */
+function followerOf(
+  author: string,
+  people: Iterable<string>,
+  profiles: ReadonlyMap<string, Profile>,
+  names: ReadonlyMap<string, string>,
+): FollowerView | undefined {
+  for (const key of people) {
+    const line = lineOf(profiles.get(key), author);
+    if (line !== undefined) return followerView(key, line, names);
+  }
+  return undefined;
 }
 
 const lineOf = (profile: Profile | undefined, publicKey: string) =>

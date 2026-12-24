@@ -9,7 +9,7 @@ import { formatRef } from "../ref.ts";
 import type { SentMessage } from "../views.ts";
 import { circleOf, groupsNow, groupWith, peopleCalled, refuseStopped, withField } from "./group.ts";
 import { onlyFields, textField } from "./input.ts";
-import { ownKeyNotes } from "./readers.ts";
+import { ownKeyNotes, refuseLinks } from "./readers.ts";
 import { defineVerb, type Paths, publishedUser, Refused, statusOf } from "./verb.ts";
 
 /**
@@ -100,6 +100,7 @@ export const messageCreate = defineVerb<{ with: string[]; text: string }, SentMe
   },
   async run(paths, { with: who, text }) {
     const user = await publishedUser(paths);
+    await refuseLinks(paths, user, text, true);
     const circle = await circleOf(paths);
     const people = peopleCalled(circle, who);
     const group = await groupWith(circle, people);

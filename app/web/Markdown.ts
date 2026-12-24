@@ -2,13 +2,14 @@
  * Shows Markdown that someone else wrote. It becomes React elements, never
  * an HTML string, and HTML in the text is shown as text. See "The front end"
  * in the app skill.
- *
- * A plain `.ts` file with no JSX, so the tests can load it in Node.
  */
 import { Component, createElement as h, Fragment, memo, type ReactNode, useState } from "react";
 import type { Components } from "react-markdown";
 import { FILE_NAME } from "../../src/image.ts";
+import type { LinkView } from "../types.ts";
+import { ItemCard, ItemLink, LinkedItems } from "./ItemCard.tsx";
 import { parse } from "./parse.ts";
+import { CARD_PROPERTY, LINK_PROPERTY } from "./remarkLinks.ts";
 import { TAG_PROPERTY } from "./remarkTags.ts";
 import { tagPage } from "./usePage.ts";
 import { useQuick } from "./useQuick.ts";
@@ -65,7 +66,14 @@ const components: Components = {
   a: ({ node, href, children }) => {
     // Only `remarkTags` sets this. An address in the text that leads into this app is none: see `safeUrl`.
     const tag = node?.properties[TAG_PROPERTY];
+    // And only `remarkLinks` this, as the one below.
+    const item = node?.properties[LINK_PROPERTY];
+    if (typeof item === "string") return h(ItemLink, { to: item }, children);
     return typeof tag === "string" ? h("a", { href: tagPage(tag) }, children) : link(href, children);
+  },
+  div: ({ node, children }) => {
+    const item = node?.properties[CARD_PROPERTY];
+    return typeof item === "string" ? h(ItemCard, { to: item }, children) : h("div", null, children);
   },
   // Loading an image tells the site it is on who is reading, and when.
   // `imageUrl` gives an address on this server only for a file the item names.
@@ -109,17 +117,20 @@ interface Shown {
   readonly files?: readonly string[];
   /** The tags it has. The rest of the `#words` in it are text. */
   readonly tags?: readonly string[];
+  /** What its links to other items name. The rest of those links are their words. */
+  readonly links?: readonly LinkView[];
 }
 
 /** The formatted text. Parsed again only when the item changes, and not each time the page around it does. */
-const Formatted = memo(function Formatted({ text, author, files = [], tags = [] }: Shown): ReactNode {
+const Formatted = memo(function Formatted({ text, author, files = [], tags = [], links = [] }: Shown): ReactNode {
   const linked = new Set<string>();
   const options = {
     components,
     urlTransform: (url: string, key: string) => (key === "src" ? imageUrl(url, author, files) : safeUrl(url)),
   };
-  const words = h("div", { className: "markdown" }, parse(text, options, tags, linked));
-  return h(Fragment, null, words, h(Tags, { tags: tags.filter((tag) => !linked.has(tag)) }));
+  const items = new Map(links.map((link) => [link.ref, link]));
+  const words = h("div", { className: "markdown" }, parse(text, options, tags, linked, new Set(items.keys())));
+  return h(LinkedItems, { value: items }, words, h(Tags, { tags: tags.filter((tag) => !linked.has(tag)) }));
 });
 
 export function Markdown(props: Shown): ReactNode {

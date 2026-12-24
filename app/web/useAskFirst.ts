@@ -8,6 +8,7 @@ import { useStored } from "./useStored.ts";
  */
 export const QUESTIONS = {
   ghosts: { key: "told-about-ghosts", label: "Ask before reading people you do not follow." },
+  fetching: { key: "links.explainFetch", label: "Explain what fetching a linked item tells its host." },
   acknowledging: { key: "told-about-acknowledging", label: "Ask before acknowledging something public." },
   messaging: {
     key: "told-about-messaging",

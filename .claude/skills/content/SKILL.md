@@ -49,6 +49,15 @@ description: Read this when you add a kind of content, change what is stored in 
    and never from an option or a box: the text and the header could then
    disagree. Whatever reads takes `tags` of the `Item`, and never looks for
    `#words` in a body to decide what is under a tag.
+10. A link to an item is not a response. It is Markdown in a body, with no `ref`
+   and no `thread`, and it moves nothing, as "Links to items" in the
+   [format](../../../docs/format.md#links-to-items) says. Find links only with
+   `linksIn` in `src/links.ts`, and say what one names only with `linkViews` in
+   `src/feed.ts`. Whatever writes a text calls `refuseLinks` in
+   `src/verbs/readers.ts` first: a link in something private, or to it, would
+   tell people about an item that they cannot read. Of a private item that a link
+   names, show whose it is and nothing else, whether it opens or not. Never fetch
+   an item to show a link: only `item find` does, when the user asks.
 
 ## The owner controls it
 
@@ -146,8 +155,9 @@ description: Read this when you add a kind of content, change what is stored in 
    `thread`, which would show which thread it is in. `writeItem` refuses one. `audienceOf` in
    `src/private.ts` gives the readers. A new kind of response must use it.
 2. Leave out an item that does not open for the user, with no placeholder and
-   no count. `readTree` gives it in `sealed`, apart from `items`. A problem in
-   one is for `problems`, like that of any file.
+   no count. Only a link to it says that it is private. `readTree` gives it in
+   `sealed`, apart from `items`. A problem in one is for `problems`, like that of
+   any file.
 3. Name whoever a response or an edit leaves out, because their encryption key
    is not at hand. Never drop a reader without a word.
 4. Call every private item "a private item" in a list of what is not

@@ -8,7 +8,7 @@ import { tagsIn } from "../tags.ts";
 import type { Signed } from "../views.ts";
 import { feedOf, inFeed } from "./feed.ts";
 import { refField, textField } from "./input.ts";
-import { notesOf, readersOf, sameReaders } from "./readers.ts";
+import { notesOf, readersOf, refuseLinks, sameReaders } from "./readers.ts";
 import { defineVerb, publishedUser } from "./verb.ts";
 
 /**
@@ -33,6 +33,7 @@ export const replyCreate = defineVerb<{ ref: Ref; text: string }, Signed>({
   async run(paths, { ref, text }) {
     const user = await publishedUser(paths);
     const who = await sameReaders(paths, user, ref);
+    await refuseLinks(paths, user, text, who.readers !== undefined);
     const body = new TextEncoder().encode(text);
     const thread = who.readers === undefined ? threadOf(await inFeed(paths, ref)) : undefined;
     const key = await writeOwnItem(paths.meDir, user.identity, {

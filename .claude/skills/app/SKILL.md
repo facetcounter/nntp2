@@ -287,6 +287,11 @@ does is in "The local app" in the [README](../../../README.md).
    mode or a switch for it: a user publishes to one place. List only what works.
    Name no place on the "Publish" button. The question before a publish says
    where it goes.
+36. Make a link or a card of an `nntp2:` address only through
+   `app/web/remarkLinks.ts`, and only for an item in `links` of the `ItemView`.
+   `safeUrl` refuses the address, so any other shows as its words. A card, in
+   `app/web/ItemCard.tsx`, shows text and never Markdown, so that no card is in
+   another. Fetch a missing item only after a press on "Try to fetch".
 
 ## Ghosts
 

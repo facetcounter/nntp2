@@ -1,6 +1,7 @@
 /** Every screen, checked by axe. What only a person can check is in docs/accessibility.md. */
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import type { LinkView } from "../types.ts";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
 import {
@@ -193,6 +194,27 @@ test("a private post being written, and one in the feed with its reply box open"
   await user.click(screen.getByRole("radio", { name: "Private" }));
   await user.click(press("Reply"));
   expect(screen.getByRole("checkbox", { name: "brian" }).matches(":disabled")).toBe(true);
+  await expectAccessible(container);
+});
+
+test("links to items: in a sentence, and a card in each of its states, with the question before a fetch", async () => {
+  const id = (n: number) => `${BRIAN}/${String(n).repeat(32)}`;
+  const link = (n: number) => ({ ref: id(n), author: BRIAN, name: "brian" });
+  const words = [1, 2, 3, 4].map((n) => `[item ${n}](nntp2:${id(n)})`);
+  const ghostly = { kind: "post", created: MONDAY, start: "Found.", ghost: true, foundOnly: true } as const;
+  const links: LinkView[] = [
+    { ...link(1), item: { kind: "post", created: MONDAY, title: "On bread", start: "Prove it." } },
+    { ...link(2), private: true },
+    { ...link(3), missing: { located: true } },
+    { ...link(4), item: { ...ghostly, followed: { publicKey: PHIL, name: "phil", handle: "brianKantor" } } },
+  ];
+  const text = [`See ${words.join(", ")}.`, ...words].join("\n\n");
+  serve({ feed: feed(thread(item(PHIL, "linking", { name: "phil", text, links }))) });
+  const { user, container } = show(<App />);
+  expect(await screen.findAllByTestId("item-card")).toHaveLength(4);
+  await expectAccessible(container);
+  await user.click(screen.getByRole("button", { name: "Try to fetch: the item by brian" }));
+  expect(screen.getByRole("dialog", { name: "Fetch this item?" })).toBeDefined();
   await expectAccessible(container);
 });
 
