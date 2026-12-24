@@ -796,12 +796,19 @@ export const hasCommit = (dir: string, commit: string): boolean =>
 
 /**
  * The paths under `paths` that differ from what is committed: changed,
- * added, deleted or untracked, each relative to the repository. Ignored
- * files are left out. No network.
+ * added, deleted or untracked, each relative to the repository. A file that
+ * git ignores is left out unless `wanted` gives true for its path. For the
+ * user's own content use `ownChanges` in `src/tree.ts`. No network.
  */
-export function changes(dir: string, paths: readonly string[]): Pick<Change, "path" | "kind">[] {
+export function changes(
+  dir: string,
+  paths: readonly string[],
+  wanted?: (file: string) => boolean,
+): Pick<Change, "path" | "kind">[] {
   // Without renames each entry is one path, and what `commit` is given has every path that changed.
-  const args = ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", ...paths];
+  // `traditional` names each file in an ignored directory, where `matching` names only the directory.
+  const ignored = wanted === undefined ? [] : ["--ignored=traditional"];
+  const args = ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", ...ignored, "--", ...paths];
   const out: Pick<Change, "path" | "kind">[] = [];
   for (const entry of gitOn(dir, args, "").toString("utf8").split("\0")) {
     if (entry.length < 4) continue;
@@ -809,7 +816,8 @@ export function changes(dir: string, paths: readonly string[]): Pick<Change, "pa
     const status = entry.slice(0, 2);
     // Staged as new by a publish that was stopped, and deleted since: it was never committed.
     if (status === "AD") continue;
-    const kind = status[1] === "D" || status === "D " ? "removed" : /[?A]/.test(status) ? "new" : "changed";
+    if (status === "!!" && wanted?.(entry.slice(3)) !== true) continue;
+    const kind = status[1] === "D" || status === "D " ? "removed" : /[?A!]/.test(status) ? "new" : "changed";
     out.push({ path: entry.slice(3), kind });
   }
   return out;

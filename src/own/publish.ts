@@ -10,7 +10,6 @@ import {
   type Author,
   blobs,
   changedBetween,
-  changes,
   commit,
   committedBytes,
   committedFiles,
@@ -37,7 +36,7 @@ import { encryptionOf } from "../seal.ts";
 import { formatRef } from "../ref.ts";
 import { changesSince, FORMAT, NewerFormat, now } from "../signed.ts";
 import { isStatic } from "../staticaddress.ts";
-import { ITEM_PATH, readTree, spareFiles, type Tree } from "../tree.ts";
+import { ITEM_PATH, ownChanges, readTree, spareFiles, type Tree } from "../tree.ts";
 import { isTrustmark } from "../trustmark.ts";
 import type { Change, Discarded, PublishState, Removable } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
@@ -124,7 +123,7 @@ async function stateAndTree(
   }
   const formats = [...(tree.profile === undefined ? [] : [tree.profile]), ...tree.items].map((file) => file.format);
   const items = new Map([...tree.items, ...tree.sealed].map((i) => [`${formatRef(i.key)}.txt`, i]));
-  const listed = changes(meDir, publishPaths(publicKey)).filter((c) => !INDEX_PATH.test(c.path));
+  const listed = ownChanges(meDir, publishPaths(publicKey)).filter((c) => !INDEX_PATH.test(c.path));
   const changed = await Promise.all(
     listed.map(async (c): Promise<Change> => {
       const item = items.get(c.path);
@@ -369,7 +368,7 @@ async function publishNow(
     if (committed.length > 0 || waiting) {
       const index = `${publicKey}/${INDEX}`;
       await replaceFile(meDir, path.join(meDir, index), buildIndex(publicKey, tree));
-      committed.push(...changes(meDir, [index]).map((c) => c.path));
+      committed.push(...ownChanges(meDir, [index]).map((c) => c.path));
       const author = authorOf(publicKey, await readOwnProfile(meDir, publicKey));
       if (committed.length > 0) commit(meDir, committed, `Publish ${now()}`, author);
       if (waiting) replaceCommits(meDir, base, [], `Publish ${now()}`, author);
@@ -457,13 +456,13 @@ async function commitProfile(
   const waiting = headCommit(meDir) !== base;
   // Before the index is made, which names what is committed.
   if (waiting) replaceCommits(meDir, base, changedSince(meDir, base, publicKey), `Publish ${now()}`, author);
-  const committed = changes(meDir, [own, ".gitignore"]).map((c) => c.path);
+  const committed = ownChanges(meDir, [own, ".gitignore"]).map((c) => c.path);
   if (committed.length === 0 && !waiting) return [];
   const index = `${publicKey}/${INDEX}`;
   const listed = await committedItems(meDir, publicKey);
   listed.hashes.set(own, await contentHash(profilePath(meDir, publicKey)));
   await replaceFile(meDir, path.join(meDir, index), buildIndex(publicKey, listed));
-  committed.push(...changes(meDir, [index]).map((c) => c.path));
+  committed.push(...ownChanges(meDir, [index]).map((c) => c.path));
   if (committed.length > 0) commit(meDir, committed, `Publish ${now()}`, author);
   if (waiting) replaceCommits(meDir, base, [], `Publish ${now()}`, author);
   return committed;
@@ -479,7 +478,7 @@ function changedSince(meDir: string, base: string | undefined, publicKey: string
     base === undefined
       ? [...committedFiles(meDir, publicKey).keys()]
       : changedBetween(meDir, base, "HEAD").map((c) => c.path);
-  const now = new Set(changes(meDir, [publicKey]).map((c) => c.path));
+  const now = new Set(ownChanges(meDir, [publicKey]).map((c) => c.path));
   return sinceBase.filter((file) => now.has(file) && !INDEX_PATH.test(file) && file !== `${publicKey}/profile.txt`);
 }
 

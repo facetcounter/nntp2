@@ -5,10 +5,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { exists } from "../files.ts";
-import { changes, committedBytes, isRepository, keepBytes, restore } from "../git.ts";
+import { committedBytes, isRepository, keepBytes, restore } from "../git.ts";
 import type { Bytes } from "../keys.ts";
 import { NewerFormat } from "../signed.ts";
-import { verifyBytes } from "../tree.ts";
+import { ownChanges, verifyBytes } from "../tree.ts";
 import { loadKeyFile } from "./keyfile.ts";
 import { changing } from "./lock.ts";
 
@@ -33,7 +33,7 @@ export async function keepOwnBytes(meDir: string, publicKey: string): Promise<vo
         return e instanceof NewerFormat;
       }
     };
-    for (const { path: file, kind } of changes(meDir, [publicKey])) {
+    for (const { path: file, kind } of ownChanges(meDir, [publicKey])) {
       if (kind !== "changed") continue;
       const onDisk = path.join(meDir, file);
       // A link was put there by a person, and is not git's doing.

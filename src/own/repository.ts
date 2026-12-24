@@ -9,7 +9,6 @@ import { destinationOf } from "../destination.ts";
 import {
   checkoutBranch,
   clone,
-  changes,
   commit,
   committedBytes,
   committedTopLevel,
@@ -33,6 +32,7 @@ import { NewerFormat, now } from "../signed.ts";
 import { filesAt, isStatic } from "../staticaddress.ts";
 import { fillFrom, isBehind } from "../staticcopy.ts";
 import type { TargetSettings } from "../targets/target.ts";
+import { ownChanges } from "../tree.ts";
 import type { Status } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
 import { publishesWhen } from "./choice.ts";
@@ -168,7 +168,7 @@ async function makeFrom(meDir: string, location: string, settings: TargetSetting
   const profile = await readOwnProfile(copy, publicKey);
   commit(
     copy,
-    changes(copy, [publicKey]).map((c) => c.path),
+    ownChanges(copy, [publicKey]).map((c) => c.path),
     `Get what is published ${now()}`,
     { name: profile?.handle ?? publicKey.slice(0, 16), email: `${publicKey}@nntp2.invalid` },
   );
