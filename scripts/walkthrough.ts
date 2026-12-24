@@ -91,6 +91,10 @@ const chosen = (n: number) => `${CHOSEN}[${n}]`;
 const description = (n: number) => field("Description of the image", chosen(n));
 const LINE = field("Connection");
 const DIALOG = `document.querySelector("dialog[open]")`;
+/** The page of photos, once it was opened, and the card of the photo with a caption. */
+const PHOTOS = `document.querySelector("main.photos-page")`;
+const photo = (caption: string) =>
+  `[...${PHOTOS}.querySelectorAll("[data-testid=photo]")].find((c) => c.innerText.includes(${js(caption)}))`;
 /** The page that is open, without the connections at the side. */
 const PAGE = `document.querySelector("main:not([hidden])")`;
 /** In the status line: how much is not published, and the list that the button there opens. */
@@ -286,6 +290,17 @@ class Page {
     };
     await this.send("DOM.setFileInputFiles", { files: [file], objectId: found.result.objectId });
     await this.until(`${CHOSEN}.length === ${before + 1}`, "the chosen file");
+  }
+
+  /** Chooses a file in the box for a new photo, on the page of photos, and waits for its frame. */
+  async choosePhoto(file: string): Promise<void> {
+    const found = (await this.send("Runtime.evaluate", {
+      expression: `${PHOTOS}.querySelector("input[type=file]")`,
+    })) as {
+      result: { objectId: string };
+    };
+    await this.send("DOM.setFileInputFiles", { files: [file], objectId: found.result.objectId });
+    await this.until(`${PHOTOS}.querySelector(".photo-frame canvas")`, "the frame of the photo");
   }
 
   /**
@@ -1241,6 +1256,7 @@ async function laterScenarios(
   await voteScenario(facet, brian, phil);
   await trustmarkScenario(facet, brian, phil);
   await tagScenario(facet, brian, phil);
+  await photoScenario(facet, brian, phil, files.photo);
   await searchScenario(facet, brian, phil);
 }
 
@@ -1532,16 +1548,65 @@ async function tagScenario(facet: Page, brian: Page, phil: Page): Promise<void> 
   check("41 a tag that nobody used has a page that says so", true);
 }
 
-/** Scenario 42. facetcounter-test follows both others, and starts on the page of a tag. */
+/** Scenario 42. Brian and Phil follow each other, and facetcounter-test follows both. `picture` is a file that is not square. */
+async function photoScenario(facet: Page, brian: Page, phil: Page, picture: string): Promise<void> {
+  await scenario(42, "Phil posts in the photos");
+  const CAPTION = "Out of the oven #bread";
+  const image = `${photo(CAPTION)}?.querySelector("img")`;
+  const hearted = `${photo(CAPTION)}?.innerText.includes("❤️ 1")`;
+
+  await phil.press("Photos");
+  await phil.until(PHOTOS, "the page of photos");
+  await phil.look();
+  await phil.choosePhoto(picture);
+  await phil.click(option("Sepia", PHOTOS), "the look Sepia");
+  await phil.type(field("Caption", PHOTOS), CAPTION);
+  await phil.press("Post", PHOTOS);
+  await phil.until(`${image}?.naturalWidth > 0`, "the photo");
+  check(
+    "42 the photo is square, though the picture was not",
+    await phil.eval<boolean>(`${image}.naturalWidth === ${image}.naturalHeight`),
+  );
+  check("42 the photo is not among the posts", !(await phil.feed()).includes(CAPTION));
+  await phil.publish();
+
+  await brian.fetchAll();
+  await brian.press("Photos");
+  await brian.look();
+  await brian.until(photo(CAPTION), "Phil's photo");
+  await brian.press("Heart", photo(CAPTION));
+  await brian.until(hearted, "Brian's heart");
+  await brian.publish();
+
+  await phil.fetchAll();
+  await phil.until(hearted, "Brian's heart on Phil's photo");
+  check("42 Phil sees Brian's heart", true);
+
+  await facet.fetchAll();
+  await facet.press("Photos");
+  await facet.look();
+  await facet.until(hearted, "the photo with its heart");
+  check("42 facetcounter-test does not have the photo among the posts", !(await facet.feed()).includes(CAPTION));
+  await facet.press("#bread", photo(CAPTION));
+  await facet.until(`${PHOTOS}.innerText.includes("Photos tagged #bread")`, "the photos with the tag");
+  check(
+    "42 with the tag, the photo is there alone",
+    await facet.eval<boolean>(`${PHOTOS}.querySelectorAll("[data-testid=photo]").length === 1`),
+  );
+}
+
+/** Scenario 43. facetcounter-test follows both others, and all three start on the page of photos. */
 async function searchScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
-  await scenario(42, "facetcounter-test searches");
+  await scenario(43, "facetcounter-test searches");
   const [TITLE, TEXT, ANSWER] = ["Proving overnight", "The dough stays in the cold.", "I am proving mine for a day"];
+  await phil.press("Posts");
   await phil.type(field("Title", COMPOSE), TITLE);
   await phil.type(POST, TEXT);
   await phil.press("Post", COMPOSE);
   await phil.feedHas(TEXT);
   await phil.publish();
   await brian.fetchAll();
+  await brian.press("Posts");
   await brian.press("Reply", item(TEXT));
   await brian.type(REPLY, ANSWER);
   await brian.press("Reply", formOf(REPLY));
@@ -1555,22 +1620,22 @@ async function searchScenario(facet: Page, brian: Page, phil: Page): Promise<voi
   await facet.eval(
     `document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true, composed: true, cancelable: true }))`,
   );
-  check("42 the slash key goes to the box", await facet.eval<boolean>(`document.activeElement === ${SEARCH}`));
+  check("43 the slash key goes to the box", await facet.eval<boolean>(`document.activeElement === ${SEARCH}`));
   await facet.eval("performance.clearResourceTimings()");
   await facet.type(SEARCH, "prov");
   await facet.until(`${PAGE}?.innerText.includes("2 found")`, "what matches");
   const found = `[...${PAGE}.querySelectorAll("ol[aria-label=Results] > li")].map((l) => l.innerText)`;
   const [first, second] = await facet.eval<string[]>(found);
   check(
-    "42 typing shows Brian's reply and then Phil's post",
+    "43 typing shows Brian's reply and then Phil's post",
     first!.startsWith("Reply") && first!.includes(ANSWER) && second!.startsWith("Post") && second!.includes(TITLE),
   );
   check(
-    "42 what matched is marked",
+    "43 what matched is marked",
     await facet.eval<boolean>(`${PAGE}.querySelector("mark")?.innerText === "proving"`),
   );
   check(
-    "42 the server is not asked to search",
+    "43 the server is not asked to search",
     await facet.eval<boolean>(`!performance.getEntriesByType("resource").some((e) => e.name.includes("/feed/search"))`),
   );
   await facet.type(SEARCH, 'prov "proving overnight"');
@@ -1579,7 +1644,7 @@ async function searchScenario(facet: Page, brian: Page, phil: Page): Promise<voi
   const opened = `${PAGE}?.querySelector('[aria-current="true"]')`;
   await facet.until(`${opened}?.innerText.includes(${js(TEXT)})`, "Phil's post, marked");
   check(
-    "42 Phil's post opens in its thread, in view and with the focus",
+    "43 Phil's post opens in its thread, in view and with the focus",
     await facet.eval<boolean>(
       `(() => {
         const at = ${opened};
@@ -1592,7 +1657,7 @@ async function searchScenario(facet: Page, brian: Page, phil: Page): Promise<voi
   await facet.until(`${SEARCH}.value.startsWith("prov")`, "the search again");
   await facet.type(SEARCH, "");
   await facet.until(`${PAGE}?.querySelector("[data-testid=threads]")?.checkVisibility()`, "the feed again");
-  check("42 clearing the box goes back to the posts", (await facet.eval<string>("location.hash")) === "#/");
+  check("43 clearing the box goes back to the posts", (await facet.eval<string>("location.hash")) === "#/");
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

@@ -63,9 +63,21 @@ test("what is chosen is on a colour that is measured", () => {
 });
 
 test("every rule takes its colour from a property, and no text has a size in pixels", () => {
-  const rules = style.slice(style.indexOf("}"));
+  // The page of photos gives the same properties other values, in one block of its own, which the test below measures.
+  const rules = style.slice(style.indexOf("}")).replace(/^\.photos-page \{\n[^}]*\}/m, "");
   assert.doesNotMatch(rules, /#[0-9a-f]{3,8}\b(?=[^{}]*;)|\brgba?\(/i);
   assert.doesNotMatch(style, /font(-size)?:[^;]*\dpx/);
   // With one, 1.5rem would no longer be the 24 pixels that a button must be.
   assert.doesNotMatch(style.slice(style.indexOf(":root {"), style.indexOf("}")), /\n {2}font/);
+});
+
+test("the page of photos has its own colours, and each that it puts on another stands out enough", () => {
+  const photos = looks(style).find((l) => l.selector === ".photos-page");
+  assert.ok(photos !== undefined);
+  assert.equal(photos.colorScheme, "light");
+  assert.deepEqual(tooWeak(photos.colours), []);
+  // Every colour that a theme sets and the page puts on another, so that none comes through from the theme.
+  for (const name of Object.keys(own!.colours)) {
+    if (name !== "--backdrop") assert.ok(name in photos.colours, name);
+  }
 });

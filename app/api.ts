@@ -14,6 +14,7 @@ import { fileGet } from "../src/verbs/file.ts";
 import { hideGhosts } from "../src/verbs/ghost.ts";
 import { VERBS } from "../src/verbs/index.ts";
 import { refField } from "../src/verbs/input.ts";
+import { photoCreate } from "../src/verbs/photo.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { methodOf, NotFound, type Paths, Refused } from "../src/verbs/verb.ts";
 import { appState } from "../src/update.ts";
@@ -107,7 +108,9 @@ async function answer(
     return;
   }
   const given =
-    method === "POST" ? await readJson(req, verb === postCreate ? MAX_POST_BODY : MAX_BODY) : Object.fromEntries(query);
+    method === "POST"
+      ? await readJson(req, verb === postCreate || verb === photoCreate ? MAX_POST_BODY : MAX_BODY)
+      : Object.fromEntries(query);
   if (verb === appUpdate) {
     await update(res, paths, appUpdate.input(given), app);
     return;
@@ -163,7 +166,7 @@ function send(res: ServerResponse, code: number, body: unknown): void {
 
 const MAX_BODY = 64 * 1024;
 
-/** A post carries its images, which base64 makes a third larger. */
+/** A post carries its images, and a photo its picture, which base64 makes a third larger. */
 const MAX_POST_BODY = 2 * MAX_BODY + MAX_IMAGES * Math.ceil(MAX_IMAGE_BYTES / 3) * 4;
 
 /** The body, parsed. An empty one is an empty input: several verbs take none. */

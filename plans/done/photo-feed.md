@@ -249,3 +249,38 @@ Follow the [verbs skill](../../.claude/skills/verbs/SKILL.md) for the names.
 2. Brian fetches, sees it in "Photos" and not in "Posts", and gives it a
    heart. Phil fetches and sees "❤️ 1, brian".
 3. `npm run check` passes.
+
+## Result
+
+Built as planned, with these differences.
+
+1. The rules of a photo are in a file of their own, `src/photos.ts`, and not
+   in `src/item.ts`: the writer, the reader, the verb and the page all use
+   them, and the page cannot load what `src/item.ts` imports for signing.
+2. `ownFeed` and `takeApart` in `src/feed.ts` are the one place that says
+   which list an item is in. [offers](../ready/offers.md) and
+   [events](../ready/events.md) add a case there.
+3. `feed show --photos` is an option of the command alone. The verb gives the
+   threads and the photos in one feed, so the route needs no second form.
+4. Everything that needs a canvas is in `app/web/photoDraw.ts`, which the plan
+   did not name. The frame is one canvas that draws the square and the dimmed
+   rest, so no colour of the style sheet is needed to dim, and a look is put on
+   the pixels of the square there too.
+5. The page gives every colour that a theme sets, and not only the eight of
+   the table: `--raised`, `--public`, `--ghost`, `--warn` and `--err` have
+   values of its own too, or the theme's would show on beige. The eight are as
+   the table has them, and all pass the contrast test.
+6. With no heart the button shows "♡ Heart", and is called "Heart".
+7. `item edit` refuses a photo, so that the command line has no "Edit" either.
+8. A photo by someone the user does not read is not shown, as their posts are
+   not.
+9. Scenario 42 is in `docs/walkthrough.md` and `scripts/walkthrough.ts`. It
+   was not run, because `npm run walkthrough` publishes to GitHub.
+
+Files: `src/photos.ts`, `src/item.ts`, `src/image.ts`, `src/own/items.ts`,
+`src/own/publish.ts`, `src/feed.ts`, `src/views.ts`, `src/verbs/photo.ts`,
+`src/verbs/feed.ts`, `src/verbs/index.ts`, `src/cli.ts`, `app/api.ts`,
+`app/types.ts`, and in `app/web/`: `photoCrop.ts`, `photoEffects.ts`,
+`photoDraw.ts`, `usePhotoFrame.ts`, `PhotoFrame.tsx`, `usePostPhoto.ts`,
+`PostPhoto.tsx`, `Photos.tsx`, `usePage.ts`, `App.tsx`, `api.ts`,
+`queries.ts`, `style.css` and `testing.tsx`, with their tests.

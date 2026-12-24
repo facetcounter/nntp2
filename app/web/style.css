@@ -1005,3 +1005,139 @@ mark {
   font-family: var(--mono);
   font-size: var(--meta);
 }
+
+/*
+ * The page of photos. It has colours of its own, the same in every theme: flat
+ * beige and brown, square corners, and no shadow. They are the properties that
+ * the rest of the page uses, with other values here, so nothing in the page
+ * needs a rule of its own for a colour. test/contrast.test.ts measures them.
+ */
+.photos-page {
+  color-scheme: light;
+  --bg: #e8dcc6;
+  --card: #f4ecdc;
+  --raised: #dccba8;
+  --line: #cbb994;
+  --field: #86694f;
+  --ink: #3a2a1e;
+  --muted: #6a5444;
+  --accent: #6f472d;
+  --on-accent: #f4ecdc;
+  --public: #3f5a1f;
+  --ghost: #2f5a5a;
+  --warn: #6b4a00;
+  --err: #8f2a1e;
+  /* The ribbon: decoration, with no meaning and no text on it. */
+  --ribbon-1: #b5402e;
+  --ribbon-2: #d9a520;
+  --ribbon-3: #4f7a3a;
+  --ribbon-4: #2f6690;
+  --radius: 0;
+
+  padding: var(--s3) var(--s4);
+  color: var(--ink);
+  background: var(--bg);
+}
+.photos-page * {
+  box-shadow: none;
+}
+/* Four flat bands, each 4 pixels wide, down the left of the heading and of each card's top edge. */
+.photos-page .ui-label::before,
+.photo-card::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: var(--s6);
+  /* Each band is one flat colour: the stops meet, so nothing fades. */
+  background: linear-gradient(
+    to right,
+    var(--ribbon-1) 0 25%,
+    var(--ribbon-2) 25% 50%,
+    var(--ribbon-3) 50% 75%,
+    var(--ribbon-4) 75% 100%
+  );
+}
+.photo-card::before {
+  position: absolute;
+  top: 0;
+  left: var(--s3);
+  height: var(--s3);
+}
+.photo-frame {
+  max-width: 30rem;
+  margin-top: var(--s2);
+  border: 1px solid var(--field);
+  background: var(--card);
+  cursor: grab;
+  /* A finger that drags moves the picture, and not the page. */
+  touch-action: none;
+}
+.photo-frame:active {
+  cursor: grabbing;
+}
+.photo-frame > canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.photos-page input[type="range"] {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  accent-color: var(--accent);
+}
+.photo-looks .ui-line {
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+.photo-looks .ui-choice > label {
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s1);
+  font-family: var(--mono);
+  font-size: var(--meta);
+}
+.photo-looks .ui-choice > label > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+}
+.photo-looks .ui-choice > label:has(input:checked) {
+  background: var(--raised);
+  font-weight: 700;
+}
+.photo-looks canvas {
+  display: block;
+  width: 4rem;
+  height: 4rem;
+}
+.photos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.photo-card {
+  position: relative;
+  max-width: 30rem;
+  margin-top: var(--s4);
+  padding: var(--s4) var(--s3) var(--s3);
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.photo-card > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: var(--s2);
+  aspect-ratio: 1;
+  /* One that another tool posted and is not square is cut at the middle. */
+  object-fit: cover;
+}
+.photo-caption,
+.photo-missing {
+  margin: var(--s2) 0 0;
+  font-size: var(--text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

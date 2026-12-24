@@ -11,7 +11,7 @@ import { loadIdentity } from "../src/keys.ts";
 import { readProfile, writeProfile } from "../src/profile.ts";
 import { encryptionOf } from "../src/seal.ts";
 import * as helpers from "./helpers.ts";
-import { SECRET, SVG, TAGGED } from "./images.ts";
+import { greyPng, SECRET, SVG, TAGGED } from "./images.ts";
 
 /** A fresh content repository: an empty git repository in a temp directory. */
 function repo(): string {
@@ -860,4 +860,37 @@ test("app show gives the commands for an update that the app cannot do, for the 
   assert.match(app("check"), /needs other tools/);
   const start = shellHere() === "sh" ? " &&\nnpm start\n" : "; if ($?) { .\\start.cmd } } }\n";
   assert.ok(app("show").endsWith(start), app("show"));
+});
+
+test("photo create signs a square picture, and feed show --photos prints it apart from the posts", async () => {
+  const user = await helpers.setUpUser("philLapsley");
+  const dir = helpers.tempDir("images");
+  const square = path.join(dir, "loaves.png");
+  fs.writeFileSync(square, greyPng(8));
+  const wide = path.join(dir, "wide.jpg");
+  fs.writeFileSync(wide, TAGGED.jpg.raw);
+
+  assert.equal(nntp2(user.me, "photo", "create", "-m", "no picture").status, 2);
+  assert.equal(nntp2(user.me, "photo", "create", "--image", square, "-m", "a".repeat(281)).status, 2);
+  const refused = nntp2(user.me, "photo", "create", "--image", wide);
+  assert.equal(refused.status, 1);
+  assert.match(refused.err, /nntp2 photo create: a photo is square/);
+  assert.match(nntp2(user.me, "feed", "show", "--photos").out, /No photos here yet/);
+
+  assert.equal(nntp2(user.me, "post", "create", "-m", "A post about #bread").status, 0);
+  const made = nntp2(user.me, "photo", "create", "--image", square, "--alt", "two loaves", "-m", "Proving #bread");
+  assert.equal(made.status, 0, made.err);
+  const item = await posted(user.me, made.out);
+  assert.equal(item.feed, "photos");
+  assert.deepEqual(item.tags, ["bread"]);
+
+  const photos = nntp2(user.me, "feed", "show", "--photos");
+  assert.match(photos.out, /^philLapsley {2}\S+ {2}\S+\n\| \[photo: two loaves\]\n\| Proving #bread\n❤️ 0\n$/);
+  assert.doesNotMatch(photos.out, /A post about/);
+  const posts = nntp2(user.me, "feed", "show");
+  assert.match(posts.out, /A post about #bread/);
+  assert.doesNotMatch(posts.out, /Proving/);
+  assert.match(nntp2(user.me, "feed", "show", "--photos", "--tag", "bread").out, /Proving #bread/);
+  assert.match(nntp2(user.me, "feed", "show", "--photos", "--tag", "rye").out, /No photo you read has this tag/);
+  assert.equal(nntp2(user.me, "item", "edit", item.key.id, "-m", "changed").status, 1, "a photo is not edited");
 });

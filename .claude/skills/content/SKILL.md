@@ -59,6 +59,21 @@ description: Read this when you add a kind of content, change what is stored in 
    names, show whose it is and nothing else, whether it opens or not. Never fetch
    an item to show a link: only `item find` does, when the user asks.
 
+10. A kind of content with a place of its own in the reader, such as a photo,
+   is an ordinary post with a `feed` header and rules of its own, as "Photos"
+   in the [format](../../../docs/format.md#photos) says. Put its rules in one
+   file that the writer and the reader share, as `src/photos.ts` is, and add
+   it to `ownFeed` in `src/feed.ts`, the one place that says which list an
+   item is in. `writeItem` refuses to sign one that breaks a rule, because a
+   reader would show it as a post, which its author did not ask for.
+11. An item with a `feed` that breaks a rule of that feed, or with a `feed`
+   the reader does not know, is an ordinary post and never invalid. Keep a
+   limit of the format in the reader too, as `photoParts` cuts a caption that
+   another tool made too long: a writer that is not ours need not keep it.
+12. Decide what belongs to a feed by the latest version, and take whatever
+   answers it out of the threads with it, as `takeApart` does. A reply to a
+   photo would otherwise start a thread under a placeholder.
+
 ## The owner controls it
 
 1. A user may change their own content repository in any way, at any time.

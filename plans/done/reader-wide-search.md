@@ -203,7 +203,7 @@ The second was the app, and touched:
    and `Messages.tsx` use them.
 2. `app/web/useSearch.ts`, `app/web/Search.tsx`, `app/web/useSlashKey.ts` and
    `app/web/itemsIn.ts`, new, with `App.tsx`, `Look.tsx` and `style.css`.
-3. Scenario 42 in `scripts/walkthrough.ts` and `docs/walkthrough.md`. Brian's
+3. Scenario 43 in `scripts/walkthrough.ts` and `docs/walkthrough.md`. Brian's
    post in scenario 41 has other words now, because "prov" would find it too.
 4. Tests: `app/web/Search.test.tsx`, new, and cases in those of the addresses,
    the look, the preferences and accessibility.

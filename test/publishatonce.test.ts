@@ -132,6 +132,7 @@ test("every verb that changes something says what is published after it, and no 
     "item remove",
     "message create",
     "motion create",
+    "photo create",
     "post create",
     "reaction create",
     "reaction remove",

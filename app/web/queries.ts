@@ -27,6 +27,9 @@ import { api, type Choice, type NewVote } from "./api.ts";
 import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
+import type { Crop } from "./photoCrop.ts";
+import { type Picture, renderPhoto } from "./photoDraw.ts";
+import type { Look } from "./photoEffects.ts";
 import type { Words } from "./operations.ts";
 import { TEST_PLACE } from "./usePage.ts";
 
@@ -546,6 +549,24 @@ export const usePost = () =>
       }),
     ),
     { doing: "Saving your post…", failed: "Could not save your post.", done: "Saved your post." },
+  );
+/** A photo as the page has it: the picture as it was chosen, and what to make of it. */
+interface NewPhoto {
+  readonly picture: Picture;
+  readonly crop: Crop;
+  readonly look: Look;
+  readonly alt: string;
+  readonly caption: string;
+}
+
+/** Cuts the square, puts the look on it, and posts that. The file that was chosen never leaves the page. */
+export const usePostPhoto = () =>
+  useContentChange(
+    FEED,
+    feedFrom(async ({ picture, crop, look, alt, caption }: NewPhoto) =>
+      api.photo({ image: { data: await toBase64(await renderPhoto(picture, crop, look)), alt }, caption }),
+    ),
+    { doing: "Saving your photo…", failed: "Could not save your photo.", done: "Saved your photo." },
   );
 export const useReply = () =>
   useContentChange(FEED, feedFrom(api.reply), {

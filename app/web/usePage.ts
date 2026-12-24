@@ -11,7 +11,17 @@ import { isTag } from "../../src/tags.ts";
  * address of one item, which `usePlace` turns into the page that has it.
  */
 export type Page =
-  "feed" | "votes" | "profile" | "preferences" | "messages" | "connections" | "ghosts" | "tag" | "search" | "item";
+  | "feed"
+  | "votes"
+  | "profile"
+  | "preferences"
+  | "messages"
+  | "photos"
+  | "connections"
+  | "ghosts"
+  | "tag"
+  | "search"
+  | "item";
 
 /** The address of each page that there is one of, for `href`. */
 export const PAGES: Readonly<Record<Exclude<Page, "ghosts" | "tag" | "search" | "item">, string>> = {
@@ -20,6 +30,7 @@ export const PAGES: Readonly<Record<Exclude<Page, "ghosts" | "tag" | "search" | 
   profile: "#/profile",
   preferences: "#/preferences",
   messages: "#/messages",
+  photos: "#/photos",
   connections: "#/connections",
 };
 
@@ -56,6 +67,17 @@ export const tagPage = (tag: string): string => `${TAG}${tag}`;
 /** The tag whose page `hash` is the address of, if it is of one. */
 function tagOf(hash: string): string | undefined {
   const tag = hash.startsWith(TAG) ? hash.slice(TAG.length) : "";
+  return isTag(tag) ? tag : undefined;
+}
+
+const PHOTOS = "#/photos/";
+
+/** The address of the photos that have one tag: the page of photos, with fewer of them. */
+export const photosPage = (tag: string): string => `${PHOTOS}${tag}`;
+
+/** The tag that the page of photos at `hash` shows only, if it is of one. */
+function photoTagOf(hash: string): string | undefined {
+  const tag = hash.startsWith(PHOTOS) ? hash.slice(PHOTOS.length) : "";
   return isTag(tag) ? tag : undefined;
 }
 
@@ -103,6 +125,7 @@ export function usePage(): Page {
   if (GHOSTS.test(hash)) return "ghosts";
   if (GROUP.test(hash)) return "messages";
   if (tagOf(hash) !== undefined) return "tag";
+  if (photoTagOf(hash) !== undefined) return "photos";
   if (wordsOf(hash) !== undefined) return "search";
   if (ITEM.test(hash)) return "item";
   if (ASKED.test(hash)) return "connections";
@@ -119,6 +142,9 @@ export function useGhostsPage(): { readonly connection: string; readonly ghost?:
 
 /** The tag whose page is open. Undefined on any other page. */
 export const useOpenTag = (): string | undefined => tagOf(useHash());
+
+/** The tag that the page of photos shows only. Undefined when it shows them all, and on any other page. */
+export const usePhotoTag = (): string | undefined => photoTagOf(useHash());
 
 /** What is searched for. Undefined on any other page. */
 export const useSearchWords = (): string | undefined => wordsOf(useHash());

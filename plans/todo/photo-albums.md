@@ -21,5 +21,5 @@ suits the many pictures someone wants to keep together and come back to.
 6. How an album of hundreds of photos is stored and fetched, when a post
    holds at most four images today and git keeps every one for good, which
    [blob storage](blob-storage.md) also asks about.
-7. Whether a photo from the [photo feed](../ready/photo-feed.md) can be put in an
+7. Whether a photo from the [photo feed](../done/photo-feed.md) can be put in an
    album without being stored twice.

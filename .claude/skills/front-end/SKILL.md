@@ -134,16 +134,23 @@ about themes and words.
 3. When the page puts a colour on another that it was not on before, add the
    pair to `PAIRS` in `src/contrast.ts`. The test then measures it in the
    default light and dark themes.
-4. Write text that the user reads so that it can be translated: whole
+4. A page that looks the same in every theme, as the page of photos does,
+   gives the same custom properties other values on its own element, in one
+   block of `app/web/style.css`, as `.photos-page` does. Nothing inside it
+   then needs a rule of its own for a colour, and every piece from
+   `app/web/ui/` follows. Set every colour that a theme sets, or one comes
+   through from the theme. `test/contrast.test.ts` checks that, and measures
+   the block as it measures a theme.
+5. Write text that the user reads so that it can be translated: whole
    sentences in one piece, never built by joining parts, and with the
    number passed in, never tested by hand for "s". Word order and plurals
    differ between languages.
-5. Format dates and numbers with `Intl` or `toLocaleString`, as `when` in
+6. Format dates and numbers with `Intl` or `toLocaleString`, as `when` in
    `app/web/common.tsx` does. The page is the only place that applies a time
    zone: see the [timestamps skill](../timestamps/SKILL.md).
-6. Never translate or restyle what someone else wrote: a post, a handle, an
+7. Never translate or restyle what someone else wrote: a post, a handle, an
    alias. It is theirs, and it is signed.
-7. Take the words for each step of `trust` from `src/trust.ts`, which the
+8. Take the words for each step of `trust` from `src/trust.ts`, which the
    command line uses too. The file holds only the number, so the words can
    change, but a new word must not change what a number means: people signed
    them.
