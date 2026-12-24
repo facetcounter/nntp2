@@ -11,7 +11,7 @@ import {
   connectionShow,
   connectionTroubleshoot,
 } from "./connection.ts";
-import { feedShow } from "./feed.ts";
+import { feedSearch, feedShow } from "./feed.ts";
 import { fileGet, fileRemove } from "./file.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./ghost.ts";
 import { groupList, groupPull, groupResume, groupStop } from "./group.ts";
@@ -64,6 +64,7 @@ export const VERBS: readonly Verb[] = [
   connectionMove,
   connectionTroubleshoot,
   feedShow,
+  feedSearch,
   ghostList,
   ghostPreview,
   ghostCheck,

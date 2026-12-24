@@ -18,7 +18,7 @@ import { personName } from "../src/privacy.ts";
 import { writeProfile } from "../src/profile.ts";
 import { encryptionOf } from "../src/seal.ts";
 import { connectionCreate, connectionPull, connectionRemove } from "../src/verbs/connection.ts";
-import { feedShow } from "../src/verbs/feed.ts";
+import { feedSearch, feedShow } from "../src/verbs/feed.ts";
 import { circleOf, groupList, groupPull, groupResume, groupStop } from "../src/verbs/group.ts";
 import { itemEdit, itemRemove } from "../src/verbs/item.ts";
 import { messageCreate } from "../src/verbs/message.ts";
@@ -127,6 +127,15 @@ test("a group of three reads everything, though two of them do not follow each o
   const stranger = groups[0]!.people.find((p) => p.publicKey === brian.key)!;
   assert.equal(personName(stranger), "brianKantor (as philLapsley follows them)");
   assert.deepEqual([stranger.name, stranger.connection, stranger.location], [undefined, false, brian.url]);
+  const { results } = await run(feedSearch, tester, { words: "t", kind: "message" });
+  assert.deepEqual(
+    results.map((r) => [r.line, r.name, r.group]),
+    [
+      ["three", "facetcounter-test", sent.group],
+      ["two", undefined, sent.group],
+    ],
+  );
+  assert.equal((await run(feedSearch, tester, { words: "two", public: "true" })).found, 0);
   const feed = JSON.stringify(await run(feedShow, tester));
   for (const hidden of ["in public", "one", "two", "three", "pushed"])
     assert.ok(!feed.includes(`"text":"${hidden}`), hidden);

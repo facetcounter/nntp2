@@ -1,32 +1,20 @@
 /** Groups: the people that messages are sent to, and reading what they wrote. See "Messages" in docs/format.md. */
-import { type Circle, groupViews, peopleOf, pullMembers, readCircle } from "../groups.ts";
+import { type Circle, groupViews, peopleOf, pullMembers } from "../groups.ts";
 import { PUBLIC_KEY } from "../keys.ts";
 import { groupId, type Group } from "../message.ts";
 import { votersToRead } from "../motions.ts";
 import { setStopped } from "../own/stopped.ts";
 import { groupName } from "../privacy.ts";
 import { connectionsCalled } from "../profile.ts";
-import { encryptionOf, MAX_READERS } from "../seal.ts";
+import { MAX_READERS } from "../seal.ts";
 import type { Groups } from "../views.ts";
-import { readLibrary } from "./feed.ts";
+import { circleWith, readLibrary } from "./feed.ts";
 import { field, nothing, onlyFields } from "./input.ts";
-import { defineVerb, NotFound, type Paths, readyUser, Refused } from "./verb.ts";
+import { defineVerb, NotFound, type Paths, Refused } from "./verb.ts";
 
 /** The user's groups, from what is on disk. No network. */
 export async function circleOf(paths: Paths): Promise<Circle> {
-  const { identity } = await readyUser(paths);
-  const { profile, items, profiles, names } = await readLibrary(paths);
-  const { meDir, membersDir } = paths;
-  const encryption = await encryptionOf(identity);
-  return readCircle({
-    meDir,
-    ...(membersDir === undefined ? {} : { membersDir }),
-    encryption,
-    profile,
-    items,
-    profiles,
-    names,
-  });
+  return circleWith(paths, await readLibrary(paths));
 }
 
 export const groupsNow = async (paths: Paths): Promise<Groups> => ({ groups: groupViews(await circleOf(paths)) });

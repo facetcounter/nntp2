@@ -148,6 +148,12 @@ export const VERBS: readonly Verb[] = [
     does: "Builds your feed from your own tree and your connections' copies: threads, the latest activity first, with reactions counted. With a tag, it gives only the threads that have it.",
   },
   {
+    name: "feed search",
+    changes: false,
+    context: "reading",
+    does: "Finds what you and your connections wrote by its words, also in the private posts and messages that you can open, the latest first. It keeps no index.",
+  },
+  {
     name: "ghost list",
     changes: false,
     context: "connecting",

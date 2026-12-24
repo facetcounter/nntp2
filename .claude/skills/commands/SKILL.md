@@ -127,8 +127,9 @@ What a command is called, what it takes and how it prints are in the
 18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/copies.ts`, `src/fetchfile.ts`,
    `src/staticcopy.ts`, `src/targets/directory.ts`, `src/targets/s3.ts`, `src/targets/sftp.ts`, `src/ghosts.ts`,
    `src/groups.ts`, `src/since.ts`, `src/tree.ts`,
-   `src/troubleshoot.ts`, `src/update.ts`, `src/hosts/` and `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
-   builds the feed from items already read, must still run in a browser. See the
+   `src/troubleshoot.ts`, `src/update.ts`, `src/hosts/` and `src/git.ts` use Node modules. The format code, `src/feed.ts`, which
+   builds the feed from items already read, and `src/search.ts`, which searches
+   that feed, must still run in a browser. See the
    [structure skill](../structure/SKILL.md).
 19. Each run of git costs about 30 ms to start, and most block the whole
    process, so look at the disk where it says the same thing. `isRepository`

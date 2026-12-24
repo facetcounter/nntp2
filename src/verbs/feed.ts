@@ -17,16 +17,19 @@ import { readVoterCopies, strangersOf } from "../motions.ts";
 import { motionsIn, motionViews } from "../votes.ts";
 import { type Address, checksOf, fetchedOf, locationsOf, type Lookup, lookupsOf, type PostCheck } from "../ghosts.ts";
 import { addedByFetch, isRepository } from "../git.ts";
+import { type Circle, groupViews, readCircle } from "../groups.ts";
 import type { Item } from "../item.ts";
-import { dirName, type Profile } from "../profile.ts";
+import { PUBLIC_KEY } from "../keys.ts";
+import { connectionsCalled, dirName, type Profile } from "../profile.ts";
 import { formatRef, type Ref } from "../ref.ts";
 import { sentOf } from "../own/host.ts";
+import { MAX_RESULTS, parseQuery, search, SEARCH_KINDS, type SearchOptions } from "../search.ts";
 import { type Encryption, encryptionOf } from "../seal.ts";
 import { isTag } from "../tags.ts";
 import { readProfiles, readTreesApart } from "../tree.ts";
 import { markedTexts } from "../trustmark.ts";
-import type { Feed, FollowerView, GhostCheck, StandInView } from "../views.ts";
-import { onlyFields, stringField } from "./input.ts";
+import type { Feed, FollowerView, GhostCheck, SearchResults, StandInView } from "../views.ts";
+import { field, onlyFields, stringField } from "./input.ts";
 import { defineVerb, type Paths, readyUser, Refused } from "./verb.ts";
 
 /** What the user has: their own content and their connections', read and verified. */
@@ -89,6 +92,22 @@ export const wholeLibrary = (paths: Paths, library: Library): Library => ({
   ...library,
   items: withReplies(library, checksOf(paths.meDir), lookupsOf(paths.meDir)).items,
 });
+
+/** The user's groups, read with a library that is read already. No network. */
+export async function circleWith(
+  { meDir, membersDir }: Paths,
+  { encryption, profile, items, profiles, names }: Library,
+): Promise<Circle> {
+  return readCircle({
+    meDir,
+    ...(membersDir === undefined ? {} : { membersDir }),
+    encryption,
+    profile,
+    items,
+    profiles,
+    names,
+  });
+}
 
 /** The threads, and what they were built from: the library, with what checks and lookups of ghosts found. No network. */
 export async function threadsOf(
@@ -269,6 +288,11 @@ function withReplies(
   return { items: [...items, ...found.values()], followed, checks };
 }
 
+function checkedTag(tag: string): string {
+  if (!isTag(tag)) throw new Refused("a tag is 1 to 64 lowercase letters, digits and hyphens, without its #");
+  return tag;
+}
+
 /** The feed, or with `tag` only the threads that have it. */
 export const feedShow = defineVerb<{ tag?: string }, Feed>({
   thing: "feed",
@@ -277,9 +301,7 @@ export const feedShow = defineVerb<{ tag?: string }, Feed>({
   input(given) {
     onlyFields(given, "tag");
     const tag = stringField(given, "tag");
-    if (tag === undefined) return {};
-    if (!isTag(tag)) throw new Refused("a tag is 1 to 64 lowercase letters, digits and hyphens, without its #");
-    return { tag };
+    return tag === undefined ? {} : { tag: checkedTag(tag) };
   },
   async run(paths, { tag }) {
     const whole = await feedOf(paths);
@@ -289,3 +311,66 @@ export const feedShow = defineVerb<{ tag?: string }, Feed>({
     return { ...feed, ...(moved.length === 0 ? {} : { moved }) };
   },
 });
+
+/** What matches `words` in all that the user can read. `by` is a name or a public key. No network. */
+export const feedSearch = defineVerb<{ words: string } & SearchOptions, SearchResults>({
+  thing: "feed",
+  action: "search",
+  changes: false,
+  input(given) {
+    onlyFields(given, "words", "kind", "by", "tag", "public", "limit");
+    const words = stringField(given, "words") ?? "";
+    if (parseQuery(words).length === 0) throw new Refused("say what to search for, with a letter or a digit in it");
+    const asked = stringField(given, "kind");
+    const kind = SEARCH_KINDS.find((k) => k === asked);
+    if (asked !== undefined && kind === undefined) throw new Refused(`the kind is one of ${SEARCH_KINDS.join(", ")}`);
+    const by = stringField(given, "by")?.trim();
+    if (by === "") throw new Refused("say who wrote it, by a name or a public key");
+    const tag = stringField(given, "tag");
+    return {
+      words,
+      ...(kind === undefined ? {} : { kind }),
+      ...(by === undefined ? {} : { by }),
+      ...(tag === undefined ? {} : { tag: checkedTag(tag) }),
+      public: publicField(given),
+      limit: limitField(given),
+    };
+  },
+  async run(paths, { words, by, ...options }) {
+    const { library, built } = await threadsOf(paths);
+    const { profile } = library;
+    const author = by === undefined ? {} : { by: keyCalled(profile, by) };
+    const groups = groupViews(await circleWith(paths, library));
+    const { handle } = profile;
+    const searched = { threads: built.threads, groups, ...(handle === undefined ? {} : { handle }) };
+    return search(searched, words, { ...options, ...author });
+  },
+});
+
+/** The `public` of a search. In a query string it is text. */
+function publicField(given: unknown): boolean {
+  const value = field(given, "public") ?? false;
+  if (value === true || value === "true") return true;
+  if (value === false || value === "false") return false;
+  throw new Refused('"public" must be true or false');
+}
+
+/** The `limit` of a search. In a query string and on the command line it is text. */
+function limitField(given: unknown): number {
+  const value = field(given, "limit") ?? MAX_RESULTS;
+  const limit = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > MAX_RESULTS) {
+    throw new Refused(`the limit is a whole number from 1 to ${MAX_RESULTS}`);
+  }
+  return limit;
+}
+
+/** The public key of whom the user calls `name`: a connection, the user, or anyone by their public key. */
+function keyCalled({ publicKey, handle, connections }: Profile, name: string): string {
+  if (PUBLIC_KEY.test(name)) return name;
+  const found = connectionsCalled(connections, name).map((c) => c.publicKey);
+  if (handle?.toLowerCase() === name.toLowerCase()) found.push(publicKey);
+  if (found.length > 1) throw new Refused(`${found.length} people are called ${name}. Give a public key.`);
+  if (found.length === 0) throw new Refused(`you have no connection called ${name}`);
+  return found[0]!;
+}

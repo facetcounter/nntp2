@@ -768,6 +768,40 @@ export interface Groups {
   readonly groups: readonly GroupView[];
 }
 
+/** What a search can be narrowed to. Nothing is an offer, an event or a photo yet: a type that this code does not know is a post. */
+export type SearchKind = "post" | "reply" | "offer" | "event" | "photo" | "message";
+
+/** One thing that a search found. */
+export interface SearchResult {
+  readonly kind: SearchKind;
+  /** `<public key>/<contentid>/<version>` of the version shown. */
+  readonly key: string;
+  /** The author's public key. */
+  readonly author: string;
+  /** What you call the author, if you have a name for them. */
+  readonly name?: string;
+  readonly mine: boolean;
+  /** When the earliest version you have was made, as the author claims. */
+  readonly created: string;
+  /** Set when only some people can read it, as with every message. */
+  readonly private?: true;
+  readonly title?: string;
+  /** The id of the group that a message is in, where it opens. */
+  readonly group?: string;
+  /** A part of its text on one line, around the first match, or its start. Empty when it has no text. */
+  readonly line: string;
+  /** Where in `line` each match starts and ends. */
+  readonly marks: readonly (readonly [start: number, end: number])[];
+}
+
+/** What a search found. */
+export interface SearchResults {
+  /** The latest first. */
+  readonly results: readonly SearchResult[];
+  /** How many matched, with those that are not in `results`. */
+  readonly found: number;
+}
+
 /** What sending a message gives. */
 export interface SentMessage extends Groups {
   /** `<public key>/<contentid>/<version>` of the message. */

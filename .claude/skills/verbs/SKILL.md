@@ -79,7 +79,9 @@ the local app's API are two ways to call them, and a script is a third.
 6. The route is `/api/<thing>/<action>`, with `GET` for a verb that only
    reads the disk and `POST` for one that changes something or uses the
    network. A `GET` takes its input from the query string, as in
-   `/api/ghost/list?connection=philLapsley`. `file get` has its input
+   `/api/ghost/list?connection=philLapsley`. Everything in it is text, so the
+   `input` of such a verb also takes a number or a yes as text, as `feed search`
+   does. `file get` has its input
    in the path, `/api/file/get/<public key>/<name>`, so that an `img` can name
    it.
 7. `repository publish` must have `confirm: true` in its input, and refuses
