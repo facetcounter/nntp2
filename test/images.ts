@@ -1,5 +1,5 @@
 /** Small images for tests, and the same images as a camera or an editor would save them. */
-import { crc32 } from "node:zlib";
+import { crc32, deflateSync } from "node:zlib";
 import type { ImageKind } from "../src/image.ts";
 
 const decode = (base64: string) => new Uint8Array(Buffer.from(base64, "base64"));
@@ -154,3 +154,16 @@ export const TAGGED: Record<ImageKind, { raw: Uint8Array<ArrayBuffer>; clean: Ui
 
 /** An SVG, which can hold scripts. */
 export const SVG = join('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+
+/** A grey PNG of `width` by `height` pixels, for what depends on the size of a picture. */
+export function greyPng(width: number, height = width): Uint8Array<ArrayBuffer> {
+  // Each row is a filter byte, then one byte for each pixel.
+  const rows = Buffer.alloc((width + 1) * height, 0x80);
+  for (let y = 0; y < height; y++) rows[y * (width + 1)] = 0;
+  return join(
+    "\x89PNG\r\n\x1a\n",
+    pngChunk("IHDR", join(u32(width), u32(height), Uint8Array.of(8, 0, 0, 0, 0))),
+    pngChunk("IDAT", deflateSync(rows)),
+    pngChunk("IEND", ""),
+  );
+}

@@ -20,6 +20,7 @@ import { messageCreate } from "../src/verbs/message.ts";
 import { motionCreate } from "../src/verbs/motion.ts";
 import { resultCreate } from "../src/verbs/result.ts";
 import { voteCreate } from "../src/verbs/vote.ts";
+import { photoCreate } from "../src/verbs/photo.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "../src/verbs/acknowledgement.ts";
@@ -34,7 +35,7 @@ import {
 } from "../src/verbs/repository.ts";
 import type { Paths, Verb } from "../src/verbs/verb.ts";
 import { git, newUser, type NewUser, publishedUser, remoteFiles, setUpUser, tempDir } from "./helpers.ts";
-import { IMAGES } from "./images.ts";
+import { greyPng, IMAGES } from "./images.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const NOWHERE = "/nowhere/at-all.git";
@@ -161,6 +162,7 @@ test("nothing can be written before the profile is out, and all of it can after,
   const ref = `${identity.publicKey}/${id}`;
   const calls: [Verb, unknown][] = [
     [postCreate, { text: "x" }],
+    [photoCreate, { image: { data: Buffer.from(greyPng(4)).toString("base64"), alt: "" } }],
     [replyCreate, { ref: SOMEONE, text: "x" }],
     [reactionCreate, { ref: SOMEONE, emoji: "👍" }],
     [reactionRemove, { ref: SOMEONE, emoji: "👍" }],

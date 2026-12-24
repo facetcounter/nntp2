@@ -636,9 +636,25 @@ export interface Motions {
   readonly motions: readonly MotionView[];
 }
 
+/** A photo: one square picture with a caption, in the feed of pictures. See "Photos" in docs/format.md. */
+export interface PhotoView {
+  /** The item as any other. Its `created` is that of its first version, which the order goes by. */
+  readonly item: ItemView;
+  /** The name of the picture, in the author's `files/`. */
+  readonly file: string;
+  /** What the picture shows, as its author says. Empty when they said nothing. */
+  readonly alt: string;
+  /** The words under it, as text and not as Markdown, cut at 280 characters. */
+  readonly caption: string;
+  /** Who gave it a heart. It is there with a count of 0 when nobody did. */
+  readonly hearts: ReactionView;
+}
+
 export interface Feed {
-  /** Each post, or placeholder, with its replies under it, the latest activity first. */
+  /** Each post, or placeholder, with its replies under it, the latest activity first. No photo is in one. */
   readonly threads: readonly ThreadView[];
+  /** Each photo by the user or a connection, the latest first. A heart does not move one. */
+  readonly photos: readonly PhotoView[];
   /**
    * By public key, each connection that answers ghosts, and how many ghosts
    * they answered in what the last fetch brought: each person once.

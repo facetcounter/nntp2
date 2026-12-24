@@ -447,6 +447,83 @@ function concat(parts: readonly Uint8Array[]): Bytes {
   return out;
 }
 
+/** How many pixels wide and high an image is, as its own header says, before any rotation. */
+export interface ImageSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The size of an image, read from its first bytes and nothing after them.
+ * Throws `ImageError` for bytes that are no image the format has, or that
+ * end before they say.
+ */
+export function imageSize(bytes: Uint8Array): ImageSize {
+  const kind = imageKind(bytes);
+  if (kind === undefined) throw new ImageError("the file is not a JPEG, PNG, GIF or WebP image");
+  try {
+    const size = SIZE[kind](bytes);
+    if (size.width < 1 || size.height < 1) throw damaged();
+    return size;
+  } catch (e) {
+    // A read past the end of the bytes is a `RangeError` of the `DataView`.
+    if (e instanceof ImageError) throw e;
+    throw damaged();
+  }
+}
+
+const SIZE: Readonly<Record<ImageKind, (bytes: Uint8Array) => ImageSize>> = {
+  jpg: jpegSize,
+  png: (bytes) => {
+    if (ascii(bytes, 12, 4) !== "IHDR") throw damaged();
+    return { width: view(bytes).getUint32(16), height: view(bytes).getUint32(20) };
+  },
+  gif: (bytes) => ({ width: view(bytes).getUint16(6, true), height: view(bytes).getUint16(8, true) }),
+  webp: webpSize,
+};
+
+/** From the frame header, which comes before the first scan. */
+function jpegSize(bytes: Uint8Array): ImageSize {
+  const at = view(bytes);
+  let pos = 2;
+  for (;;) {
+    pos = bytes.indexOf(0xff, pos);
+    if (pos < 0) throw damaged();
+    while (at.getUint8(pos) === 0xff) pos++;
+    const marker = at.getUint8(pos++);
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (marker === 0xd8 || marker === 0xd9 || marker === 0xda) throw damaged();
+    const length = at.getUint16(pos);
+    if (length < 2) throw damaged();
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return { width: at.getUint16(pos + 5), height: at.getUint16(pos + 3) };
+    }
+    pos += length;
+  }
+}
+
+/** From the header of the whole picture when there is one, and else from the picture itself. */
+function webpSize(bytes: Uint8Array): ImageSize {
+  const riff = slice(bytes, 8, view(bytes).getUint32(4, true));
+  for (const { type, data } of webpChunks(riff, 4)) {
+    const at = view(data);
+    if (type === "VP8X") {
+      const three = (pos: number): number => at.getUint16(pos, true) + at.getUint8(pos + 2) * 0x10000;
+      return { width: three(4) + 1, height: three(7) + 1 };
+    }
+    if (type === "VP8 ") {
+      if (ascii(data, 3, 3) !== "\x9d\x01\x2a") throw damaged();
+      return { width: at.getUint16(6, true) & 0x3fff, height: at.getUint16(8, true) & 0x3fff };
+    }
+    if (type === "VP8L") {
+      if (at.getUint8(0) !== 0x2f) throw damaged();
+      const bits = at.getUint32(1, true);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+    }
+  }
+  throw damaged();
+}
+
 /** An image written in Markdown, as `![a cat](files/<name>)`. */
 export function imageMarkdown(name: string, alt: string): string {
   const text = alt

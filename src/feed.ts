@@ -7,6 +7,7 @@ import { isMotion, isResult, isVote } from "./ballot.ts";
 import { canBeMarked, type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
 import { linksIn, startOfText } from "./links.ts";
 import { isMessage } from "./message.ts";
+import { HEART, isPhoto, photoParts } from "./photos.ts";
 import { audienceOf, isSealed } from "./private.ts";
 import { type Connection, type Profile, trustOf } from "./profile.ts";
 import { formatRef, type Ref } from "./ref.ts";
@@ -20,6 +21,7 @@ import type {
   LinkView,
   MissingView,
   MotionView,
+  PhotoView,
   PrivateView,
   ReactionView,
   ReaderView,
@@ -29,7 +31,7 @@ import type {
   TrustmarkView,
 } from "./views.ts";
 
-export type { Feed, ItemView, MissingView, ReactionView, ThreadView };
+export type { Feed, ItemView, MissingView, PhotoView, ReactionView, ThreadView };
 
 /**
  * What you call each author: your own handle for yourself, and for each
@@ -179,6 +181,8 @@ export function linkViews(
 /** The threads, and what connections wrote in a thread whose missing top is by a ghost. */
 export interface Threads {
   readonly threads: ThreadView[];
+  /** The photos, which are in no thread, the latest first. */
+  readonly photos: PhotoView[];
   readonly ghostContent: readonly GhostContent[];
   /** Each stand-in in the threads, by the missing item: the post it is under. Each is `<public key>/<contentid>`. */
   readonly standIns: ReadonlyMap<string, string>;
@@ -224,8 +228,8 @@ export function buildFeed(
   names: ReadonlyMap<string, string>,
   options: FeedOptions = {},
 ): Feed {
-  const { threads, ghostContent } = buildThreads(items, me, names, options);
-  return { threads, ghosts: countGhosts(ghostContent) };
+  const { threads, photos, ghostContent } = buildThreads(items, me, names, options);
+  return { threads, photos, ghosts: countGhosts(ghostContent) };
 }
 
 /**
@@ -276,6 +280,7 @@ export function buildThreads(
     if (item.key.version < seen.earliest.key.version) seen.earliest = item;
   }
   for (const [id, { latest }] of byContent) if (isMessage(latest)) byContent.delete(id);
+  const apart = takeApart(byContent);
 
   /** Content shown in a thread: everything but reactions. */
   const shown = new Map<string, Content>();
@@ -505,7 +510,25 @@ export function buildThreads(
   };
   const finish = (): Threads => {
     roots.sort((a, b) => b.at - a.at || compare(a.key, b.key));
-    return { threads: roots.map((r) => r.thread), ghostContent, standIns };
+    const photos = [...apart.photos]
+      // A ghost is in the feed only where someone the user reads answered them.
+      .filter(([, { latest }]) => !isGhost(latest.key.author))
+      .sort(([a, x], [b, y]) => Date.parse(y.earliest.created) - Date.parse(x.earliest.created) || compare(a, b))
+      .map(([id, { latest, earliest }]): PhotoView => {
+        const who = apart.hearts.get(id) ?? new Set<string>();
+        return {
+          item: itemView(latest, earliest.created, me, names, options),
+          ...photoParts(latest)!,
+          hearts: {
+            emoji: HEART,
+            count: who.size,
+            mine: who.has(me),
+            names: [...who].flatMap((key) => names.get(key) ?? []).sort(),
+            people: [...who].sort(),
+          },
+        };
+      });
+    return { threads: roots.map((r) => r.thread), photos, ghostContent, standIns };
   };
 
   if (options.roots !== undefined) {
@@ -534,6 +557,53 @@ export function buildThreads(
   }
 
   return finish();
+}
+
+/**
+ * The feed of its own that a piece of content belongs to, by its latest
+ * version, or `undefined` for what is in the threads. This is the one place
+ * that decides it: a kind of content with a tab of its own is added here.
+ */
+export function ownFeed(item: Item): "photos" | undefined {
+  return isPhoto(item) ? "photos" : undefined;
+}
+
+/**
+ * Takes out of `byContent` what belongs to a feed of its own, and whatever
+ * answers that at any depth: a reply or a reaction to a photo is in no list.
+ * Gives the photos, and for each who gave it a heart.
+ */
+function takeApart(byContent: Map<string, Content>): {
+  photos: Map<string, Content>;
+  hearts: Map<string, Set<string>>;
+} {
+  const photos = new Map([...byContent].filter(([, { latest }]) => ownFeed(latest) === "photos"));
+  const hearts = new Map<string, Set<string>>();
+  if (photos.size === 0) return { photos, hearts };
+  const answers = new Map<string, string[]>();
+  for (const [id, { latest }] of byContent) {
+    for (const ref of [latest.refs[0], latest.thread]) {
+      if (ref === undefined) continue;
+      const target = contentKey(ref);
+      const all = answers.get(target) ?? [];
+      answers.set(target, all);
+      all.push(id);
+    }
+  }
+  // A loop closes where an answer is found already.
+  const gone = new Set(photos.keys());
+  for (const id of gone) for (const answer of answers.get(id) ?? []) gone.add(answer);
+  for (const id of gone) {
+    const latest = byContent.get(id)?.latest;
+    byContent.delete(id);
+    if (latest === undefined || !isReaction(latest) || reactionEmoji(latest) !== HEART) continue;
+    const target = contentKey(latest.refs[0]!);
+    if (!photos.has(target)) continue;
+    const who = hearts.get(target) ?? new Set<string>();
+    hearts.set(target, who);
+    who.add(latest.key.author);
+  }
+  return { photos, hearts };
 }
 
 /** One person's acknowledgement of one piece of content, and whether its author confirmed it. */
@@ -736,7 +806,9 @@ function itemView(
 ): ItemView {
   const name = names.get(item.key.author);
   const text = asText(item);
-  const links = linkOf === undefined || item.to !== undefined || !isMarkdown(item) ? [] : linksIn(text ?? "");
+  // A photo's caption is text, so what looks like a link in it is none.
+  const plain = linkOf === undefined || item.to !== undefined || !isMarkdown(item) || isPhoto(item);
+  const links = plain ? [] : linksIn(text ?? "");
   const named = [...new Map(links.map((link) => [contentKey(link), link])).values()];
   return {
     key: formatRef(item.key),
@@ -758,10 +830,14 @@ function itemView(
 
 /**
  * `feed` with only the threads in which the post or any reply has `tag`,
- * each of them whole. A placeholder has no tags.
+ * each of them whole, and only the photos that have it. A placeholder has no tags.
  */
 export function withTag(feed: Feed, tag: string): Feed {
-  return { ...feed, threads: feed.threads.filter((thread) => hasTag(thread, tag)) };
+  return {
+    ...feed,
+    threads: feed.threads.filter((thread) => hasTag(thread, tag)),
+    photos: feed.photos.filter((photo) => photo.item.tags.includes(tag)),
+  };
 }
 
 function hasTag(thread: ThreadView, tag: string): boolean {

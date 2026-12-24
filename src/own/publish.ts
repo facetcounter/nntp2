@@ -29,6 +29,7 @@ import { buildIndex, INDEX } from "../indexfile.ts";
 import { isAcknowledgement } from "../acknowledgement.ts";
 import { isMotion, isResult, isVote } from "../ballot.ts";
 import { isReaction, type Item, readItem, reactionEmoji } from "../item.ts";
+import { isPhoto } from "../photos.ts";
 import type { Bytes } from "../keys.ts";
 import { isSealed } from "../private.ts";
 import type { Profile } from "../profile.ts";
@@ -292,7 +293,9 @@ function describe(file: string, items: ReadonlyMap<string, Item>): string {
     .trim()
     .replace(/\s+/g, " ");
   const start = [...text];
-  const kind = isMotion(item) ? "the vote you started" : `your ${item.refs.length > 0 ? "reply" : "post"}`;
+  const kind = isMotion(item)
+    ? "the vote you started"
+    : `your ${item.refs.length > 0 ? "reply" : isPhoto(item) ? "photo" : "post"}`;
   const what = `${kind} "${start.length > 60 ? start.slice(0, 60).join("") + "…" : text}"`;
   return item.key.version > 1 ? `an edit of ${what}` : what;
 }

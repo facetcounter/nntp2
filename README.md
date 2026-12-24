@@ -660,8 +660,7 @@ wrote, by its words. The app does not have it yet: it is
 
 A photo is one square picture with a short caption, in a feed of its own. It
 is a quieter place than the feed of posts, for someone who wants to share
-pictures and not to start a discussion. The app does not have it yet: it is
-[planned](plans/ready/photo-feed.md).
+pictures and not to start a discussion.
 
 1. **A photo is a picture, a caption and nothing more.** It has no title and
    answers nothing. The picture is cut square and made small enough for a
@@ -1164,7 +1163,7 @@ nntp2 connection move <name or public key> [<address>] [--yes]
                                                read a connection at their new address, and publish your profile
 nntp2 connection troubleshoot <name, public key or address>
                                                test what fetching needs, and say what to do
-nntp2 feed show [--tag <tag>]                  show what you and your connections wrote, or what is under one tag
+nntp2 feed show [--photos] [--tag <tag>]       show what you and your connections wrote, or their photos, or what is under one tag
 nntp2 feed search <words>... [--kind <kind>] [--by <name or public key>] [--tag <tag>] [--public] [--limit <n>]
                                                find what you and your connections wrote, the latest first
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
@@ -1181,6 +1180,8 @@ nntp2 post create [--title <t>] [-m <text>] [--image <file> --alt <description>]
                                                prints <public key>/<contentid>/1
 nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>]
                                                the same, for only those people, or only you
+nntp2 photo create --image <file> [--alt <description>] [-m <caption>]
+                                               sign a photo: one square picture, with a caption
 nntp2 reply create <ref> [-m <text>]           respond to an item
 nntp2 reaction create <ref> <emoji>            add a reaction
 nntp2 reaction remove <ref> <emoji>            take back a reaction of yours
@@ -1638,6 +1639,16 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     you has followed the other, what their profile says about you, and how often
     each answered the other. It reads only what is on disk. See
     [How well you know someone](#how-well-you-know-someone).
+23. `photo create` signs a photo, as "Photos" in the
+    [format](docs/format.md#photos) defines one. It takes a picture that is
+    ready: square, and at most 1080 pixels on a side. It does not cut or
+    change it, but for taking out what a camera wrote in the file, as
+    `post create` does. It refuses any other picture, and a caption of over 280
+    characters or of more than one paragraph. `feed show --photos` prints the
+    photos, the latest first: who, when and the key on one line, then what the
+    picture shows and the caption, each with a bar, and how many hearts it has.
+    With `--tag` it prints only those with the tag. A photo cannot be edited
+    with `item edit`. Remove it with `item remove` and post it again.
 
 ### The local app
 
@@ -1910,6 +1921,35 @@ which the post or any reply has that tag, as the feed shows them. It has them
 all, whichever connections you chose. With none it says "Nothing you read has
 this tag." The box for a post says that `#tags` work, and there is no other
 place to write one. `nntp2 feed show --tag <tag>` prints the same threads.
+
+The page of photos, which "Photos" in the header opens:
+
+1. At its top is the box for a new photo. "Choose a photo" takes a JPEG, PNG,
+   GIF or WebP file. The picture then shows under a square, with what falls
+   outside the square dimmed. Drag the picture, or press the arrow keys with
+   the frame chosen, to move it, and zoom in up to three times with "Zoom".
+2. Under the frame is a row of looks, each shown on your picture: None,
+   Faded, Sepia, Mono, Warm, Cool and Crossed. Choosing one shows it in the
+   frame at once, and saves nothing.
+3. A description of the photo is optional. The caption has at most 280
+   characters, in one paragraph, and its `#tags` work.
+4. "Post" cuts the square, puts the look on it, and saves it as a JPEG of at
+   most 1080 pixels on a side, never larger than the square was. Only that
+   file is sent to the server. The file you chose never leaves the page, and
+   is not in `me/`.
+5. Under the box are the photos of you and your connections, the latest first,
+   each with its author, the time, the picture, a heart and its caption. A
+   heart does not move a photo up. The heart is pressed when you gave one, and
+   says who else did. Your own photo has "Remove". There is no "Edit": remove
+   it and post it again.
+6. A tag in a caption opens the same page with only the photos that have it,
+   under "Photos tagged #bread", with "Show all" beside it. Choosing a
+   connection at the side shows only their photos, and with a tag too a photo
+   has to pass both.
+7. The page has colours of its own, the same in every theme: beige and brown,
+   with a small ribbon of four colours beside its heading and on each photo.
+8. No photo is among the posts, and no reply or other reaction to one shows
+   anywhere.
 
 The page of messages:
 

@@ -18,6 +18,7 @@ import {
   status,
   thread,
   unready,
+  photo,
 } from "./testing.tsx";
 
 vi.mock("./api.ts");
@@ -162,13 +163,43 @@ describe("once you are", () => {
     const { user } = await open();
     const nav = within(screen.getByRole("navigation"));
     const links = nav.getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual(["Posts", "Votes", "Messages", "Connections"]);
+    expect(links.map((a) => a.textContent)).toEqual(["Posts", "Votes", "Messages", "Photos", "Connections"]);
     const current = () => links.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent);
     expect(current()).toEqual(["Posts"]);
     await user.click(nav.getByRole("link", { name: "Votes" }));
     await waitFor(() => expect(current()).toEqual(["Votes"]));
     await user.click(screen.getByRole("link", { name: "Preferences" }));
     await waitFor(() => expect(current()).toEqual([]));
+  });
+
+  test("the photos are a page of their own, with a tag in its address, and choosing a connection stays on it", async () => {
+    const tagged = photo(BRIAN, "loaves", {
+      item: item(BRIAN, "loaves", { name: "brian", tags: ["bread"], files: [] }),
+      caption: "Proving #bread",
+    });
+    const { user } = await open({
+      connections: connections([connection(BRIAN, "brian"), connection(PHIL, "phil")]),
+      feed: { ...feed(thread(item(PHIL, "a-post"))), photos: [tagged, photo(PHIL, "rack")] },
+    });
+    await user.click(within(screen.getByRole("navigation")).getByRole("link", { name: "Photos" }));
+    await screen.findByRole("heading", { name: "Photos" });
+    expect(location.hash).toBe("#/photos");
+    expect(screen.getAllByTestId("photo")).toHaveLength(2);
+    expect(screen.getByText("The text of a-post").closest("main")!.hidden, "no post is among them").toBe(true);
+
+    await user.click(screen.getByRole("link", { name: "#bread" }));
+    await waitFor(() => expect(location.hash).toBe("#/photos/bread"));
+    await waitFor(() => expect(screen.getAllByTestId("photo")).toHaveLength(1));
+    expect(
+      within(screen.getByRole("navigation")).getByRole("link", { name: "Photos" }).getAttribute("aria-current"),
+    ).toBe("page");
+
+    await user.click(screen.getByRole("link", { name: "Show all" }));
+    await waitFor(() => expect(screen.getAllByTestId("photo")).toHaveLength(2));
+    await user.click(await screen.findByRole("button", { name: "phil" }));
+    await waitFor(() => expect(screen.getAllByTestId("photo")).toHaveLength(1));
+    expect(location.hash, "it does not go to the posts").toBe("#/photos");
+    expect(screen.getByText("The caption of rack")).toBeDefined();
   });
 
   test("there is no way to sign in to choose", async () => {

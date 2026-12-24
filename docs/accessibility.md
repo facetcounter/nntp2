@@ -60,6 +60,12 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     tag it is, and the focus goes to the page of the tag. Press "Posts" to go
     back, then open the address of a tag nobody used and find "Nothing you
     read has this tag."
+22. Press "Photos". Choose a picture, go to the frame with Tab, and move the
+    picture with the arrow keys: the frame says that they do. Change "Zoom",
+    choose a look with the arrow keys, describe the photo, write a caption and
+    post it, all without the mouse. Find the photo, give it a heart, and take
+    the heart back: the button says whether it is yours. Remove the photo, and
+    find the focus on the heading "Photos".
 
 With the keyboard, look for these:
 

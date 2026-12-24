@@ -145,7 +145,7 @@ export const VERBS: readonly Verb[] = [
     name: "feed show",
     changes: false,
     context: "reading",
-    does: "Builds your feed from your own tree and your connections' copies: threads, the latest activity first, with reactions counted. With a tag, it gives only the threads that have it.",
+    does: "Builds your feed from your own tree and your connections' copies: threads, the latest activity first, with reactions counted. With a tag, it gives only the threads and the photos that have it. Photos are in a list of their own, the latest first.",
   },
   {
     name: "feed search",
@@ -210,6 +210,12 @@ export const VERBS: readonly Verb[] = [
     changes: true,
     context: "signing",
     does: "Signs a new post, with a title if you like and up to four images. Nothing is published until you publish, unless you chose to publish at once.",
+  },
+  {
+    name: "photo create",
+    changes: true,
+    context: "signing",
+    does: "Signs a photo: one square picture of at most 1080 pixels on a side, with a short caption. It shows among the photos and not among the posts, and the only answer to it is a heart.",
   },
   {
     name: "reply create",

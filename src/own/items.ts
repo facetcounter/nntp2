@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { ACKNOWLEDGEMENT_TYPE, acknowledgementBody, isAcknowledgement } from "../acknowledgement.ts";
 import { exists } from "../files.ts";
-import { cleanImage, FILE_NAME, filesIn, ImageError, imageMarkdown, MAX_IMAGES } from "../image.ts";
+import { cleanImage, FILE_NAME, filesIn, ImageError, imageMarkdown, imageSize, MAX_IMAGES } from "../image.ts";
 import {
   canHaveTags,
   isEmoji,
@@ -23,6 +23,7 @@ import { isMessage, type Member } from "../message.ts";
 import type { Reader } from "../private.ts";
 import { ID, type Ref } from "../ref.ts";
 import { encryptionOf } from "../seal.ts";
+import { captionProblem, isPhoto, MAX_PHOTO_SIDE, PHOTOS_FEED } from "../photos.ts";
 import { tagsIn } from "../tags.ts";
 import { readTree, spareFiles } from "../tree.ts";
 import { isTrustmark, markedHash, textHash, TRUSTMARK_TYPE } from "../trustmark.ts";
@@ -118,7 +119,56 @@ export async function writeOwnPost(
   }
   const body =
     shown.length === 0 ? post.text : [post.text.trimEnd(), ...shown].filter((t) => t !== "").join("\n\n") + "\n";
+  return writeWithImages(meDir, identity, cleaned, {
+    ...(post.title === undefined ? {} : { title: post.title }),
+    tags: tagsIn(body),
+    files: [...cleaned.keys()],
+    ...(post.readers === undefined ? {} : { readers: post.readers }),
+    body: new TextEncoder().encode(body),
+  });
+}
 
+/**
+ * Signs a new photo: one square picture, then its caption. The picture is
+ * cleaned as that of a post is, and is not cut or changed: it has to be
+ * square and no larger than `MAX_PHOTO_SIDE` already. See "Photos" in
+ * docs/format.md. Throws `ImageError` for a picture or a caption that
+ * cannot be used.
+ */
+export async function writeOwnPhoto(
+  meDir: string,
+  identity: Identity,
+  photo: { readonly image: NewImage; readonly caption: string },
+): Promise<ItemKey> {
+  const problem = captionProblem(photo.caption);
+  if (problem !== undefined) throw new ImageError(problem);
+  const { width, height } = imageSize(photo.image.bytes);
+  if (width !== height) throw new ImageError(`a photo is square, and this picture is ${width} by ${height} pixels`);
+  if (width > MAX_PHOTO_SIDE) {
+    throw new ImageError(`a photo is at most ${MAX_PHOTO_SIDE} pixels on a side, and this picture is ${width}`);
+  }
+  const { name, bytes } = await cleanImage(photo.image.bytes);
+  const caption = photo.caption.trim();
+  const picture = imageMarkdown(name, photo.image.alt);
+  const body = caption === "" ? `${picture}\n` : `${picture}\n\n${caption}\n`;
+  return writeWithImages(meDir, identity, new Map([[name, bytes]]), {
+    feed: PHOTOS_FEED,
+    tags: tagsIn(caption),
+    files: [name],
+    body: new TextEncoder().encode(body),
+  });
+}
+
+/**
+ * Writes cleaned images, each under its name, just before the item that names
+ * them. If anything fails, nothing is left behind that this call wrote.
+ */
+async function writeWithImages(
+  meDir: string,
+  identity: Identity,
+  cleaned: ReadonlyMap<string, Uint8Array>,
+  item: NewItem,
+): Promise<ItemKey> {
   return changing(meDir, async () => {
     await keepOwnBytes(meDir, identity.publicKey);
     const dir = path.join(meDir, identity.publicKey, "files");
@@ -131,13 +181,7 @@ export async function writeOwnPost(
         if (!(await exists(file))) written.push(file);
         await replaceFile(meDir, file, bytes);
       }
-      return await writeOwnItem(meDir, identity, {
-        ...(post.title === undefined ? {} : { title: post.title }),
-        tags: tagsIn(body),
-        files: [...cleaned.keys()],
-        ...(post.readers === undefined ? {} : { readers: post.readers }),
-        body: new TextEncoder().encode(body),
-      });
+      return await writeOwnItem(meDir, identity, item);
     } catch (e) {
       for (const file of written) await fs.rm(file, { force: true });
       throw e;
@@ -256,6 +300,8 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     if (isAcknowledgement(latest))
       throw new Error("an acknowledgement cannot be edited. Remove it and acknowledge again.");
     if (isTrustmark(latest)) throw new Error("a trust mark cannot be edited. Remove it and mark the item again.");
+    // An edit could leave a picture that was never checked as a photo's is.
+    if (isPhoto(latest)) throw new Error("a photo cannot be edited. Remove it and post it again.");
     if ((latest.to === undefined) !== (change.readers === undefined)) {
       throw new Error("an edit cannot make private content public, or public content private");
     }
@@ -273,6 +319,7 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
       ...(latest.thread === undefined ? {} : { thread: latest.thread }),
       ...(canHaveTags(latest) ? { tags: tagsIn(text) } : {}),
       files: filesIn(text).filter((name) => known.has(name)),
+      ...(latest.feed === undefined ? {} : { feed: latest.feed }),
       ...(title === undefined ? {} : { title }),
       ...(change.readers === undefined ? {} : { readers: change.readers }),
       ...(change.members === undefined ? {} : { members: change.members }),

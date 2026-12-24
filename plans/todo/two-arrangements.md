@@ -168,7 +168,7 @@ above this one, which each screen names.
 6. **How much of the walkthrough runs twice.** Every scenario in both
    arrangements doubles its time and its upkeep. The other end is the
    scenarios of `--smoke` in both, and the rest side by side only.
-7. **Photos.** [photo-feed](../ready/photo-feed.md) adds a tab. If it is
+7. **Photos.** [photo-feed](../done/photo-feed.md) adds a tab. If it is
    built first, it is one more row in the table. If this is, it is built
    with the patterns.
 
