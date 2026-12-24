@@ -468,3 +468,17 @@ test("a photo that was edited by another tool keeps its place, and a ghost's pho
   );
   assert.deepEqual(feed.threads, []);
 });
+
+test("a link to an item in a photo's caption is worked out for nothing", async () => {
+  const [me, phil] = await Promise.all([newIdentity(), newIdentity()]);
+  const address = `nntp2:${phil.publicKey}/${"1".repeat(32)}`;
+  const linking = `See [the loaf](${address})`;
+  const post = await item(me, { created: "2026-01-01T00:00:00Z", body: text(linking) });
+  const captioned = await photo(me, linking, "2026-02-01T00:00:00Z");
+  const feed = buildFeed([post, captioned], me.publicKey, new Map(), {
+    linkOf: (ref) => ({ ref: `${ref.author}/${ref.id}`, author: ref.author }),
+  });
+  assert.equal(posts(feed)[0]!.links?.length, 1);
+  assert.equal(feed.photos[0]!.caption, linking);
+  assert.equal(feed.photos[0]!.item.links, undefined);
+});

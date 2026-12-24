@@ -11,7 +11,8 @@ import { config, root } from "./config.ts";
 import { DISCONNECTED } from "./connections.ts";
 import { shellHere } from "./files.ts";
 import { separateAddresses } from "./githubaddress.ts";
-import { addressWord, updateByHand } from "./shell.ts";
+import { withReferences } from "./links.ts";
+import { addressWord, copyKey, inTurnLines } from "./shell.ts";
 import { isStatic } from "./staticaddress.ts";
 import { hasMoved, MOVE_NOTE, oldPlaceNote, OTHERS_NOTE } from "./moving.ts";
 import { keepBytesOf } from "./own/bytes.ts";
@@ -56,13 +57,13 @@ import {
   connectionShow,
   connectionTroubleshoot,
 } from "./verbs/connection.ts";
-import { feedShow } from "./verbs/feed.ts";
+import { feedSearch, feedShow } from "./verbs/feed.ts";
 import { fileGet, fileRemove } from "./verbs/file.ts";
 import { NO_ADDRESS } from "./ghosts.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./verbs/ghost.ts";
 import { groupList, groupPull, groupResume, groupStop } from "./verbs/group.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
-import { itemEdit, itemRemove } from "./verbs/item.ts";
+import { itemEdit, itemFind, itemRemove } from "./verbs/item.ts";
 import { messageCreate } from "./verbs/message.ts";
 import { motionCreate, motionList, motionPull } from "./verbs/motion.ts";
 import { HEART } from "./photos.ts";
@@ -86,7 +87,7 @@ import {
   repositoryUpgrade,
   repositoryVerify,
 } from "./verbs/repository.ts";
-import { publishedUser, Refused, SETUP, type Verb } from "./verbs/verb.ts";
+import { keyProblem, publishedUser, Refused, SETUP, type Verb, WrongInput } from "./verbs/verb.ts";
 import type {
   Answers,
   AppState,
@@ -105,6 +106,7 @@ import type {
   MotionView,
   MovingView,
   PublishState,
+  SearchResults,
   Sent,
   Status,
   PhotoView,
@@ -161,6 +163,8 @@ function command<
     readonly args?: readonly Arg[];
     /** One more argument, which can be left out. */
     readonly last?: Last;
+    /** Whether every argument is part of the one in `args`, with a space between them. */
+    readonly joined?: true;
     readonly options?: O;
     /** The arguments and options as the usage shows them. */
     readonly usage?: string;
@@ -187,13 +191,14 @@ function command<
     usage: how.usage === undefined ? name : `${name} ${how.usage}`,
     does: how.does,
     async run(args, json) {
-      const given = parse<Arg, O, Last>(args, how.args ?? [], how.options, how.last);
+      const given = parse<Arg, O, Last>(args, how.args ?? [], how.options, how.last, how.joined);
       const input = how.read === undefined ? given : await how.read(given, json);
       if (input === undefined) return;
       const paths = { ...config, root };
       let result = await verb.run(paths, check(verb, input));
-      // With --json nothing is asked, and the question is in what is printed.
-      const again = json ? undefined : await how.asks?.(result, given);
+      // With --json nothing is asked, and the question is in what is printed. With --yes there is an answer already.
+      const answered = (given as { readonly yes?: unknown }).yes === true;
+      const again = json && !answered ? undefined : await how.asks?.(result, given);
       if (again === false) return;
       if (again !== undefined) result = await verb.run(paths, check(verb, again));
       // The bytes of an image are the one result that is not JSON.
@@ -271,6 +276,7 @@ function parse<Arg extends string, O extends Options, Last extends string>(
   names: readonly Arg[],
   options: O | undefined,
   last: Last | undefined,
+  joined = false,
 ): Given<Arg, O, Last> {
   let parsed;
   try {
@@ -278,7 +284,8 @@ function parse<Arg extends string, O extends Options, Last extends string>(
   } catch (e) {
     throw new UsageError(e instanceof Error ? e.message : String(e));
   }
-  const { values, positionals } = parsed;
+  const { values } = parsed;
+  const positionals = joined && parsed.positionals.length > 0 ? [parsed.positionals.join(" ")] : parsed.positionals;
   // How to print, and no part of the input.
   delete values.json;
   const all = [...names, ...(last === undefined ? [] : [last])];
@@ -363,8 +370,11 @@ const CONNECT_NOTES = `Check that this is the public key they gave you.
 ${CONNECTION_PUBLIC}`;
 
 /** Says what to run next, until the user is set up. */
-function sayNext({ stage }: Status): void {
-  if (stage !== "ready") say(`Next, run "${SETUP[stage]}".`);
+function sayNext({ stage, committedKey, keyFile, publicKey }: Status): void {
+  if (committedKey !== undefined) say(keyProblem(committedKey, keyFile, publicKey));
+  // Not at `wrong-key`: it would write over a key file that may be the only copy.
+  if (stage === "no-key" && committedKey !== undefined) say(`Next, run:\n\n${copyKey(keyFile, shellHere())}`);
+  else if (stage !== "ready" && stage !== "wrong-key") say(`Next, run "${SETUP[stage]}".`);
 }
 
 /** Says where the new clone is, and what is next. */
@@ -636,6 +646,17 @@ function sayGroup(group: GroupView): void {
   }
 }
 
+/** Prints what a search found: who wrote each and when, then the title or the line with a bar before it, then its key. */
+function sayFound({ results, found }: SearchResults): void {
+  if (found === 0) say("Nothing found");
+  for (const { kind, author, name, created, title, line, key, ...result } of results) {
+    say(`${kind}  ${name ?? startOf(author)}  ${created}${result.private ? "  (private)" : ""}`);
+    for (const part of wrap(clean(title ?? line), widthOf() - 4)) say(`  | ${part}`.trimEnd());
+    say(`  ${key}`);
+  }
+  if (found > results.length) say(`Showing the latest ${results.length} of ${found}. Add a word to see fewer.`);
+}
+
 /** Prints every group, the one with the latest message first. */
 function sayGroups({ groups }: Groups): void {
   if (groups.length === 0) say(`You have no messages. Send one with "nntp2 message create --with <who>".`);
@@ -700,7 +721,8 @@ function threadLines(
     const readers = whoCanRead(item);
     if (readers !== undefined) lines.push(`Private. ${readers}`);
     if (motion === undefined) {
-      const shown = [...(item.title === undefined ? [] : [item.title]), item.text?.trimEnd() ?? `[${item.type}]`];
+      const text = item.links === undefined ? item.text : withReferences(item.text!);
+      const shown = [...(item.title === undefined ? [] : [item.title]), text?.trimEnd() ?? `[${item.type}]`];
       for (const line of clean(shown.join("\n")).split("\n")) {
         for (const part of wrap(line, width - indent.length - 2)) lines.push(`| ${part}`.trimEnd());
       }
@@ -884,7 +906,7 @@ function sayApp(state: AppState): void {
   for (const u of updates) say(`  ${u.commit.slice(0, 12)}  ${u.date}  ${u.subject}`);
   if (blocked === undefined) return;
   say(`\n${blocked}`);
-  if (commands.length > 0) say(`Then run:\n\n${updateByHand(commands, state.shell)}`);
+  if (commands.length > 0) say(`Then run:\n\n${inTurnLines(commands, state.shell)}`);
 }
 
 /**
@@ -977,9 +999,21 @@ const COMMANDS: readonly Command[] = [
   command(repositoryCreate, {
     does: "make your content repository on GitHub, or with --host codeberg.org on Codeberg, if it is not there, and clone it into me/",
     args: ["name"],
-    options: { host: { type: "string" } },
-    usage: "<name> [--host github.com|codeberg.org]",
+    options: { host: { type: "string" }, yes: { type: "boolean" } },
+    usage: "<name> [--host github.com|codeberg.org] [--yes]",
+    async asks({ question, existing }, given) {
+      if (question === undefined || existing === undefined) return undefined;
+      const agreed = { ...given, confirm: true, shown: existing.publicKey };
+      if (given.yes === true) return agreed;
+      // With no terminal, `failed` gives the question.
+      if (!process.stdin.isTTY) return undefined;
+      if (await agrees(question, "continue as this identity")) return agreed;
+      const other = existing.keyHere === undefined ? "start a new identity" : `use the key ${existing.keyHere}`;
+      say(`Nothing was changed. To ${other}, run "nntp2 repository create" with another name.`);
+      return false;
+    },
     print(status) {
+      if (status.question !== undefined) return;
       say(
         status.created
           ? `Made ${status.location}, public and empty.`
@@ -987,6 +1021,10 @@ const COMMANDS: readonly Command[] = [
       );
       sayCloned(status);
     },
+    failed: ({ question }) =>
+      question === undefined
+        ? undefined
+        : `nothing was changed. ${question} Pass --yes to do that, or give another name.`,
   }),
   command(repositoryInit, {
     does: "clone a content repository that you made yourself into me/, or set up a static host",
@@ -1243,6 +1281,20 @@ const COMMANDS: readonly Command[] = [
       }
       sayMoved(moved);
     },
+  }),
+  command(feedSearch, {
+    does: "find what you and your connections wrote by its words, the latest first",
+    args: ["words"],
+    joined: true,
+    options: {
+      kind: { type: "string" },
+      by: { type: "string" },
+      tag: { type: "string" },
+      public: { type: "boolean" },
+      limit: { type: "string" },
+    },
+    usage: "<words>... [--kind <kind>] [--by <name or public key>] [--tag <tag>] [--public] [--limit <n>]",
+    print: sayFound,
   }),
 
   command(ghostList, {
@@ -1592,6 +1644,17 @@ const COMMANDS: readonly Command[] = [
     },
   }),
 
+  command(itemFind, {
+    does: "read one item that a link names and you do not have, from its author's repository, and keep no copy",
+    args: ["ref"],
+    usage: "<public key>/<contentid>",
+    print({ item, link }) {
+      if (item !== undefined) say(threadLines({ item, replies: [], reactions: [] }, widthOf()).join("\n"));
+      else if (link.private) say(`A private item by ${link.name ?? startOf(link.author)}.`);
+    },
+    failed: ({ link }) => link.missing && (link.missing.problem ?? NO_ADDRESS),
+  }),
+
   command(fileGet, {
     does: "write an image from a post to stdout, or to a file",
     args: ["author", "name"],
@@ -1658,7 +1721,7 @@ async function main([thing, action, ...args]: string[]): Promise<void> {
     await found.run(args, json);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    process.exitCode = e instanceof UsageError ? 2 : 1;
+    process.exitCode = e instanceof UsageError || e instanceof WrongInput ? 2 : 1;
     if (json) {
       console.error(JSON.stringify({ error: message }));
       return;

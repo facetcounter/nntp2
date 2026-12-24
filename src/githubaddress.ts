@@ -3,7 +3,7 @@
  * in, the one people read you at and the one you push to, and what someone may
  * type to say whom they want to read. Runs in a browser.
  */
-import { addressWord, type Shell, shellWord } from "./shell.ts";
+import { addressWord, inTurnLines, type Shell, shellWord } from "./shell.ts";
 import { filesAt, isStatic } from "./staticaddress.ts";
 
 export interface GitHubRepository {
@@ -153,7 +153,10 @@ export function ownAddresses(given: string, push?: string): OwnAddresses {
 /** The commands that give the clone at `meDir`, whose `origin` is the SSH address `origin`, an address to be read at. */
 export function separateAddresses(meDir: string, origin: string, shell: Shell): string {
   const [dir, address] = [shellWord(meDir, shell), addressWord(origin, shell)];
-  return `cd ${dir}\ngit remote set-url --push origin ${address}\ngit remote set-url origin <the HTTPS address>`;
+  return inTurnLines(
+    [`cd ${dir}`, `git remote set-url --push origin ${address}`, "git remote set-url origin <the HTTPS address>"],
+    shell,
+  );
 }
 
 /** Whom someone wants to read: an account on GitHub, or the git address of a repository anywhere. */

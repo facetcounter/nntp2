@@ -27,6 +27,7 @@ describe("before you are set up", () => {
   test.each([
     ["no-repo", "Choose a handle"],
     ["no-key", "Set up your key"],
+    ["wrong-key", "This is another identity's key"],
     ["no-profile", "Make your profile"],
     ["not-published", "Publish your profile"],
   ] as const)("at %s every page is the profile page, with the first step that is not done", async (stage, step) => {

@@ -6,7 +6,7 @@ import type { Connection, Profile, Trust } from "./profile.ts";
 import type { Shell } from "./shell.ts";
 
 /** How far a user has got with setting up their content repository. */
-export type Stage = "no-repo" | "no-key" | "no-profile" | "not-published" | "ready";
+export type Stage = "no-repo" | "no-key" | "wrong-key" | "no-profile" | "not-published" | "ready";
 
 /** When what the user writes is published: when they ask for it, or with each thing they do. */
 export type Publishes = "on-demand" | "at-once";
@@ -22,6 +22,12 @@ export interface Status {
   /** For the commands that the page shows. The browser can be on another system, and must not guess. */
   readonly shell: Shell;
   readonly publicKey?: string;
+  /**
+   * The public key whose tree is committed in the content repository, when the
+   * key file is missing or is for another key. Set only at `no-key` and
+   * `wrong-key`, and only when there is exactly one tree.
+   */
+  readonly committedKey?: string;
   readonly profile?: Profile;
   /** The address people read you at. Absent when the content repository has no `origin`, or none that gives one. */
   readonly location?: string;
@@ -95,6 +101,19 @@ export interface CreatedRepository extends Status {
   readonly created: boolean;
   /** The host's name, such as "GitHub". */
   readonly host: string;
+  /** Set when nothing was changed, because the repository holds an identity. `confirm`, with its key as `shown`, is a yes. */
+  readonly question?: string;
+  /** Set beside `question`: the identity that is there. */
+  readonly existing?: ExistingIdentity;
+}
+
+/** The identity that a repository on a host holds already. */
+export interface ExistingIdentity {
+  /** The repository, as `<account>/<name>`. */
+  readonly repository: string;
+  readonly publicKey: string;
+  /** The public key of the key file on this computer, when there is one. It is another. */
+  readonly keyHere?: string;
 }
 
 export interface ConnectionView {
@@ -370,6 +389,8 @@ export interface ItemView {
   readonly tags: readonly string[];
   /** The files it may show, by name. They are in the author's `files/`. */
   readonly files: readonly string[];
+  /** What each link to an item in its text names, each item once. Absent when it has none, and on what is private. */
+  readonly links?: readonly LinkView[];
   /** Set when only some people can read it. */
   readonly private?: PrivateView;
   /** Whether any version of it was published. Only on your own. */
@@ -378,6 +399,54 @@ export interface ItemView {
   readonly ghost?: true;
   /** What the author of the post it was found under calls a ghost, when that person follows them. */
   readonly followed?: FollowerView;
+}
+
+/**
+ * What a link in an item's text names, as the reader has it now: one of
+ * `item`, `private` and `missing`. See "Links to items" in docs/format.md.
+ */
+export interface LinkView {
+  /** `<public key>/<contentid>` of what it names. */
+  readonly ref: string;
+  /** The public key of its author, and what you call them if you have a name for them. */
+  readonly author: string;
+  readonly name?: string;
+  readonly item?: LinkedItem;
+  /** Set when it is private, whether you can read it or not. Nothing else is said of it. */
+  readonly private?: true;
+  readonly missing?: MissingLink;
+}
+
+/** As much of an item as a link to it shows. */
+export interface LinkedItem {
+  readonly kind: "post" | "reply" | "vote";
+  /** When the earliest version you have was made, as its author claims. */
+  readonly created: string;
+  readonly title?: string;
+  /** The first words of its text, without marks and images. */
+  readonly start?: string;
+  /** Set when its author is a ghost, with who of your connections follows them. */
+  readonly ghost?: true;
+  readonly followed?: FollowerView;
+  /** Set when only `item find` has read it. It is in no thread, so it cannot be opened. */
+  readonly foundOnly?: true;
+}
+
+/** Why there is nothing to show for a link. */
+export interface MissingLink {
+  /** Whether you or a connection says where its author publishes, so that it can be fetched. */
+  readonly located: boolean;
+  /** Why the last `item find` did not find it. */
+  readonly problem?: string;
+}
+
+/** What `item find` gives. */
+export interface FoundItem {
+  /** The item. Absent when it is private or was not found, which `link` says. */
+  readonly item?: ItemView;
+  /** What a link to it shows from now on. */
+  readonly link: LinkView;
+  readonly feed: Feed;
 }
 
 /** Someone you know whose profile has a `connection` line for a ghost, and what that line calls them. */
@@ -713,6 +782,40 @@ export interface GroupView {
 export interface Groups {
   /** The one with the latest message first. */
   readonly groups: readonly GroupView[];
+}
+
+/** What a search can be narrowed to. Nothing is an offer, an event or a photo yet: a type that this code does not know is a post. */
+export type SearchKind = "post" | "reply" | "offer" | "event" | "photo" | "message";
+
+/** One thing that a search found. */
+export interface SearchResult {
+  readonly kind: SearchKind;
+  /** `<public key>/<contentid>/<version>` of the version shown. */
+  readonly key: string;
+  /** The author's public key. */
+  readonly author: string;
+  /** What you call the author, if you have a name for them. */
+  readonly name?: string;
+  readonly mine: boolean;
+  /** When the earliest version you have was made, as the author claims. */
+  readonly created: string;
+  /** Set when only some people can read it, as with every message. */
+  readonly private?: true;
+  readonly title?: string;
+  /** The id of the group that a message is in, where it opens. */
+  readonly group?: string;
+  /** A part of its text on one line, around the first match, or its start. Empty when it has no text. */
+  readonly line: string;
+  /** Where in `line` each match starts and ends. */
+  readonly marks: readonly (readonly [start: number, end: number])[];
+}
+
+/** What a search found. */
+export interface SearchResults {
+  /** The latest first. */
+  readonly results: readonly SearchResult[];
+  /** How many matched, with those that are not in `results`. */
+  readonly found: number;
 }
 
 /** What sending a message gives. */

@@ -182,3 +182,37 @@ make a new repository with another name instead.
    another such checkout, another handle makes a new, empty repository.
 2. A key file made elsewhere, put in the same `me/`, shows the wrong-key step.
 3. `npm run check` passes.
+
+## Result
+
+Built as planned.
+
+1. `src/own/repository.ts`: `ownStatus` gives `committedKey` and the stage
+   `wrong-key`, through `otherOwner`. `initRepository` looks at the clone before
+   it is moved into place, and throws `HoldsIdentity` when `repository create`
+   has to ask.
+2. `src/own/keyfile.ts`: `committedKeys`, and `createKeyFile` refuses for a
+   repository that belongs to someone.
+3. `src/verbs/`: `repository create` takes `confirm` and `shown`, and gives
+   `question` and `existing`. `identityOf` refuses at `wrong-key`, so every verb
+   that signs does. `repository test` treats `wrong-key` as `no-key`.
+4. `src/cli.ts`: the question, `--yes`, and the next step for both cases.
+5. `app/web/Profile.tsx`: `ExistingIdentity`, `CopyKey` and `WrongKey`.
+6. The README, the walkthrough, `site/verbs.ts`, and the keys-and-encryption,
+   app, verbs and commands skills.
+
+Differences from the plan:
+
+1. `SETUP` has no entry for `wrong-key`. Each of its entries is a command to
+   run, and no command puts a key file in place. `keyProblem` in
+   `src/verbs/verb.ts` says what to do instead, here and at `no-key`.
+2. `existing` also has `keyHere`, the public key of the key file on this
+   computer, which the question needs for "Use the key on this computer".
+3. `committedKey` is set at `no-key` and `wrong-key`, and never at `no-profile`,
+   where it could only be the user's own key.
+4. `copyKey` moved from `app/web/commands.ts` to `src/shell.ts`, because the
+   command line prints it too.
+5. The wrong-key step shows no copy command. It would write over a key file that
+   may be the only copy, so the step says to keep that file somewhere else first.
+6. `--json` with `--yes` answers the question. A script could not say yes
+   otherwise without calling the route.

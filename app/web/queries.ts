@@ -16,6 +16,7 @@ import type {
   AppState,
   Connections,
   Feed,
+  FoundItem,
   Groups,
   PublishState,
   SentMessage,
@@ -128,7 +129,7 @@ export const useCreateRepository = () =>
   useChange(STATUS, api.createRepository, {
     doing: "Setting up your content repository…",
     failed: "Could not set up your content repository.",
-    done: "Your content repository is ready.",
+    done: ({ question }) => (question === undefined ? "Your content repository is ready." : "Nothing was changed yet."),
   });
 export const useInit = () =>
   useChange(STATUS, api.init, {
@@ -467,8 +468,11 @@ function usePullGroups() {
   });
 }
 
-/** Looks for a new version. One that fails is no error of the fetch that it came with, and changes nothing. */
-async function checkQuietly(client: QueryClient): Promise<void> {
+/**
+ * Looks for a new version when the user did not ask: as the app opens, and with
+ * a fetch. One that fails is no error, and changes nothing.
+ */
+export async function checkQuietly(client: QueryClient): Promise<void> {
   try {
     await replace(client, APP, await api.checkApp());
   } catch {
@@ -713,6 +717,24 @@ export const useFindGhost = (then: (feed: Feed) => void) =>
     { doing: "Looking for the reply…", failed: "Could not look for the reply.", done: "Looked for the reply." },
     { mutationKey: GHOSTS, then },
   );
+/** Reads an item that a link names. As a lookup of a reply, it changes nothing of yours. */
+export function useFindItem() {
+  const client = useQueryClient();
+  const words: Words<FoundItem> = {
+    doing: "Fetching the item…",
+    failed: "Could not fetch the item.",
+    done: ({ link }) => (link.missing === undefined ? "Fetched the item." : "The item was not found."),
+  };
+  return useMutation({
+    mutationKey: GHOSTS,
+    meta: { ...words },
+    mutationFn: (ref: string) => api.findItem(ref),
+    onSuccess: async ({ feed }) => {
+      await replace(client, FEED, feed);
+      void client.invalidateQueries({ queryKey: GHOSTS });
+    },
+  });
+}
 export const useHideGhosts = () =>
   useChange(
     FEED,

@@ -67,6 +67,9 @@ function photoTagOf(hash: string): string | undefined {
   return isTag(tag) ? tag : undefined;
 }
 
+/** The address of one item, `<public key>/<contentid>`, where it is among the others. */
+export const itemPage = (ref: string): string => `#/item/${ref}`;
+
 function useHash(): string {
   return useSyncExternalStore(
     (changed) => {

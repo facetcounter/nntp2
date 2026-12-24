@@ -215,7 +215,10 @@ test("identity show says how to give people an address when there is only an SSH
   const me = repo();
   git(me, "remote", "add", "origin", "git@gitlab.com:a/b.git");
   const { out } = nntp2(me, "identity", "show");
-  assert.match(out, /git remote set-url --push origin git@gitlab\.com:a\/b\.git\ngit remote set-url origin </);
+  assert.match(
+    out,
+    /git remote set-url --push origin git@gitlab\.com:a\/b\.git( &&\n|; if \(\$\?\) { )git remote set-url origin </,
+  );
 });
 
 test("no command takes a git mode", () => {
@@ -342,6 +345,47 @@ test("before there is a key, identity show says how to make one, and identity se
   const set = nntp2(me, "identity", "set", "--handle", "brianKantor");
   assert.equal(set.status, 1);
   assert.match(set.err, /nntp2 identity create/);
+});
+
+test("in a repository that holds an identity, no key is made, and one for another identity signs nothing", async () => {
+  const brian = await helpers.publishedUser("brianKantor");
+  const owner = brian.identity.publicKey;
+  const me = newMe();
+  const init = nntp2(me, "repository", "init", brian.url);
+  assert.equal(init.status, 0, init.err);
+  const keyFile = path.join(me, "identity.key");
+  const shown = nntp2(me, "identity", "show");
+  for (const out of [init.out, shown.out]) {
+    assert.ok(out.includes(owner));
+    assert.match(out, /Next, run:\n\ncd .*( &&\n|; if \(\$\?\) { )cp <your backup> identity\.key/);
+    assert.doesNotMatch(out, /identity create/);
+  }
+  for (const args of [["create"], ["set", "--handle", "philLapsley"]]) {
+    const refused = nntp2(me, "identity", ...args);
+    assert.equal(refused.status, 1);
+    assert.ok(refused.err.includes(owner) && refused.err.includes(keyFile), refused.err);
+    assert.doesNotMatch(refused.err, /Run "nntp2 identity create"/);
+    assert.ok(!fs.existsSync(keyFile));
+  }
+
+  // A key made elsewhere.
+  const other = repo();
+  assert.equal(nntp2(other, "identity", "create").status, 0);
+  fs.copyFileSync(path.join(other, "identity.key"), keyFile);
+  const { publicKey } = await loadIdentity(fs.readFileSync(keyFile, "utf8").trim());
+  const wrong = nntp2(me, "identity", "show");
+  assert.ok(wrong.out.includes(owner) && wrong.out.includes(publicKey));
+  assert.doesNotMatch(wrong.out, /cp <your backup>/, "that would write over the key file");
+  for (const args of [
+    ["identity", "set", "--handle", "philLapsley", "--yes"],
+    ["post", "create", "-m", "Hello"],
+    ["repository", "changes"],
+  ]) {
+    const refused = nntp2(me, ...args);
+    assert.equal(refused.status, 1);
+    assert.ok(refused.err.includes(owner) && refused.err.includes(publicKey), refused.err);
+  }
+  assert.ok(!fs.existsSync(path.join(me, publicKey)));
 });
 
 /** The number of commits in `me`, or 0 before the first. */

@@ -11,12 +11,12 @@ import {
   connectionShow,
   connectionTroubleshoot,
 } from "./connection.ts";
-import { feedShow } from "./feed.ts";
+import { feedSearch, feedShow } from "./feed.ts";
 import { fileGet, fileRemove } from "./file.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./ghost.ts";
 import { groupList, groupPull, groupResume, groupStop } from "./group.ts";
 import { identityCreate, identitySet, identityShow } from "./identity.ts";
-import { itemEdit, itemRemove } from "./item.ts";
+import { itemEdit, itemFind, itemRemove } from "./item.ts";
 import { messageCreate } from "./message.ts";
 import { motionCreate, motionList, motionPull } from "./motion.ts";
 import { photoCreate } from "./photo.ts";
@@ -65,6 +65,7 @@ export const VERBS: readonly Verb[] = [
   connectionMove,
   connectionTroubleshoot,
   feedShow,
+  feedSearch,
   ghostList,
   ghostPreview,
   ghostCheck,
@@ -90,6 +91,7 @@ export const VERBS: readonly Verb[] = [
   resultCreate,
   itemEdit,
   itemRemove,
+  itemFind,
   fileGet,
   fileRemove,
   appShow,

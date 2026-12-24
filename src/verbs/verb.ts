@@ -4,16 +4,17 @@
  * route in `app/api.ts` both call it. See the verbs skill.
  */
 import { readingElsewhere } from "../connections.ts";
+import { exists } from "../files.ts";
 import { isPublished, isRepository } from "../git.ts";
 import type { Identity } from "../keys.ts";
 import type { Profile } from "../profile.ts";
 import { NewerFormat } from "../signed.ts";
 import { keepBytesOf } from "../own/bytes.ts";
-import { loadKeyFile } from "../own/keyfile.ts";
+import { committedKeys, loadKeyFile, needsKeyOf } from "../own/keyfile.ts";
 import { Busy } from "../own/lock.ts";
 import { movingNow, toldOldPlace } from "../own/place.ts";
 import { readOwnProfile } from "../own/profile.ts";
-import { ownStatus } from "../own/repository.ts";
+import { otherOwner, ownStatus } from "../own/repository.ts";
 import type { MovingView, Stage, Status } from "../views.ts";
 
 /** Where the user's files are. */
@@ -33,6 +34,9 @@ export interface Paths {
 
 /** Something the user can fix. The message says what. */
 export class Refused extends Error {}
+
+/** Refused because of what was given, when only the disk could tell. A command exits with 2, as for any wrong argument. */
+export class WrongInput extends Refused {}
 
 /** Refused because what was asked for is not there. */
 export class NotFound extends Refused {}
@@ -99,13 +103,27 @@ export async function refusing<T>(work: Promise<T>, ...kinds: (new (message: str
   }
 }
 
-/** The command that does each step of setting up. */
-export const SETUP: Readonly<Record<Exclude<Stage, "ready">, string>> = {
+/**
+ * The command that does each step of setting up. No command puts a key file in
+ * place: at `wrong-key`, and at `no-key` in a repository that belongs to
+ * someone, `keyProblem` says what to do.
+ */
+export const SETUP: Readonly<Record<Exclude<Stage, "ready" | "wrong-key">, string>> = {
   "no-repo": "nntp2 repository create <handle>-nntp2",
   "no-key": "nntp2 identity create",
   "no-profile": "nntp2 identity set --handle <h>",
   "not-published": "nntp2 repository publish --only profile",
 };
+
+/** What to do when the content repository belongs to `owner`, and the key file is missing or is that of `publicKey`. */
+export function keyProblem(owner: string, keyFile: string, publicKey?: string): string {
+  if (publicKey === undefined) return needsKeyOf(owner, keyFile);
+  return (
+    `The key file ${keyFile} is for ${publicKey}, and this content repository holds the identity ${owner}. ` +
+    "Keep that key file somewhere else, outside the content repository, because it may be the only copy. " +
+    `Then copy the key file of ${owner} to ${keyFile}.`
+  );
+}
 
 /** Who the user is, and how far setting up has got. */
 export async function statusOf(paths: Paths): Promise<Status> {
@@ -134,13 +152,21 @@ async function movingOf(
   };
 }
 
-/** The user's identity. Refuses before there is a content repository with a key. Does not read the profile. */
+/** The user's identity. Refuses before there is a content repository with its own key. Does not read the profile. */
 export async function identityOf(paths: Paths): Promise<Identity> {
   // Without its own repository, git would find the one that holds `meDir`.
   if (!isRepository(paths.meDir)) {
     throw new Refused(`there is no content repository at ${paths.meDir}. Run "${SETUP["no-repo"]}" first.`);
   }
-  return refusing(loadKeyFile(paths.keyFile));
+  const { meDir, keyFile } = paths;
+  if (!(await exists(keyFile))) {
+    const [owner, ...more] = committedKeys(meDir);
+    if (owner !== undefined && more.length === 0) throw new Refused(keyProblem(owner, keyFile));
+  }
+  const identity = await refusing(loadKeyFile(keyFile));
+  const owner = await otherOwner(meDir, identity.publicKey);
+  if (owner !== undefined) throw new Refused(keyProblem(owner, keyFile, identity.publicKey));
+  return identity;
 }
 
 /**

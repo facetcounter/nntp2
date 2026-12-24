@@ -35,7 +35,9 @@ promise below holds. The user can ask for it with `/crypto-review`.
    sends every commit, and one keeps the key after a later one removes it.
    Before a push, call `keyInUnpushed` for the commit, and push that commit by
    its hash. `createKeyFile` adds the `.gitignore` entry and runs
-   `checkKeyIgnored` before it writes the key.
+   `checkKeyIgnored` before it writes the key. Ask `keyPathIn` whether the key
+   file is in the content repository, and never compare the two paths as text:
+   either can go through a symbolic link.
 4. Never write the secret anywhere else. Not in logs, error messages, test
    output, the profile, an item, or any other file.
 5. Never overwrite an existing key file. A lost secret is a lost identity,
@@ -47,7 +49,13 @@ promise below holds. The user can ask for it with `/crypto-review`.
    empty, and the secret is written after that. If it fails, there is no key
    file. Keep the file open in between, so that nobody can put another in its
    place.
-7. Tests make their own identities with `newIdentity`. Never read the real
+7. Never make a key for a content repository that belongs to another one. Nobody
+   can connect to a repository with two users. `createKeyFile` refuses when any
+   `<public key>/` tree is committed. A key file for another key than the
+   committed tree is the stage `wrong-key`, and `identityOf` refuses there, so
+   that nothing is signed with it. Do not show a command that writes over that
+   file: it may be the only copy.
+8. Tests make their own identities with `newIdentity`. Never read the real
    key file in a test.
 
 ## Signing and verifying

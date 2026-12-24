@@ -184,7 +184,9 @@ the copies, `src/ghosts.ts` says whose, and `buildThreads` in `src/feed.ts` deci
    copy of each would be a copy of everything they wrote. `ghost find` runs it
    only for a stand-in that the feed has, so that a page cannot make the app read
    an address it chose. Verify each file as that item by that key, and count
-   what is private, a message or a reaction as not found.
+   what is private, a message or a reaction as not found. `fetchItem` reads the
+   one item that a link names in the same way, for `item find`. The address comes
+   only from the user's or a connection's lines, never from the link or the page.
 8. `buildThreads` places a stand-in by the `thread` of public answers by the user
    or a connection, and only while the chain of `ref` headers has a gap. Never
    let a `thread` move something whose chain is whole, and never take one from a

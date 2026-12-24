@@ -53,8 +53,8 @@ does is in "The local app" in the [README](../../../README.md).
    and only the commit that they saw. New code can read the key file. `app
    update` therefore takes the whole hash from the page and refuses when it is
    no longer the newest one known. Never update as a side effect of anything
-   else. Looking for a new version with a fetch is fine, because it runs
-   nothing.
+   else. Looking for a new version as the app opens or with a fetch is fine,
+   because it runs nothing.
 6. Start the app again with `startEnv` from `src/config.ts`, and never with
    `process.env`, which holds the secrets from `.env` by then. One that is set
    wins over the file, so the app would keep an old token.
@@ -109,7 +109,8 @@ does is in "The local app" in the [README](../../../README.md).
 1. Show the first setup step that is not done, as `ownStatus` reports it,
    on the profile page, and send the user there from any other page but
    Preferences. Do not let them skip ahead: nothing else works before the
-   steps are done. The last step is `not-published`: a profile that is saved
+   steps are done. When the repository holds an identity already, `committedKey`
+   says whose, and the key step offers no new one. The last step is `not-published`: a profile that is saved
    and did not reach the host, since nobody could find out who wrote what came
    after it. What Preferences holds, such as the look, may be what
    someone needs to get past the step they are on.
@@ -119,8 +120,9 @@ does is in "The local app" in the [README](../../../README.md).
    knows and the browser must not guess. `src/shell.ts` has the parts, and
    the messages from `src/` use them too, with `shellHere`. Quote a path with
    `shellWord`, and an address with `addressWord`, because someone else may
-   have written it. Join commands with `inTurn`: Windows PowerShell has no
-   `&&`, and after a `;` the next one runs although a `cd` failed.
+   have written it. Join commands with `inTurn`, or with `inTurnLines`
+   for a block of them: after a new line or a `;` the next one runs although a
+   `cd` failed, and Windows PowerShell has no `&&`.
 3. Say when something is saved but not published. `SyncBar`, the
    status line under the header, does this. Commit and push what they wrote only when the user
    presses "Publish" or "Fetch and publish", never as a side effect of
@@ -218,9 +220,11 @@ does is in "The local app" in the [README](../../../README.md).
 21. Say beside any box that writes something private who can read it, and who
    is left out: `ChooseReaders` and `SameReaders` in `app/web/Readers.tsx`.
    Take the words from `src/privacy.ts`, which the command line uses too.
-22. Look for a new version of nntp2 only with a fetch or when the user presses
-   "Check for updates", and never when the app opens: that would tell the host
-   each time someone opens it. One that fails with a fetch is no error.
+22. Look for a new version of nntp2 once when the app opens, with a fetch, and
+   when the user presses "Check for updates". Without the first, the app offers
+   the version it last saw, which can be days old. It tells the host of nntp2's
+   code each time someone opens the app, so do not look at any other time.
+   Only one that the user asked for shows an error when it fails.
 23. Keep `app/web/Update.tsx` on every screen, also before the user
    is set up and under an error of the status. A profile in a newer format
    leaves nothing else that works, and an update is what puts it right.
@@ -285,6 +289,11 @@ does is in "The local app" in the [README](../../../README.md).
    mode or a switch for it: a user publishes to one place. List only what works.
    Name no place on the "Publish" button. The question before a publish says
    where it goes.
+36. Make a link or a card of an `nntp2:` address only through
+   `app/web/remarkLinks.ts`, and only for an item in `links` of the `ItemView`.
+   `safeUrl` refuses the address, so any other shows as its words. A card, in
+   `app/web/ItemCard.tsx`, shows text and never Markdown, so that no card is in
+   another. Fetch a missing item only after a press on "Try to fetch".
 
 ## Ghosts
 

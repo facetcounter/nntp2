@@ -79,7 +79,9 @@ the local app's API are two ways to call them, and a script is a third.
 6. The route is `/api/<thing>/<action>`, with `GET` for a verb that only
    reads the disk and `POST` for one that changes something or uses the
    network. A `GET` takes its input from the query string, as in
-   `/api/ghost/list?connection=philLapsley`. `file get` has its input
+   `/api/ghost/list?connection=philLapsley`. Everything in it is text, so the
+   `input` of such a verb also takes a number or a yes as text, as `feed search`
+   does. `file get` has its input
    in the path, `/api/file/get/<public key>/<name>`, so that an `img` can name
    it.
 7. `repository publish` must have `confirm: true` in its input, and refuses
@@ -93,7 +95,10 @@ the local app's API are two ways to call them, and a script is a third.
    something changes nothing and gives a `question` in its result, as
    `connection move` does. `confirm: true` in the input is a yes. The command
    asks through `asks`, and the app shows the question. Do not publish after a
-   result with a question: nothing was changed.
+   result with a question: nothing was changed. When the yes is for something
+   that can be another by the next call, take what the user saw as `shown`, and
+   ask again when it differs, as `repository create` does with the public key of
+   the identity that a repository holds.
 9. `atOnce: true` in place of `confirm` and `shown` publishes everything that is
    saved. It is refused unless the user chose "at once", which is in `me/`, so a
    stray request cannot publish for someone who did not. That choice was their yes
@@ -145,7 +150,9 @@ the local app's API are two ways to call them, and a script is a third.
    is a 500. `NotFound` is a `Refused` that a route answers with 404.
 2. Check what can be checked from the input alone in `input`, and what needs
    the disk in `run`. A command exits with `2` for the first, because its
-   arguments are wrong, and with `1` for the second.
+   arguments are wrong, and with `1` for the second. Throw `WrongInput` in `run`
+   when what was given is wrong and only the disk could tell, as for a link to a
+   private item. A command exits with `2` for that too.
 3. Refuse a field that the verb does not know, with `onlyFields`, when someone
    who sends it would think that it did something.
 4. Start `run` with `publishedUser` when the verb changes what the user wrote

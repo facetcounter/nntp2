@@ -24,7 +24,7 @@ export const VERBS: readonly Verb[] = [
     name: "identity create",
     changes: true,
     context: "identity",
-    does: "Makes your key pair and writes the private key to one file on your machine. It never overwrites a key that is there.",
+    does: "Makes your key pair and writes the private key to one file on your machine. It never overwrites a key that is there, and makes none for a repository that holds an identity already.",
   },
   {
     name: "identity show",
@@ -40,7 +40,7 @@ export const VERBS: readonly Verb[] = [
   {
     name: "repository create",
     changes: true,
-    does: "Makes a public repository for your content in your GitHub account, unless it is there already, and clones it to your machine.",
+    does: "Makes a public repository for your content in your GitHub account, unless it is there already, and clones it to your machine. When it holds an identity whose key is not on this machine, it asks before it goes on.",
   },
   {
     name: "repository init",
@@ -146,6 +146,12 @@ export const VERBS: readonly Verb[] = [
     changes: false,
     context: "reading",
     does: "Builds your feed from your own tree and your connections' copies: threads, the latest activity first, with reactions counted. With a tag, it gives only the threads and the photos that have it. Photos are in a list of their own, the latest first.",
+  },
+  {
+    name: "feed search",
+    changes: false,
+    context: "reading",
+    does: "Finds what you and your connections wrote by its words, also in the private posts and messages that you can open, the latest first. It keeps no index.",
   },
   {
     name: "ghost list",
@@ -294,6 +300,12 @@ export const VERBS: readonly Verb[] = [
     changes: true,
     context: "removing",
     does: "Deletes your own content from your tree, every version or one. It says whether it was ever published: then copies may remain.",
+  },
+  {
+    name: "item find",
+    changes: false,
+    context: "reading",
+    does: "Reads one item that a link names and you do not have from its author's repository, after you ask, and checks it. It keeps no copy.",
   },
   {
     name: "file get",

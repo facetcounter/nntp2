@@ -127,8 +127,9 @@ What a command is called, what it takes and how it prints are in the
 18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/copies.ts`, `src/fetchfile.ts`,
    `src/staticcopy.ts`, `src/targets/directory.ts`, `src/targets/s3.ts`, `src/targets/sftp.ts`, `src/ghosts.ts`,
    `src/groups.ts`, `src/since.ts`, `src/tree.ts`,
-   `src/troubleshoot.ts`, `src/update.ts`, `src/hosts/` and `src/git.ts` use Node modules. The format code, and `src/feed.ts`, which
-   builds the feed from items already read, must still run in a browser. See the
+   `src/troubleshoot.ts`, `src/update.ts`, `src/hosts/` and `src/git.ts` use Node modules. The format code, `src/feed.ts`, which
+   builds the feed from items already read, and `src/search.ts`, which searches
+   that feed, must still run in a browser. See the
    [structure skill](../structure/SKILL.md).
 19. Each run of git costs about 30 ms to start, and most block the whole
    process, so look at the disk where it says the same thing. `isRepository`
@@ -164,7 +165,7 @@ What a command is called, what it takes and how it prints are in the
 | `lock.ts`          | `changing`, which lets one change finish before the next begins, and `sending`, which does that for publishes |
 | `write.ts`         | `replaceFile`, which puts a file in place whole |
 | `choice.ts`        | `publishesWhen`, `setPublishesWhen`: whether the user publishes at once |
-| `keyfile.ts`       | `createKeyFile`, `loadKeyFile`, and keeping the key file out of git |
+| `keyfile.ts`       | `createKeyFile`, `loadKeyFile`, `committedKeys`, which says whose repository it is, and keeping the key file out of git |
 | `bytes.ts`         | `keepOwnBytes`, `keepBytesOf` |
 | `profile.ts`       | The profile and its `connection` lines |
 | `repository.ts`    | `initRepository`, `claimDir`, `ownStatus` |
@@ -301,11 +302,14 @@ What a command is called, what it takes and how it prints are in the
 3. `buildFeed` in `src/feed.ts` must not call itself, and puts no reply
    deeper than `MAX_DEPTH`. A stranger decides how long a chain of replies is,
    and code that follows a thread by its depth runs out of stack.
-4. `readTrees` drops problems without a word: a file that fails is missing. Listing
+4. `readTrees` drops problems without a word: a file that fails is missing. It
+   drops a private item that does not open too. `readTreesApart` gives those in
+   `sealed`, only so that a link to one can say that it is private. Listing
    problems is for `readTree`, which `publish` uses on your own tree.
 5. `peek` and `openPeek` in `src/git.ts` read a repository a file at a time and
    delete what they fetched when done. `openPeek` keeps it open for several
-   reads, so call `close` in a `finally`.
+   reads, so call `close` in a `finally`. They give the exact bytes: a private
+   item is not text.
 
 ## Writing the profile
 
@@ -319,7 +323,11 @@ What a command is called, what it takes and how it prints are in the
 
 1. Stage only `<public key>/` and `.gitignore`, by path. Never `git add -A`
    on the whole content repository: a stray file there, such as notes or a
-   copied key, would be published, and publishing is permanent.
+   copied key, would be published, and publishing is permanent. List what
+   changed there with `ownChanges` in `src/tree.ts`, and not with `changes`
+   in `src/git.ts`. It has the posts and images that the user's git settings
+   ignore, which would otherwise be left out without a word, and no other
+   ignored file.
 2. Call `keyState` and verify the whole tree with `readTree` before
    any commit, and `keyInUnpushed` again before the push, as "The secret" in
    the [keys-and-encryption skill](../keys-and-encryption/SKILL.md) says. One problem in the tree stops the publish, and nothing is

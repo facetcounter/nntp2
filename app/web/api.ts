@@ -5,8 +5,10 @@ import type {
   AppState,
   ConnectionDetails,
   Connections,
+  CreatedRepository,
   Feed,
   FoundConnections,
+  FoundItem,
   GhostPosts,
   GhostProgress,
   Ghosts,
@@ -83,6 +85,14 @@ export interface NewVote {
   readonly notVoting: boolean;
 }
 
+/** A repository to make, as `repository create` takes it. */
+export interface NewRepository {
+  readonly name: string;
+  readonly host: "github.com" | "codeberg.org";
+  readonly confirm?: true;
+  readonly shown?: string;
+}
+
 /** When to publish. "At once" needs a yes, and the `hash` of the state that the user saw. */
 export type Choice =
   | { readonly publish: Extract<Publishes, "on-demand"> }
@@ -91,9 +101,11 @@ export type Choice =
 /** One call for each verb the app uses, at the route with the verb's name, and one for each route that is no verb. */
 export const api = {
   status: () => call<Status>("GET", "identity/show"),
-  /** Makes the repository in the user's GitHub account, unless it is there already, and clones it. */
-  createRepository: (request: { name: string; host: "github.com" | "codeberg.org" }) =>
-    call<Status>("POST", "repository/create", request),
+  /**
+   * Makes the repository in the user's GitHub account, unless it is there already, and clones it. A result with
+   * `existing` changed nothing, and `confirm`, with the public key from it as `shown`, is a yes.
+   */
+  createRepository: (request: NewRepository) => call<CreatedRepository>("POST", "repository/create", request),
   /** `push` is the address to push to, when it is not the one people read. */
   init: (request: InitRequest) => call<Status>("POST", "repository/init", request),
   /** Moves your repository. What you publish goes to both places until `finishMove`. */
@@ -133,6 +145,8 @@ export const api = {
   checkGhosts: (ref: string) => call<Feed>("POST", "ghost/check", { ref }),
   /** `ref` is the missing reply of a stand-in. */
   findGhost: (ref: string) => call<Feed>("POST", "ghost/find", { ref }),
+  /** Reads one item that a link names, `<public key>/<contentid>`, from its author's repository. Keeps no copy. */
+  findItem: (ref: string) => call<FoundItem>("POST", "item/find", { ref }),
   /** No verb: how far a check that runs has got, which only the server that runs it knows. */
   ghostProgress: (ref: string) => call<GhostProgress>("GET", `ghost/progress?ref=${encodeURIComponent(ref)}`),
   /** No verb: has the server forget what a check of the post found, and what lookups in its thread found. */

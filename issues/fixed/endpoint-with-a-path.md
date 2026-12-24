@@ -28,3 +28,12 @@ that the endpoint is wrong.
 `repository init` refuses an endpoint with a path, a query or a fragment, and
 names the address without them: "The endpoint is the service's address
 alone, with no bucket in it: https://<account>.r2.cloudflarestorage.com".
+
+## Result
+
+`endpointFrom` in `src/targets/target.ts` already refused an endpoint with a
+path, a query or a fragment, but its message gave only an example address. It
+now names the user's own endpoint without them, as above. A name or password
+in the address is left out of the message too.
+
+The test is in `test/s3.test.ts`.

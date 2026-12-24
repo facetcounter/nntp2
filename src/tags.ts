@@ -47,7 +47,9 @@ export function writtenTags(text: string): WrittenTag[] {
  * not parse the Markdown.
  */
 export function tagsIn(text: string): string[] {
-  const words = blocksOf(text).map((block) => withoutAddresses(withoutSpans(block)));
+  const words = blocksOf(text).map(({ start, end }) =>
+    withoutAddresses(withoutSpans(withoutDefinitions(text.slice(start, end)))),
+  );
   return usableTags(words.flatMap((block) => writtenTags(block).map(({ tag }) => tag)));
 }
 
@@ -61,11 +63,23 @@ const STARTS = /^[ \t>]*(?:[-*+]|\d{1,9}[.)]|#{1,6})[ \t]/;
 /** The line that gives a link its address, as in `[bread]: https://example.org/#top "Bread"`. */
 const DEFINITION = /^( {0,3}\[(?!\^)(?:[^\]\\]|\\.)+\]:[ \t]*)\S+(?:[ \t]+["'(].*|[ \t]*)$/;
 
-/** The text in pieces that a code span or a link cannot reach out of, without the fenced blocks of code. */
-function blocksOf(text: string): string[] {
-  const blocks: string[][] = [[]];
+/** A part of a text: from `start` up to `end`. */
+export interface Part {
+  readonly start: number;
+  readonly end: number;
+}
+
+/** The parts of the text that a code span or a link cannot reach out of, without the fenced blocks of code. */
+export function blocksOf(text: string): Part[] {
+  const blocks: Part[] = [];
+  /** Where the block that is going on began and where its last line ends. */
+  let block: { start: number; end: number } | undefined;
+  const close = () => {
+    if (block !== undefined) blocks.push(block);
+    block = undefined;
+  };
   let fence: { readonly mark: string; readonly quoted: boolean } | undefined;
-  for (const line of text.split(/\r\n|\n|\r/)) {
+  for (const { 0: line, index: start } of text.matchAll(/(?<=^|\r\n|\n|\r(?!\n))[^\r\n]*/g)) {
     if (fence !== undefined) {
       // A quote that ends takes the code in it along.
       const left = fence.quoted && !/^\s*>/.test(line);
@@ -78,23 +92,31 @@ function blocksOf(text: string): string[] {
     // With a backtick after them, three backticks begin a code span and no block.
     if (mark !== undefined && !(mark.startsWith("`") && after!.includes("`"))) {
       fence = { mark, quoted: before!.includes(">") };
-      blocks.push([]);
-    } else if (/^[\s>]*$/.test(line)) blocks.push([]);
+      close();
+    } else if (/^[\s>]*$/.test(line)) close();
     else {
-      if (STARTS.test(line)) blocks.push([]);
-      blocks.at(-1)!.push(line.replace(DEFINITION, `$1${GONE}`));
+      if (STARTS.test(line)) close();
+      block ??= { start, end: start };
+      block.end = start + line.length;
     }
   }
-  return blocks.map((lines) => lines.join("\n"));
+  close();
+  return blocks;
 }
 
-/** `text` without its code spans: from some backticks to the next that are as many. */
-function withoutSpans(text: string): string {
+/** `block` without the addresses that its lines give to links. */
+const withoutDefinitions = (block: string): string =>
+  block
+    .split(/\r\n|\n|\r/)
+    .map((line) => line.replace(DEFINITION, `$1${GONE}`))
+    .join("\n");
+
+/** The code spans in a block: each from some backticks to the next that are as many. */
+export function spansOf(text: string): Part[] {
   const runs = [...text.matchAll(/`+/g)];
   /** How many backticks nothing further on closes, so that a long text is not searched again for each. */
   const open = new Set<number>();
-  let words = "";
-  let from = 0;
+  const spans: Part[] = [];
   for (let i = 0; i < runs.length; i++) {
     const { 0: run, index } = runs[i]!;
     // A backslash makes the first one a character like any other.
@@ -107,9 +129,19 @@ function withoutSpans(text: string): string {
       open.add(size);
       continue;
     }
-    words += text.slice(from, index + escaped) + GONE;
-    from = runs[close]!.index + size;
+    spans.push({ start: index + escaped, end: runs[close]!.index + size });
     i = close;
+  }
+  return spans;
+}
+
+/** `text` without its code spans. */
+function withoutSpans(text: string): string {
+  let words = "";
+  let from = 0;
+  for (const { start, end } of spansOf(text)) {
+    words += text.slice(from, start) + GONE;
+    from = end;
   }
   return words + text.slice(from);
 }

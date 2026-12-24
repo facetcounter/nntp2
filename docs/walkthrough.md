@@ -128,7 +128,8 @@ Only "Preferences", at the top of the page, opens before then.
    "Set up". The scenarios here use GitHub.
 2. Each person presses "Create a new identity". Someone who has a key from
    another computer copies the key file into place instead, as the page says,
-   and presses "Check again".
+   and presses "Check again". If their repository is there already, the first
+   step asks whose it will be, and they press "Continue" before they copy it.
 3. The handle is filled in. Each person changes it or leaves it, types, if they
    like, something "About you", reads what becomes public, and presses "Save
    and publish". That publishes their profile, and a `.gitignore` that the app
@@ -901,6 +902,7 @@ says how to choose.
 | "Clone" | `repository init <git-url>`, with `--push <git-url>` if you push to another address |
 | "Set up", under "A bucket or a web server" | `repository init <files+https-url> --directory <path>`, or `--endpoint <url> --region <r> --bucket <b>` |
 | "Test", under "Where you publish" | `repository test` |
+| "Continue", when the repository holds an identity | `repository create <handle>-nntp2 --yes` |
 | "Create a new identity" | `identity create` |
 | "Save and publish" | `identity set --handle <h> --bio <text>` |
 | "Publish your profile", and "Try again" over the feed | `repository publish --only profile` |

@@ -34,3 +34,15 @@ Updating moved it to the version of that day, which was 74 commits behind
 The app looks for a new version when it opens, so that what it offers is the
 newest. The user still gets exactly the version they were shown: that rule is
 there because new code can read the key file, and it does not change.
+
+## Result
+
+1. The app looks for a new version once each time its page loads, in
+   `app/web/main.tsx`, with the same quiet check that a fetch makes. One that
+   fails, as with no network, shows no error and leaves what was known.
+2. This reverses a choice in the plan `update-app`, which did not look when the
+   app opens because that tells the host each time someone opens it. The
+   README now says that it does, and the app skill has the new rule.
+3. An update still gets only the commit that the user was shown.
+
+The test is in `app/web/main.test.tsx`.

@@ -280,9 +280,10 @@ async function readFrom(
   cwd?: string,
   patience: Patience = SHORT,
   env = anonymousEnv(location),
+  encoding: Encoding = "utf8",
 ): Promise<string> {
   try {
-    return await gitAsync(args, cwd, env, patience);
+    return await gitAsync(args, cwd, env, patience, encoding);
   } catch (e) {
     if (!(e instanceof Error)) throw e;
     if (/transport '.*' not allowed/i.test(e.message)) {
@@ -316,6 +317,9 @@ interface Patience {
   readonly quiet?: number;
 }
 
+/** How what git prints becomes a string. In `latin1` each character is one byte, so any file comes through whole. */
+type Encoding = "utf8" | "latin1";
+
 const MINUTE = 60_000;
 /** For what is quick, or asks a host for little. */
 const SHORT: Patience = { total: MINUTE };
@@ -333,6 +337,7 @@ function gitAsync(
   cwd?: string,
   env = quietEnv(),
   { total, quiet }: Patience = SHORT,
+  encoding: Encoding = "utf8",
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     let late: string | undefined;
@@ -347,7 +352,7 @@ function gitAsync(
     const child = execFile(
       "git",
       [...LONG_PATHS, ...args],
-      { cwd, env, maxBuffer: 16 * 1024 * 1024 },
+      { cwd, env, maxBuffer: 16 * 1024 * 1024, encoding },
       (error, stdout, stderr) => {
         clearTimeout(end);
         clearTimeout(silence);
@@ -355,7 +360,8 @@ function gitAsync(
           resolve(stdout);
           return;
         }
-        const message = stderr
+        const message = Buffer.from(stderr, encoding)
+          .toString("utf8")
           .split(/[\r\n]+/)
           .map((l) => l.trim())
           .filter((l) => l !== "" && !l.startsWith("warning:") && !PROGRESS.test(l))
@@ -507,8 +513,9 @@ export async function openPeek(url: string, branch?: string, { stranger = false 
     },
     async read(file) {
       if (empty || (await names(file)).length === 0) return undefined;
-      // As text: a signed file is UTF-8, and one that is not fails its check either way.
-      return new TextEncoder().encode(await readFrom(url, ["cat-file", "blob", `${ref}:${file}`], dir, SHORT, env));
+      // The bytes as they are: what is sealed in a private item is no text.
+      const blob = ["cat-file", "blob", `${ref}:${file}`];
+      return new Uint8Array(Buffer.from(await readFrom(url, blob, dir, SHORT, env, "latin1"), "latin1"));
     },
     close,
   };
@@ -796,12 +803,19 @@ export const hasCommit = (dir: string, commit: string): boolean =>
 
 /**
  * The paths under `paths` that differ from what is committed: changed,
- * added, deleted or untracked, each relative to the repository. Ignored
- * files are left out. No network.
+ * added, deleted or untracked, each relative to the repository. A file that
+ * git ignores is left out unless `wanted` gives true for its path. For the
+ * user's own content use `ownChanges` in `src/tree.ts`. No network.
  */
-export function changes(dir: string, paths: readonly string[]): Pick<Change, "path" | "kind">[] {
+export function changes(
+  dir: string,
+  paths: readonly string[],
+  wanted?: (file: string) => boolean,
+): Pick<Change, "path" | "kind">[] {
   // Without renames each entry is one path, and what `commit` is given has every path that changed.
-  const args = ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", ...paths];
+  // `traditional` names each file in an ignored directory, where `matching` names only the directory.
+  const ignored = wanted === undefined ? [] : ["--ignored=traditional"];
+  const args = ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", ...ignored, "--", ...paths];
   const out: Pick<Change, "path" | "kind">[] = [];
   for (const entry of gitOn(dir, args, "").toString("utf8").split("\0")) {
     if (entry.length < 4) continue;
@@ -809,7 +823,8 @@ export function changes(dir: string, paths: readonly string[]): Pick<Change, "pa
     const status = entry.slice(0, 2);
     // Staged as new by a publish that was stopped, and deleted since: it was never committed.
     if (status === "AD") continue;
-    const kind = status[1] === "D" || status === "D " ? "removed" : /[?A]/.test(status) ? "new" : "changed";
+    if (status === "!!" && wanted?.(entry.slice(3)) !== true) continue;
+    const kind = status[1] === "D" || status === "D " ? "removed" : /[?A!]/.test(status) ? "new" : "changed";
     out.push({ path: entry.slice(3), kind });
   }
   return out;

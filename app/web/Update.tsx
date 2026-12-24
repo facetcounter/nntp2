@@ -1,6 +1,6 @@
 /** Which version of nntp2 runs, and the way to a new one. */
 import { useState } from "react";
-import { type Shell, updateByHand } from "../../src/shell.ts";
+import { type Shell, inTurnLines } from "../../src/shell.ts";
 import type { AppState } from "../types.ts";
 import { useAppState, useCheckForUpdate, useUpdateApp } from "./queries.ts";
 import { useRestart } from "./useRestart.ts";
@@ -111,7 +111,7 @@ function HowTo({ blocked, commands, shell }: { blocked: string; commands: readon
       {commands.length > 0 && (
         <>
           <p>Then run this in a terminal:</p>
-          <pre>{updateByHand(commands, shell)}</pre>
+          <pre>{inTurnLines(commands, shell)}</pre>
         </>
       )}
     </>

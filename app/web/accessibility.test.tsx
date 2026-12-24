@@ -1,6 +1,7 @@
 /** Every screen, checked by axe. What only a person can check is in docs/accessibility.md. */
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import type { LinkView } from "../types.ts";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
 import {
@@ -100,12 +101,42 @@ async function open(change: Parameters<typeof serve>[0] = {}) {
 const press = (name: string | RegExp, scope: HTMLElement = document.body) =>
   within(scope).getAllByRole("button", { name })[0]!;
 
-test.each(["no-repo", "no-key", "no-profile", "not-published"] as const)("setting up, at %s", async (stage) => {
-  serve({ status: unready(stage) });
+test.each(["no-repo", "no-key", "wrong-key", "no-profile", "not-published"] as const)(
+  "setting up, at %s",
+  async (stage) => {
+    serve({ status: unready(stage) });
+    const { container } = show(<App />);
+    await screen.findByRole("heading", { level: 2 });
+    await expectAccessible(container);
+  },
+);
+
+test("setting up, at no-key in a repository that holds an identity", async () => {
+  serve({ status: { ...unready("no-key"), committedKey: BRIAN } });
   const { container } = show(<App />);
-  await screen.findByRole("heading", { level: 2 });
+  await screen.findByRole("heading", { name: "Copy your key into place" });
   await expectAccessible(container);
 });
+
+test.each([undefined, PHIL])(
+  "setting up, with an identity in the repository, and the key here: %s",
+  async (keyHere) => {
+    serve({ status: unready("no-repo") });
+    const existing = { repository: "brian/brianKantor-nntp2", publicKey: BRIAN, ...(keyHere && { keyHere }) };
+    vi.mocked(api.createRepository).mockResolvedValue({
+      ...unready("no-repo"),
+      created: false,
+      host: "GitHub",
+      question: "Continue as this identity?",
+      existing,
+    });
+    const { user, container } = show(<App />);
+    await user.type(await screen.findByRole("textbox", { name: "Handle" }), "brianKantor");
+    await user.click(screen.getByRole("button", { name: "Make my repository" }));
+    await screen.findByRole("heading", { name: "Choose an identity" });
+    await expectAccessible(container);
+  },
+);
 
 test.each(["A git repository you made yourself", "A bucket or a web server"])("setting up on: %s", async (name) => {
   serve({ status: unready("no-repo") });
@@ -234,6 +265,27 @@ test("the photos: a card with hearts, one of your own, the box with a picture ch
   await screen.findByText(/Photos tagged #bread/);
   await expectAccessible(container);
   history.replaceState(null, "", "/");
+});
+
+test("links to items: in a sentence, and a card in each of its states, with the question before a fetch", async () => {
+  const id = (n: number) => `${BRIAN}/${String(n).repeat(32)}`;
+  const link = (n: number) => ({ ref: id(n), author: BRIAN, name: "brian" });
+  const words = [1, 2, 3, 4].map((n) => `[item ${n}](nntp2:${id(n)})`);
+  const ghostly = { kind: "post", created: MONDAY, start: "Found.", ghost: true, foundOnly: true } as const;
+  const links: LinkView[] = [
+    { ...link(1), item: { kind: "post", created: MONDAY, title: "On bread", start: "Prove it." } },
+    { ...link(2), private: true },
+    { ...link(3), missing: { located: true } },
+    { ...link(4), item: { ...ghostly, followed: { publicKey: PHIL, name: "phil", handle: "brianKantor" } } },
+  ];
+  const text = [`See ${words.join(", ")}.`, ...words].join("\n\n");
+  serve({ feed: feed(thread(item(PHIL, "linking", { name: "phil", text, links }))) });
+  const { user, container } = show(<App />);
+  expect(await screen.findAllByTestId("item-card")).toHaveLength(4);
+  await expectAccessible(container);
+  await user.click(screen.getByRole("button", { name: "Try to fetch: the item by brian" }));
+  expect(screen.getByRole("dialog", { name: "Fetch this item?" })).toBeDefined();
+  await expectAccessible(container);
 });
 
 test("an image that is chosen", async () => {

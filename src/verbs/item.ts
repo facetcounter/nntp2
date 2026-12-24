@@ -1,21 +1,23 @@
 /** The user's own posts and replies, once they are written. */
 import { isMotion, isResult, isVote } from "../ballot.ts";
+import { buildThreads, contentKey } from "../feed.ts";
+import { fetchedOf, fetchItem, keepFetched, NO_ADDRESS } from "../ghosts.ts";
 import type { Item } from "../item.ts";
 import type { Identity } from "../keys.ts";
 import { isMessage } from "../message.ts";
 import { MOTION_REMOVED } from "../privacy.ts";
 import type { Profile } from "../profile.ts";
-import { formatRef } from "../ref.ts";
+import { formatRef, type Ref } from "../ref.ts";
 import { editOwnItem, removeOwnItem, removeOwnVersion } from "../own/items.ts";
 import { sentOf } from "../own/host.ts";
 import { encryptionOf } from "../seal.ts";
 import { readVersions } from "../tree.ts";
-import type { RemovedItem, Signed } from "../views.ts";
-import { feedOf } from "./feed.ts";
+import type { FoundItem, RemovedItem, Signed } from "../views.ts";
+import { addressesOf, feedOf, linksTo, readLibrary, wholeLibrary } from "./feed.ts";
 import { circleOf, groupsNow, groupWith, refuseStopped } from "./group.ts";
-import { flagField, type OwnRef, ownRefField, textField, titleField } from "./input.ts";
+import { flagField, onlyFields, type OwnRef, ownRefField, refField, textField, titleField } from "./input.ts";
 import { envelopeOf } from "./message.ts";
-import { notesOf, readersOf, sameReaders } from "./readers.ts";
+import { notesOf, readersOf, refuseLinks, sameReaders } from "./readers.ts";
 import { defineVerb, type Paths, publishedUser, Refused, refusing } from "./verb.ts";
 
 /** The user. Refuses a `ref` to someone else's content. */
@@ -86,9 +88,11 @@ export const itemEdit = defineVerb<{ ref: OwnRef; title?: string; text: string; 
     const message = await ownMessage(paths, user.identity, ref.id);
     if (message !== undefined) {
       if (title !== undefined) throw new Refused("a message has no title");
+      await refuseLinks(paths, user, text, true);
       return editMessage(paths, user.identity, message, text);
     }
     const who = await sameReaders(paths, user, { author: user.identity.publicKey, id: ref.id });
+    await refuseLinks(paths, user, text, who.readers !== undefined);
     if (who.leftOut.length > 0 && !leaveOut) {
       throw new Refused(
         `you do not have the encryption key of everyone who could read this, so they could not read the new version: ` +
@@ -102,6 +106,46 @@ export const itemEdit = defineVerb<{ ref: OwnRef; title?: string; text: string; 
     };
     const key = await refusing(editOwnItem(paths.meDir, user.identity, ref.id, change));
     return { key: formatRef(key), feed: await feedOf(paths), ...notesOf(who) };
+  },
+});
+
+/**
+ * Reads one item that is not here from its author's repository, which the
+ * user or a connection says where to find. Uses the network, and keeps no
+ * copy: what it found shows in the links to it until this process ends. For
+ * an item that is here it reads nothing but the disk.
+ */
+export const itemFind = defineVerb<{ ref: Ref }, FoundItem>({
+  thing: "item",
+  action: "find",
+  changes: false,
+  network: true,
+  input(given) {
+    onlyFields(given, "ref");
+    const ref = refField(given);
+    if (ref.version !== undefined) throw new Refused("leave the version out: a link is to the item as it is now");
+    return { ref };
+  },
+  async run(paths, { ref }) {
+    const library = wholeLibrary(paths, await readLibrary(paths));
+    const { profile, items, names, options } = library;
+    if (linksTo(paths, library)(ref).missing !== undefined) {
+      const addresses = addressesOf(ref.author, library);
+      if (addresses.length === 0) throw new Refused(NO_ADDRESS);
+      keepFetched(paths.meDir, ref, await fetchItem(ref, addresses, paths.branch));
+    }
+    const linkOf = linksTo(paths, library);
+    const link = linkOf(ref);
+    const id = contentKey(ref);
+    const fetched = fetchedOf(paths.meDir).get(id)?.item;
+    const versions = items.filter((item) => contentKey(item.key) === id);
+    const shown = versions.length > 0 || fetched === undefined ? versions : [fetched];
+    const followed = () => link.item?.followed;
+    const [thread] =
+      link.item === undefined
+        ? []
+        : buildThreads(shown, profile.publicKey, names, { ...options, linkOf, followed, roots: [id] }).threads;
+    return { ...(thread?.item === undefined ? {} : { item: thread.item }), link, feed: await feedOf(paths) };
   },
 });
 

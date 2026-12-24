@@ -121,11 +121,13 @@ The app cannot update itself on Windows. It shows the commands to run instead.
 
 ### Updating
 
-"Fetch" also looks for a new version of nntp2. When there is one, the app
-says so at the bottom left, and "Update" lists what changed and where it comes
-from. "Update now" gets it, installs what it needs and starts the app again.
-Your posts, your key and your connections are not touched. "Check for updates"
-looks without a fetch.
+The app looks for a new version of nntp2 when it opens, and again with each
+"Fetch". This tells the host of nntp2's code, which is GitHub unless you cloned
+it from somewhere else, that someone at your address opened the app. When there
+is a new version, the app says so at the bottom left, and "Update" lists what
+changed and where it comes from. "Update now" gets it, installs what it needs
+and starts the app again. Your posts, your key and your connections are not
+touched. "Check for updates" looks without a fetch.
 
 The app updates only a copy that is on `main` with nothing changed in it, and
 only ever forward. Otherwise it says why it will not, and has "How to update"
@@ -1025,6 +1027,7 @@ src/connectionline.ts a connection line as text to copy, paste and edit
 src/contrast.ts  how well one colour stands out on another, for the themes and their tests
 src/image.ts     images: their names and limits, and removing what a camera wrote in them
 src/ref.ts       references
+src/links.ts     the links to items in a text, and the first words of an item for a card
 src/indexfile.ts the index: the list of everything a user publishes, with the hash of each file
 src/githubaddress.ts the addresses of repositories on GitHub, your own two, and what someone types to find one
 src/staticaddress.ts the address of a static host: telling it apart from a git URL, and checking it
@@ -1060,6 +1063,7 @@ src/moving.ts    what the command and the app both say while you move to another
 src/ghosts.ts    the people your connections answer, what is known about them, and looking for their missing replies (Node only)
 src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
 src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, acknowledgements, trust marks, names
+src/search.ts    finds what matches some words in the feed and the groups, and keeps nothing
 src/acknowledgement.ts the rules of an acknowledgement and a confirmation, for the writer and the reader
 src/trustmark.ts the rules of a trust mark and the text hash, for the writer and the reader
 src/ballot.ts    votes: the rules of a motion, a vote and a result, the ballot text, proofs, and counting
@@ -1103,8 +1107,8 @@ LICENSE          the licence of the code: the GNU Affero General Public License,
 LICENSE-docs     the licence of the documents: Creative Commons Attribution 4.0 International
 ```
 
-The format code (`keys`, `signed`, `changesets`, `item`, `message`, `profile`, `connectionline`, `image`, `ref`) and `feed`
-run in Node and in a browser.
+The format code (`keys`, `signed`, `changesets`, `item`, `message`, `profile`, `connectionline`, `image`, `ref`), `feed`
+and `search` run in Node and in a browser.
 
 Everything a user can do is a **verb**, named by the thing it acts on and the
 action, and defined once in `src/verbs/`. Each is a command,
@@ -1117,7 +1121,8 @@ nntp2 identity create                          create your key
 nntp2 identity show                            show who you are, and the next step of setting up
 nntp2 identity set [--handle <h>] [--bio <text>] [--yes]
                                                change your handle or your bio, sign your profile and publish it
-nntp2 repository create <name> [--host <host>] make your content repository on GitHub or Codeberg, and clone it into me/
+nntp2 repository create <name> [--host <host>] [--yes]
+                                               make your content repository on GitHub or Codeberg, and clone it into me/
 nntp2 repository init <files+https-url> --directory <path>
                                                set up me/ to publish to a folder on a web server
 nntp2 repository init <files+https-url> --endpoint <url> --region <r> --bucket <b>
@@ -1159,6 +1164,8 @@ nntp2 connection move <name or public key> [<address>] [--yes]
 nntp2 connection troubleshoot <name, public key or address>
                                                test what fetching needs, and say what to do
 nntp2 feed show [--photos] [--tag <tag>]       show what you and your connections wrote, or their photos, or what is under one tag
+nntp2 feed search <words>... [--kind <kind>] [--by <name or public key>] [--tag <tag>] [--public] [--limit <n>]
+                                               find what you and your connections wrote, the latest first
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
 nntp2 ghost preview <public key>               copy the repository of one of those, and show their posts
 nntp2 ghost check <ref>                        look for their replies to a connection's post
@@ -1194,6 +1201,7 @@ nntp2 result create <motion> [--yes]           sign the result of a vote that is
 nntp2 item edit <content> [--title <t>] [-m <text>] [--leave-out]
                                                sign the next version of your own content
 nntp2 item remove <content>[/<version>]        delete your own content, or one version of it
+nntp2 item find <public key>/<contentid>       read one item that a link names and you do not have
 nntp2 file get <public key> <name> [--out <path>]
                                                write an image from a post to stdout, or to a file
 nntp2 file remove <name>                       delete an image of yours that no post uses
@@ -1219,7 +1227,12 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    is refused: make the repository there, and give its URL to
    `repository init`. If the account has one by that name, it
    makes nothing and uses that, so it also sets up another computer, and can
-   be run again if it failed. It refuses a private repository, which nobody
+   be run again if it failed. When that repository holds an identity whose key
+   file is not at `identity.keyFile`, it first says whose public key that is
+   and asks `Continue as this identity?`. After a yes it clones, and prints the
+   command that copies the key file in. After a no nothing is changed, and
+   another name starts a new identity. `--yes` is the yes without a terminal.
+   With neither, it prints the question and exits with `1`. It refuses a private repository, which nobody
    could read. By convention `<name>` is `<handle>-nntp2`.
 
    `repository init` clones a repository that you made, with nothing in it,
@@ -1244,10 +1257,15 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
 2. `identity create` makes the key file. It never overwrites one. Before it
    writes the key, it adds the key file to the content repository's
    `.gitignore` if git does not already ignore it, then checks that git
-   ignores it.
+   ignores it. It refuses, and makes no key, when a `<public key>/` tree is
+   committed: the repository then belongs to that key, and nobody can connect
+   to one with two users. Copy that key's file into place, or make a new
+   repository with another name.
 3. `identity show` prints your public key, your handle, your bio and where
    your content repository is, and the command for the next step of setting
-   up if one is left. `identity set` writes `<public key>/profile.txt` again
+   up if one is left. When the repository belongs to a key that is not in the
+   key file, it says which key that is and what to do. Until that is put right,
+   every command that signs refuses. `identity set` writes `<public key>/profile.txt` again
    with a new `updated` time, keeping the connections, whichever of the
    handle and the bio you did not give, and any headers it does not know. It
    then publishes your profile. Until your profile has been published once, it
@@ -1272,7 +1290,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    the command that puts it right. If your key was published before, it warns
    you that others can sign as you. It then verifies every file in `<public key>/` and refuses if any
    has a problem. It commits `<public key>/` and `.gitignore`, and nothing
-   else in `me/`, then pushes to `origin`. The commit is by your handle, with
+   else in `me/`, then pushes to `origin`. Your posts and images go even when
+   your git settings ignore files with such names. The commit is by your handle, with
    the address `<public key>@nntp2.invalid`, so your own git name and email
    are never published. It shows each file, what it is and whether it is new,
    changed or removed, in two lists, "Public" and "Private". Each has a
@@ -1302,8 +1321,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    After a push that failed it reads your repository first, as a publish does,
    and what arrived stays. If it cannot read it, it discards nothing.
    Otherwise it uses no network. It changes nothing in `me/` but `.gitignore`
-   and the files in `<public key>/`, and leaves your key file and the files
-   that git ignores. What a publish committed and could not push, git can keep
+   and the files in `<public key>/`, and leaves your key file and any
+   other file that git ignores and nntp2 did not write. What a publish committed and could not push, git can keep
    in its own directory in `me/` for some weeks, also after you discard it. So
    this is no way to wipe something from your disk.
    **`repository set --publish at-once`** publishes everything you do from then
@@ -1434,6 +1453,20 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     was in a publish that failed, which may have sent it. Images that nothing
     else of yours uses go too. Git keeps every image ever pushed, so this does
     not make your repository smaller.
+
+    `item find` reads the newest version of one item that is not here from its
+    author's repository, at the address that you or a connection has for them,
+    and prints it. It checks the signature, reads no other file of theirs, and
+    keeps no copy. It refuses when nobody says where they publish. When the item
+    is not there it says so, and exits with 1. Of a private item it says only
+    whose it is. An item that you have is read from your disk, with no network.
+
+    A text may have links to items, as "Links to items" in the
+    [format](docs/format.md#links-to-items) says. `post create`, `reply create`,
+    `message create` and `item edit` refuse one in anything private, and one to an
+    item on this machine that is private. They say which link, write nothing, and
+    exit with 2. `feed show` prints a link as its words and the reference after
+    them.
 11. `connection remove` takes a connection's line out of your profile and
     deletes its copy. Name it by its public key or the name of its copy. It
     says that the line was public while it was there.
@@ -1482,6 +1515,16 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     answered in the last fetch. A stand-in is a line that starts with `👻` and
     says whose the missing reply is. The last line names the connections who have moved, and
     `connection pull` ends with it too.
+
+    `feed search` looks for words in the same content and in your messages, as
+    "Search" says. It prints the kind of each result, who wrote it and when,
+    then its title, or the part of its text that matched, and its key. The
+    words are joined with spaces, so quote a phrase for the shell too:
+    `nntp2 feed search '"proving overnight"' tin`. `--kind` is `post`, `reply`,
+    `offer`, `event`, `photo` or `message`. There are no offers, events or
+    photos yet, so those three find nothing. `--by` and `--tag` keep what one
+    person wrote or what has one tag, and `--public` leaves out what is private.
+    It prints at most 50, or `--limit`, and says how many there are.
 
     `ghost list` gives those people for one connection, from what is on disk.
     `ghost preview` and `ghost check` read their repositories, as
@@ -1644,19 +1687,33 @@ the Preferences page can be opened before then:
 
    What you typed stays when you choose another answer. Only GitHub needs the
    handle here, to name the repository.
+
+   When the account has a repository of that name and it holds an identity
+   whose key file is not on this computer, the app changes nothing and shows
+   the repository and the public key in place of the form. "Continue" clones it,
+   and the next step says where to copy the key file. "Start a new identity"
+   takes another handle, and makes a repository named after that. When there is
+   a key file for another identity already, that choice is "Use the key on this
+   computer".
 2. **No key.** `me/` exists but `identity.key` does not. The app offers two
    ways forward. "Create a new identity" runs the same code as
    `nntp2 identity create`. "I already have a key" says to copy your backed-up key
    file to `me/identity.key` and press "Check again". The secret never
-   passes through the browser.
-3. **No profile.** The app asks for a handle and an optional bio, with the
+   passes through the browser. When the repository already holds an identity,
+   the app shows its public key and only says where to copy its key file. It
+   offers no new identity, because nobody can connect to a repository with two.
+3. **The wrong key.** The key file is for another public key than the one the
+   repository belongs to. The app shows both, and says to put the right key file
+   in place, to keep the other one somewhere else, and to press "Check again".
+   It never deletes a key file, which may be the only copy.
+4. **No profile.** The app asks for a handle and an optional bio, with the
    handle from the first step filled in, or the one that the name of the
    repository has, and says what becomes public. "Save and publish" signs the profile and publishes it.
-4. **Not published.** The profile is saved, and did not reach the host. The
+5. **Not published.** The profile is saved, and did not reach the host. The
    app says why, and "Publish your profile" runs the same code as
    `nntp2 repository publish --only profile`. Nothing can be posted, and nobody
    added, before it is out.
-5. **Ready.** The profile page shows your handle, bio and public key, with
+6. **Ready.** The profile page shows your handle, bio and public key, with
    "Edit". "Copy my connection info" copies the `connection` line for you,
    exactly as it will stand in the profile of someone who adds you. They
    paste it into "Add connection".
@@ -1767,9 +1824,9 @@ computer, takes effect at once and is never published:
    for what is private. That one is for this browser alone. All of it shows once
    you are set up.
 3. **Questions.** Whether the app asks before it reads people you do not
-   follow, before it acknowledges something public, and before your first
-   message in a group. Each of those questions
-   has "Don't show this again", and the box here turns it back on. They are for
+   follow, before it fetches an item that a link names, before it acknowledges
+   something public, and before your first message in a group. Each of those
+   questions has "Don't show this again", and the box here turns it back on. They are for
    this browser alone, and show once you are set up.
 
 Pressing a connection shows only the threads they are part of: those where
@@ -1842,6 +1899,19 @@ The feed:
    A tag that the author wrote, such as `#bread`, is a link to the page of that
    tag. A tag of the item that nothing in its text links to is in a line under
    it, such as "Tags: #bread".
+   A [link to an item](#links-to-items) in a sentence opens that item. With
+   nothing to open, its words are followed by "(not here)" or "(private)". One
+   alone in its paragraph shows as a card: what the item is, who wrote it and
+   when, its title and its first words as text, with no images. Pressing the card
+   opens the item. An item shows at most five cards, and the links after them are
+   links in the words. The card of a private item says only whose it is.
+   The card of an item that is not here says whose it is, and has "Try to fetch"
+   when you or a connection says where they publish. The first press opens a
+   dialog that says what fetching tells their host, until you tick "Don't show
+   this again". "Questions" under "Preferences" turns it back on. It runs the same
+   code as `nntp2 item find`. What it found shows in the card, in the colour of a
+   ghost when you do not read its author, until the app stops. It is in no thread,
+   so that card opens nothing.
 7. The server reads the trees from disk for every request, with no cache.
    The feed reads them again after any change, after "Fetch", and when
    you come back to the window.

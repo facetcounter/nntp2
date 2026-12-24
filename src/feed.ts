@@ -3,8 +3,9 @@
  * verified. No Node code, so the browser reader can use it too.
  */
 import { isAcknowledgement } from "./acknowledgement.ts";
-import { isResult, isVote } from "./ballot.ts";
+import { isMotion, isResult, isVote } from "./ballot.ts";
 import { canBeMarked, type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
+import { linksIn, startOfText } from "./links.ts";
 import { isMessage } from "./message.ts";
 import { HEART, isPhoto, photoParts } from "./photos.ts";
 import { audienceOf, isSealed } from "./private.ts";
@@ -16,6 +17,8 @@ import type {
   Feed,
   FollowerView,
   ItemView,
+  LinkedItem,
+  LinkView,
   MissingView,
   MotionView,
   PhotoView,
@@ -98,6 +101,81 @@ export interface FeedOptions {
   readonly motions?: ReadonlyMap<string, MotionView>;
   /** The text hash of each version that a trust mark names, as `markedTexts` in `src/trustmark.ts` gives it. Without it, no mark is shown. */
   readonly texts?: ReadonlyMap<string, string>;
+  /** What a link to an item names, as `linkViews` gives it. Without it, no item says what its links name. */
+  readonly linkOf?: (ref: Ref) => LinkView;
+}
+
+/** What `item find` read of one item: the item, or that it is private, or why there is nothing. */
+export interface Fetched {
+  readonly item?: Item;
+  readonly private?: true;
+  readonly problem?: string;
+}
+
+/**
+ * Gives what a link to an item names, from `items`, which are all that the
+ * reader has, and then from what `item find` read. What is private is said to
+ * be, whether it opens or not. What is no post, reply or motion is in no
+ * thread, so it counts as missing.
+ */
+export function linkViews(
+  items: readonly Item[],
+  me: string,
+  names: ReadonlyMap<string, string>,
+  from: {
+    /** As in `FeedOptions`. */
+    readonly connections?: ReadonlySet<string>;
+    /** What to say about a ghost, by their public key. */
+    readonly followed?: (author: string) => FollowerView | undefined;
+    /** By `<public key>/<contentid>`. */
+    readonly fetched?: ReadonlyMap<string, Fetched>;
+    /** Whether anyone says where someone publishes, by their public key. */
+    readonly located?: (author: string) => boolean;
+  } = {},
+): (ref: Ref) => LinkView {
+  const { connections = new Set(names.keys()), followed, fetched, located } = from;
+  /** Made for the first link: most feeds have none. */
+  let byContent: Map<string, Item[]> | undefined;
+  const linked = (versions: readonly Item[], foundOnly: boolean): LinkedItem | undefined => {
+    const [first] = versions;
+    if (first === undefined) return undefined;
+    const pick = (better: (a: number, b: number) => boolean) =>
+      versions.reduce((a, b) => (better(b.key.version, a.key.version) ? b : a));
+    const latest = pick((a, b) => a > b);
+    if (!canBeMarked(latest) && !isMotion(latest)) return undefined;
+    const text = asText(latest);
+    const start = text === undefined ? "" : startOfText(text, isMarkdown(latest));
+    const { author } = latest.key;
+    const ghost = author !== me && !connections.has(author);
+    const follower = ghost ? followed?.(author) : undefined;
+    return {
+      kind: isMotion(latest) ? "vote" : latest.refs.length > 0 ? "reply" : "post",
+      created: pick((a, b) => a < b).created,
+      ...(latest.title === undefined ? {} : { title: latest.title }),
+      ...(start === "" ? {} : { start }),
+      ...(ghost ? { ghost } : {}),
+      ...(follower === undefined ? {} : { followed: follower }),
+      ...(foundOnly ? { foundOnly } : {}),
+    };
+  };
+  return ({ author, id }) => {
+    byContent ??= Map.groupBy(items, (item) => contentKey(item.key));
+    const ref = contentKey({ author, id });
+    const name = names.get(author);
+    const base = { ref, author, ...(name === undefined ? {} : { name }) };
+    const versions = byContent.get(ref) ?? [];
+    const looked = fetched?.get(ref);
+    if (versions.some((item) => isSealed(item) || item.to !== undefined)) return { ...base, private: true };
+    if (versions.length === 0 && looked?.private) return { ...base, private: true };
+    const item =
+      versions.length > 0 ? linked(versions, false) : linked(looked?.item === undefined ? [] : [looked.item], true);
+    if (item !== undefined) return { ...base, item };
+    const problem = looked?.problem;
+    return {
+      ...base,
+      missing: { located: located?.(author) ?? false, ...(problem === undefined ? {} : { problem }) },
+    };
+  };
 }
 
 /** The threads, and what connections wrote in a thread whose missing top is by a ghost. */
@@ -724,10 +802,14 @@ function itemView(
   created: string,
   me: string,
   names: ReadonlyMap<string, string>,
-  { encryptKeys = new Map(), sent }: FeedOptions = {},
+  { encryptKeys = new Map(), sent, linkOf }: FeedOptions = {},
 ): ItemView {
   const name = names.get(item.key.author);
   const text = asText(item);
+  // A photo's caption is text, so what looks like a link in it is none.
+  const plain = linkOf === undefined || item.to !== undefined || !isMarkdown(item) || isPhoto(item);
+  const links = plain ? [] : linksIn(text ?? "");
+  const named = [...new Map(links.map((link) => [contentKey(link), link])).values()];
   return {
     key: formatRef(item.key),
     author: item.key.author,
@@ -740,6 +822,7 @@ function itemView(
     ...(text === undefined ? {} : { text }),
     tags: item.tags,
     files: item.files,
+    ...(named.length === 0 ? {} : { links: named.map((link) => linkOf!(link)) }),
     ...(item.to === undefined ? {} : { private: privateView({ key: item.key, to: item.to }, me, names, encryptKeys) }),
     ...(item.key.author === me && sent !== undefined ? { sent: sent(item.key) } : {}),
   };
@@ -764,10 +847,14 @@ function hasTag(thread: ThreadView, tag: string): boolean {
 /** The types whose body the reader can show. The front end renders Markdown. */
 const TEXT_TYPES = new Set(["text/markdown", "text/plain"]);
 
+/** An item's media type, without its parameters. */
+const mediaType = (item: Item): string => item.type.split(";")[0]!.trim().toLowerCase();
+
+const isMarkdown = (item: Item): boolean => mediaType(item) === "text/markdown";
+
 /** The body as text, if the type is a text type and the body is valid UTF-8. */
 function asText(item: Item): string | undefined {
-  const type = item.type.split(";")[0]!.trim().toLowerCase();
-  if (!TEXT_TYPES.has(type)) return undefined;
+  if (!TEXT_TYPES.has(mediaType(item))) return undefined;
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(item.body);
   } catch {
