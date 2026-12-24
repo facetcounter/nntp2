@@ -1,7 +1,5 @@
 # Offers
 
-After: photo-feed
-
 ## Goal
 
 A user can offer something to the people who read them: a thing to give away,
@@ -19,10 +17,11 @@ user, and "Offers" in the [format](../../docs/format.md#offers) has the
 headers and the rules for writers and readers. This plan has what our own
 tool and app do.
 
-It waits for [photo-feed](photo-feed.md), which puts `feed` on an `Item`,
-takes a kind of post out of the threads, and adds the first tab that belongs
-to one kind of content. This plan does the same a second time and would
-otherwise build those twice.
+It builds on [photo-feed](../done/photo-feed.md), which put `feed` on an
+`Item`, took a kind of post out of the threads, and added the first tab that
+belongs to one kind of content. This plan does the same a second time:
+`ownFeed` and `takeApart` in `src/feed.ts` are where a kind with a tab of
+its own is added.
 
 "Answers" in the format has the item that says someone is interested. This
 plan builds it, and [events](events.md) uses it again for yes, no and maybe.

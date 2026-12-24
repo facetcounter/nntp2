@@ -10,14 +10,18 @@ import { GhostPage } from "./GhostPage.tsx";
 import { content, moveFocus } from "./focus.ts";
 import { Messages } from "./Messages.tsx";
 import { Operations } from "./Operations.tsx";
+import { Photos } from "./Photos.tsx";
+import { PostPhoto } from "./PostPhoto.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { Profile, Setup } from "./Profile.tsx";
 import { Branch, SyncBar } from "./Publish.tsx";
-import { useServer, useStatus } from "./queries.ts";
+import { useFeed, useGroups, useServer, useStatus } from "./queries.ts";
+import { SearchBox, SearchPage } from "./Search.tsx";
 import { TagPage } from "./TagPage.tsx";
 import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
-import { PAGES, useGhostsPage, useOpenGroup, useOpenTag, usePage } from "./usePage.ts";
+import { PAGES, useGhostsPage, useOpenTag, usePhotoTag, useSearchWords } from "./usePage.ts";
+import { type Place, usePlace } from "./usePlace.ts";
 import { useHeight } from "./useHeight.ts";
 import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
@@ -25,12 +29,15 @@ import { ErrorText } from "./ui/ErrorText.tsx";
 import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PublicKey } from "./ui/PublicKey.tsx";
+import { Section } from "./ui/Section.tsx";
 
 export function App() {
   const { data: status, error } = useStatus();
   const ready = status?.stage === "ready";
-  const page = usePage();
+  const place = usePlace(ready);
+  const { page } = place;
   const tag = useOpenTag();
+  const photoTag = usePhotoTag();
   useTheme();
   // Nothing but the setup steps and the preferences works before the steps are done.
   useEffect(() => {
@@ -38,7 +45,7 @@ export function App() {
   }, [status, ready, page]);
   // A step that is done takes its button out of the page, and a page that closes
   // takes the link that closed it. What shows next gets the focus.
-  const shown = status && [status.stage, page, tag].join(" ");
+  const shown = status && [status.stage, page, tag, photoTag].join(" ");
   const was = useRef(shown);
   useLayoutEffect(() => {
     // Not when the page first opens: the focus then starts at its top.
@@ -62,15 +69,7 @@ export function App() {
               nntp2
             </a>
           </h1>
-          {ready && (
-            <nav aria-label="Posts, votes, messages and connections">
-              {HOMES.map(([home, name]) => (
-                <a key={home} href={PAGES[home]} aria-current={page === home ? "page" : undefined}>
-                  {name}
-                </a>
-              ))}
-            </nav>
-          )}
+          {ready && <SearchBox />}
           <div className="yours">
             {ready && (
               <a href={PAGES.profile} aria-current={page === "profile" ? "page" : undefined}>
@@ -81,12 +80,21 @@ export function App() {
               Preferences
             </a>
           </div>
+          {ready && (
+            <nav aria-label="Posts, votes, messages, photos and connections">
+              {HOMES.map(([home, name]) => (
+                <a key={home} href={PAGES[home]} aria-current={page === home ? "page" : undefined}>
+                  {name}
+                </a>
+              ))}
+            </nav>
+          )}
         </header>
         {ready && <SyncBar />}
         <Stale />
       </div>
       {ready ? (
-        <Ready status={status} error={error} />
+        <Ready status={status} error={error} place={place} />
       ) : (
         <main className="setup" tabIndex={-1}>
           <ErrorText error={error} />
@@ -103,6 +111,20 @@ export function App() {
         </main>
       )}
     </>
+  );
+}
+
+/** The page of an item that nothing here has. */
+function NotHere() {
+  const { data: feed, error } = useFeed();
+  const { data: messages, error: noGroups } = useGroups();
+  return (
+    <Section label="Item">
+      <ErrorText error={error ?? noGroups} />
+      {feed !== undefined && messages !== undefined && (
+        <Meta>This is not here. It may be removed, not fetched yet, or from someone you have no connection to.</Meta>
+      )}
+    </Section>
   );
 }
 
@@ -127,23 +149,27 @@ const HOMES = [
   ["feed", "Posts"],
   ["votes", "Votes"],
   ["messages", "Messages"],
+  ["photos", "Photos"],
   ["connections", "Connections"],
 ] as const;
 
-/** Your connections at the side, and beside them your posts, votes or messages, or one of the other pages. */
-function Ready({ status, error }: { status: Status; error: Error | null }) {
-  const page = usePage();
+/** Your connections at the side, and beside them your posts, votes, messages or photos, or one of the other pages. */
+function Ready({ status, error, place }: { status: Status; error: Error | null; place: Place }) {
+  const { page, group } = place;
   const ghosts = useGhostsPage();
-  const group = useOpenGroup();
+  const words = useSearchWords();
   const tag = useOpenTag();
   const tagsOpened = useVisited(tag);
   const messagesOpened = useVisited(page === "messages" ? page : undefined).length > 0;
   const connectionsOpened = useVisited(page === "connections" ? page : undefined).length > 0;
+  const photosOpened = useVisited(page === "photos" ? page : undefined).length > 0;
+  const photoTag = usePhotoTag();
   const filter = useConnectionFilter();
   const toggle = (publicKey: string) => {
     filter.toggle(publicKey);
-    // Choosing someone is asking to see what they are part of: the votes when those show, and the posts from anywhere else.
-    if (page !== "votes") location.hash = PAGES.feed;
+    // Choosing someone is asking to see what they are part of: the votes, the photos or the results when those show,
+    // and the posts from anywhere else.
+    if (page !== "votes" && page !== "photos" && page !== "search") location.hash = PAGES.feed;
   };
   return (
     <div className="layout">
@@ -175,6 +201,14 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
             <Messages open={group} shown={page === "messages"} />
           </main>
         )}
+        {/* Hidden once it was open, for the same reason: a photo being made. It has colours of its own, in every theme. */}
+        {photosOpened && (
+          <main className="photos-page" hidden={page !== "photos"} tabIndex={-1}>
+            <ErrorText error={error} />
+            <PostPhoto />
+            <Photos filter={filter} tag={photoTag} />
+          </main>
+        )}
         {/* Hidden once it was open, for the same reason, and so that "Test all" goes on. */}
         {connectionsOpened && (
           <main hidden={page !== "connections"} tabIndex={-1}>
@@ -189,6 +223,18 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
             <TagPage tag={opened} />
           </main>
         ))}
+        {words !== undefined && (
+          <main tabIndex={-1}>
+            <ErrorText error={error} />
+            <SearchPage words={words} filter={filter} />
+          </main>
+        )}
+        {page === "item" && (
+          <main tabIndex={-1}>
+            <ErrorText error={error} />
+            <NotHere />
+          </main>
+        )}
         {ghosts !== undefined && (
           <main tabIndex={-1}>
             <ErrorText error={error} />

@@ -18,3 +18,7 @@ Confirmed: no
    the same address.
 4. No test fails without the `--` before an address in `clone` and `peek`, or
    the limit `PEEK_FILES`.
+5. `connection create` refuses an empty address, or one with a space in it,
+   with "a location is a git URL with no spaces". A location can also be a
+   `files+https://` address, so the message is wrong for someone who pasted
+   one of those with a space (`checkAddress`).

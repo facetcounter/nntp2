@@ -60,7 +60,19 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     tag it is, and the focus goes to the page of the tag. Press "Posts" to go
     back, then open the address of a tag nobody used and find "Nothing you
     read has this tag."
-22. In the box for a post, type a few words, start a new line and type `[[`. The
+22. Press "Photos". Choose a picture, go to the frame with Tab, and move the
+    picture with the arrow keys: the frame says that they do. Change "Zoom",
+    choose a look with the arrow keys, describe the photo, write a caption and
+    post it, all without the mouse. Find the photo, give it a heart, and take
+    the heart back: the button says whether it is yours. Remove the photo, and
+    find the focus on the heading "Photos".
+23. Press the slash key and search for a word that several people wrote: how many
+    were found is read out when you pause. Press Enter, which takes the focus to the
+    results, choose one kind, and open a reply: the focus is on it, and it is
+    said to be the current one. Go back, press the slash key and clear the box. Type
+    a slash in a post, which stays there. Turn off "Press / to search" under
+    "Preferences", and press it again: nothing happens.
+24. In the box for a post, type a few words, start a new line and type `[[`. The
     finder opens with the focus in its field. Type a word: how many were found is
     read out. Go through them with the arrow keys: each is read out. Press
     Escape: the focus is in the box, after the two brackets. Type `[[` again on

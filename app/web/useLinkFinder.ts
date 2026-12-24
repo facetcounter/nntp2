@@ -5,8 +5,9 @@ import { blocksOf, spansOf } from "../../src/tags.ts";
 import type { ItemView, SearchResult, SearchResults, ThreadView } from "../types.ts";
 import { moveFocus } from "./focus.ts";
 import { everyVersion } from "./itemKey.ts";
+import { itemsIn } from "./itemsIn.ts";
 import { shortKey } from "./names.ts";
-import { useHeldFeed } from "./queries.ts";
+import { useFeed } from "./queries.ts";
 
 /** The most items that the finder lists. */
 export const MAX_FOUND = 8;
@@ -47,7 +48,8 @@ export function useLinkFinder({
   const brackets = useRef(false);
   const [sought, setSought] = useState("");
   const [active, setActive] = useState(0);
-  const threads = useHeldFeed().data?.threads;
+  // Only what the page has already: a box that opens asks the server for nothing.
+  const threads = useFeed(false).data?.threads;
   // No groups: `public` would leave out every message in them.
   const { results, found } = useMemo<SearchResults>(
     () => search({ threads: threads ?? [], groups: [] }, sought, { public: true, limit: MAX_FOUND }),
@@ -168,14 +170,7 @@ function wordsFor({ kind, key, author, name, title }: SearchResult, threads: rea
 }
 
 function itemIn(threads: readonly ThreadView[], key: string): ItemView | undefined {
-  // Not `push(...)`, and no recursion: strangers decide how many replies there are and how deep.
-  const next = [threads];
-  for (let now = next.pop(); now !== undefined; now = next.pop()) {
-    for (const { item, replies } of now) {
-      if (item?.key === key) return item;
-      if (replies.length > 0) next.push(replies);
-    }
-  }
+  for (const { item } of itemsIn(threads)) if (item.key === key) return item;
   return undefined;
 }
 

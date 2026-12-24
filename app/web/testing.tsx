@@ -30,6 +30,7 @@ import type {
   ServerState,
   Signed,
   Status,
+  PhotoView,
   ThreadView,
   VoterView,
 } from "../types.ts";
@@ -211,7 +212,17 @@ export const thread = (
   reactions: readonly ReactionView[] = [],
 ): ThreadView => ({ item: shown, replies, reactions });
 
-export const feed = (...threads: ThreadView[]): Feed => ({ threads, ghosts: {} });
+export const feed = (...threads: ThreadView[]): Feed => ({ threads, photos: [], ghosts: {} });
+
+/** A photo by `author`, with a caption that says which, and no heart. `id` is its contentid. */
+export const photo = (author: string, id: string, change: Partial<PhotoView> = {}): PhotoView => ({
+  item: item(author, id, { files: [`${"ab".repeat(32)}.jpg`] }),
+  file: `${"ab".repeat(32)}.jpg`,
+  alt: "",
+  caption: `The caption of ${id}`,
+  hearts: { emoji: "❤️", count: 0, mine: false, names: [], people: [] },
+  ...change,
+});
 
 /** A voter, as a vote names them. */
 export const voter = (publicKey: string, name?: string): VoterView => ({

@@ -113,7 +113,9 @@ different tool altogether, and their content repository keeps working.
    from the content repositories alone. `nntp2-stopped` is the one exception.
    It cannot be rebuilt, and publishing it would tell the others in a group
    that the user stopped reading them. When it is lost, the groups show again
-   and nothing else happens. Do not add a second.
+   and nothing else happens. Do not add a second. Never let a cache or an index
+   hold the words of a private item in the clear. Search keeps nothing for that
+   reason.
 4. Derived files in a content repository, such as `index.json`, must be
    rebuildable from the signed files. The next publish rebuilds one that is
    missing or stale.

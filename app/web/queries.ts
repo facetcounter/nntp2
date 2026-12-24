@@ -27,6 +27,9 @@ import { api, type Choice, type NewVote } from "./api.ts";
 import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
+import type { Crop } from "./photoCrop.ts";
+import { type Picture, renderPhoto } from "./photoDraw.ts";
+import type { Look } from "./photoEffects.ts";
 import type { Words } from "./operations.ts";
 import { TEST_PLACE } from "./usePage.ts";
 
@@ -52,10 +55,9 @@ const CONNECTION = ["connection"];
 const GROUPS = ["groups"];
 
 export const useStatus = () => useQuery({ queryKey: STATUS, queryFn: api.status });
-export const useFeed = () => useQuery({ queryKey: FEED, queryFn: api.feed });
-/** The feed as the page has it already. It never asks the server for it. */
-export const useHeldFeed = () => useQuery({ queryKey: FEED, queryFn: api.feed, enabled: false });
-export const useGroups = () => useQuery({ queryKey: GROUPS, queryFn: api.groups });
+/** With `enabled` false it asks for nothing, and gives what is there already. */
+export const useFeed = (enabled = true) => useQuery({ queryKey: FEED, queryFn: api.feed, enabled });
+export const useGroups = (enabled = true) => useQuery({ queryKey: GROUPS, queryFn: api.groups, enabled });
 export const usePublishState = () => useQuery({ queryKey: PUBLISH, queryFn: api.publishState });
 export const useAppState = () => useQuery({ queryKey: APP, queryFn: api.app });
 
@@ -547,6 +549,24 @@ export const usePost = () =>
       }),
     ),
     { doing: "Saving your post…", failed: "Could not save your post.", done: "Saved your post." },
+  );
+/** A photo as the page has it: the picture as it was chosen, and what to make of it. */
+interface NewPhoto {
+  readonly picture: Picture;
+  readonly crop: Crop;
+  readonly look: Look;
+  readonly alt: string;
+  readonly caption: string;
+}
+
+/** Cuts the square, puts the look on it, and posts that. The file that was chosen never leaves the page. */
+export const usePostPhoto = () =>
+  useContentChange(
+    FEED,
+    feedFrom(async ({ picture, crop, look, alt, caption }: NewPhoto) =>
+      api.photo({ image: { data: await toBase64(await renderPhoto(picture, crop, look)), alt }, caption }),
+    ),
+    { doing: "Saving your photo…", failed: "Could not save your photo.", done: "Saved your photo." },
   );
 export const useReply = () =>
   useContentChange(FEED, feedFrom(api.reply), {

@@ -14,6 +14,7 @@ import {
   ghosts,
   group,
   item,
+  jpeg,
   ME,
   message,
   MONDAY,
@@ -21,6 +22,7 @@ import {
   outdated,
   person,
   PHIL,
+  photo,
   serve,
   server,
   show,
@@ -46,9 +48,12 @@ import { Status } from "./ui/Status.tsx";
 import { Table } from "./ui/Table.tsx";
 import { Tag } from "./ui/Tag.tsx";
 import { Time } from "./ui/Time.tsx";
-import { PAGES, tagPage } from "./usePage.ts";
+import { openPicture } from "./photoDraw.ts";
+import { PAGES, photosPage, searchPage, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
+// The stand-in page has no canvas to draw a picture on.
+vi.mock("./photoDraw.ts");
 // The picker keeps its list in IndexedDB, which the stand-in page has not got. Its element stays an empty one here.
 vi.mock("emoji-picker-element", () => ({}));
 
@@ -163,6 +168,28 @@ test("the page of a tag, with a thread and with none", async () => {
   await expectAccessible(container);
 });
 
+test("the page of a search, with a result of each kind, with none, and of an item that is not here", async () => {
+  history.replaceState(null, "", `/${searchPage("text")}`);
+  const to = [{ publicKey: ME, me: true }];
+  serve({
+    feed: feed(
+      thread(item(BRIAN, "loaf", { name: "brian", title: "On bread", tags: ["bread"], private: { to, leftOut: [] } }), [
+        thread(item(PHIL, "answer", { name: "phil" })),
+      ]),
+    ),
+    groups: [group("1", [person(BRIAN, "brian")], [message(BRIAN, "soup")])],
+  });
+  const { container } = show(<App />);
+  expect(within(await screen.findByRole("list", { name: "Results" })).getAllByRole("listitem")).toHaveLength(3);
+  await expectAccessible(container);
+  location.hash = searchPage("nowhere");
+  await screen.findByText("Nothing found.");
+  await expectAccessible(container);
+  location.hash = `#/item/${PHIL}/${"9".repeat(32)}`;
+  await screen.findByText(/^This is not here/);
+  await expectAccessible(container);
+});
+
 test("an open edit, an open reply, the emoji to add, acknowledgements and a trust mark", async () => {
   const { user, container } = await open();
   expect(press("Confirm brian")).toBeDefined();
@@ -225,6 +252,41 @@ test("a private post being written, and one in the feed with its reply box open"
   await user.click(press("Reply"));
   expect(screen.getByRole("checkbox", { name: "brian" }).matches(":disabled")).toBe(true);
   await expectAccessible(container);
+});
+
+test("the photos: a card with hearts, one of your own, the box with a picture chosen, and a tag", async () => {
+  vi.mocked(openPicture).mockResolvedValue({ bitmap: {} as CanvasImageSource, width: 400, height: 200 });
+  history.replaceState(null, "", `/${PAGES.photos}`);
+  const hearts = { emoji: "❤️", count: 2, mine: true, names: ["brian"], people: [] };
+  const loaves = photo(BRIAN, "loaves", {
+    item: item(BRIAN, "loaves", { name: "brian", tags: ["bread"], files: [] }),
+    alt: "two loaves",
+    caption: "Proving overnight #bread",
+    hearts,
+  });
+  serve({
+    connections: connections([connection(BRIAN, "brian")]),
+    feed: { ...feed(), photos: [loaves, photo(ME, "mine")] },
+  });
+  const { user, container } = show(<App />);
+  await screen.findByRole("heading", { name: "Photos" });
+  expect(await screen.findAllByTestId("photo")).toHaveLength(2);
+  await expectAccessible(container);
+
+  await user.upload(container.querySelector<HTMLInputElement>(".photos-page input[type=file]")!, jpeg());
+  await screen.findByRole("slider", { name: "Position the photo" });
+  await user.type(screen.getByRole("textbox", { name: "Caption" }), "a".repeat(3));
+  await expectAccessible(container);
+
+  await user.click(screen.getByRole("button", { name: "Remove" }));
+  await screen.findByRole("dialog", { name: "Remove this photo?" });
+  await expectAccessible(container);
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+  location.hash = photosPage("bread");
+  await screen.findByText(/Photos tagged #bread/);
+  await expectAccessible(container);
+  history.replaceState(null, "", "/");
 });
 
 test("links to items: in a sentence, and a card in each of its states, with the question before a fetch", async () => {
@@ -318,6 +380,7 @@ test("ghosts: beside a name, in a thread, standing in for a reply, and the page 
   const { user, container } = await open({
     connections: connections([connection(PHIL, "phil")]),
     feed: {
+      photos: [],
       threads: [
         thread(post, [
           thread(item(BRIAN, "found", { ghost: true, followed })),

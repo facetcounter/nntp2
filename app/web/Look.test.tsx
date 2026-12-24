@@ -25,6 +25,17 @@ test("it matches the system until a look is chosen, which applies at once", asyn
   expect(on()).toBe("github-light-default");
 });
 
+test("the slash key goes to the search until it is switched off, which this browser keeps", async () => {
+  const { user, unmount } = show(<Look />);
+  const box = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Press / to search" });
+  expect(box().checked).toBe(true);
+  await user.click(box());
+  expect(box().checked).toBe(false);
+  unmount();
+  show(<Look />);
+  expect(box().checked).toBe(false);
+});
+
 test("there are twelve themes for each look, and picking one for the other look changes nothing yet", async () => {
   const { user, container } = show(<Look />);
   expect(container.querySelector("details")!.open).toBe(false);

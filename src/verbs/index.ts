@@ -19,6 +19,7 @@ import { identityCreate, identitySet, identityShow } from "./identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./item.ts";
 import { messageCreate } from "./message.ts";
 import { motionCreate, motionList, motionPull } from "./motion.ts";
+import { photoCreate } from "./photo.ts";
 import { postCreate } from "./post.ts";
 import { reactionCreate, reactionRemove } from "./reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "./acknowledgement.ts";
@@ -75,6 +76,7 @@ export const VERBS: readonly Verb[] = [
   groupResume,
   messageCreate,
   postCreate,
+  photoCreate,
   replyCreate,
   reactionCreate,
   reactionRemove,

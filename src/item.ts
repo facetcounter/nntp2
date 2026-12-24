@@ -24,6 +24,7 @@ import {
 import { FILE_NAME, MAX_IMAGES } from "./image.ts";
 import { type Bytes, type Identity, toHex } from "./keys.ts";
 import { checkMessage, formatMember, isMessage, type Member, MESSAGE_TYPE } from "./message.ts";
+import { checkPhoto, isFeed } from "./photos.ts";
 import { checkSealed, isSealed, openContent, PRIVATE_TYPE, type Reader, sealContent } from "./private.ts";
 import { formatRef, parseRef, type Ref } from "./ref.ts";
 import type { Encryption } from "./seal.ts";
@@ -69,6 +70,12 @@ export interface Item {
   readonly tags: readonly string[];
   /** The names of the files it uses, in the author's `files/`. */
   readonly files: readonly string[];
+  /**
+   * The feed its author made it for, such as `photos`. It alone decides
+   * nothing: `photoParts` in src/photos.ts says whether the item keeps the
+   * rules of that feed. See "Photos" in docs/format.md.
+   */
+  readonly feed?: string;
   readonly body: Bytes;
   /**
    * Set on a private item that was opened: the public key of each person who
@@ -105,6 +112,8 @@ export interface NewItem {
   /** The topics to put it under. Only on an item that `canHaveTags`. */
   readonly tags?: readonly string[];
   readonly files?: readonly string[];
+  /** The feed it is for, such as `photos`. Only on a public post in Markdown. */
+  readonly feed?: string;
   readonly body: Bytes;
   /** Makes it private: only its author and these people can read it. Empty: only its author. */
   readonly readers?: readonly Reader[];
@@ -291,6 +300,21 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (files.length > MAX_IMAGES || files.some((name) => !FILE_NAME.test(name))) {
     throw new Error(`an item names at most ${MAX_IMAGES} files, each as <sha256>.<ext>`);
   }
+  if (item.feed !== undefined) {
+    if (!isFeed(item.feed)) throw new Error("a feed is one word of lowercase letters, digits and hyphens");
+    if (!canHaveTags({ type })) throw new Error("only a post in Markdown is for a feed");
+    // A reader would show it as an ordinary post, which is not what its author asked for.
+    checkPhoto({
+      type,
+      feed: item.feed,
+      title: item.title,
+      refs: item.refs ?? [],
+      thread: item.thread,
+      files,
+      to: item.readers?.map((r) => r.publicKey),
+      body: item.body,
+    });
+  }
   const outside: Header[] = [
     { key: "id", value: key.id },
     { key: "version", value: String(key.version) },
@@ -302,6 +326,7 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (item.thread !== undefined) headers.push({ key: "thread", value: formatRef(item.thread) });
   for (const tag of tags) headers.push({ key: "tag", value: tag });
   for (const name of files) headers.push({ key: "file", value: name });
+  if (item.feed !== undefined) headers.push({ key: "feed", value: item.feed });
   for (const value of members) headers.push({ key: "member", value });
   headers.push(...votingHeaders(item));
   checkVoting(key, type, item, headers);
@@ -369,7 +394,7 @@ function contentOf(
   to?: readonly string[],
 ): Pick<
   Item,
-  "type" | "title" | "refs" | "thread" | "tags" | "files" | "body" | "members" | "motion" | "vote" | "result"
+  "type" | "title" | "refs" | "thread" | "tags" | "files" | "feed" | "body" | "members" | "motion" | "vote" | "result"
 > {
   const refs = values(content, "ref").map((text) => {
     const ref = parseRef(text);
@@ -410,6 +435,9 @@ function contentOf(
     // Votes and results are not in the feed: they belong to their motion.
     !isVote({ type }) &&
     !isResult({ type });
+  // One that is malformed, or there twice, is ignored: the item is then an ordinary post.
+  const feeds = values(content, "feed");
+  const feed = feeds.length === 1 && isFeed(feeds[0]!) && canHaveTags({ type }) ? feeds[0] : undefined;
   return {
     type,
     ...(title === undefined ? {} : { title }),
@@ -421,6 +449,7 @@ function contentOf(
     files: values(content, "file")
       .filter((name) => FILE_NAME.test(name))
       .slice(0, MAX_IMAGES),
+    ...(feed === undefined ? {} : { feed }),
     body: content.body,
     ...(members === undefined ? {} : { members }),
     ...(motion === undefined ? {} : { motion }),

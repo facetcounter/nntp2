@@ -641,8 +641,8 @@ read you.
 ### Search
 
 You can search everything your reader has: what you and your connections
-wrote, by its words. The app does not have it yet: it is
-[planned](plans/ready/reader-wide-search.md).
+wrote, by its words. The box is at the top of the app, over every page, and
+`nntp2 feed search` does the same.
 
 1. **It searches what you read, and no further.** Posts, replies, photos,
    offers, events, and the private posts and messages that you can open.
@@ -659,8 +659,7 @@ wrote, by its words. The app does not have it yet: it is
 
 A photo is one square picture with a short caption, in a feed of its own. It
 is a quieter place than the feed of posts, for someone who wants to share
-pictures and not to start a discussion. The app does not have it yet: it is
-[planned](plans/ready/photo-feed.md).
+pictures and not to start a discussion.
 
 1. **A photo is a picture, a caption and nothing more.** It has no title and
    answers nothing. The picture is cut square and made small enough for a
@@ -1163,7 +1162,7 @@ nntp2 connection move <name or public key> [<address>] [--yes]
                                                read a connection at their new address, and publish your profile
 nntp2 connection troubleshoot <name, public key or address>
                                                test what fetching needs, and say what to do
-nntp2 feed show [--tag <tag>]                  show what you and your connections wrote, or what is under one tag
+nntp2 feed show [--photos] [--tag <tag>]       show what you and your connections wrote, or their photos, or what is under one tag
 nntp2 feed search <words>... [--kind <kind>] [--by <name or public key>] [--tag <tag>] [--public] [--limit <n>]
                                                find what you and your connections wrote, the latest first
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
@@ -1180,6 +1179,8 @@ nntp2 post create [--title <t>] [-m <text>] [--image <file> --alt <description>]
                                                prints <public key>/<contentid>/1
 nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>]
                                                the same, for only those people, or only you
+nntp2 photo create --image <file> [--alt <description>] [-m <caption>]
+                                               sign a photo: one square picture, with a caption
 nntp2 reply create <ref> [-m <text>]           respond to an item
 nntp2 reaction create <ref> <emoji>            add a reaction
 nntp2 reaction remove <ref> <emoji>            take back a reaction of yours
@@ -1519,10 +1520,10 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     then its title, or the part of its text that matched, and its key. The
     words are joined with spaces, so quote a phrase for the shell too:
     `nntp2 feed search '"proving overnight"' tin`. `--kind` is `post`, `reply`,
-    `offer`, `event`, `photo` or `message`. There are no offers, events or
-    photos yet, so those three find nothing. `--by` and `--tag` keep what one
-    person wrote or what has one tag, and `--public` leaves out what is private.
-    It prints at most 50, or `--limit`, and says how many there are.
+    `offer`, `event`, `photo` or `message`. There are no offers or
+    events yet, and the captions of photos are not searched yet, so those three
+    find nothing. `--by` and `--tag` keep what one person wrote or what has one
+    tag, and `--public` leaves out what is private. It prints at most 50, or `--limit`, and says how many there are.
 
     `ghost list` gives those people for one connection, from what is on disk.
     `ghost preview` and `ghost check` read their repositories, as
@@ -1637,6 +1638,16 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     you has followed the other, what their profile says about you, and how often
     each answered the other. It reads only what is on disk. See
     [How well you know someone](#how-well-you-know-someone).
+23. `photo create` signs a photo, as "Photos" in the
+    [format](docs/format.md#photos) defines one. It takes a picture that is
+    ready: square, and at most 1080 pixels on a side. It does not cut or
+    change it, but for taking out what a camera wrote in the file, as
+    `post create` does. It refuses any other picture, and a caption of over 280
+    characters or of more than one paragraph. `feed show --photos` prints the
+    photos, the latest first: who, when and the key on one line, then what the
+    picture shows and the caption, each with a bar, and how many hearts it has.
+    With `--tag` it prints only those with the tag. A photo cannot be edited
+    with `item edit`. Remove it with `item remove` and post it again.
 
 ### The local app
 
@@ -1724,9 +1735,10 @@ the Preferences page can be opened before then:
 The page has three parts:
 
 1. **The top** has two lines that stay in view while the page scrolls. The
-   first, the header, has "Posts", "Votes", "Messages" and "Connections", and at
+   first, the header, has the search box, and at
    the right your name with the start of your public key, which is a link to
-   your profile page, and "Preferences". The page that is open is bold and
+   your profile page, and "Preferences". Under those are "Posts", "Votes",
+   "Messages" and "Connections". The page that is open is bold and
    underlined.
 
    The second is the status line. It has the branch you publish to, when it is
@@ -1805,6 +1817,8 @@ computer, takes effect at once and is never published:
    [WCAG 2.2](https://www.w3.org/TR/WCAG22/) asks for at level AA. In another
    one it can be weaker.
    `app/web/themes/NOTICE.md` says whose they are.
+   "Press / to search", which is on at first, is whether the slash key puts the
+   cursor in the search box when you are not typing in a field.
 2. **Publishing.** "When to publish" is "When I press Publish", which is the
    choice at first, or "At once". "At once" asks one time, with what waits now
    and what it means, and runs the same code as `nntp2 repository set`. Under the
@@ -1920,6 +1934,55 @@ all, whichever connections you chose. With none it says "Nothing you read has
 this tag." The box for a post says that `#tags` work, and there is no other
 place to write one. `nntp2 feed show --tag <tag>` prints the same threads.
 
+The page of a search:
+
+1. It opens when you pause in typing in the box at the top, and shows what
+   matches as you type, the latest first. Enter does not wait, and takes the
+   keyboard to the results. "Search" under [The idea](#search) says what
+   matches. The page runs the same code as `nntp2 feed search`, on the posts and
+   messages that it has already, and asks this computer's server for nothing more.
+2. Over the results are how many there are, and "All" and a button for each kind
+   that has a match, with its count. Choosing connections at the side leaves
+   only what they wrote. It shows the latest 50, and says so when there are more.
+3. A result has its kind, "Private" if it is, its author, when it was written and
+   its tags, then its title and the part of its text around what matched, which is
+   marked. A tag adds itself to the search.
+4. Pressing a result opens the item where it lives, scrolled to and with a line
+   at its left: a post or a reply in its thread, a vote under "Votes" and a
+   message in its group. A link to an item in a post does the same. When nothing
+   here has the item, the page says "This is not here".
+5. Clearing the box goes back to where you were before the search. The words are
+   in the address, so the back button and a reload keep them.
+
+The page of photos, which "Photos" in the header opens:
+
+1. At its top is the box for a new photo. "Choose a photo" takes a JPEG, PNG,
+   GIF or WebP file. The picture then shows under a square, with what falls
+   outside the square dimmed. Drag the picture, or press the arrow keys with
+   the frame chosen, to move it, and zoom in up to three times with "Zoom".
+2. Under the frame is a row of looks, each shown on your picture: None,
+   Faded, Sepia, Mono, Warm, Cool and Crossed. Choosing one shows it in the
+   frame at once, and saves nothing.
+3. A description of the photo is optional. The caption has at most 280
+   characters, in one paragraph, and its `#tags` work.
+4. "Post" cuts the square, puts the look on it, and saves it as a JPEG of at
+   most 1080 pixels on a side, never larger than the square was. Only that
+   file is sent to the server. The file you chose never leaves the page, and
+   is not in `me/`.
+5. Under the box are the photos of you and your connections, the latest first,
+   each with its author, the time, the picture, a heart and its caption. A
+   heart does not move a photo up. The heart is pressed when you gave one, and
+   says who else did. Your own photo has "Remove". There is no "Edit": remove
+   it and post it again.
+6. A tag in a caption opens the same page with only the photos that have it,
+   under "Photos tagged #bread", with "Show all" beside it. Choosing a
+   connection at the side shows only their photos, and with a tag too a photo
+   has to pass both.
+7. The page has colours of its own, the same in every theme: beige and brown,
+   with a small ribbon of four colours beside its heading and on each photo.
+8. No photo is among the posts, and no reply or other reaction to one shows
+   anywhere.
+
 The page of messages:
 
 1. Your groups are at the left, the one with the latest message first, and
@@ -1941,7 +2004,7 @@ The page of messages:
    again" undoes it.
 6. "Fetch" reads your connections and then the others in your groups. The box
    at the foot of the left column says how many messages came, if you had opened
-   the page of messages before. A person who cannot be read is a warning on the
+   the page of messages or searched before. A person who cannot be read is a warning on the
    group, and the messages of the others still show.
 
 Pulling from your connections:
@@ -2190,7 +2253,9 @@ npm run smoke                            the same, but only its first scenarios
 1. Each person gets a checkout of their own in
    `../nntp2-experiments/<branch>/<user>/`, starting from what they have
    published. `me/`, `nntp2-sim/` and the default branch are not touched.
-   The key file is used where it is and never copied.
+   The key file is used where it is and never copied. With `--empty`, after
+   `--branch <name>`, a new checkout starts with only a profile that has their
+   handle, already published on that branch.
 2. "Publish" pushes to that branch. A connection is read from that branch if
    their repository has it, and from the default branch if not. The app shows
    the branch beside your public key.
@@ -2209,8 +2274,8 @@ npm run smoke                            the same, but only its first scenarios
    `../nntp2-experiments/try-1/philLapsley/local.json`, to
    `config/local.json` in that branch's worktree.
 7. `walkthrough` runs as you, `brianKantor` and `philLapsley`. Your handle
-   has to be `facetcounter-test`, and everyone has to start with no posts and
-   no connections. A run that fails keeps the branch to look at, as `--keep`
+   has to be `facetcounter-test`. Everyone starts with `--empty`, so what they
+   have published makes no difference. A run that fails keeps the branch to look at, as `--keep`
    does. `smoke` runs scenarios 2 and 3 alone, a post, a connection, a reply
    and a reaction, as `brianKantor` and `philLapsley`. It publishes nothing as
    you. Use it for a quick look after a change, and run all of `walkthrough`

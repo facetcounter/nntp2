@@ -52,7 +52,9 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [39. Vote, and sign the result](#39-phil-starts-a-vote-among-three) | Phil, Brian, facetcounter-test | All three |
 | [40. Mark a post as trustworthy](#40-brian-marks-phils-post-as-trustworthy) | Phil, Brian, facetcounter-test | Brian, facetcounter-test |
 | [41. Put a post and a reply under a tag](#41-brian-and-phil-write-tags) | Brian, Phil, facetcounter-test | facetcounter-test |
-| [42. Link to someone's post](#42-brian-links-to-phils-post) | Phil, Brian, facetcounter-test | facetcounter-test |
+| [42. Post a photo, and give it a heart](#42-phil-posts-in-the-photos) | Phil, Brian | facetcounter-test |
+| [43. Search what you read](#43-facetcounter-test-searches) | Phil, Brian, facetcounter-test | facetcounter-test |
+| [44. Link to someone's post](#44-brian-links-to-phils-post) | Phil, Brian, facetcounter-test | facetcounter-test |
 
 Two actions come up in every scenario:
 
@@ -119,13 +121,18 @@ Only "Preferences", at the top of the page, opens before then.
 1. Each person types a handle and presses "Make my repository". The app makes
    a public repository on GitHub, named `<handle>-nntp2`, or uses the one that
    is there. "GitHub" is chosen under "Where should your posts be kept?".
-   Someone who made their own chooses "A git repository you made yourself",
+   "Codeberg" makes the repository there instead, with the token for
+   `codeberg.org` that "A token for a git host" in the README says how to
+   give. Someone who made their own chooses "A git repository you made yourself",
    pastes its git URL into "Git URL", and presses "Clone". Or they run the
    commands shown under "Or clone it yourself" in a terminal, and press
    "Check again". Someone with no account on a git host chooses "A bucket or
    a web server", fills in what "Publishing to a static host" in the
    [README](../README.md#publishing-to-a-static-host) says, and presses
-   "Set up". The scenarios here use GitHub.
+   "Set up". Someone with ordinary web hosting chooses "A web server, with
+   SFTP", and fills in what
+   [Publishing to a web server with SFTP](../README.md#publishing-to-a-web-server-with-sftp)
+   says. The scenarios here use GitHub.
 2. Each person presses "Create a new identity". Someone who has a key from
    another computer copies the key file into place instead, as the page says,
    and presses "Check again". If their repository is there already, the first
@@ -854,7 +861,7 @@ Brian believed the second.
 Brian and Phil follow each other, and facetcounter-test follows both since 38.
 `npm run walkthrough` runs this one straight after 40.
 
-1. **Brian** posts "Proving overnight #bread", then "what is everyone baking?",
+1. **Brian** posts "Crusty outside, soft inside #bread", then "what is everyone baking?",
    and publishes. In the first, `#bread` is a link.
 2. **Phil** presses "Fetch", replies "mostly #Sourdough, and #123 of them" to the
    second, and publishes. `#Sourdough` is a link, and `#123` is not.
@@ -869,16 +876,58 @@ Brian and Phil follow each other, and facetcounter-test follows both since 38.
 **facetcounter-test sees** what Brian and Phil wrote under each tag, and only
 that.
 
-## 42. Brian links to Phil's post
+## 42. Phil posts in the photos
 
 Brian and Phil follow each other, and facetcounter-test follows both since 38.
 `npm run walkthrough` runs this one straight after 41.
 
-1. **Phil** posts "Leave it in the cold for a night.", with the title "My loaf,
-   step by step", and publishes.
-2. **Brian** presses "Fetch", writes "Phil explains it better than I can:" in the
-   box for a post, and starts a new line. There Brian types `[[`. A finder opens,
-   with the cursor in it. "Link to an item" under the box opens it too.
+1. **Phil** presses "Photos" in the header, then "Choose a photo", and chooses
+   a picture that is not square. It shows under a square, with the rest dimmed.
+2. **Phil** drags the picture, picks "Sepia", writes "Out of the oven #bread"
+   as the caption, and presses "Post". The photo is under the box, square and
+   brown. It is not under "Posts". Phil publishes.
+3. **Brian** presses "Fetch", then "Photos", and sees Phil's photo. Brian
+   presses "Heart", which becomes "❤️ 1", and publishes.
+4. **Phil** presses "Fetch", and the photo has "❤️ 1".
+5. **facetcounter-test** presses "Fetch", then "Photos", and sees the photo
+   with its heart. They press `#bread` in the caption, and read "Photos tagged
+   #bread" over that photo alone.
+
+**facetcounter-test sees** Phil's photo and Brian's heart, in a page of their
+own, and nothing of them among the posts.
+
+## 43. facetcounter-test searches
+
+Brian and Phil follow each other, and facetcounter-test follows both since 38.
+`npm run walkthrough` runs this one straight after 42.
+
+1. **Phil** presses "Posts", posts "The dough stays in the cold." with the title
+   "Proving overnight", and publishes.
+2. **Brian** presses "Fetch", then "Posts", replies "I am proving mine for a day"
+   to it, and publishes.
+3. **facetcounter-test** presses "Fetch", then "Posts", then the slash key, and types
+   "prov" in the box at the top. As they type, the page shows "2 found": Brian's
+   reply, then Phil's post, with "proving" marked in the reply.
+4. **facetcounter-test** adds `"proving overnight"` after "prov". Phil's post is
+   left alone.
+5. **facetcounter-test** presses "Proving overnight". The thread opens among the
+   posts, with a line at the left of Phil's post, and Brian's reply under it.
+6. **facetcounter-test** goes back, and clears the box. The feed is there again.
+
+**facetcounter-test sees** what Phil and Brian wrote by its words, and nobody
+learns that they searched.
+
+## 44. Brian links to Phil's post
+
+Brian and Phil follow each other, and facetcounter-test follows both since 38.
+`npm run walkthrough` runs this one straight after 43.
+
+1. **Phil** presses "Posts", posts "Leave it in the cold for a night." with the title
+   "My loaf, step by step", and publishes.
+2. **Brian** presses "Fetch", then "Posts", writes "Phil explains it better than I
+   can:" in the box for a post, and starts a new line. There Brian types `[[`. A
+   finder opens, with the cursor in it. "Link to an item" under the box opens it
+   too.
 3. **Brian** types "step by" in the finder, sees Phil's post, and presses it. The
    link is in the box in place of the `[[`, in a paragraph of its own. Brian
    presses "Post" and publishes.
@@ -907,6 +956,7 @@ says how to choose.
 | "Make my repository" | `repository create <handle>-nntp2`, with `--host codeberg.org` under "Codeberg" |
 | "Clone" | `repository init <git-url>`, with `--push <git-url>` if you push to another address |
 | "Set up", under "A bucket or a web server" | `repository init <files+https-url> --directory <path>`, or `--endpoint <url> --region <r> --bucket <b>` |
+| "Set up", under "A web server, with SFTP" | `repository init <files+https-url> --host <h> --user <u> --folder <path>`, with `--port <n>` if it is not 22 |
 | "Test", under "Where you publish" | `repository test` |
 | "Continue", when the repository holds an identity | `repository create <handle>-nntp2 --yes` |
 | "Create a new identity" | `identity create` |
@@ -944,6 +994,9 @@ says how to choose.
 | Your profile page | `identity show` |
 | The feed | `feed show` |
 | The page of a tag | `feed show --tag <tag>` |
+| The search box | `feed search <words>`, with `--kind <kind>` and `--by <name>` |
+| "Post", on the page of photos | `photo create --image <file> --alt <description> -m <caption>`, with a picture that is square already |
+| The page of photos, and with a tag | `feed show --photos`, and `feed show --photos --tag <tag>` |
 | The page that a ghost opens | `ghost list <connection>` |
 | "Preview their posts" | `ghost preview <public key>` |
 | "Check for ghosts" | `ghost check <ref>` |

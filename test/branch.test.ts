@@ -8,7 +8,8 @@ import { branchName, root } from "../src/config.ts";
 import { connect, refreshConnections } from "../src/connections.ts";
 import { currentBranch, deleteRemoteBranch } from "../src/git.ts";
 import { loadKeyFile } from "../src/own/keyfile.ts";
-import { readOwnProfile, updateOwnProfile } from "../src/own/profile.ts";
+import { writeOwnPost } from "../src/own/items.ts";
+import { addOwnConnection, readOwnProfile, updateOwnProfile } from "../src/own/profile.ts";
 import { publish, publishState } from "../src/own/publish.ts";
 import { initRepository } from "../src/own/repository.ts";
 import { git, newUser, type NewUser, tempDir } from "./helpers.ts";
@@ -152,6 +153,53 @@ test("an experiment starts for everyone, carries on, and resets without touching
   assert.equal(run("reset", "try").status, 1);
   assert.equal(run("reset", "main").status, 2);
   assert.equal(run("start", "../x").status, 1);
+});
+
+test("an empty experiment starts with the handle alone, published on the branch", async () => {
+  const { me, phil, philDir, philKey, experiments, run } = await experimenters();
+  const philMain = path.join(philDir, "me");
+  await updateOwnProfile(philMain, phil.identity, { bio: "on main" });
+  await addOwnConnection(philMain, phil.identity, {
+    publicKey: me.identity.publicKey,
+    location: "https://github.com/facetcounter/facetcounter-test-nntp2",
+    handle: "facetcounter-test",
+    type: "pull",
+    others: [],
+  });
+  await writeOwnPost(philMain, phil.identity, { text: "a post on main" });
+  await publish(philMain, philKey);
+  const main = git(phil.url, "rev-parse", "main");
+  const key = phil.identity.publicKey;
+
+  const started = run("start", "try", "--empty", "philLapsley");
+  assert.equal(started.status, 0, started.stderr);
+  const philMe = path.join(experiments, "try", "philLapsley", "me");
+  const profile = await readOwnProfile(philMe, key);
+  assert.deepEqual([profile?.handle, profile?.bio, profile?.connections], ["philLapsley", "", []]);
+  const onTry = git(phil.url, "ls-tree", "-r", "--name-only", "try").trim().split("\n");
+  assert.deepEqual(onTry.filter((f) => f.startsWith(key)).sort(), [`${key}/index.json`, `${key}/profile.txt`]);
+  const state = await publishState(philMe, philKey, "try");
+  assert.deepEqual([state.changes.length, state.unpushed], [0, 0], "everything is published");
+  assert.equal(git(phil.url, "rev-parse", "main"), main, "the default branch is as it was");
+
+  await updateOwnProfile(philMe, phil.identity, { bio: "experiment" });
+  assert.match(run("start", "try", "--empty", "philLapsley").stdout, /already on try/);
+  assert.equal(await bioOf(philMe, phil), "experiment", "starting again empties nothing");
+
+  // Cut short after the branch was made: it is still the experiment's own, and a reset deletes it.
+  fs.rmSync(path.join(experiments, "try", "philLapsley", "local.json"));
+  assert.equal(run("start", "try", "--empty", "philLapsley").status, 0);
+  assert.match(run("reset", "try").stdout, /philLapsley: deleted try/);
+});
+
+test("an empty experiment refuses a branch that was there before", async () => {
+  const { phil, experiments, run } = await experimenters();
+  git(phil.url, "branch", "try", "main");
+  const { status, stderr } = run("start", "try", "--empty", "philLapsley");
+  assert.equal(status, 1);
+  assert.match(stderr, /try is there already/);
+  assert.equal(git(phil.url, "rev-parse", "try"), git(phil.url, "rev-parse", "main"));
+  assert.equal(fs.existsSync(path.join(experiments, "try")), false);
 });
 
 test("an experiment that cannot start deletes only what it made", async () => {

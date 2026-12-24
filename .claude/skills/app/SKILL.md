@@ -27,8 +27,9 @@ does is in "The local app" in the [README](../../../README.md).
 4. The front end takes the API's types from `app/types.ts`, which takes them
    from `src/views.ts`. The only code it imports from `src/` is the format
    code, such as `src/connectionline.ts`, for display and checks, so the app
-   and the files agree on what a line looks like. It never imports a file
-   that uses Node modules.
+   and the files agree on what a line looks like, and code that works on what
+   the page holds already, as `src/search.ts` and `withTag` do. It never
+   imports a file that uses Node modules.
    `app/web/tsconfig.json` has no Node types, so `npm run typecheck`
    catches a mistake.
 5. Write all code in TypeScript, in the front end and in tests.
@@ -87,8 +88,8 @@ does is in "The local app" in the [README](../../../README.md).
    or someone in their profile, and keep every header `sendFile` sets. A stranger made the file,
    and the headers stop a browser from running it or another site from
    loading it.
-6. Only `POST /api/post/create` takes a large body, for its images. Keep the small
-   limit on every other route.
+6. Only `POST /api/post/create` and `POST /api/photo/create` take a large
+   body, for their images. Keep the small limit on every other route.
 7. `POST /api/app/update` prepares the update, answers, and only then calls
    `restart`, which puts the new code in place and replaces the process. There
    is no server left to answer after that, so it is the one route that sends
@@ -294,11 +295,20 @@ does is in "The local app" in the [README](../../../README.md).
    `safeUrl` refuses the address, so any other shows as its words. A card, in
    `app/web/ItemCard.tsx`, shows text and never Markdown, so that no card is in
    another. Fetch a missing item only after a press on "Try to fetch".
-37. Give a box that writes or edits a post or a reply the finder of an item to link to,
+37. Search in the page, with `useResults` in `app/web/useSearch.ts`, which runs
+   `search` on the feed and the groups that the page has. Never send what is typed
+   to the server, and keep no index and no list of past searches: the words of a
+   private item would be in it. Show posts without waiting for the messages, and
+   say that nothing was found only once both are read.
+38. Lead to an item with `itemPage`. `usePlace` finds the page that has it, and
+   `useOpened` marks the item, scrolls to it and gives it the focus. A new kind of
+   item, or a new place where items live, goes in `placeOf` there. Keep that page
+   open when the item is removed, because it says what became of it.
+39. Give a box that writes or edits a post or a reply the finder of an item to link to,
    with `useLinkFinder`, `LinkFinder` and `LinkHint`, and set `offered` to false
    while what is written is private. The finder runs `search` from
-   `src/search.ts` with `public`, on the feed that `useHeldFeed` gives. Do not
-   use `useFeed` there, which would ask the server each time a box opens.
+   `src/search.ts` with `public`, on the feed that `useFeed(false)` gives. Without
+   the `false` it would ask the server each time a box opens.
 
 ## Ghosts
 
@@ -352,6 +362,35 @@ What a user sees is under "The page of messages" in the
    user can send while one runs.
 6. Do not move the focus or the page when a fetch brings messages. `Operations`, at
    the foot of the left column, says how many came.
+
+## Photos
+
+What a user sees is under "The page of photos" in "The local app" in the
+[README](../../../README.md#the-local-app), and what a photo is under "Photos"
+in the [format](../../../docs/format.md#photos).
+
+1. Show a photo only on the page of photos, `app/web/Photos.tsx`, from
+   `photos` in the feed, and in the order it has there. Sort and count nothing
+   in the page: `takeApart` in `src/feed.ts` decides what a photo is, who gave
+   it a heart, and that a reply or another reaction to one is in no list.
+2. Show a caption as the text it is, and never through `Markdown`: the
+   format says so, and a caption is cut at a length that Markdown could break.
+   Make a link of a `#word` only when the photo has that tag, as for a post.
+3. Make the picture that is posted in the page, with `renderPhoto` in
+   `app/web/photoDraw.ts`, and send only that. The file that the user chose
+   stays in the page, so what the camera wrote in it never reaches the server.
+   `photo create` still cleans what it is sent, and checks that it is square
+   and small enough: another program can call the route.
+4. Keep everything that needs a canvas in `app/web/photoDraw.ts`. The square
+   is plain numbers in `app/web/photoCrop.ts`, and a look is a plain function
+   on pixels in `app/web/photoEffects.ts`, so both are tested without a
+   canvas, and a test of a hook or a component mocks `photoDraw.ts`.
+5. Put a look on pixels with `withLook`, and never with a filter of the
+   canvas or of the style sheet. Browsers draw those differently, and the
+   frame, the small squares and the file that is posted have to agree.
+6. Name a look with a word of our own. Use no name, logo or icon of a product.
+7. Choosing a connection at the side stays on the page of photos and filters
+   it, as `toggle` in `app/web/App.tsx` does for the votes.
 
 ## Tests
 

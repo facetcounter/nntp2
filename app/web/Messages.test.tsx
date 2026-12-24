@@ -195,7 +195,11 @@ describe("a group", () => {
     await user.clear(textbox("Text"));
     await user.type(textbox("Text"), "better");
     const edited = groups({ ...CHAT, messages: [message(ME, "answer", { key: `${ME}/answer/2`, text: "better" })] });
-    vi.mocked(api.edit).mockResolvedValue({ key: "k", feed: { threads: [], ghosts: {} }, groups: edited.groups });
+    vi.mocked(api.edit).mockResolvedValue({
+      key: "k",
+      feed: { threads: [], photos: [], ghosts: {} },
+      groups: edited.groups,
+    });
     vi.mocked(api.groups).mockResolvedValue(edited);
     await user.click(button("Save"));
     await waitFor(() => expect(texts()).toEqual(["better"]));
@@ -203,7 +207,7 @@ describe("a group", () => {
 
     await user.click(button("Remove"));
     const empty = groups({ ...CHAT, messages: [message(PHIL, "hello")] });
-    vi.mocked(api.remove).mockResolvedValue({ threads: [], ghosts: {}, groups: empty.groups, sent: "yes" });
+    vi.mocked(api.remove).mockResolvedValue({ threads: [], photos: [], ghosts: {}, groups: empty.groups, sent: "yes" });
     vi.mocked(api.groups).mockResolvedValue(empty);
     await user.click(
       within(screen.getByRole("dialog", { name: "Remove this message?" })).getByRole("button", { name: "Remove" }),

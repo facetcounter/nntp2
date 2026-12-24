@@ -15,7 +15,7 @@ link is to the user, and "Links to items" in the
 [format](../../docs/format.md#links-to-items) has the address and the rules
 for writers and readers. This plan has what our own tool and app do.
 
-It waits for [reader-wide-search](../ready/reader-wide-search.md), because the
+It waits for [reader-wide-search](../done/reader-wide-search.md), because the
 way to make a link is to search for the item as you write. That plan also
 has the address that opens one item where it lives, which a link and a card
 go to.
@@ -216,15 +216,15 @@ reading, showing and fetching. The second had the finder, the scenario and
 the docs. What the second touched:
 
 1. `app/web/useLinkFinder.ts` and `app/web/LinkFinder.tsx`, new, with their
-   tests, and `useHeldFeed` in `app/web/queries.ts`, which gives the feed that
-   the page has and never asks for it.
+   tests. The finder reads the feed that the page has with `useFeed(false)`, which
+   never asks for it.
 2. `app/web/Compose.tsx` and `app/web/Respond.tsx`, where the reply box is now
    a component of its own, `ReplyForm`, so that an item has a finder only
    while it is being answered.
 3. `app/web/style.css` for the finder, `app/types.ts` for the shapes of a search,
    and `app/web/testing.tsx`, whose popovers now close with Escape and give the
    focus back, as a browser's do.
-4. Scenario 42 in `scripts/walkthrough.ts` and `docs/walkthrough.md`, a task in
+4. Scenario 44 in `scripts/walkthrough.ts` and `docs/walkthrough.md`, a task in
    `docs/accessibility.md`, "The local app" in the README, and the app and
    web-platform skills.
 
