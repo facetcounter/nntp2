@@ -1,6 +1,6 @@
 # Publish to Netlify and Firebase Hosting
 
-After: connect-an-account
+After: paste-a-secret
 
 ## Goal
 
@@ -13,9 +13,12 @@ read them at the address the host gives the site.
 Both hosts take a whole site at once. They are sent a hash for every file,
 ask for the files they lack, and then show the new site in one step. That is
 not the list, get, put and delete of [static-hosting](../done/static-hosting.md), so
-it is a second kind of upload. It waits for that plan, which has the address,
-pulling and the test, and for [connect-an-account](connect-an-account.md),
-which has the sign-in and the screen.
+it is a second kind of upload. That plan has the address, pulling and the test.
+
+It waits for [paste-a-secret](paste-a-secret.md), which takes a token from the
+user and keeps it. It does not need
+[connect-an-account](connect-an-account.md): that one is about buckets, and what
+it takes to make a place here is a request or two for each host.
 
 What is said of each host was read in its documents in December 2026, and no
 account was opened. Step 1 tries each, and the plan follows what it finds.
@@ -59,10 +62,15 @@ post that the user removed is then still there.
 
 ### Netlify
 
-1. It signs in with a personal access token, `NNTP2_<NAME>_TOKEN`.
+1. It signs in with a personal access token, `NNTP2_<NAME>_TOKEN`, which
+   `sign-in set` takes as a third kind. The name is `NETLIFY` unless
+   `--sign-in` gives another. `GITHUB` is refused: that line is GitHub's.
 2. The list is each path with the SHA-1 of the file.
-3. Connecting makes a site with `POST /api/v1/sites` and keeps its id in the
-   place's settings. The address is the one Netlify gives the site.
+3. Connecting is `repository init --netlify`, or `repository move --netlify`
+   for someone who has a place already. It takes no address. It makes a site with
+   `POST /api/v1/sites`, keeps its id in the place's settings at once, and goes
+   on with the address Netlify gives the site. A second run after a stop finds
+   that id and makes no second site.
 4. Anything of Netlify's that would change a file, such as making an image
    smaller, has to be off for the site. Connecting checks it, and
    `repository test` fetches one image and compares its hash.
@@ -70,23 +78,25 @@ post that the user removed is then still there.
 ### Firebase Hosting
 
 1. It signs in with the key file of a service account, which the user makes
-   in Google's pages. `NNTP2_<NAME>_KEY_FILE` has its path, and the file
-   stays where it is. The app signs a request for a short-lived token with
-   the key in it, with Node's `crypto`, and needs no package.
+   in Google's pages. `NNTP2_<NAME>_KEY_FILE` has its path, which
+   `sign-in set` writes, and the file stays where it is. The app signs a request
+   for a short-lived token with the key in it, with Node's `crypto`, and needs
+   no package.
 2. The list is each path with the SHA-256 of the file after gzip. The file
    is sent as gzip. The gzip has to give the same bytes each time, so it is
    made with no time and no name in it.
 3. A version is made, filled with `populateFiles`, finished, and released.
-4. Connecting uses the default site of the project that the key file names,
-   and makes nothing. A project with no site is refused, with the page that
-   makes one.
+4. Connecting is `--firebase` in the same two commands. It uses the
+   default site of the project that the key file names, and makes nothing. A
+   project with no site is refused, with the page that makes one.
 
 ### Setting up, the card and the test
 
 1. "Where should your posts be kept?" gets "Netlify" and "Firebase Hosting",
-   through the screen of connect-an-account. Netlify asks for a token.
-   Firebase asks for the key file, with a file chooser that sends its path
-   and never its contents.
+   and Netlify's token goes in the form of paste-a-secret. Firebase asks for
+   the path of the key file, which is typed or pasted: a page in a browser is
+   not told the path of a file that is chosen in it. The app reads the file to
+   check that it is a key file, and says so without showing any of it.
 2. "You publish with" on the card names the host and the site.
 3. `repository test` gives the three checks. "You can publish to it" starts
    a version and drops it, which sends nothing and changes nothing people
