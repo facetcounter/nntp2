@@ -1,5 +1,7 @@
 # Connect an account you already have
 
+After: paste-a-secret
+
 ## Goal
 
 Someone who already has an account with Amazon S3, Gcore or DigitalOcean can
@@ -9,10 +11,13 @@ app makes the bucket, makes it public, tests it and uploads.
 ## Design
 
 [static-hosting](../done/static-hosting.md) publishes to a bucket whose settings the
-user wrote by hand. This plan writes them for the user. It waits for that
-plan, which has the upload, and for
-[move-between-kinds](../done/move-between-kinds.md), because connecting a place when
-there is one already is a move.
+user wrote by hand. This plan writes them for the user. Connecting a place when
+there is one already is a move, as
+[move-between-kinds](../done/move-between-kinds.md) has it.
+
+It waits for [paste-a-secret](paste-a-secret.md), which takes a key or a token
+from the user, keeps it in `.env` and has the rules for both. `repository connect`
+takes one by the same rules.
 
 What is said of each host was read in its documents in December 2026, and no
 account was opened. Step 1 tries each, and the plan follows what it finds.
@@ -37,8 +42,8 @@ account was opened. Step 1 tries each, and the plan follows what it finds.
 `src/signins.ts`. A sign-in has a name, in capitals, digits and `_`, and a
 place names the one it uses in its settings. There are two kinds:
 
-1. **Kept here.** The lines `NNTP2_<NAME>_KEY_ID` and `NNTP2_<NAME>_SECRET`,
-   or `NNTP2_<NAME>_TOKEN`, in `.env`. The one that static-hosting has is the
+1. **Kept here.** The lines `NNTP2_<NAME>_KEY_ID` and `NNTP2_<NAME>_SECRET` in
+   `.env`, which `sign-in set` writes. The one that static-hosting has is the
    sign-in called `S3`.
 2. **Found, and left where it is.** `aws-profile:<profile>` is read from
    `~/.aws/credentials` each time it is used, and is copied nowhere. Only a
@@ -48,25 +53,12 @@ place names the one it uses in its settings. There are two kinds:
 Looking lists the names of the profiles and reads no secret. It happens only
 when the user presses "Look on this computer".
 
-### Pasting a secret
-
-Until now nothing in the app took a secret. This is the one place:
-
-1. The page sends it once, to a route that writes the lines to `.env` and
-   answers with the name alone. No route gives a secret back, and no message,
-   log or error holds one.
-2. The box is a password box, and is emptied when the answer comes.
-3. `.env` is written with the rights of the user alone. A line with the same
-   name is replaced, and every other line is kept as it is.
-4. `nntp2 repository connect` asks for it on the terminal without showing
-   it, and never takes it as an argument, which the shell would keep.
-
 ### What connecting does
 
 `repository connect <host>`, and the same in the app, for one host:
 
 1. Take the sign-in, found or pasted, and ask the host who it is. A wrong
-   one stops here.
+   one stops here, and a pasted one is kept only after this.
 2. Ask for the one thing that cannot be guessed: the region.
 3. Make a bucket called `nntp2-<handle>-<8 random hex characters>`, and
    write the place's settings at once. If a later step fails, connecting
@@ -107,57 +99,49 @@ in, make the bucket, make it public. They use the request signing of
 1. "Where should your posts be kept?" gets an answer for each host, by name.
 2. Choosing one shows, in order: "Look on this computer" where the host has
    something to find, the link to the page that makes a key and what to
-   allow there, the boxes to paste into, and the region.
+   allow there, the form of paste-a-secret, and the region.
 3. While it works, each of the six steps shows as it is done, in the list
    that the test uses.
 
 ### Left out
 
-1. Netlify and Firebase: [deploy-hosts](deploy-hosts.md) adds them here.
+1. Netlify and Firebase: [deploy-hosts](deploy-hosts.md).
 2. A web server with SFTP, which has nothing to make:
    [sftp-hosting](../done/sftp-hosting.md).
-3. Tokens for git hosts, which [git-hosts](git-hosts.md) has.
-4. Signing in through the host's own page in a browser. Each host would
-   have to know nntp2 as an app, and nobody runs nntp2 to register one.
+3. Tokens for git hosts, which [paste-a-secret](paste-a-secret.md) takes.
 
 ## Steps
 
 1. Try each host by hand with a real account: each request this plan names,
    and what a refusal looks like. Write what differs into this plan.
 2. `src/signins.ts`, and the sign-in of a place in static-hosting's settings.
-3. The route and the command that take a pasted secret, and writing `.env`.
-4. `src/connect/aws.ts`, with finding profiles.
-5. `repository connect`, with its six steps, to a first place and as a move.
-6. `src/connect/gcore.ts` and `src/connect/digitalocean.ts`.
-7. The screen and the README.
+3. `src/connect/aws.ts`, with finding profiles.
+4. `repository connect`, with its six steps, to a first place and as a move.
+5. `src/connect/gcore.ts` and `src/connect/digitalocean.ts`.
+6. The screen and the README.
 
 ## Tests
 
 1. A sign-in: each kind is read, a missing line is named, and an
    `aws-profile` of a kind that cannot be used says why.
 2. Looking gives names and reads no secret.
-3. Writing `.env`: a new line, a replaced one, the other lines kept, and the
-   rights of the file.
-4. A pasted secret is in no answer of any route, no message and no error,
-   also when the host refuses it.
-5. Each host, against a small server in the test: the bucket is made and
+3. A pasted key or token is in no answer of any route, no message and no error,
+   also when the host refuses it. Gcore's token is not in `.env` afterwards.
+4. Each host, against a small server in the test: the bucket is made and
    made public, a refusal at each step says what to do, and a second run
    after a stop makes no second bucket.
-6. On Amazon S3 nothing is turned off before the user says yes, and nothing
+5. On Amazon S3 nothing is turned off before the user says yes, and nothing
    is ever asked of the account's own switch.
-7. With a place already, connecting starts a move, and with the `branch`
+6. With a place already, connecting starts a move, and with the `branch`
    setting it is refused.
-8. The screen shows only hosts that work, and the box is empty afterwards.
+7. The screen shows only hosts that work, and the box is empty afterwards.
 
 ## Docs and skills
 
 1. README: "Getting started", a section for each host on what to allow the
    key, and `.env.example`.
-2. The [app skill](../../.claude/skills/app/SKILL.md): the one route that
-   takes a secret, and its rules.
-3. The [keys-and-encryption skill](../../.claude/skills/keys-and-encryption/SKILL.md),
-   if it lists what is secret on this computer.
-4. `plans/reviews/`: a review of the route that takes a secret.
+2. The [app skill](../../.claude/skills/app/SKILL.md): `repository connect`
+   takes a key or a token too, by the rules of `sign-in set`.
 
 ## Done when
 
