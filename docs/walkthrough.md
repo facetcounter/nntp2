@@ -52,6 +52,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [39. Vote, and sign the result](#39-phil-starts-a-vote-among-three) | Phil, Brian, facetcounter-test | All three |
 | [40. Mark a post as trustworthy](#40-brian-marks-phils-post-as-trustworthy) | Phil, Brian, facetcounter-test | Brian, facetcounter-test |
 | [41. Put a post and a reply under a tag](#41-brian-and-phil-write-tags) | Brian, Phil, facetcounter-test | facetcounter-test |
+| [42. Search what you read](#42-facetcounter-test-searches) | Phil, Brian, facetcounter-test | facetcounter-test |
 
 Two actions come up in every scenario:
 
@@ -853,7 +854,7 @@ Brian believed the second.
 Brian and Phil follow each other, and facetcounter-test follows both since 38.
 `npm run walkthrough` runs this one straight after 40.
 
-1. **Brian** posts "Proving overnight #bread", then "what is everyone baking?",
+1. **Brian** posts "Crusty outside, soft inside #bread", then "what is everyone baking?",
    and publishes. In the first, `#bread` is a link.
 2. **Phil** presses "Fetch", replies "mostly #Sourdough, and #123 of them" to the
    second, and publishes. `#Sourdough` is a link, and `#123` is not.
@@ -867,6 +868,27 @@ Brian and Phil follow each other, and facetcounter-test follows both since 38.
 
 **facetcounter-test sees** what Brian and Phil wrote under each tag, and only
 that.
+
+## 42. facetcounter-test searches
+
+Brian and Phil follow each other, and facetcounter-test follows both since 38.
+`npm run walkthrough` runs this one straight after 41.
+
+1. **Phil** posts "The dough stays in the cold." with the title "Proving
+   overnight", and publishes.
+2. **Brian** presses "Fetch", replies "I am proving mine for a day" to it, and
+   publishes.
+3. **facetcounter-test** presses "Fetch", then "Posts", then the slash key, and types
+   "prov" in the box at the top. As they type, the page shows "2 found": Brian's
+   reply, then Phil's post, with "proving" marked in the reply.
+4. **facetcounter-test** adds `"proving overnight"` after "prov". Phil's post is
+   left alone.
+5. **facetcounter-test** presses "Proving overnight". The thread opens among the
+   posts, with a line at the left of Phil's post, and Brian's reply under it.
+6. **facetcounter-test** goes back, and clears the box. The feed is there again.
+
+**facetcounter-test sees** what Phil and Brian wrote by its words, and nobody
+learns that they searched.
 
 ## From the command line
 
@@ -917,6 +939,7 @@ says how to choose.
 | Your profile page | `identity show` |
 | The feed | `feed show` |
 | The page of a tag | `feed show --tag <tag>` |
+| The search box | `feed search <words>`, with `--kind <kind>` and `--by <name>` |
 | The page that a ghost opens | `ghost list <connection>` |
 | "Preview their posts" | `ghost preview <public key>` |
 | "Check for ghosts" | `ghost check <ref>` |

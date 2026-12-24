@@ -52,8 +52,9 @@ const CONNECTION = ["connection"];
 const GROUPS = ["groups"];
 
 export const useStatus = () => useQuery({ queryKey: STATUS, queryFn: api.status });
-export const useFeed = () => useQuery({ queryKey: FEED, queryFn: api.feed });
-export const useGroups = () => useQuery({ queryKey: GROUPS, queryFn: api.groups });
+/** With `enabled` false it asks for nothing, and gives what is there already. */
+export const useFeed = (enabled = true) => useQuery({ queryKey: FEED, queryFn: api.feed, enabled });
+export const useGroups = (enabled = true) => useQuery({ queryKey: GROUPS, queryFn: api.groups, enabled });
 export const usePublishState = () => useQuery({ queryKey: PUBLISH, queryFn: api.publishState });
 export const useAppState = () => useQuery({ queryKey: APP, queryFn: api.app });
 

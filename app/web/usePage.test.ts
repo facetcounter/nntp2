@@ -5,7 +5,9 @@ import {
   ADD_CONNECTION,
   ghostsPage,
   groupPage,
+  itemPage,
   PAGES,
+  searchPage,
   tagPage,
   takeAsked,
   takeTestPlace,
@@ -15,8 +17,10 @@ import {
   useAskedToTestPlace,
   useGhostsPage,
   useOpenGroup,
+  useOpenItem,
   useOpenTag,
   usePage,
+  useSearchWords,
 } from "./usePage.ts";
 
 vi.mock("./api.ts");
@@ -40,6 +44,11 @@ test.each([
   [ADD_CONNECTION, "connections"],
   [testConnection(PHIL), "connections"],
   ["#/connections/phil", "feed"],
+  [searchPage("prov"), "search"],
+  ["#/search/", "feed"],
+  [itemPage(`${PHIL}/${"1".repeat(32)}`), "item"],
+  [itemPage(`${PHIL}/${"1".repeat(32)}/2`), "feed"],
+  ["#/item/phil/1", "feed"],
   ["#/ghosts/phil", "feed"],
   ["#/nowhere", "feed"],
 ])("the address %j is the page %s", (hash, page) => {
@@ -55,6 +64,13 @@ test("the page follows the address, also back", async () => {
   await waitFor(() => expect(result.current).toBe("profile"));
   act(() => history.back());
   await waitFor(() => expect(result.current).toBe("feed"));
+});
+
+test("everything on the page is told of a new address in one go, so that an item and its page are drawn together", () => {
+  const listens = vi.spyOn(window, "addEventListener");
+  run(() => [usePage(), useOpenItem(), useOpenTag()]);
+  expect(listens.mock.calls.filter(([type]) => type === "hashchange")).toEqual([]);
+  listens.mockRestore();
 });
 
 test("the page of ghosts says whose they are, and which one the link was to", () => {
@@ -78,6 +94,28 @@ test("the page of a tag says which one it is of", () => {
   expect(run(useOpenTag).result.current).toBe("rye-2");
   history.replaceState(null, "", "/#/tag/a_b");
   expect(run(useOpenTag).result.current).toBeUndefined();
+});
+
+test("the page of an item says which one it is of", () => {
+  const ref = `${PHIL}/${"1".repeat(32)}`;
+  history.replaceState(null, "", `/${itemPage(ref)}`);
+  expect(run(useOpenItem).result.current).toBe(ref);
+  history.replaceState(null, "", "/#/item/phil/1");
+  expect(run(useOpenItem).result.current).toBeUndefined();
+});
+
+test.each(['"proving over" #bread', "50% / 50?", "crème", "パン "])(
+  "a search for %j has them in its address",
+  (words) => {
+    history.replaceState(null, "", `/${searchPage(words)}`);
+    expect(run(useSearchWords).result.current).toBe(words);
+  },
+);
+
+test("an address of a search that someone typed is taken as it is when it cannot be read", () => {
+  history.replaceState(null, "", "/#/search/50%");
+  expect(run(useSearchWords).result.current).toBe("50%");
+  expect(searchPage("half a character: \ud83c")).toContain("half");
 });
 
 test.each([

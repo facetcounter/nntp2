@@ -7,7 +7,7 @@ import { Group } from "./Group.tsx";
 import { useAtOnce, useGroups } from "./queries.ts";
 import { PersonBox } from "./Readers.tsx";
 import { useNewMessage } from "./useNewMessage.ts";
-import { groupPage, PAGES } from "./usePage.ts";
+import { groupPage, PAGES, useOpenItem } from "./usePage.ts";
 import { useVisited } from "./useVisited.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
@@ -32,10 +32,12 @@ export function Messages({ open, shown }: { open: string | undefined; shown: boo
   // list keeps it.
   const pane = useRef<HTMLDivElement>(null);
   const was = useRef(open);
+  // A message that a search opened has the focus by then, and keeps it.
+  const toMessage = useOpenItem() !== undefined;
   useLayoutEffect(() => {
-    if (was.current !== open) moveFocus(pane.current, content());
+    if (was.current !== open && !toMessage) moveFocus(pane.current, content());
     was.current = open;
-  }, [open]);
+  }, [open, toMessage]);
   return (
     <div className="messages">
       <GroupList groups={groups} open={open} shown={shown} />

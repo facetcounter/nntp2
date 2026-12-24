@@ -83,7 +83,14 @@ There are three places for state. Choose by where the state comes from.
    disable its other controls. For a change that can run while the user types,
    read the text when it ends with `useLatest` in `app/web/useLatest.ts`: the
    function that started it still has the old values.
-11. Do not fetch in `useEffect`, except for what the address asks for, as in
+11. Compute what follows from data that the page holds, such as the results of
+   a search, from the queries with `useMemo`, and add no route for it. The
+   function goes in `src/`, with no Node code, when a command does the same.
+12. Listen for a new address only through the hooks in `app/web/usePage.ts`,
+   which share one listener. React draws after each listener of the browser's
+   own, so with two a part of the page would show the new address before the rest.
+   `useSearchBox` has one of its own, only to drop what was typed.
+13. Do not fetch in `useEffect`, except for what the address asks for, as in
    rule 9. Use it for things outside React, such as
    the object URL of a chosen image in `app/web/Images.tsx`.
 

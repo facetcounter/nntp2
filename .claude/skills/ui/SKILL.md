@@ -128,7 +128,9 @@ with its test beside it.
 
 1. Mark the open page in the header with `aria-current="page"`, which makes it
    bold and underlined. The links there have no brackets: they are where you
-   are, and not something to do to a thing on the page.
+   are, and not something to do to a thing on the page. They are on a line of
+   their own, under the search box, which takes the room that is left beside the
+   name of the user.
 2. Put what sticks under the header at `var(--header)`. `useHeight` in
    `app/web/useHeight.ts` keeps that at the height of the header and the status
    line, which changes with the window, the size of text and what there is to
@@ -136,6 +138,14 @@ with its test beside it.
 3. Show "Publish" and "Fetch and publish" only while something can be
    published. When a press takes its own button away, give the focus to what
    stays, as `SyncBar` does with the summary.
+
+## What was found or opened
+
+1. Mark the words that a search matched with `mark`, and with nothing else. It
+   looks as what is chosen does.
+2. Give the item that a link or a search opened `aria-current="true"`, which draws
+   a line in `--ink` at its left. Not `--raised` behind it, because an item
+   has text in `--muted`.
 
 ## An item in a thread
 

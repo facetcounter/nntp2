@@ -5,11 +5,16 @@
 import { useSyncExternalStore } from "react";
 import { isTag } from "../../src/tags.ts";
 
-/** The page of ghosts is one for each connection, and that of a tag one for each tag. */
-export type Page = "feed" | "votes" | "profile" | "preferences" | "messages" | "connections" | "ghosts" | "tag";
+/**
+ * The page of ghosts is one for each connection, that of a tag one for each
+ * tag, and that of a search one for each thing searched for. "item" is the
+ * address of one item, which `usePlace` turns into the page that has it.
+ */
+export type Page =
+  "feed" | "votes" | "profile" | "preferences" | "messages" | "connections" | "ghosts" | "tag" | "search" | "item";
 
 /** The address of each page that there is one of, for `href`. */
-export const PAGES: Readonly<Record<Exclude<Page, "ghosts" | "tag">, string>> = {
+export const PAGES: Readonly<Record<Exclude<Page, "ghosts" | "tag" | "search" | "item">, string>> = {
   feed: "#/",
   votes: "#/votes",
   profile: "#/profile",
@@ -57,21 +62,49 @@ function tagOf(hash: string): string | undefined {
 /** The address of one item, `<public key>/<contentid>`, where it is among the others. */
 export const itemPage = (ref: string): string => `#/item/${ref}`;
 
-function useHash(): string {
-  return useSyncExternalStore(
-    (changed) => {
-      window.addEventListener("hashchange", changed);
-      return () => window.removeEventListener("hashchange", changed);
-    },
-    () => location.hash,
-  );
+const ITEM = /^#\/item\/([0-9a-f]{64}\/[0-9a-f]{32})$/;
+
+const SEARCH = "#/search/";
+
+/** The address of what a search for `words` finds. */
+export const searchPage = (words: string): string => `${SEARCH}${encodeURIComponent(words.toWellFormed())}`;
+
+/** What `hash` searches for, if it is the address of a search. */
+function wordsOf(hash: string): string | undefined {
+  if (!hash.startsWith(SEARCH)) return undefined;
+  const words = hash.slice(SEARCH.length);
+  try {
+    return decodeURIComponent(words) || undefined;
+  } catch {
+    // Someone typed a "%" in the address.
+    return words;
+  }
 }
+
+/**
+ * What to tell of a new address. One listener tells them all: React draws
+ * after each listener of the browser's own, so with one for each component an
+ * item would be told to show before the page that it is on.
+ */
+const watching = new Set<() => void>();
+window.addEventListener("hashchange", () => {
+  for (const changed of watching) changed();
+});
+
+function watch(changed: () => void): () => void {
+  watching.add(changed);
+  return () => watching.delete(changed);
+}
+
+const useHash = (): string => useSyncExternalStore(watch, () => location.hash);
 
 export function usePage(): Page {
   const hash = useHash();
   if (GHOSTS.test(hash)) return "ghosts";
   if (GROUP.test(hash)) return "messages";
   if (tagOf(hash) !== undefined) return "tag";
+  if (wordsOf(hash) !== undefined) return "search";
+  if (ITEM.test(hash)) return "item";
   if (ASKED.test(hash)) return "connections";
   if (hash === TEST_PLACE) return "profile";
   // Anything else is the feed.
@@ -86,6 +119,12 @@ export function useGhostsPage(): { readonly connection: string; readonly ghost?:
 
 /** The tag whose page is open. Undefined on any other page. */
 export const useOpenTag = (): string | undefined => tagOf(useHash());
+
+/** What is searched for. Undefined on any other page. */
+export const useSearchWords = (): string | undefined => wordsOf(useHash());
+
+/** The item that the address names, `<public key>/<contentid>`. Undefined when it names none. */
+export const useOpenItem = (): string | undefined => ITEM.exec(useHash())?.[1];
 
 /** The id of the group that is open. Undefined when none is. */
 export const useOpenGroup = (): string | undefined => GROUP.exec(useHash())?.[1];

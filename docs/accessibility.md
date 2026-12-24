@@ -60,6 +60,12 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     tag it is, and the focus goes to the page of the tag. Press "Posts" to go
     back, then open the address of a tag nobody used and find "Nothing you
     read has this tag."
+22. Press the slash key and search for a word that several people wrote: how many
+    were found is read out when you pause. Press Enter, which takes the focus to the
+    results, choose one kind, and open a reply: the focus is on it, and it is
+    said to be the current one. Go back, press the slash key and clear the box. Type
+    a slash in a post, which stays there. Turn off "Press / to search" under
+    "Preferences", and press it again: nothing happens.
 
 With the keyboard, look for these:
 

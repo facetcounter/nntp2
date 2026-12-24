@@ -7,11 +7,13 @@ import { AskFirst } from "./AskFirst.tsx";
 import { useAskFirst } from "./useAskFirst.ts";
 import { AddConnection } from "./Connections.tsx";
 import { moveFocus } from "./focus.ts";
-import { everyVersion } from "./itemKey.ts";
+import { everyVersion, sameItem } from "./itemKey.ts";
 import { Markdown } from "./Markdown.ts";
 import { Own } from "./Own.tsx";
 import { useAtOnce, useGroupsBusy, useResumeGroup, useSend, useStopGroup } from "./queries.ts";
 import { useMessageActions } from "./useMessageActions.ts";
+import { useOpened } from "./useOpened.ts";
+import { useOpenItem } from "./usePage.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
@@ -33,6 +35,8 @@ export function Group({ group, shown }: { group: GroupView; shown: boolean }) {
   const [adding, setAdding] = useState<PersonView>();
   const names = new Map(people.map((p) => [p.publicKey, personName(p)]));
   const toOthers = people.map((p) => p.publicKey);
+  const open = useOpenItem();
+  const toMessage = open !== undefined && messages.some((m) => sameItem(m.key, open));
   const doneAdding = () => {
     setAdding(undefined);
     moveFocus(null, heading.current);
@@ -77,14 +81,14 @@ export function Group({ group, shown }: { group: GroupView; shown: boolean }) {
         <>
           <Rows ordered aria-label="Messages">
             {messages.map((m) => (
-              <li key={everyVersion(m)} data-testid="message">
+              <Entry key={everyVersion(m)} message={m}>
                 <Own item={m} what="message" actions={actions}>
                   <Message message={m} name={names.get(m.author)} />
                 </Own>
-              </li>
+              </Entry>
             ))}
           </Rows>
-          <Write to={toOthers} shown={shown} first={!messages.some((m) => m.mine)} />
+          <Write to={toOthers} shown={shown && !toMessage} first={!messages.some((m) => m.mine)} />
         </>
       )}
       {adding && (
@@ -99,6 +103,18 @@ export function Group({ group, shown }: { group: GroupView; shown: boolean }) {
 /** The start of a connection line for someone in a group. The key makes sure that the address is theirs. */
 const lineFor = ({ publicKey, location }: PersonView): string =>
   setLineField(setLineField("", "key", publicKey), "location", location ?? "");
+
+/** The place of one message in the list, which a search can open. */
+function Entry({ message, children }: { message: MessageView; children: React.ReactNode }) {
+  const { opened, spot } = useOpened<HTMLDivElement>(message.key);
+  return (
+    <li data-testid="message">
+      <div ref={spot} tabIndex={-1} aria-current={opened ? "true" : undefined}>
+        {children}
+      </div>
+    </li>
+  );
+}
 
 function Message({ message, name }: { message: MessageView; name: string | undefined }) {
   return (
@@ -167,7 +183,8 @@ function Reading(props: {
 
 /**
  * The box for the next message. It comes into view with the group, because the
- * latest messages are above it. Before the `first` message of yours in a group
+ * latest messages are above it, unless one message was opened, for which
+ * `shown` is false. Before the `first` message of yours in a group
  * it asks, and says who can read it and what the group tells its hosts.
  */
 function Write({ to, shown, first }: { to: readonly string[]; shown: boolean; first: boolean }) {

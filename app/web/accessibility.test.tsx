@@ -46,7 +46,7 @@ import { Status } from "./ui/Status.tsx";
 import { Table } from "./ui/Table.tsx";
 import { Tag } from "./ui/Tag.tsx";
 import { Time } from "./ui/Time.tsx";
-import { PAGES, tagPage } from "./usePage.ts";
+import { PAGES, searchPage, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
 // The picker keeps its list in IndexedDB, which the stand-in page has not got. Its element stays an empty one here.
@@ -160,6 +160,28 @@ test("the page of a tag, with a thread and with none", async () => {
   await expectAccessible(container);
   location.hash = tagPage("oat");
   await screen.findByText("Nothing you read has this tag.");
+  await expectAccessible(container);
+});
+
+test("the page of a search, with a result of each kind, with none, and of an item that is not here", async () => {
+  history.replaceState(null, "", `/${searchPage("text")}`);
+  const to = [{ publicKey: ME, me: true }];
+  serve({
+    feed: feed(
+      thread(item(BRIAN, "loaf", { name: "brian", title: "On bread", tags: ["bread"], private: { to, leftOut: [] } }), [
+        thread(item(PHIL, "answer", { name: "phil" })),
+      ]),
+    ),
+    groups: [group("1", [person(BRIAN, "brian")], [message(BRIAN, "soup")])],
+  });
+  const { container } = show(<App />);
+  expect(within(await screen.findByRole("list", { name: "Results" })).getAllByRole("listitem")).toHaveLength(3);
+  await expectAccessible(container);
+  location.hash = searchPage("nowhere");
+  await screen.findByText("Nothing found.");
+  await expectAccessible(container);
+  location.hash = `#/item/${PHIL}/${"9".repeat(32)}`;
+  await screen.findByText(/^This is not here/);
   await expectAccessible(container);
 });
 

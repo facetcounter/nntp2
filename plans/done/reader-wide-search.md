@@ -189,3 +189,42 @@ how it works.
    thread with the post marked.
 3. `nntp2 feed search prov --kind reply` shows Brian's reply alone.
 4. `npm run check` passes.
+
+## Result
+
+Built as planned, in two pull requests. The first was steps 1 and 2:
+`src/search.ts`, the shapes in `src/views.ts`, and `feed search` with its route.
+The second was the app, and touched:
+
+1. `app/web/usePage.ts`: the addresses of a search and of an item, and one
+   listener for all that follows the address. `app/web/usePlace.ts`, new, finds
+   the page that has an item, and `app/web/useOpened.ts`, new, marks the item,
+   scrolls to it and gives it the focus. `Thread.tsx`, `Feed.tsx`, `Group.tsx`
+   and `Messages.tsx` use them.
+2. `app/web/useSearch.ts`, `app/web/Search.tsx`, `app/web/useSlashKey.ts` and
+   `app/web/itemsIn.ts`, new, with `App.tsx`, `Look.tsx` and `style.css`.
+3. Scenario 42 in `scripts/walkthrough.ts` and `docs/walkthrough.md`. Brian's
+   post in scenario 41 has other words now, because "prov" would find it too.
+4. Tests: `app/web/Search.test.tsx`, new, and cases in those of the addresses,
+   the look, the preferences and accessibility.
+5. The README, `docs/accessibility.md`, and the app, front-end, ui and structure
+   skills. `site/verbs.ts` had `feed search` already.
+
+What the plan did not say, and what was chosen:
+
+1. The box shares the first line of the header with the user's name, and the
+   tabs moved to a line of their own under it. The header is one line taller.
+2. The tags of a result are beside its author and time, and not in its line.
+   The line can be cut in the middle of them, and a `#word` is only a link when the
+   item has that tag.
+3. A vote opens under "Votes".
+4. An item keeps its address while it is open, and the page that has it shows.
+   When it is removed there, that page stays, because it says what became of it.
+   The thread shows also when the connections chosen have no part in it.
+5. With several connections chosen, the results are what any of them wrote. "Only
+   mine" does not count, because its button is not on the page of a search.
+6. Enter in the box searches at once and takes the focus to the results. With the
+   keyboard alone they are a long way from the box otherwise.
+7. Typing on in a search replaces its address, so one step back leaves it.
+8. Posts show before the messages are read, which takes seconds the first time.
+   "Nothing found" waits for both.

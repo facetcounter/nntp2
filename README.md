@@ -642,8 +642,8 @@ read you. The app does not have it yet: it is
 ### Search
 
 You can search everything your reader has: what you and your connections
-wrote, by its words. The app does not have it yet: it is
-[planned](plans/ready/reader-wide-search.md).
+wrote, by its words. The box is at the top of the app, over every page, and
+`nntp2 feed search` does the same.
 
 1. **It searches what you read, and no further.** Posts, replies, photos,
    offers, events, and the private posts and messages that you can open.
@@ -1725,9 +1725,10 @@ the Preferences page can be opened before then:
 The page has three parts:
 
 1. **The top** has two lines that stay in view while the page scrolls. The
-   first, the header, has "Posts", "Votes", "Messages" and "Connections", and at
+   first, the header, has the search box, and at
    the right your name with the start of your public key, which is a link to
-   your profile page, and "Preferences". The page that is open is bold and
+   your profile page, and "Preferences". Under those are "Posts", "Votes",
+   "Messages" and "Connections". The page that is open is bold and
    underlined.
 
    The second is the status line. It has the branch you publish to, when it is
@@ -1806,6 +1807,8 @@ computer, takes effect at once and is never published:
    [WCAG 2.2](https://www.w3.org/TR/WCAG22/) asks for at level AA. In another
    one it can be weaker.
    `app/web/themes/NOTICE.md` says whose they are.
+   "Press / to search", which is on at first, is whether the slash key puts the
+   cursor in the search box when you are not typing in a field.
 2. **Publishing.** "When to publish" is "When I press Publish", which is the
    choice at first, or "At once". "At once" asks one time, with what waits now
    and what it means, and runs the same code as `nntp2 repository set`. Under the
@@ -1911,6 +1914,26 @@ all, whichever connections you chose. With none it says "Nothing you read has
 this tag." The box for a post says that `#tags` work, and there is no other
 place to write one. `nntp2 feed show --tag <tag>` prints the same threads.
 
+The page of a search:
+
+1. It opens when you pause in typing in the box at the top, and shows what
+   matches as you type, the latest first. Enter does not wait, and takes the
+   keyboard to the results. "Search" under [The idea](#search) says what
+   matches. The page runs the same code as `nntp2 feed search`, on the posts and
+   messages that it has already, and asks this computer's server for nothing more.
+2. Over the results are how many there are, and "All" and a button for each kind
+   that has a match, with its count. Choosing connections at the side leaves
+   only what they wrote. It shows the latest 50, and says so when there are more.
+3. A result has its kind, "Private" if it is, its author, when it was written and
+   its tags, then its title and the part of its text around what matched, which is
+   marked. A tag adds itself to the search.
+4. Pressing a result opens the item where it lives, scrolled to and with a line
+   at its left: a post or a reply in its thread, a vote under "Votes" and a
+   message in its group. A link to an item in a post does the same. When nothing
+   here has the item, the page says "This is not here".
+5. Clearing the box goes back to where you were before the search. The words are
+   in the address, so the back button and a reload keep them.
+
 The page of messages:
 
 1. Your groups are at the left, the one with the latest message first, and
@@ -1932,7 +1955,7 @@ The page of messages:
    again" undoes it.
 6. "Fetch" reads your connections and then the others in your groups. The box
    at the foot of the left column says how many messages came, if you had opened
-   the page of messages before. A person who cannot be read is a warning on the
+   the page of messages or searched before. A person who cannot be read is a warning on the
    group, and the messages of the others still show.
 
 Pulling from your connections:
