@@ -34,8 +34,8 @@ export function inTurn(commands: readonly string[], shell: Shell): string {
   return commands.reduceRight((rest, command) => `${command}; if ($?) { ${rest} }`);
 }
 
-/** What to run instead of an update from the app. */
-export const updateByHand = (commands: readonly string[], shell: Shell): string =>
+/** As `inTurn`, with each command on a line of its own where the shell can do that. */
+export const inTurnLines = (commands: readonly string[], shell: Shell): string =>
   shell === "sh" ? commands.join(" &&\n") : inTurn(commands, shell);
 
 /** Installs what nntp2 needs, from its own directory. */
@@ -64,8 +64,11 @@ export function copyKey(keyFile: string, shell: Shell): string {
   const file = shellWord(base(keyFile, shell), shell);
   const own =
     shell === "sh"
-      ? `chmod 600 ${file}`
-      : // The first takes off permissions of the file's own, which the second would leave.
-        `icacls ${file} /reset\nicacls ${file} /inheritance:r /grant:r "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):F"`;
-  return `cd ${shellWord(parent(keyFile, shell), shell)}\ncp <your backup> ${file}\n${own}`;
+      ? [`chmod 600 ${file}`]
+      : [
+          // Takes off permissions of the file's own, which the next would leave.
+          `icacls ${file} /reset`,
+          `icacls ${file} /inheritance:r /grant:r "*$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value):F"`,
+        ];
+  return inTurnLines([`cd ${shellWord(parent(keyFile, shell), shell)}`, `cp <your backup> ${file}`, ...own], shell);
 }

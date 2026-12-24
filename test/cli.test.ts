@@ -215,7 +215,10 @@ test("identity show says how to give people an address when there is only an SSH
   const me = repo();
   git(me, "remote", "add", "origin", "git@gitlab.com:a/b.git");
   const { out } = nntp2(me, "identity", "show");
-  assert.match(out, /git remote set-url --push origin git@gitlab\.com:a\/b\.git\ngit remote set-url origin </);
+  assert.match(
+    out,
+    /git remote set-url --push origin git@gitlab\.com:a\/b\.git( &&\n|; if \(\$\?\) { )git remote set-url origin </,
+  );
 });
 
 test("no command takes a git mode", () => {
@@ -354,7 +357,7 @@ test("in a repository that holds an identity, no key is made, and one for anothe
   const shown = nntp2(me, "identity", "show");
   for (const out of [init.out, shown.out]) {
     assert.ok(out.includes(owner));
-    assert.match(out, /Next, run:\n\ncd .*\ncp <your backup> identity\.key/);
+    assert.match(out, /Next, run:\n\ncd .*( &&\n|; if \(\$\?\) { )cp <your backup> identity\.key/);
     assert.doesNotMatch(out, /identity create/);
   }
   for (const args of [["create"], ["set", "--handle", "philLapsley"]]) {

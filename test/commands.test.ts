@@ -7,8 +7,8 @@ import { test } from "node:test";
 import { base, cloneByHand, copyKey, parent, removeProfiles } from "../app/web/commands.ts";
 import { shellHere } from "../src/files.ts";
 import { separateAddresses } from "../src/githubaddress.ts";
-import { addressWord, inTurn, shellWord, updateByHand } from "../src/shell.ts";
-import { paste, tempDir } from "./helpers.ts";
+import { addressWord, inTurn, inTurnLines, shellWord } from "../src/shell.ts";
+import { emptyRepo, git, paste, tempDir } from "./helpers.ts";
 
 const here = shellHere();
 
@@ -61,15 +61,15 @@ test("the directory and the last name of a path, for each system", () => {
 
 test("each command quotes a path with a space and a quote in it", () => {
   const [sh, windows] = ["/home/Phil's own/me", "C:\\Phil's own\\me"];
-  assert.equal(cloneByHand(sh, "sh"), "cd '/home/Phil'\\''s own'\ngit clone <git URL> me");
-  assert.equal(cloneByHand(windows, "powershell"), "cd 'C:\\Phil''s own'\ngit clone <git URL> me");
+  assert.equal(cloneByHand(sh, "sh"), "cd '/home/Phil'\\''s own' &&\ngit clone <git URL> me");
+  assert.equal(cloneByHand(windows, "powershell"), "cd 'C:\\Phil''s own'; if ($?) { git clone <git URL> me }");
   assert.equal(
     copyKey("/home/Phil's own/my key", "sh"),
-    "cd '/home/Phil'\\''s own'\ncp <your backup> 'my key'\nchmod 600 'my key'",
+    "cd '/home/Phil'\\''s own' &&\ncp <your backup> 'my key' &&\nchmod 600 'my key'",
   );
   assert.match(
     copyKey("C:\\Phil's own\\my key", "powershell"),
-    /^cd 'C:\\Phil''s own'\ncp <your backup> 'my key'\nicacls 'my key' \/reset\nicacls 'my key' \/inheritance:r /,
+    /^cd 'C:\\Phil''s own'; if \(\$\?\) { cp <your backup> 'my key'; if \(\$\?\) { icacls 'my key' \/reset; if \(\$\?\) { icacls 'my key' \/inheritance:r /,
   );
   for (const [dir, shell, cd] of [
     [sh, "sh", "cd '/home/Phil'\\''s own/me'"],
@@ -78,16 +78,53 @@ test("each command quotes a path with a space and a quote in it", () => {
     const author = { name: "philLapsley", publicKey: "ab" };
     assert.equal(
       removeProfiles(dir, ["cd", "ef"], author, shell),
-      `${cd}\ngit rm -r cd ef\ngit -c user.name=philLapsley -c user.email=ab@nntp2.invalid commit -m "Remove other profiles"\ngit push`,
+      inTurnLines(
+        [
+          cd,
+          "git rm -r cd ef",
+          'git -c user.name=philLapsley -c user.email=ab@nntp2.invalid commit -m "Remove other profiles"',
+          "git push",
+        ],
+        shell,
+      ),
     );
-    assert.ok(
-      separateAddresses(dir, "git@example.com:a.git", shell).startsWith(
-        `${cd}\ngit remote set-url --push origin git@example.com:a.git\n`,
+    assert.equal(
+      separateAddresses(dir, "git@example.com:a.git", shell),
+      inTurnLines(
+        [cd, "git remote set-url --push origin git@example.com:a.git", "git remote set-url origin <the HTTPS address>"],
+        shell,
       ),
     );
   }
-  assert.equal(updateByHand(["a", "b"], "sh"), "a &&\nb");
-  assert.equal(updateByHand(["a", "b"], "powershell"), "a; if ($?) { b }");
+  assert.equal(inTurnLines(["a", "b"], "sh"), "a &&\nb");
+  assert.equal(inTurnLines(["a", "b"], "powershell"), "a; if ($?) { b }");
+});
+
+test("when the directory is not there, the commands change nothing where the terminal is", () => {
+  const terminal = emptyRepo();
+  const add = (file: string) => {
+    fs.writeFileSync(path.join(terminal, file), "text");
+    git(terminal, "add", file);
+  };
+  add("backup");
+  git(terminal, "commit", "-q", "-m", "first");
+  add("staged");
+  const from = "https://example.com/other.git";
+  git(terminal, "remote", "add", "origin", from);
+  const head = git(terminal, "rev-parse", "HEAD");
+  const gone = path.join(tempDir("gone"), "Phil's own");
+
+  paste(removeProfiles(gone, ["cd"], { name: "philLapsley", publicKey: "ab" }, here), terminal);
+  assert.equal(git(terminal, "rev-parse", "HEAD"), head, "what was staged is not committed");
+  paste(copyKey(path.join(gone, "identity.key"), here).replace("<your backup>", "backup"), terminal);
+  assert.ok(!fs.existsSync(path.join(terminal, "identity.key")), "the key is not copied");
+  const source = here === "sh" ? "." : ".\\";
+  paste(cloneByHand(path.join(gone, "me"), here).replace("<git URL>", source), terminal);
+  assert.ok(!fs.existsSync(path.join(terminal, "me")), "nothing is cloned");
+  const separate = separateAddresses(gone, "git@example.com:a.git", here);
+  paste(separate.replace("<the HTTPS address>", "https://example.com/a.git"), terminal);
+  assert.equal(git(terminal, "remote", "get-url", "origin").trim(), from);
+  assert.equal(git(terminal, "remote", "get-url", "--push", "origin").trim(), from);
 });
 
 test("the commands for a key file put it in place, for its owner alone", () => {

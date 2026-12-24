@@ -11,7 +11,7 @@ import { config, root } from "./config.ts";
 import { DISCONNECTED } from "./connections.ts";
 import { shellHere } from "./files.ts";
 import { separateAddresses } from "./githubaddress.ts";
-import { addressWord, copyKey, updateByHand } from "./shell.ts";
+import { addressWord, copyKey, inTurnLines } from "./shell.ts";
 import { isStatic } from "./staticaddress.ts";
 import { hasMoved, MOVE_NOTE, oldPlaceNote, OTHERS_NOTE } from "./moving.ts";
 import { keepBytesOf } from "./own/bytes.ts";
@@ -870,7 +870,7 @@ function sayApp(state: AppState): void {
   for (const u of updates) say(`  ${u.commit.slice(0, 12)}  ${u.date}  ${u.subject}`);
   if (blocked === undefined) return;
   say(`\n${blocked}`);
-  if (commands.length > 0) say(`Then run:\n\n${updateByHand(commands, state.shell)}`);
+  if (commands.length > 0) say(`Then run:\n\n${inTurnLines(commands, state.shell)}`);
 }
 
 /**
