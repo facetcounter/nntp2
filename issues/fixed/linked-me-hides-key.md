@@ -1,7 +1,7 @@
 # A key under a linked directory counts as outside `me/`
 
 Level: low
-Confirmed: no
+Confirmed: yes
 
 ## Where
 
@@ -23,3 +23,17 @@ not send the key, but `git add -A` by the user would.
 ## What should happen
 
 Both paths are made real before they are compared.
+
+## Result
+
+`keyPathIn` in `src/own/keyfile.ts` takes the place of `inside`. It follows
+every symbolic link in both paths, and gives the path of the key file in the
+content repository, which every check there now uses. A key file that is itself
+a link counts as inside when the link or the key is.
+
+`discard` in `src/own/discard.ts` compared the same two paths as text, and that
+was worse than what is described above. With the key file in `<public key>/`,
+no line for it in `.gitignore` and a link in one of the paths, it deleted the
+key file. It now asks `keyPathIn` too.
+
+Tests are in `test/keyfile.test.ts` and `test/discard.test.ts`.
