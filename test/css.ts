@@ -8,7 +8,7 @@ export interface Look {
 }
 
 export function looks(css: string): Look[] {
-  return [...css.matchAll(/^(:root\S*) \{\n([^}]*)\}/gm)].map(([, selector, body]) => ({
+  return [...css.matchAll(/^(:root\S*|\.photos-page) \{\n([^}]*)\}/gm)].map(([, selector, body]) => ({
     selector: selector!,
     colorScheme: /^ {2}color-scheme: (.+);$/m.exec(body!)?.[1],
     colours: Object.fromEntries(

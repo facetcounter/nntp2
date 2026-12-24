@@ -97,7 +97,7 @@ export async function threadsOf(
 export async function feedOf(paths: Paths): Promise<Feed> {
   const {
     library: { profile },
-    built: { threads, ghostContent },
+    built: { threads, photos, ghostContent },
     checks,
   } = await threadsOf(paths);
   const authors = new Set(ghostContent.map(({ item }) => item.key.author));
@@ -115,6 +115,7 @@ export async function feedOf(paths: Paths): Promise<Feed> {
   );
   return {
     threads,
+    photos,
     ghosts: countGhosts(ghostContent, added),
     ...(Object.keys(checks).length === 0 ? {} : { checks }),
   };

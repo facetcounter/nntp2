@@ -168,7 +168,7 @@ What a command is called, what it takes and how it prints are in the
 | `bytes.ts`         | `keepOwnBytes`, `keepBytesOf` |
 | `profile.ts`       | The profile and its `connection` lines |
 | `repository.ts`    | `initRepository`, `claimDir`, `ownStatus` |
-| `items.ts`         | `writeOwnItem`, `writeOwnPost`, edits, removals, reactions, acknowledgements, trust marks |
+| `items.ts`         | `writeOwnItem`, `writeOwnPost`, `writeOwnPhoto`, edits, removals, reactions, acknowledgements, trust marks |
 | `upgrade.ts`       | `upgradeOwn` |
 | `host.ts`          | `afterSent`, which asks what the host has, and `sentOf` |
 | `place.ts`         | Where the user publishes, and the old place while they move |
@@ -254,7 +254,7 @@ What a command is called, what it takes and how it prints are in the
 
 ## Images
 
-1. Write an image only through `writeOwnPost`, which cleans it with
+1. Write an image only through `writeOwnPost` or `writeOwnPhoto`, which clean it with
    `cleanImage` in `src/image.ts`. A photo can hold its owner's home address,
    and publishing is permanent, so no way of posting may skip this.
 2. `cleanImage` lists what it keeps. Never change it to list what it drops: a
@@ -262,7 +262,11 @@ What a command is called, what it takes and how it prints are in the
 3. Treat the bytes as hostile. Check every length against the end of the
    file, and throw only `ImageError`. `test/image.test.ts` cuts off and
    damages an image of each kind at every byte.
-4. `readTree` checks what is inside images only with `checkFiles`, because
+4. Read how wide and high an image is with `imageSize`, which reads only its
+   header and throws only `ImageError`. `writeOwnPhoto` refuses a picture
+   that is not square or is too large with it, and changes no picture: the
+   command line has nothing that draws one.
+5. `readTree` checks what is inside images only with `checkFiles`, because
    that reads all of each one. Use it to publish, to verify and to list
    connections, and not to build the feed: the image is checked again when it
    is served.

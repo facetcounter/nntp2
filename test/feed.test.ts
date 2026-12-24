@@ -363,3 +363,108 @@ test("the feed of a tag has each thread whole in which the post or any reply has
   const edit = await item(me, { id: tagged.key.id, version: 2, body: text("a") });
   assert.deepEqual(posts(withTag(buildFeed([tagged, edit], me.publicKey, new Map()), "bread")), []);
 });
+
+const PICTURE = `${"ab".repeat(32)}.jpg`;
+
+/** A photo as `writeOwnPhoto` signs one, without its picture on disk. */
+const photo = (
+  identity: Identity,
+  caption: string,
+  created: string,
+  more: Partial<Parameters<typeof writeItem>[1]> = {},
+) =>
+  item(identity, {
+    created,
+    feed: "photos",
+    files: [PICTURE],
+    body: text(`![two loaves](files/${PICTURE})\n\n${caption}\n`),
+    ...more,
+  });
+
+test("a photo is in the photos and in no thread, latest first by its first version", async () => {
+  const [me, phil] = await Promise.all([newIdentity(), newIdentity()]);
+  const names = new Map([[phil.publicKey, "phil"]]);
+  const post = await item(me, { created: "2026-01-01T00:00:00Z", body: text("a post") });
+  const older = await photo(phil, "older #bread", "2026-02-01T00:00:00Z");
+  const newer = await photo(me, "newer", "2026-03-01T00:00:00Z");
+  const feed = buildFeed([older, post, newer], me.publicKey, names);
+  assert.deepEqual(
+    posts(feed).map((p) => p.text),
+    ["a post"],
+  );
+  assert.deepEqual(
+    feed.photos.map((p) => [p.caption, p.alt, p.file, p.item.name, p.item.mine]),
+    [
+      ["newer", "two loaves", PICTURE, undefined, true],
+      ["older #bread", "two loaves", PICTURE, "phil", false],
+    ],
+  );
+  assert.deepEqual(feed.photos[1]!.item.tags, []);
+  assert.deepEqual(withTag(feed, "bread").photos, []);
+});
+
+test("an item for the photos that breaks a rule, or for another feed, is an ordinary post", async () => {
+  const me = await newIdentity();
+  const other = await item(me, { feed: "other", body: text("for a feed nobody has yet") });
+  // Signed by another tool: `writeItem` refuses a photo with a second picture.
+  const two = {
+    ...(await photo(me, "two pictures", "2026-01-01T00:00:00Z")),
+    files: [PICTURE, `${"cd".repeat(32)}.jpg`],
+  };
+  const feed = buildFeed([other, two], me.publicKey, new Map());
+  assert.equal(feed.threads.length, 2);
+  assert.deepEqual(feed.photos, []);
+});
+
+test("a heart counts once for each person, and no reply or other reaction to a photo is in any list", async () => {
+  const [me, brian, phil] = await Promise.all([newIdentity(), newIdentity(), newIdentity()]);
+  const names = new Map([
+    [brian.publicKey, "brian"],
+    [phil.publicKey, "phil"],
+  ]);
+  const older = await photo(phil, "older", "2026-02-01T00:00:00Z");
+  const newer = await photo(phil, "newer", "2026-03-01T00:00:00Z");
+  const answer = await reply(brian, older, "Lovely", "2026-04-01T00:00:00Z");
+  const deeper = await reply(me, answer, "Agreed", "2026-04-02T00:00:00Z");
+  const feed = buildFeed(
+    [
+      older,
+      newer,
+      answer,
+      deeper,
+      await reaction(brian, older, "❤️"),
+      await reaction(brian, older, "❤️"),
+      await reaction(me, older, "❤️"),
+      await reaction(me, older, "👍"),
+      await reaction(phil, answer, "👍"),
+    ],
+    me.publicKey,
+    names,
+  );
+  assert.deepEqual(feed.threads, []);
+  assert.deepEqual(
+    feed.photos.map((p) => p.caption),
+    ["newer", "older"],
+    "a heart on an older photo leaves it under a newer one",
+  );
+  const { hearts } = feed.photos[1]!;
+  assert.deepEqual([hearts.emoji, hearts.count, hearts.mine, hearts.names], ["❤️", 2, true, ["brian"]]);
+  assert.deepEqual([feed.photos[0]!.hearts.count, feed.photos[0]!.hearts.mine], [0, false]);
+});
+
+test("a photo that was edited by another tool keeps its place, and a ghost's photo is not shown", async () => {
+  const [me, ghost] = await Promise.all([newIdentity(), newIdentity()]);
+  const first = await photo(me, "first words", "2026-01-01T00:00:00Z");
+  const second = await photo(me, "second words", "2026-05-01T00:00:00Z", { id: first.key.id, version: 2 });
+  const between = await photo(me, "between", "2026-03-01T00:00:00Z");
+  const stray = await photo(ghost, "from nobody you read", "2026-06-01T00:00:00Z");
+  const feed = buildFeed([first, second, between, stray], me.publicKey, new Map(), { connections: new Set() });
+  assert.deepEqual(
+    feed.photos.map((p) => [p.caption, p.item.edited]),
+    [
+      ["between", false],
+      ["second words", true],
+    ],
+  );
+  assert.deepEqual(feed.threads, []);
+});

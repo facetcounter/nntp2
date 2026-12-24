@@ -65,6 +65,8 @@ import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemRemove } from "./verbs/item.ts";
 import { messageCreate } from "./verbs/message.ts";
 import { motionCreate, motionList, motionPull } from "./verbs/motion.ts";
+import { HEART } from "./photos.ts";
+import { photoCreate } from "./verbs/photo.ts";
 import { postCreate } from "./verbs/post.ts";
 import { resultCreate } from "./verbs/result.ts";
 import { voteCreate } from "./verbs/vote.ts";
@@ -105,6 +107,7 @@ import type {
   PublishState,
   Sent,
   Status,
+  PhotoView,
   ThreadView,
   Troubleshooting,
   VoterView,
@@ -644,6 +647,21 @@ function sayGroups({ groups }: Groups): void {
 
 /** How wide to print. Into a pipe there is no width to ask for, and what reads it may be a pager in a terminal. */
 const widthOf = () => process.stdout.columns || 80;
+
+/**
+ * The lines of one photo: who posted it, when, and its key, then what the
+ * picture shows and its caption, each with a bar as the text of a thread has,
+ * and how many hearts it has.
+ */
+function photoLines({ item, alt, caption, hearts }: PhotoView, width: number): string[] {
+  const lines = [`${whoWrote(item, {})}  ${item.created}  ${item.key}`];
+  const shown = [`[photo: ${alt === "" ? "no description" : alt}]`, ...(caption === "" ? [] : [caption])];
+  for (const line of clean(shown.join("\n")).split("\n")) {
+    for (const part of wrap(line, width - 2)) lines.push(`| ${part}`.trimEnd());
+  }
+  lines.push(`${HEART} ${hearts.count}`);
+  return lines;
+}
 
 /**
  * The lines of one thread: who wrote it, when, and its key, then the text,
@@ -1203,10 +1221,19 @@ const COMMANDS: readonly Command[] = [
   }),
 
   command(feedShow, {
-    does: "show what you and your connections wrote, or only the threads with a tag",
-    options: { tag: { type: "string" } },
-    usage: "[--tag <tag>]",
-    print({ threads, ghosts, moved = [] }, { tag }) {
+    does: "show what you and your connections wrote, or with --photos their photos, or only what has a tag",
+    options: { tag: { type: "string" }, photos: { type: "boolean" } },
+    usage: "[--photos] [--tag <tag>]",
+    // The photos are in the feed either way: the option chooses what is printed.
+    read: ({ tag }) => Promise.resolve(tag === undefined ? {} : { tag }),
+    print({ threads, photos, ghosts, moved = [] }, { tag, photos: onlyPhotos }) {
+      if (onlyPhotos === true) {
+        if (photos.length === 0 && tag !== undefined) say("No photo you read has this tag.");
+        else if (photos.length === 0) say(`No photos here yet. Post one with "nntp2 photo create".`);
+        else say(photos.map((photo) => photoLines(photo, widthOf()).join("\n")).join("\n\n"));
+        sayMoved(moved);
+        return;
+      }
       if (threads.length === 0 && tag !== undefined) say("Nothing you read has this tag.");
       else if (threads.length === 0) say(`Nothing here yet. Write something with "nntp2 post create".`);
       else {
@@ -1318,6 +1345,17 @@ const COMMANDS: readonly Command[] = [
       // Before anything is typed or signed. With --json, what is printed is for a program.
       if (isPrivate && !json) say(`${PRIVATE_WARNING}\n`);
       return withText(postCreate, { title, images, to, private: isPrivate }, message);
+    },
+    print: saySigned,
+  }),
+  command(photoCreate, {
+    does: "sign a photo: one square picture of at most 1080 pixels on a side, with a caption",
+    args: [],
+    options: { image: { type: "string" }, alt: { type: "string" }, ...MESSAGE },
+    usage: "--image <file> [--alt <description>] [-m <caption>]",
+    async read({ image, alt, message }) {
+      if (image === undefined) throw new UsageError("give the picture with --image <file>");
+      return { image: { data: (await fs.readFile(image)).toString("base64"), alt: alt ?? "" }, caption: message ?? "" };
     },
     print: saySigned,
   }),

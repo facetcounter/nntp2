@@ -10,6 +10,8 @@ import { GhostPage } from "./GhostPage.tsx";
 import { content, moveFocus } from "./focus.ts";
 import { Messages } from "./Messages.tsx";
 import { Operations } from "./Operations.tsx";
+import { Photos } from "./Photos.tsx";
+import { PostPhoto } from "./PostPhoto.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { Profile, Setup } from "./Profile.tsx";
 import { Branch, SyncBar } from "./Publish.tsx";
@@ -17,7 +19,7 @@ import { useServer, useStatus } from "./queries.ts";
 import { TagPage } from "./TagPage.tsx";
 import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
-import { PAGES, useGhostsPage, useOpenGroup, useOpenTag, usePage } from "./usePage.ts";
+import { PAGES, useGhostsPage, useOpenGroup, useOpenTag, usePage, usePhotoTag } from "./usePage.ts";
 import { useHeight } from "./useHeight.ts";
 import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
@@ -31,6 +33,7 @@ export function App() {
   const ready = status?.stage === "ready";
   const page = usePage();
   const tag = useOpenTag();
+  const photoTag = usePhotoTag();
   useTheme();
   // Nothing but the setup steps and the preferences works before the steps are done.
   useEffect(() => {
@@ -38,7 +41,7 @@ export function App() {
   }, [status, ready, page]);
   // A step that is done takes its button out of the page, and a page that closes
   // takes the link that closed it. What shows next gets the focus.
-  const shown = status && [status.stage, page, tag].join(" ");
+  const shown = status && [status.stage, page, tag, photoTag].join(" ");
   const was = useRef(shown);
   useLayoutEffect(() => {
     // Not when the page first opens: the focus then starts at its top.
@@ -63,7 +66,7 @@ export function App() {
             </a>
           </h1>
           {ready && (
-            <nav aria-label="Posts, votes, messages and connections">
+            <nav aria-label="Posts, votes, messages, photos and connections">
               {HOMES.map(([home, name]) => (
                 <a key={home} href={PAGES[home]} aria-current={page === home ? "page" : undefined}>
                   {name}
@@ -127,10 +130,11 @@ const HOMES = [
   ["feed", "Posts"],
   ["votes", "Votes"],
   ["messages", "Messages"],
+  ["photos", "Photos"],
   ["connections", "Connections"],
 ] as const;
 
-/** Your connections at the side, and beside them your posts, votes or messages, or one of the other pages. */
+/** Your connections at the side, and beside them your posts, votes, messages or photos, or one of the other pages. */
 function Ready({ status, error }: { status: Status; error: Error | null }) {
   const page = usePage();
   const ghosts = useGhostsPage();
@@ -139,11 +143,13 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
   const tagsOpened = useVisited(tag);
   const messagesOpened = useVisited(page === "messages" ? page : undefined).length > 0;
   const connectionsOpened = useVisited(page === "connections" ? page : undefined).length > 0;
+  const photosOpened = useVisited(page === "photos" ? page : undefined).length > 0;
+  const photoTag = usePhotoTag();
   const filter = useConnectionFilter();
   const toggle = (publicKey: string) => {
     filter.toggle(publicKey);
-    // Choosing someone is asking to see what they are part of: the votes when those show, and the posts from anywhere else.
-    if (page !== "votes") location.hash = PAGES.feed;
+    // Choosing someone is asking to see what they are part of: the votes or the photos when those show, and the posts from anywhere else.
+    if (page !== "votes" && page !== "photos") location.hash = PAGES.feed;
   };
   return (
     <div className="layout">
@@ -173,6 +179,14 @@ function Ready({ status, error }: { status: Status; error: Error | null }) {
           <main hidden={page !== "messages"} tabIndex={-1}>
             <ErrorText error={error} />
             <Messages open={group} shown={page === "messages"} />
+          </main>
+        )}
+        {/* Hidden once it was open, for the same reason: a photo being made. It has colours of its own, in every theme. */}
+        {photosOpened && (
+          <main className="photos-page" hidden={page !== "photos"} tabIndex={-1}>
+            <ErrorText error={error} />
+            <PostPhoto />
+            <Photos filter={filter} tag={photoTag} />
           </main>
         )}
         {/* Hidden once it was open, for the same reason, and so that "Test all" goes on. */}

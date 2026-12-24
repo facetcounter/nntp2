@@ -152,6 +152,8 @@ export const api = {
     private?: boolean;
     to?: readonly string[];
   }) => call<Signed>("POST", "post/create", request),
+  /** The picture is square and small enough already: the page cuts it before it sends it. */
+  photo: (request: { image: PostImage; caption: string }) => call<Signed>("POST", "photo/create", request),
   reply: (request: { ref: string; text: string }) => call<Signed>("POST", "reply/create", request),
   react: (request: { ref: string; emoji: string }) => call<Reacted>("POST", "reaction/create", request),
   unreact: (request: { ref: string; emoji: string }) => call<Unreacted>("POST", "reaction/remove", request),

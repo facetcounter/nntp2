@@ -52,6 +52,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [39. Vote, and sign the result](#39-phil-starts-a-vote-among-three) | Phil, Brian, facetcounter-test | All three |
 | [40. Mark a post as trustworthy](#40-brian-marks-phils-post-as-trustworthy) | Phil, Brian, facetcounter-test | Brian, facetcounter-test |
 | [41. Put a post and a reply under a tag](#41-brian-and-phil-write-tags) | Brian, Phil, facetcounter-test | facetcounter-test |
+| [42. Post a photo, and give it a heart](#42-phil-posts-in-the-photos) | Phil, Brian | facetcounter-test |
 
 Two actions come up in every scenario:
 
@@ -867,6 +868,26 @@ Brian and Phil follow each other, and facetcounter-test follows both since 38.
 **facetcounter-test sees** what Brian and Phil wrote under each tag, and only
 that.
 
+## 42. Phil posts in the photos
+
+Brian and Phil follow each other, and facetcounter-test follows both since 38.
+`npm run walkthrough` runs this one straight after 41.
+
+1. **Phil** presses "Photos" in the header, then "Choose a photo", and chooses
+   a picture that is not square. It shows under a square, with the rest dimmed.
+2. **Phil** drags the picture, picks "Sepia", writes "Out of the oven #bread"
+   as the caption, and presses "Post". The photo is under the box, square and
+   brown. It is not under "Posts". Phil publishes.
+3. **Brian** presses "Fetch", then "Photos", and sees Phil's photo. Brian
+   presses "Heart", which becomes "❤️ 1", and publishes.
+4. **Phil** presses "Fetch", and the photo has "❤️ 1".
+5. **facetcounter-test** presses "Fetch", then "Photos", and sees the photo
+   with its heart. They press `#bread` in the caption, and read "Photos tagged
+   #bread" over that photo alone.
+
+**facetcounter-test sees** Phil's photo and Brian's heart, in a page of their
+own, and nothing of them among the posts.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -915,6 +936,8 @@ says how to choose.
 | Your profile page | `identity show` |
 | The feed | `feed show` |
 | The page of a tag | `feed show --tag <tag>` |
+| "Post", on the page of photos | `photo create --image <file> --alt <description> -m <caption>`, with a picture that is square already |
+| The page of photos, and with a tag | `feed show --photos`, and `feed show --photos --tag <tag>` |
 | The page that a ghost opens | `ghost list <connection>` |
 | "Preview their posts" | `ghost preview <public key>` |
 | "Check for ghosts" | `ghost check <ref>` |

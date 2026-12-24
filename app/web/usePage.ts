@@ -6,7 +6,8 @@ import { useSyncExternalStore } from "react";
 import { isTag } from "../../src/tags.ts";
 
 /** The page of ghosts is one for each connection, and that of a tag one for each tag. */
-export type Page = "feed" | "votes" | "profile" | "preferences" | "messages" | "connections" | "ghosts" | "tag";
+export type Page =
+  "feed" | "votes" | "profile" | "preferences" | "messages" | "photos" | "connections" | "ghosts" | "tag";
 
 /** The address of each page that there is one of, for `href`. */
 export const PAGES: Readonly<Record<Exclude<Page, "ghosts" | "tag">, string>> = {
@@ -15,6 +16,7 @@ export const PAGES: Readonly<Record<Exclude<Page, "ghosts" | "tag">, string>> = 
   profile: "#/profile",
   preferences: "#/preferences",
   messages: "#/messages",
+  photos: "#/photos",
   connections: "#/connections",
 };
 
@@ -54,6 +56,17 @@ function tagOf(hash: string): string | undefined {
   return isTag(tag) ? tag : undefined;
 }
 
+const PHOTOS = "#/photos/";
+
+/** The address of the photos that have one tag: the page of photos, with fewer of them. */
+export const photosPage = (tag: string): string => `${PHOTOS}${tag}`;
+
+/** The tag that the page of photos at `hash` shows only, if it is of one. */
+function photoTagOf(hash: string): string | undefined {
+  const tag = hash.startsWith(PHOTOS) ? hash.slice(PHOTOS.length) : "";
+  return isTag(tag) ? tag : undefined;
+}
+
 function useHash(): string {
   return useSyncExternalStore(
     (changed) => {
@@ -69,6 +82,7 @@ export function usePage(): Page {
   if (GHOSTS.test(hash)) return "ghosts";
   if (GROUP.test(hash)) return "messages";
   if (tagOf(hash) !== undefined) return "tag";
+  if (photoTagOf(hash) !== undefined) return "photos";
   if (ASKED.test(hash)) return "connections";
   if (hash === TEST_PLACE) return "profile";
   // Anything else is the feed.
@@ -83,6 +97,9 @@ export function useGhostsPage(): { readonly connection: string; readonly ghost?:
 
 /** The tag whose page is open. Undefined on any other page. */
 export const useOpenTag = (): string | undefined => tagOf(useHash());
+
+/** The tag that the page of photos shows only. Undefined when it shows them all, and on any other page. */
+export const usePhotoTag = (): string | undefined => photoTagOf(useHash());
 
 /** The id of the group that is open. Undefined when none is. */
 export const useOpenGroup = (): string | undefined => GROUP.exec(useHash())?.[1];

@@ -33,6 +33,7 @@ import { identityCreate, identitySet, identityShow } from "../src/verbs/identity
 import { VERBS } from "../src/verbs/index.ts";
 import { MAX_TEXT } from "../src/verbs/input.ts";
 import { itemEdit, itemRemove } from "../src/verbs/item.ts";
+import { photoCreate } from "../src/verbs/photo.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "../src/verbs/acknowledgement.ts";
@@ -70,7 +71,7 @@ import {
   tempDir,
   setUpUser,
 } from "./helpers.ts";
-import { IMAGES, SVG } from "./images.ts";
+import { greyPng, IMAGES, SVG } from "./images.ts";
 
 /** Checks `given` and runs the verb on it, as a command and a route do. */
 const run = async <Input, Result>(verb: Verb<Input, Result>, paths: Paths, given: unknown = {}): Promise<Result> =>
@@ -678,6 +679,8 @@ test("a command with --json prints what its route sends", async () => {
   const phil = await publishedUser("philLapsley");
   const image = path.join(tempDir("images"), "cat.png");
   fs.writeFileSync(image, IMAGES.png);
+  const square = path.join(path.dirname(image), "loaves.png");
+  fs.writeFileSync(square, greyPng(8));
   const place = path.join(tempDir("place"), "phil.git");
   // A post of Phil's, to acknowledge and to mark as trustworthy.
   const { raw, key: philKey } = await writeItem(phil.identity, { body: new TextEncoder().encode("Read this.") });
@@ -738,6 +741,12 @@ test("a command with --json prints what its route sends", async () => {
       verb: postCreate,
       args: () => ["-m", "Look", "--image", image, "--alt", "a cat"],
       body: () => ({ text: "Look", images: [{ data: base64(IMAGES.png), alt: "a cat" }] }),
+      reads: feedShow,
+    },
+    {
+      verb: photoCreate,
+      args: () => ["--image", square, "--alt", "two loaves", "-m", "Proving #bread"],
+      body: () => ({ image: { data: base64(greyPng(8)), alt: "two loaves" }, caption: "Proving #bread" }),
       reads: feedShow,
     },
     { verb: replyCreate, args: (k) => [k, "-m", "Yes"], body: (ref) => ({ ref, text: "Yes" }), reads: feedShow },
@@ -1135,4 +1144,49 @@ test("feed show starts no line with a post's text, however wide its characters, 
   }
   assert.equal(written.join("").match(/x/g)!.length, 13 * 200, "nothing is left out");
   assert.equal(Math.max(...lines.map((l) => l.search(/\S/))), 40);
+});
+
+test("photo create signs a photo, which is in the photos and in no thread, and refuses what is not one", async () => {
+  const { paths, identity } = await ready("philLapsley");
+  const image = (bytes: Uint8Array | string, alt = "") => ({ data: base64(bytes), alt });
+  refusesInputs(
+    photoCreate,
+    {},
+    { image: {} },
+    { image: image(greyPng(8)), caption: "a".repeat(281) },
+    { image: image(greyPng(8)), caption: "one\n\ntwo" },
+    { image: image(greyPng(8)), title: "Bread" },
+  );
+  const refused = (pattern: RegExp) => (e: unknown) => e instanceof Refused && pattern.test(e.message);
+  await assert.rejects(run(photoCreate, paths, { image: image(IMAGES.png) }), refused(/square/));
+  await assert.rejects(run(photoCreate, paths, { image: image(greyPng(1081)) }), refused(/at most 1080/));
+  await assert.rejects(run(photoCreate, paths, { image: image("not an image") }), Refused);
+  assert.deepEqual((await run(feedShow, paths)).photos, []);
+  assert.equal(fs.existsSync(path.join(paths.meDir, identity.publicKey, "files")), false);
+
+  await run(postCreate, paths, { text: "A post about #bread" });
+  const { key, feed } = await run(photoCreate, paths, {
+    image: image(greyPng(8), "two loaves"),
+    caption: "Proving overnight #bread",
+  });
+  assert.equal(feed.threads.length, 1);
+  assert.equal(feed.photos.length, 1);
+  const [photo] = feed.photos;
+  assert.equal(photo!.item.key, key);
+  assert.equal(photo!.alt, "two loaves");
+  assert.equal(photo!.caption, "Proving overnight #bread");
+  assert.deepEqual(photo!.item.tags, ["bread"]);
+  assert.equal(photo!.hearts.count, 0);
+
+  assert.equal((await run(feedShow, paths, { tag: "bread" })).photos.length, 1);
+  assert.equal((await run(feedShow, paths, { tag: "rye" })).photos.length, 0);
+
+  const ref = key.split("/").slice(0, 2).join("/");
+  const hearted = await run(reactionCreate, paths, { ref, emoji: "❤️" });
+  assert.deepEqual([hearted.feed.photos[0]!.hearts.count, hearted.feed.photos[0]!.hearts.mine], [1, true]);
+  const thumbed = await run(reactionCreate, paths, { ref, emoji: "👍" });
+  assert.equal(thumbed.feed.photos[0]!.hearts.count, 1);
+  assert.equal(thumbed.feed.threads.length, 1);
+  const { changes } = await run(repositoryChanges, paths);
+  assert.ok(changes.some((c) => c.what === 'your photo "[image: two loaves] Proving overnight #bread"'));
 });
