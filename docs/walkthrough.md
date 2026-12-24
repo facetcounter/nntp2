@@ -52,6 +52,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [39. Vote, and sign the result](#39-phil-starts-a-vote-among-three) | Phil, Brian, facetcounter-test | All three |
 | [40. Mark a post as trustworthy](#40-brian-marks-phils-post-as-trustworthy) | Phil, Brian, facetcounter-test | Brian, facetcounter-test |
 | [41. Put a post and a reply under a tag](#41-brian-and-phil-write-tags) | Brian, Phil, facetcounter-test | facetcounter-test |
+| [42. Link to someone's post](#42-brian-links-to-phils-post) | Phil, Brian, facetcounter-test | facetcounter-test |
 
 Two actions come up in every scenario:
 
@@ -868,6 +869,32 @@ Brian and Phil follow each other, and facetcounter-test follows both since 38.
 **facetcounter-test sees** what Brian and Phil wrote under each tag, and only
 that.
 
+## 42. Brian links to Phil's post
+
+Brian and Phil follow each other, and facetcounter-test follows both since 38.
+`npm run walkthrough` runs this one straight after 41.
+
+1. **Phil** posts "Leave it in the cold for a night.", with the title "My loaf,
+   step by step", and publishes.
+2. **Brian** presses "Fetch", writes "Phil explains it better than I can:" in the
+   box for a post, and starts a new line. There Brian types `[[`. A finder opens,
+   with the cursor in it. "Link to an item" under the box opens it too.
+3. **Brian** types "step by" in the finder, sees Phil's post, and presses it. The
+   link is in the box in place of the `[[`, in a paragraph of its own. Brian
+   presses "Post" and publishes.
+4. **facetcounter-test** presses "Fetch". Under Brian's words is a card: "A post
+   by phil", its title and its first words. facetcounter-test presses it, and
+   Phil's thread opens.
+5. **facetcounter-test** presses "⋯" beside "phil", then "Remove", then "Remove
+   and publish". The card now says "An item by someone you do not read", and
+   the start of Phil's key.
+6. **facetcounter-test** presses "Try to fetch" in it. The app says first that
+   Phil's host can see that someone at this address asked for the post, and
+   that nothing is kept. facetcounter-test presses "Fetch".
+
+**facetcounter-test sees** Phil's post in the card, in the colour of a ghost,
+and "The item was found." It is not in the feed, and the card opens nothing.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -920,6 +947,7 @@ says how to choose.
 | The page that a ghost opens | `ghost list <connection>` |
 | "Preview their posts" | `ghost preview <public key>` |
 | "Check for ghosts" | `ghost check <ref>` |
+| "Try to fetch", in the card of an item that is not here | `item find <public key>/<contentid>` |
 | "Look for it" | `ghost find <ref>` |
 | The connections | `connection list` |
 | The page of messages | `group list` |
@@ -947,6 +975,8 @@ Three things are only there:
 | Someone's reply never appears | Add them as a connection, or press "Check for ghosts" under it |
 | A ghost beside a connection's name | They answer people you do not follow. Press it for the first four, and a link to all of them |
 | "A reply by someone you do not follow" in a thread | A connection answered it. Press "Look for it" to read it from its author's repository |
+| "An item by someone you do not read" in a post | The post links to something that is not here. Press "Try to fetch" to read it from its author's repository |
+| "(not here)" or "(private)" after the words of a link | What it leads to is not on this computer, or not everyone can read it. Nothing opens |
 | "None of your connections says where they publish" under such a reply | Nobody you follow has a connection line for its author, so it cannot be read |
 | "[image: …]" in place of a picture | The file is missing or was changed, or it is on another site. The app loads nothing from other sites |
 | "another connection is already called …" | Enter another display name |

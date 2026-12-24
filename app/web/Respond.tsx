@@ -1,8 +1,10 @@
 import { useId } from "react";
 import type { PrivateView, ReactionView } from "../types.ts";
 import { AllEmoji } from "./AllEmoji.tsx";
+import { LinkFinder, LinkHint } from "./LinkFinder.tsx";
 import { SameReaders } from "./Readers.tsx";
 import type { FeedActions } from "./useFeedActions.ts";
+import { useLinkFinder } from "./useLinkFinder.ts";
 import { useRespond } from "./useRespond.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
@@ -76,36 +78,58 @@ export function Respond({
         </Actions>
         {all && <AllEmoji onPick={respond.pick} />}
       </div>
-      {replying && (
-        <form
-          className="compose"
-          aria-busy={respond.saving}
-          onSubmit={(e) => {
-            e.preventDefault();
-            respond.send();
-          }}
-        >
-          <textarea
-            ref={box}
-            aria-label="Reply"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            readOnly={respond.saving}
-            rows={2}
-            placeholder="Write a reply"
-            required
-          />
-          <SameReaders of={isPrivate} what="reply" />
-          <Actions>
-            <Button type="submit" disabled={!respond.canSend}>
-              {respond.saving ? "Saving…" : "Reply"}
-            </Button>
-            <Act disabled={respond.saving} onClick={respond.cancel}>
-              Cancel
-            </Act>
-          </Actions>
-        </form>
-      )}
+      {replying && <ReplyForm isPrivate={isPrivate} box={box} text={text} setText={setText} {...respond} />}
     </>
+  );
+}
+
+/** The box that writes a reply. What is typed in it is kept above, for when it is closed and opened again. */
+function ReplyForm({
+  isPrivate,
+  box,
+  text,
+  setText,
+  saving,
+  canSend,
+  send,
+  cancel,
+}: { isPrivate: PrivateView | undefined } & Pick<
+  ReturnType<typeof useRespond>,
+  "box" | "text" | "setText" | "saving" | "canSend" | "send" | "cancel"
+>) {
+  const finder = useLinkFinder({ box, text, setText, offered: isPrivate === undefined });
+  const hint = useId();
+  return (
+    <form
+      className="compose"
+      aria-busy={saving}
+      onSubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+    >
+      <textarea
+        ref={box}
+        aria-label="Reply"
+        aria-describedby={finder.offered ? hint : undefined}
+        value={text}
+        onChange={finder.typed}
+        readOnly={saving}
+        rows={2}
+        placeholder="Write a reply"
+        required
+      />
+      <LinkHint finder={finder} id={hint} />
+      <SameReaders of={isPrivate} what="reply" />
+      <Actions>
+        <Button type="submit" disabled={!canSend}>
+          {saving ? "Saving…" : "Reply"}
+        </Button>
+        <Act disabled={saving} onClick={cancel}>
+          Cancel
+        </Act>
+        <LinkFinder finder={finder} disabled={saving} />
+      </Actions>
+    </form>
   );
 }

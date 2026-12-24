@@ -562,6 +562,32 @@ emoji-picker {
   max-width: 100%;
   max-height: min(24rem, 70vh);
 }
+/* The items to link to. As many as fit show, and the rest are scrolled to. */
+.link-finder {
+  width: 420px;
+}
+.link-finder ul {
+  list-style: none;
+  margin: var(--s2) 0 0;
+  padding: 0;
+  max-height: min(20rem, 40vh);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.link-finder li {
+  padding: var(--s1) var(--s2);
+  cursor: pointer;
+}
+.link-finder li + li {
+  border-top: 1px solid var(--line);
+}
+.link-finder .title {
+  font-weight: 700;
+}
+/* So that who wrote it is in `--ink` too, as all that is chosen has to be. */
+.link-finder [aria-selected="true"] {
+  --muted: var(--ink);
+}
 /* The ghost beside a name, with the number of people answered in the last fetch. */
 .ghost-mark {
   display: inline-flex;
@@ -776,7 +802,7 @@ emoji-picker {
   text-decoration: underline;
 }
 /* What is chosen looks the same everywhere. All of it is in `--ink`: `--muted` is too weak on `--raised` in some themes. */
-.ui-act:is([aria-pressed="true"], [aria-current="page"]) {
+:is(.ui-act:is([aria-pressed="true"], [aria-current="page"]), .link-finder [aria-selected="true"]) {
   background: var(--raised);
   color: var(--ink);
   font-weight: 700;

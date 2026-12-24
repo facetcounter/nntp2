@@ -53,6 +53,8 @@ const GROUPS = ["groups"];
 
 export const useStatus = () => useQuery({ queryKey: STATUS, queryFn: api.status });
 export const useFeed = () => useQuery({ queryKey: FEED, queryFn: api.feed });
+/** The feed as the page has it already. It never asks the server for it. */
+export const useHeldFeed = () => useQuery({ queryKey: FEED, queryFn: api.feed, enabled: false });
 export const useGroups = () => useQuery({ queryKey: GROUPS, queryFn: api.groups });
 export const usePublishState = () => useQuery({ queryKey: PUBLISH, queryFn: api.publishState });
 export const useAppState = () => useQuery({ queryKey: APP, queryFn: api.app });

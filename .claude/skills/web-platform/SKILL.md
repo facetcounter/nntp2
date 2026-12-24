@@ -60,11 +60,18 @@ MDN teams. How the front end's own code is built is in the
    unpublished changes in `app/web/Publish.tsx` or the emoji in
    `app/web/Respond.tsx`, with `popover`. It closes when the user clicks elsewhere
    or presses Escape.
-4. Let the browser check a form: `required`, `type`, `pattern`,
+   Open one that typing opens, such as the link finder, with `showPopover()` and
+   its button as the `source`, and move the focus in the same event. The
+   `toggle` event comes later, and what is typed until then goes in the old box.
+4. No element has a field that searches with a list under it to choose from,
+   except `datalist`, which shows only plain text. Build one as
+   `app/web/LinkFinder.tsx` does: the field keeps the focus, with
+   `role="combobox"` and `aria-activedescendant`, and the list is a `listbox`.
+5. Let the browser check a form: `required`, `type`, `pattern`,
    `maxlength`. Style a field that fails with `:user-invalid`, which waits
    until the user has typed. Add a check in script only for what those
    cannot say, and show its message beside the field.
-5. Do not add a `role` or an `aria-` attribute where an element already
+6. Do not add a `role` or an `aria-` attribute where an element already
    means it. Wrong ARIA makes a page harder to use than none.
 
 ## Motion, colour and size

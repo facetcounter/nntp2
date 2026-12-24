@@ -248,6 +248,17 @@ test("links to items: in a sentence, and a card in each of its states, with the 
   await expectAccessible(container);
 });
 
+test("the finder of an item to link to, with results and with none", async () => {
+  const { user, container } = await open();
+  await user.click(press("Link to an item"));
+  const field = screen.getByRole("combobox", { name: "Find an item to link to" });
+  await expectAccessible(container);
+  await user.type(field, "text");
+  const list = within(screen.getByRole("listbox", { name: "Items" }));
+  expect(list.getAllByRole("option", { selected: true })).toHaveLength(1);
+  await expectAccessible(container);
+});
+
 test("an image that is chosen", async () => {
   const { user, container } = await open();
   const input = container.querySelector<HTMLInputElement>("input[type=file]")!;

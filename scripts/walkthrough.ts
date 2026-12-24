@@ -268,6 +268,12 @@ class Page {
     await sleep(40);
   }
 
+  /** Types at the cursor, one character at a time, as `[[` has to be typed. */
+  async keys(text: string): Promise<void> {
+    for (const character of text) await this.send("Input.insertText", { text: character });
+    await sleep(40);
+  }
+
   /** Brings the page to the front. Chrome loads images only in a page that can be seen. */
   async look(): Promise<void> {
     await this.send("Page.bringToFront");
@@ -1238,6 +1244,7 @@ async function laterScenarios(
   await voteScenario(facet, brian, phil);
   await trustmarkScenario(facet, brian, phil);
   await tagScenario(facet, brian, phil);
+  await linkScenario(facet, brian, phil);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -1478,7 +1485,7 @@ async function trustmarkScenario(facet: Page, brian: Page, phil: Page): Promise<
   check("40 Brian takes the mark back", await brian.eval<boolean>(`!${item(MONDAY)}.innerText.includes("You marked")`));
 }
 
-/** Scenario 41, the last: the page of a tag stays in the document, hidden, with threads that the feed has too. */
+/** Scenario 41. After it the page of a tag stays in facetcounter-test's document, hidden, with threads that the feed has too. */
 async function tagScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
   await scenario(41, "Brian and Phil write tags");
   const [LOAF, QUESTION, ANSWER] = [
@@ -1526,6 +1533,68 @@ async function tagScenario(facet: Page, brian: Page, phil: Page): Promise<void> 
   await facet.eval(`location.hash = "#/tag/croissant"`);
   await facet.until(`${PAGE}?.innerText.includes("Nothing you read has this tag.")`, "the page of a tag nobody used");
   check("41 a tag that nobody used has a page that says so", true);
+}
+
+/** Scenario 42, the last: facetcounter-test, who follows both until then, stops following Phil. */
+async function linkScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(42, "Brian links to Phil's post");
+  const [TITLE, RECIPE, WORDS] = [
+    "My loaf, step by step",
+    "Leave it in the cold for a night.",
+    "Phil explains it better",
+  ];
+  await phil.type(field("Title", COMPOSE), TITLE);
+  await phil.type(POST, RECIPE);
+  await phil.press("Post", COMPOSE);
+  await phil.feedHas(RECIPE);
+  await phil.publish();
+
+  const card = `${item(WORDS)}?.querySelector("[data-testid=item-card]")`;
+  const cardSays = (...texts: string[]) => `${js(texts)}.every((t) => ${card}?.innerText.includes(t))`;
+  const FINDER = field("Find an item to link to", COMPOSE);
+  await brian.fetchAll();
+  await brian.feedHas(RECIPE);
+  await brian.type(POST, `${WORDS} than I can:\n`);
+  await brian.keys("[[");
+  await brian.until(`document.activeElement === ${FINDER}`, "the finder to open with the cursor in it");
+  await brian.keys("step by");
+  await brian.click(`${COMPOSE}.querySelector("[role=option]")`, "Phil's post in the finder");
+  check(
+    "42 choosing Phil's post puts a link in the place of the two brackets",
+    /:\n\n\[My loaf, step by step\]\(nntp2:[0-9a-f]{64}\/[0-9a-f]{32}\)$/.test(await brian.value(POST)),
+  );
+  await brian.press("Post", COMPOSE);
+  await brian.until(cardSays("A post by philLapsley", TITLE, RECIPE), "the card of Phil's post");
+  await brian.publish();
+
+  // Loads the page again, without the hidden page of a tag, which has threads too.
+  await facet.go(await facet.eval<string>("location.origin"));
+  await facet.sees(`branch ${branch}`);
+  await facet.fetchAll();
+  await facet.until(cardSays("A post by phil", TITLE, RECIPE), "the card of Phil's post");
+  check("42 facetcounter-test sees Phil's post as a card under Brian's words", true);
+  await facet.press(TITLE, card);
+  // Phil's thread is under Brian's, which is newer, so it is the last that has the title.
+  await facet.until(`${item(TITLE)}.contains(document.activeElement)`, "Phil's post to open");
+  check(
+    "42 pressing the card opens Phil's thread",
+    await facet.eval<boolean>(`!${item(TITLE)}.innerText.includes(${js(WORDS)})`),
+  );
+
+  await facet.press("Details of phil");
+  await facet.press("Remove", DIALOG);
+  await facet.sees("Remove phil from your connections?");
+  await facet.press("Remove and publish", DIALOG);
+  await facet.until(cardSays("An item by someone you do not read"), "the card with nothing to show");
+  await facet.profileOut();
+  await facet.press("Try to fetch", card);
+  check(
+    "42 facetcounter-test is told first what fetching tells Phil's host",
+    await facet.eval<boolean>(`${DIALOG}?.innerText.includes("someone at your address asked for it")`),
+  );
+  await facet.press("Fetch", DIALOG);
+  await facet.until(cardSays("ghost", TITLE, RECIPE, "The item was found."), "Phil's post in the card");
+  check("42 the card shows what was fetched, as by a ghost", true);
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */
