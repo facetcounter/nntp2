@@ -2244,7 +2244,9 @@ npm run smoke                            the same, but only its first scenarios
 1. Each person gets a checkout of their own in
    `../nntp2-experiments/<branch>/<user>/`, starting from what they have
    published. `me/`, `nntp2-sim/` and the default branch are not touched.
-   The key file is used where it is and never copied.
+   The key file is used where it is and never copied. With `--empty`, after
+   `--branch <name>`, a new checkout starts with only a profile that has their
+   handle, already published on that branch.
 2. "Publish" pushes to that branch. A connection is read from that branch if
    their repository has it, and from the default branch if not. The app shows
    the branch beside your public key.
@@ -2263,8 +2265,8 @@ npm run smoke                            the same, but only its first scenarios
    `../nntp2-experiments/try-1/philLapsley/local.json`, to
    `config/local.json` in that branch's worktree.
 7. `walkthrough` runs as you, `brianKantor` and `philLapsley`. Your handle
-   has to be `facetcounter-test`, and everyone has to start with no posts and
-   no connections. A run that fails keeps the branch to look at, as `--keep`
+   has to be `facetcounter-test`. Everyone starts with `--empty`, so what they
+   have published makes no difference. A run that fails keeps the branch to look at, as `--keep`
    does. `smoke` runs scenarios 2 and 3 alone, a post, a connection, a reply
    and a reaction, as `brianKantor` and `philLapsley`. It publishes nothing as
    you. Use it for a quick look after a change, and run all of `walkthrough`

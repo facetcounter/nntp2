@@ -7,6 +7,8 @@
 # its server answers, unless you pass --no-open. Ctrl-C stops them all.
 # With --branch, everyone works on that branch of their content repository,
 # in a checkout of its own that "npm run experiment -- reset" deletes.
+# With --empty, which needs --branch, anyone who has no such checkout yet starts
+# with a profile that has only their handle, and not with what they published.
 # With --newer, which needs --branch, that user runs a trial nntp2 whose format
 # is one version newer. Give it once for each such user.
 # See "Simulating several users" in the README.
@@ -53,14 +55,16 @@ port_of() {
 
 open_pages=1
 branch=
+empty=()
 newer=()
 trial=
 wanted=()
-usage="usage: scripts/sim.sh [--no-open] [--branch <name> [--newer <user>]...] [me | <simulated user>]..."
+usage="usage: scripts/sim.sh [--no-open] [--branch <name> [--empty] [--newer <user>]...] [me | <simulated user>]..."
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-open) open_pages=0 ;;
     --branch) [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }; branch=$2; shift ;;
+    --empty) empty=(--empty) ;;
     --newer) [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }; newer+=("$2"); shift ;;
     -*) echo "$usage" >&2; exit 2 ;;
     *) wanted+=("$1") ;;
@@ -70,6 +74,11 @@ done
 # Nobody's real nntp2 can read the trial format, so it never goes on a default branch.
 if [ ${#newer[@]} -gt 0 ] && [ -z "$branch" ]; then
   echo "--newer needs --branch: what it publishes is only for trying out" >&2
+  exit 2
+fi
+
+if [ ${#empty[@]} -gt 0 ] && [ -z "$branch" ]; then
+  echo "--empty needs --branch: it is only for a checkout that can be thrown away" >&2
   exit 2
 fi
 
@@ -121,7 +130,7 @@ done
 # Checkouts on the branch, made now for anyone who has none yet.
 if [ -n "$branch" ]; then
   experiment=$("${node[@]}" "$here/scripts/experiment.ts" dir "$branch")
-  "${node[@]}" "$here/scripts/experiment.ts" start "$branch" "${wanted[@]}"
+  "${node[@]}" "$here/scripts/experiment.ts" start "$branch" ${empty[@]+"${empty[@]}"} "${wanted[@]}"
 fi
 
 # Stop every server when the script ends, however it ends.
