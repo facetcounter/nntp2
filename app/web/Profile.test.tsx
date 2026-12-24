@@ -51,7 +51,7 @@ describe("setting up", () => {
     await user.click(screen.getByRole("radio", { name: "A git repository you made yourself" }));
     expect(screen.queryByRole("button", { name: "Make my repository" })).toBeNull();
     expect(container.querySelector("pre")!.textContent, "the command starts where it has to run").toBe(
-      "cd /home/facet/nntp2\ngit clone <git URL> me",
+      "cd /home/facet/nntp2 &&\ngit clone <git URL> me",
     );
 
     vi.mocked(api.init).mockRejectedValue(new Error("no such repository"));
@@ -180,7 +180,7 @@ describe("setting up", () => {
     const { user, container } = show(<Setup status={unready("no-key")} />);
     expect(step(container)).toBe("Key");
     expect(container.querySelector("pre")!.textContent).toBe(
-      "cd /home/facet/keys\ncp <your backup> nntp2.key\nchmod 600 nntp2.key",
+      "cd /home/facet/keys &&\ncp <your backup> nntp2.key &&\nchmod 600 nntp2.key",
     );
     expect(screen.queryByRole("textbox"), "a key is never typed into the page").toBeNull();
 
@@ -264,7 +264,7 @@ describe("setting up", () => {
     const { container } = show(<Setup status={{ ...unready("no-key"), committedKey: BRIAN }} />);
     expect(step(container)).toBe("Key");
     expect(screen.getByText(BRIAN)).toBeDefined();
-    expect(container.querySelector("pre")!.textContent).toMatch(/^cd .*\ncp <your backup> nntp2\.key/);
+    expect(container.querySelector("pre")!.textContent).toMatch(/^cd .* &&\ncp <your backup> nntp2\.key/);
     expect(screen.getByRole("button", { name: "Check again" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Create a new identity" })).toBeNull();
   });
@@ -421,7 +421,7 @@ describe("your profile", () => {
     expect(screen.queryByRole("button", { name: "Copy my connection info" })).toBeNull();
     expect(screen.getByText(/^No one can add you as a connection yet\. People read you over HTTPS/)).toBeDefined();
     expect(container.querySelector("pre")!.textContent).toBe(
-      "cd /home/facet/nntp2/me\ngit remote set-url --push origin git@gitlab.com:a/b.git\n" +
+      "cd /home/facet/nntp2/me &&\ngit remote set-url --push origin git@gitlab.com:a/b.git &&\n" +
         "git remote set-url origin <the HTTPS address>",
     );
   });
@@ -433,8 +433,8 @@ describe("your profile", () => {
     expect(screen.getByText(BRIAN)).toBeDefined();
     expect(screen.getByText(PHIL)).toBeDefined();
     expect(container.querySelector("pre")!.textContent).toBe(
-      `cd /home/facet/nntp2/me\ngit rm -r ${BRIAN} ${PHIL}\n` +
-        `git -c user.name=facetcounter-test -c user.email=${ME}@nntp2.invalid commit -m "Remove other profiles"\ngit push`,
+      `cd /home/facet/nntp2/me &&\ngit rm -r ${BRIAN} ${PHIL} &&\n` +
+        `git -c user.name=facetcounter-test -c user.email=${ME}@nntp2.invalid commit -m "Remove other profiles" &&\ngit push`,
     );
 
     await user.click(screen.getByRole("button", { name: "Copy the commands" }));

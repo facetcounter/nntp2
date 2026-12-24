@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
 import { shellHere } from "../src/files.ts";
-import { addressWord } from "../src/shell.ts";
+import { addressWord, inTurnLines, shellWord } from "../src/shell.ts";
 import { root } from "../src/config.ts";
 import { keepBeforeMove, setOrigin } from "../src/git.ts";
 import { writeOwnPost } from "../src/own/items.ts";
@@ -269,7 +269,12 @@ test("the user's other computer is told where they went, and works again after t
   await writeOwnPost(other, phil.identity, { text: "from the other one", images: [] });
   await assert.rejects(publish(other, key), (e: Error) => {
     assert.match(e.message, /You moved to .* on another computer/);
-    assert.ok(e.message.includes(`git remote set-url origin ${addressWord(place, shellHere())}`));
+    const commands = [
+      `cd ${shellWord(other, shellHere())}`,
+      `git remote set-url origin ${addressWord(place, shellHere())}`,
+      "git pull --rebase",
+    ];
+    assert.ok(e.message.includes(inTurnLines(commands, shellHere())), e.message);
     return true;
   });
   // Fetched from the old place, the profile says that this one publishes to the wrong address.
@@ -282,7 +287,10 @@ test("the user's other computer is told where they went, and works again after t
 
   // The first computer does not have that, so a move from it would leave the post behind.
   await run(repositoryMove, phil.paths, { finish: true, confirm: true });
-  await refused(run(repositoryMove, phil.paths, { location: newPlace() }), /the move would leave it behind/);
+  await refused(
+    run(repositoryMove, phil.paths, { location: newPlace() }),
+    /the move would leave it behind.*\ncd .*( &&\n|; if \(\$\?\) { )git pull --rebase/,
+  );
 });
 
 test("an origin that was changed by hand stops a publish, until the move is made properly", async () => {
