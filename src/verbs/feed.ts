@@ -343,7 +343,8 @@ export const feedSearch = defineVerb<{ words: string } & SearchOptions, SearchRe
     const author = by === undefined ? {} : { by: keyCalled(profile, by) };
     const groups = groupViews(await circleWith(paths, library));
     const { handle } = profile;
-    const searched = { threads: built.threads, groups, ...(handle === undefined ? {} : { handle }) };
+    const { threads, photos } = built;
+    const searched = { threads, photos, groups, ...(handle === undefined ? {} : { handle }) };
     return search(searched, words, { ...options, ...author });
   },
 });

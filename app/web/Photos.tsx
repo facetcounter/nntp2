@@ -3,12 +3,13 @@ import { removedNote, SENT_NOTE } from "../../src/privacy.ts";
 import { writtenTags } from "../../src/tags.ts";
 import type { PhotoView } from "../types.ts";
 import { moveFocus } from "./focus.ts";
-import { everyVersion } from "./itemKey.ts";
+import { everyVersion, sameItem } from "./itemKey.ts";
 import { lastError } from "./lastError.ts";
 import { connectionName } from "./names.ts";
 import { useFeed, useFeedBusy, useReact, useRemove, useUnreact } from "./queries.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
-import { PAGES, photosPage } from "./usePage.ts";
+import { useOpened } from "./useOpened.ts";
+import { PAGES, photosPage, useOpenItem } from "./usePage.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
@@ -56,14 +57,19 @@ type PhotoActions = ReturnType<typeof usePhotoActions>;
 /**
  * The photos of the user and their connections, the latest first, always. With
  * `tag`, only those that have it, and with connections chosen, only theirs: a
- * photo has to pass both.
+ * photo has to pass both. One that a link or a search opened shows whoever is
+ * chosen.
  */
 export function Photos({ filter, tag }: { filter: ConnectionFilter; tag: string | undefined }) {
   const { data: feed, error } = useFeed();
   const actions = usePhotoActions();
   const { people } = filter;
+  const open = useOpenItem();
+  const isOpen = (key: string) => open !== undefined && sameItem(key, open);
   const photos = (feed?.photos ?? []).filter(
-    ({ item }) => (tag === undefined || item.tags.includes(tag)) && (people.size === 0 || people.has(item.author)),
+    ({ item }) =>
+      (tag === undefined || item.tags.includes(tag)) &&
+      (people.size === 0 || people.has(item.author) || isOpen(item.key)),
   );
   const names = new Intl.ListFormat(undefined, { type: "disjunction" }).format([
     ...(filter.you ? ["you"] : []),
@@ -113,11 +119,12 @@ function Card({ photo, actions }: { photo: PhotoView; actions: PhotoActions }) {
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
   const removeButton = useRef<HTMLButtonElement>(null);
+  const { opened, spot } = useOpened<HTMLLIElement>(item.key);
   const author = item.name ?? "someone you have no name for";
   // Something to call it, for someone who cannot see it, when its author said nothing.
   const described = alt === "" ? `Photo by ${item.mine ? "you" : author}` : alt;
   return (
-    <li className="photo-card" data-testid="photo">
+    <li ref={spot} className="photo-card" data-testid="photo" tabIndex={-1} aria-current={opened ? "true" : undefined}>
       <Meta>
         {item.name !== undefined ? <strong>{item.name}</strong> : <PublicKey id={item.author} />} ·{" "}
         <Time at={item.created} />

@@ -4,7 +4,7 @@
  * already. It keeps nothing. No Node code. See "Search" in the README.
  */
 import { isTag } from "./tags.ts";
-import type { GroupView, ItemView, SearchKind, SearchResult, SearchResults, ThreadView } from "./views.ts";
+import type { GroupView, ItemView, PhotoView, SearchKind, SearchResult, SearchResults, ThreadView } from "./views.ts";
 
 /** The most results that are given. */
 export const MAX_RESULTS = 50;
@@ -27,6 +27,8 @@ export type Term =
 export interface Searched {
   /** The threads of the feed. */
   readonly threads: readonly ThreadView[];
+  /** The photos of the feed, which are in no thread. Without them, no photo is found. */
+  readonly photos?: readonly PhotoView[];
   readonly groups: readonly GroupView[];
   /** The user's own handle: a group names everyone in it but the user. */
   readonly handle?: string;
@@ -120,6 +122,8 @@ function placesOf(sought: readonly string[], text: Text): Place[] {
 interface Candidate {
   readonly result: Omit<SearchResult, "line" | "marks">;
   readonly body: string | undefined;
+  /** What a picture shows, which matches too. */
+  readonly alt?: string;
   readonly tags: readonly string[];
 }
 
@@ -155,6 +159,13 @@ function candidateOf(item: ItemView, kind: SearchKind, title: string | undefined
   };
 }
 
+/** Every photo. Its line is its caption, or what the picture shows when it has none. */
+function* photosIn(photos: readonly PhotoView[]): Generator<Candidate> {
+  for (const { item, caption, alt } of photos) {
+    yield { ...candidateOf(item, "photo", undefined, caption === "" ? alt : caption), alt };
+  }
+}
+
 /** Every message in the groups. */
 function* messagesIn(groups: readonly GroupView[], handle: string | undefined): Generator<Candidate> {
   for (const { id, people, messages } of groups) {
@@ -188,8 +199,8 @@ function isWithin({ result, tags }: Candidate, options: SearchOptions): boolean 
 }
 
 /** Where the terms stand in the body, or undefined when one of them matches nothing. */
-function matchOf({ result, tags }: Candidate, body: Text, terms: readonly Term[]): Place[] | undefined {
-  const title = textOf(result.title);
+function matchOf({ result, alt, tags }: Candidate, body: Text, terms: readonly Term[]): Place[] | undefined {
+  const texts = [textOf(result.title), textOf(alt)];
   // Without a name they are shown by the start of their key.
   const rest = [textOf(tags.join(" ")), textOf(result.name ?? result.author)];
   const places: Place[] = [];
@@ -200,7 +211,7 @@ function matchOf({ result, tags }: Candidate, body: Text, terms: readonly Term[]
     }
     const sought = term.kind === "word" ? [term.word] : term.words;
     const inBody = placesOf(sought, body);
-    const elsewhere = term.kind === "word" ? [title, ...rest] : [title];
+    const elsewhere = term.kind === "word" ? [...texts, ...rest] : texts;
     if (inBody.length === 0 && !elsewhere.some((text) => placesOf(sought, text).length > 0)) return undefined;
     for (const place of inBody) places.push(place);
   }
@@ -253,7 +264,7 @@ function lineOf(body: Text, places: readonly Place[]): Pick<SearchResult, "line"
  * are in all. Nothing matches when there is no term in it.
  */
 export function search(
-  { threads, groups, handle }: Searched,
+  { threads, photos = [], groups, handle }: Searched,
   typed: string,
   options: SearchOptions = {},
 ): SearchResults {
@@ -265,7 +276,7 @@ export function search(
     readonly body: Text;
     readonly places: Place[];
   }[] = [];
-  for (const candidates of [itemsIn(threads), messagesIn(groups, handle)]) {
+  for (const candidates of [itemsIn(threads), photosIn(photos), messagesIn(groups, handle)]) {
     for (const candidate of candidates) {
       if (!isWithin(candidate, options)) continue;
       const body = textOf(candidate.body);

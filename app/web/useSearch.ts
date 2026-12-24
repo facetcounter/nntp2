@@ -81,12 +81,17 @@ export function useResults(words: string, by: readonly string[], kind: SearchKin
   const groups = messages?.groups ?? NONE;
   const all = useMemo(() => {
     if (feed === undefined || parseQuery(words).length === 0) return undefined;
-    const searched = { threads: feed.threads, groups, ...(handle === undefined ? {} : { handle }) };
+    const searched = {
+      threads: feed.threads,
+      photos: feed.photos,
+      groups,
+      ...(handle === undefined ? {} : { handle }),
+    };
     // All of them, to count each kind.
     return search(searched, words, { limit: Infinity }).results;
   }, [feed, groups, handle, words]);
   const tags = useMemo(
-    () => new Map(Array.from(itemsIn(feed?.threads ?? []), ({ item }) => [item.key, item.tags])),
+    () => new Map([...itemsIn(feed?.threads ?? []), ...(feed?.photos ?? [])].map(({ item }) => [item.key, item.tags])),
     [feed],
   );
   const theirs = all?.filter((r) => by.length === 0 || by.includes(r.author));

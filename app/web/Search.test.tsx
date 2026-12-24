@@ -16,6 +16,7 @@ import {
   motion,
   person,
   PHIL,
+  photo,
   serve,
   show,
   thread,
@@ -280,6 +281,21 @@ describe("one item", () => {
     await open(itemPage(`${PHIL}/${id(4)}`));
     await waitFor(() => expect(opened()?.textContent).toContain("Tea?"));
     expect(screen.getByRole("link", { name: "Votes" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  test("a photo is found by its caption, and opens among the photos, whoever is chosen", async () => {
+    const loaf = item(PHIL, id(7), { ...phil, tags: ["bread"] });
+    const photos = [photo(PHIL, id(7), { item: loaf, caption: "Out of the oven" }), photo(BRIAN, id(8))];
+    const { user } = await open(searchPage("oven"), { feed: { ...FEED, photos } });
+    const [found, ...more] = await results();
+    expect(more).toEqual([]);
+    expect(found).toMatch(/^Photo · phil · .*#bread.*Out of the oven$/);
+    await user.click(within(screen.getByRole("main")).getByRole("link", { name: "Out of the oven" }));
+    await waitFor(() => expect(opened()?.textContent).toContain("Out of the oven"));
+    expect(document.activeElement).toBe(opened());
+    expect(screen.getByRole("link", { name: "Photos" }).getAttribute("aria-current")).toBe("page");
+    await user.click(screen.getByRole("button", { name: "brian" }));
+    expect(screen.getAllByTestId("photo"), "Phil's, which is open, and Brian's").toHaveLength(2);
   });
 
   test("a message opens in its group, and the box there does not take its place", async () => {
