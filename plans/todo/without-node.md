@@ -17,7 +17,7 @@ exports 69 functions, and 20 files use it.
    does, and gives the same bytes, so that what one signs the other
    verifies. Both would run against the same tests.
 2. Where files and the key are kept on a phone, and what protects the key
-   there.
+   there: [key-in-the-browser](key-in-the-browser.md).
 3. Publishing from a phone: a push over HTTPS with a token, or the host's
    own API.
 4. One identity on two devices means the key in two places and two writers
