@@ -66,6 +66,12 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     post it, all without the mouse. Find the photo, give it a heart, and take
     the heart back: the button says whether it is yours. Remove the photo, and
     find the focus on the heading "Photos".
+23. Press the slash key and search for a word that several people wrote: how many
+    were found is read out when you pause. Press Enter, which takes the focus to the
+    results, choose one kind, and open a reply: the focus is on it, and it is
+    said to be the current one. Go back, press the slash key and clear the box. Type
+    a slash in a post, which stays there. Turn off "Press / to search" under
+    "Preferences", and press it again: nothing happens.
 
 With the keyboard, look for these:
 

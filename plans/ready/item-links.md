@@ -1,7 +1,5 @@
 # Links to items
 
-After: reader-wide-search
-
 ## Goal
 
 A user can point at another item from the words of a post, a reply, an offer
@@ -17,7 +15,7 @@ link is to the user, and "Links to items" in the
 [format](../../docs/format.md#links-to-items) has the address and the rules
 for writers and readers. This plan has what our own tool and app do.
 
-It waits for [reader-wide-search](reader-wide-search.md), because the
+It waits for [reader-wide-search](../done/reader-wide-search.md), because the
 way to make a link is to search for the item as you write. That plan also
 has the address that opens one item where it lives, which a link and a card
 go to.

@@ -784,7 +784,10 @@ export interface Groups {
   readonly groups: readonly GroupView[];
 }
 
-/** What a search can be narrowed to. Nothing is an offer, an event or a photo yet: a type that this code does not know is a post. */
+/**
+ * What a search can be narrowed to. Nothing is an offer or an event yet: a type that this code does not know is a
+ * post. Photos are in no thread, and a search does not look at them yet.
+ */
 export type SearchKind = "post" | "reply" | "offer" | "event" | "photo" | "message";
 
 /** One thing that a search found. */

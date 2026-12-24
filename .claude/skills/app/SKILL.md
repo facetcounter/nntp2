@@ -27,8 +27,9 @@ does is in "The local app" in the [README](../../../README.md).
 4. The front end takes the API's types from `app/types.ts`, which takes them
    from `src/views.ts`. The only code it imports from `src/` is the format
    code, such as `src/connectionline.ts`, for display and checks, so the app
-   and the files agree on what a line looks like. It never imports a file
-   that uses Node modules.
+   and the files agree on what a line looks like, and code that works on what
+   the page holds already, as `src/search.ts` and `withTag` do. It never
+   imports a file that uses Node modules.
    `app/web/tsconfig.json` has no Node types, so `npm run typecheck`
    catches a mistake.
 5. Write all code in TypeScript, in the front end and in tests.
@@ -294,6 +295,15 @@ does is in "The local app" in the [README](../../../README.md).
    `safeUrl` refuses the address, so any other shows as its words. A card, in
    `app/web/ItemCard.tsx`, shows text and never Markdown, so that no card is in
    another. Fetch a missing item only after a press on "Try to fetch".
+37. Search in the page, with `useResults` in `app/web/useSearch.ts`, which runs
+   `search` on the feed and the groups that the page has. Never send what is typed
+   to the server, and keep no index and no list of past searches: the words of a
+   private item would be in it. Show posts without waiting for the messages, and
+   say that nothing was found only once both are read.
+38. Lead to an item with `itemPage`. `usePlace` finds the page that has it, and
+   `useOpened` marks the item, scrolls to it and gives it the focus. A new kind of
+   item, or a new place where items live, goes in `placeOf` there. Keep that page
+   open when the item is removed, because it says what became of it.
 
 ## Ghosts
 

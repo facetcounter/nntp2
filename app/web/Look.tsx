@@ -1,4 +1,5 @@
 import { THEMES } from "./themes/list.ts";
+import { useSlash } from "./useSlashKey.ts";
 import { type Look as Chosen, type Scheme, useTheme } from "./useTheme.ts";
 import { Choice, Choices } from "./ui/Choices.tsx";
 import { Field } from "./ui/Field.tsx";
@@ -19,6 +20,7 @@ const PICKERS: readonly { readonly scheme: Scheme; readonly name: string }[] = [
 /** Chooses between a light and a dark look, and the theme for each. */
 export function Look() {
   const theme = useTheme();
+  const [slash, setSlash] = useSlash();
   return (
     <Section label="Look" level={3}>
       <Choices legend="Look" one line>
@@ -48,6 +50,9 @@ export function Look() {
       </details>
       {/* A theme picked for the look that is not on changes nothing to see. */}
       <Hint role="status">Showing now: {theme.showing.name}</Hint>
+      <Choice chosen={slash} onChange={setSlash} note="It puts the cursor in the search box, when you are not typing.">
+        Press / to search
+      </Choice>
     </Section>
   );
 }

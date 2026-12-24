@@ -2,9 +2,11 @@ import { useState } from "react";
 import type { MotionView, ThreadView } from "../types.ts";
 import { Moved } from "./Follow.tsx";
 import { involves } from "./involves.ts";
+import { sameItem } from "./itemKey.ts";
+import { itemsIn } from "./itemsIn.ts";
 import { connectionName } from "./names.ts";
 import { useFeed, useFetches } from "./queries.ts";
-import { PAGES } from "./usePage.ts";
+import { PAGES, useOpenItem } from "./usePage.ts";
 import { Thread, threadKey } from "./Thread.tsx";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { useFeedActions } from "./useFeedActions.ts";
@@ -31,8 +33,12 @@ export function Feed({ filter, kind }: { filter: ConnectionFilter; kind: keyof t
   const { data: feed, error } = useFeed();
   const { actions, notice, error: refused, heading } = useFeedActions();
   const { people } = filter;
+  const open = useOpenItem();
   const threads = feed?.threads.filter((t) => (t.motion !== undefined) === (kind === "votes"));
-  const isShown = (t: ThreadView) => people.size === 0 || involves(t, people);
+  // The thread of an item that a link opened shows whoever is chosen.
+  const isOpen = (t: ThreadView) =>
+    open !== undefined && Array.from(itemsIn([t])).some(({ item }) => sameItem(item.key, open));
+  const isShown = (t: ThreadView) => people.size === 0 || involves(t, people) || isOpen(t);
   const noneShown = threads?.some(isShown) === false;
   return (
     <Section

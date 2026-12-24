@@ -103,6 +103,9 @@ const UNPUBLISHED = `document.querySelector("[data-testid=unpublished]").textCon
 /** The text of every thread. */
 const FEED = `[...document.querySelectorAll("${THREAD}")].filter((l) => !l.parentElement.closest("${THREAD}")).map((l) => l.innerText).join()`;
 
+/** The search box, at the top of every page. */
+const SEARCH = field("Search");
+
 /** On the page of messages: a new message, the open group, the box there, and what each message says, in order. */
 const NEW = `document.querySelector("[data-testid=new-message]")`;
 const GROUP = `[...document.querySelectorAll("[data-testid=group]")].find((g) => g.checkVisibility())`;
@@ -1254,6 +1257,7 @@ async function laterScenarios(
   await trustmarkScenario(facet, brian, phil);
   await tagScenario(facet, brian, phil);
   await photoScenario(facet, brian, phil, files.photo);
+  await searchScenario(facet, brian, phil);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -1494,11 +1498,11 @@ async function trustmarkScenario(facet: Page, brian: Page, phil: Page): Promise<
   check("40 Brian takes the mark back", await brian.eval<boolean>(`!${item(MONDAY)}.innerText.includes("You marked")`));
 }
 
-/** Scenario 41, the last: the page of a tag stays in the document, hidden, with threads that the feed has too. */
+/** Scenario 41, near the end: the page of a tag stays in the document, hidden, with threads that the feed has too. */
 async function tagScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
   await scenario(41, "Brian and Phil write tags");
   const [LOAF, QUESTION, ANSWER] = [
-    "Proving overnight #bread",
+    "Crusty outside, soft inside #bread",
     "what is everyone baking?",
     "mostly #Sourdough, and #123 of them",
   ];
@@ -1589,6 +1593,71 @@ async function photoScenario(facet: Page, brian: Page, phil: Page, picture: stri
     "42 with the tag, the photo is there alone",
     await facet.eval<boolean>(`${PHOTOS}.querySelectorAll("[data-testid=photo]").length === 1`),
   );
+}
+
+/** Scenario 43. facetcounter-test follows both others, and all three start on the page of photos. */
+async function searchScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(43, "facetcounter-test searches");
+  const [TITLE, TEXT, ANSWER] = ["Proving overnight", "The dough stays in the cold.", "I am proving mine for a day"];
+  await phil.press("Posts");
+  await phil.type(field("Title", COMPOSE), TITLE);
+  await phil.type(POST, TEXT);
+  await phil.press("Post", COMPOSE);
+  await phil.feedHas(TEXT);
+  await phil.publish();
+  await brian.fetchAll();
+  await brian.press("Posts");
+  await brian.press("Reply", item(TEXT));
+  await brian.type(REPLY, ANSWER);
+  await brian.press("Reply", formOf(REPLY));
+  await brian.feedHas(ANSWER);
+  await brian.publish();
+
+  await facet.fetchAll();
+  await facet.press("Posts");
+  await facet.until(`${PAGE}?.innerText.includes(${js(ANSWER)})`, "Brian's reply in the feed");
+  // To the page itself, as when no field has the focus.
+  await facet.eval(
+    `document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true, composed: true, cancelable: true }))`,
+  );
+  check("43 the slash key goes to the box", await facet.eval<boolean>(`document.activeElement === ${SEARCH}`));
+  await facet.eval("performance.clearResourceTimings()");
+  await facet.type(SEARCH, "prov");
+  await facet.until(`${PAGE}?.innerText.includes("2 found")`, "what matches");
+  const found = `[...${PAGE}.querySelectorAll("ol[aria-label=Results] > li")].map((l) => l.innerText)`;
+  const [first, second] = await facet.eval<string[]>(found);
+  check(
+    "43 typing shows Brian's reply and then Phil's post",
+    first!.startsWith("Reply") && first!.includes(ANSWER) && second!.startsWith("Post") && second!.includes(TITLE),
+  );
+  check(
+    "43 what matched is marked",
+    await facet.eval<boolean>(`${PAGE}.querySelector("mark")?.innerText === "proving"`),
+  );
+  check(
+    "43 the server is not asked to search",
+    await facet.eval<boolean>(`!performance.getEntriesByType("resource").some((e) => e.name.includes("/feed/search"))`),
+  );
+  await facet.type(SEARCH, 'prov "proving overnight"');
+  await facet.until(`${PAGE}?.innerText.includes("1 found")`, "Phil's post alone");
+  await facet.press(TITLE, PAGE);
+  const opened = `${PAGE}?.querySelector('[aria-current="true"]')`;
+  await facet.until(`${opened}?.innerText.includes(${js(TEXT)})`, "Phil's post, marked");
+  check(
+    "43 Phil's post opens in its thread, in view and with the focus",
+    await facet.eval<boolean>(
+      `(() => {
+        const at = ${opened};
+        const { top } = at.getBoundingClientRect();
+        return at === document.activeElement && top > 0 && top < innerHeight && at.closest("li").innerText.includes(${js(ANSWER)});
+      })()`,
+    ),
+  );
+  await facet.eval("history.back()");
+  await facet.until(`${SEARCH}.value.startsWith("prov")`, "the search again");
+  await facet.type(SEARCH, "");
+  await facet.until(`${PAGE}?.querySelector("[data-testid=threads]")?.checkVisibility()`, "the feed again");
+  check("43 clearing the box goes back to the posts", (await facet.eval<string>("location.hash")) === "#/");
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

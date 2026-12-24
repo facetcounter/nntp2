@@ -39,7 +39,7 @@
   color: var(--ink);
   background: var(--bg);
   /* How tall the header and the status line are, each on one line. `useHeight` keeps it to what they are. */
-  --header: 4.25rem;
+  --header: 5.75rem;
   /* So that what gets the focus is not scrolled to under them. */
   scroll-padding-top: calc(var(--header) + var(--s2));
 }
@@ -126,6 +126,16 @@ header .wordmark {
 }
 .yours {
   margin-left: auto;
+}
+/* The tabs are on a line of their own, under the search box. */
+header nav {
+  flex-basis: 100%;
+}
+.search {
+  flex: 1 1 10rem;
+}
+.search > input {
+  margin: 0;
 }
 .setup {
   max-width: 720px;
@@ -613,6 +623,38 @@ emoji-picker {
 .item-card .author {
   position: relative;
   z-index: 1;
+}
+/* One thing that a search found. As with a card, all of it opens the item, and a tag is a link of its own over that. */
+.found {
+  position: relative;
+}
+.found p {
+  margin: 0;
+}
+.found .opens::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.found .tag {
+  position: relative;
+  z-index: 1;
+}
+mark {
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 700;
+}
+/* The item that a link or a search opened. */
+[aria-current="true"] {
+  border-left: 2px solid var(--ink);
+  padding-left: var(--s2);
+  /* So that the end of what a reply answers is in view over it. */
+  scroll-margin-top: 20vh;
+}
+/* The stripe says it. It gets the focus too, and a ring around it would say it twice. */
+[aria-current="true"]:focus {
+  outline: none;
 }
 /* What someone you do not follow wrote. The word "ghost" is there too, for a screen reader. */
 .by-ghost {

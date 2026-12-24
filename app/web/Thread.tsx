@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { whoCanRead } from "../../src/privacy.ts";
 import type { ItemView, MissingView, MotionView, ThreadView } from "../types.ts";
 import { Acknowledgements } from "./Acknowledgements.tsx";
@@ -14,6 +14,7 @@ import { Respond } from "./Respond.tsx";
 import { StandIn } from "./StandIn.tsx";
 import { Trustmark, TrustmarkLines } from "./Trustmarks.tsx";
 import type { FeedActions } from "./useFeedActions.ts";
+import { useOpened } from "./useOpened.ts";
 import { useOwn } from "./useOwn.ts";
 import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
@@ -45,7 +46,8 @@ export function Thread(props: {
   const shown = thread.item === undefined ? undefined : versionOf(thread.item);
   // A stand-in and the reply found in its place have one key, so this stays while one becomes the other.
   const [looked, setLooked] = useState<string>();
-  const spot = useRef<HTMLDivElement>(null);
+  // Whether a link or a search led to this item.
+  const { opened, spot } = useOpened<HTMLDivElement>(thread.item?.key);
   const isItem = thread.item !== undefined;
   const what = thread.motion !== undefined ? "motion" : depth === 0 ? "post" : "reply";
   // Here and not beside the item, so that editing it leaves a reply that is being written under it.
@@ -53,10 +55,10 @@ export function Thread(props: {
   useLayoutEffect(() => {
     // The button is gone once the reply is in its place, whichever comes first. The focus stays here, in the thread.
     if (looked !== undefined && isItem) moveFocus(null, spot.current);
-  }, [looked, isItem]);
+  }, [looked, isItem, spot]);
   return (
     <li data-testid="thread" hidden={props.hidden}>
-      <div ref={spot} tabIndex={-1}>
+      <div ref={spot} tabIndex={-1} aria-current={opened ? "true" : undefined}>
         {thread.item !== undefined ? (
           own.mode === "edit" ? (
             <EditOwn item={thread.item} what={what} own={own} />
