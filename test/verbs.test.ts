@@ -21,7 +21,7 @@ import {
   connectionShow,
   connectionTroubleshoot,
 } from "../src/verbs/connection.ts";
-import { feedShow } from "../src/verbs/feed.ts";
+import { feedSearch, feedShow } from "../src/verbs/feed.ts";
 import { fileGet, fileRemove } from "../src/verbs/file.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "../src/verbs/ghost.ts";
 import { groupList, groupPull, groupResume, groupStop } from "../src/verbs/group.ts";
@@ -839,7 +839,15 @@ test("a command with --json prints what its route sends", async () => {
   const groups = [groupList, groupPull, groupStop, groupResume, messageCreate];
   // Votes need two people who follow each other, and have tests of their own.
   const votes = [motionCreate, motionList, motionPull, voteCreate, resultCreate];
-  const noState = [fileGet, itemFind, connectionFind, connectionShow, connectionTroubleshoot, repositoryTest];
+  const noState = [
+    fileGet,
+    feedSearch,
+    itemFind,
+    connectionFind,
+    connectionShow,
+    connectionTroubleshoot,
+    repositoryTest,
+  ];
   const apart = [
     ...noState,
     fileRemove,
@@ -1168,6 +1176,73 @@ test("feed show --tag gives the threads with the tag, the same by command and by
     const sent = await call("GET", "feed/show?tag=bread");
     assert.equal(`${await sent.text()}\n`, nntp2(paths, "feed", "show", "--tag", "bread", "--json").out);
     assert.equal((await call("GET", "feed/show?tag=Bread!")).status, 400);
+  });
+});
+
+test("feed search gives the same by command and by route, and refuses what it cannot search for", async () => {
+  const { paths, identity } = await ready("brianKantor");
+  const post = await run(postCreate, paths, { title: "Bread", text: "Proving\u001b[2J overnight #bread" });
+  const reply = await run(replyCreate, paths, { ref: post.key, text: "Proving in a tin" });
+  await run(postCreate, paths, { text: "Proving in secret", private: true });
+  const found = (...args: string[]) => {
+    const { status, out, err } = nntp2(paths, "feed", "search", ...args);
+    assert.equal(status, 0, err);
+    return out;
+  };
+
+  const time = "\\d{4}-\\d\\d-\\d\\dT[\\d:]+Z";
+  assert.match(
+    found('"proving in"', "tin"),
+    new RegExp(`^reply {2}brianKantor {2}${time}\n {2}\\| Proving in a tin\n {2}${reply.key}\n$`),
+  );
+  assert.match(found("over"), new RegExp(`^post {2}brianKantor {2}${time}\n {2}\\| Bread\n {2}${post.key}\n$`));
+  assert.match(found("secret"), /^post {2}brianKantor {2}\S+ {2}\(private\)\n/);
+  assert.equal(found("secret", "--public"), "Nothing found\n");
+  assert.equal(found("prov", "--kind", "offer"), "Nothing found\n");
+  assert.match(found("prov", "--limit", "1"), /\nShowing the latest 1 of 3\. Add a word to see fewer\.\n$/);
+  for (const who of ["BrianKantor", identity.publicKey]) {
+    assert.equal((await run(feedSearch, paths, { words: "prov", by: who })).found, 3, who);
+  }
+  assert.equal((await run(feedSearch, paths, { words: "prov", by: "a".repeat(64) })).found, 0);
+  await assert.rejects(run(feedSearch, paths, { words: "prov", by: "philLapsley" }), Refused);
+
+  for (const args of [
+    [],
+    ["?!"],
+    ["prov", "--kind", "motion"],
+    ["prov", "--tag", "Bread!"],
+    ["prov", "--limit", "51"],
+  ]) {
+    assert.equal(nntp2(paths, "feed", "search", ...args).status, 2, args.join(" "));
+  }
+  refusesInputs(feedSearch, {}, { words: "" }, { words: 1 }, { words: "a", by: " " }, { words: "a", q: "b" });
+  for (const limit of ["0", "1.5", "many", "", 0, 51]) refusesInputs(feedSearch, { words: "a", limit });
+  for (const value of [1, "yes"]) refusesInputs(feedSearch, { words: "a", public: value });
+
+  await withApi(paths, async (call) => {
+    const sent = await call(
+      "GET",
+      "feed/search?words=prov%20%23bread&kind=post&by=brianKantor&tag=bread&public=true&limit=8",
+    );
+    const text = await sent.text();
+    assert.equal(sent.status, 200, text);
+    const args = [
+      "prov",
+      "#bread",
+      "--kind",
+      "post",
+      "--by",
+      "brianKantor",
+      "--tag",
+      "bread",
+      "--public",
+      "--limit",
+      "8",
+    ];
+    assert.equal(`${text}\n`, found(...args, "--json"));
+    assert.equal((JSON.parse(text) as { found: number }).found, 1);
+    assert.equal((await call("GET", "feed/search")).status, 400);
+    assert.equal((await call("GET", "feed/search?words=a&limit=51")).status, 400);
   });
 });
 

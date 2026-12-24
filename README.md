@@ -1064,6 +1064,7 @@ src/moving.ts    what the command and the app both say while you move to another
 src/ghosts.ts    the people your connections answer, what is known about them, and looking for their missing replies (Node only)
 src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
 src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, acknowledgements, trust marks, names
+src/search.ts    finds what matches some words in the feed and the groups, and keeps nothing
 src/acknowledgement.ts the rules of an acknowledgement and a confirmation, for the writer and the reader
 src/trustmark.ts the rules of a trust mark and the text hash, for the writer and the reader
 src/ballot.ts    votes: the rules of a motion, a vote and a result, the ballot text, proofs, and counting
@@ -1107,8 +1108,8 @@ LICENSE          the licence of the code: the GNU Affero General Public License,
 LICENSE-docs     the licence of the documents: Creative Commons Attribution 4.0 International
 ```
 
-The format code (`keys`, `signed`, `changesets`, `item`, `message`, `profile`, `connectionline`, `image`, `ref`) and `feed`
-run in Node and in a browser.
+The format code (`keys`, `signed`, `changesets`, `item`, `message`, `profile`, `connectionline`, `image`, `ref`), `feed`
+and `search` run in Node and in a browser.
 
 Everything a user can do is a **verb**, named by the thing it acts on and the
 action, and defined once in `src/verbs/`. Each is a command,
@@ -1164,6 +1165,8 @@ nntp2 connection move <name or public key> [<address>] [--yes]
 nntp2 connection troubleshoot <name, public key or address>
                                                test what fetching needs, and say what to do
 nntp2 feed show [--tag <tag>]                  show what you and your connections wrote, or what is under one tag
+nntp2 feed search <words>... [--kind <kind>] [--by <name or public key>] [--tag <tag>] [--public] [--limit <n>]
+                                               find what you and your connections wrote, the latest first
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
 nntp2 ghost preview <public key>               copy the repository of one of those, and show their posts
 nntp2 ghost check <ref>                        look for their replies to a connection's post
@@ -1511,6 +1514,16 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     answered in the last fetch. A stand-in is a line that starts with `👻` and
     says whose the missing reply is. The last line names the connections who have moved, and
     `connection pull` ends with it too.
+
+    `feed search` looks for words in the same content and in your messages, as
+    "Search" says. It prints the kind of each result, who wrote it and when,
+    then its title, or the part of its text that matched, and its key. The
+    words are joined with spaces, so quote a phrase for the shell too:
+    `nntp2 feed search '"proving overnight"' tin`. `--kind` is `post`, `reply`,
+    `offer`, `event`, `photo` or `message`. There are no offers, events or
+    photos yet, so those three find nothing. `--by` and `--tag` keep what one
+    person wrote or what has one tag, and `--public` leaves out what is private.
+    It prints at most 50, or `--limit`, and says how many there are.
 
     `ghost list` gives those people for one connection, from what is on disk.
     `ghost preview` and `ghost check` read their repositories, as

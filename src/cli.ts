@@ -57,7 +57,7 @@ import {
   connectionShow,
   connectionTroubleshoot,
 } from "./verbs/connection.ts";
-import { feedShow } from "./verbs/feed.ts";
+import { feedSearch, feedShow } from "./verbs/feed.ts";
 import { fileGet, fileRemove } from "./verbs/file.ts";
 import { NO_ADDRESS } from "./ghosts.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./verbs/ghost.ts";
@@ -104,6 +104,7 @@ import type {
   MotionView,
   MovingView,
   PublishState,
+  SearchResults,
   Sent,
   Status,
   ThreadView,
@@ -159,6 +160,8 @@ function command<
     readonly args?: readonly Arg[];
     /** One more argument, which can be left out. */
     readonly last?: Last;
+    /** Whether every argument is part of the one in `args`, with a space between them. */
+    readonly joined?: true;
     readonly options?: O;
     /** The arguments and options as the usage shows them. */
     readonly usage?: string;
@@ -185,7 +188,7 @@ function command<
     usage: how.usage === undefined ? name : `${name} ${how.usage}`,
     does: how.does,
     async run(args, json) {
-      const given = parse<Arg, O, Last>(args, how.args ?? [], how.options, how.last);
+      const given = parse<Arg, O, Last>(args, how.args ?? [], how.options, how.last, how.joined);
       const input = how.read === undefined ? given : await how.read(given, json);
       if (input === undefined) return;
       const paths = { ...config, root };
@@ -270,6 +273,7 @@ function parse<Arg extends string, O extends Options, Last extends string>(
   names: readonly Arg[],
   options: O | undefined,
   last: Last | undefined,
+  joined = false,
 ): Given<Arg, O, Last> {
   let parsed;
   try {
@@ -277,7 +281,8 @@ function parse<Arg extends string, O extends Options, Last extends string>(
   } catch (e) {
     throw new UsageError(e instanceof Error ? e.message : String(e));
   }
-  const { values, positionals } = parsed;
+  const { values } = parsed;
+  const positionals = joined && parsed.positionals.length > 0 ? [parsed.positionals.join(" ")] : parsed.positionals;
   // How to print, and no part of the input.
   delete values.json;
   const all = [...names, ...(last === undefined ? [] : [last])];
@@ -636,6 +641,17 @@ function sayGroup(group: GroupView): void {
       for (const part of wrap(line, widthOf() - 4)) say(`  | ${part}`.trimEnd());
     }
   }
+}
+
+/** Prints what a search found: who wrote each and when, then the title or the line with a bar before it, then its key. */
+function sayFound({ results, found }: SearchResults): void {
+  if (found === 0) say("Nothing found");
+  for (const { kind, author, name, created, title, line, key, ...result } of results) {
+    say(`${kind}  ${name ?? startOf(author)}  ${created}${result.private ? "  (private)" : ""}`);
+    for (const part of wrap(clean(title ?? line), widthOf() - 4)) say(`  | ${part}`.trimEnd());
+    say(`  ${key}`);
+  }
+  if (found > results.length) say(`Showing the latest ${results.length} of ${found}. Add a word to see fewer.`);
 }
 
 /** Prints every group, the one with the latest message first. */
@@ -1238,6 +1254,20 @@ const COMMANDS: readonly Command[] = [
       }
       sayMoved(moved);
     },
+  }),
+  command(feedSearch, {
+    does: "find what you and your connections wrote by its words, the latest first",
+    args: ["words"],
+    joined: true,
+    options: {
+      kind: { type: "string" },
+      by: { type: "string" },
+      tag: { type: "string" },
+      public: { type: "boolean" },
+      limit: { type: "string" },
+    },
+    usage: "<words>... [--kind <kind>] [--by <name or public key>] [--tag <tag>] [--public] [--limit <n>]",
+    print: sayFound,
   }),
 
   command(ghostList, {
