@@ -118,13 +118,18 @@ Only "Preferences", at the top of the page, opens before then.
 1. Each person types a handle and presses "Make my repository". The app makes
    a public repository on GitHub, named `<handle>-nntp2`, or uses the one that
    is there. "GitHub" is chosen under "Where should your posts be kept?".
-   Someone who made their own chooses "A git repository you made yourself",
+   "Codeberg" makes the repository there instead, with the token for
+   `codeberg.org` that "A token for a git host" in the README says how to
+   give. Someone who made their own chooses "A git repository you made yourself",
    pastes its git URL into "Git URL", and presses "Clone". Or they run the
    commands shown under "Or clone it yourself" in a terminal, and press
    "Check again". Someone with no account on a git host chooses "A bucket or
    a web server", fills in what "Publishing to a static host" in the
    [README](../README.md#publishing-to-a-static-host) says, and presses
-   "Set up". The scenarios here use GitHub.
+   "Set up". Someone with ordinary web hosting chooses "A web server, with
+   SFTP", and fills in what
+   [Publishing to a web server with SFTP](../README.md#publishing-to-a-web-server-with-sftp)
+   says. The scenarios here use GitHub.
 2. Each person presses "Create a new identity". Someone who has a key from
    another computer copies the key file into place instead, as the page says,
    and presses "Check again".
@@ -879,6 +884,7 @@ says how to choose.
 | "Make my repository" | `repository create <handle>-nntp2`, with `--host codeberg.org` under "Codeberg" |
 | "Clone" | `repository init <git-url>`, with `--push <git-url>` if you push to another address |
 | "Set up", under "A bucket or a web server" | `repository init <files+https-url> --directory <path>`, or `--endpoint <url> --region <r> --bucket <b>` |
+| "Set up", under "A web server, with SFTP" | `repository init <files+https-url> --host <h> --user <u> --folder <path>`, with `--port <n>` if it is not 22 |
 | "Test", under "Where you publish" | `repository test` |
 | "Create a new identity" | `identity create` |
 | "Save and publish" | `identity set --handle <h> --bio <text>` |
