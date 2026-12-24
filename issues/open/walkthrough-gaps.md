@@ -15,5 +15,6 @@ Confirmed: no
    scenarios 2, 5, 10, 11, 12, 13, 18, 19, 23 and 24.
 3. The table of scenarios says that only facetcounter-test sees the change in
    scenario 8. Phil does too.
-4. The table of commands has none for "Copy my connection info", although the
+4. Scenario 42, step 2: the script does not drag the picture.
+5. The table of commands has none for "Copy my connection info", although the
    text says that everything can be done without the app.

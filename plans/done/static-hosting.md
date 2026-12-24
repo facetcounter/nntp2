@@ -333,4 +333,4 @@ What differs from the plan:
 4. An endpoint with a path in it, such as the bucket's name, is taken, and
    every file is put under that path in the bucket. `repository test` then
    finds that nobody can read the files, without saying why:
-   [endpoint-with-a-path](../../issues/open/endpoint-with-a-path.md).
+   [endpoint-with-a-path](../../issues/fixed/endpoint-with-a-path.md).
