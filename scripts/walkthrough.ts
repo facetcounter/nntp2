@@ -1763,14 +1763,14 @@ async function startChrome(profile: string, started: ChildProcess[]): Promise<st
   throw new Error("Chrome did not start");
 }
 
-/** Starts everyone's app on the branch. Returns each user's address. */
+/** Starts everyone's app on the branch, empty when it is new. Returns each user's address. */
 async function startApps(
   branch: string,
   users: readonly string[],
   started: ChildProcess[],
   newer: readonly string[] = [],
 ): Promise<string[]> {
-  const args = ["--no-open", "--branch", branch, ...newer.flatMap((user) => ["--newer", user]), ...users];
+  const args = ["--no-open", "--branch", branch, "--empty", ...newer.flatMap((user) => ["--newer", user]), ...users];
   const sim = spawn(path.join(root, "scripts/sim.sh"), args, {
     env: { ...process.env, PORT: String(walkthroughPort()) },
     stdio: ["ignore", "pipe", "pipe"],

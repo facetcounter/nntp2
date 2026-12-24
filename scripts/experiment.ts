@@ -2,7 +2,7 @@
  * Experiments: every user on a branch of their real content repository, in
  * checkouts of their own, so nothing touches `me/` or the default branch.
  *
- *     npm run experiment -- start <branch> [me | <simulated user>]...
+ *     npm run experiment -- start <branch> [--empty] [me | <simulated user>]...
  *     npm run experiment -- reset <branch>
  *     npm run experiment -- list
  *
@@ -18,10 +18,15 @@ import { currentBranch, deleteRemoteBranch, hasRemoteBranch, isRepository, pushU
 import { exists, isMissing } from "../src/files.ts";
 import { ownAddresses, publicAddress } from "../src/githubaddress.ts";
 import { loadKeyFile } from "../src/own/keyfile.ts";
+import { readOwnProfile, writeOwnProfile } from "../src/own/profile.ts";
+import { publish } from "../src/own/publish.ts";
 import { initRepository } from "../src/own/repository.ts";
+import { now } from "../src/signed.ts";
 
 const USAGE = `usage:
-  npm run experiment -- start <branch> [me | <simulated user>]...   make a checkout on the branch for each user
+  npm run experiment -- start <branch> [--empty] [me | <simulated user>]...
+                                                                    make a checkout on the branch for each user,
+                                                                    with --empty holding only a profile with their handle
   npm run experiment -- reset <branch>                              delete the branch, unless it was there before, and the checkouts
   npm run experiment -- list                                        list the experiments on this machine`;
 
@@ -130,7 +135,25 @@ async function checkIsFor(user: User, dir: string, location: string): Promise<vo
   );
 }
 
-async function start(branch: string, names: readonly string[]): Promise<void> {
+/**
+ * Leaves `user` only a profile with no bio and no connections, and publishes
+ * that on the branch, so that everyone else in the experiment reads it too.
+ * Their default branch stays as it is.
+ */
+async function empty(user: User, meDir: string, branch: string): Promise<void> {
+  const identity = await loadKeyFile(user.keyFile);
+  const current = await readOwnProfile(meDir, identity.publicKey);
+  if (current === undefined) throw new Error("has no profile yet");
+  const tree = path.join(meDir, identity.publicKey);
+  for (const name of await fs.readdir(tree)) {
+    if (name !== "profile.txt") await fs.rm(path.join(tree, name), { recursive: true });
+  }
+  await writeOwnProfile(meDir, identity, { ...current, bio: "", connections: [], updated: now() });
+  const { pushed } = await publish(meDir, user.keyFile, branch);
+  if (!pushed) throw new Error("could not publish the empty profile");
+}
+
+async function start(branch: string, names: readonly string[], startEmpty: boolean): Promise<void> {
   if (config.branch !== undefined)
     throw new Error("this checkout is already in an experiment. Run this from one that is not.");
   const failed: string[] = [];
@@ -154,8 +177,14 @@ async function start(branch: string, names: readonly string[]): Promise<void> {
       made = await fs.mkdir(dir, { recursive: true });
       await fs.mkdir(path.join(dir, "connections"), { recursive: true });
       await initRepository(meDir, user.keyFile, addresses, branch);
-      const branchWasThere = hasRemoteBranch(meDir, branch);
+      // A start that was cut short can have made the branch itself, and its record says so.
+      const record = (await readJson(recordIn(dir))) as { branchWasThere: boolean } | undefined;
+      const branchWasThere = record?.branchWasThere ?? hasRemoteBranch(meDir, branch);
+      if (startEmpty && branchWasThere) {
+        throw new Error(`${branch} is there already, and --empty would take out what is on it. Use another name.`);
+      }
       await fs.writeFile(recordIn(dir), JSON.stringify({ branchWasThere }) + "\n");
+      if (startEmpty) await empty(user, meDir, branch);
       // The settings a worktree or a command needs to act as this user here.
       const settings = {
         me: { dir: meDir },
@@ -214,8 +243,13 @@ try {
   if (branch === "main" || branch === "master") throw new UsageError(`${branch} is not for experiments`);
   if (command === "list" && name === undefined) await list();
   else if (branch === undefined) throw new UsageError("give a command and a branch");
-  else if (command === "start") await start(branch, rest);
-  else if (command === "reset" && rest.length === 0) await reset(branch);
+  else if (command === "start") {
+    await start(
+      branch,
+      rest.filter((arg) => arg !== "--empty"),
+      rest.includes("--empty"),
+    );
+  } else if (command === "reset" && rest.length === 0) await reset(branch);
   else if (command === "dir" && rest.length === 0) console.log(path.join(experimentsDir, branch));
   else throw new UsageError(`unknown command ${command}`);
 } catch (e) {
