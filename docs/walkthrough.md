@@ -78,8 +78,9 @@ the copies other people already fetched.
 
 ## Before you start
 
-1. Run `npm run sim -- --branch try-1`, with any name for the branch.
-   It opens one page for each person. Keep them side by side:
+1. Run `npm run sim -- --branch try-1 --empty`, with any new name for the branch.
+   With `--empty`, everyone starts with only a profile that has their handle,
+   whatever they have published. The command opens one page for each person. Keep them side by side:
 
    | Person            | Page                  |
    |-------------------|-----------------------|
@@ -110,9 +111,9 @@ heading, as 35 does.
 
 ## 1. Everyone publishes their profile
 
-An experiment starts from what everyone has published, so do this once, before
-the first one, with `npm run sim` and no branch. If it is done,
-go on to scenario 2.
+An experiment needs everyone to have published a profile, also with `--empty`,
+so do this once, before the first one, with `npm run sim` and no branch. If it is
+done, go on to scenario 2.
 
 The app opens on the profile page, and stays there until these steps are done.
 Only "Preferences", at the top of the page, opens before then.
@@ -1001,6 +1002,7 @@ Three things are only there:
 | "A reply by someone you do not follow" in a thread | A connection answered it. Press "Look for it" to read it from its author's repository |
 | "None of your connections says where they publish" under such a reply | Nobody you follow has a connection line for its author, so it cannot be read |
 | "[image: …]" in place of a picture | The file is missing or was changed, or it is on another site. The app loads nothing from other sites |
+| "That file could not be read." beside "Add image" | The file was moved or deleted, or you may not open it. Choose it again, or choose another |
 | "another connection is already called …" | Enter another display name |
 | "Something stops a publish" at the top | Press it, fix the problems listed there, then publish. "Remove" beside one deletes the file it names |
 | "the profile there is for …" when adding a connection | The key and the location do not belong together. Ask the person for their line again |

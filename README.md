@@ -363,8 +363,8 @@ In the app, "A bucket or a web server" and "A web server, with SFTP" are
 answers to "Where should your posts be kept?" in the first setup step. They ask
 for the same settings, and never for a key or a password. "Test" under "Where you
 publish" runs `repository test`, which puts a small file,
-`<your public key>/nntp2-test.txt`, there and deletes it. Moving to a static
-host, or away from one, is not built yet.
+`<your public key>/nntp2-test.txt`, there and deletes it. "Move and publish"
+on your profile page moves you to a static host, or away from one.
 
 #### Setting up a bucket
 
@@ -2233,6 +2233,7 @@ and then throw it away, work on a branch of the content repositories:
 
 ```
 npm run sim -- --branch try-1            everyone's app, on the branch try-1
+npm run sim -- --branch try-1 --empty    the same, and everyone starts with only a profile
 npm run sim -- --branch try-1 --newer philLapsley
                                          the same, with a trial nntp2 for Phil whose format is newer
 npm run experiment -- reset try-1        delete the branch and the checkouts

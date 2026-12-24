@@ -24,7 +24,7 @@ So a reply says which thread it is in, in a header of its own.
 
 1. It has no version. A thread belongs to the post, whichever version.
 2. It is not a `ref`, and does not change what a reply answers. The `ref` says
-   that. [multiple-refs](../todo/multiple-refs.md) is about something else.
+   that. A plan for several `ref`s, dropped since, was about something else.
 3. It is an optional header, so `nntp2` stays 1 and there is no changeset. A
    reader that does not know it ignores it, and shows the reply as it does now.
 4. It is a claim by the reply's author, and is used only while the chain of
