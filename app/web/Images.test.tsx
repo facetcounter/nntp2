@@ -23,6 +23,25 @@ describe("choosing", () => {
     }
     expect(onAdd.mock.lastCall![0].file).toBe(file);
   });
+
+  test("a file that cannot be read says so, until one is chosen that can", async () => {
+    const onAdd = vi.fn<(image: ChosenImage) => void>();
+    const { user, container } = show(<AddImage onAdd={onAdd} />);
+    const input = container.querySelector<HTMLInputElement>("input[type=file]")!;
+    // As a browser does for a file that the user may not read.
+    const unreadable = jpeg();
+    vi.spyOn(unreadable, "slice").mockReturnValue({
+      arrayBuffer: () => Promise.reject(new DOMException("no permission", "NotReadableError")),
+    } as unknown as Blob);
+    await user.upload(input, unreadable);
+    expect((await screen.findByRole("alert")).textContent).toBe("That file could not be read.");
+    expect(onAdd).not.toHaveBeenCalled();
+    await waitFor(() => expect(input.value, "the same file can be chosen again").toBe(""));
+
+    await user.upload(input, jpeg());
+    await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
 
 describe("a chosen image", () => {
