@@ -66,7 +66,9 @@ There are three places for state. Choose by where the state comes from.
    should.
 8. Keep a choice for this browser with `useStored`, which shows a change in
    every component and every tab. Give each choice a hook of its own, such as
-   `useTheme`.
+   `useTheme`. Do not use `localStorage` directly: it throws when the browser
+   blocks site storage, and `useStored` then keeps the choice until the page
+   closes.
 9. Keep the open page in the address, after the `#`, with `usePage` and
    `PAGES` in `app/web/usePage.ts`. A page is then a plain link, and the
    back button and reload work. Hide a page that the user can type in, and do
