@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { GroupView, ThreadView } from "../types.ts";
+import type { Feed, GroupView } from "../types.ts";
 import { sameItem } from "./itemKey.ts";
 import { itemsIn } from "./itemsIn.ts";
 import { useFeed, useGroups } from "./queries.ts";
@@ -11,11 +11,12 @@ export interface Place {
   readonly group?: string | undefined;
 }
 
-/** Where an item lives: among the votes, the posts or the messages of a group. */
-function placeOf(ref: string, threads: readonly ThreadView[], groups: readonly GroupView[]): Place | undefined {
-  for (const { item, thread } of itemsIn(threads)) {
+/** Where an item lives: among the votes, the posts, the photos or the messages of a group. */
+function placeOf(ref: string, feed: Feed | undefined, groups: readonly GroupView[]): Place | undefined {
+  for (const { item, thread } of itemsIn(feed?.threads ?? [])) {
     if (sameItem(item.key, ref)) return { page: thread.motion === undefined ? "feed" : "votes" };
   }
+  if (feed?.photos.some(({ item }) => sameItem(item.key, ref))) return { page: "photos" };
   const group = groups.find((g) => g.messages.some((m) => sameItem(m.key, ref)));
   return group && { page: "messages", group: group.id };
 }
@@ -32,7 +33,7 @@ export function usePlace(ready: boolean): Place {
   const asked = ready && ref !== undefined;
   const { data: feed } = useFeed(asked);
   const { data: messages } = useGroups(asked);
-  const found = asked ? placeOf(ref, feed?.threads ?? [], messages?.groups ?? []) : undefined;
+  const found = asked ? placeOf(ref, feed, messages?.groups ?? []) : undefined;
   const [last, setLast] = useState<{ readonly ref: string; readonly place: Place }>();
   if (found !== undefined && (last?.ref !== ref || last?.place.page !== found.page || last.place.group !== found.group))
     setLast({ ref: ref!, place: found });

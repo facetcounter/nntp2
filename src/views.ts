@@ -786,7 +786,7 @@ export interface Groups {
 
 /**
  * What a search can be narrowed to. Nothing is an offer or an event yet: a type that this code does not know is a
- * post. Photos are in no thread, and a search does not look at them yet.
+ * post.
  */
 export type SearchKind = "post" | "reply" | "offer" | "event" | "photo" | "message";
 

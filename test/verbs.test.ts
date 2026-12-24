@@ -1314,6 +1314,9 @@ test("photo create signs a photo, which is in the photos and in no thread, and r
   assert.equal((await run(feedShow, paths, { tag: "bread" })).photos.length, 1);
   assert.equal((await run(feedShow, paths, { tag: "rye" })).photos.length, 0);
 
+  const found = nntp2(paths, "feed", "search", "loaves", "--kind", "photo");
+  assert.match(found.out, /^photo {2}philLapsley {2}\S+\n {2}\| Proving overnight #bread\n/, found.err);
+
   const ref = key.split("/").slice(0, 2).join("/");
   const hearted = await run(reactionCreate, paths, { ref, emoji: "❤️" });
   assert.deepEqual([hearted.feed.photos[0]!.hearts.count, hearted.feed.photos[0]!.hearts.mine], [1, true]);

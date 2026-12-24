@@ -647,7 +647,8 @@ wrote, by its words. The box is at the top of the app, over every page, and
 
 1. **It searches what you read, and no further.** Posts, replies, photos,
    offers, events, and the private posts and messages that you can open.
-   Nobody you do not read is searched.
+   Nobody you do not read is searched. A photo is found by its caption, and by
+   what its author says it shows.
 2. **Every word has to be there.** A word matches the start of a word, so
    "prov" finds "proving". Capitals and accents do not count.
 3. **A phrase in quotes** matches those words together, in that order.
@@ -1522,8 +1523,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     words are joined with spaces, so quote a phrase for the shell too:
     `nntp2 feed search '"proving overnight"' tin`. `--kind` is `post`, `reply`,
     `offer`, `event`, `photo` or `message`. There are no offers or
-    events yet, and the captions of photos are not searched yet, so those three
-    find nothing. `--by` and `--tag` keep what one person wrote or what has one
+    events yet, so those two find nothing. `--by` and `--tag` keep what one person wrote or what has one
     tag, and `--public` leaves out what is private. It prints at most 50, or `--limit`, and says how many there are.
 
     `ghost list` gives those people for one connection, from what is on disk.
@@ -1930,8 +1930,8 @@ The page of a search:
 1. It opens when you pause in typing in the box at the top, and shows what
    matches as you type, the latest first. Enter does not wait, and takes the
    keyboard to the results. "Search" under [The idea](#search) says what
-   matches. The page runs the same code as `nntp2 feed search`, on the posts and
-   messages that it has already, and asks this computer's server for nothing more.
+   matches. The page runs the same code as `nntp2 feed search`, on the posts,
+   photos and messages that it has already, and asks this computer's server for nothing more.
 2. Over the results are how many there are, and "All" and a button for each kind
    that has a match, with its count. Choosing connections at the side leaves
    only what they wrote. It shows the latest 50, and says so when there are more.
@@ -1939,8 +1939,8 @@ The page of a search:
    its tags, then its title and the part of its text around what matched, which is
    marked. A tag adds itself to the search.
 4. Pressing a result opens the item where it lives, scrolled to and with a line
-   at its left: a post or a reply in its thread, a vote under "Votes" and a
-   message in its group. A link to an item in a post does the same. When nothing
+   at its left: a post or a reply in its thread, a vote under "Votes", a
+   photo under "Photos" and a message in its group. A link to an item in a post does the same. When nothing
    here has the item, the page says "This is not here".
 5. Clearing the box goes back to where you were before the search. The words are
    in the address, so the back button and a reload keep them.

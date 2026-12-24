@@ -166,6 +166,27 @@ test("a motion is found as a post by its question, and nothing by a ghost is fou
   assert.equal(found!.author, seen.author);
 });
 
+test("a photo is found by its caption, what it shows, its tags and its author, and shows its caption", async () => {
+  const picture = "ab".repeat(32) + ".png";
+  const photo = async (alt: string, caption: string, day: number, tags: string[] = []) => {
+    const { item: view } = buildFeed([await item(phil, { text: "x", created: at(day), tags })], me.publicKey, NAMES)
+      .threads[0]!;
+    const hearts = { emoji: "❤️", count: 0, mine: false, names: [], people: [] };
+    return { item: view!, file: picture, alt, caption, hearts };
+  };
+  const photos = [await photo("Two loaves", "Out of the oven", 2, ["bread"]), await photo("A cold tin", "", 1)];
+  const find = (typed: string, options?: SearchOptions) => search({ threads: [], photos, groups: [] }, typed, options);
+  for (const typed of ["oven", '"out of"', "loav", '"two loaves"', "#bread", "oven loaves phil"]) {
+    assert.deepEqual(lines(find(typed).results), ["Out of the oven"], typed);
+  }
+  assert.deepEqual(marked(find("oven loaves").results[0]!), ["oven"]);
+  const [plain] = find("tin").results;
+  assert.deepEqual([plain!.kind, plain!.line, marked(plain!)], ["photo", "A cold tin", ["tin"]]);
+  assert.equal(find("phil", { kind: "photo" }).found, 2);
+  assert.equal(find("phil", { kind: "post" }).found, 0);
+  assert.equal(find(picture.slice(0, 8)).found, 0);
+});
+
 test("a private post that does not open is not searched", async () => {
   const { encryptKey } = await encryptionOf(brian);
   const readers = [{ publicKey: brian.publicKey, encryptKey }];

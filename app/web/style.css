@@ -1125,6 +1125,10 @@ mark {
   border: 1px solid var(--line);
   background: var(--card);
 }
+/* The stripe of an opened item, in place of the card's own edge. */
+.photo-card[aria-current="true"] {
+  border-left: 2px solid var(--ink);
+}
 .photo-card > img {
   display: block;
   width: 100%;
