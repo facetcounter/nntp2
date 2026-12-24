@@ -66,7 +66,7 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     Escape: the focus is in the box, after the two brackets. Type `[[` again on
     another line, and choose one with Enter: the focus is back in the box, with
     the words of the link selected. Do it once more from "Link to an item", in
-    the box for a reply. Then press the link and the card in what you posted.
+    the box for a reply, and in the box that "Edit" opens. Then press the link and the card in what you posted.
 
 With the keyboard, look for these:
 

@@ -1839,9 +1839,9 @@ The feed:
    [link to it](#links-to-items) where the cursor was, in place of the `[[`, with
    its title or first words selected so that you can type over them. On an empty line the link
    gets a paragraph of its own, and so shows as a card. Escape closes the finder
-   and leaves the `[[`. The box for a reply has the finder too. The boxes for a
-   private post, a reply to one and a message do not, because no link can be in
-   those.
+   and leaves the `[[`. The box for a reply and the one that edits
+   a post or a reply have the finder too. The boxes for anything private, such as a
+   message, do not, because no link can be in those.
 2. The feed shows the posts in your tree and in each connection's copy as
    threads, the one with the latest activity first. Activity is a post, a
    reply, a reaction or an edit anywhere in the thread, at the time its

@@ -6,6 +6,7 @@ import type { ItemView, ThreadView } from "../types.ts";
 import { api } from "./api.ts";
 import { Compose } from "./Compose.tsx";
 import { Group } from "./Group.tsx";
+import { Own } from "./Own.tsx";
 import { useFeed } from "./queries.ts";
 import { Respond } from "./Respond.tsx";
 import {
@@ -226,6 +227,40 @@ test("a reply has the finder, and a reply to something private has not", async (
   await user.click(screen.getByRole("button", { name: "Reply" }));
   expect(button()).toBeNull();
   await user.type(box("Reply"), "[[[[");
+  expect(field()).toBeNull();
+});
+
+test.each(["post", "reply"] as const)("an edit of a public %s has the finder, and the link is saved", async (what) => {
+  const actions = feedActions();
+  const mine = item(ME, id(7), { text: "Like this:" });
+  const { user } = await write(
+    <Own item={mine} what={what} actions={actions}>
+      shown
+    </Own>,
+  );
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  await user.type(box("Text"), "{Enter}[[[[overnight{Enter}");
+  const text = `Like this:\n\n${linkTo(LOAF, "Proving overnight")}`;
+  expect(box("Text").value).toBe(text);
+  expect(document.activeElement).toBe(box("Text"));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(actions.edit).toHaveBeenCalledExactlyOnceWith(mine.key, { ...(what === "post" ? { title: "" } : {}), text });
+});
+
+test.each([
+  ["a private post", "post", SECRET.private],
+  ["a message", "message", undefined],
+] as const)("an edit of %s has no finder", async (_, what, isPrivate) => {
+  const mine = item(ME, id(8), { text: "a", ...(isPrivate && { private: isPrivate }) });
+  const { user } = await write(
+    <Own item={mine} what={what} actions={feedActions()}>
+      shown
+    </Own>,
+  );
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  await user.type(box("Text"), "[[[[");
+  expect(box("Text").value).toBe("a[[");
+  expect(button()).toBeNull();
   expect(field()).toBeNull();
 });
 

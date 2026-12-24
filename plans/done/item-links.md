@@ -231,8 +231,8 @@ the docs. What the second touched:
 What differs from the plan, or that it left open:
 
 1. The boxes for an offer and an event have no finder, because neither is
-   built. The box that edits a post or a reply has none either: the plan names
-   only the boxes that write something new.
+   built. The box that edits a post or a reply has one, in `app/web/Own.tsx`,
+   which the plan does not name: the user asked for it.
 2. On an empty line straight under or over other words, the link gets an empty
    line between. In Markdown it would otherwise be in their paragraph, and show as
    a link and not as a card.

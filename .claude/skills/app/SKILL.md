@@ -294,7 +294,7 @@ does is in "The local app" in the [README](../../../README.md).
    `safeUrl` refuses the address, so any other shows as its words. A card, in
    `app/web/ItemCard.tsx`, shows text and never Markdown, so that no card is in
    another. Fetch a missing item only after a press on "Try to fetch".
-37. Give a box that writes a post or a reply the finder of an item to link to,
+37. Give a box that writes or edits a post or a reply the finder of an item to link to,
    with `useLinkFinder`, `LinkFinder` and `LinkHint`, and set `offered` to false
    while what is written is private. The finder runs `search` from
    `src/search.ts` with `public`, on the feed that `useHeldFeed` gives. Do not

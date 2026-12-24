@@ -1,5 +1,8 @@
+import { useId } from "react";
 import { MOTION_REMOVED, SENT_NOTE } from "../../src/privacy.ts";
+import { LinkFinder, LinkHint } from "./LinkFinder.tsx";
 import { SameReaders } from "./Readers.tsx";
+import { useLinkFinder } from "./useLinkFinder.ts";
 import { type OwnActions, type OwnItem, useOwn } from "./useOwn.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
@@ -38,6 +41,10 @@ export function Own(props: { item: OwnItem; what: What; actions: OwnActions; chi
 /** In the place of an item of your own while it is edited: a box with its text, and for a post one with its title. */
 export function EditOwn({ item, what, own }: { item: OwnItem; what: What; own: Owning }) {
   const { title, setTitle, text, setText, box } = own;
+  // A message is always private, and says so nowhere.
+  const offered = what !== "message" && item.private === undefined;
+  const finder = useLinkFinder({ box, text, setText, offered });
+  const hint = useId();
   return (
     <form
       className="compose"
@@ -59,12 +66,14 @@ export function EditOwn({ item, what, own }: { item: OwnItem; what: What; own: O
       <textarea
         ref={box}
         aria-label="Text"
+        aria-describedby={offered ? hint : undefined}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={finder.typed}
         readOnly={own.saving}
         rows={3}
         required
       />
+      <LinkHint finder={finder} id={hint} />
       <SameReaders of={item.private} what="edit" />
       <Actions>
         <Button type="submit" disabled={!own.canSave}>
@@ -73,6 +82,7 @@ export function EditOwn({ item, what, own }: { item: OwnItem; what: What; own: O
         <Act disabled={own.saving} onClick={own.cancel}>
           Cancel
         </Act>
+        <LinkFinder finder={finder} disabled={own.saving} />
         <Hint>{EDIT_NOTE}</Hint>
       </Actions>
     </form>
