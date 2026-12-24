@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { whoCanRead } from "../../src/privacy.ts";
 import type { ItemView, MissingView, MotionView, ThreadView } from "../types.ts";
 import { Acknowledgements } from "./Acknowledgements.tsx";
+import { Author } from "./Author.tsx";
 import { CheckGhosts } from "./CheckGhosts.tsx";
 import { moveFocus } from "./focus.ts";
 import { GhostAuthor } from "./Ghost.tsx";
@@ -16,7 +17,6 @@ import type { FeedActions } from "./useFeedActions.ts";
 import { useOwn } from "./useOwn.ts";
 import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
-import { PublicKey } from "./ui/PublicKey.tsx";
 import { Time } from "./ui/Time.tsx";
 
 /** Replies indent under their parent up to this depth, and no further. */
@@ -153,6 +153,7 @@ export function Item(props: {
             text={item.text}
             files={item.files}
             tags={item.tags}
+            {...(item.links === undefined ? {} : { links: item.links })}
             {...(item.ghost ? {} : { author: item.author })}
           />
         ) : (
@@ -186,8 +187,4 @@ function Missing({ missing }: { missing: MissingView }) {
       fetched yet, or from someone you have no connection to.
     </Meta>
   );
-}
-
-function Author({ name, publicKey }: { name: string | undefined; publicKey: string }) {
-  return name !== undefined ? <strong>{name}</strong> : <PublicKey id={publicKey} />;
 }

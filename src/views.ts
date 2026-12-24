@@ -389,6 +389,8 @@ export interface ItemView {
   readonly tags: readonly string[];
   /** The files it may show, by name. They are in the author's `files/`. */
   readonly files: readonly string[];
+  /** What each link to an item in its text names, each item once. Absent when it has none, and on what is private. */
+  readonly links?: readonly LinkView[];
   /** Set when only some people can read it. */
   readonly private?: PrivateView;
   /** Whether any version of it was published. Only on your own. */
@@ -397,6 +399,54 @@ export interface ItemView {
   readonly ghost?: true;
   /** What the author of the post it was found under calls a ghost, when that person follows them. */
   readonly followed?: FollowerView;
+}
+
+/**
+ * What a link in an item's text names, as the reader has it now: one of
+ * `item`, `private` and `missing`. See "Links to items" in docs/format.md.
+ */
+export interface LinkView {
+  /** `<public key>/<contentid>` of what it names. */
+  readonly ref: string;
+  /** The public key of its author, and what you call them if you have a name for them. */
+  readonly author: string;
+  readonly name?: string;
+  readonly item?: LinkedItem;
+  /** Set when it is private, whether you can read it or not. Nothing else is said of it. */
+  readonly private?: true;
+  readonly missing?: MissingLink;
+}
+
+/** As much of an item as a link to it shows. */
+export interface LinkedItem {
+  readonly kind: "post" | "reply" | "vote";
+  /** When the earliest version you have was made, as its author claims. */
+  readonly created: string;
+  readonly title?: string;
+  /** The first words of its text, without marks and images. */
+  readonly start?: string;
+  /** Set when its author is a ghost, with who of your connections follows them. */
+  readonly ghost?: true;
+  readonly followed?: FollowerView;
+  /** Set when only `item find` has read it. It is in no thread, so it cannot be opened. */
+  readonly foundOnly?: true;
+}
+
+/** Why there is nothing to show for a link. */
+export interface MissingLink {
+  /** Whether you or a connection says where its author publishes, so that it can be fetched. */
+  readonly located: boolean;
+  /** Why the last `item find` did not find it. */
+  readonly problem?: string;
+}
+
+/** What `item find` gives. */
+export interface FoundItem {
+  /** The item. Absent when it is private or was not found, which `link` says. */
+  readonly item?: ItemView;
+  /** What a link to it shows from now on. */
+  readonly link: LinkView;
+  readonly feed: Feed;
 }
 
 /** Someone you know whose profile has a `connection` line for a ghost, and what that line calls them. */

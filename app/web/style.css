@@ -595,6 +595,25 @@ emoji-picker {
 .ghost-list li + li {
   margin-top: var(--s1);
 }
+/* An item that a link in another one names. All of it opens the item: the link in it reaches over the rest. */
+.item-card {
+  position: relative;
+  border-left: 2px solid var(--line);
+  padding-left: var(--s2);
+}
+.item-card p {
+  margin: 0;
+}
+.item-card .opens::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+/* "Add…", after the name of a ghost, is a link of its own over that. */
+.item-card .author {
+  position: relative;
+  z-index: 1;
+}
 /* What someone you do not follow wrote. The word "ghost" is there too, for a screen reader. */
 .by-ghost {
   border-left: 2px solid var(--ghost);

@@ -41,10 +41,11 @@ test("each other question that was turned off is turned on again here", async ()
   await user.click(await screen.findByRole("link", { name: "Preferences" }));
   expect((await screen.findByRole("heading", { name: "Questions" })).tagName).toBe("H3");
   const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
-  expect(Object.values(QUESTIONS).map((q) => box(q.label).checked)).toEqual([false, true, true]);
+  expect(Object.values(QUESTIONS).map((q) => box(q.label).checked)).toEqual([false, true, true, true]);
   await user.click(box(QUESTIONS.ghosts.label));
   await user.click(box(QUESTIONS.acknowledging.label));
   expect(Object.values(QUESTIONS).map((q) => [box(q.label).checked, localStorage.getItem(q.key)])).toEqual([
+    [true, null],
     [true, null],
     [false, "told"],
     [true, null],

@@ -8,6 +8,7 @@ import type {
   CreatedRepository,
   Feed,
   FoundConnections,
+  FoundItem,
   GhostPosts,
   GhostProgress,
   Ghosts,
@@ -144,6 +145,8 @@ export const api = {
   checkGhosts: (ref: string) => call<Feed>("POST", "ghost/check", { ref }),
   /** `ref` is the missing reply of a stand-in. */
   findGhost: (ref: string) => call<Feed>("POST", "ghost/find", { ref }),
+  /** Reads one item that a link names, `<public key>/<contentid>`, from its author's repository. Keeps no copy. */
+  findItem: (ref: string) => call<FoundItem>("POST", "item/find", { ref }),
   /** No verb: how far a check that runs has got, which only the server that runs it knows. */
   ghostProgress: (ref: string) => call<GhostProgress>("GET", `ghost/progress?ref=${encodeURIComponent(ref)}`),
   /** No verb: has the server forget what a check of the post found, and what lookups in its thread found. */

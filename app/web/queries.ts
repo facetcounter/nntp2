@@ -16,6 +16,7 @@ import type {
   AppState,
   Connections,
   Feed,
+  FoundItem,
   Groups,
   PublishState,
   SentMessage,
@@ -695,6 +696,24 @@ export const useFindGhost = (then: (feed: Feed) => void) =>
     { doing: "Looking for the reply…", failed: "Could not look for the reply.", done: "Looked for the reply." },
     { mutationKey: GHOSTS, then },
   );
+/** Reads an item that a link names. As a lookup of a reply, it changes nothing of yours. */
+export function useFindItem() {
+  const client = useQueryClient();
+  const words: Words<FoundItem> = {
+    doing: "Fetching the item…",
+    failed: "Could not fetch the item.",
+    done: ({ link }) => (link.missing === undefined ? "Fetched the item." : "The item was not found."),
+  };
+  return useMutation({
+    mutationKey: GHOSTS,
+    meta: { ...words },
+    mutationFn: (ref: string) => api.findItem(ref),
+    onSuccess: async ({ feed }) => {
+      await replace(client, FEED, feed);
+      void client.invalidateQueries({ queryKey: GHOSTS });
+    },
+  });
+}
 export const useHideGhosts = () =>
   useChange(
     FEED,

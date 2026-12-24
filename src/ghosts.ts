@@ -10,15 +10,16 @@
 import path from "node:path";
 import { latestOf, tally } from "./answers.ts";
 import { fewAtOnce, makeCopy, problemOf, readCopy } from "./copies.ts";
-import { buildThreads, contentKey, type FeedOptions, followerView, type GhostContent } from "./feed.ts";
+import { buildThreads, contentKey, type FeedOptions, type Fetched, followerView, type GhostContent } from "./feed.ts";
 import { openPeek, type Peeked } from "./git.ts";
 import { isStatic, ONLY_CONNECTIONS } from "./staticaddress.ts";
 import { isAcknowledgement } from "./acknowledgement.ts";
-import { isReaction, type Item, readItem } from "./item.ts";
+import { canBeMarked, isReaction, type Item, readItem } from "./item.ts";
+import { isMotion } from "./ballot.ts";
 import { isMessage } from "./message.ts";
 import { isSealed } from "./private.ts";
 import { type Connection, type Profile, trustOf } from "./profile.ts";
-import { VERSION } from "./ref.ts";
+import { type Ref, VERSION } from "./ref.ts";
 import { isTrustmark, markedTexts } from "./trustmark.ts";
 import type { Answers, FollowerView, GhostProgress, Ghosts, GhostView } from "./views.ts";
 
@@ -127,17 +128,12 @@ export async function lookFor(missing: string, post: string, from: LookingFrom):
       if (repository === undefined) {
         const locations = from.locations(author);
         if (locations.length === 0) return stop(at, NO_ADDRESS);
-        const why: string[] = [];
-        for (const location of locations) {
-          try {
-            if (isStatic(location)) throw new Error(ONLY_CONNECTIONS);
-            repository = await openPeek(location, from.branch, { stranger: true });
-            break;
-          } catch (e) {
-            why.push(`Could not read ${location}: ${e instanceof Error ? e.message : String(e)}`);
-          }
-        }
-        if (repository === undefined) return stop(at, why.join(" "));
+        const opened = await openFirst(
+          locations.map((location) => ({ location, stranger: true })),
+          from.branch,
+        );
+        if (typeof opened === "string") return stop(at, opened);
+        repository = opened;
         peeked.set(author, repository);
       }
       let item: Item | undefined;
@@ -157,14 +153,82 @@ export async function lookFor(missing: string, post: string, from: LookingFrom):
   }
 }
 
+/** An address that someone may publish at, and whether anyone but the user says so. */
+export interface Address {
+  readonly location: string;
+  readonly stranger: boolean;
+}
+
+/** Opens the first of `addresses` that can be read, or says why none can. */
+async function openFirst(addresses: readonly Address[], branch: string | undefined): Promise<Peeked | string> {
+  const why: string[] = [];
+  for (const { location, stranger } of addresses) {
+    try {
+      if (isStatic(location)) throw new Error(stranger ? ONLY_CONNECTIONS : NOT_ONE_ITEM);
+      return await openPeek(location, branch, { stranger });
+    } catch (e) {
+      why.push(`Could not read ${location}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return why.join(" ");
+}
+
+/** What `item find` read, by the user's content repository and then by the item: `<public key>/<contentid>`. */
+const fetched = new Map<string, Map<string, Fetched>>();
+
+/** What every `item find` since this process started read. */
+export const fetchedOf = (meDir: string): ReadonlyMap<string, Fetched> => fetched.get(path.resolve(meDir)) ?? new Map();
+
+/** Keeps what `item find` read of `ref`. In memory only. */
+export function keepFetched(meDir: string, ref: Ref, found: Fetched): void {
+  const dir = path.resolve(meDir);
+  const of = fetched.get(dir) ?? new Map<string, Fetched>();
+  fetched.set(dir, of);
+  of.set(contentKey(ref), found);
+}
+
+/** Why `item find` found nothing at an address that it could read. */
+export const NOT_THERE_NOW = "It is not there now.";
+/** Said of a connection on a static host, which `connection pull` reads. */
+const NOT_ONE_ITEM = "This is a static host, and nntp2 cannot read one item alone from there yet. Fetch instead.";
+
 /**
- * The highest version of one item in a repository, verified as that item by
- * that key. Undefined when it is not there, or is not a public reply that
- * the feed could show: one that fails, is private, a message, a reaction, an
+ * Reads the newest version of the item `ref` names from its author's
+ * repository, at the first of `addresses` that can be read. Uses the
+ * network, reads that file and nothing else, and keeps no copy.
+ */
+export async function fetchItem(ref: Ref, addresses: readonly Address[], branch?: string): Promise<Fetched> {
+  const repository = await openFirst(addresses, branch);
+  if (typeof repository === "string") return { problem: repository };
+  try {
+    const item = await newestFile(repository, ref.author, ref.id);
+    if (item !== undefined && isSealed(item)) return { private: true };
+    // Nothing else is in a thread, so a link to it leads nowhere.
+    return item !== undefined && (canBeMarked(item) || isMotion(item)) ? { item } : { problem: NOT_THERE_NOW };
+  } catch (e) {
+    return { problem: `Could not read their repository: ${e instanceof Error ? e.message : String(e)}` };
+  } finally {
+    repository.close();
+  }
+}
+
+/**
+ * As `newestFile`, and undefined too when it is not a public reply that the
+ * feed could show: one that is private, a message, a reaction, an
  * acknowledgement or a trust mark.
- * Throws when the repository cannot be read.
  */
 async function newestOf(repository: Peeked, author: string, id: string): Promise<Item | undefined> {
+  const item = await newestFile(repository, author, id);
+  if (item === undefined || isSealed(item)) return undefined;
+  return isMessage(item) || isReaction(item) || isAcknowledgement(item) || isTrustmark(item) ? undefined : item;
+}
+
+/**
+ * The highest version of one item in a repository, verified as that item by
+ * that key. Undefined when it is not there or fails. A private one is sealed.
+ * Throws when the repository cannot be read.
+ */
+async function newestFile(repository: Peeked, author: string, id: string): Promise<Item | undefined> {
   const versions = (await repository.list(`${author}/${id}`))
     .flatMap((name) => {
       const version = name.endsWith(".txt") ? name.slice(0, -".txt".length) : "";
@@ -176,10 +240,8 @@ async function newestOf(repository: Peeked, author: string, id: string): Promise
   const bytes = await repository.read(`${author}/${id}/${version}.txt`);
   if (bytes === undefined) return undefined;
   try {
-    // With no encryption key: nothing private opens, and a private item is not a reply here.
-    const item = await readItem(bytes, { author, id, version });
-    const apart = isMessage(item) || isReaction(item) || isAcknowledgement(item) || isTrustmark(item);
-    return isSealed(item) || apart ? undefined : item;
+    // With no encryption key, so nothing private opens.
+    return await readItem(bytes, { author, id, version });
   } catch {
     return undefined;
   }

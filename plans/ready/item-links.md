@@ -118,13 +118,13 @@ post with a link in it, and a second `ref` on a reply had no use of its own.
 5. The finder leaves out private items, and is not offered in the box of a
    private post or of a message. `[[` there is two brackets and nothing
    more.
-6. The preview of what is being written shows links and cards as they will
-   be.
 
 ### The verbs
 
 1. Writing has no new verb. `post create`, `reply create`, `offer create`,
    `event create` and `item edit` take a body with links typed by hand.
+   `offer create` and `event create` do not exist yet: the refusals under 2
+   are in the verbs that do, and the plans `offers` and `events` add theirs.
 2. Each refuses a body with a link when the item is private, and a link to
    an item that is on disk and is private, and says which link.
 3. `item find` is new, as above.

@@ -11,6 +11,7 @@ import { config, root } from "./config.ts";
 import { DISCONNECTED } from "./connections.ts";
 import { shellHere } from "./files.ts";
 import { separateAddresses } from "./githubaddress.ts";
+import { withReferences } from "./links.ts";
 import { addressWord, copyKey, inTurnLines } from "./shell.ts";
 import { isStatic } from "./staticaddress.ts";
 import { hasMoved, MOVE_NOTE, oldPlaceNote, OTHERS_NOTE } from "./moving.ts";
@@ -62,7 +63,7 @@ import { NO_ADDRESS } from "./ghosts.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./verbs/ghost.ts";
 import { groupList, groupPull, groupResume, groupStop } from "./verbs/group.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
-import { itemEdit, itemRemove } from "./verbs/item.ts";
+import { itemEdit, itemFind, itemRemove } from "./verbs/item.ts";
 import { messageCreate } from "./verbs/message.ts";
 import { motionCreate, motionList, motionPull } from "./verbs/motion.ts";
 import { postCreate } from "./verbs/post.ts";
@@ -84,7 +85,7 @@ import {
   repositoryUpgrade,
   repositoryVerify,
 } from "./verbs/repository.ts";
-import { keyProblem, publishedUser, Refused, SETUP, type Verb } from "./verbs/verb.ts";
+import { keyProblem, publishedUser, Refused, SETUP, type Verb, WrongInput } from "./verbs/verb.ts";
 import type {
   Answers,
   AppState,
@@ -686,7 +687,8 @@ function threadLines(
     const readers = whoCanRead(item);
     if (readers !== undefined) lines.push(`Private. ${readers}`);
     if (motion === undefined) {
-      const shown = [...(item.title === undefined ? [] : [item.title]), item.text?.trimEnd() ?? `[${item.type}]`];
+      const text = item.links === undefined ? item.text : withReferences(item.text!);
+      const shown = [...(item.title === undefined ? [] : [item.title]), text?.trimEnd() ?? `[${item.type}]`];
       for (const line of clean(shown.join("\n")).split("\n")) {
         for (const part of wrap(line, width - indent.length - 2)) lines.push(`| ${part}`.trimEnd());
       }
@@ -1574,6 +1576,17 @@ const COMMANDS: readonly Command[] = [
     },
   }),
 
+  command(itemFind, {
+    does: "read one item that a link names and you do not have, from its author's repository, and keep no copy",
+    args: ["ref"],
+    usage: "<public key>/<contentid>",
+    print({ item, link }) {
+      if (item !== undefined) say(threadLines({ item, replies: [], reactions: [] }, widthOf()).join("\n"));
+      else if (link.private) say(`A private item by ${link.name ?? startOf(link.author)}.`);
+    },
+    failed: ({ link }) => link.missing && (link.missing.problem ?? NO_ADDRESS),
+  }),
+
   command(fileGet, {
     does: "write an image from a post to stdout, or to a file",
     args: ["author", "name"],
@@ -1640,7 +1653,7 @@ async function main([thing, action, ...args]: string[]): Promise<void> {
     await found.run(args, json);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    process.exitCode = e instanceof UsageError ? 2 : 1;
+    process.exitCode = e instanceof UsageError || e instanceof WrongInput ? 2 : 1;
     if (json) {
       console.error(JSON.stringify({ error: message }));
       return;

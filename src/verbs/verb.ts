@@ -35,6 +35,9 @@ export interface Paths {
 /** Something the user can fix. The message says what. */
 export class Refused extends Error {}
 
+/** Refused because of what was given, when only the disk could tell. A command exits with 2, as for any wrong argument. */
+export class WrongInput extends Refused {}
+
 /** Refused because what was asked for is not there. */
 export class NotFound extends Refused {}
 

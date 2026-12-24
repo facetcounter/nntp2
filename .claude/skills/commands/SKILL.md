@@ -297,11 +297,14 @@ What a command is called, what it takes and how it prints are in the
 3. `buildFeed` in `src/feed.ts` must not call itself, and puts no reply
    deeper than `MAX_DEPTH`. A stranger decides how long a chain of replies is,
    and code that follows a thread by its depth runs out of stack.
-4. `readTrees` drops problems without a word: a file that fails is missing. Listing
+4. `readTrees` drops problems without a word: a file that fails is missing. It
+   drops a private item that does not open too. `readTreesApart` gives those in
+   `sealed`, only so that a link to one can say that it is private. Listing
    problems is for `readTree`, which `publish` uses on your own tree.
 5. `peek` and `openPeek` in `src/git.ts` read a repository a file at a time and
    delete what they fetched when done. `openPeek` keeps it open for several
-   reads, so call `close` in a `finally`.
+   reads, so call `close` in a `finally`. They give the exact bytes: a private
+   item is not text.
 
 ## Writing the profile
 

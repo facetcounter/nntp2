@@ -4,9 +4,12 @@ import { render as draw, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { imageMarkdown } from "../../src/image.ts";
 import { Markdown, safeUrl } from "./Markdown.ts";
+import type { LinkView } from "../types.ts";
 import { isQuick, SHORT } from "./quick.ts";
+import { BRIAN, MONDAY, PHIL, show } from "./testing.tsx";
 
 vi.mock("./quick.ts", { spy: true });
+vi.mock("./api.ts");
 
 const render = (text: string, item: { author?: string; files?: string[]; tags?: string[] } = {}) =>
   renderToStaticMarkup(createElement(Markdown, { text, ...item }));
@@ -179,4 +182,62 @@ test("a description shows as it was typed", () => {
     .replaceAll("&gt;", ">")
     .replaceAll("&amp;", "&");
   expect(shown.trim()).toBe(`[image: ${alt}]`);
+});
+
+const refTo = (n: number) => `${PHIL}/${String(n).padStart(32, "0")}`;
+const linkTo = (n: number, words = `words ${n}`) => `[${words}](nntp2:${refTo(n)})`;
+const here = (n: number, start = `The text of ${n}`): LinkView => ({
+  ref: refTo(n),
+  author: PHIL,
+  name: "phil",
+  item: { kind: "post", created: MONDAY, start },
+});
+const draws = (text: string, links: readonly LinkView[]) =>
+  show(createElement(Markdown, { text, links, author: BRIAN })).container;
+const cards = (page: HTMLElement) => [...page.querySelectorAll('[data-testid="item-card"]')];
+
+test("a link to an item in a sentence is a link to where it opens, or says why it is none", () => {
+  const links: LinkView[] = [
+    here(1),
+    { ref: refTo(2), author: PHIL, missing: { located: true } },
+    { ref: refTo(3), author: PHIL, private: true },
+    { ...here(4), item: { ...here(4).item!, foundOnly: true } },
+  ];
+  const page = draws(
+    `See ${linkTo(1, "*this* one")}, ${linkTo(2)}, ${linkTo(3)}, ${linkTo(4)} and ${linkTo(5)}.`,
+    links,
+  );
+  expect(page.textContent).toBe("See this one, words 2 (not here), words 3 (private), words 4 (not here) and words 5.");
+  expect([...page.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([`#/item/${refTo(1)}`]);
+  expect(page.querySelector("a em")).not.toBeNull();
+  expect(cards(page)).toEqual([]);
+});
+
+test("a link alone in its paragraph is a card, also in a list, and the sixth is a link in the words", () => {
+  const links = [1, 2, 3, 4, 5, 6].map((n) => here(n));
+  const text = [`Words:`, linkTo(1), `- ${linkTo(2)}`, `> ${linkTo(3)}`, linkTo(4), linkTo(5), linkTo(6)].join("\n\n");
+  const page = draws(text, links);
+  expect(cards(page)).toHaveLength(5);
+  expect(cards(page)[0]!.textContent).toContain("The text of 1");
+  expect(cards(page)[0]!.textContent, "the item's own words, and not the link's").not.toContain("words 1");
+  expect(page.querySelector(`p > a[href="#/item/${refTo(6)}"]`)!.textContent).toBe("words 6");
+  expect(cards(draws(`${linkTo(1)} ${linkTo(2)}\n\n# ${linkTo(3)}`, links))).toEqual([]);
+});
+
+test("a card shows no card inside it", () => {
+  const page = draws(linkTo(1), [here(1, linkTo(2)), here(2)]);
+  expect(cards(page)).toHaveLength(1);
+  expect(page.querySelectorAll("a")).toHaveLength(1);
+});
+
+test("without what its links name, an item shows their words, and any other nntp2 address is no link", () => {
+  expect(render(linkTo(1))).toBe('<div class="markdown"><p><span>words 1</span></p></div>');
+  const links = [here(1)];
+  for (const address of [`${refTo(1)}/1`, `//${refTo(1)}`, PHIL]) {
+    const page = draws(`[x](nntp2:${address})`, links);
+    expect(page.querySelector("a"), address).toBeNull();
+    expect(page.textContent).toBe("x");
+  }
+  expect(draws("[x](https://a.example/b)", links).querySelector("a")!.href).toBe("https://a.example/b");
+  expect(safeUrl(`nntp2:${refTo(1)}`)).toBe("");
 });
