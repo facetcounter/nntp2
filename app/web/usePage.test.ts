@@ -6,6 +6,9 @@ import {
   ghostsPage,
   groupPage,
   itemPage,
+  messageAbout,
+  offersPage,
+  offersTagged,
   PAGES,
   searchPage,
   tagPage,
@@ -16,6 +19,7 @@ import {
   useAskedOfConnections,
   useAskedToTestPlace,
   useGhostsPage,
+  useOffersShown,
   useOpenGroup,
   useOpenItem,
   useOpenTag,
@@ -44,6 +48,15 @@ test.each([
   [ADD_CONNECTION, "connections"],
   [testConnection(PHIL), "connections"],
   ["#/connections/phil", "feed"],
+  [PAGES.offers, "offers"],
+  [offersPage("lend"), "offers"],
+  [offersTagged("bread"), "offers"],
+  ["#/offers/tag/", "feed"],
+  ["#/offers/tag/Bread", "feed"],
+  ["#/offers/lend/2", "feed"],
+  ["#/offersfoo", "feed"],
+  [messageAbout(`${PHIL}/${"1".repeat(32)}`), "messages"],
+  ["#/messages/about/phil", "feed"],
   [searchPage("prov"), "search"],
   ["#/search/", "feed"],
   [itemPage(`${PHIL}/${"1".repeat(32)}`), "item"],
@@ -87,6 +100,20 @@ test("the page of messages says which group is open, if one is", () => {
   expect(run(useOpenGroup).result.current).toBe(PHIL);
   history.replaceState(null, "", `/${PAGES.messages}`);
   expect(run(useOpenGroup).result.current).toBeUndefined();
+});
+
+test("the page of offers says what it shows only, and a tag is not a kind", () => {
+  for (const [hash, only] of [
+    [PAGES.offers, {}],
+    [offersPage("teach"), { kind: "teach" }],
+    // "tag" is a word too, and with nothing after it the kind of someone's offers.
+    [offersPage("tag"), { kind: "tag" }],
+    [offersTagged("teach"), { tag: "teach" }],
+    [PAGES.feed, {}],
+  ] as const) {
+    history.replaceState(null, "", `/${hash}`);
+    expect(run(useOffersShown).result.current, hash).toEqual(only);
+  }
 });
 
 test("the page of a tag says which one it is of", () => {

@@ -420,6 +420,7 @@ test("ghosts: beside a name, in a thread, standing in for a reply, and the page 
     connections: connections([connection(PHIL, "phil")]),
     feed: {
       photos: [],
+      offers: [],
       threads: [
         thread(post, [
           thread(item(BRIAN, "found", { ghost: true, followed })),

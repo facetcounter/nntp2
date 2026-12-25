@@ -824,8 +824,7 @@ pictures and not to start a discussion.
 An offer says that you have something for the people who read you: a thing to
 give away, a thing to lend, help with something, or something to teach.
 People give to those they know before they sell to strangers, and a plain
-post cannot say whether the thing is still there. The app does not have
-offers yet: they are [planned](plans/ready/offers.md).
+post cannot say whether the thing is still there.
 
 1. **An offer has a kind.** "Give away", "Lend", "Help" and "Teach" are the
    four. Each has a title, words, and pictures if you like.
@@ -1036,8 +1035,8 @@ can sign any time and rewrite their history, and a lost history gives a later
 day. The history of a connection's profile is in their copy, so this works for
 a ghost too, with no copy of the ghost. At most 1,000 versions are read.
 
-How often you and a connection answered each other is plain counts of replies
-and reactions, the private ones you can open too, but no group messages and no
+How often you and a connection answered each other is plain counts of replies,
+of reactions and of saying that you are interested in an offer, the private ones you can open too, but no group messages and no
 trust marks. Only you see them, and they are never written.
 
 A [trust mark](#trust-marks) is about one text and not about a person. It says
@@ -1165,6 +1164,8 @@ src/shell.ts     the parts of a command for the user to copy, for PowerShell and
 src/signed.ts    the signed file layout shared by items and profiles, and reading older versions of it
 src/changesets/  what takes a file from one version of the format to the next (none yet)
 src/item.ts      items
+src/offers.ts    offers: their rules, their kinds and whether one can be had
+src/answer.ts    an answer to an item, such as "interested", and which one of a person's counts
 src/message.ts   messages: their rules, which group each is in, and the order
 src/profile.ts   profiles and connections
 src/connectionline.ts a connection line as text to copy, paste and edit
@@ -1344,6 +1345,14 @@ nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>]
                                                the same, for only those people, or only you
 nntp2 photo create --image <file> [--alt <description>] [-m <caption>]
                                                sign a photo: one square picture, with a caption
+nntp2 offer create <kind> --title <t> [-m <text>] [--image <file> --alt <description>]... [--until <time>]
+                                               sign an offer to give, lend, help or teach
+nntp2 offer edit <content> [--available <yes or no>] [--until <time, or none>]
+                                               say whether an offer of yours is available, or change its last day
+nntp2 offer list [--kind <kind>] [--tag <tag>] [--ended]
+                                               list the offers of you and your connections
+nntp2 answer create <ref> interested           say that you are interested in an offer to help or to teach
+nntp2 answer remove <ref>                      take back your answer
 nntp2 reply create <ref> [-m <text>]           respond to an item
 nntp2 reaction create <ref> <emoji>            add a reaction
 nntp2 reaction remove <ref> <emoji>            take back a reaction of yours
@@ -1683,8 +1692,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     then its title, or the part of its text that matched, and its key. The
     words are joined with spaces, so quote a phrase for the shell too:
     `nntp2 feed search '"proving overnight"' tin`. `--kind` is `post`, `reply`,
-    `offer`, `event`, `photo` or `message`. There are no offers or
-    events yet, so those two find nothing. `--by` and `--tag` keep what one person wrote or what has one
+    `offer`, `event`, `photo` or `message`. There are no
+    events yet, so that one finds nothing. `--by` and `--tag` keep what one person wrote or what has one
     tag, and `--public` leaves out what is private. It prints at most 50, or `--limit`, and says how many there are.
 
     `ghost list` gives those people for one connection, from what is on disk.
@@ -1810,6 +1819,19 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     picture shows and the caption, each with a bar, and how many hearts it has.
     With `--tag` it prints only those with the tag. A photo cannot be edited
     with `item edit`. Remove it with `item remove` and post it again.
+24. `offer create` signs an offer, as "Offers" in the
+    [format](docs/format.md#offers) defines one. Its kind is `give`, `lend`,
+    `help` or `teach`, and it needs a title. `--until` is a time
+    with its zone, such as `2027-01-03T23:59:59Z` in UTC, from which the offer
+    has ended. `offer edit` signs its next version with
+    another `--available` or `--until` and everything else as it was, and
+    `item edit` changes its title and its text. `offer list` prints the offers,
+    the latest first, each with its kind, whether it can be had, how many are
+    interested and its key. With `--tag` it says when only a reply to the offer
+    has the tag, and `--json` gives the replies and who is interested. `--ended` adds those that have ended.
+    `answer create <ref> interested` works on an offer to help or to teach, by
+    someone else, that is in your copies. A second one signs the next version
+    of your answer.
 
 ### The local app
 
@@ -2109,7 +2131,7 @@ The page of a search:
    matches as you type, the latest first. Enter does not wait, and takes the
    keyboard to the results. "Search" under [The idea](#search) says what
    matches. The page runs the same code as `nntp2 feed search`, on the posts,
-   photos and messages that it has already, and asks this computer's server for nothing more.
+   photos, offers and messages that it has already, and asks this computer's server for nothing more.
 2. Over the results are how many there are, and "All" and a button for each kind
    that has a match, with its count. Choosing connections at the side leaves
    only what they wrote. It shows the latest 50, and says so when there are more.
@@ -2118,7 +2140,8 @@ The page of a search:
    marked. A tag adds itself to the search.
 4. Pressing a result opens the item where it lives, scrolled to and with a line
    at its left: a post or a reply in its thread, a vote under "Votes", a
-   photo under "Photos" and a message in its group. A link to an item in a post does the same. When nothing
+   photo under "Photos", an offer or a reply to one under "Offers", also when
+   it has ended, and a message in its group. A link to an item in a post does the same. When nothing
    here has the item, the page says "This is not here".
 5. Clearing the box goes back to where you were before the search. The words are
    in the address, so the back button and a reload keep them.
@@ -2151,6 +2174,32 @@ The page of photos, which "Photos" in the header opens:
    with a small ribbon of four colours beside its heading and on each photo.
 8. No photo is among the posts, and no reply or other reaction to one shows
    anywhere.
+
+The page of offers, which "Offers" in the header opens:
+
+1. At its top is the box for a new offer: "Give away", "Lend", "Help" or
+   "Teach", a title, more words and up to four images if you like, and a last
+   day. The offer ends when that day is over where you are.
+2. Under the box are the offers of you and your connections, the latest first,
+   with "All" and each kind over them. Choosing a connection at the side
+   shows only their offers. A tag in an offer or in a reply to one leads to the
+   offers that have it, under "Offers tagged #bread", with "Show all" beside
+   it.
+3. Each has its kind and whether it can be had, its author and the time, its
+   title, its words and its images. One that cannot be had now is greyed, with
+   "Not available". One that has ended shows only after "Show ended", under
+   the list, or when a link or a search opens it.
+4. Under each are its replies, with "Reply". An offer has no reactions.
+5. "Message Phil" on Phil's offer opens your chat with Phil, or a new message
+   to Phil, with "About “A bread tin, two pound”: " in the box. You can change
+   that, and nothing is written until you send it. When Phil does not read you
+   it cannot be pressed, and the words beside it say so. A message that you
+   were writing there to someone else stays as it is.
+6. "Interested", on an offer to help or to teach, says to everyone who reads
+   you that you are, and pressing it again takes that back. Beside it is who
+   is interested, among the people you read.
+7. Your own offer has the checkbox "Available", which signs its next version,
+   and "Edit" and "Remove".
 
 The page of messages:
 

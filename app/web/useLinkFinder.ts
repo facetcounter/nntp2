@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { startOfText } from "../../src/links.ts";
 import { search } from "../../src/search.ts";
 import { blocksOf, spansOf } from "../../src/tags.ts";
-import type { ItemView, SearchResult, SearchResults, ThreadView } from "../types.ts";
+import type { Feed, ItemView, SearchResult, SearchResults } from "../types.ts";
 import { moveFocus } from "./focus.ts";
 import { everyVersion } from "./itemKey.ts";
 import { itemsIn } from "./itemsIn.ts";
@@ -49,11 +49,15 @@ export function useLinkFinder({
   const [sought, setSought] = useState("");
   const [active, setActive] = useState(0);
   // Only what the page has already: a box that opens asks the server for nothing.
-  const threads = useFeed(false).data?.threads;
+  const feed = useFeed(false).data;
   // No groups: `public` would leave out every message in them.
   const { results, found } = useMemo<SearchResults>(
-    () => search({ threads: threads ?? [], groups: [] }, sought, { public: true, limit: MAX_FOUND }),
-    [threads, sought],
+    () =>
+      search({ threads: feed?.threads ?? [], offers: feed?.offers ?? [], groups: [] }, sought, {
+        public: true,
+        limit: MAX_FOUND,
+      }),
+    [feed, sought],
   );
   // The feed can be read again meanwhile, and there can be fewer.
   const at = Math.min(active, results.length - 1);
@@ -63,7 +67,7 @@ export function useLinkFinder({
     // Beside words that are selected, and not in place of them.
     const end = area.selectionEnd;
     const start = brackets.current ? end - 2 : end;
-    const link = linkFor(area.value, start, end, wordsFor(result, threads ?? []), everyVersion(result));
+    const link = linkFor(area.value, start, end, wordsFor(result, feed), everyVersion(result));
     // Before the text is set: React leaves a box alone that has the text already, and so the cursor too.
     area.setRangeText(link.put, start, end);
     popover.current!.hidePopover();
@@ -164,13 +168,15 @@ export function linkFor(
 }
 
 /** The words of a link to what was found: its title, or its first words, or what it is. */
-function wordsFor({ kind, key, author, name, title }: SearchResult, threads: readonly ThreadView[]): string {
-  const words = title ?? firstWords(itemIn(threads, key));
+function wordsFor({ kind, key, author, name, title }: SearchResult, feed: Feed | undefined): string {
+  const words = title ?? firstWords(itemIn(feed, key));
   return asTyped(words.trim() === "" ? `${WRITTEN_BY[kind]} ${name ?? shortKey(author)}` : words);
 }
 
-function itemIn(threads: readonly ThreadView[], key: string): ItemView | undefined {
-  for (const { item } of itemsIn(threads)) if (item.key === key) return item;
+function itemIn(feed: Feed | undefined, key: string): ItemView | undefined {
+  for (const { item } of itemsIn(feed?.threads ?? [])) if (item.key === key) return item;
+  // A reply under an offer has no title of its own.
+  for (const { item } of itemsIn(feed?.offers ?? [])) if (item.key === key) return item;
   return undefined;
 }
 

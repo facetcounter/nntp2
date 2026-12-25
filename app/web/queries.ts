@@ -30,6 +30,7 @@ import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
 import type { Crop } from "./photoCrop.ts";
+import type { NewOffer } from "./api.ts";
 import { type Picture, renderPhoto } from "./photoDraw.ts";
 import type { Look } from "./photoEffects.ts";
 import type { Words } from "./operations.ts";
@@ -617,6 +618,10 @@ const feedFrom =
   async (input: Input) =>
     (await call(input)).feed;
 
+/** The images of a post or an offer, as the API takes them. */
+const imagesOf = (images: NewPost["images"]) =>
+  Promise.all(images.map(async (i) => ({ data: await toBase64(i.file), alt: i.alt })));
+
 export const usePost = () =>
   useContentChange(
     FEED,
@@ -624,7 +629,7 @@ export const usePost = () =>
       api.post({
         ...post,
         ...(to === undefined ? {} : { private: true, to }),
-        images: await Promise.all(images.map(async (i) => ({ data: await toBase64(i.file), alt: i.alt }))),
+        images: await imagesOf(images),
       }),
     ),
     { doing: "Saving your post…", failed: "Could not save your post.", done: "Saved your post." },
@@ -647,6 +652,33 @@ export const usePostPhoto = () =>
     ),
     { doing: "Saving your photo…", failed: "Could not save your photo.", done: "Saved your photo." },
   );
+/** Signs an offer. Its images are made ready as those of a post are. */
+export const usePostOffer = () =>
+  useContentChange(
+    FEED,
+    feedFrom(async ({ images, ...offer }: Omit<NewOffer, "images"> & Pick<NewPost, "images">) =>
+      api.offer({ ...offer, images: await imagesOf(images) }),
+    ),
+    { doing: "Saving your offer…", failed: "Could not save your offer.", done: "Saved your offer." },
+  );
+export const useSwitchOffer = () =>
+  useContentChange(FEED, feedFrom(api.switchOffer), {
+    doing: "Changing your offer…",
+    failed: "Could not change your offer.",
+    done: "Changed your offer.",
+  });
+export const useInterest = () =>
+  useContentChange(FEED, feedFrom(api.interest), {
+    doing: "Saving that you are interested…",
+    failed: "Could not save that you are interested.",
+    done: "Saved that you are interested.",
+  });
+export const useUninterest = () =>
+  useContentChange(FEED, api.uninterest, {
+    doing: "Taking back that you are interested…",
+    failed: "Could not take back that you are interested.",
+    done: "Took back that you are interested.",
+  });
 export const useReply = () =>
   useContentChange(FEED, feedFrom(api.reply), {
     doing: "Saving your reply…",

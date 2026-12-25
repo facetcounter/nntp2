@@ -109,6 +109,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "private-events": "Groups and community",
   offers: "Groups and community",
   "scheduled-offers": "Groups and community",
+  wants: "Groups and community",
 
   "where-you-publish": "Hosting and reach",
   "git-hosts": "Hosting and reach",

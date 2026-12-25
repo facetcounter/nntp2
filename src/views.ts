@@ -478,7 +478,7 @@ export interface LinkView {
 
 /** As much of an item as a link to it shows. */
 export interface LinkedItem {
-  readonly kind: "post" | "reply" | "vote";
+  readonly kind: "post" | "reply" | "vote" | "offer";
   /** When the earliest version you have was made, as its author claims. */
   readonly created: string;
   readonly title?: string;
@@ -709,11 +709,53 @@ export interface PhotoView {
   readonly hearts: ReactionView;
 }
 
+/** Who is interested in an offer of help or of teaching. See "Answers" in docs/format.md. */
+export interface InterestView {
+  /** How many people are. Each person counts once. */
+  readonly count: number;
+  /** Whether you are one of them. */
+  readonly mine: boolean;
+  /** Who is, by what you call them. Anyone with no name counts and is not listed. */
+  readonly names: readonly string[];
+  /** The public key of each person who is. */
+  readonly people: readonly string[];
+}
+
+/** An offer: a thing to give away or to lend, help, or something to teach. See "Offers" in docs/format.md. */
+export interface OfferView {
+  /** The item as any other. Its `created` is that of its first version, which the order goes by. */
+  readonly item: ItemView;
+  /** `give`, `lend`, `help` or `teach`, or another word, which is an offer of no particular kind. */
+  readonly kind: string;
+  /** How it stood when the feed was read: `ended` once its last day has passed, whatever else it says. */
+  readonly state: "available" | "unavailable" | "ended";
+  /** The moment from which it has ended, when it has one. */
+  readonly until?: string;
+  /** The replies to it, each with its own under it, the oldest first. */
+  readonly replies: readonly ThreadView[];
+  /** As in `ThreadView`. */
+  readonly trustmarks?: readonly TrustmarkView[];
+  /**
+   * Whether its author reads you, as your copy of their profile says. Only then can they see that you are
+   * interested, and only then can you message them. True on your own.
+   */
+  readonly readsYou: boolean;
+  /** Who is interested, of you and the people you read. Only on a `help` or a `teach`. */
+  readonly interested?: InterestView;
+}
+
+/** What `offer list` gives. */
+export interface Offers {
+  readonly offers: readonly OfferView[];
+}
+
 export interface Feed {
-  /** Each post, or placeholder, with its replies under it, the latest activity first. No photo is in one. */
+  /** Each post, or placeholder, with its replies under it, the latest activity first. No photo and no offer is in one. */
   readonly threads: readonly ThreadView[];
   /** Each photo by the user or a connection, the latest first. A heart does not move one. */
   readonly photos: readonly PhotoView[];
+  /** Each offer by the user or a connection, also one that has ended, the latest first. Nothing moves one. */
+  readonly offers: readonly OfferView[];
   /**
    * By public key, each connection that answers ghosts, and how many ghosts
    * they answered in what the last fetch brought: each person once.
@@ -844,7 +886,7 @@ export interface Groups {
 }
 
 /**
- * What a search can be narrowed to. Nothing is an offer or an event yet: a type that this code does not know is a
+ * What a search can be narrowed to. Nothing is an event yet: a type that this code does not know is a
  * post.
  */
 export type SearchKind = "post" | "reply" | "offer" | "event" | "photo" | "message";

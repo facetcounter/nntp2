@@ -127,13 +127,16 @@ export function Item(props: {
   toVersion?: number | undefined;
   parentVersion?: number | undefined;
   motion?: MotionView | undefined;
+  /** What it is, before who wrote it. */
+  lead?: React.ReactNode;
 }) {
-  const { item, toVersion, parentVersion, motion } = props;
+  const { item, toVersion, parentVersion, motion, lead } = props;
   const readers = whoCanRead(item);
   const toEarlier = toVersion !== undefined && parentVersion !== undefined && toVersion < parentVersion;
   return (
     <div className={item.ghost ? "item by-ghost" : "item"}>
       <Meta>
+        {lead}
         {item.ghost ? <GhostAuthor item={item} /> : <Author name={item.name} publicKey={item.author} />} ·{" "}
         <Time at={item.created} />
         {item.edited && " · edited"}

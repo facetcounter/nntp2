@@ -197,7 +197,7 @@ describe("a group", () => {
     const edited = groups({ ...CHAT, messages: [message(ME, "answer", { key: `${ME}/answer/2`, text: "better" })] });
     vi.mocked(api.edit).mockResolvedValue({
       key: "k",
-      feed: { threads: [], photos: [], ghosts: {} },
+      feed: { threads: [], photos: [], offers: [], ghosts: {} },
       groups: edited.groups,
     });
     vi.mocked(api.groups).mockResolvedValue(edited);
@@ -207,7 +207,14 @@ describe("a group", () => {
 
     await user.click(button("Remove"));
     const empty = groups({ ...CHAT, messages: [message(PHIL, "hello")] });
-    vi.mocked(api.remove).mockResolvedValue({ threads: [], photos: [], ghosts: {}, groups: empty.groups, sent: "yes" });
+    vi.mocked(api.remove).mockResolvedValue({
+      threads: [],
+      photos: [],
+      offers: [],
+      ghosts: {},
+      groups: empty.groups,
+      sent: "yes",
+    });
     vi.mocked(api.groups).mockResolvedValue(empty);
     await user.click(
       within(screen.getByRole("dialog", { name: "Remove this message?" })).getByRole("button", { name: "Remove" }),

@@ -69,6 +69,8 @@ import { itemEdit, itemFind, itemRemove } from "./verbs/item.ts";
 import { messageCreate } from "./verbs/message.ts";
 import { motionCreate, motionList, motionPull } from "./verbs/motion.ts";
 import { HEART } from "./photos.ts";
+import { answerCreate, answerRemove } from "./verbs/answer.ts";
+import { offerCreate, offerEdit, offerList } from "./verbs/offer.ts";
 import { photoCreate } from "./verbs/photo.ts";
 import { postCreate } from "./verbs/post.ts";
 import { resultCreate } from "./verbs/result.ts";
@@ -114,6 +116,7 @@ import type {
   SearchResults,
   Sent,
   Status,
+  OfferView,
   PhotoView,
   ThreadView,
   Troubleshooting,
@@ -718,6 +721,28 @@ function photoLines({ item, alt, caption, hearts }: PhotoView, width: number): s
   }
   lines.push(`${HEART} ${hearts.count}`);
   return lines;
+}
+
+/** How an offer stands, in words. A time is printed as it is, in UTC. */
+function offerStands({ state, until }: OfferView): string {
+  if (state === "ended") return `ended ${until}`;
+  const ends = until === undefined ? "" : `, until ${until}`;
+  return `${state === "available" ? "available" : "not available"}${ends}`;
+}
+
+/**
+ * The lines of one offer: its kind, who offers it, how it stands, how many
+ * are interested, and its key, then its title with a bar, as the text of a
+ * thread has. When it is listed for a `tag` that only a reply to it has, a
+ * line says so.
+ */
+function offerLines(offer: OfferView, width: number, tag?: string): string[] {
+  const { item, kind, interested } = offer;
+  const keen = interested === undefined ? [] : [`${interested.count} interested`];
+  const head = [kind, whoWrote(item, {}), offerStands(offer), ...keen, item.key].join("  ");
+  const title = wrap(clean(item.title ?? ""), width - 2).map((part) => `| ${part}`.trimEnd());
+  const inReply = tag !== undefined && !item.tags.includes(tag);
+  return [head, ...title, ...(inReply ? [`A reply to it has #${tag}.`] : [])];
 }
 
 /**
@@ -1553,6 +1578,69 @@ const COMMANDS: readonly Command[] = [
       return { image: { data: (await fs.readFile(image)).toString("base64"), alt: alt ?? "" }, caption: message ?? "" };
     },
     print: saySigned,
+  }),
+  command(offerCreate, {
+    does: "sign an offer: a thing to give away or to lend, help, or something to teach",
+    args: ["kind"],
+    options: {
+      title: { type: "string" },
+      ...MESSAGE,
+      image: { type: "string", multiple: true },
+      alt: { type: "string", multiple: true },
+      until: { type: "string" },
+    },
+    usage:
+      "<give | lend | help | teach> --title <t> [-m <text>] [--image <file> --alt <description>]... [--until <time>]",
+    async read({ kind, title, message, image = [], alt = [], until }) {
+      if (image.length !== alt.length) {
+        throw new UsageError("give --alt once for each --image, in the same order, to say what the image shows");
+      }
+      const images = await Promise.all(
+        image.map(async (file, i) => ({ data: (await fs.readFile(file)).toString("base64"), alt: alt[i] })),
+      );
+      return { kind, title, text: message ?? "", images, until };
+    },
+    print: saySigned,
+  }),
+  command(offerEdit, {
+    does: "say whether an offer of yours is available, or change its last day; none takes the last day off",
+    args: ["ref"],
+    options: { available: { type: "string" }, until: { type: "string" } },
+    usage: "<content> [--available <yes | no>] [--until <time | none>]",
+    print({ key }) {
+      say(key);
+      say(edited(Number(key.split("/")[2])));
+      sayWaits();
+    },
+  }),
+  command(offerList, {
+    does: "list the offers you can see, or those of one kind or under one tag; --ended adds those that have ended",
+    options: { kind: { type: "string" }, tag: { type: "string" }, ended: { type: "boolean" } },
+    usage: "[--kind <kind>] [--tag <tag>] [--ended]",
+    read: ({ kind, tag, ended }) => Promise.resolve({ kind, tag, ended: ended === true }),
+    print({ offers }, { tag }) {
+      if (offers.length === 0) say(`No offers here. Write one with "nntp2 offer create".`);
+      else say(offers.map((offer) => offerLines(offer, widthOf(), tag).join("\n")).join("\n\n"));
+    },
+  }),
+  command(answerCreate, {
+    does: "say that you are interested in an offer of help or of teaching, for everyone who reads you to see",
+    args: ["ref", "word"],
+    usage: "<ref> <interested | yes | no | maybe>",
+    print: saySigned,
+  }),
+  command(answerRemove, {
+    does: "take back your answer to an offer",
+    args: ["ref"],
+    usage: "<ref>",
+    print({ removed, sent }) {
+      if (removed === 0) {
+        say("You have no answer to that. Nothing was removed.");
+        return;
+      }
+      sayRemoved(sent);
+    },
+    unchanged: ({ removed }) => removed === 0,
   }),
   command(replyCreate, {
     does: `sign a reply to ${REF}`,

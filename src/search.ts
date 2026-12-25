@@ -4,7 +4,16 @@
  * already. It keeps nothing. No Node code. See "Search" in the README.
  */
 import { isTag } from "./tags.ts";
-import type { GroupView, ItemView, PhotoView, SearchKind, SearchResult, SearchResults, ThreadView } from "./views.ts";
+import type {
+  GroupView,
+  ItemView,
+  OfferView,
+  PhotoView,
+  SearchKind,
+  SearchResult,
+  SearchResults,
+  ThreadView,
+} from "./views.ts";
 
 /** The most results that are given. */
 export const MAX_RESULTS = 50;
@@ -29,6 +38,8 @@ export interface Searched {
   readonly threads: readonly ThreadView[];
   /** The photos of the feed, which are in no thread. Without them, no photo is found. */
   readonly photos?: readonly PhotoView[];
+  /** The offers of the feed, which are in no thread either. Without them, no offer is found, and no reply to one. */
+  readonly offers?: readonly OfferView[];
   readonly groups: readonly GroupView[];
   /** The user's own handle: a group names everyone in it but the user. */
   readonly handle?: string;
@@ -128,9 +139,9 @@ interface Candidate {
 }
 
 /** Every post and reply in the threads, but for those by ghosts, which are not kept. */
-function* itemsIn(threads: readonly ThreadView[]): Generator<Candidate> {
+function* itemsIn(threads: readonly ThreadView[], top: SearchKind = "post"): Generator<Candidate> {
   // Its own list of what is next, because strangers decide how many replies there are and how deep.
-  const next: { readonly threads: readonly ThreadView[]; readonly kind: SearchKind }[] = [{ threads, kind: "post" }];
+  const next: { readonly threads: readonly ThreadView[]; readonly kind: SearchKind }[] = [{ threads, kind: top }];
   for (let now = next.pop(); now !== undefined; now = next.pop()) {
     for (const { item, motion, replies } of now.threads) {
       if (replies.length > 0) next.push({ threads: replies, kind: "reply" });
@@ -163,6 +174,14 @@ function candidateOf(item: ItemView, kind: SearchKind, title: string | undefined
 function* photosIn(photos: readonly PhotoView[]): Generator<Candidate> {
   for (const { item, caption, alt } of photos) {
     yield { ...candidateOf(item, "photo", undefined, caption === "" ? alt : caption), alt };
+  }
+}
+
+/** Every offer, also one that has ended, and every reply under one. */
+function* offersIn(offers: readonly OfferView[]): Generator<Candidate> {
+  for (const { item, replies } of offers) {
+    yield candidateOf(item, "offer", item.title, item.text);
+    yield* itemsIn(replies, "reply");
   }
 }
 
@@ -264,7 +283,7 @@ function lineOf(body: Text, places: readonly Place[]): Pick<SearchResult, "line"
  * are in all. Nothing matches when there is no term in it.
  */
 export function search(
-  { threads, photos = [], groups, handle }: Searched,
+  { threads, photos = [], offers = [], groups, handle }: Searched,
   typed: string,
   options: SearchOptions = {},
 ): SearchResults {
@@ -276,7 +295,7 @@ export function search(
     readonly body: Text;
     readonly places: Place[];
   }[] = [];
-  for (const candidates of [itemsIn(threads), photosIn(photos), messagesIn(groups, handle)]) {
+  for (const candidates of [itemsIn(threads), photosIn(photos), offersIn(offers), messagesIn(groups, handle)]) {
     for (const candidate of candidates) {
       if (!isWithin(candidate, options)) continue;
       const body = textOf(candidate.body);

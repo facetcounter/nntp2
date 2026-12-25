@@ -1,4 +1,5 @@
 /** Every verb: the whole of what nntp2 does for a user. */
+import { answerCreate, answerRemove } from "./answer.ts";
 import { appCheck, appShow, appUpdate } from "./app.ts";
 import {
   connectionCreate,
@@ -20,6 +21,7 @@ import { identityCreate, identitySet, identityShow } from "./identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./item.ts";
 import { messageCreate } from "./message.ts";
 import { motionCreate, motionList, motionPull } from "./motion.ts";
+import { offerCreate, offerEdit, offerList } from "./offer.ts";
 import { photoCreate } from "./photo.ts";
 import { postCreate } from "./post.ts";
 import { reactionCreate, reactionRemove } from "./reaction.ts";
@@ -83,6 +85,11 @@ export const VERBS: readonly Verb[] = [
   messageCreate,
   postCreate,
   photoCreate,
+  offerCreate,
+  offerEdit,
+  offerList,
+  answerCreate,
+  answerRemove,
   replyCreate,
   reactionCreate,
   reactionRemove,

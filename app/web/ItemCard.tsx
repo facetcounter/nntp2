@@ -66,7 +66,7 @@ export function ItemCard({ to, children }: { to: string; children?: React.ReactN
   );
 }
 
-const WRITTEN = { post: "A post by", reply: "A reply by", vote: "A vote by" } as const;
+const WRITTEN = { post: "A post by", reply: "A reply by", vote: "A vote by", offer: "An offer by" } as const;
 
 function Here({ link, item, children }: { link: LinkView; item: LinkedItem; children: React.ReactNode }) {
   // A card with neither a title nor text, as of an image alone, has the words of the link.

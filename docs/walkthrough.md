@@ -55,6 +55,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [42. Post a photo, and give it a heart](#42-phil-posts-in-the-photos) | Phil, Brian | facetcounter-test |
 | [43. Search what you read](#43-facetcounter-test-searches) | Phil, Brian, facetcounter-test | facetcounter-test |
 | [44. Link to someone's post](#44-brian-links-to-phils-post) | Phil, Brian, facetcounter-test | facetcounter-test |
+| [45. Offer something, and answer an offer](#45-phil-offers-a-tin-and-a-lesson) | Phil, Brian | All three |
 
 Two actions come up in every scenario:
 
@@ -945,6 +946,31 @@ Brian and Phil follow each other, and facetcounter-test follows both since 38.
 **facetcounter-test sees** Phil's post in the card, in the colour of a ghost,
 and "The item was found." It is not in the feed, and the card opens nothing.
 
+## 45. Phil offers a tin and a lesson
+
+Brian and Phil follow each other. facetcounter-test removed Phil in 44, so they
+add Phil again first. `npm run walkthrough` runs this one straight after 44.
+
+1. **facetcounter-test** adds Phil as a connection again.
+2. **Phil** presses "Offers" in the header, chooses "Lend", writes "A bread tin,
+   two pound" as the title, and presses "Offer". The offer is under the box,
+   with "Available". It is not under "Posts". Phil publishes.
+3. **Brian** presses "Fetch", then "Offers", and sees the tin. Brian presses
+   "Message philLapsley". Their chat opens, with "About “A bread tin, two
+   pound”: " in the box. Brian adds "may I have it on Sunday?", presses "Send",
+   and publishes.
+4. **Phil** presses "Fetch", then "Messages", and reads it in the chat with
+   Brian. Phil presses "Offers", turns "Available" off under the tin, and
+   publishes.
+5. **facetcounter-test** presses "Fetch", then "Offers", and sees the tin with
+   "Not available", and nothing of the message.
+6. **Phil** chooses "Teach", writes "Shaping a loaf" as the title, presses
+   "Offer", and publishes.
+7. **Brian** presses "Fetch", then "Offers", then "Interested" under the
+   lesson, and publishes.
+
+**Phil sees**, after "Fetch", "1 interested: brianKantor" under the lesson.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -998,6 +1024,10 @@ says how to choose.
 | The search box | `feed search <words>`, with `--kind <kind>` and `--by <name>` |
 | "Post", on the page of photos | `photo create --image <file> --alt <description> -m <caption>`, with a picture that is square already |
 | The page of photos, and with a tag | `feed show --photos`, and `feed show --photos --tag <tag>` |
+| "Offer" | `offer create <kind> --title <title> -m <text>`, with `--image <file> --alt <description>` for each image and `--until <time>` for a last day |
+| "Available", on your own offer | `offer edit <ref> --available yes` or `no` |
+| "Interested" | `answer create <ref> interested`, and `answer remove <ref>` to take it back |
+| The page of offers, and one kind of them | `offer list`, and `offer list --kind <kind>` |
 | The page that a ghost opens | `ghost list <connection>` |
 | "Preview their posts" | `ghost preview <public key>` |
 | "Check for ghosts" | `ghost check <ref>` |

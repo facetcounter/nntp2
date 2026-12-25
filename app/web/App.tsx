@@ -9,8 +9,10 @@ import { Feed } from "./Feed.tsx";
 import { GhostPage } from "./GhostPage.tsx";
 import { content, moveFocus } from "./focus.ts";
 import { Messages } from "./Messages.tsx";
+import { Offers } from "./Offers.tsx";
 import { Operations } from "./Operations.tsx";
 import { Photos } from "./Photos.tsx";
+import { PostOffer } from "./PostOffer.tsx";
 import { PostPhoto } from "./PostPhoto.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { UnusedBuckets } from "./ConnectPlace.tsx";
@@ -21,7 +23,7 @@ import { SearchBox, SearchPage } from "./Search.tsx";
 import { TagPage } from "./TagPage.tsx";
 import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
-import { PAGES, useGhostsPage, useOpenTag, usePhotoTag, useSearchWords } from "./usePage.ts";
+import { PAGES, useGhostsPage, useOffersShown, useOpenTag, usePhotoTag, useSearchWords } from "./usePage.ts";
 import { type Place, usePlace } from "./usePlace.ts";
 import { useHeight } from "./useHeight.ts";
 import { useTheme } from "./useTheme.ts";
@@ -39,6 +41,7 @@ export function App() {
   const { page } = place;
   const tag = useOpenTag();
   const photoTag = usePhotoTag();
+  const offered = useOffersShown();
   useTheme();
   // Nothing but the setup steps and the preferences works before the steps are done.
   useEffect(() => {
@@ -46,7 +49,7 @@ export function App() {
   }, [status, ready, page]);
   // A step that is done takes its button out of the page, and a page that closes
   // takes the link that closed it. What shows next gets the focus.
-  const shown = status && [status.stage, page, tag, photoTag].join(" ");
+  const shown = status && [status.stage, page, tag, photoTag, offered.kind, offered.tag].join(" ");
   const was = useRef(shown);
   useLayoutEffect(() => {
     // Not when the page first opens: the focus then starts at its top.
@@ -82,7 +85,7 @@ export function App() {
             </a>
           </div>
           {ready && (
-            <nav aria-label="Posts, votes, messages, photos and connections">
+            <nav aria-label="Posts, votes, messages, photos, offers and connections">
               {HOMES.map(([home, name]) => (
                 <a key={home} href={PAGES[home]} aria-current={page === home ? "page" : undefined}>
                   {name}
@@ -152,10 +155,14 @@ const HOMES = [
   ["votes", "Votes"],
   ["messages", "Messages"],
   ["photos", "Photos"],
+  ["offers", "Offers"],
   ["connections", "Connections"],
 ] as const;
 
-/** Your connections at the side, and beside them your posts, votes, messages or photos, or one of the other pages. */
+/** The pages that show only what the chosen connections are part of. */
+const FILTERED: readonly Place["page"][] = ["feed", "votes", "photos", "offers", "search"];
+
+/** Your connections at the side, and beside them your posts, votes, messages, photos or offers, or one of the other pages. */
 function Ready({ status, error, place }: { status: Status; error: Error | null; place: Place }) {
   const { page, group } = place;
   const ghosts = useGhostsPage();
@@ -165,13 +172,15 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
   const messagesOpened = useVisited(page === "messages" ? page : undefined).length > 0;
   const connectionsOpened = useVisited(page === "connections" ? page : undefined).length > 0;
   const photosOpened = useVisited(page === "photos" ? page : undefined).length > 0;
+  const offersOpened = useVisited(page === "offers" ? page : undefined).length > 0;
   const photoTag = usePhotoTag();
+  const offered = useOffersShown();
   const filter = useConnectionFilter();
   const toggle = (publicKey: string) => {
     filter.toggle(publicKey);
-    // Choosing someone is asking to see what they are part of: the votes, the photos or the results when those show,
-    // and the posts from anywhere else.
-    if (page !== "votes" && page !== "photos" && page !== "search") location.hash = PAGES.feed;
+    // Choosing someone is asking to see what they are part of: the votes, the photos, the offers or the results when
+    // those show, and the posts from anywhere else.
+    if (!FILTERED.includes(page)) location.hash = PAGES.feed;
   };
   return (
     <div className="layout">
@@ -209,6 +218,14 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
             <ErrorText error={error} />
             <PostPhoto />
             <Photos filter={filter} tag={photoTag} />
+          </main>
+        )}
+        {/* Hidden once it was open, for the same reason: an offer being written, or a reply under one. */}
+        {offersOpened && (
+          <main hidden={page !== "offers"} tabIndex={-1}>
+            <ErrorText error={error} />
+            <PostOffer onPosted={filter.clear} />
+            <Offers filter={filter} only={offered} />
           </main>
         )}
         {/* Hidden once it was open, for the same reason, and so that "Test all" goes on. */}

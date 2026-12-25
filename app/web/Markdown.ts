@@ -3,7 +3,16 @@
  * an HTML string, and HTML in the text is shown as text. See "The front end"
  * in the app skill.
  */
-import { Component, createElement as h, Fragment, memo, type ReactNode, useState } from "react";
+import {
+  Component,
+  createContext,
+  createElement as h,
+  Fragment,
+  memo,
+  type ReactNode,
+  useContext,
+  useState,
+} from "react";
 import type { Components } from "react-markdown";
 import { FILE_NAME } from "../../src/image.ts";
 import type { LinkView } from "../types.ts";
@@ -13,6 +22,13 @@ import { CARD_PROPERTY, LINK_PROPERTY } from "./remarkLinks.ts";
 import { TAG_PROPERTY } from "./remarkTags.ts";
 import { tagPage } from "./usePage.ts";
 import { useQuick } from "./useQuick.ts";
+
+/** The address that a tag in the text around it leads to: the page of the tag, unless a page has one of its own. */
+export const TagAddress = createContext<(tag: string) => string>(tagPage);
+
+function TagLink({ tag, children }: { tag: string; children?: ReactNode }): ReactNode {
+  return h("a", { href: useContext(TagAddress)(tag) }, children);
+}
 
 /** Longer text is shown as it is written. So is text that `useQuick` finds slow. */
 const MAX_LENGTH = 50_000;
@@ -69,7 +85,7 @@ const components: Components = {
     // And only `remarkLinks` this, as the one below.
     const item = node?.properties[LINK_PROPERTY];
     if (typeof item === "string") return h(ItemLink, { to: item }, children);
-    return typeof tag === "string" ? h("a", { href: tagPage(tag) }, children) : link(href, children);
+    return typeof tag === "string" ? h(TagLink, { tag }, children) : link(href, children);
   },
   div: ({ node, children }) => {
     const item = node?.properties[CARD_PROPERTY];
@@ -94,7 +110,7 @@ const plain = (text: string) => h("p", { className: "text" }, text);
 /** The tags of an item that nothing in its text links to, each a link to its page. */
 function Tags({ tags }: { tags: readonly string[] }): ReactNode {
   if (tags.length === 0) return null;
-  const links = tags.flatMap((tag) => [" ", h("a", { key: tag, href: tagPage(tag) }, `#${tag}`)]);
+  const links = tags.flatMap((tag) => [" ", h(TagLink, { key: tag, tag }, `#${tag}`)]);
   return h("p", { className: "small tags", "data-testid": "tags" }, "Tags:", ...links);
 }
 

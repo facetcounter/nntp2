@@ -1,7 +1,5 @@
 # Events
 
-After: offers
-
 ## Goal
 
 A user can publish an event with a title, a time and words, and the people
@@ -16,7 +14,7 @@ user. "Events" and "Answers" in the [format](../../docs/format.md#events) have
 the headers and the rules for writers and readers. This plan has what our own
 tool and app do.
 
-It waits for [offers](offers.md), which builds the answer: the item, how a
+It waits for [offers](../done/offers.md), which builds the answer: the item, how a
 reader picks the one that counts for each person, and the verbs
 `answer create` and `answer remove`. This plan adds three words to them.
 
@@ -131,7 +129,9 @@ The thing is `event`.
 1. `src/item.ts`, `src/own/items.ts`: `when`, `ends` and `cancelled` on an
    `Item`, and writing an event with its checks.
 2. `src/events.ts`: `eventState`, the order, and which answers and replies
-   belong to an event. `src/answers.ts`: the three words.
+   belong to an event. `countingAnswers` in `src/answer.ts` is given the
+   three words for an event. The answer it picks may hold a word we do not
+   know, and is then in none of the three lists.
 3. `src/verbs/event.ts`, `src/cli.ts`, `app/api.ts`: `event create`, `cancel`
    and `list`, with their routes. `answer create` for the three words.
 4. `item edit` keeps the headers of an event, and changes `ends`.
@@ -144,6 +144,11 @@ The thing is `event`.
 10. A scenario in `docs/walkthrough.md` and in the script: Phil publishes a
     bake sale for a Saturday, Brian answers yes and facetcounter-test maybe,
     Brian changes to no, and Phil cancels it.
+11. `src/search.ts`, `app/web/usePlace.ts`: a search finds an event, as
+    the kind `event`, by its title, its text, its tags and its author. A
+    reply under an event is found as a reply. `placeOf` knows where an
+    event lives, so a link to one opens the "Events" tab at it, and the
+    link finder lists events.
 
 ## Tests
 
@@ -175,6 +180,12 @@ The thing is `event`.
    accessibility test.
 10. The box: no title, no start, a start in the past and an end before the
     start are each refused, with the message beside the field.
+11. Search: an event is found by a word of its title and by one of its text,
+    with the kind `event`, and `--kind event` gives only events. A reply to
+    an event is found as a reply. Without the events nothing of them is
+    found. A link to an event, and a result that is pressed, open the
+    "Events" tab with that event shown, also one that is past. The link
+    finder lists an event.
 
 ## Docs and skills
 

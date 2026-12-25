@@ -15,6 +15,7 @@ const EDIT_NOTE = "Earlier versions stay in your repository, and anyone who fetc
 
 const ASK = {
   post: "Remove this post?",
+  offer: "Remove this offer?",
   reply: "Remove this reply?",
   message: "Remove this message?",
   motion: "Remove this vote?",
@@ -38,7 +39,7 @@ export function Own(props: { item: OwnItem; what: What; actions: OwnActions; chi
   );
 }
 
-/** In the place of an item of your own while it is edited: a box with its text, and for a post one with its title. */
+/** In the place of an item of your own while it is edited: a box with its text, and for a post or an offer one with its title. */
 export function EditOwn({ item, what, own }: { item: OwnItem; what: What; own: Owning }) {
   const { title, setTitle, text, setText, box } = own;
   // A message is always private, and says so nowhere.
@@ -54,13 +55,13 @@ export function EditOwn({ item, what, own }: { item: OwnItem; what: What; own: O
         own.save();
       }}
     >
-      {what === "post" && (
+      {(what === "post" || what === "offer") && (
         <input
           aria-label="Title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           readOnly={own.saving}
-          placeholder="Title (optional)"
+          placeholder={what === "offer" ? "Title" : "Title (optional)"}
         />
       )}
       <textarea
@@ -71,7 +72,7 @@ export function EditOwn({ item, what, own }: { item: OwnItem; what: What; own: O
         onChange={finder.typed}
         readOnly={own.saving}
         rows={3}
-        required
+        required={what !== "offer"}
       />
       <LinkHint finder={finder} id={hint} />
       <SameReaders of={item.private} what="edit" />

@@ -24,6 +24,7 @@ import type {
   ItemView,
   MessageView,
   MotionView,
+  OfferView,
   PersonView,
   PublishState,
   ReactionView,
@@ -213,7 +214,17 @@ export const thread = (
   reactions: readonly ReactionView[] = [],
 ): ThreadView => ({ item: shown, replies, reactions });
 
-export const feed = (...threads: ThreadView[]): Feed => ({ threads, photos: [], ghosts: {} });
+export const feed = (...threads: ThreadView[]): Feed => ({ threads, photos: [], offers: [], ghosts: {} });
+
+/** A `lend` by `author`, who reads you, with nothing under it. `id` is its contentid. */
+export const offer = (author: string, id: string, change: Partial<OfferView> = {}): OfferView => ({
+  item: item(author, id, { title: `The title of ${id}` }),
+  kind: "lend",
+  state: "available",
+  replies: [],
+  readsYou: true,
+  ...change,
+});
 
 /** A photo by `author`, with a caption that says which, and no heart. `id` is its contentid. */
 export const photo = (author: string, id: string, change: Partial<PhotoView> = {}): PhotoView => ({

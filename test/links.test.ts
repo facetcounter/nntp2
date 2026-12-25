@@ -266,6 +266,9 @@ test("item find reads one item that is not here, shows it in the links to it, an
   const { me, phil, brian, paths, pull } = people;
   const post = await write(brian, "Phil is **right**.", undefined, { title: "On bread" });
   const secret = await write(brian, "Only for facet", undefined, await toMe(people));
+  const tin = await write(brian, "Heavy steel.", undefined, { title: "A bread tin", feed: "offers", offer: "lend" });
+  const name = `${"ab".repeat(32)}.jpg`;
+  const loaf = await write(brian, `![](files/${name})\n\nA loaf`, undefined, { feed: "photos", files: [name] });
   push(brian);
   await publish(phil, `See ${linkTo(post)} and ${linkTo(secret)}`);
   await pull();
@@ -296,6 +299,14 @@ test("item find reads one item that is not here, shows it in the links to it, an
   const hidden = await run(itemFind, paths, { ref: refOf(secret) });
   assert.equal(hidden.item, undefined);
   assert.deepEqual(hidden.link, { ref: refOf(secret), author: brian.identity.publicKey, private: true });
+
+  // An offer and a photo are in no thread of the feed, and are found all the same.
+  const offered = await run(itemFind, paths, { ref: refOf(tin) });
+  assert.deepEqual([offered.item?.title, offered.item?.ghost, offered.link.item?.kind], ["A bread tin", true, "offer"]);
+  assert.deepEqual(offered.feed.offers, []);
+  assert.equal((await run(itemFind, paths, { ref: refOf(loaf) })).item?.key, `${refOf(loaf)}/1`);
+  const printed = nntp2(paths, "item", "find", refOf(tin));
+  assert.match(printed.stdout, /\| A bread tin\n\| Heavy steel\./, printed.stderr);
   assert.deepEqual(everything(), before);
   assert.equal(fs.existsSync(paths.ghostsDir), false);
 
@@ -303,7 +314,7 @@ test("item find reads one item that is not here, shows it in the links to it, an
   fs.renameSync(phil.url, `${phil.url}-gone`);
   const own = await run(postCreate, paths, { text: "Mine" });
   assert.equal((await run(itemFind, paths, { ref: contentOf(own.key) })).item!.author, me.identity.publicKey);
-  assert.equal(fetchedOf(paths.meDir).size, 2);
+  assert.equal(fetchedOf(paths.meDir).size, 4);
 });
 
 test("item find says why there is nothing, and refuses with no address", async () => {

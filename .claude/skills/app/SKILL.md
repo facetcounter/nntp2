@@ -99,8 +99,8 @@ does is in "The local app" in the [README](../../../README.md).
    or someone in their profile, and keep every header `sendFile` sets. A stranger made the file,
    and the headers stop a browser from running it or another site from
    loading it.
-6. Only `POST /api/post/create` and `POST /api/photo/create` take a large
-   body, for their images. Keep the small limit on every other route.
+6. Only `post create`, `photo create` and `offer create` take a large body,
+   for their images: `WITH_IMAGES` in `app/api.ts` lists them. Keep the small limit on every other route.
 7. `POST /api/app/update` prepares the update, answers, and only then calls
    `restart`, which puts the new code in place and replaces the process. There
    is no server left to answer after that, so it is the one route that sends
@@ -402,6 +402,25 @@ in the [format](../../../docs/format.md#photos).
 6. Name a look with a word of our own. Use no name, logo or icon of a product.
 7. Choosing a connection at the side stays on the page of photos and filters
    it, as `toggle` in `app/web/App.tsx` does for the votes.
+
+## Offers
+
+What a user sees is under "The page of offers" in "The local app" in the
+[README](../../../README.md#the-local-app), and what an offer is under
+"Offers" in the [format](../../../docs/format.md#offers).
+
+1. Show an offer only on the page of offers, `app/web/Offers.tsx`, from
+   `offers` in the feed. Its state and who is interested are in the feed too:
+   work out neither in the page.
+2. Hide an offer that is filtered out, and do not take it out of the page, so
+   that a reply being written under it stays. One that a link opened shows
+   whatever is chosen, and when it has ended too.
+3. To open a chat from another page, lead to `messageAbout` in
+   `app/web/usePage.ts`, which names the item. `Messages` takes that out of
+   the address and puts the words in the box with `useStart`. Never send from
+   there, and never change to whom a message that is being written goes.
+4. Give `TagAddress` in `app/web/Markdown.ts` the address that a tag leads to
+   on a page with tags of its own, in place of a second way to draw a text.
 
 ## Tests
 

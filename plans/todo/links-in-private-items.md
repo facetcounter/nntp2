@@ -21,7 +21,7 @@ about an offer can only give its title.
 3. Whether a private item can link to a public one with no further rule. The
    link is sealed with the body, so it tells nobody anything, but "Try to
    fetch" from it tells a host that someone was sent that link.
-4. Whether "Message" on an [offer](../ready/offers.md) then puts a link to
+4. Whether "Message" on an [offer](../done/offers.md) then puts a link to
    the offer in the box, in place of its title.
 5. Whether a public item may ever name a private one, for the people who can
    open it.

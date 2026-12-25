@@ -239,6 +239,36 @@ export const VERBS: readonly Verb[] = [
     does: "Signs a photo: one square picture of at most 1080 pixels on a side, with a short caption. It shows among the photos and not among the posts, and the only answer to it is a heart.",
   },
   {
+    name: "offer create",
+    changes: true,
+    context: "signing",
+    does: "Signs an offer: a thing to give away or to lend, help, or something to teach. It needs a title, and can have a last day. It shows among the offers and not among the posts.",
+  },
+  {
+    name: "offer edit",
+    changes: true,
+    context: "signing",
+    does: "Signs the next version of your offer, with whether it is available or its last day changed, and everything else as it was.",
+  },
+  {
+    name: "offer list",
+    changes: false,
+    context: "reading",
+    does: "Lists the offers of you and your connections, the latest first, with who is interested. You can ask for one kind or one tag, and for those that have ended.",
+  },
+  {
+    name: "answer create",
+    changes: true,
+    context: "signing",
+    does: "Signs that you are interested in an offer to help or to teach. Everyone who reads you can see it, and its author sees it only if they read you.",
+  },
+  {
+    name: "answer remove",
+    changes: true,
+    context: "removing",
+    does: "Takes your answer back by deleting your file. It says whether it was ever published: then copies may remain.",
+  },
+  {
     name: "reply create",
     changes: true,
     context: "signing",

@@ -27,17 +27,20 @@ export function Choices(
 /**
  * One choice, with its words as `children`. `note` is a line under it. `means`
  * is for where there is no room for one: it shows when the pointer rests on the
- * choice, and is read out. On its own a choice is a checkbox.
+ * choice, and is read out. On its own a choice is a checkbox. While `waits`,
+ * such as for its last change to be saved, it cannot be changed, and keeps the
+ * focus, which `disabled` would take away.
  */
 export function Choice(props: {
   chosen: boolean;
   onChange: (chosen: boolean) => void;
   disabled?: boolean;
+  waits?: boolean;
   note?: React.ReactNode;
   means?: string;
   children: React.ReactNode;
 }) {
-  const { chosen, onChange, disabled = false, note, means, children } = props;
+  const { chosen, onChange, disabled = false, waits = false, note, means, children } = props;
   const name = useContext(RadioName);
   const about = useId();
   const noted = note !== undefined && note !== null && note !== false;
@@ -49,7 +52,10 @@ export function Choice(props: {
           name={name}
           checked={chosen}
           disabled={disabled}
-          onChange={(e) => onChange(e.target.checked)}
+          aria-disabled={waits || undefined}
+          onChange={(e) => {
+            if (!waits) onChange(e.target.checked);
+          }}
           aria-describedby={noted || means !== undefined ? about : undefined}
         />
         <span>{children}</span>

@@ -21,9 +21,11 @@ import {
   type VoteFields,
   votingHeaders,
 } from "./ballot.ts";
+import { ANSWER_WORDS, answerProblem, answerWord, isAnswer, knownAnswer } from "./answer.ts";
 import { FILE_NAME, MAX_IMAGES } from "./image.ts";
 import { type Bytes, type Identity, toHex } from "./keys.ts";
 import { checkMessage, formatMember, isMessage, type Member, MESSAGE_TYPE } from "./message.ts";
+import { checkOffer, isOfferWord } from "./offers.ts";
 import { checkPhoto, isFeed } from "./photos.ts";
 import { checkSealed, isSealed, openContent, PRIVATE_TYPE, type Reader, sealContent } from "./private.ts";
 import { formatRef, parseRef, type Ref } from "./ref.ts";
@@ -73,9 +75,16 @@ export interface Item {
   /**
    * The feed its author made it for, such as `photos`. It alone decides
    * nothing: `photoParts` in src/photos.ts says whether the item keeps the
-   * rules of that feed. See "Photos" in docs/format.md.
+   * rules of that feed, and `isOffer` in src/offers.ts does for an offer.
+   * See "Photos" and "Offers" in docs/format.md.
    */
   readonly feed?: string;
+  /** The kind of an offer, such as `lend`. It can be a word that this code does not know. */
+  readonly offer?: string;
+  /** `false` when the latest word of an offer is that it cannot be had now. Never `true`: no header says so. */
+  readonly available?: false;
+  /** The moment from which an offer has ended. */
+  readonly until?: string;
   readonly body: Bytes;
   /**
    * Set on a private item that was opened: the public key of each person who
@@ -114,6 +123,10 @@ export interface NewItem {
   readonly files?: readonly string[];
   /** The feed it is for, such as `photos`. Only on a public post in Markdown. */
   readonly feed?: string;
+  /** The kind, the switch and the last day of an offer. Only with `feed: offers`. */
+  readonly offer?: string;
+  readonly available?: false;
+  readonly until?: string;
   readonly body: Bytes;
   /** Makes it private: only its author and these people can read it. Empty: only its author. */
   readonly readers?: readonly Reader[];
@@ -154,6 +167,7 @@ export function isReaction(item: { readonly type: string }): boolean {
 export function canBeMarked(item: { readonly type: string }): boolean {
   return !(
     isReaction(item) ||
+    isAnswer(item) ||
     isAcknowledgement(item) ||
     isTrustmark(item) ||
     isMessage(item) ||
@@ -222,6 +236,12 @@ function checkVoting(key: ItemKey, type: string, item: NewItem, headers: readonl
   }
 }
 
+/** Throws `InvalidFile` for an item of the answer type that breaks a rule of an answer. A reader treats it as missing. */
+function checkAnswer(item: Parameters<typeof answerProblem>[0]): void {
+  const problem = answerProblem(item);
+  if (problem !== undefined) throw new InvalidFile(problem);
+}
+
 /** A new random content id. */
 export function newContentId(): string {
   return toHex(crypto.getRandomValues(new Uint8Array(16)));
@@ -251,6 +271,19 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
     files: item.files ?? [],
     body: item.body,
   });
+  checkAnswer({
+    type: item.type ?? "",
+    title: item.title,
+    refs: item.refs ?? [],
+    files: item.files ?? [],
+    body: item.body,
+  });
+  if (isAnswer({ type: item.type ?? "" })) {
+    if (item.thread !== undefined || item.readers !== undefined) {
+      throw new Error("an answer is public, and has no thread");
+    }
+    if (knownAnswer(answerWord(item)) === undefined) throw new Error(`an answer is one of ${ANSWER_WORDS.join(", ")}`);
+  }
   if (isAcknowledgement({ type: item.type ?? "" }) && item.thread !== undefined) {
     throw new Error("an acknowledgement has no thread");
   }
@@ -285,7 +318,12 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (item.thread !== undefined) {
     // Each of these would make a reader ignore it, and a private one would show which thread it is in.
     const apart =
-      isMessage({ type }) || isReaction({ type }) || isTrustmark({ type }) || isVote({ type }) || isResult({ type });
+      isMessage({ type }) ||
+      isReaction({ type }) ||
+      isAnswer({ type }) ||
+      isTrustmark({ type }) ||
+      isVote({ type }) ||
+      isResult({ type });
     if (item.readers !== undefined || apart || (item.refs ?? []).length === 0) {
       throw new Error("only a public response that is not a reaction names its thread");
     }
@@ -315,6 +353,19 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
       body: item.body,
     });
   }
+  // The same holds for an offer, and nothing else may have the headers of one.
+  checkOffer({
+    type,
+    feed: item.feed,
+    offer: item.offer,
+    available: item.available,
+    until: item.until,
+    title: item.title,
+    refs: item.refs ?? [],
+    thread: item.thread,
+    to: item.readers?.map((r) => r.publicKey),
+  });
+  if (item.until !== undefined) time(item.until, "until");
   const outside: Header[] = [
     { key: "id", value: key.id },
     { key: "version", value: String(key.version) },
@@ -327,6 +378,9 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   for (const tag of tags) headers.push({ key: "tag", value: tag });
   for (const name of files) headers.push({ key: "file", value: name });
   if (item.feed !== undefined) headers.push({ key: "feed", value: item.feed });
+  if (item.offer !== undefined) headers.push({ key: "offer", value: item.offer });
+  if (item.available === false) headers.push({ key: "available", value: "no" });
+  if (item.until !== undefined) headers.push({ key: "until", value: item.until });
   for (const value of members) headers.push({ key: "member", value });
   headers.push(...votingHeaders(item));
   checkVoting(key, type, item, headers);
@@ -387,6 +441,16 @@ async function readOne(
   return acknowledged({ ...common, ...contentOf(opened, key, opened.to), files: [], to: opened.to });
 }
 
+/** Whether a header value is a time, as `time` checks it. */
+function isTime(value: string): boolean {
+  try {
+    time(value, "until");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** What an item says, wherever it says it: in its file, or sealed in it for `to`. */
 function contentOf(
   content: Content,
@@ -394,7 +458,21 @@ function contentOf(
   to?: readonly string[],
 ): Pick<
   Item,
-  "type" | "title" | "refs" | "thread" | "tags" | "files" | "feed" | "body" | "members" | "motion" | "vote" | "result"
+  | "type"
+  | "title"
+  | "refs"
+  | "thread"
+  | "tags"
+  | "files"
+  | "feed"
+  | "offer"
+  | "available"
+  | "until"
+  | "body"
+  | "members"
+  | "motion"
+  | "vote"
+  | "result"
 > {
   const refs = values(content, "ref").map((text) => {
     const ref = parseRef(text);
@@ -406,6 +484,7 @@ function contentOf(
   checkReaction({ type, title, refs, body: content.body });
   checkAcknowledgement({ author: key.author, type, title, refs, files: values(content, "file"), body: content.body });
   checkTrustmark({ type, title, refs, files: values(content, "file"), body: content.body });
+  checkAnswer({ type, title, refs, files: values(content, "file"), body: content.body });
   const members = isMessage({ type })
     ? checkMessage({
         author: key.author,
@@ -431,6 +510,7 @@ function contentOf(
     to === undefined &&
     !isMessage({ type }) &&
     !isReaction({ type }) &&
+    !isAnswer({ type }) &&
     !isTrustmark({ type }) &&
     // Votes and results are not in the feed: they belong to their motion.
     !isVote({ type }) &&
@@ -438,6 +518,11 @@ function contentOf(
   // One that is malformed, or there twice, is ignored: the item is then an ordinary post.
   const feeds = values(content, "feed");
   const feed = feeds.length === 1 && isFeed(feeds[0]!) && canHaveTags({ type }) ? feeds[0] : undefined;
+  // The same holds for each header of an offer: one that is no word, no `no` or no time is ignored.
+  const [offer, available, until] = ["offer", "available", "until"].map((name) => {
+    const all = values(content, name);
+    return all.length === 1 && canHaveTags({ type }) ? all[0] : undefined;
+  });
   return {
     type,
     ...(title === undefined ? {} : { title }),
@@ -450,6 +535,9 @@ function contentOf(
       .filter((name) => FILE_NAME.test(name))
       .slice(0, MAX_IMAGES),
     ...(feed === undefined ? {} : { feed }),
+    ...(offer === undefined || !isOfferWord(offer) ? {} : { offer }),
+    ...(available === "no" ? { available: false as const } : {}),
+    ...(until === undefined || !isTime(until) ? {} : { until }),
     body: content.body,
     ...(members === undefined ? {} : { members }),
     ...(motion === undefined ? {} : { motion }),
