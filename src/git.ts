@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { githubRepository, httpsAddress, type OwnAddresses } from "./githubaddress.ts";
+import { githubRepository, httpsAddress, type OwnAddresses, TOKEN_HOST } from "./githubaddress.ts";
 import type { Change } from "./views.ts";
 
 /**
@@ -126,9 +126,6 @@ export function quietEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEn
 /** `NNTP2_HOST_TOKENS` cannot be read. The message never holds a token. */
 export class BadTokens extends Error {}
 
-/** A host in `NNTP2_HOST_TOKENS`: a name such as `codeberg.org`, in lower case, with no port, user or path. */
-const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-
 /**
  * The token for each git host other than GitHub, by the host's name, from
  * `NNTP2_HOST_TOKENS`: `<host>=<token>`, with spaces between them. Refuses
@@ -142,7 +139,7 @@ export function hostTokens(env: NodeJS.ProcessEnv = process.env): Map<string, st
     const at = entry.indexOf("=");
     const [host, token] = [entry.slice(0, Math.max(at, 0)), entry.slice(at + 1)];
     const which = `NNTP2_HOST_TOKENS in .env, in its entry ${i + 1}`;
-    if (at <= 0 || token === "" || !HOST.test(host)) {
+    if (at <= 0 || token === "" || !TOKEN_HOST.test(host)) {
       throw new BadTokens(
         `${which}: write each as <host>=<token>, with the host in lower case, such as codeberg.org=<token>, and spaces between them.`,
       );
@@ -225,6 +222,20 @@ function moreConfig(env: NodeJS.ProcessEnv, settings: readonly (readonly [string
     out[`GIT_CONFIG_VALUE_${first + i}`] = value;
   });
   return out;
+}
+
+/** `text` without the tokens in `env`, also as git sends them: a host can say what it was sent. */
+function withoutTokens(text: string, env: NodeJS.ProcessEnv): string {
+  const tokens = Object.entries(env).flatMap(([name, value]) =>
+    /^NNTP2_(GITHUB_TOKEN|HOST_TOKEN_\d+)$/.test(name) && value ? [value] : [],
+  );
+  return (
+    tokens
+      .flatMap((token) => [Buffer.from(`x-access-token:${token}`).toString("base64"), token])
+      // The longest first: one can be the start of another, whose end would stay.
+      .sort((a, b) => b.length - a.length)
+      .reduce((all, secret) => all.replaceAll(secret, "…"), text)
+  );
 }
 
 /** `env` without the tokens, which are for publishing and nothing else. */
@@ -366,7 +377,7 @@ function gitAsync(
           .map((l) => l.trim())
           .filter((l) => l !== "" && !l.startsWith("warning:") && !PROGRESS.test(l))
           .join(" ");
-        reject(new Error(late ?? (message || error.message)));
+        reject(new Error(late ?? withoutTokens(message || error.message, env)));
       },
     );
     const end = setTimeout(() => stop(`it was not done after ${minutes(total)}`), total);
@@ -1289,7 +1300,7 @@ export function signInHint(message: string): string {
   if (host === undefined) return "";
   if (host === "github.com") return `\nGit is not signed in to GitHub. Run "gh auth login", then "gh auth setup-git".`;
   return (
-    `\nGit is not signed in to ${host}. Put a token for it in .env, as NNTP2_HOST_TOKENS=${host}=<token>, ` +
+    `\nGit is not signed in to ${host}. Run "nntp2 sign-in set ${host}" to give a token for it, ` +
     "or add an SSH key to your account there and push to the repository's SSH address."
   );
 }

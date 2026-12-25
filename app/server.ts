@@ -70,7 +70,7 @@ server.on("request", (req, res) => {
     res.writeHead(403, { "content-type": "text/plain" }).end("This app answers only its own page.\n");
     return;
   }
-  handleApi(req, res, config, app)
+  handleApi(req, res, { ...config, startEnv }, app)
     .then((handled) => {
       if (!handled) vite.middlewares(req, res);
     })

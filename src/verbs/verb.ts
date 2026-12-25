@@ -28,8 +28,10 @@ export interface Paths {
   readonly membersDir?: string;
   /** The branch to publish to and read from. Absent: the default branch. */
   readonly branch?: string;
-  /** The checkout of the code that runs. Only the verbs of `app` use it, and they need it. */
+  /** The checkout of the code that runs. Only the verbs of `app` and `sign-in` use it, and they need it. */
   readonly root?: string;
+  /** The environment that nntp2 was started with, before `.env` was read. Only the verbs of `sign-in` use it, and they need it. */
+  readonly startEnv?: Readonly<NodeJS.ProcessEnv>;
 }
 
 /** Something the user can fix. The message says what. */

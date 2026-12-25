@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Where you can keep what you publish with nntp2, what each place costs, and what limits it has."
+    />
+    <title>Hosting · nntp2</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="wordmark" href="./index.html">nntp2</a>
+        <nav aria-label="Pages">
+          <a href="./index.html">Overview</a>
+          <a href="./roadmap.html">Roadmap</a>
+          <a href="./cryptography.html">Cryptography</a>
+          <a href="./verbs.html">API</a>
+          <a href="./hosting.html" aria-current="page">Hosting</a>
+          <a href="./contributing.html">Contributing</a>
+          <a class="out" href="https://github.com/facetcounter/nntp2">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero prose-wide">
+        <p class="eyebrow">Hosting</p>
+        <h1>Where to keep what you publish.</h1>
+        <p class="lede">
+          Your posts are files, and files need a place that people can read them from. You choose the place. This page
+          says what each one costs, and what limits it has.
+        </p>
+        <div class="note">
+          <p>
+            <strong
+              >The figures were read on the hosts' own pages on <time datetime="2026-12-24">24 December 2026</time>.
+              Prices change.</strong
+            >
+            Read the host's own page, which the name of each host links to, before you choose. “Not stated” means that
+            the page did not say. No figure was checked with an account.
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="places">
+        <h2 id="places">Where nntp2 can publish</h2>
+        <div class="prose-wide">
+          <p>
+            Unless the server is your own, each of these is run by somebody who can stop serving your files. You can
+            <a data-plan="move-between-kinds" href="https://github.com/facetcounter/nntp2/tree/main/plans"
+              >move from any of them to any other</a
+            >, and the people who read you follow for as long as the old place still serves your files. Publishing is
+            permanent in all of them: you can remove your own copy, but not the copies that other people made.
+          </p>
+          <h3 id="sites">A git host</h3>
+          <p>The app can make a public repository for you on GitHub or on Codeberg.</p>
+          <p>
+            Any other git host works too, such as GitLab or a server of your own, when a token or an SSH key signs git
+            in. You make the repository yourself, public and with nothing in it. People read you at its
+            <code>https://</code> address, with no sign-in. With an SSH key, you also give the SSH address, as the one
+            to push to. <code>nntp2 repository test</code> says whether both work.
+            <a href="https://github.com/facetcounter/nntp2/blob/main/README.md#without-the-github-command-line-tool"
+              >Without the GitHub command-line tool</a
+            >
+            in the README says how.
+          </p>
+        </div>
+        <table class="hosts" role="table" aria-labelledby="built-table">
+          <caption id="built-table">
+            Git hosts
+          </caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Host</th>
+              <th role="columnheader" scope="col">Cost</th>
+              <th role="columnheader" scope="col">Limit on publishing</th>
+              <th role="columnheader" scope="col">Other limits</th>
+              <th role="columnheader" scope="col">At the limit</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">
+                <a
+                  href="https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github"
+                  >GitHub</a
+                >
+              </th>
+              <td role="cell" data-label="Cost">Free</td>
+              <td role="cell" data-label="Limit on publishing">Not looked up for a repository</td>
+              <td role="cell" data-label="Other limits">
+                A repository under 1 GB is advised, and under 5 GB strongly. A file can be 100 MiB
+              </td>
+              <td role="cell" data-label="At the limit">Not looked up for a repository</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">
+                <a href="https://docs.codeberg.org/getting-started/faq/">Codeberg</a>
+              </th>
+              <td role="cell" data-label="Cost">Free</td>
+              <td role="cell" data-label="Limit on publishing">Not stated</td>
+              <td role="cell" data-label="Other limits">
+                Ask first above 750 MiB of git storage. Content is expected to be public, and free or libre
+              </td>
+              <td role="cell" data-label="At the limit">A review. Codeberg may deny service</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">
+                <a href="https://github.com/facetcounter/nntp2/blob/main/README.md#without-the-github-command-line-tool"
+                  >Other git hosts</a
+                >
+                (supported)
+              </th>
+              <td role="cell" data-label="Cost">The host's own. Not looked up</td>
+              <td role="cell" data-label="Limit on publishing">The host's own. Not looked up</td>
+              <td role="cell" data-label="Other limits">The host's own. Not looked up</td>
+              <td role="cell" data-label="At the limit">The host's own. Not looked up</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="small muted prose-wide">
+          nntp2 keeps your posts in a GitHub repository, and does not use GitHub Pages. That service has
+          <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits"
+            >limits of its own</a
+          >.
+        </p>
+
+        <div class="prose-wide">
+          <h3 id="buckets">A bucket at a storage service</h3>
+          <p>
+            A <a data-plan="static-hosting" href="https://github.com/facetcounter/nntp2/tree/main/plans">bucket</a> is a
+            folder at a storage service. You make it, and you make it public. You may pay for what others read, and not
+            only for what you store.
+            <a href="https://github.com/facetcounter/nntp2/blob/main/README.md#setting-up-a-bucket"
+              >Setting up a bucket</a
+            >
+            in the README says how. nntp2 was tried with every service in this table but DigitalOcean Spaces.
+          </p>
+          <p>In the last column, a small site is about half a GB stored and a few GB read a month.</p>
+        </div>
+        <table class="hosts" role="table" aria-labelledby="bucket-table">
+          <caption id="bucket-table">
+            Storage services with buckets
+          </caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Host</th>
+              <th role="columnheader" scope="col">Cost</th>
+              <th role="columnheader" scope="col">Free allowance</th>
+              <th role="columnheader" scope="col">Limits that matter</th>
+              <th role="columnheader" scope="col">A small site, a month</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">
+                <a href="https://developers.cloudflare.com/r2/pricing/">Cloudflare R2</a>
+              </th>
+              <td role="cell" data-label="Cost">
+                $0.015 for each GB stored a month, and $0.0185 for new subscriptions from 1 January 2027. Downloads are
+                free. Writes are $4.50 and reads $0.36 for each million
+              </td>
+              <td role="cell" data-label="Free allowance">
+                10 GB stored, 1 million writes and 10 million reads a month
+              </td>
+              <td role="cell" data-label="Limits that matter">
+                The public <code>r2.dev</code> address is “rate-limited and should only be used for development
+                purposes”. Real use needs a domain on Cloudflare
+              </td>
+              <td role="cell" data-label="A small site, a month">About $0</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row"><a href="https://aws.amazon.com/s3/pricing/">Amazon S3</a></th>
+              <td role="cell" data-label="Cost">
+                No minimum. In US East (N. Virginia), $0.023 for each GB stored a month. Writes and lists are $0.005 and
+                reads $0.0004 for each 1,000. The price of each GB read over the internet was not found in the pages
+                that were read
+              </td>
+              <td role="cell" data-label="Free allowance">
+                No free tier. $200 of credits, on a Free plan that closes after 6 months or when they run out. The
+                pricing page lists the first 100 GB read each month as free. The questions and answers speak of 100 GB a
+                month for one year
+              </td>
+              <td role="cell" data-label="Limits that matter">Public access is blocked until you allow it</td>
+              <td role="cell" data-label="A small site, a month">
+                A few cents, while what is read stays inside the free 100 GB
+              </td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">
+                <a href="https://www.backblaze.com/cloud-storage/pricing">Backblaze B2</a>
+              </th>
+              <td role="cell" data-label="Cost">
+                $6.95 for each TB stored a month. $0.01 for each GB read beyond 3 times what is stored. Requests are not
+                charged
+              </td>
+              <td role="cell" data-label="Free allowance">The first 10 GB stored, always</td>
+              <td role="cell" data-label="Limits that matter">
+                Whether people can read it without a CDN is not stated on its pricing page. The README has an address
+                for it that worked
+              </td>
+              <td role="cell" data-label="A small site, a month">About $0</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row"><a href="https://gcore.com/storage">Gcore</a></th>
+              <td role="cell" data-label="Cost">
+                €0.014 for each GiB stored a month, €0.009 for each GB read and €1.75 for each million requests, without
+                VAT
+              </td>
+              <td role="cell" data-label="Free allowance">10 GiB stored, 10 GB read and 1 million requests a month</td>
+              <td role="cell" data-label="Limits that matter">Not stated. You need no card to sign up</td>
+              <td role="cell" data-label="A small site, a month">€0</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">
+                <a href="https://cloud.google.com/storage/pricing">Google Cloud Storage</a>
+              </th>
+              <td role="cell" data-label="Cost">
+                About $0.02 for each GiB stored a month in one region, and $0.12 for each GiB read. Writes are $0.005
+                and reads $0.0004 for each 1,000
+              </td>
+              <td role="cell" data-label="Free allowance">
+                5 GB stored, 5,000 writes, 50,000 reads and 100 GB read from North America a month, with no end date.
+                Only in us-east1, us-west1 and us-central1
+              </td>
+              <td role="cell" data-label="Limits that matter">
+                Needs a billing account. People can get your old list of posts for up to a minute after you publish.
+                Whether what people read is cached is not stated on the pricing page
+              </td>
+              <td role="cell" data-label="A small site, a month">
+                About $0.13 in those three regions, and $0.50 to $0.60 in others
+              </td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row"><a href="https://bunny.net/pricing/">bunny.net</a></th>
+              <td role="cell" data-label="Cost">
+                $1 a month at least. $0.01 for each GB stored in one region. $0.01 for each GB read in Europe and North
+                America, and up to $0.06 elsewhere. Requests are not charged
+              </td>
+              <td role="cell" data-label="Free allowance">
+                No free tier. A trial of 14 days, with no card. Then the $1 a month minimum
+              </td>
+              <td role="cell" data-label="Limits that matter">Needs a pull zone in front of the storage zone</td>
+              <td role="cell" data-label="A small site, a month">About $1</td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">
+                <a href="https://docs.digitalocean.com/products/spaces/details/pricing/">DigitalOcean Spaces</a> (not
+                tried)
+              </th>
+              <td role="cell" data-label="Cost">
+                $5 a month at least. Then $0.02 for each GiB stored over 250 GiB, and $0.01 for each GiB read over 1,024
+                GiB
+              </td>
+              <td role="cell" data-label="Free allowance">
+                No free tier. The $5 a month includes 250 GiB stored and 1,024 GiB read
+              </td>
+              <td role="cell" data-label="Limits that matter">
+                800 operations a second on a new bucket. A file smaller than 4 KiB is billed as 4 KiB
+              </td>
+              <td role="cell" data-label="A small site, a month">$5</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="prose-wide">
+          <h3 id="server">A web server, with SFTP</h3>
+          <p>
+            Ordinary web hosting that you reach
+            <a data-plan="sftp-hosting" href="https://github.com/facetcounter/nntp2/tree/main/plans">with SFTP</a> and
+            an SSH key will do. It costs what the server costs, and its limits are those of whoever runs it.
+            <a href="https://github.com/facetcounter/nntp2/blob/main/README.md#publishing-to-a-web-server-with-sftp"
+              >Publishing to a web server with SFTP</a
+            >
+            in the README says how.
+          </p>
+          <h3 id="firebase">Firebase Hosting</h3>
+          <p>
+            <a data-plan="deploy-hosts" href="https://github.com/facetcounter/nntp2/tree/main/plans"
+              >Firebase Hosting</a
+            >
+            takes your files as a whole website, and nntp2 signs in with a key file from Google. The site must have
+            nothing else on it, because each publish replaces all of it. Firebase keeps older versions of a site. nntp2
+            deletes them after each publish, and warns you when it cannot, because a post that you removed may still be
+            read there. nntp2 has not been tried against the real Firebase Hosting yet: it was written from what the
+            host's documents say.
+            <a href="https://github.com/facetcounter/nntp2/blob/main/README.md#publishing-to-firebase-hosting"
+              >Publishing to Firebase Hosting</a
+            >
+            in the README says how.
+          </p>
+          <p>
+            The Spark plan is free. It has 10 GB of storage, and a file can be 2 GB. For what people read, the
+            <a href="https://firebase.google.com/docs/hosting/usage-quotas-pricing">usage page</a> says 10 GB a month
+            and the <a href="https://firebase.google.com/pricing">pricing page</a> says 360 MB a day. When storage is
+            full you cannot publish, and when too much is read the site is off until the next month. The Blaze plan is
+            pay as you go, with no base fee stated. Over 10 GB, it costs $0.026 for each GB stored and $0.15 for each GB
+            read. A limit on how often you can publish is not stated.
+          </p>
+        </div>
+      </section>
+
+      <section aria-labelledby="not-supported">
+        <h2 id="not-supported">Not supported</h2>
+        <div class="prose-wide">
+          <p>nntp2 cannot publish to these hosts. They are here so that you can compare them.</p>
+        </div>
+        <table class="hosts" role="table" aria-labelledby="other-sites-table">
+          <caption id="other-sites-table">
+            Netlify and Cloudflare Pages
+          </caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Host</th>
+              <th role="columnheader" scope="col">Why not</th>
+              <th role="columnheader" scope="col">Cost</th>
+              <th role="columnheader" scope="col">Limit on publishing</th>
+              <th role="columnheader" scope="col">Other limits</th>
+              <th role="columnheader" scope="col">At the limit</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row"><a href="https://www.netlify.com/pricing/">Netlify</a></th>
+              <td role="cell" data-label="Why not">Not practical for publishing, because each publish costs credits</td>
+              <td role="cell" data-label="Cost">Free, $9 a month (Personal) or $20 a month (Pro)</td>
+              <td role="cell" data-label="Limit on publishing">
+                15 credits for each publish, on every plan. With 300, 1,000 or 3,000 credits a month, that is about 20,
+                66 or 200 publishes. Whether one that needs no build is charged is not stated
+              </td>
+              <td role="cell" data-label="Other limits">
+                Reading uses the same credits: 20 for each GB, and 2 for each 10,000 requests. Accounts from before 4
+                September 2025 are on an older plan, which was not looked up
+              </td>
+              <td role="cell" data-label="At the limit">
+                On the free plan, a hard limit. What happens to the site is not stated. On a paid plan, you can choose
+                to buy more: 500 credits for $5 or 1,500 for $10
+              </td>
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">
+                <a href="https://developers.cloudflare.com/pages/platform/limits/">Cloudflare Pages</a>
+              </th>
+              <td role="cell" data-label="Why not">Not tried</td>
+              <td role="cell" data-label="Cost">Free. The paid price is not stated on the page that was read</td>
+              <td role="cell" data-label="Limit on publishing">
+                500 builds a month on the free plan. Whether a direct upload counts is not stated
+              </td>
+              <td role="cell" data-label="Other limits">
+                20,000 files, or 100,000 on a paid plan. A file can be 25 MiB. 100 projects
+              </td>
+              <td role="cell" data-label="At the limit">Not stated</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section aria-labelledby="sources">
+        <h2 id="sources">Where the figures are from</h2>
+        <div class="prose-wide">
+          <p>All of these were read on 24 December 2026.</p>
+          <ol>
+            <li>
+              GitHub:
+              <a
+                href="https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github"
+                >large files and repositories</a
+              >.
+            </li>
+            <li>
+              Codeberg: <a href="https://docs.codeberg.org/codeberg-pages/">Codeberg Pages</a>,
+              <a href="https://docs.codeberg.org/getting-started/faq/">questions and answers</a>.
+            </li>
+            <li>
+              Firebase Hosting:
+              <a href="https://firebase.google.com/docs/hosting/usage-quotas-pricing">usage and quotas</a>,
+              <a href="https://firebase.google.com/pricing">pricing</a>.
+            </li>
+            <li>
+              Amazon S3: <a href="https://aws.amazon.com/s3/pricing/">S3 pricing</a>,
+              <a href="https://aws.amazon.com/free/">the AWS free plan</a>,
+              <a href="https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.csv"
+                >AWS's price list for S3</a
+              >
+              (a CSV file, published 14 December 2026),
+              <a href="https://aws.amazon.com/s3/faqs/">questions and answers</a>.
+            </li>
+            <li>Gcore: <a href="https://gcore.com/storage">Gcore storage</a>.</li>
+            <li>
+              Google Cloud Storage: <a href="https://cloud.google.com/storage/pricing">storage pricing</a>,
+              <a href="https://docs.cloud.google.com/free/docs/free-cloud-features">the free tier</a>.
+            </li>
+            <li>
+              bunny.net: <a href="https://bunny.net/pricing/">bunny.net pricing</a>,
+              <a href="https://bunny.net/pricing/storage/">storage pricing</a>,
+              <a href="https://bunny.net/pricing/cdn/">CDN pricing</a>.
+            </li>
+            <li>
+              DigitalOcean Spaces:
+              <a href="https://docs.digitalocean.com/products/spaces/details/pricing/">Spaces pricing</a>,
+              <a href="https://docs.digitalocean.com/products/spaces/details/limits/">Spaces limits</a>.
+            </li>
+            <li>
+              Netlify:
+              <a
+                href="https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/credit-based-pricing-plans/"
+                >how credits work</a
+              >, <a href="https://www.netlify.com/pricing/">Netlify pricing</a>.
+            </li>
+            <li>
+              Cloudflare Pages: <a href="https://developers.cloudflare.com/pages/platform/limits/">Pages limits</a>.
+            </li>
+
+            <li>
+              Cloudflare R2: <a href="https://developers.cloudflare.com/r2/pricing/">R2 pricing</a>,
+              <a href="https://developers.cloudflare.com/r2/buckets/public-buckets/">public buckets</a>.
+            </li>
+            <li>Backblaze B2: <a href="https://www.backblaze.com/cloud-storage/pricing">B2 pricing</a>.</li>
+          </ol>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          <a href="https://github.com/facetcounter/nntp2">The code</a> ·
+          <a href="https://github.com/facetcounter/nntp2/blob/main/README.md">README</a> ·
+          <a href="https://github.com/facetcounter/nntp2/blob/main/docs/walkthrough.md">Walkthrough</a> ·
+          <a href="https://github.com/facetcounter/nntp2/blob/main/docs/format.md">Format</a>
+        </p>
+        <p>This page loads nothing from any other site.</p>
+      </div>
+    </footer>
+    <script type="module" src="./hosting.tsx"></script>
+  </body>
+</html>

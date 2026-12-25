@@ -1,5 +1,5 @@
 /** Where you publish: what the place is, a test of it, moving to another address, and while that goes on, who has not followed and ending it. */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { githubRepository } from "../../src/githubaddress.ts";
 import { MOVE_NOTE, oldPlaceNote, OTHERS_NOTE, reminder } from "../../src/moving.ts";
 import type { Left, MovedRepository, MovingView, Status as You } from "../types.ts";
@@ -19,8 +19,11 @@ import { Field } from "./ui/Field.tsx";
 import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PLACES, type PlaceKind, repositoryName } from "./Profile.tsx";
+import { connectHost, ConnectPlace, UnusedBuckets } from "./ConnectPlace.tsx";
 import { NO_SFTP, SftpFields, sftpRequest } from "./SftpPlace.tsx";
-import { NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
+import { SignIn } from "./SignIn.tsx";
+import { SITE_KEY, SiteHint } from "./SitePlace.tsx";
+import { BUCKET_KEY, NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
 import { Choice, Choices } from "./ui/Choices.tsx";
 import { Section } from "./ui/Section.tsx";
 import { Status } from "./ui/Status.tsx";
@@ -56,7 +59,20 @@ export function Place({ status }: { status: You }) {
           {destination.signIn !== "none" && <> It signs in with {destination.signsInWith}.</>}
         </p>
       )}
+      {destination?.signInOf !== undefined && (
+        <SignIn
+          of={destination.signInOf}
+          change={
+            "firebase" in destination.signInOf
+              ? "Change the key file"
+              : destination.signIn === "token"
+                ? "Change the token"
+                : "Change the key"
+          }
+        />
+      )}
       <TestPlace />
+      <UnusedBuckets />
       <Notice>{ended !== undefined && moving === undefined && oldPlaceNote(ended)}</Notice>
       {location === undefined ? null : moving !== undefined ? (
         <Moving status={status} moving={moving} to={location} onEnded={setEnded} />
@@ -132,11 +148,15 @@ function TestPlace() {
  * with the boxes of each answer. GitHub is left out for someone who is there:
  * its answer is the repository they have. Codeberg is left out: a move makes a
  * repository on GitHub alone, and one made on Codeberg is a git repository of
- * your own.
+ * your own. Firebase Hosting is left out for someone who is there.
  */
 function MoveForm({ status }: { status: You }) {
+  const now = status.destination?.signInOf;
   const answers = PLACES.filter(
-    ([of]) => of !== "codeberg" && (of !== "github" || githubRepository(status.location ?? "") === undefined),
+    ([of]) =>
+      of !== "codeberg" &&
+      !(now !== undefined && of in now) &&
+      (of !== "github" || githubRepository(status.location ?? "") === undefined),
   );
   const [kind, setKind] = useState<PlaceKind>(answers[0]![0]);
   const [name, setName] = useState(repositoryName(status.profile?.handle ?? ""));
@@ -145,6 +165,9 @@ function MoveForm({ status }: { status: You }) {
   const [files, setFiles] = useState(NO_STATIC);
   const [server, setServer] = useState(NO_SFTP);
   const move = useMoveRepository();
+  const form = useId();
+  const account = connectHost(kind);
+  const samePlaceKey = now !== undefined && "name" in now && now.name === BUCKET_KEY.name;
   const typed = (label: string, value: string, set: (v: string) => void, placeholder: string, required = true) => (
     <Field label={label}>
       {(control) => (
@@ -164,11 +187,13 @@ function MoveForm({ status }: { status: You }) {
       <summary>Move to another place</summary>
       <p>{MOVE_NOTE}</p>
       <form
+        id={form}
         onSubmit={(e) => {
           e.preventDefault();
           if (kind === "github") move.mutate({ name: name.trim() });
           else if (kind === "static") move.mutate(staticRequest(files));
           else if (kind === "sftp") move.mutate(sftpRequest(server));
+          else if (kind === "firebase") move.mutate({ firebase: true });
           else move.mutate({ location: location.trim(), ...(push.trim() === "" ? {} : { push: push.trim() }) });
         }}
       >
@@ -196,7 +221,9 @@ function MoveForm({ status }: { status: You }) {
           </>
         ) : kind === "sftp" ? (
           <SftpFields value={server} onChange={setServer} />
-        ) : (
+        ) : kind === "firebase" ? (
+          <SiteHint />
+        ) : account !== undefined ? null : (
           <>
             <Hint>
               Make the new repository first, on any git host. It has to be public and empty. For a repository that you
@@ -212,13 +239,32 @@ function MoveForm({ status }: { status: You }) {
             )}
           </>
         )}
-        <ErrorText error={move.error} />
-        <Actions>
-          <Button type="submit" disabled={move.isPending}>
-            {move.isPending ? "Moving…" : "Move and publish"}
-          </Button>
-        </Actions>
       </form>
+      {kind === "firebase" && <SignIn of={SITE_KEY} />}
+      {kind === "static" && files.kind === "bucket" && (
+        <>
+          <SignIn of={BUCKET_KEY} />
+          {samePlaceKey && (
+            <Hint>
+              The place you publish to now signs in with this key too, and goes on getting what you publish until you
+              end the move. Change it only to a key that works for both.
+            </Hint>
+          )}
+        </>
+      )}
+      {account !== undefined ? (
+        // It has a form of its own, which cannot be in the one above.
+        <ConnectPlace key={account} id={`${form}-${account}`} hidden={false} host={account} moves />
+      ) : (
+        <>
+          <ErrorText error={move.error} />
+          <Actions>
+            <Button type="submit" form={form} disabled={move.isPending}>
+              {move.isPending ? "Moving…" : "Move and publish"}
+            </Button>
+          </Actions>
+        </>
+      )}
     </details>
   );
 }

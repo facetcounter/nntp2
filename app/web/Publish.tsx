@@ -80,7 +80,9 @@ export function SyncBar() {
   const chooseWhen = useWhenToPublish();
   // Each dialog closes the list, and what was pressed in it, so the focus goes back to what opens the list.
   const { opener } = usePanelFocus(removing !== undefined || discarding);
-  const pending = state !== undefined && (state.changes.length + state.unpushed > 0 || state.moving?.behind === true);
+  const pending =
+    state !== undefined &&
+    (state.changes.length + state.unpushed > 0 || state.moving?.behind === true || state.olderCopies === true);
   const stopped = state !== undefined && state.problems.length > 0;
   const last = list && lastFetched(list);
   // Only while pressing one would do something. Published at once, something waits only after a publish that
@@ -575,5 +577,6 @@ export function summary(state: PublishState): string {
   if (n > 0) return `${n} change${n === 1 ? "" : "s"} not published`;
   if (state.unpushed > 0) return `${state.unpushed} commit${state.unpushed === 1 ? "" : "s"} not pushed`;
   if (state.moving?.behind) return "Your old place is behind";
+  if (state.olderCopies) return "Older copies of your site are still there";
   return "Everything is published";
 }

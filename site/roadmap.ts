@@ -74,6 +74,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "connection-line": "Identity and connections",
   "easier-connections": "Identity and connections",
   "share-connection": "Identity and connections",
+  "two-way-connections": "Identity and connections",
   connections: "Identity and connections",
   disconnect: "Identity and connections",
   pull: "Identity and connections",
@@ -112,11 +113,11 @@ export const THEMES: Readonly<Record<string, string>> = {
 
   "where-you-publish": "Hosting and reach",
   "git-hosts": "Hosting and reach",
-  "own-git-server": "Hosting and reach",
   "move-host": "Hosting and reach",
   "static-hosting": "Hosting and reach",
   "browser-reader": "Hosting and reach",
   "index-json": "Hosting and reach",
+  "signed-index": "Hosting and reach",
   "blob-storage": "Hosting and reach",
   "env-file": "Hosting and reach",
   site: "Hosting and reach",
@@ -126,6 +127,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   windows: "Hosting and reach",
   "desktop-app": "Hosting and reach",
   "without-node": "Hosting and reach",
+  "key-in-the-browser": "Hosting and reach",
 
   "local-app": "The app",
   "app-layout": "The app",
@@ -141,6 +143,7 @@ export const THEMES: Readonly<Record<string, string>> = {
 
   ethics: "The project",
   funding: "The project",
+  "getting-users": "The project",
 };
 
 /** Markdown reduced to text: a link becomes its words, and emphasis marks go. Backticks stay. */

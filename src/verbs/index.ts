@@ -12,6 +12,7 @@ import {
   connectionShow,
   connectionTroubleshoot,
 } from "./connection.ts";
+import { repositoryConnect } from "./connect.ts";
 import { feedSearch, feedShow } from "./feed.ts";
 import { fileGet, fileRemove } from "./file.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./ghost.ts";
@@ -40,6 +41,7 @@ import {
   repositoryUpgrade,
   repositoryVerify,
 } from "./repository.ts";
+import { signInFind, signInList, signInSet } from "./signin.ts";
 import type { Verb } from "./verb.ts";
 import { voteCreate } from "./vote.ts";
 
@@ -57,6 +59,10 @@ export const VERBS: readonly Verb[] = [
   repositoryDiscard,
   repositorySet,
   repositoryMove,
+  repositoryConnect,
+  signInSet,
+  signInList,
+  signInFind,
   connectionList,
   connectionShow,
   connectionFind,

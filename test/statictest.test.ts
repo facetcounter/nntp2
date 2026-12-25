@@ -5,7 +5,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { brian, computer, host, inFolder, LOCATION } from "./statichost.ts";
 
-const { TEST_FILE } = await import("../src/own/targettest.ts");
+const { checkTarget, TEST_FILE } = await import("../src/own/targettest.ts");
+const { keepTarget } = await import("../src/own/target.ts");
 const { updateOwnProfile } = await import("../src/own/profile.ts");
 const { repositoryTest } = await import("../src/verbs/repository.ts");
 const { tempDir } = await import("./helpers.ts");
@@ -84,6 +85,24 @@ test("the test names settings that are missing, and a computer that is behind", 
     "what was published can still be read",
   );
   assert.match(missing.checks[1]!.fix!, /git config --get-regexp nntp2/);
+});
+
+test("the advice for a bucket names the key that it uses, and no other", async (t) => {
+  const { me } = await brian();
+  const bucket = { endpoint: "https://s3.example.com", region: "auto", bucket: "b", prefix: "", publicRead: false };
+  await keepTarget(me, { kind: "s3", ...bucket, signIn: "WORK" });
+  process.env["NNTP2_WORK_KEY_ID"] = "id";
+  process.env["NNTP2_WORK_SECRET"] = "x";
+  t.after(() => {
+    delete process.env["NNTP2_WORK_KEY_ID"];
+    delete process.env["NNTP2_WORK_SECRET"];
+  });
+  t.mock.method(globalThis, "fetch", () => Promise.resolve(new Response("", { status: 403 })));
+  const checks = await checkTarget(me, LOCATION, undefined);
+  const { result, fix } = checks.find((c) => c.name === "You can publish to it")!;
+  assert.equal(result, "problem");
+  assert.match(fix!, /nntp2 sign-in set --bucket WORK"/);
+  assert.doesNotMatch(checks.map((c) => c.fix).join("\n"), /--bucket"|S3/);
 });
 
 test("on a static host the key is ignored with no file that would wait to be published", async () => {

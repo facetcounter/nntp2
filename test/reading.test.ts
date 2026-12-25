@@ -73,7 +73,9 @@ test("an address is read over HTTPS on GitHub and as it is written elsewhere, wh
     assert.equal(asked(anonymousEnv(location, env), location), location);
   }
   for (const location of [HTTPS, "https://gitlab.com/a/b.git"]) {
-    assert.doesNotMatch(JSON.stringify(anonymousEnv(location, env)), /secret|NNTP2_(GITHUB|HOST)_TOKEN/);
+    // Without PATH, which can have any word in it, such as the name of the folder that this runs in.
+    const given = { ...anonymousEnv(location, env), PATH: "" };
+    assert.doesNotMatch(JSON.stringify(given), /secret|NNTP2_(GITHUB|HOST)_TOKEN/);
   }
   assert.equal(env.NNTP2_GITHUB_TOKEN, "secret", "a push still has it");
 });

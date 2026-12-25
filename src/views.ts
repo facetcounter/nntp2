@@ -60,6 +60,60 @@ export interface Destination {
   readonly signIn: "token" | "ssh" | "git" | "key" | "none";
   /** The same, in words. */
   readonly signsInWith: string;
+  /** Which sign-in that is, for a `token` or a `key`, which can be a key file. */
+  readonly signInOf?: SignInOf;
+}
+
+/**
+ * What a sign-in is for: a git host, a bucket by the name that the user gave its key, or a site at
+ * Firebase Hosting, by the name of its key file.
+ */
+export type SignInOf = { readonly host: string } | { readonly name: string } | { readonly firebase: string };
+
+/** A sign-in that nntp2 has. Never holds any part of a value. */
+export type SignIn = SignInOf & {
+  /** The names of its lines in `.env`. */
+  readonly lines: readonly string[];
+  /** Where it comes from. One that is set in the environment wins over `.env`. */
+  readonly from: ".env" | "environment";
+};
+
+export interface SignIns {
+  readonly signIns: readonly SignIn[];
+  /** The lines that the environment nntp2 was started with sets, also to nothing. `sign-in set` refuses to change them. */
+  readonly fixed?: readonly string[];
+  /** Why the tokens for git hosts other than GitHub cannot be read. They are then not in the list. */
+  readonly problem?: string;
+}
+
+/** A sign-in that another tool left on this computer. Nothing of it but its name was kept. */
+export interface FoundSignIn {
+  /** How a place names it, such as `aws-profile:default`. */
+  readonly signIn: string;
+  /** What the tool calls it. */
+  readonly name: string;
+  /** Why nntp2 cannot sign in with it. */
+  readonly problem?: string;
+}
+
+export interface FoundSignIns {
+  readonly found: readonly FoundSignIn[];
+}
+
+/** What connecting an account did so far, or in all. */
+export interface ConnectSteps {
+  /** The steps that are done, and the one that it stopped at. */
+  readonly checks: readonly Check[];
+}
+
+/** What `repository connect` gives: the user's status, and what was done at the host. */
+export interface ConnectedRepository extends Status, ConnectSteps {
+  /** The name of the sign-in. One that was pasted is kept by now, also beside a `question`. */
+  readonly signIn: string;
+  /** Set when nothing was made or changed at the host yet. `confirm`, with the `signIn`, is a yes. */
+  readonly question?: string;
+  /** Buckets that nntp2 made at a host in an earlier try, and that nothing uses. */
+  readonly unused?: readonly string[];
 }
 
 /** A move that is going on. What the user publishes goes to `location` in `Status`, and to the old place too. */
@@ -350,6 +404,11 @@ export interface PublishState {
     /** Whether the old place lacks something that the new one has. A publish then has that to send, if nothing else. */
     readonly behind: boolean;
   };
+  /**
+   * Set while older copies of the site, with removed posts in them, could not be deleted at a host that takes a whole
+   * site at once. A publish then has that to do, if nothing else.
+   */
+  readonly olderCopies?: true;
 }
 
 /** What removing an image gives: what is not published now, and whether the image was. */

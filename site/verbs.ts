@@ -45,7 +45,7 @@ export const VERBS: readonly Verb[] = [
   {
     name: "repository init",
     changes: true,
-    does: "Clones a content repository that you made yourself, on any git host, and makes git ignore the key file. The address people read you at and the one you push to can differ. It can also set up a folder, an S3 bucket or a web server with SFTP to publish your files to, with no git host.",
+    does: "Clones a content repository that you made yourself, on any git host, and makes git ignore the key file. The address people read you at and the one you push to can differ. It can also set up a folder, an S3 bucket, a web server with SFTP or Firebase Hosting to publish your files to, with no git host.",
   },
   {
     name: "repository verify",
@@ -91,6 +91,27 @@ export const VERBS: readonly Verb[] = [
     changes: true,
     context: "publishing",
     does: "Copies what you have published to another place, of any kind, and signs its address into your profile, so that people can follow you. What you publish goes to both places until you end the move.",
+  },
+  {
+    name: "repository connect",
+    changes: true,
+    context: "publishing",
+    does: "Makes a bucket in an account that you have at Amazon S3, Gcore or DigitalOcean, lets anyone read it, tests it, and publishes there. It asks before it makes a bucket at Amazon public, and never deletes anything there.",
+  },
+  {
+    name: "sign-in set",
+    changes: true,
+    does: "Keeps the token for a git host, the key for a bucket, or the path of a key file for Firebase Hosting, in a file on your machine, so that you can publish there. It asks for it without showing it, and refuses your private key.",
+  },
+  {
+    name: "sign-in list",
+    changes: false,
+    does: "Lists the tokens and keys that nntp2 has, by the name of the host or the key, and shows no part of any of them.",
+  },
+  {
+    name: "sign-in find",
+    changes: false,
+    does: "Lists the profiles that Amazon's command-line tool has on your machine, by name, with those that nntp2 cannot use and why.",
   },
   {
     name: "connection list",

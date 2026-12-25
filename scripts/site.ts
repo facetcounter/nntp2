@@ -22,6 +22,7 @@ const plansDir = path.join(root, "plans");
 export const PAGES: readonly string[] = [
   "index.html",
   "verbs.html",
+  "hosting.html",
   "cryptography.html",
   "groups.html",
   "roadmap.html",

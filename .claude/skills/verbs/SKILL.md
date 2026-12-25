@@ -60,10 +60,11 @@ the local app's API are two ways to call them, and a script is a third.
    from a file path and a route takes it in the body, and both hand the
    verb bytes.
 3. Every verb has a command and a route. A verb with only one is a thing
-   that a script or the app cannot do. Three routes are
+   that a script or the app cannot do. Four routes are
    no verb, because they are about the process that answers, and a command is a
    process of its own: `GET /api/server` says when it started and whether its
    code has changed since, `GET /api/ghost/progress` how far a check has got,
+   `GET /api/repository/connecting` which steps of connecting an account are done,
    and `POST /api/ghost/hide` makes it forget what a check of a post found, and
    what lookups in its thread found.
 4. The command is `nntp2 <thing> <action>`. The action is a word, never an

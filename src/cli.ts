@@ -5,9 +5,11 @@
  * result for a person. What a verb does is in the verb.
  */
 import fs from "node:fs/promises";
+import path from "node:path";
 import { createInterface } from "node:readline/promises";
+import { Writable } from "node:stream";
 import { parseArgs } from "node:util";
-import { config, root } from "./config.ts";
+import { config, root, startEnv } from "./config.ts";
 import { DISCONNECTED } from "./connections.ts";
 import { shellHere } from "./files.ts";
 import { separateAddresses } from "./githubaddress.ts";
@@ -72,6 +74,9 @@ import { offerCreate, offerEdit, offerList } from "./verbs/offer.ts";
 import { photoCreate } from "./verbs/photo.ts";
 import { postCreate } from "./verbs/post.ts";
 import { resultCreate } from "./verbs/result.ts";
+import { ABOUT_HOST, CONNECT_HOSTS, isConnectHost, unusedNote } from "./connect/hosts.ts";
+import { repositoryConnect } from "./verbs/connect.ts";
+import { signInFind, signInList, signInSet } from "./verbs/signin.ts";
 import { voteCreate } from "./verbs/vote.ts";
 import { reactionCreate, reactionRemove } from "./verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "./verbs/acknowledgement.ts";
@@ -181,7 +186,7 @@ function command<
     readonly asks?: (result: Result, given: Given<Arg, O, Last>) => Promise<object | undefined | false>;
     readonly print: (result: Result, given: Given<Arg, O, Last>) => void | Promise<void>;
     /** For a verb that does not sign the profile each time: whether it did. */
-    readonly signed?: (given: Given<Arg, O, Last>) => boolean;
+    readonly signed?: (given: Given<Arg, O, Last>, result: Result) => boolean;
     /** Why the command fails although the verb gave a result. */
     readonly failed?: (result: Result) => string | undefined;
     /** Whether there was nothing to change, so that nothing is said about publishing it. */
@@ -197,7 +202,7 @@ function command<
       const given = parse<Arg, O, Last>(args, how.args ?? [], how.options, how.last, how.joined);
       const input = how.read === undefined ? given : await how.read(given, json);
       if (input === undefined) return;
-      const paths = { ...config, root };
+      const paths = { ...config, root, startEnv };
       let result = await verb.run(paths, check(verb, input));
       // With --json nothing is asked, and the question is in what is printed. With --yes there is an answer already.
       const answered = (given as { readonly yes?: unknown }).yes === true;
@@ -209,7 +214,7 @@ function command<
       else await how.print(result, given);
       const failure = how.failed?.(result);
       if (failure !== undefined) throw new Error(failure);
-      if (verb.publishes === "profile" && how.signed?.(given) !== false) await publishProfile(json);
+      if (verb.publishes === "profile" && how.signed?.(given, result) !== false) await publishProfile(json);
       // Also when nothing changed: something can still wait from the last time.
       if (verb.publishes === "content" && isAtOnce()) await publishAtOnce(json, how.unchanged?.(result) === true);
     },
@@ -229,10 +234,10 @@ async function publishProfile(json: boolean): Promise<void> {
   }
 }
 
-/** Says `done`, and what to know when the old place of a user who is moving did not get it. */
-function sayPublished(done: string, { moving, warnings }: PublishState): void {
+/** Says `done`, and what to know when the old place of a user who is moving did not get it, or older copies are left. */
+function sayPublished(done: string, { moving, olderCopies, warnings }: PublishState): void {
   say(done);
-  if (moving?.behind === true) for (const w of warnings) say(`warning: ${w}`);
+  if (moving?.behind === true || olderCopies) for (const w of warnings) say(`warning: ${w}`);
 }
 
 /**
@@ -330,6 +335,37 @@ async function withText(verb: Verb, rest: object, message: string | undefined): 
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
   return { ...rest, text: Buffer.concat(chunks).toString("utf8") };
+}
+
+/**
+ * Asks for a secret for each of `labels`, without showing what is typed. With
+ * no terminal, reads one from each line of standard input.
+ */
+async function secretLines(labels: readonly string[], json: boolean): Promise<string[]> {
+  const asks = process.stdin.isTTY;
+  if (asks && json) throw new UsageError("--json does not ask. Give it on standard input.");
+  const nowhere = new Writable({ write: (_chunk, _encoding, done) => done() });
+  const rl = createInterface({ input: process.stdin, output: nowhere, terminal: asks, historySize: 0 });
+  try {
+    // One reader for all of them, so that two lines pasted at once are both read.
+    const lines = rl[Symbol.asyncIterator]();
+    const given: string[] = [];
+    for (const label of labels) {
+      if (asks) process.stderr.write(`${label}: `);
+      const { value, done } = await lines.next();
+      if (asks) process.stderr.write("\n");
+      if (done === true) throw new UsageError(`nothing was given for: ${label}. Nothing was kept.`);
+      given.push(value);
+    }
+    if (asks) return given;
+    for (let next = await lines.next(); next.done !== true; next = await lines.next()) {
+      if (next.value.trim() !== "")
+        throw new UsageError(`give ${labels.length === 1 ? "one line" : "two lines"} and no more. Nothing was kept.`);
+    }
+    return given;
+  } finally {
+    rl.close();
+  }
 }
 
 /**
@@ -479,7 +515,7 @@ function sayYourConnections(listed: Connections): void {
 }
 
 const isPublished = (state: PublishState) =>
-  state.changes.length === 0 && state.unpushed === 0 && state.moving?.behind !== true;
+  state.changes.length === 0 && state.unpushed === 0 && state.moving?.behind !== true && !state.olderCopies;
 
 /** The warning of each section of what is not published. */
 const WARNINGS: Readonly<Record<Section, string>> = { public: WARNING, private: PRIVATE_WARNING };
@@ -969,13 +1005,14 @@ const TARGET_OPTIONS = {
   port: { type: "string" },
   user: { type: "string" },
   folder: { type: "string" },
+  firebase: { type: "boolean" },
 } as const;
 
 /** The places that `repository init` and `repository move` take. */
 const PLACE_USAGE =
   "<git-url> [--push <git-url>] | <files+https-url> --directory <path> | <files+https-url> --endpoint <url> " +
   "--region <r> --bucket <b> [--prefix <p>] [--sign-in <NAME>] [--public-read] | <files+https-url> --host <h> " +
-  "[--port <n>] --user <u> --folder <path>";
+  "[--port <n>] --user <u> --folder <path> | [<files+https-url>] --firebase [--sign-in <NAME>]";
 
 /** The options of a target as a verb takes them. */
 function targetInput<T extends { readonly "sign-in"?: string; readonly "public-read"?: boolean }>({
@@ -1053,7 +1090,7 @@ const COMMANDS: readonly Command[] = [
   }),
   command(repositoryInit, {
     does: "clone a content repository that you made yourself into me/, or set up a static host",
-    args: ["location"],
+    last: "location",
     options: { push: { type: "string" }, ...TARGET_OPTIONS },
     usage: PLACE_USAGE,
     read: (given) => Promise.resolve(targetInput(given)),
@@ -1159,6 +1196,62 @@ const COMMANDS: readonly Command[] = [
     failed: ({ question }) =>
       question === undefined ? undefined : `nothing was changed. ${question} Pass --yes to do that.`,
   }),
+  command(repositoryConnect, {
+    does: "make a bucket in an account you have, let anyone read it, and publish there. It asks for the key or the token",
+    args: ["host"],
+    options: {
+      region: { type: "string" },
+      "sign-in": { type: "string" },
+      handle: { type: "string" },
+      "make-public": { type: "boolean" },
+      yes: { type: "boolean" },
+    },
+    usage: `<${CONNECT_HOSTS.join(" | ")}> --region <r> [--sign-in <NAME | aws-profile:<profile>>] [--handle <h>] [--make-public] [--yes]`,
+    async read({ host, "sign-in": signIn, "make-public": makePublic, yes, ...more }, json) {
+      const about = isConnectHost(host) ? ABOUT_HOST[host] : undefined;
+      // `--yes` is for the move alone, which is asked before anyone has read the question of Amazon.
+      const input = { host, ...more, confirm: makePublic === true };
+      const isToken = about?.signsInWith === "token";
+      const none = isToken ? { token: "-" } : { keyId: "-", secret: "-" };
+      check(repositoryConnect, { ...input, ...(signIn === undefined ? none : { signIn }) });
+      if ((await identityShow.run(config)).stage !== "no-repo" && yes !== true) {
+        if (json) throw new UsageError("--json does not ask. Pass --yes to move.");
+        say(MOVE_NOTE);
+        if (!(await agrees("Move?", "move"))) {
+          say("Nothing was changed.");
+          return undefined;
+        }
+      }
+      if (signIn !== undefined) return { ...input, signIn };
+      if (process.stdin.isTTY) say(`${about!.allow}\n${about!.page}`);
+      if (isToken) return { ...input, token: (await secretLines([`Token for ${about.name}`], json))[0] };
+      const [keyId, secret] = await secretLines(["Key id", "Secret"], json);
+      return { ...input, keyId, secret };
+    },
+    async asks({ question, signIn }, { host, region, handle }) {
+      // With no terminal, `failed` gives the question.
+      if (question === undefined || !process.stdin.isTTY) return undefined;
+      const again = { host, region, signIn, confirm: true, ...(handle === undefined ? {} : { handle }) };
+      if (await agrees(question, "make a public bucket")) return again;
+      say("Nothing was made or changed there.");
+      return false;
+    },
+    signed: (_, { moving, question }) => moving !== undefined && question === undefined,
+    print(status) {
+      if (status.question !== undefined) return;
+      const { checks, unused, moving } = status;
+      sayChecks(`Connected ${status.location}:`, checks);
+      if (unused !== undefined) {
+        say(unusedNote(unused));
+      }
+      if (moving === undefined) sayNext(status);
+      else say(`You publish there now, and at ${moving.from} too until you end the move.`);
+    },
+    failed: ({ question, signIn }) =>
+      question === undefined
+        ? undefined
+        : `nothing was made there. ${question} Pass --make-public and --sign-in ${signIn} to do that.`,
+  }),
   command(repositoryDiscard, {
     does: "put your content back to what you last published",
     options: { yes: { type: "boolean" } },
@@ -1174,6 +1267,56 @@ const COMMANDS: readonly Command[] = [
       publish === "at-once" ? confirmAtOnce(yes === true, json) : { ...(publish === undefined ? {} : { publish }) },
     print: ({ publishes }) =>
       say(publishes === "at-once" ? "Everything you do is published at once from now on." : NOT_PUBLISHED),
+  }),
+
+  command(signInSet, {
+    does: "keep the token for a git host, or the key for a bucket, in .env. It asks for it, and does not show it. For Firebase Hosting, keep the path of the key file",
+    last: "host",
+    options: { bucket: { type: "boolean" }, "key-file": { type: "string" } },
+    usage: "<host> | --bucket [<name>] | --key-file <path> [<name>]",
+    async read({ host, bucket, "key-file": keyFile }, json) {
+      if (bucket === true && keyFile !== undefined) throw new UsageError("give one of --bucket and --key-file");
+      // A path is no secret. It starts in the directory where the command was run.
+      if (keyFile !== undefined) return { firebase: host ?? "FIREBASE", keyFile: keyFile && path.resolve(keyFile) };
+      if (bucket === true) {
+        const of = host === undefined ? {} : { name: host };
+        check(signInSet, { ...of, keyId: "-", secret: "-" });
+        const [keyId, secret] = await secretLines(["Key id", "Secret"], json);
+        return { ...of, keyId, secret };
+      }
+      if (host === undefined) throw new UsageError("give the host, such as codeberg.org, or --bucket or --key-file");
+      check(signInSet, { host, token: "-" });
+      const [token] = await secretLines([`Token for ${host}`], json);
+      return { host, token };
+    },
+    print(_, { host, bucket, "key-file": keyFile }) {
+      if (keyFile !== undefined) say("That is a key file. Its path is in .env now. Leave the file where it is.");
+      else say(bucket === true ? `Kept the key ${host ?? "S3"} in .env.` : `Kept the token for ${host} in .env.`);
+      say("If the app is running, start it again.");
+    },
+  }),
+  command(signInFind, {
+    does: "list the profiles that Amazon's command-line tool has on this computer, by name alone",
+    print({ found }) {
+      if (found.length === 0) say("There are none.");
+      for (const { signIn, problem } of found) {
+        say(problem === undefined ? signIn : `${signIn}  cannot be used: ${problem}`);
+      }
+    },
+  }),
+  command(signInList, {
+    does: "list the tokens and keys that nntp2 has, by name alone",
+    print({ signIns, problem }) {
+      if (signIns.length === 0) say("There are none.");
+      for (const s of signIns) {
+        const lines = s.lines.join(" and ");
+        const from = s.from === ".env" ? `in .env, as ${lines}` : `set in the environment, as ${lines}`;
+        if ("host" in s) say(`the token for ${s.host}: ${from}`);
+        else if ("firebase" in s) say(`the key file ${s.firebase} for Firebase Hosting: ${from}`);
+        else say(`the key ${s.name}: ${from}`);
+      }
+      if (problem !== undefined) say(`warning: ${problem}`);
+    },
   }),
 
   command(connectionList, { does: "list your connections and their copies", print: sayYourConnections }),

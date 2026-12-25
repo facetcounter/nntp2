@@ -73,6 +73,6 @@ test("on Windows, there is no key file when its permissions cannot be set", only
   const before = process.env["SystemRoot"];
   t.after(() => (process.env["SystemRoot"] = before));
   process.env["SystemRoot"] = tempDir("no-programs");
-  await assert.rejects(createKeyFile(me, keyFile), /readable by you alone, so no key was written/);
+  await assert.rejects(createKeyFile(me, keyFile), /readable by you alone, so nothing was written/);
   assert.equal(fs.existsSync(keyFile), false);
 });

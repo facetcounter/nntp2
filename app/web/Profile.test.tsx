@@ -79,6 +79,10 @@ describe("setting up", () => {
       "A git repository you made yourself",
       "A bucket or a web server",
       "A web server, with SFTP",
+      "Firebase Hosting",
+      "Amazon S3",
+      "Gcore",
+      "DigitalOcean Spaces",
     ]);
     expect(answer("GitHub").checked).toBe(true);
     const handle = screen.getByRole<HTMLInputElement>("textbox", { name: "Handle" });
@@ -103,16 +107,16 @@ describe("setting up", () => {
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Git URL" }).value).toBe("https://example.com/me.git");
   });
 
-  test("Codeberg makes the repository there, and says that it needs a token", async () => {
+  test("Codeberg makes the repository there, and asks for a token first", async () => {
     serve({ status: unready("no-repo") });
     const { user } = show(<Setup status={unready("no-repo")} />);
     await user.type(screen.getByRole("textbox", { name: "Handle" }), "philLapsley");
     await user.click(screen.getByRole("radio", { name: "Codeberg" }));
-    expect(screen.getByText(/NNTP2_HOST_TOKENS=codeberg\.org=/)).toBeDefined();
-    vi.mocked(api.createRepository).mockRejectedValue(new Error("there is no token for codeberg.org in .env"));
+    expect(await screen.findByLabelText("Token for codeberg.org")).toBeDefined();
+    vi.mocked(api.createRepository).mockRejectedValue(new Error("there is no token for codeberg.org"));
     await user.click(screen.getByRole("button", { name: "Make my repository" }));
     expect(api.createRepository).toHaveBeenCalledExactlyOnceWith({ name: "philLapsley-nntp2", host: "codeberg.org" });
-    expect((await screen.findByRole("alert")).textContent).toBe("there is no token for codeberg.org in .env");
+    expect((await screen.findByRole("alert")).textContent).toBe("there is no token for codeberg.org");
   });
 
   test("the handle typed first is there when the profile is made, whatever the repository is called", async () => {
@@ -124,11 +128,10 @@ describe("setting up", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Handle").value).toBe("brianKantor");
   });
 
-  test("a bucket or a folder can be set up instead, and the page never asks for the key", async () => {
+  test("a bucket or a folder can be set up instead, with the same form", async () => {
     serve({ status: unready("no-repo") });
     const { user } = show(<Setup status={unready("no-repo")} />);
     await user.click(screen.getByRole("radio", { name: "A bucket or a web server" }));
-    expect(screen.queryByLabelText(/secret/i)).toBeNull();
     const type = (label: string, text: string) => user.type(screen.getByRole("textbox", { name: label }), text);
     await type("Address people read you at", "files+https://pub.example.com/ ");
     await type("Endpoint", "https://s3.example.com");

@@ -37,7 +37,7 @@ export interface S3Settings {
   readonly bucket: string;
   /** What the name of every file in the bucket starts with: empty, or ending with `/`. */
   readonly prefix: string;
-  /** The name of the sign-in, which is part of the names of the two secrets. */
+  /** The name of the sign-in: part of the names of the two secrets in `.env`, or `aws-profile:<profile>`. */
   readonly signIn: string;
   /** Whether each file is made public as it is put, for a host with no rule for the whole bucket. */
   readonly publicRead: boolean;
@@ -55,7 +55,20 @@ export interface SftpSettings {
   readonly folder: string;
 }
 
-export type TargetSettings = DirectorySettings | S3Settings | SftpSettings;
+/** A site at a host that takes all of it at once, as `src/deploys/` has them. No `Target` is made of one. */
+export interface SiteSettings {
+  readonly kind: "firebase";
+  /** The host's id of the site. */
+  readonly site: string;
+  /** The name of the sign-in, which is part of the name of its line. */
+  readonly signIn: string;
+}
+
+/** Where files are put one by one. */
+export type FileSettings = DirectorySettings | S3Settings | SftpSettings;
+export type TargetSettings = FileSettings | SiteSettings;
+
+export const isSite = (settings: TargetSettings): settings is SiteSettings => settings.kind === "firebase";
 
 /** The settings as they are typed or kept. */
 export interface GivenSettings {
@@ -72,11 +85,20 @@ export interface GivenSettings {
   readonly folder?: string | undefined;
 }
 
+/** What the name of a sign-in starts with when it is a profile of Amazon's command-line tool, and is not in `.env`. */
+export const AWS_PROFILE = "aws-profile:";
+
+/** The profile that the sign-in `name` is, or undefined for one that is in `.env`. */
+export function profileOf(name: string): string | undefined {
+  const profile = name.startsWith(AWS_PROFILE) ? name.slice(AWS_PROFILE.length) : "";
+  return /^[A-Za-z0-9_.@+/-]+$/.test(profile) ? profile : undefined;
+}
+
 /** Settings that name no target. The message says what is wrong or missing. */
 export class BadTarget extends Error {}
 
 /** Checks the settings of a target. Throws `BadTarget`, and names those that are missing. */
-export function targetFrom(given: GivenSettings): TargetSettings {
+export function targetFrom(given: GivenSettings): FileSettings {
   const { directory, endpoint, region, bucket, prefix = "", signIn = "S3", publicRead = false } = given;
   const sftp = { host: given.host, user: given.user, folder: given.folder };
   if ([...Object.values(sftp), given.port].some((v) => v !== undefined)) {
@@ -108,8 +130,10 @@ export function targetFrom(given: GivenSettings): TargetSettings {
   if (missing.length > 0) throw new BadTarget(`these settings of the bucket are missing: ${missing.join(", ")}`);
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(bucket!)) throw new BadTarget("that is not the name of a bucket");
   if (!/^[A-Za-z0-9-]+$/.test(region!)) throw new BadTarget("that is not the name of a region");
-  if (!/^[A-Z][A-Z0-9_]*$/.test(signIn)) {
-    throw new BadTarget('the name of a sign-in is capital letters, digits and "_", such as S3');
+  if (!/^[A-Z][A-Z0-9_]*$/.test(signIn) && profileOf(signIn) === undefined) {
+    throw new BadTarget(
+      'the name of a sign-in is capital letters, digits and "_", such as S3, or aws-profile:<profile>',
+    );
   }
   if (/[\p{Cc}\\]/u.test(prefix) || prefix.split("/").some((part) => part === "." || part === "..")) {
     throw new BadTarget("that prefix cannot be part of an address");
@@ -124,6 +148,22 @@ export function targetFrom(given: GivenSettings): TargetSettings {
     signIn,
     publicRead,
   };
+}
+
+/** Checks the settings of a site, as they are kept. */
+export function siteFrom(site = "", signIn = ""): SiteSettings {
+  if (!/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(site))
+    throw new BadTarget("the setting that says which site is yours is missing");
+  return { kind: "firebase", site, signIn: siteSignIn(signIn) };
+}
+
+/** Checks the name of a sign-in for a site. `FIREBASE` is used when none is given. */
+export function siteSignIn(name = ""): string {
+  const signIn = name || "FIREBASE";
+  if (!/^[A-Z][A-Z0-9_]*$/.test(signIn)) {
+    throw new BadTarget('the name of a sign-in is capital letters, digits and "_", such as FIREBASE');
+  }
+  return signIn;
 }
 
 /** The address of the service, with no `/` at the end. */

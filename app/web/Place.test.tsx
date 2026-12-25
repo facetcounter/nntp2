@@ -120,6 +120,10 @@ test("a move asks where the posts should be kept, with the answers of the first 
     "A git repository you made yourself",
     "A bucket or a web server",
     "A web server, with SFTP",
+    "Firebase Hosting",
+    "Amazon S3",
+    "Gcore",
+    "DigitalOcean Spaces",
   ]);
   await user.click(question.getByRole("radio", { name: "A bucket or a web server" }));
   await user.type(
@@ -159,7 +163,7 @@ test("from a bucket, GitHub is an answer, and makes the repository named after t
   const { user } = open(status({ location: "files+https://pub.example.com/" }));
   await user.click(await screen.findByText("Move to another place"));
   const question = within(screen.getByRole("group", { name: "Where should your posts be kept?" }));
-  expect(question.getAllByRole("radio")).toHaveLength(4);
+  expect(question.getAllByRole("radio")).toHaveLength(8);
   const name = screen.getByRole<HTMLInputElement>("textbox", { name: "Name of the repository" });
   expect(name.value).toMatch(/-nntp2$/);
   vi.mocked(api.moveRepository).mockRejectedValueOnce(new Error("no"));
@@ -259,6 +263,17 @@ test("a place that does not say where people read you can still be tested, and h
   expect(button("Test")).toBeDefined();
   expect(screen.queryByText(/^People read you at/)).toBeNull();
   expect(screen.queryByText("Move to another place")).toBeNull();
+});
+
+test("older copies of a site that are left can be deleted by a publish of nothing else", async () => {
+  serve({
+    publish: unpublished({ olderCopies: true, warnings: ["Older copies of your site are still at the host."] }),
+  });
+  vi.mocked(api.publish).mockResolvedValue(unpublished());
+  const { user } = show(<SyncBar />);
+  expect(await screen.findByText(/^Older copies of your site are still there/)).toBeDefined();
+  await user.click(button("Publish"));
+  expect(api.publish).toHaveBeenCalledOnce();
 });
 
 test("what the old place lacks can be published with nothing else, and the question names both places", async () => {

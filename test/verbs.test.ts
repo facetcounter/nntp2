@@ -56,6 +56,8 @@ import {
   repositoryVerify,
 } from "../src/verbs/repository.ts";
 import { methodOf, NotFound, type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
+import { repositoryConnect } from "../src/verbs/connect.ts";
+import { signInFind, signInList, signInSet } from "../src/verbs/signin.ts";
 import { FORMAT } from "../src/signed.ts";
 import { profilePath, readOwnProfile, writeOwnProfile } from "../src/own/profile.ts";
 import type { Connection } from "../src/profile.ts";
@@ -676,7 +678,7 @@ test("every verb has its own name, one command, and one route with the right met
   const paths = { meDir, keyFile: path.join(meDir, "identity.key"), connectionsDir: tempDir("connections") };
   const all = nntp2(paths);
   assert.equal(all.status, 2);
-  const listed = [...all.err.matchAll(/^ {2}nntp2 (\w+ \w+)/gm)].map((m) => m[1]);
+  const listed = [...all.err.matchAll(/^ {2}nntp2 ([\w-]+ \w+)/gm)].map((m) => m[1]);
   assert.deepEqual([...listed].sort(), [...names].sort());
 
   await withApi(paths, async (call) => {
@@ -702,7 +704,12 @@ test("every call that the front end makes is a verb's route, with the right meth
   });
   for (const call of Object.values(api) as ((input: object) => Promise<unknown>)[]) await call({});
   // The routes that are no verbs: they are about the process that answers.
-  const process = ["GET /api/server", "GET /api/ghost/progress", "POST /api/ghost/hide"];
+  const process = [
+    "GET /api/server",
+    "GET /api/ghost/progress",
+    "GET /api/repository/connecting",
+    "POST /api/ghost/hide",
+  ];
   const routes = [...process, ...VERBS.map((v) => `${methodOf(v)} /api/${v.thing}/${v.action}`)];
   assert.equal(called.length, Object.keys(api).length);
   for (const call of called) assert.ok(routes.includes(call.split("?")[0]!), call);
@@ -879,6 +886,8 @@ test("a command with --json prints what its route sends", async () => {
   const groups = [groupList, groupPull, groupStop, groupResume, messageCreate];
   // Votes need two people who follow each other, and have tests of their own.
   const votes = [motionCreate, motionList, motionPull, voteCreate, resultCreate];
+  // The sign-ins are in `.env` of the code that runs. test/signin.test.ts runs them on a copy of it.
+  const signIns = [signInSet, signInList, signInFind];
   const noState = [
     fileGet,
     feedSearch,
@@ -892,12 +901,15 @@ test("a command with --json prints what its route sends", async () => {
     ...noState,
     fileRemove,
     repositoryCreate,
+    // It needs a host where the user has an account. test/connect.test.ts has a stand-in for each.
+    repositoryConnect,
     appShow,
     appCheck,
     appUpdate,
     ...ghosts,
     ...groups,
     ...votes,
+    ...signIns,
   ];
   const done = new Set<unknown>([...steps(url).map((s) => s.verb), ...apart]);
   assert.deepEqual(
@@ -977,7 +989,8 @@ test("a command with --json prints what its route sends", async () => {
     }
   });
   // `repository upgrade` signs a profile in an older format again, with the posts, and waits for "Publish" with them.
-  const named = VERBS.filter((v) => v.publishes === "profile");
+  // `repository connect` signs it when it is a move, which test/connect.test.ts tries.
+  const named = VERBS.filter((v) => v.publishes === "profile" && v !== repositoryConnect);
   assert.deepEqual(new Set(named), signs, "each verb that signs the profile says that it is published next");
 });
 
@@ -1142,7 +1155,7 @@ test("a thing with no action, or a wrong one, lists that thing's actions", () =>
     const { status, err } = nntp2(paths, ...args);
     assert.equal(status, 2);
     assert.deepEqual(
-      [...err.matchAll(/^ {2}nntp2 (\w+ \w+)/gm)].map((m) => m[1]),
+      [...err.matchAll(/^ {2}nntp2 ([\w-]+ \w+)/gm)].map((m) => m[1]),
       [
         "connection list",
         "connection find",

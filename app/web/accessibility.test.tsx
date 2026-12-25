@@ -145,6 +145,45 @@ test.each(["A git repository you made yourself", "A bucket or a web server"])("s
   await expectAccessible(container);
 });
 
+test("the form for a token, and what is there in its place once there is one", async () => {
+  serve({ status: unready("no-repo") });
+  const { user, container } = show(<App />);
+  await user.click(await screen.findByRole("radio", { name: "Codeberg" }));
+  await screen.findByLabelText("Token for codeberg.org");
+  await expectAccessible(container);
+  const token = { host: "codeberg.org", lines: ["NNTP2_HOST_TOKENS"], from: ".env" as const };
+  vi.mocked(api.signIns).mockResolvedValue({ signIns: [token] });
+  vi.mocked(api.keepSignIn).mockResolvedValue({ signIns: [token] });
+  await user.type(screen.getByLabelText("Token for codeberg.org"), "x{Enter}");
+  await screen.findByText("Kept the token for codeberg.org.", { selector: "[role=status] *" });
+  await expectAccessible(container);
+});
+
+test("connecting an account, with what was found, the steps that are done and the question", async () => {
+  serve({ status: unready("no-repo") });
+  const { user, container } = show(<App />);
+  await user.click(await screen.findByRole("radio", { name: "Amazon S3" }));
+  vi.mocked(api.findSignIns).mockResolvedValue({
+    found: [
+      { signIn: "aws-profile:default", name: "default" },
+      { signIn: "aws-profile:work", name: "work", problem: "it signs in as a role" },
+    ],
+  });
+  await user.click(screen.getByRole("button", { name: "Look on this computer" }));
+  await expectAccessible(container);
+  await user.click(await screen.findByRole("radio", { name: "The profile default" }));
+  await user.type(screen.getByRole("textbox", { name: "Handle" }), "brianKantor");
+  await user.type(screen.getByRole("combobox", { name: "Region" }), "eu-west-1");
+  const checks = [{ name: "The host knows the sign-in", result: "ok" as const, detail: "You are signed in." }];
+  vi.mocked(api.connectSteps).mockResolvedValue({ checks });
+  const asked = { ...unready("no-repo"), signIn: "aws-profile:default", checks, question: "Go on?" };
+  vi.mocked(api.connectAccount).mockResolvedValue(asked);
+  await user.click(screen.getByRole("button", { name: "Connect" }));
+  await screen.findByRole("dialog", { name: "Make a public bucket?" });
+  await screen.findByText("You are signed in.");
+  await expectAccessible(container);
+});
+
 test("the feed and the connections, with an image, a placeholder and a warning", async () => {
   const { container } = await open();
   expect(container.querySelector(".markdown img"), "the image is shown").not.toBeNull();

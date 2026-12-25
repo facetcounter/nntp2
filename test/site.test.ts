@@ -268,3 +268,24 @@ test("the pages link to each other and load nothing from another site", () => {
     }
   }
 });
+
+test("each cell of a table on the hosting page names its column, for a narrow screen", () => {
+  const html = fs.readFileSync(path.join(siteDir, "hosting.html"), "utf8");
+  const tables = [...html.matchAll(/<table[^]*?<\/table>/g)].map(([table]) => table);
+  assert.equal(tables.length, 3);
+  for (const table of tables) {
+    const columns = [...table.matchAll(/<th role="columnheader" scope="col">([^<]*)<\/th>/g)].map(([, name]) => name);
+    const rows = [...table.matchAll(/<tr role="row">[^]*?<\/tr>/g)].map(([row]) => row).slice(1);
+    assert.ok(rows.length > 0);
+    for (const row of rows) {
+      assert.match(
+        row,
+        /<th role="rowheader" scope="row">\s*<a\s+href="https:/,
+        "a host links to its own page, and other git hosts to the README",
+      );
+      const labels = [...row.matchAll(/<td role="cell" data-label="([^"]*)"/g)].map(([, name]) => name);
+      assert.deepEqual(labels, columns.slice(1));
+      assert.equal(row.match(/<td/g)?.length, labels.length);
+    }
+  }
+});

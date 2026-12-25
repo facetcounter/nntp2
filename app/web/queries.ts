@@ -6,6 +6,7 @@
 import {
   type QueryClient,
   type QueryKey,
+  skipToken,
   useIsMutating,
   useMutation,
   useMutationState,
@@ -14,6 +15,7 @@ import {
 } from "@tanstack/react-query";
 import type {
   AppState,
+  ConnectedRepository,
   Connections,
   Feed,
   FoundItem,
@@ -23,7 +25,7 @@ import type {
   Status,
   Troubleshooting,
 } from "../types.ts";
-import { api, type Choice, type NewVote } from "./api.ts";
+import { api, type Choice, type ConnectRequest, type NewSignIn, type NewVote } from "./api.ts";
 import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
@@ -47,6 +49,7 @@ const PUBLISH_AT_ONCE = [...PUBLISH_CONTENT, "at-once"];
 /** The key of publishing the profile alone, which is one way to publish. */
 const PUBLISH_PROFILE = [...PUBLISH, "profile"];
 const APP = ["app"];
+const SIGN_INS = ["sign-ins"];
 const SERVER = ["server"];
 const GHOSTS = ["ghosts"];
 /** The key of the test of where the user publishes. */
@@ -60,6 +63,7 @@ export const useStatus = () => useQuery({ queryKey: STATUS, queryFn: api.status 
 export const useFeed = (enabled = true) => useQuery({ queryKey: FEED, queryFn: api.feed, enabled });
 export const useGroups = (enabled = true) => useQuery({ queryKey: GROUPS, queryFn: api.groups, enabled });
 export const usePublishState = () => useQuery({ queryKey: PUBLISH, queryFn: api.publishState });
+export const useSignIns = () => useQuery({ queryKey: SIGN_INS, queryFn: api.signIns });
 export const useAppState = () => useQuery({ queryKey: APP, queryFn: api.app });
 
 /** The server that answers. With `poll`, it is asked again and again, also while the user looks at something else. */
@@ -140,6 +144,78 @@ export const useInit = () =>
     done: "Your content repository is ready.",
   });
 /**
+ * Keeps a token or a key. The query library would hold what it was sent for as
+ * long as it holds the change, so the change is forgotten as soon as it ends.
+ * The error is therefore in what `keep` throws, and nowhere else.
+ */
+export function useKeepSignIn(words: Words<unknown>) {
+  const { mutateAsync, reset, isPending } = useChange(SIGN_INS, api.keepSignIn, words, { gcTime: 0 });
+  const keep = async (request: NewSignIn): Promise<void> => {
+    try {
+      await mutateAsync(request);
+    } finally {
+      reset();
+    }
+  };
+  return { keep, isPending };
+}
+/** Looks for sign-ins that another tool left on this computer. */
+export const useFindSignIns = () =>
+  useQuestion(api.findSignIns, {
+    doing: "Looking for sign-ins on this computer…",
+    failed: "Could not look for sign-ins on this computer.",
+    done: "Looked for sign-ins on this computer.",
+  });
+const CONNECT_STEPS = ["connect-steps"];
+const UNUSED_BUCKETS = ["unused-buckets"];
+/**
+ * Connects an account at `name`, and publishes your profile when that is a
+ * move. What was pasted is forgotten as soon as it ends, as in `useKeepSignIn`.
+ */
+export function useConnectAccount(name: string) {
+  const client = useQueryClient();
+  const { mutate: publish } = usePublishProfile();
+  const { mutateAsync, reset, isPending } = useChange(
+    STATUS,
+    api.connectAccount,
+    {
+      doing: `Connecting ${name}…`,
+      failed: `Could not connect ${name}.`,
+      done: ({ question }) => (question === undefined ? `You publish at ${name} now.` : "Nothing was made there yet."),
+    },
+    {
+      gcTime: 0,
+      then: ({ question, moving }) => question === undefined && moving !== undefined && publish(),
+      // The sign-in can be kept by now.
+      onError: () => void client.invalidateQueries({ queryKey: SIGN_INS }),
+    },
+  );
+  const connect = async (request: ConnectRequest): Promise<ConnectedRepository> => {
+    // Not the steps of the last time.
+    client.removeQueries({ queryKey: CONNECT_STEPS });
+    try {
+      const connected = await mutateAsync(request);
+      if (connected.question === undefined) client.setQueryData(UNUSED_BUCKETS, connected.unused ?? []);
+      return connected;
+    } finally {
+      reset();
+      void client.invalidateQueries({ queryKey: CONNECT_STEPS });
+    }
+  };
+  return { connect, isPending };
+}
+/** The buckets of earlier tries that the last connection named. The form is gone by then, and no route gives them again. */
+export const useUnusedBuckets = () =>
+  useQuery<readonly string[]>({ queryKey: UNUSED_BUCKETS, queryFn: skipToken, gcTime: Infinity }).data ?? [];
+/** How far connecting has got. Asked again and again while it is `running`, and only once it was `started`. */
+export const useConnectSteps = (started: boolean, running: boolean) =>
+  useQuery({
+    queryKey: CONNECT_STEPS,
+    queryFn: api.connectSteps,
+    enabled: started,
+    refetchInterval: running ? 500 : false,
+  }).data;
+/**
  * Tests the place the user publishes to, and says how the last test went. That
  * is read from the cache, because a link can start one as the page opens, and
  * React's strict mode then takes the hook that started it away from it.
@@ -189,10 +265,13 @@ function useProfileChange<Result, Input>(key: QueryKey, call: (input: Input) => 
 /** The question that a change came back with in place of doing anything. */
 const asksOf = (result: unknown): string | undefined => (result as { readonly question?: string }).question;
 
-/** Says that a publish reached the new place of someone who is moving, and not the old one. */
+/** Says what a publish that worked could not do: reach the old place of someone who is moving, or delete older copies. */
 const published = (done: string): Pick<Words<PublishState>, "done" | "partly"> => ({
-  done: ({ moving }) => (moving?.behind ? `${done} Your old place could not be reached.` : done),
-  partly: ({ moving }) => moving?.behind === true,
+  done: ({ moving, olderCopies }) =>
+    done +
+    (moving?.behind ? " Your old place could not be reached." : "") +
+    (olderCopies ? " Older copies of your site could not be deleted." : ""),
+  partly: ({ moving, olderCopies }) => moving?.behind === true || olderCopies === true,
 });
 
 /** Beside every publish that failed. */

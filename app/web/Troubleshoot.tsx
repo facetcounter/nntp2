@@ -60,18 +60,25 @@ export function Checks({ tested, note = RESULTS.note }: { tested: Troubleshootin
   return (
     <>
       <Meta>Reading {tested.location}</Meta>
-      <ul className="checks">
-        {tested.checks.map((c) => (
-          <li key={c.name} data-testid="check">
-            <Status kind={KINDS[c.result]}>
-              <strong>{c.name}:</strong> {c.result === "note" ? note : RESULTS[c.result]}
-              <Hint>{c.detail}</Hint>
-              {c.fix !== undefined && <p>{c.fix}</p>}
-            </Status>
-          </li>
-        ))}
-      </ul>
+      <CheckList checks={tested.checks} note={note} />
     </>
+  );
+}
+
+/** The list alone. The steps of connecting an account are one too. */
+export function CheckList({ checks, note }: { checks: readonly Check[]; note?: string }) {
+  return (
+    <ul className="checks">
+      {checks.map((c) => (
+        <li key={c.name} data-testid="check">
+          <Status kind={KINDS[c.result]}>
+            <strong>{c.name}:</strong> {c.result === "note" ? note : RESULTS[c.result]}
+            <Hint>{c.detail}</Hint>
+            {c.fix !== undefined && <p>{c.fix}</p>}
+          </Status>
+        </li>
+      ))}
+    </ul>
   );
 }
 

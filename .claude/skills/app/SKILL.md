@@ -45,7 +45,17 @@ does is in "The local app" in the [README](../../../README.md).
 3. The secret must never appear in a response and must never be accepted
    in a request. A user with an existing key copies the file into place,
    and the app tells them how. `test/server.test.ts` checks every status
-   response for the secret.
+   response for the secret. A token for a git host or a key for a bucket is
+   another thing, a sign-in. Only `POST /api/sign-in/set` and
+   `POST /api/repository/connect` take one, or the first the path of a key file,
+   by the same rules, and both refuse the user's own secret, before it is sent
+   to any host. No route gives any part of one back, also not
+   in an error: take it out of whatever a host says, because a host can repeat
+   what it was sent. `test/signin.test.ts` and `test/connect.test.ts` check the routes for it.
+   Ask for one only with `SignIn` in `app/web/SignIn.tsx` or with
+   `ConnectPlace` in `app/web/ConnectPlace.tsx`, and send it only with
+   `useKeepSignIn` or `useConnectAccount`, which have the query library forget
+   it.
 4. Vite serves only the directories in `server.fs.allow` in
    `app/server.ts`. Never add the repository's root: `me/`, with the key
    file, is under it. Vite's own list of refused names covers `*.key`, but
@@ -66,7 +76,8 @@ does is in "The local app" in the [README](../../../README.md).
    [verbs skill](../verbs/SKILL.md) says what each takes, returns and refuses.
    `app/api.ts` adds only what HTTP needs: the method, the limit on the
    body, the status code, and the headers on an image. The routes that are
-   no verb are `GET /api/server`, `GET /api/ghost/progress` and
+   no verb are `GET /api/server`, `GET /api/ghost/progress`,
+   `GET /api/repository/connecting` and
    `POST /api/ghost/hide`: only this process knows what they are about.
 2. Every route returns JSON, except `GET /api/file/get/<public key>/<name>`,
    which returns an image. An error is `{ "error": "<message>" }`, with 400

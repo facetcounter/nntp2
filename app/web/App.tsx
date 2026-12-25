@@ -15,6 +15,7 @@ import { Photos } from "./Photos.tsx";
 import { PostOffer } from "./PostOffer.tsx";
 import { PostPhoto } from "./PostPhoto.tsx";
 import { Preferences } from "./Preferences.tsx";
+import { UnusedBuckets } from "./ConnectPlace.tsx";
 import { Profile, Setup } from "./Profile.tsx";
 import { Branch, SyncBar } from "./Publish.tsx";
 import { useFeed, useGroups, useServer, useStatus } from "./queries.ts";
@@ -101,6 +102,7 @@ export function App() {
       ) : (
         <main className="setup" tabIndex={-1}>
           <ErrorText error={error} />
+          <UnusedBuckets />
           {page === "preferences" ? (
             <Preferences ready={false} />
           ) : status !== undefined ? (

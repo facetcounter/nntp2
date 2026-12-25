@@ -1,7 +1,8 @@
 /** The profile page: who you are, and before that the steps that set you up. */
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { formatConnectionLine } from "../../src/connectionline.ts";
-import { separateAddresses } from "../../src/githubaddress.ts";
+import { hostFor } from "../../src/destination.ts";
+import { separateAddresses, TOKEN_HOST } from "../../src/githubaddress.ts";
 import { PROFILE_PUBLIC } from "../../src/privacy.ts";
 import { HANDLE } from "../../src/profile.ts";
 import type { Shell } from "../../src/shell.ts";
@@ -21,7 +22,10 @@ import {
 } from "./queries.ts";
 import { Place } from "./Place.tsx";
 import { SftpPlace } from "./SftpPlace.tsx";
-import { NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
+import { SitePlace } from "./SitePlace.tsx";
+import { CONNECT_PLACES, connectHost, ConnectPlace } from "./ConnectPlace.tsx";
+import { SignIn } from "./SignIn.tsx";
+import { BUCKET_KEY, NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
 import { useCopy } from "./useCopy.ts";
 import { Upgrade } from "./Upgrade.tsx";
 import { Act } from "./ui/Act.tsx";
@@ -247,6 +251,8 @@ export const PLACES = [
   ["own", "A git repository you made yourself"],
   ["static", "A bucket or a web server"],
   ["sftp", "A web server, with SFTP"],
+  ["firebase", "Firebase Hosting"],
+  ...CONNECT_PLACES,
 ] as const;
 export type PlaceKind = (typeof PLACES)[number][0];
 
@@ -300,7 +306,7 @@ function NoRepo(props: { status: You; handle: string; onHandle: (handle: string)
         value={handle}
         onChange={onHandle}
         form={form(kind).id}
-        required={kind === "github" || kind === "codeberg"}
+        required={kind === "github" || kind === "codeberg" || connectHost(kind) !== undefined}
       />
       <Choices legend="Where should your posts be kept?" one>
         {PLACES.map(([of, name]) => (
@@ -321,6 +327,10 @@ function NoRepo(props: { status: You; handle: string; onHandle: (handle: string)
       <OwnRepository {...form("own")} status={status} />
       <StaticPlace {...form("static")} />
       <SftpPlace {...form("sftp")} />
+      <SitePlace {...form("firebase")} />
+      {CONNECT_PLACES.map(([of]) => (
+        <ConnectPlace key={of} {...form(of)} host={of} handle={handle.trim()} />
+      ))}
     </Section>
   );
 }
@@ -416,18 +426,11 @@ function OnHost(
   const { id, hidden, handle, host, create, onMake } = props;
   const name = host === "github.com" ? "GitHub" : "Codeberg";
   return (
-    <form
-      id={id}
-      hidden={hidden}
-      onSubmit={(e) => {
-        e.preventDefault();
-        onMake({ name: repositoryName(handle.trim()), host });
-      }}
-    >
+    <div hidden={hidden}>
       <p>
         Your posts are kept in a public repository of your own on {name}, which is where people read them from. This
         makes it for you, in the account{" "}
-        {host === "github.com" ? "this computer is signed in to" : "of the token in .env"}:{" "}
+        {host === "github.com" ? "this computer is signed in to" : "of the token below"}:{" "}
         <code>{repositoryName(handle.trim() || "<handle>")}</code>. If you have one by that name already, it is used,
         and you are asked first when it holds an identity.
       </p>
@@ -435,20 +438,23 @@ function OnHost(
         The two names do not have to match, and neither has to match your {name} account. You can change your handle at
         any time, and the repository keeps the name it has.
       </Hint>
-      {host !== "github.com" && (
-        <Hint>
-          It needs a token for {name} in <code>.env</code>, as <code>NNTP2_HOST_TOKENS={host}=&lt;token&gt;</code>.{" "}
-          <code>.env.example</code> says how to make one. Publishing then uses it, or an SSH key you added there.
-        </Hint>
-      )}
-      {/* Not what the other host said. */}
-      <ErrorText error={create.variables?.host === host ? create.error : null} />
-      <Actions>
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? "Making it…" : "Make my repository"}
-        </Button>
-      </Actions>
-    </form>
+      {host !== "github.com" && <SignIn of={{ host }} />}
+      <form
+        id={id}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onMake({ name: repositoryName(handle.trim()), host });
+        }}
+      >
+        {/* Not what the other host said. */}
+        <ErrorText error={create.variables?.host === host ? create.error : null} />
+        <Actions>
+          <Button type="submit" disabled={create.isPending}>
+            {create.isPending ? "Making it…" : "Make my repository"}
+          </Button>
+        </Actions>
+      </form>
+    </div>
   );
 }
 
@@ -465,7 +471,7 @@ function OwnRepository({ id, hidden, status }: PlaceForm & { status: You }) {
       </p>
       <Hint>
         Publishing needs git on this computer to be signed in there. For GitHub that is SSH, <code>gh auth login</code>,
-        or a token in <code>.env</code>. <code>.env.example</code> says how to make one.
+        or a token, under &ldquo;Sign in with a token&rdquo;.
       </Hint>
       <form
         id={id}
@@ -506,11 +512,30 @@ function OwnRepository({ id, hidden, status }: PlaceForm & { status: You }) {
           </Button>
         </Actions>
       </form>
+      <TokenForAddress address={push.trim() || location.trim()} />
       <Section label="Or clone it yourself" level={3}>
         <pre>{cloneByHand(status.meDir, status.shell)}</pre>
         <CheckAgain />
       </Section>
     </div>
+  );
+}
+
+/** The form for a token for the host in `address`. Closed at first, because an SSH key or `gh` needs none. */
+function TokenForAddress({ address }: { address: string }) {
+  const host = hostFor(address);
+  return (
+    <details>
+      <summary>Sign in with a token</summary>
+      {/* A new form for each host, so that a token that was typed for one is never kept for another. */}
+      {host === undefined || !TOKEN_HOST.test(host) ? (
+        <Hint>
+          Type the address of your repository first. The token is for the host in it, which needs a name and no port.
+        </Hint>
+      ) : (
+        <SignIn of={{ host }} />
+      )}
+    </details>
   );
 }
 
@@ -533,13 +558,14 @@ function StaticPlace({ id, hidden }: PlaceForm) {
         }}
       >
         <StaticFields value={value} onChange={setValue} />
-        <ErrorText error={init.error} />
-        <Actions>
-          <Button type="submit" disabled={init.isPending}>
-            {init.isPending ? "Setting up…" : "Set up"}
-          </Button>
-        </Actions>
       </form>
+      {value.kind === "bucket" && <SignIn of={BUCKET_KEY} />}
+      <ErrorText error={init.error} />
+      <Actions>
+        <Button type="submit" form={id} disabled={init.isPending}>
+          {init.isPending ? "Setting up…" : "Set up"}
+        </Button>
+      </Actions>
     </div>
   );
 }

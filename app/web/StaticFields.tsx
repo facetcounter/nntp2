@@ -18,6 +18,9 @@ export interface StaticValue {
   readonly directory: string;
 }
 
+/** The key that the page keeps and uses for a bucket: the one with the name that `repository init` takes without another. */
+export const BUCKET_KEY = { name: "S3" };
+
 export const NO_STATIC: StaticValue = {
   location: "",
   kind: "bucket",
@@ -86,11 +89,6 @@ export function StaticFields({ value, onChange }: { value: StaticValue; onChange
           <Choice chosen={value.publicRead} onChange={(publicRead) => set({ publicRead })}>
             Make each file public as it is put there, for a service that cannot make a whole bucket public
           </Choice>
-          <Hint>
-            The key for the bucket goes in <code>.env</code>, as <code>NNTP2_S3_KEY_ID</code> and{" "}
-            <code>NNTP2_S3_SECRET</code>. <code>.env.example</code> says what it must be allowed to do. This page never
-            asks for it.
-          </Hint>
         </>
       )}
     </>

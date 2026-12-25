@@ -8,6 +8,7 @@ import { IMAGE_TYPES, kindOf, MAX_IMAGE_BYTES, MAX_IMAGES } from "../src/image.t
 import type { Bytes } from "../src/keys.ts";
 import { contentKey } from "../src/feed.ts";
 import { commitAt } from "../src/git.ts";
+import { stepsOf } from "../src/connect/tries.ts";
 import { progressOf } from "../src/ghosts.ts";
 import { appUpdate, prepareAppUpdate } from "../src/verbs/app.ts";
 import { fileGet } from "../src/verbs/file.ts";
@@ -82,7 +83,7 @@ async function answer(
   app: Running,
 ): Promise<void> {
   const method = req.method ?? "GET";
-  // These three are not verbs: they are about this process, and a command is a process of its own.
+  // These four are not verbs: they are about this process, and a command is a process of its own.
   if (method === "GET" && pathname === "/api/server") {
     send(res, 200, serverState(app));
     return;
@@ -90,6 +91,10 @@ async function answer(
   if (method === "GET" && pathname === "/api/ghost/progress") {
     const none: GhostProgress = { checked: 0, of: 0 };
     send(res, 200, progressOf(paths.meDir, contentKey(refField(Object.fromEntries(query)))) ?? none);
+    return;
+  }
+  if (method === "GET" && pathname === "/api/repository/connecting") {
+    send(res, 200, stepsOf(paths.meDir));
     return;
   }
   if (method === "POST" && pathname === "/api/ghost/hide") {

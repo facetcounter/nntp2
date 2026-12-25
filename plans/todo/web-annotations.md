@@ -23,7 +23,7 @@ with the same identities, signatures and connections as everything else.
    reads.
 6. What shows when the page changed and the target is gone. Missing content
    is normal here, so the annotation should stay, without its place.
-7. Whether a user can write from the extension. The README's open question
-   on keys in the browser applies.
+7. Whether a user can write from the extension, or read what is private
+   there: [key-in-the-browser](key-in-the-browser.md).
 8. Whether the app lists annotations by page, for someone without the
    extension.

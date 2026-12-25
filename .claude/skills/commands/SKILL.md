@@ -125,7 +125,7 @@ What a command is called, what it takes and how it prints are in the
    long output with `gitOn`. An upgrade changes every file at once, and the
    arguments of a program hold only some thousands of paths.
 18. Only `src/cli.ts`, `src/verbs/`, `src/own/`, `src/files.ts`, `src/connections.ts`, `src/copies.ts`, `src/fetchfile.ts`,
-   `src/staticcopy.ts`, `src/targets/directory.ts`, `src/targets/s3.ts`, `src/targets/sftp.ts`, `src/ghosts.ts`,
+   `src/staticcopy.ts`, `src/targets/directory.ts`, `src/targets/s3.ts`, `src/targets/sftp.ts`, `src/deploys/`, `src/ghosts.ts`,
    `src/groups.ts`, `src/since.ts`, `src/tree.ts`,
    `src/troubleshoot.ts`, `src/update.ts`, `src/hosts/` and `src/git.ts` use Node modules. The format code, `src/feed.ts`, which
    builds the feed from items already read, and `src/search.ts`, which searches
@@ -175,6 +175,8 @@ What a command is called, what it takes and how it prints are in the
 | `place.ts`         | Where the user publishes, and the old place while they move |
 | `target.ts`        | `keepTarget`, `targetSettings`, `openTarget`: where the files go on a static host |
 | `upload.ts`        | `upload`, and `uploadedCommit`, which asks the target what arrived |
+| `site.ts`          | `replaceSite` and `siteReader`, for a host that takes a whole site at once |
+| `newsite.ts`       | `connectSite`: finding the site to publish to, or making it |
 | `targettest.ts`    | `checkTarget`: `repository test` for a static host |
 | `publish.ts`       | `publishState`, `publish`, `publishProfile` |
 | `discard.ts`       | `discard` |
@@ -184,8 +186,8 @@ What a command is called, what it takes and how it prints are in the
 
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
    file may import them. `choice.ts`, `keyfile.ts`, `bytes.ts` and `profile.ts` each import
-   only from those above them in the table, `target.ts` from none, `upload.ts` only from
-   `target.ts`, `targettest.ts` only from those two, `host.ts` only from `lock.ts` and `upload.ts`, and
+   only from those above them in the table, `target.ts` and `site.ts` from none, `newsite.ts` only from `target.ts`, `upload.ts` only from
+   `target.ts` and `site.ts`, `targettest.ts` only from those two, `host.ts` only from `lock.ts` and `upload.ts`, and
    `places/` only from `target.ts` and `upload.ts`, and
    `place.ts` only from `lock.ts`, `write.ts`, `profile.ts` and `places/`.
    The others import from those and never from each other, so there is no
@@ -367,6 +369,10 @@ What a command is called, what it takes and how it prints are in the
 
 ## Publishing to a static host
 
+There are two kinds of upload. A folder, a bucket and a web server get files one
+by one: the rules here are about those. Firebase Hosting takes a whole site at
+once: see "Replacing a whole site" below.
+
 What the user sees is under "Publishing to a static host" in the
 [README](../../../README.md#publishing-to-a-static-host).
 
@@ -392,7 +398,8 @@ What the user sees is under "Publishing to a static host" in the
    beside the tree. `list` still gives every file it finds.
 6. Keep the settings of a target on the remote `origin` in `me/`, through
    `keepTarget`, so that they go with the address they belong to. Keep what signs
-   in in `.env`, and out of every message: a host can repeat what it was sent.
+   in in `.env`, which `sign-in set` writes, and out of every message: a host can
+   repeat what it was sent.
    A web server needs nothing there: `sftp` signs in with the user's own SSH
    key or agent.
 7. Ignore the key file in `.git/info/exclude`, and not in a `.gitignore`, which
@@ -402,6 +409,61 @@ What the user sees is under "Publishing to a static host" in the
    a web server, `test/sftp.test.ts` also puts `test/fakesftp.ts` in place of
    the `sftp` program, run with `process.execPath` so that it works on
    Windows too. Never reach a real server from a test.
+9. `src/connect/` has a file for each host where `repository connect` makes a
+   bucket, which gives the functions of `Connection` in `host.ts`: `who`,
+   `make` and `open`. `hosts.ts` has what the command and the page say of each,
+   and `src/verbs/connect.ts` the steps. Do these for a new host:
+   1. Write the name of the bucket down before it is made, as `connect` does,
+      and have `make` take one that the account has already as made. A try that
+      stops would otherwise leave a bucket that nobody knows of.
+   2. Never delete anything there, and never change a setting that covers more
+      than the one bucket.
+   3. Take the key or the token out of whatever the host says. Send S3 requests
+      with `sender` in `src/targets/s3.ts`, which does.
+   4. Say what to do in each refusal, with `advised` in `host.ts`.
+   5. Add a stand-in to `test/connecthosts.ts`. It checks each signature.
+
+## Replacing a whole site
+
+What the user sees is under "Publishing to Firebase Hosting" in the
+[README](../../../README.md#publishing-to-firebase-hosting).
+
+Do not add Netlify. It was built and taken out, because each publish costs: 15
+credits for a production deploy on every plan, from the same credits that
+reading uses. Free has 300 a month, so at most 20 publishes, and Pro, for $20,
+has 3,000, which is 200
+([Netlify's page](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/credit-based-pricing-plans/),
+read on 2026-12-24). "Left out" in
+[deploy-hosts](../../../plans/done/deploy-hosts.md) has the rest. Before adding any
+host, look for what it charges for each deploy.
+
+1. `upload` checks the index that is there and notes what was sent, for both
+   kinds. In between, `replaceSite` in `src/own/site.ts` keeps this order: refuse
+   someone else's site, with `refuseOtherSite`, start a version with the hash of
+   every file that is committed, send what the host lacks, make it the version
+   that people get, delete the older ones, then `noteOnOrigin`. Before the
+   new version is shown it asks whether people still get what they got when the index was read.
+2. Read such a site only with `siteReader`, at the address people read: the
+   host's API gives no file. It asks the host too when that address says "not
+   there", so that a site behind a password is not taken for an empty one.
+3. Never leave an older version without a word. A post that the user removed is
+   still in it. A delete that fails is a warning with the page that deletes it, and
+   never fails the publish. `noteOlderCopies` keeps it in git's settings, so that
+   it is said until a publish, also one with nothing new, has deleted them.
+4. Delete only versions that nntp2 made. Ask what is live just before, and delete
+   nothing when it is not the version just sent. A host marks each version it
+   starts, and `versions` says which are `ours`. A site that is turned off, or has
+   only previews, shows nothing and is still someone's.
+5. Never delete a version before the host says that the new one is the one people
+   get. `show` of a `SiteHost` throws when it is not.
+6. A host is a `SiteHost`, from `src/deploys/host.ts`, in a file in `src/deploys/`.
+   It asks through `asker`, which uses HTTPS alone, follows no redirect and takes
+   the token out of what the host says, before that is cut. Check any other
+   address that a host gives before a token goes there, as `start` in `src/deploys/firebase.ts` does.
+7. `pack` must give the same bytes on every computer and each time, or every
+   file is sent again.
+8. In a test, start from `test/sitehosts.ts`, which stands in for the host, as
+   `test/firebase.test.ts` does.
 
 ## Commits that were not pushed
 

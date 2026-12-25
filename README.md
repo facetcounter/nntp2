@@ -12,7 +12,7 @@ reader that runs in a browser with nothing installed is not written yet.
 | This README                              | What nntp2 is, how it is arranged, how to work on it |
 | [docs/walkthrough.md](docs/walkthrough.md) | What people can do in the app, as scenarios between several users |
 | [docs/format.md](docs/format.md)         | The file format: what is in a content repository |
-| [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the roadmap, the cryptography, the verbs, groups, contributing, and a lost or stolen key |
+| [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the roadmap, the cryptography, the verbs, what hosting costs, groups, contributing, and a lost or stolen key |
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
 | [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
 | [issues/](issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
@@ -58,8 +58,11 @@ place of steps 1 and 2.
 3. Open <http://localhost:4000>. The app asks for a handle, makes a public
    repository on GitHub or on [Codeberg](https://codeberg.org) for your posts,
    creates your identity, and publishes your profile: your handle, what you
-   say about yourself and your public key. Codeberg needs a token in `.env`,
-   as ["A token for a git host"](#a-token-for-a-git-host) says.
+   say about yourself and your public key. Codeberg needs a token. The app says
+   how to make one, and has a box to paste it in. If you have an account at
+   Amazon S3, Gcore or DigitalOcean, the app can
+   [make a bucket there](#connecting-an-account-you-have) in place of a
+   repository.
 4. Back up `me/identity.key` somewhere private. It is your identity, and
    nobody can reset it.
 5. Write a post and press "Publish", or choose under "Preferences" to publish
@@ -223,6 +226,9 @@ nntp2 repository move <files+https-url> --host <h> --user <u> --folder <path>
 nntp2 repository move --name <repository>
 ```
 
+At Amazon S3, Gcore and DigitalOcean nntp2 makes the new place itself, as
+[Connecting an account you have](#connecting-an-account-you-have) says.
+
 A static host takes the same options as `repository init`, as "Publishing to a
 static host" and "Publishing to a web server with SFTP" say. `--name` makes the repository in your account on GitHub,
 or uses the one you have by that name.
@@ -332,6 +338,11 @@ nntp2 repository init files+https://<address>/ --endpoint <url> --region <region
 nntp2 repository init files+https://<address>/ --host <host> --user <user> --folder <folder>
 ```
 
+[Firebase Hosting](#publishing-to-firebase-hosting) takes a whole site at once
+and gives it an address, so it needs no address from you. Rules 5 to 8 below
+differ for it, as that section says. Netlify is not supported, because what it
+costs grows with each publish.
+
 1. **A folder** is one that a web server gives out, or that another program
    uploads. It must be there already, and apart from `me/`, which has your
    private key. Never upload `me/` yourself.
@@ -339,10 +350,13 @@ nntp2 repository init files+https://<address>/ --host <host> --user <user> --fol
    your files under a path in it. Make the bucket public yourself, by the rules
    of the service. If it can only make files public one at a time, add
    `--public-read`.
-3. **The key for the bucket** goes in `.env`, as `NNTP2_S3_KEY_ID` and
-   `NNTP2_S3_SECRET`. [.env.example](.env.example) says what it must be allowed
-   to do. For another key, `--sign-in WORK` uses `NNTP2_WORK_KEY_ID` and
-   `NNTP2_WORK_SECRET`. nntp2 never prints either.
+3. **The key for the bucket** is asked for by `nntp2 sign-in set --bucket`, or
+   in the app under the fields for the bucket. It is kept in `.env`, as
+   `NNTP2_S3_KEY_ID` and `NNTP2_S3_SECRET`, where you can also write it
+   yourself. [.env.example](.env.example) says what it must be allowed to do.
+   For another key, `nntp2 sign-in set --bucket WORK` keeps
+   `NNTP2_WORK_KEY_ID` and `NNTP2_WORK_SECRET`, and `--sign-in WORK` uses them.
+   nntp2 never prints either.
 4. **A web server** is reached with SFTP and your SSH key, as
    [Publishing to a web server with SFTP](#publishing-to-a-web-server-with-sftp)
    says.
@@ -361,10 +375,90 @@ nntp2 repository init files+https://<address>/ --host <host> --user <user> --fol
 
 In the app, "A bucket or a web server" and "A web server, with SFTP" are
 answers to "Where should your posts be kept?" in the first setup step. They ask
-for the same settings, and never for a key or a password. "Test" under "Where you
+for the same settings, and for the key of a bucket, but never for a password. "Test" under "Where you
 publish" runs `repository test`, which puts a small file,
 `<your public key>/nntp2-test.txt`, there and deletes it. "Move and publish"
 on your profile page moves you to a static host, or away from one.
+
+#### Connecting an account you have
+
+With an account at Amazon S3, Gcore or DigitalOcean Spaces, nntp2 makes the
+bucket and the settings for you. In the app, choose the host by its name under
+"Where should your posts be kept?". Or run one of these, which asks for the key
+or the token and does not show it:
+
+```
+nntp2 repository connect aws --region eu-west-1 --handle brianKantor
+nntp2 repository connect gcore --region s-ed1 --handle brianKantor
+nntp2 repository connect digitalocean --region ams3 --handle brianKantor
+```
+
+1. **It asks the host who is signed in**, and keeps a key in `.env` only after
+   that. It then makes a bucket called `nntp2-<handle>-<8 characters>`, lets
+   anyone read it, puts a file there, reads it as anyone would, and deletes it.
+2. **When you publish somewhere already**, it is a
+   [move](#moving-to-another-place). The new bucket is named after the handle in
+   your profile, and `--handle` is not needed.
+3. **When it stops**, put right what it says and connect again with the same
+   host and region. It goes on with the same bucket. The file `me.connecting`,
+   beside `me/`, says which one that is. Only one connection runs at a time, in
+   the app or a command.
+4. **It deletes nothing at the host** but its own test file. It names a bucket
+   that an earlier try made and that nothing uses, for you to delete.
+5. **A second account at one host** works: its key is kept beside the first, as
+   `AWS2` for example. `--sign-in AWS` uses a key that nntp2 has.
+6. **You need an account first**, and may pay for what you keep and what others
+   fetch. nntp2 never makes one.
+
+These were built from what each host documents. None has been tried with a real
+account yet.
+
+**Amazon S3.** If Amazon's command-line tool is signed in on this computer,
+"Look on this computer" or `nntp2 sign-in find` lists its profiles by name, and
+`--sign-in aws-profile:<profile>` uses one. nntp2 reads its key from
+`~/.aws/credentials` each time and copies it nowhere. A profile that signs in
+through a browser, as a role or for a short time cannot be used. Otherwise make
+a user with an access key, and allow it this:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:ListBucket",
+        "s3:PutBucketPolicy",
+        "s3:PutBucketPublicAccessBlock"
+      ],
+      "Resource": "arn:aws:s3:::nntp2-*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::nntp2-*/*"
+    }
+  ]
+}
+```
+
+Amazon has a switch called "Block public access", which is on for every new
+bucket. nntp2 says what it is and asks before it makes anything. With no
+terminal, `--make-public` is the yes to that, and `--yes` only to a move. It
+turns off the two parts that are about policies, for that one bucket, and sets a
+policy that lets anyone get a file, and not list them. When the switch is on for
+your whole account, Amazon refuses the policy. nntp2 says where that switch is,
+and never changes it.
+
+**Gcore.** Make an API token that may change your storage, and let it end soon.
+nntp2 uses it to make the storage, the bucket and a key for them. It keeps the
+key and not the token.
+
+**DigitalOcean Spaces.** Make a Spaces key with full access, because one for a
+single bucket cannot make a new one. Each file is made public as it is put
+there. The address is the bucket's own. To use DigitalOcean's CDN, turn it on in
+their pages, then move to its address with `repository move`.
 
 #### Setting up a bucket
 
@@ -393,7 +487,8 @@ do these:
    everyone get its files, or `--public-read` for a service that can only make
    each file public. Leave listing it closed.
 3. Make a key that may list, read, write and delete in that bucket, and in no
-   other. Put its id and its secret in `.env`.
+   other. Give its id and its secret to `nntp2 sign-in set --bucket`, or to the
+   app.
 4. Find the address that the bucket's files are read at over HTTPS, or that of
    a CDN in front of it. With `files+` in front, that is your public address.
 5. Run `repository init`, then `repository test`. The test reads a file it
@@ -449,6 +544,55 @@ Tried in December 2026 on DreamHost shared hosting, whose host is
 
 "You publish with" on the profile page then says `sftp`, the user, the folder
 and the host, and that an SSH key signs in.
+
+#### Publishing to Firebase Hosting
+
+```
+nntp2 sign-in set --key-file <path>
+nntp2 repository init --firebase
+```
+
+In the app, choose "Firebase Hosting" under "Where should your posts be kept?".
+nntp2 has not been tried against the real Firebase Hosting yet. This is what its
+documents said in December 2026.
+
+1. **The site** is the default one of your project. nntp2 makes nothing there: make
+   the project, and its site, in the
+   [Firebase console](https://console.firebase.google.com/). The site must have
+   nothing else on it, because a publish replaces all of it. nntp2 refuses one
+   [that has anything else](#a-publish-to-firebase-hosting).
+2. **The key file** is that of a service account, which you make in the
+   [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts)
+   with the role "Firebase Hosting Admin" and no other. Add a key to it, as JSON.
+   Keep the file where only you can read it.
+3. **`.env` has the path of the file**, as `NNTP2_FIREBASE_KEY_FILE`, and the
+   file stays where it is. The key in it signs on your computer and is sent
+   nowhere. `nntp2 sign-in set --key-file <path> WORK` and `--sign-in WORK` are
+   for another one.
+4. **The plan with no cost** has
+   [10 GB of storage and 360 MB a day](https://firebase.google.com/pricing) for
+   what people read. When that is used up, Firebase turns the site off for a time.
+5. **On another computer**, put the key file there and run the same two commands.
+
+#### A publish to Firebase Hosting
+
+1. **People get the new site in one step.** nntp2 sends a hash for every file and
+   then only the files that the host does not have. Until all are there, people
+   get the old site, also when a publish stops half way.
+2. **A computer that is behind** sends nothing, and says so.
+3. **Older versions are deleted after each publish.** Firebase keeps the
+   earlier versions of a site, and a post that you removed is still in those. When
+   it does not let nntp2 delete one, the publish still works, and warns you:
+   removed posts may be read there. It names the page where you delete them, and
+   the next publish tries again. You can publish for that alone.
+4. **A site with something else on it is refused**, when you set it up and by a
+   publish. That is one that shows a file that nntp2 did not put there, and also
+   one that shows nothing, or nothing of nntp2's, and has a version that nntp2 did
+   not make: a website that you turned off, or a preview. Delete that version
+   yourself if you do not need it. nntp2 marks each version it makes, and deletes
+   no other. A preview that you add later stays.
+5. **`repository test`** starts a version and deletes it. That sends no file, and
+   people see no change.
 
 ### Private posts
 
@@ -1034,9 +1178,13 @@ src/githubaddress.ts the addresses of repositories on GitHub, your own two, and 
 src/staticaddress.ts the address of a static host: telling it apart from a git URL, and checking it
 src/fetchfile.ts fetching one file over HTTPS from an address that someone else chose (Node only)
 src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
+src/signins.ts   the key that a bucket is signed in to with, from .env or from Amazon's command-line tool (Node only)
+src/connect/     making a bucket in an account you have, a file for each host (Node only, but for hosts.ts)
 src/targets/     where the files of someone who publishes to a static host are put: a folder, a bucket, or a web server with SFTP (Node only)
+src/deploys/     the host that takes a whole site at once, Firebase Hosting, and signing in with a key file from Google (Node only)
 src/atonce.ts    doing a few things at once, until one fails
 src/config.ts    configuration, and the secrets in .env (command-line tool only)
+src/dotenv.ts    changing .env, which nothing else writes (Node only)
 src/hosts/       the git hosts that can make your content repository, and what only GitHub can do (Node only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
 src/files.ts     whether a file is there, moving a folder, and names Windows refuses (Node only)
@@ -1053,6 +1201,8 @@ src/own/host.ts  what of yours your repository has, after a push that failed
 src/own/place.ts where you publish, and the old place while you move
 src/own/target.ts the settings that say where your files are put, on a static host
 src/own/upload.ts putting the files of a commit on a static host
+src/own/site.ts  replacing the whole of a site with a commit, and deleting its older versions
+src/own/newsite.ts finding the site to publish to
 src/own/publish.ts what is not published yet, writing the index, and publishing
 src/own/discard.ts putting your content back to what you last published
 src/own/choice.ts when the user chose to publish: on demand, or at once
@@ -1084,7 +1234,7 @@ app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API: a route for each verb
 app/web/         the local app's React front end
 web/             static reader: verifies items, shows threads     (not written)
-site/            the pages on GitHub Pages: overview, verbs, cryptography, groups, roadmap, contributing, a lost or stolen key
+site/            the pages on GitHub Pages: overview, verbs, hosting, cryptography, groups, roadmap, contributing, a lost or stolen key
 install/get.sh       what the line in "Getting started" runs: gets the code, then runs install.sh
 install/install.sh   installs what nntp2 needs, sets up your terminal, and signs you in to GitHub
 install/Brewfile     the tools Homebrew installs
@@ -1131,6 +1281,8 @@ nntp2 repository init <files+https-url> --endpoint <url> --region <r> --bucket <
                                                set up me/ to publish to a bucket
 nntp2 repository init <files+https-url> --host <h> [--port <n>] --user <u> --folder <path>
                                                set up me/ to publish to a web server with SFTP
+nntp2 repository init [<files+https-url>] --firebase [--sign-in <NAME>]
+                                               set up me/ to publish to Firebase Hosting
 nntp2 repository init <git-url> [--push <git-url>]
                                                clone a content repository that you made yourself into me/
 nntp2 repository verify                        check every file in your tree and every copy
@@ -1147,9 +1299,19 @@ nntp2 repository move <files+https-url> --directory <path> [--yes]
 nntp2 repository move <files+https-url> --endpoint <url> --region <r> --bucket <b> [--prefix <p>]
                       [--sign-in <NAME>] [--public-read] [--yes]
 nntp2 repository move <files+https-url> --host <h> [--port <n>] --user <u> --folder <path> [--yes]
+nntp2 repository move [<files+https-url>] --firebase [--sign-in <NAME>] [--yes]
 nntp2 repository move --name <repository> [--yes]
                                                publish at another place from now on, and at the old one too
 nntp2 repository move --finish [--yes]         stop publishing at the old place
+nntp2 repository connect <aws | gcore | digitalocean> --region <r>
+                      [--sign-in <NAME | aws-profile:<profile>>] [--handle <h>]
+                      [--make-public] [--yes]
+                                               make a bucket in your account, and publish there. It asks for the key or the token
+nntp2 sign-in set <host>                       keep the token for a git host in .env. It asks for the token
+nntp2 sign-in set --bucket [<name>]            keep the key for a bucket in .env. It asks for the key id and the secret
+nntp2 sign-in set --key-file <path> [<name>]   keep the path of the key file for Firebase Hosting in .env
+nntp2 sign-in list                             list the tokens and keys that nntp2 has, by name alone
+nntp2 sign-in find                             list the profiles of Amazon's command-line tool, by name alone
 nntp2 connection list                          list your connections and their copies
 nntp2 connection show <name or public key>     say since when, how well and how often, from what is on disk
 nntp2 connection find <GitHub username or address>
@@ -1705,6 +1867,12 @@ the Preferences page can be opened before then:
    4. "A web server, with SFTP" takes the address people read you at, the
       host, the port if it is not 22, the user and the folder, as under
       "Publishing to a web server with SFTP".
+   5. "Firebase Hosting" takes the path of a key file. "Set up" runs
+      `nntp2 repository init --firebase`.
+   6. "Amazon S3", "Gcore" and "DigitalOcean Spaces" take a key or a token and
+      a region, as under "Connecting an account you have". "Connect" runs the
+      same code as `nntp2 repository connect`, and shows each step as it is
+      done.
 
    What you typed stays when you choose another answer. Only GitHub needs the
    handle here, to name the repository.
@@ -1742,7 +1910,8 @@ the Preferences page can be opened before then:
    to. If `me/` has only an SSH address that says nothing about that one, the
    page shows the commands that add it.
    Under that is "Where you publish", which tests nothing until you ask: the
-   name of the place, the address people read you at, how this computer publishes there, "Test",
+   name of the place, the address people read you at, how this computer publishes there, "Change
+   the token" or "Change the key" when it signs in with one, "Test",
    which runs the same checks as `nntp2 repository test`, and "Move to another place", as
    [Moving to another place](#moving-to-another-place) says. While you move, it
    shows both addresses, who still reads the old one, and "Stop publishing to
@@ -2389,18 +2558,26 @@ values that differ. Git ignores it.
 #### A token for a git host
 
 On a machine where git is not signed in to your git host, publishing needs a
-token in `.env`, at the root of this repository: `NNTP2_GITHUB_TOKEN` for
-GitHub, and `NNTP2_HOST_TOKENS` for any other, as `<host>=<token>` with a
-space between them, such as `codeberg.org=<token>`. Reading never needs one:
+token. Reading never needs one. Paste it into the app, under "Where should your
+posts be kept?" in the first setup step, or later with "Change the token" under
+"Where you publish". Or give it to this command, which asks for it and does not
+show it:
 
 ```
-cp .env.example .env
+nntp2 sign-in set <host>
 ```
 
-1. [.env.example](.env.example) says how to make the token and what it may
+1. The token is kept in `.env`, at the root of this repository:
+   `NNTP2_GITHUB_TOKEN` for GitHub, and `NNTP2_HOST_TOKENS` for any other, as
+   `<host>=<token>` with a space between them, such as `codeberg.org=<token>`.
+   You can also write it there yourself. `cp .env.example .env` makes the file,
+   and [.env.example](.env.example) says how to make the token and what it may
    do. Git ignores `.env`. Keep the token out of `config/`.
-2. Restart the app after changing `.env`. Either in the environment wins
-   over the file.
+2. The app uses a token that you paste into it at once. Start it again after
+   you change `.env` by hand or with the command. Either line in the environment
+   wins over the file, and nntp2 then refuses to change that one.
+   `nntp2 sign-in list` says which it has and where each comes from. nntp2 never
+   shows a token again, and refuses your own private key as one.
 3. With a token, `repository publish` pushes to that host over HTTPS and uses
    the token instead of your SSH key or `gh`, also when the address to push to
    is a `git@<host>:` or `ssh://git@<host>/` one. If the token fails, nothing

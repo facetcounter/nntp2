@@ -62,10 +62,25 @@ export async function changing<T>(meDir: string, work: () => Promise<T>): Promis
  */
 export async function sending<T>(meDir: string, work: () => Promise<T>): Promise<T> {
   if (!isRepository(meDir)) return work();
-  const letGo = await take(
+  return holdingLock(
     ownGitFile(meDir, "nntp2-sending"),
     "Another publish of yours is still running. Nothing was changed. Try again once it is done.",
+    work,
   );
+}
+
+/**
+ * Runs `work` while nothing else, here or in another program, holds the lock
+ * on `file`, which holds nothing but the lock. Throws `Busy` with `busy` when
+ * the wait is longer than `limit`, in milliseconds. Never take the same one inside `work`.
+ */
+export async function holdingLock<T>(
+  file: string,
+  busy: string,
+  work: () => Promise<T>,
+  limit = patience.limit,
+): Promise<T> {
+  const letGo = await take(file, busy, limit);
   try {
     return await work();
   } finally {
@@ -79,8 +94,8 @@ export async function sending<T>(meDir: string, work: () => Promise<T>): Promise
  * program, so one that is killed leaves nothing to clear. Throws `Busy` with
  * `busy` when the wait is too long.
  */
-async function take(file: string, busy: string): Promise<() => void> {
-  const end = Date.now() + patience.limit;
+async function take(file: string, busy: string, limit = patience.limit): Promise<() => void> {
+  const end = Date.now() + limit;
   for (;;) {
     // No waiting in SQLite: that would stop everything else this program does.
     const db = new DatabaseSync(file, { timeout: 0 });
