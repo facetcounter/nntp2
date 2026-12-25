@@ -72,7 +72,9 @@ import { HEART } from "./photos.ts";
 import { photoCreate } from "./verbs/photo.ts";
 import { postCreate } from "./verbs/post.ts";
 import { resultCreate } from "./verbs/result.ts";
-import { signInList, signInSet } from "./verbs/signin.ts";
+import { ABOUT_HOST, CONNECT_HOSTS, isConnectHost, unusedNote } from "./connect/hosts.ts";
+import { repositoryConnect } from "./verbs/connect.ts";
+import { signInFind, signInList, signInSet } from "./verbs/signin.ts";
 import { voteCreate } from "./verbs/vote.ts";
 import { reactionCreate, reactionRemove } from "./verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "./verbs/acknowledgement.ts";
@@ -181,7 +183,7 @@ function command<
     readonly asks?: (result: Result, given: Given<Arg, O, Last>) => Promise<object | undefined | false>;
     readonly print: (result: Result, given: Given<Arg, O, Last>) => void | Promise<void>;
     /** For a verb that does not sign the profile each time: whether it did. */
-    readonly signed?: (given: Given<Arg, O, Last>) => boolean;
+    readonly signed?: (given: Given<Arg, O, Last>, result: Result) => boolean;
     /** Why the command fails although the verb gave a result. */
     readonly failed?: (result: Result) => string | undefined;
     /** Whether there was nothing to change, so that nothing is said about publishing it. */
@@ -209,7 +211,7 @@ function command<
       else await how.print(result, given);
       const failure = how.failed?.(result);
       if (failure !== undefined) throw new Error(failure);
-      if (verb.publishes === "profile" && how.signed?.(given) !== false) await publishProfile(json);
+      if (verb.publishes === "profile" && how.signed?.(given, result) !== false) await publishProfile(json);
       // Also when nothing changed: something can still wait from the last time.
       if (verb.publishes === "content" && isAtOnce()) await publishAtOnce(json, how.unchanged?.(result) === true);
     },
@@ -1169,6 +1171,62 @@ const COMMANDS: readonly Command[] = [
     failed: ({ question }) =>
       question === undefined ? undefined : `nothing was changed. ${question} Pass --yes to do that.`,
   }),
+  command(repositoryConnect, {
+    does: "make a bucket in an account you have, let anyone read it, and publish there. It asks for the key or the token",
+    args: ["host"],
+    options: {
+      region: { type: "string" },
+      "sign-in": { type: "string" },
+      handle: { type: "string" },
+      "make-public": { type: "boolean" },
+      yes: { type: "boolean" },
+    },
+    usage: `<${CONNECT_HOSTS.join(" | ")}> --region <r> [--sign-in <NAME | aws-profile:<profile>>] [--handle <h>] [--make-public] [--yes]`,
+    async read({ host, "sign-in": signIn, "make-public": makePublic, yes, ...more }, json) {
+      const about = isConnectHost(host) ? ABOUT_HOST[host] : undefined;
+      // `--yes` is for the move alone, which is asked before anyone has read the question of Amazon.
+      const input = { host, ...more, confirm: makePublic === true };
+      const isToken = about?.signsInWith === "token";
+      const none = isToken ? { token: "-" } : { keyId: "-", secret: "-" };
+      check(repositoryConnect, { ...input, ...(signIn === undefined ? none : { signIn }) });
+      if ((await identityShow.run(config)).stage !== "no-repo" && yes !== true) {
+        if (json) throw new UsageError("--json does not ask. Pass --yes to move.");
+        say(MOVE_NOTE);
+        if (!(await agrees("Move?", "move"))) {
+          say("Nothing was changed.");
+          return undefined;
+        }
+      }
+      if (signIn !== undefined) return { ...input, signIn };
+      if (process.stdin.isTTY) say(`${about!.allow}\n${about!.page}`);
+      if (isToken) return { ...input, token: (await secretLines([`Token for ${about.name}`], json))[0] };
+      const [keyId, secret] = await secretLines(["Key id", "Secret"], json);
+      return { ...input, keyId, secret };
+    },
+    async asks({ question, signIn }, { host, region, handle }) {
+      // With no terminal, `failed` gives the question.
+      if (question === undefined || !process.stdin.isTTY) return undefined;
+      const again = { host, region, signIn, confirm: true, ...(handle === undefined ? {} : { handle }) };
+      if (await agrees(question, "make a public bucket")) return again;
+      say("Nothing was made or changed there.");
+      return false;
+    },
+    signed: (_, { moving, question }) => moving !== undefined && question === undefined,
+    print(status) {
+      if (status.question !== undefined) return;
+      const { checks, unused, moving } = status;
+      sayChecks(`Connected ${status.location}:`, checks);
+      if (unused !== undefined) {
+        say(unusedNote(unused));
+      }
+      if (moving === undefined) sayNext(status);
+      else say(`You publish there now, and at ${moving.from} too until you end the move.`);
+    },
+    failed: ({ question, signIn }) =>
+      question === undefined
+        ? undefined
+        : `nothing was made there. ${question} Pass --make-public and --sign-in ${signIn} to do that.`,
+  }),
   command(repositoryDiscard, {
     does: "put your content back to what you last published",
     options: { yes: { type: "boolean" } },
@@ -1210,6 +1268,15 @@ const COMMANDS: readonly Command[] = [
       if (keyFile !== undefined) say("That is a key file. Its path is in .env now. Leave the file where it is.");
       else say(bucket === true ? `Kept the key ${host ?? "S3"} in .env.` : `Kept the token for ${host} in .env.`);
       say("If the app is running, start it again.");
+    },
+  }),
+  command(signInFind, {
+    does: "list the profiles that Amazon's command-line tool has on this computer, by name alone",
+    print({ found }) {
+      if (found.length === 0) say("There are none.");
+      for (const { signIn, problem } of found) {
+        say(problem === undefined ? signIn : `${signIn}  cannot be used: ${problem}`);
+      }
     },
   }),
   command(signInList, {

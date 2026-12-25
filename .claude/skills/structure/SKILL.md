@@ -70,6 +70,11 @@ nntp2 is in alpha.
    It is never published, and a change needs no restart. Not in
    `config/local.json`, which the tools only read. One that only the page
    follows stays in the browser.
+11. `me.connecting`, beside `me/`, names the buckets that `repository connect`
+   made and did not finish with, so that connecting again makes no second one.
+   It is beside `me/` because the first connection comes before there is one.
+   `src/connect/tries.ts` reads and writes it. It holds no key, and it goes when
+   the connection is done. `me.connecting.lock` beside it is a lock, and stays.
 
 ## Settings and secrets
 
@@ -98,11 +103,15 @@ nntp2 is in alpha.
    short comment and no value. `loadSecrets` puts it in `process.env`. Do not add it to `Config`, which
    gets printed and passed around.
 6. Only `src/dotenv.ts` writes `.env`, for `sign-in set` in
-   `src/verbs/signin.ts`. It changes the lines it is given and no other byte,
+   `src/verbs/signin.ts` and `keepKey` in `src/verbs/connect.ts`. Decide what
+   goes in it from the values that `changeEnvFile` hands over, and not from
+   `process.env`: another program can have changed the file since. It changes the lines it is given and no other byte,
    and puts the file in place whole. A new kind of sign-in is one more shape of
    `SignInRequest` there, with its lines in `linesOf`, `partsOf` and
    `SIGN_IN_LINE`, their names in `linesFor` in `src/destination.ts`, and its
-   place in `signInsOf`. `.env.lock` and `.env.new` beside the file are the lock and the
+   place in `signInsOf`. A place names the key it uses, and `keyOf` in
+   `src/signins.ts` finds it: in `.env`, or for `aws-profile:<profile>` in
+   `~/.aws/credentials`, which is read each time and copied nowhere. `.env.lock` and `.env.new` beside the file are the lock and the
    file being written.
 
 ## Content repositories outlive the tools

@@ -24,11 +24,11 @@ const sha256 = (data: string | Uint8Array): string => createHash("sha256").updat
 const hmac = (key: string | Buffer, data: string): Buffer => createHmac("sha256", key).update(data).digest();
 
 /** As `encodeURIComponent`, with what S3 wants encoded too. */
-const encoded = (text: string): string =>
+export const encoded = (text: string): string =>
   encodeURIComponent(text).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
-/** The headers to send `request` with: its own, and those that sign it. `at` is the time it is made. */
-export function signed(request: Request, region: string, key: S3Key, at: Date): Record<string, string> {
+/** The headers to send `request` with: its own, and those that sign it. `at` is the time it is made. `service` is the one of AWS that is asked. */
+export function signed(request: Request, region: string, key: S3Key, at: Date, service = "s3"): Record<string, string> {
   const { method, url, body } = request;
   const time = at.toISOString().replace(/[-:]|\.\d+/g, "");
   const day = time.slice(0, 8);
@@ -42,9 +42,9 @@ export function signed(request: Request, region: string, key: S3Key, at: Date): 
     .join("&");
   const lines = all.map(([name, value]) => `${name}:${value.trim()}\n`).join("");
   const canonical = [method, url.pathname, query, lines, names, hash].join("\n");
-  const scope = `${day}/${region}/s3/aws4_request`;
+  const scope = `${day}/${region}/${service}/aws4_request`;
   const toSign = ["AWS4-HMAC-SHA256", time, scope, sha256(canonical)].join("\n");
-  const signing = [region, "s3", "aws4_request"].reduce(hmac, hmac(`AWS4${key.secret}`, day));
+  const signing = [region, service, "aws4_request"].reduce(hmac, hmac(`AWS4${key.secret}`, day));
   const signature = hmac(signing, toSign).toString("hex");
   return {
     ...sent,
@@ -66,22 +66,23 @@ const KINDS: Readonly<Record<string, string>> = {
   webp: "image/webp",
 };
 
-/** The bucket that `settings` names. */
-export function s3Target(settings: S3Settings, key: S3Key, again: readonly number[] = AGAIN): Target {
-  const { endpoint, region, bucket, prefix, publicRead } = settings;
-  const root = `${endpoint}/${encoded(bucket)}`;
-  const at = (file: string) => new URL(`${root}/${`${prefix}${file}`.split("/").map(encoded).join("/")}`);
+/** Sends a request to do `what`, and gives the answer, also one of 404. */
+export type Send = (what: string, request: Request) => Promise<Response>;
+
+/**
+ * What sends requests signed with `key`, again when the host is busy or cannot be reached. Throws `HostRefusal` when
+ * the host says no or stays away, and no error has the key in it.
+ */
+export function sender(region: string, key: S3Key, again: readonly number[] = AGAIN, service?: string): Send {
   /** `text` without the key: a host can say what it was sent. */
   const bare = (text: string) => text.replaceAll(key.secret, "…").replaceAll(key.id, "…");
-
-  /** Sends a request, again when the host is busy or cannot be reached. Gives the answer, also one of 404. */
-  async function send(what: string, request: Request): Promise<Response> {
+  return async (what, request) => {
     for (let tries = 0; ; tries++) {
       let problem: string;
       try {
         const answer = await fetch(request.url, {
           method: request.method,
-          headers: signed(request, region, key, new Date()),
+          headers: signed(request, region, key, new Date(), service),
           ...(request.body === undefined ? {} : { body: request.body }),
           // One would take the signature, which is good for a while, to another host.
           redirect: "manual",
@@ -91,16 +92,26 @@ export function s3Target(settings: S3Settings, key: S3Key, again: readonly numbe
         const text = await answer.text();
         const said = [inXml(text, "Code"), inXml(text, "Message")].flat().join(": ");
         problem = said === "" ? `the host answered ${answer.status}` : `${said} (${answer.status})`;
-        if (answer.status < 500 && answer.status !== 429) throw new Refusal(problem);
+        if (answer.status < 500 && answer.status !== 429) {
+          throw new HostRefusal(`could not ${what}: ${bare(problem)}`, inXml(text, "Code")[0]);
+        }
       } catch (e) {
-        if (e instanceof Refusal) throw new Error(`could not ${what}: ${bare(e.message)}`);
+        if (e instanceof HostRefusal) throw e;
         problem = reasonOf(e);
       }
       const wait = again[tries];
-      if (wait === undefined) throw new Error(`could not ${what}: ${bare(problem)}`);
+      if (wait === undefined) throw new HostRefusal(`could not ${what}: ${bare(problem)}`);
       await new Promise((resolve) => setTimeout(resolve, wait));
     }
-  }
+  };
+}
+
+/** The bucket that `settings` names. */
+export function s3Target(settings: S3Settings, key: S3Key, again: readonly number[] = AGAIN): Target {
+  const { endpoint, region, bucket, prefix, publicRead } = settings;
+  const root = `${endpoint}/${encoded(bucket)}`;
+  const at = (file: string) => new URL(`${root}/${`${prefix}${file}`.split("/").map(encoded).join("/")}`);
+  const send = sender(region, key, again);
 
   /** The bucket is not there, when what was asked cannot be missing. */
   function mustBeThere(answer: Response, what: string): void {
@@ -172,8 +183,15 @@ export function s3Target(settings: S3Settings, key: S3Key, again: readonly numbe
   };
 }
 
-/** The host understood, and said no. Asking again changes nothing. */
-class Refusal extends Error {}
+/** The host said no, or could not be reached however often it was asked. */
+export class HostRefusal extends Error {
+  /** What the host calls the reason, such as `AccessDenied`. */
+  readonly code: string | undefined;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
+}
 
 /** Why a request did not get through. `fetch` puts it in the cause, and says only that it failed. */
 function reasonOf(e: unknown): string {
@@ -183,7 +201,7 @@ function reasonOf(e: unknown): string {
 }
 
 /** The text of each element `name` in `xml`. */
-function inXml(xml: string, name: string): string[] {
+export function inXml(xml: string, name: string): string[] {
   const named: Readonly<Record<string, string>> = { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" };
   return [...xml.matchAll(new RegExp(`<${name}>([^<]*)</${name}>`, "g"))].map((match) =>
     match[1]!.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (all, hex?: string, dec?: string, word?: string) => {

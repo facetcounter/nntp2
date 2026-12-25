@@ -121,6 +121,9 @@ test("a move asks where the posts should be kept, with the answers of the first 
     "A bucket or a web server",
     "A web server, with SFTP",
     "Firebase Hosting",
+    "Amazon S3",
+    "Gcore",
+    "DigitalOcean Spaces",
   ]);
   await user.click(question.getByRole("radio", { name: "A bucket or a web server" }));
   await user.type(
@@ -160,7 +163,7 @@ test("from a bucket, GitHub is an answer, and makes the repository named after t
   const { user } = open(status({ location: "files+https://pub.example.com/" }));
   await user.click(await screen.findByText("Move to another place"));
   const question = within(screen.getByRole("group", { name: "Where should your posts be kept?" }));
-  expect(question.getAllByRole("radio")).toHaveLength(5);
+  expect(question.getAllByRole("radio")).toHaveLength(8);
   const name = screen.getByRole<HTMLInputElement>("textbox", { name: "Name of the repository" });
   expect(name.value).toMatch(/-nntp2$/);
   vi.mocked(api.moveRepository).mockRejectedValueOnce(new Error("no"));

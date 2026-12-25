@@ -5,7 +5,7 @@
  */
 import { gitHost, githubRepository, isSsh, type OwnAddresses, publicAddress } from "./githubaddress.ts";
 import { filesAt, isStatic } from "./staticaddress.ts";
-import { isSite, type SiteSettings, type TargetSettings } from "./targets/target.ts";
+import { isSite, profileOf, type SiteSettings, type TargetSettings } from "./targets/target.ts";
 import type { Destination, SignInOf } from "./views.ts";
 
 /** The host whose token signs in a push to `to`, or undefined when `to` is on no git host. */
@@ -96,6 +96,7 @@ function siteDestination(location: string, target: SiteSettings): Destination {
 
 function staticDestination(location: string, target: TargetSettings | undefined): Destination {
   if (target !== undefined && isSite(target)) return siteDestination(location, target);
+  const profile = target?.kind === "s3" ? profileOf(target.signIn) : undefined;
   const signIn = target?.kind === "s3" ? "key" : target?.kind === "sftp" ? "ssh" : "none";
   return {
     name: hostOf(location),
@@ -109,8 +110,8 @@ function staticDestination(location: string, target: TargetSettings | undefined)
             ? `sftp, as ${target.user}, to ${target.folder} on ${target.host}`
             : `an upload, to the bucket ${target.bucket} at ${new URL(target.endpoint).host}`,
     signIn,
-    signsInWith: SIGNS_IN[signIn],
-    ...(target?.kind === "s3" ? { signInOf: { name: target.signIn } } : {}),
+    signsInWith: profile === undefined ? SIGNS_IN[signIn] : `the profile ${profile} of Amazon's command-line tool`,
+    ...(target?.kind === "s3" && profile === undefined ? { signInOf: { name: target.signIn } } : {}),
   };
 }
 

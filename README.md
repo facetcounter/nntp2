@@ -59,7 +59,10 @@ place of steps 1 and 2.
    repository on GitHub or on [Codeberg](https://codeberg.org) for your posts,
    creates your identity, and publishes your profile: your handle, what you
    say about yourself and your public key. Codeberg needs a token. The app says
-   how to make one, and has a box to paste it in.
+   how to make one, and has a box to paste it in. If you have an account at
+   Amazon S3, Gcore or DigitalOcean, the app can
+   [make a bucket there](#connecting-an-account-you-have) in place of a
+   repository.
 4. Back up `me/identity.key` somewhere private. It is your identity, and
    nobody can reset it.
 5. Write a post and press "Publish", or choose under "Preferences" to publish
@@ -223,6 +226,9 @@ nntp2 repository move <files+https-url> --host <h> --user <u> --folder <path>
 nntp2 repository move --name <repository>
 ```
 
+At Amazon S3, Gcore and DigitalOcean nntp2 makes the new place itself, as
+[Connecting an account you have](#connecting-an-account-you-have) says.
+
 A static host takes the same options as `repository init`, as "Publishing to a
 static host" and "Publishing to a web server with SFTP" say. `--name` makes the repository in your account on GitHub,
 or uses the one you have by that name.
@@ -373,6 +379,86 @@ for the same settings, and for the key of a bucket, but never for a password. "T
 publish" runs `repository test`, which puts a small file,
 `<your public key>/nntp2-test.txt`, there and deletes it. "Move and publish"
 on your profile page moves you to a static host, or away from one.
+
+#### Connecting an account you have
+
+With an account at Amazon S3, Gcore or DigitalOcean Spaces, nntp2 makes the
+bucket and the settings for you. In the app, choose the host by its name under
+"Where should your posts be kept?". Or run one of these, which asks for the key
+or the token and does not show it:
+
+```
+nntp2 repository connect aws --region eu-west-1 --handle brianKantor
+nntp2 repository connect gcore --region s-ed1 --handle brianKantor
+nntp2 repository connect digitalocean --region ams3 --handle brianKantor
+```
+
+1. **It asks the host who is signed in**, and keeps a key in `.env` only after
+   that. It then makes a bucket called `nntp2-<handle>-<8 characters>`, lets
+   anyone read it, puts a file there, reads it as anyone would, and deletes it.
+2. **When you publish somewhere already**, it is a
+   [move](#moving-to-another-place). The new bucket is named after the handle in
+   your profile, and `--handle` is not needed.
+3. **When it stops**, put right what it says and connect again with the same
+   host and region. It goes on with the same bucket. The file `me.connecting`,
+   beside `me/`, says which one that is. Only one connection runs at a time, in
+   the app or a command.
+4. **It deletes nothing at the host** but its own test file. It names a bucket
+   that an earlier try made and that nothing uses, for you to delete.
+5. **A second account at one host** works: its key is kept beside the first, as
+   `AWS2` for example. `--sign-in AWS` uses a key that nntp2 has.
+6. **You need an account first**, and may pay for what you keep and what others
+   fetch. nntp2 never makes one.
+
+These were built from what each host documents. None has been tried with a real
+account yet.
+
+**Amazon S3.** If Amazon's command-line tool is signed in on this computer,
+"Look on this computer" or `nntp2 sign-in find` lists its profiles by name, and
+`--sign-in aws-profile:<profile>` uses one. nntp2 reads its key from
+`~/.aws/credentials` each time and copies it nowhere. A profile that signs in
+through a browser, as a role or for a short time cannot be used. Otherwise make
+a user with an access key, and allow it this:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:ListBucket",
+        "s3:PutBucketPolicy",
+        "s3:PutBucketPublicAccessBlock"
+      ],
+      "Resource": "arn:aws:s3:::nntp2-*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::nntp2-*/*"
+    }
+  ]
+}
+```
+
+Amazon has a switch called "Block public access", which is on for every new
+bucket. nntp2 says what it is and asks before it makes anything. With no
+terminal, `--make-public` is the yes to that, and `--yes` only to a move. It
+turns off the two parts that are about policies, for that one bucket, and sets a
+policy that lets anyone get a file, and not list them. When the switch is on for
+your whole account, Amazon refuses the policy. nntp2 says where that switch is,
+and never changes it.
+
+**Gcore.** Make an API token that may change your storage, and let it end soon.
+nntp2 uses it to make the storage, the bucket and a key for them. It keeps the
+key and not the token.
+
+**DigitalOcean Spaces.** Make a Spaces key with full access, because one for a
+single bucket cannot make a new one. Each file is made public as it is put
+there. The address is the bucket's own. To use DigitalOcean's CDN, turn it on in
+their pages, then move to its address with `repository move`.
 
 #### Setting up a bucket
 
@@ -1091,6 +1177,8 @@ src/githubaddress.ts the addresses of repositories on GitHub, your own two, and 
 src/staticaddress.ts the address of a static host: telling it apart from a git URL, and checking it
 src/fetchfile.ts fetching one file over HTTPS from an address that someone else chose (Node only)
 src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
+src/signins.ts   the key that a bucket is signed in to with, from .env or from Amazon's command-line tool (Node only)
+src/connect/     making a bucket in an account you have, a file for each host (Node only, but for hosts.ts)
 src/targets/     where the files of someone who publishes to a static host are put: a folder, a bucket, or a web server with SFTP (Node only)
 src/deploys/     the host that takes a whole site at once, Firebase Hosting, and signing in with a key file from Google (Node only)
 src/atonce.ts    doing a few things at once, until one fails
@@ -1214,10 +1302,15 @@ nntp2 repository move [<files+https-url>] --firebase [--sign-in <NAME>] [--yes]
 nntp2 repository move --name <repository> [--yes]
                                                publish at another place from now on, and at the old one too
 nntp2 repository move --finish [--yes]         stop publishing at the old place
+nntp2 repository connect <aws | gcore | digitalocean> --region <r>
+                      [--sign-in <NAME | aws-profile:<profile>>] [--handle <h>]
+                      [--make-public] [--yes]
+                                               make a bucket in your account, and publish there. It asks for the key or the token
 nntp2 sign-in set <host>                       keep the token for a git host in .env. It asks for the token
 nntp2 sign-in set --bucket [<name>]            keep the key for a bucket in .env. It asks for the key id and the secret
 nntp2 sign-in set --key-file <path> [<name>]   keep the path of the key file for Firebase Hosting in .env
 nntp2 sign-in list                             list the tokens and keys that nntp2 has, by name alone
+nntp2 sign-in find                             list the profiles of Amazon's command-line tool, by name alone
 nntp2 connection list                          list your connections and their copies
 nntp2 connection show <name or public key>     say since when, how well and how often, from what is on disk
 nntp2 connection find <GitHub username or address>
@@ -1754,6 +1847,10 @@ the Preferences page can be opened before then:
       "Publishing to a web server with SFTP".
    5. "Firebase Hosting" takes the path of a key file. "Set up" runs
       `nntp2 repository init --firebase`.
+   6. "Amazon S3", "Gcore" and "DigitalOcean Spaces" take a key or a token and
+      a region, as under "Connecting an account you have". "Connect" runs the
+      same code as `nntp2 repository connect`, and shows each step as it is
+      done.
 
    What you typed stays when you choose another answer. Only GitHub needs the
    handle here, to name the repository.

@@ -10,7 +10,7 @@ import { INDEX, indexedFiles, readIndex } from "../indexfile.ts";
 import { filesAt } from "../staticaddress.ts";
 import { MOST } from "../staticcopy.ts";
 import { SftpProblem } from "../targets/sftp.ts";
-import { isSite, type SiteSettings, type Target, type TargetSettings } from "../targets/target.ts";
+import { isSite, profileOf, type SiteSettings, type Target, type TargetSettings } from "../targets/target.ts";
 import type { Check } from "../views.ts";
 import { OtherSite, refuseOtherSite } from "./site.ts";
 import { openSite, openTarget, targetSettings } from "./target.ts";
@@ -30,15 +30,21 @@ const fixFor = (e: unknown, settings: string) => (e instanceof SftpProblem ? e.f
 /**
  * The three checks, in that order. Before a key there is no tree, and the test
  * file goes at the top. Before the first publish there is no index to read, and
- * the test file is read in its place.
+ * the test file is read in its place. `of` gives the settings of a place that
+ * is not `origin`, and whose settings are not in `me/` yet.
  */
-export async function checkTarget(meDir: string, location: string, publicKey: string | undefined): Promise<Check[]> {
+export async function checkTarget(
+  meDir: string,
+  location: string,
+  publicKey: string | undefined,
+  of?: () => TargetSettings,
+): Promise<Check[]> {
   const file = publicKey === undefined ? TEST_FILE : `${publicKey}/${TEST_FILE}`;
   let target: Target;
   let fix = SETTINGS;
   try {
-    const settings = targetSettings(meDir);
-    fix = fixOf(settings);
+    const settings = (of ?? (() => targetSettings(meDir)))();
+    fix = fixOf(settings, of === undefined);
     if (isSite(settings)) return await checkSite(meDir, location, publicKey, settings, fix);
     target = await openTarget(settings, meDir);
   } catch (e) {
@@ -140,16 +146,21 @@ const NEWER = "Nothing there is newer";
 const SETTINGS =
   'Check where your files are put: the folder, the endpoint, region and bucket, or the host, user and folder of the web server. They are in "git config --get-regexp nntp2" in your content repository.';
 
-/** What to check for a place with these settings. For a bucket that is its own key too, by name. */
-const fixOf = (settings: TargetSettings | undefined): string =>
-  settings !== undefined && isSite(settings)
+/** What to check for a place with these settings, which are in `me/` or not. For a bucket that is its own key too, by name. */
+const fixOf = (settings: TargetSettings, isKept: boolean): string =>
+  isSite(settings)
     ? `Check that the sign-in is for the account that has the site. ${howToSignIn(signInOfSite(settings))}`
-    : filesFix(settings);
+    : settings.kind === "s3"
+      ? `${isKept ? `${SETTINGS} ` : ""}Check that the key ${settings.signIn} may list, read, write and delete in the bucket. ${anotherKey(settings.signIn)}`
+      : SETTINGS;
 
-const filesFix = (settings: TargetSettings | undefined): string =>
-  settings?.kind === "s3"
-    ? `${SETTINGS} Check that the key ${settings.signIn} may list, read, write and delete in the bucket. For another key: ${howToSignIn({ name: settings.signIn })}`
-    : SETTINGS;
+/** How to sign in with another key than `signIn`. */
+const anotherKey = (signIn: string): string => {
+  const profile = profileOf(signIn);
+  return profile === undefined
+    ? `For another key: ${howToSignIn({ name: signIn })}`
+    : `It is changed with Amazon's own tool: aws configure --profile ${profile}`;
+};
 
 /** Reads `there` at the public address. Undefined when there is nothing to read. */
 async function checkRead(location: string, there: { file: string } | undefined, fix: string): Promise<Check> {

@@ -13,8 +13,9 @@ import { linesFor } from "../destination.ts";
 import { isMissing } from "../files.ts";
 import { BadTokens, hostTokens, tokenHosts } from "../git.ts";
 import { TOKEN_HOST } from "../githubaddress.ts";
+import { findProfiles } from "../signins.ts";
 import { BadTarget, siteSignIn } from "../targets/target.ts";
-import type { SignIn, SignIns } from "../views.ts";
+import type { FoundSignIns, SignIn, SignIns } from "../views.ts";
 import { field, nothing, onlyFields, stringField, trimmedField } from "./input.ts";
 import { defineVerb, type Paths, Refused, refusing } from "./verb.ts";
 
@@ -52,7 +53,7 @@ const partsOf = (given: SignInRequest): { lines: readonly string[]; values: read
       : { lines: keyLines(given.name), values: [given.keyId, given.secret] };
 
 /** The value in the field `name`, which goes on `line`. What is refused is never in the message. */
-function valueField(given: unknown, name: string, line: string): string {
+export function valueField(given: unknown, name: string, line: string): string {
   const value = trimmedField(given, name);
   if (value === undefined) throw new Refused(`${line}: nothing was given for it. Nothing was kept.`);
   if (!/^[!-~]+$/.test(value) || /['"`]/.test(value)) {
@@ -126,13 +127,7 @@ export const signInSet = defineVerb<SignInRequest, SignIns>({
           "Change it there, or take it out there and start nntp2 again.",
       );
     }
-    const own = await ownSecret(paths.keyFile);
-    const at = values.findIndex((value) => value.toLowerCase() === own);
-    if (at !== -1) {
-      throw new Refused(
-        `${lines[at] ?? lines[0]}: that is your own private key, which is never given to anyone. Nothing was kept.`,
-      );
-    }
+    await refuseOwnKey(paths, values, lines);
     if ("firebase" in given) {
       await readKeyFile(given.keyFile).catch((e: unknown) => {
         if (!(e instanceof BadKeyFile)) throw e;
@@ -152,6 +147,15 @@ export const signInSet = defineVerb<SignInRequest, SignIns>({
   },
 });
 
+/** The profiles that Amazon's command-line tool has on this computer, by name alone. Looks only when the user asks. */
+export const signInFind = defineVerb<void, FoundSignIns>({
+  thing: "sign-in",
+  action: "find",
+  changes: false,
+  input: nothing,
+  run: async () => ({ found: await findProfiles() }),
+});
+
 /** The sign-ins that nntp2 has, by the names of their lines, and no part of any value. */
 export const signInList = defineVerb<void, SignIns>({
   thing: "sign-in",
@@ -161,7 +165,20 @@ export const signInList = defineVerb<void, SignIns>({
   run: (paths) => Promise.resolve(signInsOf(placesOf(paths).startEnv)),
 });
 
-function placesOf({ root, startEnv }: Paths): Required<Pick<Paths, "root" | "startEnv">> {
+/**
+ * Refuses the user's own private key among `values`, each of which is for the one of `lines` at its place. Call it
+ * before any of them is sent anywhere.
+ */
+export async function refuseOwnKey(paths: Paths, values: readonly string[], lines: readonly string[]): Promise<void> {
+  const own = await ownSecret(paths.keyFile);
+  const at = values.findIndex((value) => value.toLowerCase() === own);
+  if (at === -1) return;
+  throw new Refused(
+    `${lines[at] ?? lines[0]}: that is your own private key, which is never given to anyone. Nothing was kept.`,
+  );
+}
+
+export function placesOf({ root, startEnv }: Paths): Required<Pick<Paths, "root" | "startEnv">> {
   if (root === undefined || startEnv === undefined) {
     throw new Error("the verbs of sign-in need the directory of the code and the environment at the start");
   }

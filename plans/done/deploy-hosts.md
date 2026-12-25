@@ -16,7 +16,7 @@ it is a second kind of upload. That plan has the address, pulling and the test.
 
 It waits for [paste-a-secret](paste-a-secret.md), which takes a sign-in from the
 user and keeps it. It does not need
-[connect-an-account](../ready/connect-an-account.md): that one is about buckets, and here
+[connect-an-account](connect-an-account.md): that one is about buckets, and here
 the user makes the place.
 
 What is said of the host was read in its documents in December 2026, and no

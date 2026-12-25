@@ -409,6 +409,19 @@ What the user sees is under "Publishing to a static host" in the
    a web server, `test/sftp.test.ts` also puts `test/fakesftp.ts` in place of
    the `sftp` program, run with `process.execPath` so that it works on
    Windows too. Never reach a real server from a test.
+9. `src/connect/` has a file for each host where `repository connect` makes a
+   bucket, which gives the functions of `Connection` in `host.ts`: `who`,
+   `make` and `open`. `hosts.ts` has what the command and the page say of each,
+   and `src/verbs/connect.ts` the steps. Do these for a new host:
+   1. Write the name of the bucket down before it is made, as `connect` does,
+      and have `make` take one that the account has already as made. A try that
+      stops would otherwise leave a bucket that nobody knows of.
+   2. Never delete anything there, and never change a setting that covers more
+      than the one bucket.
+   3. Take the key or the token out of whatever the host says. Send S3 requests
+      with `sender` in `src/targets/s3.ts`, which does.
+   4. Say what to do in each refusal, with `advised` in `host.ts`.
+   5. Add a stand-in to `test/connecthosts.ts`. It checks each signature.
 
 ## Replacing a whole site
 

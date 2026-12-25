@@ -86,6 +86,36 @@ export interface SignIns {
   readonly problem?: string;
 }
 
+/** A sign-in that another tool left on this computer. Nothing of it but its name was kept. */
+export interface FoundSignIn {
+  /** How a place names it, such as `aws-profile:default`. */
+  readonly signIn: string;
+  /** What the tool calls it. */
+  readonly name: string;
+  /** Why nntp2 cannot sign in with it. */
+  readonly problem?: string;
+}
+
+export interface FoundSignIns {
+  readonly found: readonly FoundSignIn[];
+}
+
+/** What connecting an account did so far, or in all. */
+export interface ConnectSteps {
+  /** The steps that are done, and the one that it stopped at. */
+  readonly checks: readonly Check[];
+}
+
+/** What `repository connect` gives: the user's status, and what was done at the host. */
+export interface ConnectedRepository extends Status, ConnectSteps {
+  /** The name of the sign-in. One that was pasted is kept by now, also beside a `question`. */
+  readonly signIn: string;
+  /** Set when nothing was made or changed at the host yet. `confirm`, with the `signIn`, is a yes. */
+  readonly question?: string;
+  /** Buckets that nntp2 made at a host in an earlier try, and that nothing uses. */
+  readonly unused?: readonly string[];
+}
+
 /** A move that is going on. What the user publishes goes to `location` in `Status`, and to the old place too. */
 export interface MovingView {
   /** The address from before the move. */
