@@ -13,6 +13,9 @@ node_modules/
 # A clone of `me/` that is not finished.
 /.incoming-*/
 
+# The buckets of a connection to an account that is not finished.
+/me.connecting*
+
 # What an update installs before it is put in place.
 /.update/
 

@@ -19,6 +19,7 @@ import { Field } from "./ui/Field.tsx";
 import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PLACES, type PlaceKind, repositoryName } from "./Profile.tsx";
+import { connectHost, ConnectPlace, UnusedBuckets } from "./ConnectPlace.tsx";
 import { NO_SFTP, SftpFields, sftpRequest } from "./SftpPlace.tsx";
 import { SignIn } from "./SignIn.tsx";
 import { SITE_KEY, SiteHint } from "./SitePlace.tsx";
@@ -71,6 +72,7 @@ export function Place({ status }: { status: You }) {
         />
       )}
       <TestPlace />
+      <UnusedBuckets />
       <Notice>{ended !== undefined && moving === undefined && oldPlaceNote(ended)}</Notice>
       {location === undefined ? null : moving !== undefined ? (
         <Moving status={status} moving={moving} to={location} onEnded={setEnded} />
@@ -164,6 +166,7 @@ function MoveForm({ status }: { status: You }) {
   const [server, setServer] = useState(NO_SFTP);
   const move = useMoveRepository();
   const form = useId();
+  const account = connectHost(kind);
   const samePlaceKey = now !== undefined && "name" in now && now.name === BUCKET_KEY.name;
   const typed = (label: string, value: string, set: (v: string) => void, placeholder: string, required = true) => (
     <Field label={label}>
@@ -220,7 +223,7 @@ function MoveForm({ status }: { status: You }) {
           <SftpFields value={server} onChange={setServer} />
         ) : kind === "firebase" ? (
           <SiteHint />
-        ) : (
+        ) : account !== undefined ? null : (
           <>
             <Hint>
               Make the new repository first, on any git host. It has to be public and empty. For a repository that you
@@ -249,12 +252,19 @@ function MoveForm({ status }: { status: You }) {
           )}
         </>
       )}
-      <ErrorText error={move.error} />
-      <Actions>
-        <Button type="submit" form={form} disabled={move.isPending}>
-          {move.isPending ? "Moving…" : "Move and publish"}
-        </Button>
-      </Actions>
+      {account !== undefined ? (
+        // It has a form of its own, which cannot be in the one above.
+        <ConnectPlace key={account} id={`${form}-${account}`} hidden={false} host={account} moves />
+      ) : (
+        <>
+          <ErrorText error={move.error} />
+          <Actions>
+            <Button type="submit" form={form} disabled={move.isPending}>
+              {move.isPending ? "Moving…" : "Move and publish"}
+            </Button>
+          </Actions>
+        </>
+      )}
     </details>
   );
 }

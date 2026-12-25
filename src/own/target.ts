@@ -7,6 +7,7 @@ import { howToSignIn, linesFor, SITE_HOSTS, signInOfSite } from "../destination.
 import { firebase } from "../deploys/firebase.ts";
 import type { SiteHost } from "../deploys/host.ts";
 import { localSetting, setLocalSetting } from "../git.ts";
+import { keyOf } from "../signins.ts";
 import { directoryTarget } from "../targets/directory.ts";
 import { s3Target } from "../targets/s3.ts";
 import { sftpTarget } from "../targets/sftp.ts";
@@ -14,6 +15,7 @@ import {
   BadTarget,
   type FileSettings,
   isSite,
+  profileOf,
   type SiteSettings,
   siteFrom,
   type Target,
@@ -79,10 +81,12 @@ export function targetSettings(dir: string, remote = "origin"): TargetSettings {
   });
 }
 
-/** The names in the environment of what signs in to the target of `settings`. None for a directory or a web server. */
+/** The names in `.env` of what signs in to the target of `settings`. None for a directory, a web server or a profile of another tool. */
 export const signInNames = (settings: TargetSettings): readonly string[] =>
   settings.kind === "s3"
-    ? linesFor({ name: settings.signIn })
+    ? profileOf(settings.signIn) === undefined
+      ? linesFor({ name: settings.signIn })
+      : []
     : isSite(settings)
       ? linesFor(signInOfSite(settings))
       : [];
@@ -114,12 +118,5 @@ export async function openTarget(
   if (settings.kind === "directory") return directoryTarget(settings.directory, meDir);
   // It signs in with the SSH key or the agent that `sftp` finds, and nothing from `env`.
   if (settings.kind === "sftp") return sftpTarget(settings);
-  const names = signInNames(settings);
-  const missing = names.filter((name) => !env[name]);
-  if (missing.length > 0) {
-    throw new BadTarget(
-      `the sign-in for the bucket is missing: ${missing.join(" and ")}. ` + howToSignIn({ name: settings.signIn }),
-    );
-  }
-  return s3Target(settings, { id: env[names[0]!]!, secret: env[names[1]!]! });
+  return s3Target(settings, await keyOf(settings.signIn, env));
 }

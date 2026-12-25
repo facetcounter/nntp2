@@ -46,7 +46,7 @@ import {
 } from "./verb.ts";
 
 /** Refuses when there is a content repository already, or something else where it would go. */
-async function refuseUnlessFree(paths: Paths): Promise<void> {
+export async function refuseUnlessFree(paths: Paths): Promise<void> {
   const status = await statusOf(paths);
   if (status.stage !== "no-repo") {
     const address = status.location ?? status.unreadableOrigin;

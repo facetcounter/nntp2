@@ -23,6 +23,7 @@ import {
 import { Place } from "./Place.tsx";
 import { SftpPlace } from "./SftpPlace.tsx";
 import { SitePlace } from "./SitePlace.tsx";
+import { CONNECT_PLACES, connectHost, ConnectPlace } from "./ConnectPlace.tsx";
 import { SignIn } from "./SignIn.tsx";
 import { BUCKET_KEY, NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
 import { useCopy } from "./useCopy.ts";
@@ -251,6 +252,7 @@ export const PLACES = [
   ["static", "A bucket or a web server"],
   ["sftp", "A web server, with SFTP"],
   ["firebase", "Firebase Hosting"],
+  ...CONNECT_PLACES,
 ] as const;
 export type PlaceKind = (typeof PLACES)[number][0];
 
@@ -304,7 +306,7 @@ function NoRepo(props: { status: You; handle: string; onHandle: (handle: string)
         value={handle}
         onChange={onHandle}
         form={form(kind).id}
-        required={kind === "github" || kind === "codeberg"}
+        required={kind === "github" || kind === "codeberg" || connectHost(kind) !== undefined}
       />
       <Choices legend="Where should your posts be kept?" one>
         {PLACES.map(([of, name]) => (
@@ -326,6 +328,9 @@ function NoRepo(props: { status: You; handle: string; onHandle: (handle: string)
       <StaticPlace {...form("static")} />
       <SftpPlace {...form("sftp")} />
       <SitePlace {...form("firebase")} />
+      {CONNECT_PLACES.map(([of]) => (
+        <ConnectPlace key={of} {...form(of)} host={of} handle={handle.trim()} />
+      ))}
     </Section>
   );
 }

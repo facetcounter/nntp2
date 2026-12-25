@@ -6,6 +6,7 @@
 import {
   type QueryClient,
   type QueryKey,
+  skipToken,
   useIsMutating,
   useMutation,
   useMutationState,
@@ -14,6 +15,7 @@ import {
 } from "@tanstack/react-query";
 import type {
   AppState,
+  ConnectedRepository,
   Connections,
   Feed,
   FoundItem,
@@ -23,7 +25,7 @@ import type {
   Status,
   Troubleshooting,
 } from "../types.ts";
-import { api, type Choice, type NewSignIn, type NewVote } from "./api.ts";
+import { api, type Choice, type ConnectRequest, type NewSignIn, type NewVote } from "./api.ts";
 import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
@@ -156,6 +158,62 @@ export function useKeepSignIn(words: Words<unknown>) {
   };
   return { keep, isPending };
 }
+/** Looks for sign-ins that another tool left on this computer. */
+export const useFindSignIns = () =>
+  useQuestion(api.findSignIns, {
+    doing: "Looking for sign-ins on this computer…",
+    failed: "Could not look for sign-ins on this computer.",
+    done: "Looked for sign-ins on this computer.",
+  });
+const CONNECT_STEPS = ["connect-steps"];
+const UNUSED_BUCKETS = ["unused-buckets"];
+/**
+ * Connects an account at `name`, and publishes your profile when that is a
+ * move. What was pasted is forgotten as soon as it ends, as in `useKeepSignIn`.
+ */
+export function useConnectAccount(name: string) {
+  const client = useQueryClient();
+  const { mutate: publish } = usePublishProfile();
+  const { mutateAsync, reset, isPending } = useChange(
+    STATUS,
+    api.connectAccount,
+    {
+      doing: `Connecting ${name}…`,
+      failed: `Could not connect ${name}.`,
+      done: ({ question }) => (question === undefined ? `You publish at ${name} now.` : "Nothing was made there yet."),
+    },
+    {
+      gcTime: 0,
+      then: ({ question, moving }) => question === undefined && moving !== undefined && publish(),
+      // The sign-in can be kept by now.
+      onError: () => void client.invalidateQueries({ queryKey: SIGN_INS }),
+    },
+  );
+  const connect = async (request: ConnectRequest): Promise<ConnectedRepository> => {
+    // Not the steps of the last time.
+    client.removeQueries({ queryKey: CONNECT_STEPS });
+    try {
+      const connected = await mutateAsync(request);
+      if (connected.question === undefined) client.setQueryData(UNUSED_BUCKETS, connected.unused ?? []);
+      return connected;
+    } finally {
+      reset();
+      void client.invalidateQueries({ queryKey: CONNECT_STEPS });
+    }
+  };
+  return { connect, isPending };
+}
+/** The buckets of earlier tries that the last connection named. The form is gone by then, and no route gives them again. */
+export const useUnusedBuckets = () =>
+  useQuery<readonly string[]>({ queryKey: UNUSED_BUCKETS, queryFn: skipToken, gcTime: Infinity }).data ?? [];
+/** How far connecting has got. Asked again and again while it is `running`, and only once it was `started`. */
+export const useConnectSteps = (started: boolean, running: boolean) =>
+  useQuery({
+    queryKey: CONNECT_STEPS,
+    queryFn: api.connectSteps,
+    enabled: started,
+    refetchInterval: running ? 500 : false,
+  }).data;
 /**
  * Tests the place the user publishes to, and says how the last test went. That
  * is read from the cache, because a link can start one as the page opens, and

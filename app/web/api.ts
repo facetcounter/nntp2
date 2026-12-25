@@ -3,12 +3,15 @@ import type {
   Acknowledged,
   ApiError,
   AppState,
+  ConnectedRepository,
   ConnectionDetails,
   Connections,
+  ConnectSteps,
   CreatedRepository,
   Feed,
   FoundConnections,
   FoundItem,
+  FoundSignIns,
   GhostPosts,
   GhostProgress,
   Ghosts,
@@ -35,6 +38,7 @@ import type {
   Unreacted,
   Voted,
 } from "../types.ts";
+import type { ConnectHost } from "../../src/connect/hosts.ts";
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/${path}`, {
@@ -73,6 +77,20 @@ export type NewSignIn =
   | { readonly host: string; readonly token: string }
   | { readonly name: string; readonly keyId: string; readonly secret: string }
   | { readonly firebase: string; readonly keyFile: string };
+
+/** What `repository connect` takes. The key or the token is there only when one was pasted. */
+export interface ConnectRequest {
+  readonly host: ConnectHost;
+  readonly region: string;
+  /** The name of a key that nntp2 has, or of a profile that was found. */
+  readonly signIn?: string;
+  readonly keyId?: string;
+  readonly secret?: string;
+  readonly token?: string;
+  /** What the bucket is named after, for someone with no profile yet. */
+  readonly handle?: string;
+  readonly confirm?: true;
+}
 
 export interface PostImage {
   readonly data: string;
@@ -121,6 +139,12 @@ export const api = {
   signIns: () => call<SignIns>("GET", "sign-in/list"),
   /** Keeps one in `.env`. Call it through `useKeepSignIn`, which forgets the value. */
   keepSignIn: (request: NewSignIn) => call<SignIns>("POST", "sign-in/set", request),
+  /** The profiles that another tool left on this computer, by name alone. Looks there, so call it only when asked to. */
+  findSignIns: () => call<FoundSignIns>("GET", "sign-in/find"),
+  /** Makes a bucket in your account and publishes there. Call it through `useConnectAccount`, which forgets what was pasted. */
+  connectAccount: (request: ConnectRequest) => call<ConnectedRepository>("POST", "repository/connect", request),
+  /** How far the one that runs has got, or how far the last one got. */
+  connectSteps: () => call<ConnectSteps>("GET", "repository/connecting"),
   /** Moves your repository. What you publish goes to both places until `finishMove`. */
   moveRepository: (request: InitRequest | { name: string }) =>
     call<MovedRepository>("POST", "repository/move", request),

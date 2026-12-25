@@ -15,7 +15,7 @@ file, the names in it and what reads it stay as they are, so what someone wrote
 by hand goes on working.
 
 [deploy-hosts](deploy-hosts.md) and
-[connect-an-account](../ready/connect-an-account.md) wait for this plan. Both ask for a
+[connect-an-account](connect-an-account.md) wait for this plan. Both ask for a
 token or a key, and the rules for taking one are made once, here.
 
 ### The words
@@ -130,7 +130,7 @@ say what the host answered.
 3. The keychain of the operating system. `.env` is what every tool here reads,
    and a keychain is another program on each system.
 4. Finding a sign-in that another tool left, which
-   [connect-an-account](../ready/connect-an-account.md) has.
+   [connect-an-account](connect-an-account.md) has.
 
 ## Steps
 

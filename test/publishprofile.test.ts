@@ -11,6 +11,7 @@ import { updateOwnProfile } from "../src/own/profile.ts";
 import { publish, publishProfile, publishState } from "../src/own/publish.ts";
 import { initRepository } from "../src/own/repository.ts";
 import { formatRef } from "../src/ref.ts";
+import { repositoryConnect } from "../src/verbs/connect.ts";
 import { connectionCreate, connectionEdit, connectionMove, connectionRemove } from "../src/verbs/connection.ts";
 import { fileRemove } from "../src/verbs/file.ts";
 import { identitySet, identityShow } from "../src/verbs/identity.ts";
@@ -186,6 +187,7 @@ test("nothing can be written before the profile is out, and all of it can after,
     [connectionMove, { name: "philLapsley" }],
     [repositoryUpgrade, {}],
     [repositoryMove, { location: "/nowhere/new.git" }],
+    [repositoryConnect, { host: "aws", region: "eu-west-1", keyId: "x", secret: "x" }],
     [repositoryDiscard, { confirm: true, shown: "x" }],
     [repositorySet, { publish: "on-demand" }],
   ];

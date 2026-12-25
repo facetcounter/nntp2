@@ -80,6 +80,9 @@ describe("setting up", () => {
       "A bucket or a web server",
       "A web server, with SFTP",
       "Firebase Hosting",
+      "Amazon S3",
+      "Gcore",
+      "DigitalOcean Spaces",
     ]);
     expect(answer("GitHub").checked).toBe(true);
     const handle = screen.getByRole<HTMLInputElement>("textbox", { name: "Handle" });

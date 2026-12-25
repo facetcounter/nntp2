@@ -37,7 +37,7 @@ export interface S3Settings {
   readonly bucket: string;
   /** What the name of every file in the bucket starts with: empty, or ending with `/`. */
   readonly prefix: string;
-  /** The name of the sign-in, which is part of the names of the two secrets. */
+  /** The name of the sign-in: part of the names of the two secrets in `.env`, or `aws-profile:<profile>`. */
   readonly signIn: string;
   /** Whether each file is made public as it is put, for a host with no rule for the whole bucket. */
   readonly publicRead: boolean;
@@ -85,6 +85,15 @@ export interface GivenSettings {
   readonly folder?: string | undefined;
 }
 
+/** What the name of a sign-in starts with when it is a profile of Amazon's command-line tool, and is not in `.env`. */
+export const AWS_PROFILE = "aws-profile:";
+
+/** The profile that the sign-in `name` is, or undefined for one that is in `.env`. */
+export function profileOf(name: string): string | undefined {
+  const profile = name.startsWith(AWS_PROFILE) ? name.slice(AWS_PROFILE.length) : "";
+  return /^[A-Za-z0-9_.@+/-]+$/.test(profile) ? profile : undefined;
+}
+
 /** Settings that name no target. The message says what is wrong or missing. */
 export class BadTarget extends Error {}
 
@@ -121,8 +130,10 @@ export function targetFrom(given: GivenSettings): FileSettings {
   if (missing.length > 0) throw new BadTarget(`these settings of the bucket are missing: ${missing.join(", ")}`);
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(bucket!)) throw new BadTarget("that is not the name of a bucket");
   if (!/^[A-Za-z0-9-]+$/.test(region!)) throw new BadTarget("that is not the name of a region");
-  if (!/^[A-Z][A-Z0-9_]*$/.test(signIn)) {
-    throw new BadTarget('the name of a sign-in is capital letters, digits and "_", such as S3');
+  if (!/^[A-Z][A-Z0-9_]*$/.test(signIn) && profileOf(signIn) === undefined) {
+    throw new BadTarget(
+      'the name of a sign-in is capital letters, digits and "_", such as S3, or aws-profile:<profile>',
+    );
   }
   if (/[\p{Cc}\\]/u.test(prefix) || prefix.split("/").some((part) => part === "." || part === "..")) {
     throw new BadTarget("that prefix cannot be part of an address");

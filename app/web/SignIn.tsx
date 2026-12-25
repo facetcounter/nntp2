@@ -214,7 +214,7 @@ function OneSignIn({ of, change = "Change it" }: { of: SignInOf; change?: string
 }
 
 /** A box that does not show what is typed, unless it is a path, and asks the browser not to remember it. */
-function SecretBox(props: {
+export function SecretBox(props: {
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -282,7 +282,7 @@ function WhatToAllow({ of }: { of: SignInOf }) {
 }
 
 /** A link to a page of the host. It opens beside this one, so that what was typed here stays. */
-const PageThatMakes = ({ href }: { href: string }) => (
+export const PageThatMakes = ({ href }: { href: string }) => (
   <a href={href} target="_blank" rel="noreferrer">
     {href.replace("https://", "")}
   </a>

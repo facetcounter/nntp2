@@ -18,7 +18,8 @@ from the user, keeps it in `.env` and has the rules for both. `repository connec
 takes one by the same rules.
 
 What is said of each host was read in its documents in December 2026, and no
-account was opened. Step 1 tries each, and the plan follows what it finds.
+account was opened. Each is tried with a real account after the merge, in
+[try-connecting-hosts](../todo/try-connecting-hosts.md).
 
 ### What was decided
 
@@ -31,9 +32,17 @@ account was opened. Step 1 tries each, and the plan follows what it finds.
 4. A sign-in belongs to a place and not to a host, so two accounts with one
    host work.
 5. On Amazon S3 the app asks, and then turns off "Block public access" for
-   the one bucket it made. It never changes that for the account.
+   the one bucket it made. It never changes that for the account. Decided on
+   2026-12-25:
+   1. It asks after the sign-in works and before the bucket is made, so that a
+      no leaves nothing at Amazon.
+   2. Only the two settings of it that are about policies are turned off. nntp2
+      uses no access lists, so the other two stay on.
+   3. With no terminal, `--make-public` is the yes. `--yes` is only for a move.
 6. Connecting when there is a place already starts a move to the new one.
    There is never a list of places that people read.
+7. This merges before a real account is tried at any of the hosts. Decided on
+   2026-12-25.
 
 ### A sign-in
 
@@ -78,8 +87,9 @@ that is not wanted is the user's to remove, and the message names it.
 | Gcore | One pasted API token, which makes the S3 keys | Its API, on the bucket |
 | DigitalOcean Spaces | A pasted Spaces key id and secret | `public-read` on each file |
 
-1. **Amazon S3.** Before step 4 the app says what "Block public access" is
-   and asks. After a yes it turns it off for that bucket and sets the policy.
+1. **Amazon S3.** Before step 3 the app says what "Block public access" is
+   and asks. After a yes it makes the bucket, turns off the two
+   settings about policies for it, and sets the policy.
    When the account blocks it too, the policy is refused: the app says where
    in the account that is, and changes nothing there.
 2. **Gcore.** The token is used to make the storage, the bucket and a pair
@@ -149,3 +159,71 @@ in, make the bucket, make it public. They use the request signing of
 2. Phil, who publishes on GitHub, connects Gcore with one token, and is in a
    move to it.
 3. `npm run check` passes.
+
+## Result
+
+Steps 2 to 6 are built, with the tests and the documents. Step 1 was left for
+after the merge, as the user decided: the stub is
+[try-connecting-hosts](../todo/try-connecting-hosts.md).
+
+1. `src/signins.ts` finds the key of a place, and lists the profiles of Amazon's
+   tool. `src/own/target.ts`, `src/targets/target.ts` and `src/destination.ts`
+   know `aws-profile:<profile>`.
+2. `src/connect/` has `aws.ts`, `gcore.ts` and `digitalocean.ts`, what they share
+   in `host.ts`, the words about each in `hosts.ts`, and the unfinished ones in
+   `tries.ts`. `src/targets/s3.ts` gives `sender` for their requests.
+3. `src/verbs/connect.ts` is `repository connect`, and `src/verbs/signin.ts` has
+   `sign-in find`. `GET /api/repository/connecting` gives the steps so far.
+4. `app/web/ConnectPlace.tsx` is the form, in setup and in a move.
+5. The tests are `test/connect.test.ts`, with stand-ins for the hosts in
+   `test/connecthosts.ts`, and `app/web/ConnectPlace.test.tsx`.
+
+What differs from the plan, or is more than it says:
+
+1. The settings of a place are written at once to `me.connecting`, beside `me/`,
+   and go into `me/` in step 6. Before the first place there is no `me/`, and a
+   move changes nothing there until the new place can be read. The name of the
+   bucket is written before the bucket is made, so a stop in between loses none.
+2. Gcore's token is needed again when connecting stopped, since it is not kept.
+   The key that the first try made is used again.
+3. A pasted key is kept under the host's name, `AWS`, `GCORE` or
+   `DIGITALOCEAN`, and as `AWS2` and so on when that name has another key. The
+   app offers those that it has.
+4. A profile with `aws_session_token` cannot be used, because it ends after some
+   hours.
+5. One connection runs at a time for a user, in the app or a command, with a lock
+   in `me.connecting.lock`. A second one is refused and does not wait.
+6. There is no scenario in the walkthrough: it runs against no host that needs an
+   account.
+
+What nobody has tried against a real host:
+
+1. **Amazon, who is signed in:** `POST https://sts.<region>.amazonaws.com/` with
+   `GetCallerIdentity`, signed for `sts` with the header
+   `x-amz-content-sha256`.
+2. **Amazon, the bucket:** `PUT /<bucket>` at `s3.<region>.amazonaws.com`, with
+   `LocationConstraint` but in `us-east-1`, where the body is empty. A second one
+   gives `BucketAlreadyOwnedByYou`, or 200 in `us-east-1`.
+3. **Amazon, public:** `PUT ?publicAccessBlock` and `PUT ?policy`, with
+   `Content-MD5`. A policy that is refused gives `AccessDenied`, also for some
+   seconds after the switch is off, for which it tries again for 30 seconds.
+4. **Amazon, the key:** that the policy in the README allows all of it.
+5. **DigitalOcean:** `GET /` at `<region>.digitaloceanspaces.com` lists the
+   buckets and names the owner, `PUT /<bucket>` with no body makes one, the
+   region is the one in the signature, and the two codes for a name that is taken
+   are those of Amazon. `public-read` on a file is enough to read it.
+6. **Gcore:** all of its API, which was read in the code that Gcore publishes for
+   Python, version 4 of the storage API. `Authorization: APIKey <token>` with
+   `GET /iam/clients/me`, then under `/storage/v4/object_storages`: a list by
+   `name`, `POST` with `name` and `location_name`, `access_keys` in its answer,
+   `provisioning_status` until it is `active`, `POST <id>/access_keys`,
+   `<id>/buckets`, and `PATCH <id>/buckets/<name>` with `policy.is_public`.
+7. **Gcore, assumed:** `address` is a host name with no `https://`, people read at
+   `https://<bucket>.<address>/`, the location is the region in the signature,
+   a storage and a bucket can have the same name, 40 characters and more are
+   allowed in it, a storage is ready within 30 seconds, and a token that may only
+   change storage may ask who it is.
+8. **The links** to the page of each host that makes a key or a token, and the
+   regions that the form suggests.
+9. `Done when` 1 and 2, which need real accounts. The tests do both with
+   stand-ins, and in Chrome the forms were looked at and not sent.
