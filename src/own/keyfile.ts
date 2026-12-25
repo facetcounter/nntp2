@@ -207,7 +207,7 @@ export async function createKeyFile(meDir: string, keyFile: string): Promise<Ide
  * mode, and a new file has the permissions of its folder, which can let every
  * account on the computer read it. Call it before the secret is in the file.
  */
-async function ownerOnlyOnWindows(file: string): Promise<void> {
+export async function ownerOnlyOnWindows(file: string): Promise<void> {
   // By their full paths, because Git for Windows has a `whoami` of its own.
   const run = (program: string, args: readonly string[]) =>
     promisify(execFile)(path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", program), args);
@@ -221,7 +221,7 @@ async function ownerOnlyOnWindows(file: string): Promise<void> {
     await run("icacls.exe", [file, "/inheritance:r", "/grant:r", `*${sid}:F`]);
   } catch (e) {
     const why = e instanceof Error ? e.message.trim() : String(e);
-    throw new Error(`could not make ${file} readable by you alone, so no key was written: ${why}`, { cause: e });
+    throw new Error(`could not make ${file} readable by you alone, so nothing was written: ${why}`, { cause: e });
   }
 }
 

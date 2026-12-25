@@ -277,7 +277,7 @@ test("a push that git could not sign in for says what signs in at that host", ()
   assert.match(signInHint(failed("github.com")), /gh auth login/);
   const codeberg = signInHint(failed("codeberg.org"));
   assert.match(codeberg, /not signed in to codeberg\.org/);
-  assert.match(codeberg, /NNTP2_HOST_TOKENS=codeberg\.org=<token>/);
+  assert.match(codeberg, /nntp2 sign-in set codeberg\.org/);
   assert.match(codeberg, /SSH key/);
   assert.doesNotMatch(codeberg, /gh auth/);
   assert.equal(signInHint("fatal: the remote end hung up"), "");

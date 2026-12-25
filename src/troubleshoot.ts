@@ -338,7 +338,7 @@ function checkPush(meDir: string, destination: Destination, refused: string | un
 }
 
 /** What to do when a push was refused, for the way that this computer signs in. */
-function pushFix(meDir: string, { name, signIn }: Destination, refused: string): string {
+function pushFix(meDir: string, { name, signIn, signInOf }: Destination, refused: string): string {
   if (signIn === "ssh" && /Host key verification failed/i.test(refused)) {
     return `This computer does not know ${name} yet. Connect to it once with ssh in a terminal, and check the key that it shows.`;
   }
@@ -346,15 +346,16 @@ function pushFix(meDir: string, { name, signIn }: Destination, refused: string):
   if (network !== undefined) return network;
   const show = inTurn([`cd ${shellWord(meDir, shellHere())}`, "git remote get-url --push origin"], shellHere());
   const address = `Check that the address you push to is right and that your account may write there. To see it, run: ${show}`;
+  const tokenHost = signInOf !== undefined && "host" in signInOf ? signInOf.host : name;
   switch (signIn) {
     case "token":
-      return `${address}\nThe token in .env signs in. .env.example says what it must be allowed to do. After you change it, start the app again.`;
+      return `${address}\nThe token in .env signs in. .env.example says what it must be allowed to do. To change it, press "Change the token" in the app, or run "nntp2 sign-in set ${tokenHost}".`;
     case "ssh":
       return `${address}\nAn SSH key signs in. Add the public one of this computer to your account at ${name}. If it has a passphrase, run "ssh-add" first.`;
     case "git":
       return name === "GitHub"
         ? `${address}\nThe sign-in that git has is used. Run "gh auth login", then "gh auth setup-git".`
-        : `${address}\nThe sign-in that git has is used. Put a token for ${name} in .env, as .env.example says, or sign in to it with git in a terminal and have git keep the sign-in.`;
+        : `${address}\nThe sign-in that git has is used. Run "nntp2 sign-in set ${name}" to give a token for it, or sign in to it with git in a terminal and have git keep the sign-in.`;
     case "key":
     case "none":
       return address;

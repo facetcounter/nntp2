@@ -93,6 +93,16 @@ export const VERBS: readonly Verb[] = [
     does: "Copies what you have published to another place, of any kind, and signs its address into your profile, so that people can follow you. What you publish goes to both places until you end the move.",
   },
   {
+    name: "sign-in set",
+    changes: true,
+    does: "Keeps the token for a git host, or the key for a bucket, in a file on your machine, so that you can publish there. It asks for it without showing it, and refuses your private key.",
+  },
+  {
+    name: "sign-in list",
+    changes: false,
+    does: "Lists the tokens and keys that nntp2 has, by the name of the host or the key, and shows no part of any of them.",
+  },
+  {
     name: "connection list",
     changes: false,
     does: "Lists your connections, each with their verified profile, when their copy was fetched, and any warning.",

@@ -145,6 +145,20 @@ test.each(["A git repository you made yourself", "A bucket or a web server"])("s
   await expectAccessible(container);
 });
 
+test("the form for a token, and what is there in its place once there is one", async () => {
+  serve({ status: unready("no-repo") });
+  const { user, container } = show(<App />);
+  await user.click(await screen.findByRole("radio", { name: "Codeberg" }));
+  await screen.findByLabelText("Token for codeberg.org");
+  await expectAccessible(container);
+  const token = { host: "codeberg.org", lines: ["NNTP2_HOST_TOKENS"], from: ".env" as const };
+  vi.mocked(api.signIns).mockResolvedValue({ signIns: [token] });
+  vi.mocked(api.keepSignIn).mockResolvedValue({ signIns: [token] });
+  await user.type(screen.getByLabelText("Token for codeberg.org"), "x{Enter}");
+  await screen.findByText("Kept the token for codeberg.org.", { selector: "[role=status] *" });
+  await expectAccessible(container);
+});
+
 test("the feed and the connections, with an image, a placeholder and a warning", async () => {
   const { container } = await open();
   expect(container.querySelector(".markdown img"), "the image is shown").not.toBeNull();

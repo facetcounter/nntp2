@@ -1,5 +1,5 @@
 /** Where you publish: what the place is, a test of it, moving to another address, and while that goes on, who has not followed and ending it. */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { githubRepository } from "../../src/githubaddress.ts";
 import { MOVE_NOTE, oldPlaceNote, OTHERS_NOTE, reminder } from "../../src/moving.ts";
 import type { Left, MovedRepository, MovingView, Status as You } from "../types.ts";
@@ -20,7 +20,8 @@ import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PLACES, type PlaceKind, repositoryName } from "./Profile.tsx";
 import { NO_SFTP, SftpFields, sftpRequest } from "./SftpPlace.tsx";
-import { NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
+import { SignIn } from "./SignIn.tsx";
+import { BUCKET_KEY, NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
 import { Choice, Choices } from "./ui/Choices.tsx";
 import { Section } from "./ui/Section.tsx";
 import { Status } from "./ui/Status.tsx";
@@ -55,6 +56,12 @@ export function Place({ status }: { status: You }) {
           You publish with {destination.publishesWith}.
           {destination.signIn !== "none" && <> It signs in with {destination.signsInWith}.</>}
         </p>
+      )}
+      {destination?.signInOf !== undefined && (
+        <SignIn
+          of={destination.signInOf}
+          change={"host" in destination.signInOf ? "Change the token" : "Change the key"}
+        />
       )}
       <TestPlace />
       <Notice>{ended !== undefined && moving === undefined && oldPlaceNote(ended)}</Notice>
@@ -145,6 +152,9 @@ function MoveForm({ status }: { status: You }) {
   const [files, setFiles] = useState(NO_STATIC);
   const [server, setServer] = useState(NO_SFTP);
   const move = useMoveRepository();
+  const form = useId();
+  const now = status.destination?.signInOf;
+  const samePlaceKey = now !== undefined && "name" in now && now.name === BUCKET_KEY.name;
   const typed = (label: string, value: string, set: (v: string) => void, placeholder: string, required = true) => (
     <Field label={label}>
       {(control) => (
@@ -164,6 +174,7 @@ function MoveForm({ status }: { status: You }) {
       <summary>Move to another place</summary>
       <p>{MOVE_NOTE}</p>
       <form
+        id={form}
         onSubmit={(e) => {
           e.preventDefault();
           if (kind === "github") move.mutate({ name: name.trim() });
@@ -212,13 +223,24 @@ function MoveForm({ status }: { status: You }) {
             )}
           </>
         )}
-        <ErrorText error={move.error} />
-        <Actions>
-          <Button type="submit" disabled={move.isPending}>
-            {move.isPending ? "Moving…" : "Move and publish"}
-          </Button>
-        </Actions>
       </form>
+      {kind === "static" && files.kind === "bucket" && (
+        <>
+          <SignIn of={BUCKET_KEY} />
+          {samePlaceKey && (
+            <Hint>
+              The place you publish to now signs in with this key too, and goes on getting what you publish until you
+              end the move. Change it only to a key that works for both.
+            </Hint>
+          )}
+        </>
+      )}
+      <ErrorText error={move.error} />
+      <Actions>
+        <Button type="submit" form={form} disabled={move.isPending}>
+          {move.isPending ? "Moving…" : "Move and publish"}
+        </Button>
+      </Actions>
     </details>
   );
 }

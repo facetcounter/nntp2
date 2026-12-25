@@ -66,6 +66,9 @@ export function isSsh(address: string): boolean {
   return /^[^/:]+:(?!:)/.test(address) && !/^[a-z]:[\\/]/i.test(address);
 }
 
+/** A host in `NNTP2_HOST_TOKENS`: a name such as `codeberg.org`, in lower case, with no port, user or path. */
+export const TOKEN_HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+
 /**
  * The name of the host that git reaches `address` at, in lower case, such as
  * `codeberg.org`: over HTTPS with its port when it is not 443, and over SSH

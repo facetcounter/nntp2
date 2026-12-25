@@ -60,6 +60,27 @@ export interface Destination {
   readonly signIn: "token" | "ssh" | "git" | "key" | "none";
   /** The same, in words. */
   readonly signsInWith: string;
+  /** Which sign-in that is, for a `token` or a `key`. */
+  readonly signInOf?: SignInOf;
+}
+
+/** What a sign-in is for: a git host, or a bucket by the name that the user gave its key. */
+export type SignInOf = { readonly host: string } | { readonly name: string };
+
+/** A sign-in that nntp2 has. Never holds any part of a value. */
+export type SignIn = SignInOf & {
+  /** The names of its lines in `.env`. */
+  readonly lines: readonly string[];
+  /** Where it comes from. One that is set in the environment wins over `.env`. */
+  readonly from: ".env" | "environment";
+};
+
+export interface SignIns {
+  readonly signIns: readonly SignIn[];
+  /** The lines that the environment nntp2 was started with sets, also to nothing. `sign-in set` refuses to change them. */
+  readonly fixed?: readonly string[];
+  /** Why the tokens for git hosts other than GitHub cannot be read. They are then not in the list. */
+  readonly problem?: string;
 }
 
 /** A move that is going on. What the user publishes goes to `location` in `Status`, and to the old place too. */

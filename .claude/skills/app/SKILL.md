@@ -45,7 +45,13 @@ does is in "The local app" in the [README](../../../README.md).
 3. The secret must never appear in a response and must never be accepted
    in a request. A user with an existing key copies the file into place,
    and the app tells them how. `test/server.test.ts` checks every status
-   response for the secret.
+   response for the secret. A token for a git host or a key for a bucket is
+   another thing, a sign-in. Only `POST /api/sign-in/set` takes one, and it
+   refuses the user's own secret. No route gives any part of one back, also not
+   in an error: take it out of whatever a host says, because a host can repeat
+   what it was sent. `test/signin.test.ts` checks the routes for it. Ask for one
+   only with `SignIn` in `app/web/SignIn.tsx`, and send it only with
+   `useKeepSignIn`, which has the query library forget it.
 4. Vite serves only the directories in `server.fs.allow` in
    `app/server.ts`. Never add the repository's root: `me/`, with the key
    file, is under it. Vite's own list of refused names covers `*.key`, but

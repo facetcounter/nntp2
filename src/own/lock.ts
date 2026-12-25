@@ -62,10 +62,20 @@ export async function changing<T>(meDir: string, work: () => Promise<T>): Promis
  */
 export async function sending<T>(meDir: string, work: () => Promise<T>): Promise<T> {
   if (!isRepository(meDir)) return work();
-  const letGo = await take(
+  return holdingLock(
     ownGitFile(meDir, "nntp2-sending"),
     "Another publish of yours is still running. Nothing was changed. Try again once it is done.",
+    work,
   );
+}
+
+/**
+ * Runs `work` while nothing else, here or in another program, holds the lock
+ * on `file`, which holds nothing but the lock. Throws `Busy` with `busy` when
+ * the wait is too long. Never take the same one inside `work`.
+ */
+export async function holdingLock<T>(file: string, busy: string, work: () => Promise<T>): Promise<T> {
+  const letGo = await take(file, busy);
   try {
     return await work();
   } finally {

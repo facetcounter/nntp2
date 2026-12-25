@@ -116,7 +116,7 @@ test("a wrong token, no token and a redirect each say what to do", async (t) => 
     return (
       e instanceof HostError &&
       e.message.includes("https://codeberg.org/user/settings/applications") &&
-      e.message.includes("NNTP2_HOST_TOKENS=codeberg.org=<token>")
+      e.message.includes('"nntp2 sign-in set codeberg.org"')
     );
   });
   assert.equal(requests.length, before, "nothing is sent without a token");

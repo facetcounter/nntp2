@@ -685,6 +685,26 @@ test(
   },
 );
 
+test("the real server tells a sign-in in .env from one in the environment it was started with", async () => {
+  const code = ownCode();
+  fs.writeFileSync(path.join(code.root, ".env"), "NNTP2_HOST_TOKENS=codeberg.org=x\n");
+  const port = anyPort();
+  const server = await start(code.root, port, { NNTP2_GITHUB_TOKEN: "x" });
+  try {
+    const { json } = await call(`http://127.0.0.1:${port}`, "GET", "/api/sign-in/list");
+    const from = (json["signIns"] as { host?: string; from: string }[]).map((one) => [one.host, one.from]);
+    assert.deepEqual(
+      from.filter(([host]) => host !== undefined),
+      [
+        ["github.com", "environment"],
+        ["codeberg.org", ".env"],
+      ],
+    );
+  } finally {
+    server.kill();
+  }
+});
+
 test("npm start serves the API and the front end on one port", async () => {
   const status = await fetch(`${base}/api/identity/show`);
   assert.equal(((await status.json()) as { stage: string }).stage, "no-key");

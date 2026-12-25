@@ -4,6 +4,7 @@
  * `NNTP2_HOST_TOKENS`, and in no other way. Requests go over HTTPS only and
  * follow no redirect, which would give the token to another address. Node only.
  */
+import { howToSignIn } from "../destination.ts";
 import { type GitHost, type Hosted, HostError } from "./host.ts";
 
 /** The address of a request, refused unless it is over HTTPS with no user name or password in it. */
@@ -27,11 +28,12 @@ const makeToken = (host: string) =>
  * what to do.
  */
 export function forgejo(host: string, name: string, token: string | undefined): GitHost {
+  /** `text` without the token: a host can say what it was sent. */
+  const bare = (text: string) => (token === undefined ? text : text.replaceAll(token, "…"));
+
   async function api(method: "GET" | "POST", path: string, body?: unknown): Promise<Response | undefined> {
     if (token === undefined) {
-      throw new HostError(
-        `there is no token for ${host} in .env. ${makeToken(host)}, then put NNTP2_HOST_TOKENS=${host}=<token> in .env and start nntp2 again.`,
-      );
+      throw new HostError(`there is no token for ${host}. ${makeToken(host)}. ${howToSignIn({ host })}`);
     }
     const url = httpsOnly(`https://${host}/api/v1/${path}`);
     let answer: Response;
@@ -54,31 +56,45 @@ export function forgejo(host: string, name: string, token: string | undefined): 
     if (answer.status >= 300 && answer.status < 400) {
       const to = answer.headers.get("location") ?? "another address";
       throw new HostError(
-        `${host} sent this to ${to}, and nntp2 gives the token to ${host} alone. Check that ${host} is the host you mean.`,
+        `${host} sent this to ${bare(to)}, and nntp2 gives the token to ${host} alone. Check that ${host} is the host you mean.`,
       );
     }
     if (answer.status === 401) {
       throw new HostError(
-        `${host} refused the token in .env: it is wrong, or it has expired. ${makeToken(host)}, and put it in .env.`,
+        `${host} refused the token: it is wrong, or it has expired. ${makeToken(host)}. ${howToSignIn({ host })}`,
       );
     }
     if (answer.status === 403) {
-      throw new HostError(`${host} did not allow it: ${await said(answer)}. ${makeToken(host)}, and put it in .env.`);
+      throw new HostError(
+        `${host} did not allow it: ${bare(await said(answer))}. ${makeToken(host)}. ${howToSignIn({ host })}`,
+      );
     }
     if (answer.status === 404) return undefined;
-    if (!answer.ok) throw new HostError(`${host} answered with the error ${answer.status}: ${await said(answer)}.`);
+    if (!answer.ok)
+      throw new HostError(`${host} answered with the error ${answer.status}: ${bare(await said(answer))}.`);
     return answer;
+  }
+
+  /** What a good answer holds. The error of `json` quotes the start of the answer, so it goes no further. */
+  async function read(answer: Response | undefined): Promise<unknown> {
+    try {
+      return await answer?.json();
+    } catch {
+      throw new HostError(
+        `${host} did not answer as a Forgejo server does. Check that ${host} is the host you mean, and that no page to sign in to a network is in between.`,
+      );
+    }
   }
 
   return {
     name,
     async account() {
-      const user = (await (await api("GET", "user"))?.json()) as { login?: unknown } | undefined;
+      const user = (await read(await api("GET", "user"))) as { login?: unknown } | undefined;
       if (typeof user?.login !== "string") throw new HostError(`${host} did not say which account the token is for.`);
       return user.login;
     },
     async find(fullName) {
-      const repo = (await (await api("GET", `repos/${fullName}`))?.json()) as Repository | undefined;
+      const repo = (await read(await api("GET", `repos/${fullName}`))) as Repository | undefined;
       return repo === undefined ? undefined : hosted(host, repo);
     },
     async create(fullName) {
@@ -115,7 +131,7 @@ function hosted(host: string, repo: Repository): Hosted {
   };
 }
 
-/** The message in a Forgejo error, which never holds the token. */
+/** The message in a Forgejo error. */
 async function said(answer: Response): Promise<string> {
   const body = (await answer.json().catch(() => ({}))) as { message?: unknown };
   return typeof body.message === "string" && body.message !== "" ? body.message.replace(/\.$/, "") : `${answer.status}`;
