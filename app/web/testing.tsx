@@ -28,6 +28,7 @@ import type {
   PublishState,
   ReactionView,
   ServerState,
+  SignIns,
   Signed,
   Status,
   PhotoView,
@@ -396,6 +397,7 @@ export interface Disk {
 interface Code {
   readonly app: AppState;
   readonly server: ServerState;
+  readonly signIns: SignIns;
 }
 
 /** Makes the server answer each `GET` with what is in `disk`: by default someone set up, with nothing else. */
@@ -403,6 +405,7 @@ export function serve(
   disk: Partial<Disk & Code & { readonly ghosts: Ghosts; readonly known: Partial<ConnectionDetails> } & Groups> = {},
 ): void {
   vi.mocked(api.status).mockResolvedValue(disk.status ?? status());
+  vi.mocked(api.signIns).mockResolvedValue(disk.signIns ?? { signIns: [] });
   vi.mocked(api.connections).mockResolvedValue(disk.connections ?? connections());
   // What is known about each connection: by default, nothing but its line.
   vi.mocked(api.connection).mockImplementation((name) => {

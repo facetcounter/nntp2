@@ -26,6 +26,7 @@ import type {
   ServerState,
   Signed,
   SignedResult,
+  SignIns,
   Status,
   Troubleshooting,
   Trust,
@@ -64,6 +65,11 @@ export interface InitRequest {
   readonly user?: string;
   readonly folder?: string;
 }
+
+/** A token or a key to keep, as `sign-in set` takes it. */
+export type NewSignIn =
+  | { readonly host: string; readonly token: string }
+  | { readonly name: string; readonly keyId: string; readonly secret: string };
 
 export interface PostImage {
   readonly data: string;
@@ -108,6 +114,10 @@ export const api = {
   createRepository: (request: NewRepository) => call<CreatedRepository>("POST", "repository/create", request),
   /** `push` is the address to push to, when it is not the one people read. */
   init: (request: InitRequest) => call<Status>("POST", "repository/init", request),
+  /** The tokens and keys there are, with no part of any value. */
+  signIns: () => call<SignIns>("GET", "sign-in/list"),
+  /** Keeps one in `.env`. Call it through `useKeepSignIn`, which forgets the value. */
+  keepSignIn: (request: NewSignIn) => call<SignIns>("POST", "sign-in/set", request),
   /** Moves your repository. What you publish goes to both places until `finishMove`. */
   moveRepository: (request: InitRequest | { name: string }) =>
     call<MovedRepository>("POST", "repository/move", request),

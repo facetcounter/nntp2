@@ -38,6 +38,7 @@ import {
   repositoryUpgrade,
   repositoryVerify,
 } from "./repository.ts";
+import { signInList, signInSet } from "./signin.ts";
 import type { Verb } from "./verb.ts";
 import { voteCreate } from "./vote.ts";
 
@@ -55,6 +56,8 @@ export const VERBS: readonly Verb[] = [
   repositoryDiscard,
   repositorySet,
   repositoryMove,
+  signInSet,
+  signInList,
   connectionList,
   connectionShow,
   connectionFind,

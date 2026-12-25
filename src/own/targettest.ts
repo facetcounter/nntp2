@@ -3,12 +3,13 @@
  * can read the place, whether this computer can publish to it, and whether
  * what is there is what it last published.
  */
+import { howToSignIn } from "../destination.ts";
 import { fetchFile } from "../fetchfile.ts";
 import { INDEX } from "../indexfile.ts";
 import { filesAt } from "../staticaddress.ts";
 import { MOST } from "../staticcopy.ts";
 import { SftpProblem } from "../targets/sftp.ts";
-import type { Target } from "../targets/target.ts";
+import type { Target, TargetSettings } from "../targets/target.ts";
 import type { Check } from "../views.ts";
 import { openTarget, targetSettings } from "./target.ts";
 import { uploadedCommit } from "./upload.ts";
@@ -21,8 +22,8 @@ const TEST_TEXT = new TextEncoder().encode(
 );
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-/** What to do about `e`: for a web server, what `sftp` needs. */
-const fixFor = (e: unknown) => (e instanceof SftpProblem ? e.fix : SETTINGS);
+/** What to do about `e`: for a web server, what `sftp` needs, and otherwise `settings`. */
+const fixFor = (e: unknown, settings: string) => (e instanceof SftpProblem ? e.fix : settings);
 
 /**
  * The three checks, in that order. Before a key there is no tree, and the test
@@ -32,13 +33,16 @@ const fixFor = (e: unknown) => (e instanceof SftpProblem ? e.fix : SETTINGS);
 export async function checkTarget(meDir: string, location: string, publicKey: string | undefined): Promise<Check[]> {
   const file = publicKey === undefined ? TEST_FILE : `${publicKey}/${TEST_FILE}`;
   let target: Target;
+  let fix = SETTINGS;
   try {
-    target = await openTarget(targetSettings(meDir), meDir);
+    const settings = targetSettings(meDir);
+    fix = fixOf(settings);
+    target = await openTarget(settings, meDir);
   } catch (e) {
-    const publish: Check = { name: PUBLISH, result: "problem", detail: message(e), fix: SETTINGS };
+    const publish: Check = { name: PUBLISH, result: "problem", detail: message(e), fix };
     // What was published can still be read.
     const index = publicKey === undefined ? undefined : `${publicKey}/${INDEX}`;
-    return [await checkRead(location, index === undefined ? undefined : { file: index }), publish];
+    return [await checkRead(location, index === undefined ? undefined : { file: index }, fix), publish];
   }
   const newer = await checkNewer(meDir, publicKey);
   const index = publicKey === undefined ? undefined : await target.get(`${publicKey}/${INDEX}`).catch(() => undefined);
@@ -51,9 +55,9 @@ export async function checkTarget(meDir: string, location: string, publicKey: st
   try {
     const read =
       index !== undefined
-        ? await checkRead(location, { file: `${publicKey}/${INDEX}` })
-        : await checkRead(location, put === undefined ? { file } : undefined);
-    return [read, await checkPublish(target, file, put, publicKey !== undefined), newer];
+        ? await checkRead(location, { file: `${publicKey}/${INDEX}` }, fix)
+        : await checkRead(location, put === undefined ? { file } : undefined, fix);
+    return [read, await checkPublish(target, file, put, publicKey !== undefined, fix), newer];
   } finally {
     // Also when a check failed: checkPublish deleted it already when it could.
     await target.delete(file).catch(() => undefined);
@@ -65,16 +69,22 @@ const PUBLISH = "You can publish to it";
 const NEWER = "Nothing there is newer";
 
 const SETTINGS =
-  'Check where your files are put: the folder, the endpoint, region and bucket, or the host, user and folder of the web server. They are in "git config --get-regexp nntp2" in your content repository. For a bucket, check that the key in .env may list, read, write and delete in it.';
+  'Check where your files are put: the folder, the endpoint, region and bucket, or the host, user and folder of the web server. They are in "git config --get-regexp nntp2" in your content repository.';
+
+/** What to check for a place with these settings. For a bucket that is its own key too, by name. */
+const fixOf = (settings: TargetSettings | undefined): string =>
+  settings?.kind === "s3"
+    ? `${SETTINGS} Check that the key ${settings.signIn} may list, read, write and delete in the bucket. For another key: ${howToSignIn({ name: settings.signIn })}`
+    : SETTINGS;
 
 /** Reads `there` at the public address. Undefined when there is nothing to read. */
-async function checkRead(location: string, there: { file: string } | undefined): Promise<Check> {
+async function checkRead(location: string, there: { file: string } | undefined, fix: string): Promise<Check> {
   if (there === undefined) {
     return {
       name: READ,
       result: "problem",
       detail: "Nothing is there to read yet, and no file could be put there to try.",
-      fix: SETTINGS,
+      fix,
     };
   }
   const url = `${filesAt(location) ?? ""}${there.file}`;
@@ -92,8 +102,8 @@ async function checkRead(location: string, there: { file: string } | undefined):
 }
 
 /** Whether the test file was put, and deleted. */
-async function checkPublish(target: Target, file: string, put: unknown, inTree: boolean): Promise<Check> {
-  if (put !== undefined) return { name: PUBLISH, result: "problem", detail: message(put), fix: fixFor(put) };
+async function checkPublish(target: Target, file: string, put: unknown, inTree: boolean, fix: string): Promise<Check> {
+  if (put !== undefined) return { name: PUBLISH, result: "problem", detail: message(put), fix: fixFor(put, fix) };
   try {
     await target.delete(file);
   } catch (e) {
@@ -102,8 +112,8 @@ async function checkPublish(target: Target, file: string, put: unknown, inTree: 
       result: "problem",
       detail: `It could write ${file}, and could not delete it: ${message(e)}`,
       fix: inTree
-        ? "A publish deletes it too, and needs to be allowed to delete. " + SETTINGS
-        : `Delete ${file} there yourself. ${SETTINGS}`,
+        ? "A publish deletes it too, and needs to be allowed to delete. " + fix
+        : `Delete ${file} there yourself. ${fix}`,
     };
   }
   return { name: PUBLISH, result: "ok", detail: "A file was put there and deleted." };

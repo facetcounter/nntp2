@@ -97,6 +97,13 @@ nntp2 is in alpha.
    `src/config.ts` matches its name, and add it to `.env.example` with a
    short comment and no value. `loadSecrets` puts it in `process.env`. Do not add it to `Config`, which
    gets printed and passed around.
+6. Only `src/dotenv.ts` writes `.env`, for `sign-in set` in
+   `src/verbs/signin.ts`. It changes the lines it is given and no other byte,
+   and puts the file in place whole. A new kind of sign-in is one more shape of
+   `SignInRequest` there, with its lines in `linesOf`, `partsOf` and
+   `SIGN_IN_LINE`, their names in `linesFor` in `src/destination.ts`, and its
+   place in `signInsOf`. `.env.lock` and `.env.new` beside the file are the lock and the
+   file being written.
 
 ## Content repositories outlive the tools
 

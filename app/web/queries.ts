@@ -23,7 +23,7 @@ import type {
   Status,
   Troubleshooting,
 } from "../types.ts";
-import { api, type Choice, type NewVote } from "./api.ts";
+import { api, type Choice, type NewSignIn, type NewVote } from "./api.ts";
 import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
@@ -46,6 +46,7 @@ const PUBLISH_AT_ONCE = [...PUBLISH_CONTENT, "at-once"];
 /** The key of publishing the profile alone, which is one way to publish. */
 const PUBLISH_PROFILE = [...PUBLISH, "profile"];
 const APP = ["app"];
+const SIGN_INS = ["sign-ins"];
 const SERVER = ["server"];
 const GHOSTS = ["ghosts"];
 /** The key of the test of where the user publishes. */
@@ -59,6 +60,7 @@ export const useStatus = () => useQuery({ queryKey: STATUS, queryFn: api.status 
 export const useFeed = (enabled = true) => useQuery({ queryKey: FEED, queryFn: api.feed, enabled });
 export const useGroups = (enabled = true) => useQuery({ queryKey: GROUPS, queryFn: api.groups, enabled });
 export const usePublishState = () => useQuery({ queryKey: PUBLISH, queryFn: api.publishState });
+export const useSignIns = () => useQuery({ queryKey: SIGN_INS, queryFn: api.signIns });
 export const useAppState = () => useQuery({ queryKey: APP, queryFn: api.app });
 
 /** The server that answers. With `poll`, it is asked again and again, also while the user looks at something else. */
@@ -138,6 +140,22 @@ export const useInit = () =>
     failed: "Could not set up your content repository.",
     done: "Your content repository is ready.",
   });
+/**
+ * Keeps a token or a key. The query library would hold what it was sent for as
+ * long as it holds the change, so the change is forgotten as soon as it ends.
+ * The error is therefore in what `keep` throws, and nowhere else.
+ */
+export function useKeepSignIn(words: Words<unknown>) {
+  const { mutateAsync, reset, isPending } = useChange(SIGN_INS, api.keepSignIn, words, { gcTime: 0 });
+  const keep = async (request: NewSignIn): Promise<void> => {
+    try {
+      await mutateAsync(request);
+    } finally {
+      reset();
+    }
+  };
+  return { keep, isPending };
+}
 /**
  * Tests the place the user publishes to, and says how the last test went. That
  * is read from the cache, because a link can start one as the page opens, and

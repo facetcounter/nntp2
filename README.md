@@ -58,8 +58,8 @@ place of steps 1 and 2.
 3. Open <http://localhost:4000>. The app asks for a handle, makes a public
    repository on GitHub or on [Codeberg](https://codeberg.org) for your posts,
    creates your identity, and publishes your profile: your handle, what you
-   say about yourself and your public key. Codeberg needs a token in `.env`,
-   as ["A token for a git host"](#a-token-for-a-git-host) says.
+   say about yourself and your public key. Codeberg needs a token. The app says
+   how to make one, and has a box to paste it in.
 4. Back up `me/identity.key` somewhere private. It is your identity, and
    nobody can reset it.
 5. Write a post and press "Publish", or choose under "Preferences" to publish
@@ -339,10 +339,13 @@ nntp2 repository init files+https://<address>/ --host <host> --user <user> --fol
    your files under a path in it. Make the bucket public yourself, by the rules
    of the service. If it can only make files public one at a time, add
    `--public-read`.
-3. **The key for the bucket** goes in `.env`, as `NNTP2_S3_KEY_ID` and
-   `NNTP2_S3_SECRET`. [.env.example](.env.example) says what it must be allowed
-   to do. For another key, `--sign-in WORK` uses `NNTP2_WORK_KEY_ID` and
-   `NNTP2_WORK_SECRET`. nntp2 never prints either.
+3. **The key for the bucket** is asked for by `nntp2 sign-in set --bucket`, or
+   in the app under the fields for the bucket. It is kept in `.env`, as
+   `NNTP2_S3_KEY_ID` and `NNTP2_S3_SECRET`, where you can also write it
+   yourself. [.env.example](.env.example) says what it must be allowed to do.
+   For another key, `nntp2 sign-in set --bucket WORK` keeps
+   `NNTP2_WORK_KEY_ID` and `NNTP2_WORK_SECRET`, and `--sign-in WORK` uses them.
+   nntp2 never prints either.
 4. **A web server** is reached with SFTP and your SSH key, as
    [Publishing to a web server with SFTP](#publishing-to-a-web-server-with-sftp)
    says.
@@ -361,7 +364,7 @@ nntp2 repository init files+https://<address>/ --host <host> --user <user> --fol
 
 In the app, "A bucket or a web server" and "A web server, with SFTP" are
 answers to "Where should your posts be kept?" in the first setup step. They ask
-for the same settings, and never for a key or a password. "Test" under "Where you
+for the same settings, and for the key of a bucket, but never for a password. "Test" under "Where you
 publish" runs `repository test`, which puts a small file,
 `<your public key>/nntp2-test.txt`, there and deletes it. "Move and publish"
 on your profile page moves you to a static host, or away from one.
@@ -393,7 +396,8 @@ do these:
    everyone get its files, or `--public-read` for a service that can only make
    each file public. Leave listing it closed.
 3. Make a key that may list, read, write and delete in that bucket, and in no
-   other. Put its id and its secret in `.env`.
+   other. Give its id and its secret to `nntp2 sign-in set --bucket`, or to the
+   app.
 4. Find the address that the bucket's files are read at over HTTPS, or that of
    a CDN in front of it. With `files+` in front, that is your public address.
 5. Run `repository init`, then `repository test`. The test reads a file it
@@ -1036,6 +1040,7 @@ src/staticcopy.ts filling the copy of someone who publishes on a static host (No
 src/targets/     where the files of someone who publishes to a static host are put: a folder, a bucket, or a web server with SFTP (Node only)
 src/atonce.ts    doing a few things at once, until one fails
 src/config.ts    configuration, and the secrets in .env (command-line tool only)
+src/dotenv.ts    changing .env, which nothing else writes (Node only)
 src/hosts/       the git hosts that can make your content repository, and what only GitHub can do (Node only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
 src/files.ts     whether a file is there, moving a folder, and names Windows refuses (Node only)
@@ -1149,6 +1154,9 @@ nntp2 repository move <files+https-url> --host <h> [--port <n>] --user <u> --fol
 nntp2 repository move --name <repository> [--yes]
                                                publish at another place from now on, and at the old one too
 nntp2 repository move --finish [--yes]         stop publishing at the old place
+nntp2 sign-in set <host>                       keep the token for a git host in .env. It asks for the token
+nntp2 sign-in set --bucket [<name>]            keep the key for a bucket in .env. It asks for the key id and the secret
+nntp2 sign-in list                             list the tokens and keys that nntp2 has, by name alone
 nntp2 connection list                          list your connections and their copies
 nntp2 connection show <name or public key>     say since when, how well and how often, from what is on disk
 nntp2 connection find <GitHub username or address>
@@ -1720,7 +1728,8 @@ the Preferences page can be opened before then:
    to. If `me/` has only an SSH address that says nothing about that one, the
    page shows the commands that add it.
    Under that is "Where you publish", which tests nothing until you ask: the
-   name of the place, the address people read you at, how this computer publishes there, "Test",
+   name of the place, the address people read you at, how this computer publishes there, "Change
+   the token" or "Change the key" when it signs in with one, "Test",
    which runs the same checks as `nntp2 repository test`, and "Move to another place", as
    [Moving to another place](#moving-to-another-place) says. While you move, it
    shows both addresses, who still reads the old one, and "Stop publishing to
@@ -2340,18 +2349,26 @@ values that differ. Git ignores it.
 #### A token for a git host
 
 On a machine where git is not signed in to your git host, publishing needs a
-token in `.env`, at the root of this repository: `NNTP2_GITHUB_TOKEN` for
-GitHub, and `NNTP2_HOST_TOKENS` for any other, as `<host>=<token>` with a
-space between them, such as `codeberg.org=<token>`. Reading never needs one:
+token. Reading never needs one. Paste it into the app, under "Where should your
+posts be kept?" in the first setup step, or later with "Change the token" under
+"Where you publish". Or give it to this command, which asks for it and does not
+show it:
 
 ```
-cp .env.example .env
+nntp2 sign-in set <host>
 ```
 
-1. [.env.example](.env.example) says how to make the token and what it may
+1. The token is kept in `.env`, at the root of this repository:
+   `NNTP2_GITHUB_TOKEN` for GitHub, and `NNTP2_HOST_TOKENS` for any other, as
+   `<host>=<token>` with a space between them, such as `codeberg.org=<token>`.
+   You can also write it there yourself. `cp .env.example .env` makes the file,
+   and [.env.example](.env.example) says how to make the token and what it may
    do. Git ignores `.env`. Keep the token out of `config/`.
-2. Restart the app after changing `.env`. Either in the environment wins
-   over the file.
+2. The app uses a token that you paste into it at once. Start it again after
+   you change `.env` by hand or with the command. Either line in the environment
+   wins over the file, and nntp2 then refuses to change that one.
+   `nntp2 sign-in list` says which it has and where each comes from. nntp2 never
+   shows a token again, and refuses your own private key as one.
 3. With a token, `repository publish` pushes to that host over HTTPS and uses
    the token instead of your SSH key or `gh`, also when the address to push to
    is a `git@<host>:` or `ssh://git@<host>/` one. If the token fails, nothing

@@ -1,7 +1,5 @@
 # Connect an account you already have
 
-After: paste-a-secret
-
 ## Goal
 
 Someone who already has an account with Amazon S3, Gcore or DigitalOcean can
@@ -15,7 +13,7 @@ user wrote by hand. This plan writes them for the user. Connecting a place when
 there is one already is a move, as
 [move-between-kinds](../done/move-between-kinds.md) has it.
 
-It waits for [paste-a-secret](paste-a-secret.md), which takes a key or a token
+It waits for [paste-a-secret](../done/paste-a-secret.md), which takes a key or a token
 from the user, keeps it in `.env` and has the rules for both. `repository connect`
 takes one by the same rules.
 
@@ -108,7 +106,7 @@ in, make the bucket, make it public. They use the request signing of
 1. Netlify and Firebase: [deploy-hosts](deploy-hosts.md).
 2. A web server with SFTP, which has nothing to make:
    [sftp-hosting](../done/sftp-hosting.md).
-3. Tokens for git hosts, which [paste-a-secret](paste-a-secret.md) takes.
+3. Tokens for git hosts, which [paste-a-secret](../done/paste-a-secret.md) takes.
 
 ## Steps
 

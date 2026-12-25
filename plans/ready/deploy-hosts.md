@@ -1,7 +1,5 @@
 # Publish to Netlify and Firebase Hosting
 
-After: paste-a-secret
-
 ## Goal
 
 A user can publish their content to Netlify or to Firebase Hosting, which
@@ -15,7 +13,7 @@ ask for the files they lack, and then show the new site in one step. That is
 not the list, get, put and delete of [static-hosting](../done/static-hosting.md), so
 it is a second kind of upload. That plan has the address, pulling and the test.
 
-It waits for [paste-a-secret](paste-a-secret.md), which takes a token from the
+It waits for [paste-a-secret](../done/paste-a-secret.md), which takes a token from the
 user and keeps it. It does not need
 [connect-an-account](connect-an-account.md): that one is about buckets, and what
 it takes to make a place here is a request or two for each host.

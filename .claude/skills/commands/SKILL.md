@@ -392,7 +392,8 @@ What the user sees is under "Publishing to a static host" in the
    beside the tree. `list` still gives every file it finds.
 6. Keep the settings of a target on the remote `origin` in `me/`, through
    `keepTarget`, so that they go with the address they belong to. Keep what signs
-   in in `.env`, and out of every message: a host can repeat what it was sent.
+   in in `.env`, which `sign-in set` writes, and out of every message: a host can
+   repeat what it was sent.
    A web server needs nothing there: `sftp` signs in with the user's own SSH
    key or agent.
 7. Ignore the key file in `.git/info/exclude`, and not in a `.gitignore`, which

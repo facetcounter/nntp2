@@ -6,11 +6,30 @@
 import { gitHost, githubRepository, isSsh, type OwnAddresses, publicAddress } from "./githubaddress.ts";
 import { filesAt, isStatic } from "./staticaddress.ts";
 import type { TargetSettings } from "./targets/target.ts";
-import type { Destination } from "./views.ts";
+import type { Destination, SignInOf } from "./views.ts";
+
+/** The host whose token signs in a push to `to`, or undefined when `to` is on no git host. */
+export const hostFor = (to: string): string | undefined =>
+  githubRepository(to) === undefined ? gitHost(to) : "github.com";
+
+/** The names of the lines in `.env` that hold the sign-in `of`. One line has the tokens of every host but GitHub. */
+export const linesFor = (of: SignInOf): readonly string[] =>
+  "host" in of
+    ? [of.host === "github.com" ? "NNTP2_GITHUB_TOKEN" : "NNTP2_HOST_TOKENS"]
+    : [`NNTP2_${of.name}_KEY_ID`, `NNTP2_${of.name}_SECRET`];
+
+/**
+ * What to do for a sign-in that is missing or was refused, as the end of a message that the page shows beside the form
+ * for it.
+ */
+export const howToSignIn = (of: SignInOf): string =>
+  "host" in of
+    ? `Run "nntp2 sign-in set ${of.host}", or give it to the app where it asks for the token.`
+    : `Run "nntp2 sign-in set --bucket ${of.name}", or give it to the app where it asks for the key.`;
 
 /** How a push to `to` is signed in. `tokens` are the hosts that `.env` has a token for. */
 export function signInFor(to: string, tokens: ReadonlySet<string>): Destination["signIn"] {
-  const host = githubRepository(to) === undefined ? gitHost(to) : "github.com";
+  const host = hostFor(to);
   if (host !== undefined && tokens.has(host)) return "token";
   if (isSsh(to)) return "ssh";
   return isWeb(to) ? "git" : "none";
@@ -48,6 +67,7 @@ export function destinationOf(
     publishesWith: `git push${over}, to ${bare(to)}`,
     signIn,
     signsInWith: SIGNS_IN[signIn],
+    ...(signIn === "token" ? { signInOf: { host: hostFor(to)! } } : {}),
   };
 }
 
@@ -66,6 +86,7 @@ function staticDestination(location: string, target: TargetSettings | undefined)
             : `an upload, to the bucket ${target.bucket} at ${new URL(target.endpoint).host}`,
     signIn,
     signsInWith: SIGNS_IN[signIn],
+    ...(target?.kind === "s3" ? { signInOf: { name: target.signIn } } : {}),
   };
 }
 

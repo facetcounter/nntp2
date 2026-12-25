@@ -3,6 +3,7 @@
  * settings are in git's own for `me/`, beside the address of `origin` that they
  * belong to, and what signs in is in the environment.
  */
+import { howToSignIn, linesFor } from "../destination.ts";
 import { localSetting, setLocalSetting } from "../git.ts";
 import { directoryTarget } from "../targets/directory.ts";
 import { s3Target } from "../targets/s3.ts";
@@ -53,7 +54,7 @@ export function targetSettings(dir: string, remote = "origin"): TargetSettings {
 
 /** The names in the environment of what signs in to the target of `settings`. None for a directory or a web server. */
 export const signInNames = (settings: TargetSettings): readonly string[] =>
-  settings.kind === "s3" ? [`NNTP2_${settings.signIn}_KEY_ID`, `NNTP2_${settings.signIn}_SECRET`] : [];
+  settings.kind === "s3" ? linesFor({ name: settings.signIn }) : [];
 
 /** The target that `settings` name. `meDir` is never in one. Throws `BadTarget` when it cannot be used. */
 export async function openTarget(
@@ -68,8 +69,7 @@ export async function openTarget(
   const missing = names.filter((name) => !env[name]);
   if (missing.length > 0) {
     throw new BadTarget(
-      `the sign-in for the bucket is missing: ${missing.join(" and ")}. ` +
-        "Put it in .env, as .env.example says. If the app is running, start it again.",
+      `the sign-in for the bucket is missing: ${missing.join(" and ")}. ` + howToSignIn({ name: settings.signIn }),
     );
   }
   return s3Target(settings, { id: env[names[0]!]!, secret: env[names[1]!]! });

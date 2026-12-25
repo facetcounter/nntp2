@@ -54,6 +54,7 @@ import {
   repositoryVerify,
 } from "../src/verbs/repository.ts";
 import { methodOf, NotFound, type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
+import { signInList, signInSet } from "../src/verbs/signin.ts";
 import { FORMAT } from "../src/signed.ts";
 import { profilePath, readOwnProfile, writeOwnProfile } from "../src/own/profile.ts";
 import type { Connection } from "../src/profile.ts";
@@ -674,7 +675,7 @@ test("every verb has its own name, one command, and one route with the right met
   const paths = { meDir, keyFile: path.join(meDir, "identity.key"), connectionsDir: tempDir("connections") };
   const all = nntp2(paths);
   assert.equal(all.status, 2);
-  const listed = [...all.err.matchAll(/^ {2}nntp2 (\w+ \w+)/gm)].map((m) => m[1]);
+  const listed = [...all.err.matchAll(/^ {2}nntp2 ([\w-]+ \w+)/gm)].map((m) => m[1]);
   assert.deepEqual([...listed].sort(), [...names].sort());
 
   await withApi(paths, async (call) => {
@@ -848,6 +849,8 @@ test("a command with --json prints what its route sends", async () => {
   const groups = [groupList, groupPull, groupStop, groupResume, messageCreate];
   // Votes need two people who follow each other, and have tests of their own.
   const votes = [motionCreate, motionList, motionPull, voteCreate, resultCreate];
+  // The sign-ins are in `.env` of the code that runs. test/signin.test.ts runs them on a copy of it.
+  const signIns = [signInSet, signInList];
   const noState = [
     fileGet,
     feedSearch,
@@ -867,6 +870,7 @@ test("a command with --json prints what its route sends", async () => {
     ...ghosts,
     ...groups,
     ...votes,
+    ...signIns,
   ];
   const done = new Set<unknown>([...steps(url).map((s) => s.verb), ...apart]);
   assert.deepEqual(
@@ -1106,7 +1110,7 @@ test("a thing with no action, or a wrong one, lists that thing's actions", () =>
     const { status, err } = nntp2(paths, ...args);
     assert.equal(status, 2);
     assert.deepEqual(
-      [...err.matchAll(/^ {2}nntp2 (\w+ \w+)/gm)].map((m) => m[1]),
+      [...err.matchAll(/^ {2}nntp2 ([\w-]+ \w+)/gm)].map((m) => m[1]),
       [
         "connection list",
         "connection find",

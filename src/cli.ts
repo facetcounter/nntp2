@@ -6,8 +6,9 @@
  */
 import fs from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
+import { Writable } from "node:stream";
 import { parseArgs } from "node:util";
-import { config, root } from "./config.ts";
+import { config, root, startEnv } from "./config.ts";
 import { DISCONNECTED } from "./connections.ts";
 import { shellHere } from "./files.ts";
 import { separateAddresses } from "./githubaddress.ts";
@@ -70,6 +71,7 @@ import { HEART } from "./photos.ts";
 import { photoCreate } from "./verbs/photo.ts";
 import { postCreate } from "./verbs/post.ts";
 import { resultCreate } from "./verbs/result.ts";
+import { signInList, signInSet } from "./verbs/signin.ts";
 import { voteCreate } from "./verbs/vote.ts";
 import { reactionCreate, reactionRemove } from "./verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "./verbs/acknowledgement.ts";
@@ -194,7 +196,7 @@ function command<
       const given = parse<Arg, O, Last>(args, how.args ?? [], how.options, how.last, how.joined);
       const input = how.read === undefined ? given : await how.read(given, json);
       if (input === undefined) return;
-      const paths = { ...config, root };
+      const paths = { ...config, root, startEnv };
       let result = await verb.run(paths, check(verb, input));
       // With --json nothing is asked, and the question is in what is printed. With --yes there is an answer already.
       const answered = (given as { readonly yes?: unknown }).yes === true;
@@ -327,6 +329,37 @@ async function withText(verb: Verb, rest: object, message: string | undefined): 
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
   return { ...rest, text: Buffer.concat(chunks).toString("utf8") };
+}
+
+/**
+ * Asks for a secret for each of `labels`, without showing what is typed. With
+ * no terminal, reads one from each line of standard input.
+ */
+async function secretLines(labels: readonly string[], json: boolean): Promise<string[]> {
+  const asks = process.stdin.isTTY;
+  if (asks && json) throw new UsageError("--json does not ask. Give it on standard input.");
+  const nowhere = new Writable({ write: (_chunk, _encoding, done) => done() });
+  const rl = createInterface({ input: process.stdin, output: nowhere, terminal: asks, historySize: 0 });
+  try {
+    // One reader for all of them, so that two lines pasted at once are both read.
+    const lines = rl[Symbol.asyncIterator]();
+    const given: string[] = [];
+    for (const label of labels) {
+      if (asks) process.stderr.write(`${label}: `);
+      const { value, done } = await lines.next();
+      if (asks) process.stderr.write("\n");
+      if (done === true) throw new UsageError(`nothing was given for: ${label}. Nothing was kept.`);
+      given.push(value);
+    }
+    if (asks) return given;
+    for (let next = await lines.next(); next.done !== true; next = await lines.next()) {
+      if (next.value.trim() !== "")
+        throw new UsageError(`give ${labels.length === 1 ? "one line" : "two lines"} and no more. Nothing was kept.`);
+    }
+    return given;
+  } finally {
+    rl.close();
+  }
 }
 
 /**
@@ -1149,6 +1182,41 @@ const COMMANDS: readonly Command[] = [
       publish === "at-once" ? confirmAtOnce(yes === true, json) : { ...(publish === undefined ? {} : { publish }) },
     print: ({ publishes }) =>
       say(publishes === "at-once" ? "Everything you do is published at once from now on." : NOT_PUBLISHED),
+  }),
+
+  command(signInSet, {
+    does: "keep the token for a git host, or the key for a bucket, in .env. It asks for it, and does not show it",
+    last: "host",
+    options: { bucket: { type: "boolean" } },
+    usage: "<host> | --bucket [<name>]",
+    async read({ host, bucket }, json) {
+      if (bucket === true) {
+        const of = host === undefined ? {} : { name: host };
+        check(signInSet, { ...of, keyId: "-", secret: "-" });
+        const [keyId, secret] = await secretLines(["Key id", "Secret"], json);
+        return { ...of, keyId, secret };
+      }
+      if (host === undefined) throw new UsageError("give the host, such as codeberg.org, or --bucket");
+      check(signInSet, { host, token: "-" });
+      const [token] = await secretLines([`Token for ${host}`], json);
+      return { host, token };
+    },
+    print(_, { host, bucket }) {
+      say(bucket === true ? `Kept the key ${host ?? "S3"} in .env.` : `Kept the token for ${host} in .env.`);
+      say("If the app is running, start it again.");
+    },
+  }),
+  command(signInList, {
+    does: "list the tokens and keys that nntp2 has, by name alone",
+    print({ signIns, problem }) {
+      if (signIns.length === 0) say("There are none.");
+      for (const s of signIns) {
+        const lines = s.lines.join(" and ");
+        const from = s.from === ".env" ? `in .env, as ${lines}` : `set in the environment, as ${lines}`;
+        say("host" in s ? `the token for ${s.host}: ${from}` : `the key ${s.name}: ${from}`);
+      }
+      if (problem !== undefined) say(`warning: ${problem}`);
+    },
   }),
 
   command(connectionList, { does: "list your connections and their copies", print: sayYourConnections }),

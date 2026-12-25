@@ -14,8 +14,8 @@ host" in the [README](../../README.md). This plan writes it for them. The
 file, the names in it and what reads it stay as they are, so what someone wrote
 by hand goes on working.
 
-[deploy-hosts](deploy-hosts.md) and
-[connect-an-account](connect-an-account.md) wait for this plan. Both ask for a
+[deploy-hosts](../ready/deploy-hosts.md) and
+[connect-an-account](../ready/connect-an-account.md) wait for this plan. Both ask for a
 token or a key, and the rules for taking one are made once, here.
 
 ### The words
@@ -130,7 +130,7 @@ say what the host answered.
 3. The keychain of the operating system. `.env` is what every tool here reads,
    and a keychain is another program on each system.
 4. Finding a sign-in that another tool left, which
-   [connect-an-account](connect-an-account.md) has.
+   [connect-an-account](../ready/connect-an-account.md) has.
 
 ## Steps
 
@@ -183,3 +183,54 @@ say what the host answered.
 2. Brian, who publishes to a bucket, presses "Change the key", pastes a new one
    and publishes with it.
 3. `npm run check` passes.
+
+## Result
+
+All five steps are built, with the tests and the documents.
+
+1. `src/dotenv.ts` changes the text of `.env` and writes the file. Its lock is
+   `.env.lock`, beside the file, through `holdingLock` in `src/own/lock.ts`.
+2. `src/verbs/signin.ts` has `sign-in set` and `sign-in list`. `Paths` has
+   `startEnv`, which the command and the server give. `secretLines` in
+   `src/cli.ts` asks without showing what is typed.
+3. `app/web/SignIn.tsx` is the form, and `useKeepSignIn` in
+   `app/web/queries.ts` has the query library forget what was sent. The form is
+   in `app/web/Profile.tsx` for the three places in setup, and in
+   `app/web/Place.tsx` for a move and the card. `signInOf` in `Destination`
+   says which sign-in a place uses.
+4. `howToSignIn` in `src/destination.ts` has the words for a sign-in that is
+   missing or was refused. `src/hosts/forgejo.ts` and `gitAsync` in `src/git.ts`
+   take a token out of what a host says, as `src/targets/s3.ts` did already.
+5. The tests are `test/dotenv.test.ts`, `test/signin.test.ts` and
+   `app/web/SignIn.test.tsx`. The review is
+   [sign-in-review](../reviews/sign-in-review.md).
+
+What differs from the plan, or is more than it says:
+
+1. A value of its own over several lines is refused too, also when the rest of
+   it would be read as nothing: part of the old value would stay in the file.
+   So is a file that is not UTF-8, because other bytes in it would change.
+2. `sign-in list` has a `problem` when `NNTP2_HOST_TOKENS` cannot be read. The
+   list would otherwise leave those hosts out without a word.
+   It also has `fixed`, the lines that the environment sets, also to nothing.
+   The form has no box for a sign-in that `sign-in set` would refuse for either
+   reason, and says why.
+3. A host or a name that is refused is not repeated in the message, because it
+   can be a token in the wrong place.
+4. In a move from one bucket to another, the form says that the old place signs
+   in with the same key. The app has only the key `S3`, and a move publishes to
+   both places. With two keys, use `--sign-in` in the command line.
+5. The message after a push that git is not signed in for, and the one of
+   `repository test` for such a place, name the command alone. The card has no
+   form there, because the place does not sign in with a token yet.
+6. In "A git repository of your own", the form is under "Clone" and not inside
+   the form for the address, because one form cannot be in another. Cloning needs
+   no token.
+7. `test/reading.test.ts` looked for the word "secret" in the whole environment,
+   and so failed under `npm run` in a folder called `paste-a-secret`. It leaves
+   `PATH` out now.
+
+"Done when" 1 and 2 were not tried against the real Codeberg or a real bucket,
+which need an account. The tests use stand-ins for them. In Chrome, a token for
+Codeberg was pasted in setup on a new checkout, and was in `.env` and no longer
+in the page. The part for Windows in `src/dotenv.ts` has not run on Windows.
