@@ -22,6 +22,10 @@ random key of its own. That key and the file's name are inside the sealed
 post, and the public item names neither. A host's own access control is never
 what keeps a private file private.
 
+[private-images](../ready/private-images.md) builds this for images kept in
+the content repository. The rest of this stub is about other places and other
+kinds of media.
+
 It follows that only the author, and the people who can open the post, can
 tell which stored files belong to it. Removing files that nothing names, and
 refusing to publish one, have to open the author's own private posts first.
