@@ -15,8 +15,8 @@ bucket can empty it.
    `POST /api/repository/connect`, which takes a key or a token,
    `GET /api/repository/connecting` and `GET /api/sign-in/find`.
 2. `src/verbs/signin.ts`: what is refused, and what each message says.
-3. `src/dotenv.ts`: the text it makes, who can read the file and `.env.new` at
-   each moment, also on Windows, and two changes at once.
+3. `src/dotenv.ts`: the text it makes, who can read the file and the
+   new one in `.env.nntp2-new/` at each moment, also on Windows, and two changes at once.
 4. What a host says, in `src/hosts/forgejo.ts`, `src/targets/s3.ts` and
    `gitAsync` in `src/git.ts`: a value that is encoded or cut in another way
    than the code looks for, and any message that does not go through there.
