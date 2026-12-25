@@ -11,7 +11,7 @@ import { filesAt } from "../../staticaddress.ts";
 import { MOST } from "../../staticcopy.ts";
 import type { TargetSettings } from "../../targets/target.ts";
 import { signInNames } from "../target.ts";
-import { upload } from "../upload.ts";
+import { dropLeft, upload } from "../upload.ts";
 import type { Holds, Place } from "./kind.ts";
 
 const same = (a: Uint8Array | undefined, b: Uint8Array): boolean => a !== undefined && Buffer.from(a).equals(b);
@@ -66,6 +66,7 @@ export function filesPlace(
             known,
             ...(remote === undefined ? {} : { remote }),
           }),
+    finish: () => (remote === undefined ? Promise.resolve(undefined) : dropLeft(meDir, remote)),
     sent,
     async check(commit) {
       const there = await served();

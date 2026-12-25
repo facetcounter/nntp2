@@ -45,7 +45,7 @@ export const VERBS: readonly Verb[] = [
   {
     name: "repository init",
     changes: true,
-    does: "Clones a content repository that you made yourself, on any git host, and makes git ignore the key file. The address people read you at and the one you push to can differ. It can also set up a folder, an S3 bucket or a web server with SFTP to publish your files to, with no git host.",
+    does: "Clones a content repository that you made yourself, on any git host, and makes git ignore the key file. The address people read you at and the one you push to can differ. It can also set up a folder, an S3 bucket, a web server with SFTP or Firebase Hosting to publish your files to, with no git host.",
   },
   {
     name: "repository verify",
@@ -95,7 +95,7 @@ export const VERBS: readonly Verb[] = [
   {
     name: "sign-in set",
     changes: true,
-    does: "Keeps the token for a git host, or the key for a bucket, in a file on your machine, so that you can publish there. It asks for it without showing it, and refuses your private key.",
+    does: "Keeps the token for a git host, the key for a bucket, or the path of a key file for Firebase Hosting, in a file on your machine, so that you can publish there. It asks for it without showing it, and refuses your private key.",
   },
   {
     name: "sign-in list",

@@ -20,8 +20,9 @@ import { INDEX, type Index, indexedFiles, readIndex } from "../indexfile.ts";
 import type { Bytes } from "../keys.ts";
 import { filesAt } from "../staticaddress.ts";
 import { MOST } from "../staticcopy.ts";
-import type { TargetSettings } from "../targets/target.ts";
-import { openTarget, targetSettings } from "./target.ts";
+import { isSite, type Target, type TargetSettings } from "../targets/target.ts";
+import { dropOlder, notAsked, replaceSite, siteReader } from "./site.ts";
+import { noteOlderCopies, olderCopies, openSite, openTarget, targetSettings } from "./target.ts";
 
 /** The target has what was never here. Nothing was uploaded. */
 export class PublishedElsewhere extends Error {
@@ -53,6 +54,14 @@ function commitWith(meDir: string, index: string, there: Bytes): string | undefi
   return neverSent(meDir).find((commit) => same(fileAt(meDir, commit, index), there));
 }
 
+/** What reads the place that `settings` name: the target itself, or the public address of a site, which has no other. */
+export const openReader = async (
+  settings: TargetSettings,
+  meDir: string,
+  location: string,
+): Promise<Pick<Target, "top" | "get">> =>
+  isSite(settings) ? siteReader(await openSite(settings), location) : openTarget(settings, meDir);
+
 /**
  * The commit whose index is on the target, or undefined when there is none
  * there. All that this one names arrived. Throws `PublishedElsewhere` when it
@@ -60,7 +69,7 @@ function commitWith(meDir: string, index: string, there: Bytes): string | undefi
  */
 export async function uploadedCommit(meDir: string, publicKey: string): Promise<string | undefined> {
   const index = `${publicKey}/${INDEX}`;
-  const there = await (await openTarget(targetSettings(meDir), meDir)).get(index);
+  const there = await (await openReader(targetSettings(meDir), meDir, remoteUrl(meDir) ?? "")).get(index);
   if (there === undefined) return undefined;
   const commit = commitWith(meDir, index, there);
   if (commit === undefined) throw new PublishedElsewhere(meDir, remoteUrl(meDir) ?? "");
@@ -83,7 +92,8 @@ export interface UploadTo {
  * other bytes, then the index, and then deletes what the index does not name.
  * In this order the index never names a file that is not there. Nothing is
  * read from disk, and nothing outside `<public key>/` is touched. When it is
- * cut short, the next one does the rest.
+ * cut short, the next one does the rest. A site is replaced whole, by
+ * `replaceSite`, and nobody gets any of it before all of it is there.
  *
  * Returns a warning when people do not get the new index at the public address.
  */
@@ -94,22 +104,69 @@ export async function upload(
   to?: UploadTo,
 ): Promise<string | undefined> {
   const location = to?.location ?? remoteUrl(meDir) ?? "";
-  const target = await openTarget(to?.settings ?? targetSettings(meDir), meDir);
+  const settings = to?.settings ?? targetSettings(meDir);
+  const site = isSite(settings) ? await openSite(settings) : undefined;
+  const target = isSite(settings) ? undefined : await openTarget(settings, meDir);
   const index = `${publicKey}/${INDEX}`;
   const next = fileAt(meDir, commit, index);
   if (next === undefined) throw new Error("the commit has no index");
-  // From the target itself: a CDN can have an old one.
-  const before = await target.get(index);
+  // Before the index is read, so that one that comes after it is noticed.
+  const live = await site?.live();
+  const elsewhere = () =>
+    to === undefined
+      ? new PublishedElsewhere(meDir, location)
+      : new Error(`${location} has what was never published from here. Nothing was uploaded.`);
+  // From the target itself: a CDN can have an old one. A site can be read only at its address.
+  const before = await (site === undefined ? target! : siteReader(site, location)).get(index);
   if (before !== undefined) {
     const from = to === undefined ? commitWith(meDir, index, before) : to.known(before);
-    if (from === undefined || !isAhead(meDir, from, commit)) {
-      if (to !== undefined)
-        throw new Error(`${location} has what was never published from here. Nothing was uploaded.`);
-      throw new PublishedElsewhere(meDir, location);
-    }
+    if (from === undefined || !isAhead(meDir, from, commit)) throw elsewhere();
   }
 
   const wanted = pathsOf(readIndex(next, publicKey));
+  let warning: string | undefined;
+  if (site === undefined) warning = await putEach(target!, meDir, publicKey, commit, { before, next, wanted });
+  else {
+    const sent = await replaceSite(site, meDir, publicKey, commit, wanted, async () => {
+      if ((await site.live()) !== live) throw elsewhere();
+    });
+    warning = sent.warning;
+    // Before the commit is noted as sent: after that, only this says that there is something left to do.
+    const remote = to === undefined ? "origin" : to.remote;
+    if (remote !== undefined) await noteOlderCopies(meDir, remote, warning === undefined ? undefined : sent.id);
+  }
+  if (to === undefined) await noteOnOrigin(meDir, commit);
+  else if (to.remote !== undefined) await noteOn(meDir, to.remote, commit);
+  return [warning, await publicProblem(location, index, next)].filter((w) => w !== undefined).join("\n") || undefined;
+}
+
+/**
+ * Deletes the older versions that an earlier publish to the site of `remote`
+ * left there, when it did. Returns a warning when some are still there.
+ */
+export async function dropLeft(meDir: string, remote: string): Promise<string | undefined> {
+  const id = olderCopies(meDir, remote);
+  if (id === undefined) return undefined;
+  let warning: string | undefined;
+  try {
+    const settings = targetSettings(meDir, remote);
+    warning = isSite(settings) ? await dropOlder(await openSite(settings), id) : undefined;
+  } catch (e) {
+    return notAsked(e);
+  }
+  if (warning === undefined) await noteOlderCopies(meDir, remote, undefined);
+  return warning;
+}
+
+/** Brings the target from the index `before` to `next`, which names `wanted`. Returns a warning about what it leaves. */
+async function putEach(
+  target: Target,
+  meDir: string,
+  publicKey: string,
+  commit: string,
+  { before, next, wanted }: { before: Bytes | undefined; next: Bytes; wanted: ReadonlyMap<string, string> },
+): Promise<string | undefined> {
+  const index = `${publicKey}/${INDEX}`;
   const had = before === undefined ? new Map<string, string>() : pathsOf(readIndex(before, publicKey));
   const there = new Set(await target.list(publicKey));
   // An image is there by its name, also after an upload that was cut short.
@@ -139,11 +196,8 @@ export async function upload(
     strays.filter((file) => !left.includes(file)),
     (file) => target.delete(file),
   );
-  if (to === undefined) await noteOnOrigin(meDir, commit);
-  else if (to.remote !== undefined) await noteOn(meDir, to.remote, commit);
-  const kept =
-    left.length === 0 ? [] : [`These are left where they are, since no tree has such a name: ${left.join(", ")}.`];
-  return [...kept, await publicProblem(location, index, next)].filter((w) => w !== undefined).join("\n") || undefined;
+  if (left.length === 0) return undefined;
+  return `These are left where they are, since no tree has such a name: ${left.join(", ")}.`;
 }
 
 /** Each file that an index names, by its path from the top, with its SHA-256. */

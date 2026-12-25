@@ -52,7 +52,9 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
  * to another one, or the address of a static host and where its files are put.
  */
 export interface InitRequest {
-  readonly location: string;
+  /** Left out for Firebase Hosting, which gives the site its address. */
+  readonly location?: string;
+  readonly firebase?: true;
   readonly push?: string;
   readonly directory?: string;
   readonly endpoint?: string;
@@ -69,7 +71,8 @@ export interface InitRequest {
 /** A token or a key to keep, as `sign-in set` takes it. */
 export type NewSignIn =
   | { readonly host: string; readonly token: string }
-  | { readonly name: string; readonly keyId: string; readonly secret: string };
+  | { readonly name: string; readonly keyId: string; readonly secret: string }
+  | { readonly firebase: string; readonly keyFile: string };
 
 export interface PostImage {
   readonly data: string;

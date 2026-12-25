@@ -22,6 +22,7 @@ import {
 } from "./queries.ts";
 import { Place } from "./Place.tsx";
 import { SftpPlace } from "./SftpPlace.tsx";
+import { SitePlace } from "./SitePlace.tsx";
 import { SignIn } from "./SignIn.tsx";
 import { BUCKET_KEY, NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
 import { useCopy } from "./useCopy.ts";
@@ -249,6 +250,7 @@ export const PLACES = [
   ["own", "A git repository you made yourself"],
   ["static", "A bucket or a web server"],
   ["sftp", "A web server, with SFTP"],
+  ["firebase", "Firebase Hosting"],
 ] as const;
 export type PlaceKind = (typeof PLACES)[number][0];
 
@@ -323,6 +325,7 @@ function NoRepo(props: { status: You; handle: string; onHandle: (handle: string)
       <OwnRepository {...form("own")} status={status} />
       <StaticPlace {...form("static")} />
       <SftpPlace {...form("sftp")} />
+      <SitePlace {...form("firebase")} />
     </Section>
   );
 }

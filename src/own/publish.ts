@@ -9,6 +9,7 @@ import { isMissing } from "../files.ts";
 import {
   type Author,
   blobs,
+  BEFORE_MOVE,
   changedBetween,
   commit,
   committedBytes,
@@ -46,7 +47,9 @@ import { keyInUnpushed, keyState, loadKeyFile } from "./keyfile.ts";
 import { sending } from "./lock.ts";
 import { movedAway, movingNow, publishOldPlace, wrongPlace } from "./place.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
-import { PublishedElsewhere, upload } from "./upload.ts";
+import { OLDER_COPIES } from "./site.ts";
+import { olderCopies } from "./target.ts";
+import { dropLeft, PublishedElsewhere, upload } from "./upload.ts";
 import { replaceFile } from "./write.ts";
 
 /**
@@ -116,6 +119,10 @@ async function stateAndTree(
         `If it is gone, stop publishing there: "nntp2 repository move --finish", or the button on your profile page.`,
     );
   }
+  const older = [undefined, ...(moving === undefined ? [] : [BEFORE_MOVE])].some(
+    (remote) => olderCopies(meDir, remote) !== undefined,
+  );
+  if (older) warnings.push(`${OLDER_COPIES} Publish again to delete them, also when nothing else is new.`);
   if (tree.size > LARGE_TREE) {
     warnings.push(
       `Everything you publish comes to ${sizeText(tree.size)}. Everyone who reads you copies all of it, ` +
@@ -146,6 +153,7 @@ async function stateAndTree(
     older: formats.filter((format) => format < FORMAT).length,
     upgrades: changesSince(Math.min(FORMAT, ...formats)),
     ...(moving === undefined ? {} : { moving }),
+    ...(older ? { olderCopies: true as const } : {}),
   };
   return { state, tree };
 }
@@ -409,12 +417,19 @@ async function publishNow(
       );
     }
     pushed = true;
+  } else if (uploads) {
+    const warning = await dropLeft(meDir, "origin");
+    if (warning !== undefined) warnings.push(warning);
   }
   // While the user moves, the old place gets the same. One that cannot be reached is a warning in the state.
   const missed = tip === undefined ? undefined : await publishOldPlace(meDir, own, tip);
   if (missed !== undefined) warnings.push(`The old place: ${missed}`);
   const state = await publishState(meDir, keyFile, branch);
-  return { committed, pushed, state: { ...state, warnings: [...state.warnings, ...warnings] } };
+  // What was just found says more than what is noted.
+  const noted = warnings.some((w) => w.includes(OLDER_COPIES))
+    ? (w: string) => !w.startsWith(OLDER_COPIES)
+    : () => true;
+  return { committed, pushed, state: { ...state, warnings: [...state.warnings.filter(noted), ...warnings] } };
 }
 
 /** Who a publish is by: never the user's own git name and email, which may be private. */

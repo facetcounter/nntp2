@@ -32,7 +32,13 @@ test("git ignores .env and not the example, which holds no secret", () => {
   const example = parseEnv(fs.readFileSync(path.join(root, ".env.example"), "utf8"));
   assert.deepEqual(
     { ...example },
-    { NNTP2_GITHUB_TOKEN: "", NNTP2_HOST_TOKENS: "", NNTP2_S3_KEY_ID: "", NNTP2_S3_SECRET: "" },
+    {
+      NNTP2_GITHUB_TOKEN: "",
+      NNTP2_HOST_TOKENS: "",
+      NNTP2_S3_KEY_ID: "",
+      NNTP2_S3_SECRET: "",
+      NNTP2_FIREBASE_KEY_FILE: "",
+    },
   );
 });
 

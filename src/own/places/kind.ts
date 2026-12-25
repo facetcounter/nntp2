@@ -26,6 +26,8 @@ export interface Place {
   holds(all?: boolean): Promise<Holds>;
   /** Puts `commit` there, with the sign-in of the place. Returns a warning, when people do not get it yet. */
   send(commit: string): Promise<string | undefined>;
+  /** Does what the last `send` left undone there, when something was. Returns a warning when it still is. */
+  finish(): Promise<string | undefined>;
   /** The commit it last got, or undefined when none is known. No network. */
   sent(): string | undefined;
   /** Reads the place with no sign-in. Returns why people do not get `commit` there, or undefined when they do. */

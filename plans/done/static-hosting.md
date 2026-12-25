@@ -117,8 +117,8 @@ README.
    | bunny.net | A pull zone in front of the storage zone | Its S3 mode is in beta. |
 
 2. **Hosts that take a whole site at once**, from a list of hashes: Netlify
-   and Firebase Hosting. Not in this plan:
-   [deploy-hosts](deploy-hosts.md).
+   and Firebase Hosting. nntp2 publishes to Firebase Hosting since
+   [deploy-hosts](deploy-hosts.md), which also says why not to Netlify.
 3. **A web server reached with SFTP**, as most shared hosting is. Not in this
    plan: [sftp-hosting](sftp-hosting.md).
 4. **A CDN with no storage**, such as Fastly or Yewsafe. It is no place to

@@ -5,6 +5,7 @@
  * result for a person. What a verb does is in the verb.
  */
 import fs from "node:fs/promises";
+import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { parseArgs } from "node:util";
@@ -228,10 +229,10 @@ async function publishProfile(json: boolean): Promise<void> {
   }
 }
 
-/** Says `done`, and what to know when the old place of a user who is moving did not get it. */
-function sayPublished(done: string, { moving, warnings }: PublishState): void {
+/** Says `done`, and what to know when the old place of a user who is moving did not get it, or older copies are left. */
+function sayPublished(done: string, { moving, olderCopies, warnings }: PublishState): void {
   say(done);
-  if (moving?.behind === true) for (const w of warnings) say(`warning: ${w}`);
+  if (moving?.behind === true || olderCopies) for (const w of warnings) say(`warning: ${w}`);
 }
 
 /**
@@ -509,7 +510,7 @@ function sayYourConnections(listed: Connections): void {
 }
 
 const isPublished = (state: PublishState) =>
-  state.changes.length === 0 && state.unpushed === 0 && state.moving?.behind !== true;
+  state.changes.length === 0 && state.unpushed === 0 && state.moving?.behind !== true && !state.olderCopies;
 
 /** The warning of each section of what is not published. */
 const WARNINGS: Readonly<Record<Section, string>> = { public: WARNING, private: PRIVATE_WARNING };
@@ -977,13 +978,14 @@ const TARGET_OPTIONS = {
   port: { type: "string" },
   user: { type: "string" },
   folder: { type: "string" },
+  firebase: { type: "boolean" },
 } as const;
 
 /** The places that `repository init` and `repository move` take. */
 const PLACE_USAGE =
   "<git-url> [--push <git-url>] | <files+https-url> --directory <path> | <files+https-url> --endpoint <url> " +
   "--region <r> --bucket <b> [--prefix <p>] [--sign-in <NAME>] [--public-read] | <files+https-url> --host <h> " +
-  "[--port <n>] --user <u> --folder <path>";
+  "[--port <n>] --user <u> --folder <path> | [<files+https-url>] --firebase [--sign-in <NAME>]";
 
 /** The options of a target as a verb takes them. */
 function targetInput<T extends { readonly "sign-in"?: string; readonly "public-read"?: boolean }>({
@@ -1061,7 +1063,7 @@ const COMMANDS: readonly Command[] = [
   }),
   command(repositoryInit, {
     does: "clone a content repository that you made yourself into me/, or set up a static host",
-    args: ["location"],
+    last: "location",
     options: { push: { type: "string" }, ...TARGET_OPTIONS },
     usage: PLACE_USAGE,
     read: (given) => Promise.resolve(targetInput(given)),
@@ -1185,24 +1187,28 @@ const COMMANDS: readonly Command[] = [
   }),
 
   command(signInSet, {
-    does: "keep the token for a git host, or the key for a bucket, in .env. It asks for it, and does not show it",
+    does: "keep the token for a git host, or the key for a bucket, in .env. It asks for it, and does not show it. For Firebase Hosting, keep the path of the key file",
     last: "host",
-    options: { bucket: { type: "boolean" } },
-    usage: "<host> | --bucket [<name>]",
-    async read({ host, bucket }, json) {
+    options: { bucket: { type: "boolean" }, "key-file": { type: "string" } },
+    usage: "<host> | --bucket [<name>] | --key-file <path> [<name>]",
+    async read({ host, bucket, "key-file": keyFile }, json) {
+      if (bucket === true && keyFile !== undefined) throw new UsageError("give one of --bucket and --key-file");
+      // A path is no secret. It starts in the directory where the command was run.
+      if (keyFile !== undefined) return { firebase: host ?? "FIREBASE", keyFile: keyFile && path.resolve(keyFile) };
       if (bucket === true) {
         const of = host === undefined ? {} : { name: host };
         check(signInSet, { ...of, keyId: "-", secret: "-" });
         const [keyId, secret] = await secretLines(["Key id", "Secret"], json);
         return { ...of, keyId, secret };
       }
-      if (host === undefined) throw new UsageError("give the host, such as codeberg.org, or --bucket");
+      if (host === undefined) throw new UsageError("give the host, such as codeberg.org, or --bucket or --key-file");
       check(signInSet, { host, token: "-" });
       const [token] = await secretLines([`Token for ${host}`], json);
       return { host, token };
     },
-    print(_, { host, bucket }) {
-      say(bucket === true ? `Kept the key ${host ?? "S3"} in .env.` : `Kept the token for ${host} in .env.`);
+    print(_, { host, bucket, "key-file": keyFile }) {
+      if (keyFile !== undefined) say("That is a key file. Its path is in .env now. Leave the file where it is.");
+      else say(bucket === true ? `Kept the key ${host ?? "S3"} in .env.` : `Kept the token for ${host} in .env.`);
       say("If the app is running, start it again.");
     },
   }),
@@ -1213,7 +1219,9 @@ const COMMANDS: readonly Command[] = [
       for (const s of signIns) {
         const lines = s.lines.join(" and ");
         const from = s.from === ".env" ? `in .env, as ${lines}` : `set in the environment, as ${lines}`;
-        say("host" in s ? `the token for ${s.host}: ${from}` : `the key ${s.name}: ${from}`);
+        if ("host" in s) say(`the token for ${s.host}: ${from}`);
+        else if ("firebase" in s) say(`the key file ${s.firebase} for Firebase Hosting: ${from}`);
+        else say(`the key ${s.name}: ${from}`);
       }
       if (problem !== undefined) say(`warning: ${problem}`);
     },

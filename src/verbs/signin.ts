@@ -1,15 +1,19 @@
 /**
- * The sign-ins: the tokens for git hosts and the keys for buckets that nntp2
- * publishes with. They are in `.env`, and nothing here gives one back. The
- * user's private key is no sign-in, and is refused as one.
+ * The sign-ins: the tokens for git hosts, the keys for buckets and the key
+ * files for Firebase Hosting that nntp2 publishes with. They are in `.env`, and
+ * nothing here gives one back. The user's private key is no sign-in, and is
+ * refused as one.
  */
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { CannotChange, changeEnvFile, type Lines } from "../dotenv.ts";
+import { BadKeyFile, readKeyFile } from "../deploys/googlekey.ts";
 import { linesFor } from "../destination.ts";
 import { isMissing } from "../files.ts";
 import { BadTokens, hostTokens, tokenHosts } from "../git.ts";
 import { TOKEN_HOST } from "../githubaddress.ts";
+import { BadTarget, siteSignIn } from "../targets/target.ts";
 import type { SignIn, SignIns } from "../views.ts";
 import { field, nothing, onlyFields, stringField, trimmedField } from "./input.ts";
 import { defineVerb, type Paths, Refused, refusing } from "./verb.ts";
@@ -17,7 +21,8 @@ import { defineVerb, type Paths, Refused, refusing } from "./verb.ts";
 /** What `sign-in set` takes: one of the kinds of sign-in. Each has its lines in `.env`, from `linesOf`. */
 export type SignInRequest =
   | { readonly host: string; readonly token: string }
-  | { readonly name: string; readonly keyId: string; readonly secret: string };
+  | { readonly name: string; readonly keyId: string; readonly secret: string }
+  | { readonly firebase: string; readonly keyFile: string };
 
 /** The line for the token of `host`. */
 const tokenLine = (host: string) => linesFor({ host })[0]!;
@@ -33,6 +38,7 @@ function linesOf(given: SignInRequest, now: Readonly<Record<string, string | und
     const all = hostTokens({ [line]: now[line] }).set(host, token);
     return { [line]: [...all].map(([of, its]) => `${of}=${its}`).join(" ") };
   }
+  if ("firebase" in given) return { [linesFor(given)[0]!]: given.keyFile };
   const [id, secret] = keyLines(given.name);
   return { [id]: given.keyId, [secret]: given.secret };
 }
@@ -41,7 +47,9 @@ function linesOf(given: SignInRequest, now: Readonly<Record<string, string | und
 const partsOf = (given: SignInRequest): { lines: readonly string[]; values: readonly string[] } =>
   "host" in given
     ? { lines: [tokenLine(given.host)], values: [given.token] }
-    : { lines: keyLines(given.name), values: [given.keyId, given.secret] };
+    : "firebase" in given
+      ? { lines: linesFor(given), values: [given.keyFile] }
+      : { lines: keyLines(given.name), values: [given.keyId, given.secret] };
 
 /** The value in the field `name`, which goes on `line`. What is refused is never in the message. */
 function valueField(given: unknown, name: string, line: string): string {
@@ -53,6 +61,29 @@ function valueField(given: unknown, name: string, line: string): string {
     );
   }
   return value;
+}
+
+/** The name of a sign-in for a site. */
+function siteName(given: unknown): string {
+  try {
+    return siteSignIn(stringField(given, "firebase"));
+  } catch (e) {
+    throw e instanceof BadTarget ? new Refused(e.message, { cause: e }) : e;
+  }
+}
+
+/** The path of a key file, whole. A path can have a space or a letter of any language in it. */
+function pathField(given: unknown, line: string): string {
+  // Finder and a terminal put quotes around a path that they copy.
+  const typed = (trimmedField(given, "keyFile") ?? "").replace(/^(['"])(.*)\1$/, "$2");
+  if (typed === "") throw new Refused(`${line}: nothing was given for it. Nothing was kept.`);
+  const file = /^~[\\/]/.test(typed) ? path.join(os.homedir(), typed.slice(2)) : typed;
+  if (/[\p{Cc}']/u.test(file) || !path.isAbsolute(file)) {
+    throw new Refused(
+      `${line}: give the whole path of the key file, from the top of the disk, with no line break or quote in it. Nothing was kept.`,
+    );
+  }
+  return file;
 }
 
 /** Keeps a sign-in in `.env`, in place of one that is there, and signs in with it from now on. */
@@ -70,6 +101,11 @@ export const signInSet = defineVerb<SignInRequest, SignIns>({
         throw new Refused('"host" must be the name of a git host in lower case, such as codeberg.org, and no more');
       }
       return { host, token: valueField(given, "token", tokenLine(host)) };
+    }
+    if (field(given, "firebase") !== undefined) {
+      onlyFields(given, "firebase", "keyFile");
+      const firebase = siteName(given);
+      return { firebase, keyFile: pathField(given, linesFor({ firebase })[0]!) };
     }
     onlyFields(given, "name", "keyId", "secret");
     const name = stringField(given, "name") ?? "S3";
@@ -96,6 +132,12 @@ export const signInSet = defineVerb<SignInRequest, SignIns>({
       throw new Refused(
         `${lines[at] ?? lines[0]}: that is your own private key, which is never given to anyone. Nothing was kept.`,
       );
+    }
+    if ("firebase" in given) {
+      await readKeyFile(given.keyFile).catch((e: unknown) => {
+        if (!(e instanceof BadKeyFile)) throw e;
+        throw new Refused(`${lines[0]}: ${e.message}. Nothing was kept.`, { cause: e });
+      });
     }
     try {
       await refusing(
@@ -136,7 +178,7 @@ async function ownSecret(keyFile: string): Promise<string | undefined> {
   }
 }
 
-const SIGN_IN_LINE = /^NNTP2_(GITHUB_TOKEN|HOST_TOKENS|[A-Z][A-Z0-9_]*_(KEY_ID|SECRET))$/;
+const SIGN_IN_LINE = /^NNTP2_(GITHUB_TOKEN|HOST_TOKENS|[A-Z][A-Z0-9_]*_(KEY_ID|SECRET|KEY_FILE))$/;
 
 /** What is there to sign in with now. A key with only one of its lines is none. */
 function signInsOf(startEnv: Readonly<NodeJS.ProcessEnv>, env: NodeJS.ProcessEnv = process.env): SignIns {
@@ -150,10 +192,14 @@ function signInsOf(startEnv: Readonly<NodeJS.ProcessEnv>, env: NodeJS.ProcessEnv
     .flatMap((id) => /^NNTP2_([A-Z][A-Z0-9_]*)_KEY_ID$/.exec(id)?.[1] ?? [])
     .filter((name) => keyLines(name).every((line) => env[line]))
     .map((name) => ({ name, ...kept(keyLines(name)) }));
+  const sites = Object.keys(env)
+    .sort()
+    .flatMap((line) => (env[line] ? (/^NNTP2_([A-Z][A-Z0-9_]*)_KEY_FILE$/.exec(line)?.[1] ?? []) : []))
+    .map((firebase) => ({ firebase, ...kept(linesFor({ firebase })) }));
   const fixed = Object.keys(startEnv)
     .filter((line) => startEnv[line] !== undefined && SIGN_IN_LINE.test(line))
     .sort();
-  return { signIns: [...hosts, ...keys], ...(fixed.length > 0 ? { fixed } : {}), ...problemOf(env) };
+  return { signIns: [...hosts, ...keys, ...sites], ...(fixed.length > 0 ? { fixed } : {}), ...problemOf(env) };
 }
 
 function problemOf(env: NodeJS.ProcessEnv): Pick<SignIns, "problem"> {

@@ -28,9 +28,10 @@ const { default: raw } = await import("config");
 
 /**
  * What `.env` may hold: the token for GitHub, those for other git hosts, and
- * the key id and secret of each sign-in for a bucket, which the user names. Settings that are not secrets go in `config/`.
+ * the key id and secret of each sign-in for a bucket, which the user names, and
+ * so for the path of the key file for Firebase Hosting. Settings that are not secrets go in `config/`.
  */
-const SECRETS = /^NNTP2_(GITHUB_TOKEN|HOST_TOKENS|[A-Z][A-Z0-9_]*_(KEY_ID|SECRET))$/;
+const SECRETS = /^NNTP2_(GITHUB_TOKEN|HOST_TOKENS|[A-Z][A-Z0-9_]*_(KEY_ID|SECRET|KEY_FILE))$/;
 
 /**
  * Puts the secrets in `file` into `env`, if the file is there. One that is

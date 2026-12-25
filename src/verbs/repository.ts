@@ -10,9 +10,10 @@ import { publishesWhen, setPublishesWhen } from "../own/choice.ts";
 import { changing } from "../own/lock.ts";
 import { finishQuestion } from "../moving.ts";
 import { isStatic } from "../staticaddress.ts";
-import { BadTarget, targetFrom, type TargetSettings } from "../targets/target.ts";
+import { BadTarget, siteSignIn, targetFrom, type TargetSettings } from "../targets/target.ts";
 import { finishMove, MoveError, moveRepository } from "../own/move.ts";
 import { publish, PublishError, publishProfile, publishState } from "../own/publish.ts";
+import { connectSite, type SiteRequest } from "../own/newsite.ts";
 import { claimDir, HoldsIdentity, initRepository } from "../own/repository.ts";
 import { loadKeyFile } from "../own/keyfile.ts";
 import { PUBLIC_KEY } from "../keys.ts";
@@ -198,27 +199,51 @@ function targetField(given: unknown, location: string): TargetSettings | undefin
   }
 }
 
-export const repositoryInit = defineVerb<InitRequest, Status>({
+/** The site at Firebase Hosting, when one was asked for. The project of the key file says which, so an address is only compared. */
+function siteField(given: unknown): SiteRequest | undefined {
+  if (!flagField(given, "firebase")) return undefined;
+  const others = ["push", "name", ...TARGET_FIELDS.filter((one) => one !== "signIn")] as const;
+  const extra = others.find((one) => field(given, one) !== undefined);
+  if (extra !== undefined) throw new Refused(`firebase needs nothing but a sign-in, so leave out ${extra}`);
+  const location = trimmedField(given, "location");
+  if (location !== undefined && !isStatic(location)) {
+    throw new Refused("the address of a site at Firebase Hosting starts with files+https://. You can leave it out.");
+  }
+  try {
+    const signIn = siteSignIn(trimmedField(given, "signIn"));
+    return { signIn, ...(location === undefined ? {} : { location: addressesFrom(location).location }) };
+  } catch (e) {
+    throw e instanceof BadTarget ? new Refused(e.message, { cause: e }) : e;
+  }
+}
+
+export const repositoryInit = defineVerb<InitRequest | { readonly site: SiteRequest }, Status>({
   thing: "repository",
   action: "init",
   changes: true,
   publishes: "nothing",
   input(given) {
+    const site = siteField(given);
+    if (site !== undefined) return { site };
     const location = trimmedField(given, "location");
     if (location === undefined) throw new Refused("give the git URL of your content repository");
     const addresses = addressesFrom(location, trimmedField(given, "push"));
     const target = targetField(given, location);
     return { ...addresses, ...(target === undefined ? {} : { target }) };
   },
-  async run(paths, { target, ...addresses }) {
+  async run(paths, request) {
     await refuseUnlessFree(paths);
+    const { target, ...addresses } = "site" in request ? await refusing(connectSite(request.site)) : request;
     await refusing(initRepository(paths.meDir, paths.keyFile, addresses, paths.branch, target));
     return statusOf(paths);
   },
 });
 
 type MoveRequest =
-  { readonly to: InitRequest } | { readonly name: string } | { readonly finish: true; readonly confirm: boolean };
+  | { readonly to: InitRequest }
+  | { readonly site: SiteRequest }
+  | { readonly name: string }
+  | { readonly finish: true; readonly confirm: boolean };
 
 /**
  * The address of the repository `name` in the user's account on GitHub, made
@@ -250,16 +275,18 @@ export const repositoryMove = defineVerb<MoveRequest, MovedRepository>({
   changes: true,
   publishes: "profile",
   input(given) {
-    onlyFields(given, "location", "push", "name", "finish", "confirm", ...TARGET_FIELDS);
+    onlyFields(given, "location", "push", "name", "finish", "confirm", "firebase", ...TARGET_FIELDS);
     const location = trimmedField(given, "location");
     const push = trimmedField(given, "push");
     const name = trimmedField(given, "name");
+    const site = siteField(given);
     if (flagField(given, "finish")) {
-      if (location !== undefined || push !== undefined || name !== undefined) {
+      if (site !== undefined || location !== undefined || push !== undefined || name !== undefined) {
         throw new Refused("give an address or finish, and not both");
       }
       return { finish: true, confirm: flagField(given, "confirm") };
     }
+    if (site !== undefined) return { site };
     if (name !== undefined) {
       if (location !== undefined || push !== undefined) throw new Refused("give an address or a name, and not both");
       if (!REPOSITORY_NAME.test(name)) throw new Refused(`${JSON.stringify(name)} cannot be the name of a repository`);
@@ -276,7 +303,12 @@ export const repositoryMove = defineVerb<MoveRequest, MovedRepository>({
       if (paths.branch !== undefined) {
         throw new Refused(`only the default branch can move, and the branch setting is ${paths.branch}`);
       }
-      const to = "to" in request ? request.to : await onGitHub(request.name);
+      const to =
+        "to" in request
+          ? request.to
+          : "site" in request
+            ? await refusing(connectSite(request.site))
+            : await onGitHub(request.name);
       await refusing(moveRepository(paths.meDir, identity, to), MoveError);
       return statusOf(paths);
     }

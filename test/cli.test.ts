@@ -180,6 +180,10 @@ test("help is printed on stdout and exits with 0, and a missing command is still
   const one = nntp2(me, "post", "create", "--help");
   assert.deepEqual([one.status, one.err], [0, ""]);
   assert.match(one.out, /^usage:\n {2}nntp2 post create /);
+  for (const action of ["init", "move"]) {
+    const { out } = nntp2(me, "repository", action, "--help");
+    assert.match(out, /\[<files\+https-url>\] --firebase \[--sign-in <NAME>\]/);
+  }
   for (const args of [[], ["post"], ["nonsense", "--help"]]) {
     const wrong = nntp2(me, ...args);
     assert.deepEqual([wrong.status, wrong.out], [2, ""]);
