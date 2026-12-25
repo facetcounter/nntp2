@@ -67,6 +67,9 @@ What a command is called, what it takes and how it prints are in the
    so never reset `me/`. The one exception is `discard`, as "Commits that were
    not pushed" below says. A file that gives `NewerFormat` is one that a newer
    nntp2 upgraded, and putting back the committed one would undo that.
+   The file `nntp2-repairing` in git's own directory is there from before the
+   repair changes anything until all of it is done, so one that was stopped is
+   done again. Do not take the line in `info/attributes` as proof of a repair.
 8. Git must never ask for anything. Run it with `NEVER_ASK` in `src/git.ts`,
    as `git` and `quietEnv` do. A stranger chooses a connection's host, and
    what the user types would go there. It turns off the terminal, the
@@ -134,7 +137,8 @@ What a command is called, what it takes and how it prints are in the
 19. Each run of git costs about 30 ms to start, and most block the whole
    process, so look at the disk where it says the same thing. `isRepository`
    looks for `.git` in the directory itself. `ownGitFile` gives where nntp2's
-   own files, `nntp2-lock`, `nntp2-sending` and `nntp2-stopped`, go, and
+   own files, `nntp2-lock`, `nntp2-repairing`, `nntp2-sending` and
+   `nntp2-stopped`, go, and
    `keepBytes` finds `info/attributes` through `commondir`, as git does. Ask
    git, with `gitPath` or a command, for anything else in its directory: git
    decides what a worktree shares, and settings can move its files.

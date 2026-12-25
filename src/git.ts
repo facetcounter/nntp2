@@ -394,15 +394,21 @@ const KEEP_BYTES = "* -text -filter -ident -working-tree-encoding";
  * say. Returns whether the clone was not set up that way before. If so, its
  * files may already have been changed: git now sees that they differ from
  * what is committed, and what is staged is unstaged, but no file is touched.
+ *
+ * A caller that repairs the files names a file as `unfinished`. It is there
+ * from before anything changes until the caller deletes it, and while it is
+ * there, the clone counts as not set up.
  */
-export async function keepBytes(dir: string): Promise<boolean> {
+export async function keepBytes(dir: string, unfinished?: string): Promise<boolean> {
   // `info/attributes` outranks every other attributes file and `core.autocrlf`, and is never published.
   const attributes = attributesFile(dir);
   const before = fs.existsSync(attributes) ? fs.readFileSync(attributes, "utf8") : "";
-  if (before.split(/\r?\n/).includes(KEEP_BYTES)) return false;
+  const hasLine = before.split(/\r?\n/).includes(KEEP_BYTES);
+  if (hasLine && (unfinished === undefined || !fs.existsSync(unfinished))) return false;
+  if (unfinished !== undefined) fs.writeFileSync(unfinished, "");
   const gap = before === "" || before.endsWith("\n") ? "" : "\n";
   fs.mkdirSync(path.dirname(attributes), { recursive: true });
-  fs.writeFileSync(attributes, `${before}${gap}${KEEP_BYTES}\n`);
+  if (!hasLine) fs.writeFileSync(attributes, `${before}${gap}${KEEP_BYTES}\n`);
   // The index holds sizes and times noted under the old settings, and git would trust them.
   fs.rmSync(await gitPath(dir, "index"), { force: true });
   await gitAsync(["reset", "--quiet"], dir, undefined, LONG);
