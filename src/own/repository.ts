@@ -31,14 +31,16 @@ import { readProfile } from "../profile.ts";
 import { NewerFormat, now } from "../signed.ts";
 import { filesAt, isStatic } from "../staticaddress.ts";
 import { fillFrom, isBehind } from "../staticcopy.ts";
-import type { TargetSettings } from "../targets/target.ts";
+import { isSite, type TargetSettings } from "../targets/target.ts";
 import { ownChanges } from "../tree.ts";
 import type { Status } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
 import { publishesWhen } from "./choice.ts";
 import { committedKeys, ignoreKeyFile, loadKeyFile } from "./keyfile.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
-import { keepTarget, openTarget, targetSettings } from "./target.ts";
+import { refuseOtherSite } from "./site.ts";
+import { keepTarget, openSite, targetSettings } from "./target.ts";
+import { openReader } from "./upload.ts";
 
 /** The repository holds an identity whose key file is not here, and nobody said to continue as it. Nothing was changed. */
 export class HoldsIdentity extends Error {
@@ -141,8 +143,10 @@ async function cloneInto(
  * not the public address, which can give an older copy.
  */
 async function makeFrom(meDir: string, location: string, settings: TargetSettings, copy: string): Promise<void> {
-  const target = await openTarget(settings, meDir);
-  const trees = (await target.top()).filter((name) => PUBLIC_KEY.test(name));
+  if (isSite(settings)) await refuseOtherSite(await openSite(settings), (file) => PUBLIC_KEY.test(file.split("/")[0]!));
+  const target = await openReader(settings, meDir, location);
+  const top = await target.top();
+  const trees = top.filter((name) => PUBLIC_KEY.test(name));
   if (trees.length > 1) {
     throw new Error(
       `${location} is not for one user: it holds ${trees.length} users' trees. Give a place of your own.`,

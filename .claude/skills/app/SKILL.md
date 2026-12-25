@@ -46,7 +46,7 @@ does is in "The local app" in the [README](../../../README.md).
    in a request. A user with an existing key copies the file into place,
    and the app tells them how. `test/server.test.ts` checks every status
    response for the secret. A token for a git host or a key for a bucket is
-   another thing, a sign-in. Only `POST /api/sign-in/set` takes one, and it
+   another thing, a sign-in. Only `POST /api/sign-in/set` takes one, or the path of a key file, and it
    refuses the user's own secret. No route gives any part of one back, also not
    in an error: take it out of whatever a host says, because a host can repeat
    what it was sent. `test/signin.test.ts` checks the routes for it. Ask for one

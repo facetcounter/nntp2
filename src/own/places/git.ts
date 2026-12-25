@@ -31,6 +31,8 @@ export function gitPlace(meDir: string, where: Where, remote?: string): Place {
       }
       return undefined;
     },
+    // A push does all of it or nothing.
+    finish: () => Promise.resolve(undefined),
     sent: () => (remote === undefined ? undefined : sentTo(meDir, remote)),
     async check(commit) {
       const refs = await refsAt(location);

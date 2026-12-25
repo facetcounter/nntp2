@@ -60,12 +60,15 @@ export interface Destination {
   readonly signIn: "token" | "ssh" | "git" | "key" | "none";
   /** The same, in words. */
   readonly signsInWith: string;
-  /** Which sign-in that is, for a `token` or a `key`. */
+  /** Which sign-in that is, for a `token` or a `key`, which can be a key file. */
   readonly signInOf?: SignInOf;
 }
 
-/** What a sign-in is for: a git host, or a bucket by the name that the user gave its key. */
-export type SignInOf = { readonly host: string } | { readonly name: string };
+/**
+ * What a sign-in is for: a git host, a bucket by the name that the user gave its key, or a site at
+ * Firebase Hosting, by the name of its key file.
+ */
+export type SignInOf = { readonly host: string } | { readonly name: string } | { readonly firebase: string };
 
 /** A sign-in that nntp2 has. Never holds any part of a value. */
 export type SignIn = SignInOf & {
@@ -371,6 +374,11 @@ export interface PublishState {
     /** Whether the old place lacks something that the new one has. A publish then has that to send, if nothing else. */
     readonly behind: boolean;
   };
+  /**
+   * Set while older copies of the site, with removed posts in them, could not be deleted at a host that takes a whole
+   * site at once. A publish then has that to do, if nothing else.
+   */
+  readonly olderCopies?: true;
 }
 
 /** What removing an image gives: what is not published now, and whether the image was. */

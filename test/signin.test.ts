@@ -1,6 +1,7 @@
 /** Keeping a token or a key: what is written, what is refused, and that no value comes back in any way. */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -8,6 +9,7 @@ import path from "node:path";
 import { after, afterEach, before, test, type TestContext } from "node:test";
 import { parseEnv } from "node:util";
 import { handleApi, isOwnOrigin } from "../app/api.ts";
+import { loadSecrets } from "../src/config.ts";
 import { destinationOf } from "../src/destination.ts";
 import { forgejo } from "../src/hosts/forgejo.ts";
 import { HostError } from "../src/hosts/host.ts";
@@ -444,3 +446,79 @@ test(
     assert.equal(parseEnv(fs.readFileSync(path.join(code.root, ".env"), "utf8"))["NNTP2_S3_SECRET"], SECRET);
   },
 );
+
+test("the path of a key file is kept, and listed by its name alone", async () => {
+  const { paths, read } = nobody();
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const pem = privateKey.export({ type: "pkcs8", format: "pem" });
+  const account = { type: "service_account", project_id: "p", client_email: SECRET, private_key: pem };
+  // A space and a letter of another language are ordinary in a path.
+  const file = path.join(tempDir("keys"), "Schlüssel 1.json");
+  fs.writeFileSync(file, JSON.stringify(account));
+  await set(paths, { host: "github.com", token: TOKEN });
+  const all = await set(paths, { firebase: "FIREBASE", keyFile: ` "${file}" ` });
+  assert.deepEqual(all.signIns, [
+    { host: "github.com", lines: ["NNTP2_GITHUB_TOKEN"], from: ".env" },
+    { firebase: "FIREBASE", lines: ["NNTP2_FIREBASE_KEY_FILE"], from: ".env" },
+  ]);
+  assert.equal(read()["NNTP2_FIREBASE_KEY_FILE"], file);
+  const again: NodeJS.ProcessEnv = {};
+  loadSecrets(path.join(paths.root, ".env"), again);
+  assert.equal(again["NNTP2_FIREBASE_KEY_FILE"], file, "an app that starts again has it");
+});
+
+test("what is no key file is refused, with nothing of what is in it or of its path", async () => {
+  const { paths, file } = nobody();
+  const dir = tempDir("recognise-me");
+  const write = (name: string, text: string) => {
+    fs.writeFileSync(path.join(dir, name), text);
+    return path.join(dir, name);
+  };
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const other = privateKey.export({ type: "pkcs8", format: "pem" });
+  const account = { type: "service_account", project_id: "p", client_email: SECRET };
+  for (const [keyFile, says] of [
+    [path.join(dir, "gone"), /no file at that path/],
+    [dir, /cannot be read|too large|not the key file/],
+    [write("text", SECRET), /not the key file/],
+    [write("user", JSON.stringify({ type: "authorized_user", secret: SECRET })), /not the key file/],
+    [write("bad", JSON.stringify({ ...account, private_key: SECRET })), /cannot be read/],
+    [write("kind", JSON.stringify({ ...account, private_key: other })), /not the key file/],
+    ["recognise-me.json", /whole path/],
+    ["", /nothing was given/],
+  ] as const) {
+    await assert.rejects(set(paths, { firebase: "FIREBASE", keyFile }), (e) => {
+      return e instanceof Refused && says.test(e.message) && !FOUND.test(e.message);
+    });
+  }
+  await assert.rejects(set(paths, { firebase: "no", keyFile: file }), /capital letters/);
+  assert.equal(fs.existsSync(file), false);
+});
+
+test("the command takes the path of a key file from where it is run", () => {
+  const code = ownCode();
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const private_key = privateKey.export({ type: "pkcs8", format: "pem" });
+  const account = { type: "service_account", project_id: "p", client_email: SECRET, private_key };
+  const keyFile = path.join(tempDir("keys"), "key.json");
+  fs.writeFileSync(keyFile, JSON.stringify(account));
+  const runs = [
+    nntp2(code, "", ["sign-in", "set", "--key-file", path.relative(process.cwd(), keyFile), "WORK"]),
+    nntp2(code, "", ["sign-in", "list"]),
+  ];
+  for (const { status, err } of runs) assert.equal(status, 0, err);
+  assert.deepEqual(
+    { ...parseEnv(fs.readFileSync(path.join(code.root, ".env"), "utf8")) },
+    { NNTP2_WORK_KEY_FILE: keyFile },
+  );
+  assert.match(runs[1]!.out, /the key file WORK for Firebase Hosting: in \.env, as NNTP2_WORK_KEY_FILE\n/);
+  const refused = [
+    [2, nntp2(code, TOKEN, ["sign-in", "set", "--key-file", keyFile, "--bucket"])],
+    [1, nntp2(code, "", ["sign-in", "set", "--key-file", keyFile + "x"])],
+    [2, nntp2(code, "", ["repository", "init"])],
+    [1, nntp2(code, "", ["repository", "init", "--firebase"])],
+  ] as const;
+  for (const [status, run] of refused) assert.equal(run.status, status, run.err);
+  assert.match(refused[3][1].err, /NNTP2_FIREBASE_KEY_FILE.*--key-file/);
+  for (const { out, err } of [...runs, ...refused.map(([, run]) => run)]) assert.doesNotMatch(out + err, FOUND);
+});

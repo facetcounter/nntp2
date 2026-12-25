@@ -21,6 +21,7 @@ import { Notice } from "./ui/Notice.tsx";
 import { PLACES, type PlaceKind, repositoryName } from "./Profile.tsx";
 import { NO_SFTP, SftpFields, sftpRequest } from "./SftpPlace.tsx";
 import { SignIn } from "./SignIn.tsx";
+import { SITE_KEY, SiteHint } from "./SitePlace.tsx";
 import { BUCKET_KEY, NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
 import { Choice, Choices } from "./ui/Choices.tsx";
 import { Section } from "./ui/Section.tsx";
@@ -60,7 +61,13 @@ export function Place({ status }: { status: You }) {
       {destination?.signInOf !== undefined && (
         <SignIn
           of={destination.signInOf}
-          change={"host" in destination.signInOf ? "Change the token" : "Change the key"}
+          change={
+            "firebase" in destination.signInOf
+              ? "Change the key file"
+              : destination.signIn === "token"
+                ? "Change the token"
+                : "Change the key"
+          }
         />
       )}
       <TestPlace />
@@ -139,11 +146,15 @@ function TestPlace() {
  * with the boxes of each answer. GitHub is left out for someone who is there:
  * its answer is the repository they have. Codeberg is left out: a move makes a
  * repository on GitHub alone, and one made on Codeberg is a git repository of
- * your own.
+ * your own. Firebase Hosting is left out for someone who is there.
  */
 function MoveForm({ status }: { status: You }) {
+  const now = status.destination?.signInOf;
   const answers = PLACES.filter(
-    ([of]) => of !== "codeberg" && (of !== "github" || githubRepository(status.location ?? "") === undefined),
+    ([of]) =>
+      of !== "codeberg" &&
+      !(now !== undefined && of in now) &&
+      (of !== "github" || githubRepository(status.location ?? "") === undefined),
   );
   const [kind, setKind] = useState<PlaceKind>(answers[0]![0]);
   const [name, setName] = useState(repositoryName(status.profile?.handle ?? ""));
@@ -153,7 +164,6 @@ function MoveForm({ status }: { status: You }) {
   const [server, setServer] = useState(NO_SFTP);
   const move = useMoveRepository();
   const form = useId();
-  const now = status.destination?.signInOf;
   const samePlaceKey = now !== undefined && "name" in now && now.name === BUCKET_KEY.name;
   const typed = (label: string, value: string, set: (v: string) => void, placeholder: string, required = true) => (
     <Field label={label}>
@@ -180,6 +190,7 @@ function MoveForm({ status }: { status: You }) {
           if (kind === "github") move.mutate({ name: name.trim() });
           else if (kind === "static") move.mutate(staticRequest(files));
           else if (kind === "sftp") move.mutate(sftpRequest(server));
+          else if (kind === "firebase") move.mutate({ firebase: true });
           else move.mutate({ location: location.trim(), ...(push.trim() === "" ? {} : { push: push.trim() }) });
         }}
       >
@@ -207,6 +218,8 @@ function MoveForm({ status }: { status: You }) {
           </>
         ) : kind === "sftp" ? (
           <SftpFields value={server} onChange={setServer} />
+        ) : kind === "firebase" ? (
+          <SiteHint />
         ) : (
           <>
             <Hint>
@@ -224,6 +237,7 @@ function MoveForm({ status }: { status: You }) {
           </>
         )}
       </form>
+      {kind === "firebase" && <SignIn of={SITE_KEY} />}
       {kind === "static" && files.kind === "bucket" && (
         <>
           <SignIn of={BUCKET_KEY} />

@@ -332,6 +332,11 @@ nntp2 repository init files+https://<address>/ --endpoint <url> --region <region
 nntp2 repository init files+https://<address>/ --host <host> --user <user> --folder <folder>
 ```
 
+[Firebase Hosting](#publishing-to-firebase-hosting) takes a whole site at once
+and gives it an address, so it needs no address from you. Rules 5 to 8 below
+differ for it, as that section says. Netlify is not supported, because what it
+costs grows with each publish.
+
 1. **A folder** is one that a web server gives out, or that another program
    uploads. It must be there already, and apart from `me/`, which has your
    private key. Never upload `me/` yourself.
@@ -453,6 +458,55 @@ Tried in December 2026 on DreamHost shared hosting, whose host is
 
 "You publish with" on the profile page then says `sftp`, the user, the folder
 and the host, and that an SSH key signs in.
+
+#### Publishing to Firebase Hosting
+
+```
+nntp2 sign-in set --key-file <path>
+nntp2 repository init --firebase
+```
+
+In the app, choose "Firebase Hosting" under "Where should your posts be kept?".
+nntp2 has not been tried against the real Firebase Hosting yet. This is what its
+documents said in December 2026.
+
+1. **The site** is the default one of your project. nntp2 makes nothing there: make
+   the project, and its site, in the
+   [Firebase console](https://console.firebase.google.com/). The site must have
+   nothing else on it, because a publish replaces all of it. nntp2 refuses one
+   [that has anything else](#a-publish-to-firebase-hosting).
+2. **The key file** is that of a service account, which you make in the
+   [Google Cloud console](https://console.cloud.google.com/iam-admin/serviceaccounts)
+   with the role "Firebase Hosting Admin" and no other. Add a key to it, as JSON.
+   Keep the file where only you can read it.
+3. **`.env` has the path of the file**, as `NNTP2_FIREBASE_KEY_FILE`, and the
+   file stays where it is. The key in it signs on your computer and is sent
+   nowhere. `nntp2 sign-in set --key-file <path> WORK` and `--sign-in WORK` are
+   for another one.
+4. **The plan with no cost** has
+   [10 GB of storage and 360 MB a day](https://firebase.google.com/pricing) for
+   what people read. When that is used up, Firebase turns the site off for a time.
+5. **On another computer**, put the key file there and run the same two commands.
+
+#### A publish to Firebase Hosting
+
+1. **People get the new site in one step.** nntp2 sends a hash for every file and
+   then only the files that the host does not have. Until all are there, people
+   get the old site, also when a publish stops half way.
+2. **A computer that is behind** sends nothing, and says so.
+3. **Older versions are deleted after each publish.** Firebase keeps the
+   earlier versions of a site, and a post that you removed is still in those. When
+   it does not let nntp2 delete one, the publish still works, and warns you:
+   removed posts may be read there. It names the page where you delete them, and
+   the next publish tries again. You can publish for that alone.
+4. **A site with something else on it is refused**, when you set it up and by a
+   publish. That is one that shows a file that nntp2 did not put there, and also
+   one that shows nothing, or nothing of nntp2's, and has a version that nntp2 did
+   not make: a website that you turned off, or a preview. Delete that version
+   yourself if you do not need it. nntp2 marks each version it makes, and deletes
+   no other. A preview that you add later stays.
+5. **`repository test`** starts a version and deletes it. That sends no file, and
+   people see no change.
 
 ### Private posts
 
@@ -1038,6 +1092,7 @@ src/staticaddress.ts the address of a static host: telling it apart from a git U
 src/fetchfile.ts fetching one file over HTTPS from an address that someone else chose (Node only)
 src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
 src/targets/     where the files of someone who publishes to a static host are put: a folder, a bucket, or a web server with SFTP (Node only)
+src/deploys/     the host that takes a whole site at once, Firebase Hosting, and signing in with a key file from Google (Node only)
 src/atonce.ts    doing a few things at once, until one fails
 src/config.ts    configuration, and the secrets in .env (command-line tool only)
 src/dotenv.ts    changing .env, which nothing else writes (Node only)
@@ -1057,6 +1112,8 @@ src/own/host.ts  what of yours your repository has, after a push that failed
 src/own/place.ts where you publish, and the old place while you move
 src/own/target.ts the settings that say where your files are put, on a static host
 src/own/upload.ts putting the files of a commit on a static host
+src/own/site.ts  replacing the whole of a site with a commit, and deleting its older versions
+src/own/newsite.ts finding the site to publish to
 src/own/publish.ts what is not published yet, writing the index, and publishing
 src/own/discard.ts putting your content back to what you last published
 src/own/choice.ts when the user chose to publish: on demand, or at once
@@ -1135,6 +1192,8 @@ nntp2 repository init <files+https-url> --endpoint <url> --region <r> --bucket <
                                                set up me/ to publish to a bucket
 nntp2 repository init <files+https-url> --host <h> [--port <n>] --user <u> --folder <path>
                                                set up me/ to publish to a web server with SFTP
+nntp2 repository init [<files+https-url>] --firebase [--sign-in <NAME>]
+                                               set up me/ to publish to Firebase Hosting
 nntp2 repository init <git-url> [--push <git-url>]
                                                clone a content repository that you made yourself into me/
 nntp2 repository verify                        check every file in your tree and every copy
@@ -1151,11 +1210,13 @@ nntp2 repository move <files+https-url> --directory <path> [--yes]
 nntp2 repository move <files+https-url> --endpoint <url> --region <r> --bucket <b> [--prefix <p>]
                       [--sign-in <NAME>] [--public-read] [--yes]
 nntp2 repository move <files+https-url> --host <h> [--port <n>] --user <u> --folder <path> [--yes]
+nntp2 repository move [<files+https-url>] --firebase [--sign-in <NAME>] [--yes]
 nntp2 repository move --name <repository> [--yes]
                                                publish at another place from now on, and at the old one too
 nntp2 repository move --finish [--yes]         stop publishing at the old place
 nntp2 sign-in set <host>                       keep the token for a git host in .env. It asks for the token
 nntp2 sign-in set --bucket [<name>]            keep the key for a bucket in .env. It asks for the key id and the secret
+nntp2 sign-in set --key-file <path> [<name>]   keep the path of the key file for Firebase Hosting in .env
 nntp2 sign-in list                             list the tokens and keys that nntp2 has, by name alone
 nntp2 connection list                          list your connections and their copies
 nntp2 connection show <name or public key>     say since when, how well and how often, from what is on disk
@@ -1691,6 +1752,8 @@ the Preferences page can be opened before then:
    4. "A web server, with SFTP" takes the address people read you at, the
       host, the port if it is not 22, the user and the folder, as under
       "Publishing to a web server with SFTP".
+   5. "Firebase Hosting" takes the path of a key file. "Set up" runs
+      `nntp2 repository init --firebase`.
 
    What you typed stays when you choose another answer. Only GitHub needs the
    handle here, to name the repository.

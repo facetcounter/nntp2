@@ -103,7 +103,7 @@ in, make the bucket, make it public. They use the request signing of
 
 ### Left out
 
-1. Netlify and Firebase: [deploy-hosts](deploy-hosts.md).
+1. Firebase Hosting: [deploy-hosts](../done/deploy-hosts.md).
 2. A web server with SFTP, which has nothing to make:
    [sftp-hosting](../done/sftp-hosting.md).
 3. Tokens for git hosts, which [paste-a-secret](../done/paste-a-secret.md) takes.

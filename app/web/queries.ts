@@ -206,10 +206,13 @@ function useProfileChange<Result, Input>(key: QueryKey, call: (input: Input) => 
 /** The question that a change came back with in place of doing anything. */
 const asksOf = (result: unknown): string | undefined => (result as { readonly question?: string }).question;
 
-/** Says that a publish reached the new place of someone who is moving, and not the old one. */
+/** Says what a publish that worked could not do: reach the old place of someone who is moving, or delete older copies. */
 const published = (done: string): Pick<Words<PublishState>, "done" | "partly"> => ({
-  done: ({ moving }) => (moving?.behind ? `${done} Your old place could not be reached.` : done),
-  partly: ({ moving }) => moving?.behind === true,
+  done: ({ moving, olderCopies }) =>
+    done +
+    (moving?.behind ? " Your old place could not be reached." : "") +
+    (olderCopies ? " Older copies of your site could not be deleted." : ""),
+  partly: ({ moving, olderCopies }) => moving?.behind === true || olderCopies === true,
 });
 
 /** Beside every publish that failed. */

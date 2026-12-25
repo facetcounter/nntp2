@@ -3,15 +3,17 @@
  * can read the place, whether this computer can publish to it, and whether
  * what is there is what it last published.
  */
-import { howToSignIn } from "../destination.ts";
-import { fetchFile } from "../fetchfile.ts";
-import { INDEX } from "../indexfile.ts";
+import { createHash } from "node:crypto";
+import { howToSignIn, signInOfSite } from "../destination.ts";
+import { fetchFile, NotServed } from "../fetchfile.ts";
+import { INDEX, indexedFiles, readIndex } from "../indexfile.ts";
 import { filesAt } from "../staticaddress.ts";
 import { MOST } from "../staticcopy.ts";
 import { SftpProblem } from "../targets/sftp.ts";
-import type { Target, TargetSettings } from "../targets/target.ts";
+import { isSite, type SiteSettings, type Target, type TargetSettings } from "../targets/target.ts";
 import type { Check } from "../views.ts";
-import { openTarget, targetSettings } from "./target.ts";
+import { OtherSite, refuseOtherSite } from "./site.ts";
+import { openSite, openTarget, targetSettings } from "./target.ts";
 import { uploadedCommit } from "./upload.ts";
 
 /** The file that the test puts on the target, and deletes. A publish deletes one that is left in the user's tree. */
@@ -37,6 +39,7 @@ export async function checkTarget(meDir: string, location: string, publicKey: st
   try {
     const settings = targetSettings(meDir);
     fix = fixOf(settings);
+    if (isSite(settings)) return await checkSite(meDir, location, publicKey, settings, fix);
     target = await openTarget(settings, meDir);
   } catch (e) {
     const publish: Check = { name: PUBLISH, result: "problem", detail: message(e), fix };
@@ -64,6 +67,72 @@ export async function checkTarget(meDir: string, location: string, publicKey: st
   }
 }
 
+/**
+ * The same three for a site that is replaced whole. No file can be put there
+ * to try, so one version is started and deleted, which sends nothing and
+ * changes nothing that people get. Throws when nothing signs in to it.
+ */
+async function checkSite(
+  meDir: string,
+  location: string,
+  publicKey: string | undefined,
+  settings: SiteSettings,
+  fix: string,
+): Promise<Check[]> {
+  const host = await openSite(settings);
+  let publish: Check = {
+    name: PUBLISH,
+    result: "ok",
+    detail: "A new version of the site was started and deleted. Nothing was sent.",
+  };
+  try {
+    // As a publish does.
+    await refuseOtherSite(host, (file) => publicKey !== undefined && file.startsWith(`${publicKey}/`));
+    const hashes = new Map([[TEST_FILE, host.pack(TEST_TEXT).hash]]);
+    const { id } = await host.start(hashes);
+    try {
+      await host.drop(id);
+    } catch (e) {
+      const detail = `It could start a new version of the site, and could not delete it: ${message(e)}`;
+      publish = { name: PUBLISH, result: "problem", detail, fix: `Delete it at ${host.page}. ${fix}` };
+    }
+  } catch (e) {
+    const how = e instanceof OtherSite ? `See what is there at ${host.page}, or publish somewhere else.` : fix;
+    publish = { name: PUBLISH, result: "problem", detail: message(e), fix: how };
+  }
+  return [await checkSiteRead(location, publicKey), publish, await checkNewer(meDir, publicKey)];
+}
+
+/** Whether people get the index, and an image as it was published: a host can make one smaller, and then nobody can check it. */
+async function checkSiteRead(location: string, publicKey: string | undefined): Promise<Check> {
+  const base = `${filesAt(location) ?? ""}${publicKey ?? ""}/`;
+  const fix =
+    "Open that address in a browser while signed out. If it asks for a password or a sign-in, turn that off for the site at its host.";
+  let url = `${base}${INDEX}`;
+  try {
+    const raw = publicKey === undefined ? undefined : await fetchFile(url, MOST).catch(notServed);
+    if (publicKey === undefined || raw === undefined) {
+      return { name: READ, result: "note", detail: "Nothing is published there yet, so there is nothing to read." };
+    }
+    const image = indexedFiles(readIndex(raw, publicKey)).find(([file]) => file.startsWith("files/"));
+    if (image === undefined) return { name: READ, result: "ok", detail: `${url} can be read without a sign-in.` };
+    url = `${base}${image[0]}`;
+    if (sha256(await fetchFile(url, MOST)) === image[1]) {
+      return { name: READ, result: "ok", detail: `${url} can be read without a sign-in, and is as you published it.` };
+    }
+    return {
+      name: READ,
+      result: "problem",
+      detail: `The host changed the image at ${url}, so nobody can check that it is yours.`,
+      fix: "Turn off everything at the host that changes files, such as making images smaller. Then publish again.",
+    };
+  } catch (e) {
+    return { name: READ, result: "problem", detail: `Nobody can read ${url}: ${message(e)}`, fix };
+  }
+}
+
+const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+
 const READ = "Anyone can read it";
 const PUBLISH = "You can publish to it";
 const NEWER = "Nothing there is newer";
@@ -73,6 +142,11 @@ const SETTINGS =
 
 /** What to check for a place with these settings. For a bucket that is its own key too, by name. */
 const fixOf = (settings: TargetSettings | undefined): string =>
+  settings !== undefined && isSite(settings)
+    ? `Check that the sign-in is for the account that has the site. ${howToSignIn(signInOfSite(settings))}`
+    : filesFix(settings);
+
+const filesFix = (settings: TargetSettings | undefined): string =>
   settings?.kind === "s3"
     ? `${SETTINGS} Check that the key ${settings.signIn} may list, read, write and delete in the bucket. For another key: ${howToSignIn({ name: settings.signIn })}`
     : SETTINGS;
@@ -130,4 +204,10 @@ async function checkNewer(meDir: string, publicKey: string | undefined): Promise
     const [detail, ...fix] = message(e).split("\n");
     return { name: NEWER, result: "problem", detail: detail!, ...(fix.length === 0 ? {} : { fix: fix.join(" ") }) };
   }
+}
+
+/** Nothing, for a file that is not there. A host that cannot be reached is thrown. */
+function notServed(e: unknown): undefined {
+  if (!(e instanceof NotServed)) throw e;
+  return undefined;
 }

@@ -123,7 +123,7 @@ export async function publishOldPlace(meDir: string, publicKey: string, tip: str
   try {
     const old = placeOf(meDir, publicKey, BEFORE_MOVE);
     const there = old.sent();
-    if (there !== undefined && isAhead(meDir, tip, there)) return undefined;
+    if (there !== undefined && isAhead(meDir, tip, there)) return await old.finish();
     return await old.send(tip);
   } catch (e) {
     return e instanceof Error ? e.message : String(e);

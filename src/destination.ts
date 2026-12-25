@@ -5,7 +5,7 @@
  */
 import { gitHost, githubRepository, isSsh, type OwnAddresses, publicAddress } from "./githubaddress.ts";
 import { filesAt, isStatic } from "./staticaddress.ts";
-import type { TargetSettings } from "./targets/target.ts";
+import { isSite, type SiteSettings, type TargetSettings } from "./targets/target.ts";
 import type { Destination, SignInOf } from "./views.ts";
 
 /** The host whose token signs in a push to `to`, or undefined when `to` is on no git host. */
@@ -16,7 +16,9 @@ export const hostFor = (to: string): string | undefined =>
 export const linesFor = (of: SignInOf): readonly string[] =>
   "host" in of
     ? [of.host === "github.com" ? "NNTP2_GITHUB_TOKEN" : "NNTP2_HOST_TOKENS"]
-    : [`NNTP2_${of.name}_KEY_ID`, `NNTP2_${of.name}_SECRET`];
+    : "firebase" in of
+      ? [`NNTP2_${of.firebase}_KEY_FILE`]
+      : [`NNTP2_${of.name}_KEY_ID`, `NNTP2_${of.name}_SECRET`];
 
 /**
  * What to do for a sign-in that is missing or was refused, as the end of a message that the page shows beside the form
@@ -25,7 +27,9 @@ export const linesFor = (of: SignInOf): readonly string[] =>
 export const howToSignIn = (of: SignInOf): string =>
   "host" in of
     ? `Run "nntp2 sign-in set ${of.host}", or give it to the app where it asks for the token.`
-    : `Run "nntp2 sign-in set --bucket ${of.name}", or give it to the app where it asks for the key.`;
+    : "firebase" in of
+      ? `Run "nntp2 sign-in set --key-file <path> ${of.firebase}", or give it to the app where it asks for the key file.`
+      : `Run "nntp2 sign-in set --bucket ${of.name}", or give it to the app where it asks for the key.`;
 
 /** How a push to `to` is signed in. `tokens` are the hosts that `.env` has a token for. */
 export function signInFor(to: string, tokens: ReadonlySet<string>): Destination["signIn"] {
@@ -71,7 +75,27 @@ export function destinationOf(
   };
 }
 
+/** What people call each host that takes a whole site at once. */
+export const SITE_HOSTS: Readonly<Record<SiteSettings["kind"], string>> = {
+  firebase: "Firebase Hosting",
+};
+
+/** What signs in to the site that `target` names. */
+export const signInOfSite = ({ signIn }: Pick<SiteSettings, "signIn">): SignInOf => ({ firebase: signIn });
+
+function siteDestination(location: string, target: SiteSettings): Destination {
+  return {
+    name: SITE_HOSTS[target.kind],
+    readAt: location,
+    publishesWith: `an upload of the whole site, to ${hostOf(location)} at ${SITE_HOSTS[target.kind]}`,
+    signIn: "key",
+    signsInWith: "a key file, whose path is in .env",
+    signInOf: signInOfSite(target),
+  };
+}
+
 function staticDestination(location: string, target: TargetSettings | undefined): Destination {
+  if (target !== undefined && isSite(target)) return siteDestination(location, target);
   const signIn = target?.kind === "s3" ? "key" : target?.kind === "sftp" ? "ssh" : "none";
   return {
     name: hostOf(location),

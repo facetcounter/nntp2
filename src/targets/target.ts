@@ -55,7 +55,20 @@ export interface SftpSettings {
   readonly folder: string;
 }
 
-export type TargetSettings = DirectorySettings | S3Settings | SftpSettings;
+/** A site at a host that takes all of it at once, as `src/deploys/` has them. No `Target` is made of one. */
+export interface SiteSettings {
+  readonly kind: "firebase";
+  /** The host's id of the site. */
+  readonly site: string;
+  /** The name of the sign-in, which is part of the name of its line. */
+  readonly signIn: string;
+}
+
+/** Where files are put one by one. */
+export type FileSettings = DirectorySettings | S3Settings | SftpSettings;
+export type TargetSettings = FileSettings | SiteSettings;
+
+export const isSite = (settings: TargetSettings): settings is SiteSettings => settings.kind === "firebase";
 
 /** The settings as they are typed or kept. */
 export interface GivenSettings {
@@ -76,7 +89,7 @@ export interface GivenSettings {
 export class BadTarget extends Error {}
 
 /** Checks the settings of a target. Throws `BadTarget`, and names those that are missing. */
-export function targetFrom(given: GivenSettings): TargetSettings {
+export function targetFrom(given: GivenSettings): FileSettings {
   const { directory, endpoint, region, bucket, prefix = "", signIn = "S3", publicRead = false } = given;
   const sftp = { host: given.host, user: given.user, folder: given.folder };
   if ([...Object.values(sftp), given.port].some((v) => v !== undefined)) {
@@ -124,6 +137,22 @@ export function targetFrom(given: GivenSettings): TargetSettings {
     signIn,
     publicRead,
   };
+}
+
+/** Checks the settings of a site, as they are kept. */
+export function siteFrom(site = "", signIn = ""): SiteSettings {
+  if (!/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(site))
+    throw new BadTarget("the setting that says which site is yours is missing");
+  return { kind: "firebase", site, signIn: siteSignIn(signIn) };
+}
+
+/** Checks the name of a sign-in for a site. `FIREBASE` is used when none is given. */
+export function siteSignIn(name = ""): string {
+  const signIn = name || "FIREBASE";
+  if (!/^[A-Z][A-Z0-9_]*$/.test(signIn)) {
+    throw new BadTarget('the name of a sign-in is capital letters, digits and "_", such as FIREBASE');
+  }
+  return signIn;
 }
 
 /** The address of the service, with no `/` at the end. */

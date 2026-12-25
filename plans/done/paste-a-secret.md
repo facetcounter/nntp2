@@ -14,7 +14,7 @@ host" in the [README](../../README.md). This plan writes it for them. The
 file, the names in it and what reads it stay as they are, so what someone wrote
 by hand goes on working.
 
-[deploy-hosts](../ready/deploy-hosts.md) and
+[deploy-hosts](deploy-hosts.md) and
 [connect-an-account](../ready/connect-an-account.md) wait for this plan. Both ask for a
 token or a key, and the rules for taking one are made once, here.
 

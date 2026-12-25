@@ -42,7 +42,7 @@ How a profile says that its owner moved, and what a reader must do, is under
    `nntp2-before-move` while a move lasts, or the place a move goes to before
    it is one. `src/own/places/` has a file for each kind, `git.ts` and
    `files.ts`, and each gives the functions of `Place` in `kind.ts`:
-   `address`, `holds`, `send`, `sent`, `check` and `left`.
+   `address`, `holds`, `send`, `finish`, `sent`, `check` and `left`.
 2. Get one with `placeOf` for a remote, or `placeAt` for one that is not a
    remote yet, both in `kind.ts`. Nothing outside `src/own/places/` asks what
    kind a place is, and `test/moveplaces.test.ts` checks `move.ts` and
