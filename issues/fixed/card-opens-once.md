@@ -1,7 +1,7 @@
 # A card or a link opens its item only once
 
 Level: medium
-Confirmed: no
+Confirmed: yes
 
 ## Where
 
@@ -22,3 +22,11 @@ scrolls and the focus does not move.
 ## What should happen
 
 Each press scrolls to the item and gives it the focus.
+
+## Result
+
+`useOpened` in `app/web/useOpened.ts` also listens for a press on a link to the
+address that is open, and then scrolls to the item and gives it the focus again.
+It does so for every link to an item, so `app/web/ItemCard.tsx` did not change.
+A press with Control, Command, Shift or Alt is left to the browser. Tests are in
+`app/web/Search.test.tsx`, for a card and for a link in a sentence.
