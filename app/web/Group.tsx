@@ -14,6 +14,7 @@ import { useAtOnce, useGroupsBusy, useResumeGroup, useSend, useStopGroup } from 
 import { useMessageActions } from "./useMessageActions.ts";
 import { useOpened } from "./useOpened.ts";
 import { useOpenItem } from "./usePage.ts";
+import { type Start, useStart, withWords } from "./useStart.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
@@ -27,8 +28,12 @@ import { Section } from "./ui/Section.tsx";
 import { Status } from "./ui/Status.tsx";
 import { Time } from "./ui/Time.tsx";
 
-/** `shown` is false while something else is open. It is then hidden, and what is being written in it stays. */
-export function Group({ group, shown }: { group: GroupView; shown: boolean }) {
+/**
+ * `shown` is false while something else is open. It is then hidden, and what is
+ * being written in it stays. `start` has words to put in the box.
+ */
+export function Group(props: { group: GroupView; shown: boolean; start?: Start | undefined }) {
+  const { group, shown, start } = props;
   const { people, messages, reading, warnings } = group;
   const { actions, notice, error, heading } = useMessageActions();
   /** Whom "Add connection" is open for. */
@@ -88,7 +93,7 @@ export function Group({ group, shown }: { group: GroupView; shown: boolean }) {
               </Entry>
             ))}
           </Rows>
-          <Write to={toOthers} shown={shown && !toMessage} first={!messages.some((m) => m.mine)} />
+          <Write to={toOthers} shown={shown && !toMessage} first={!messages.some((m) => m.mine)} start={start} />
         </>
       )}
       {adding && (
@@ -187,8 +192,10 @@ function Reading(props: {
  * `shown` is false. Before the `first` message of yours in a group
  * it asks, and says who can read it and what the group tells its hosts.
  */
-function Write({ to, shown, first }: { to: readonly string[]; shown: boolean; first: boolean }) {
+function Write(props: { to: readonly string[]; shown: boolean; first: boolean; start: Start | undefined }) {
+  const { to, shown, first, start } = props;
   const [text, setText] = useState("");
+  const box = useStart(start, shown, ({ words }) => setText((now) => withWords(now, words)));
   const send = useSend();
   const sendIt = () => send.mutate({ to, text }, { onSuccess: () => setText("") });
   const asked = useAskFirst("messaging", sendIt);
@@ -211,6 +218,7 @@ function Write({ to, shown, first }: { to: readonly string[]; shown: boolean; fi
         }}
       >
         <textarea
+          ref={box}
           aria-label="Message"
           value={text}
           onChange={(e) => setText(e.target.value)}

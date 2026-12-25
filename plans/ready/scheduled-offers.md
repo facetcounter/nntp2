@@ -15,7 +15,7 @@ to each, and a date that has passed drops out.
 an event that answers it. This plan has what our own tool and app do.
 
 It waits for [events](events.md), which has the event, its states, its
-answers and its card, and through it for [offers](offers.md). This plan joins
+answers and its card, and through it for [offers](../done/offers.md). This plan joins
 the two and adds no header.
 
 ### What was decided

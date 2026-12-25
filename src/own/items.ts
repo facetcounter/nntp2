@@ -1,10 +1,11 @@
 /**
- * The user's own items: posts, replies, edits, reactions, acknowledgements, trust marks and removals.
+ * The user's own items: posts, offers, replies, edits, reactions, answers, acknowledgements, trust marks and removals.
  * Takes every path as an argument. See `src/config.ts` for where they are.
  */
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ACKNOWLEDGEMENT_TYPE, acknowledgementBody, isAcknowledgement } from "../acknowledgement.ts";
+import { ANSWER_TYPE, type AnswerWord, countingAnswers, isAnswer } from "../answer.ts";
 import { exists } from "../files.ts";
 import { cleanImage, FILE_NAME, filesIn, ImageError, imageMarkdown, imageSize, MAX_IMAGES } from "../image.ts";
 import {
@@ -20,6 +21,7 @@ import {
 } from "../item.ts";
 import type { Bytes, Identity } from "../keys.ts";
 import { isMessage, type Member } from "../message.ts";
+import { isOffer, OFFERS_FEED, offerTitleProblem } from "../offers.ts";
 import type { Reader } from "../private.ts";
 import { ID, type Ref } from "../ref.ts";
 import { encryptionOf } from "../seal.ts";
@@ -99,9 +101,15 @@ export async function writeOwnPost(
     readonly images?: readonly NewImage[];
     /** Makes it private, as in `NewItem`. */
     readonly readers?: readonly Reader[];
+    /** Makes it an offer of this kind, which may have a last moment. See "Offers" in docs/format.md. */
+    readonly offer?: { readonly kind: string; readonly until?: string };
   },
 ): Promise<ItemKey> {
   const images = post.images ?? [];
+  if (post.offer !== undefined) {
+    const problem = offerTitleProblem(post.title ?? "");
+    if (problem !== undefined) throw new Error(problem);
+  }
   // A file in the tree is public.
   if (images.length > 0 && post.readers !== undefined) throw new ImageError("a private post cannot have images yet");
   if (images.length > MAX_IMAGES) throw new ImageError(`a post can have at most ${MAX_IMAGES} images`);
@@ -124,6 +132,8 @@ export async function writeOwnPost(
     tags: tagsIn(body),
     files: [...cleaned.keys()],
     ...(post.readers === undefined ? {} : { readers: post.readers }),
+    ...(post.offer === undefined ? {} : { feed: OFFERS_FEED, offer: post.offer.kind }),
+    ...(post.offer?.until === undefined ? {} : { until: post.offer.until }),
     body: new TextEncoder().encode(body),
   });
 }
@@ -285,6 +295,7 @@ export interface ItemChange {
  * private, and what is public stays public. Throws if the user
  * has no content with that id, or if it is a reaction. An image stays in the
  * new version if the new text still shows it, and the tags are those of the new text.
+ * An offer stays an offer of its kind, as available as it was and with its last day.
  */
 export async function editOwnItem(meDir: string, identity: Identity, id: string, change: ItemChange): Promise<ItemKey> {
   return changing(meDir, async () => {
@@ -297,6 +308,7 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     if (versions.length === 0) throw new Error(`you have no content ${id}`);
     const latest = versions.reduce((a, b) => (b.key.version > a.key.version ? b : a));
     if (isReaction(latest)) throw new Error("a reaction cannot be edited. Remove it and react again.");
+    if (isAnswer(latest)) throw new Error("an answer cannot be edited. Answer again, or remove it.");
     if (isAcknowledgement(latest))
       throw new Error("an acknowledgement cannot be edited. Remove it and acknowledge again.");
     if (isTrustmark(latest)) throw new Error("a trust mark cannot be edited. Remove it and mark the item again.");
@@ -311,6 +323,12 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     const known = new Set(versions.flatMap((item) => item.files));
     const text = new TextDecoder().decode(change.body);
     const title = change.title === undefined ? latest.title : (change.title ?? undefined);
+    // Another tool made it, and every reader shows it as an ordinary post, which it stays without the header.
+    const isMisfiled = latest.feed === PHOTOS_FEED || (latest.feed === OFFERS_FEED && !isOffer(latest));
+    if (isOffer(latest)) {
+      const problem = offerTitleProblem(title ?? "");
+      if (problem !== undefined) throw new Error(problem);
+    }
     return writeOwnItem(meDir, identity, {
       id,
       version: latest.key.version + 1,
@@ -319,11 +337,68 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
       ...(latest.thread === undefined ? {} : { thread: latest.thread }),
       ...(canHaveTags(latest) ? { tags: tagsIn(text) } : {}),
       files: filesIn(text).filter((name) => known.has(name)),
-      ...(latest.feed === undefined ? {} : { feed: latest.feed }),
+      ...(latest.feed === undefined || isMisfiled ? {} : { feed: latest.feed }),
+      ...offerHeaders(latest),
       ...(title === undefined ? {} : { title }),
       ...(change.readers === undefined ? {} : { readers: change.readers }),
       ...(change.members === undefined ? {} : { members: change.members }),
       body: change.body,
+    });
+  });
+}
+
+/** The headers of an offer as `latest` has them, to keep in its next version. None on anything else. */
+function offerHeaders(latest: Item): Pick<NewItem, "offer" | "available" | "until"> {
+  if (!isOffer(latest)) return {};
+  return {
+    offer: latest.offer!,
+    ...(latest.available === false ? { available: false as const } : {}),
+    ...(latest.until === undefined ? {} : { until: latest.until }),
+  };
+}
+
+/** What `editOwnOffer` changes. What is left out stays as it was. */
+export interface OfferChange {
+  /** Whether what is offered can be had now. */
+  readonly available?: boolean;
+  /** The moment from which the offer has ended. `null` takes it off. */
+  readonly until?: string | null;
+}
+
+/**
+ * Signs the next version of one of the user's own offers with its state
+ * changed, and its title, text, images and tags as they were. Throws if the
+ * user has no content with that id, or if it is not an offer. See "Offers" in
+ * docs/format.md.
+ */
+export async function editOwnOffer(
+  meDir: string,
+  identity: Identity,
+  id: string,
+  change: OfferChange,
+): Promise<ItemKey> {
+  return changing(meDir, async () => {
+    if (!ID.test(id)) throw new Error(`bad content id ${JSON.stringify(id)}`);
+    await keepOwnBytes(meDir, identity.publicKey);
+    const tree = await readTree(meDir, identity.publicKey, { encryption: await encryptionOf(identity) });
+    const versions = tree.items.filter((item) => item.key.id === id);
+    if (versions.length === 0) throw new Error(`you have no content ${id}`);
+    const latest = versions.reduce((a, b) => (b.key.version > a.key.version ? b : a));
+    if (!isOffer(latest)) throw new Error("that is not an offer");
+    const available = change.available ?? latest.available !== false;
+    const until = change.until === undefined ? latest.until : (change.until ?? undefined);
+    return writeOwnItem(meDir, identity, {
+      id,
+      version: latest.key.version + 1,
+      type: latest.type,
+      title: latest.title!,
+      tags: latest.tags,
+      files: latest.files,
+      feed: OFFERS_FEED,
+      offer: latest.offer!,
+      ...(available ? {} : { available: false as const }),
+      ...(until === undefined ? {} : { until }),
+      body: latest.body,
     });
   });
 }
@@ -382,6 +457,57 @@ export async function unreact(meDir: string, identity: Identity, ref: Ref, emoji
     const ids = new Set(found.map((item) => item.key.id));
     for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
     return [...ids];
+  });
+}
+
+/** The latest version of each of the user's answers to the content `ref` names. */
+async function ownAnswers(meDir: string, identity: Identity, ref: Ref): Promise<Item[]> {
+  const { items } = await readTree(meDir, identity.publicKey, { encryption: await encryptionOf(identity) });
+  const latest = new Map<string, Item>();
+  for (const item of items) {
+    if (!isAnswer(item) || item.refs[0]!.author !== ref.author || item.refs[0]!.id !== ref.id) continue;
+    if (item.key.version > (latest.get(item.key.id)?.key.version ?? 0)) latest.set(item.key.id, item);
+  }
+  return [...latest.values()];
+}
+
+/**
+ * Gives the user's answer `word` to the content `ref` names: a new item, or
+ * the next version of the answer they have to it already, which is the one
+ * that readers count. `takes` has the words that the content can be answered
+ * with. See "Answers" in docs/format.md.
+ */
+export async function answer(
+  meDir: string,
+  identity: Identity,
+  ref: Ref,
+  word: AnswerWord,
+  takes: readonly AnswerWord[],
+): Promise<ItemKey> {
+  return changing(meDir, async () => {
+    await keepOwnBytes(meDir, identity.publicKey);
+    const to = { author: ref.author, id: ref.id };
+    const mine = countingAnswers(await ownAnswers(meDir, identity, to), () => takes);
+    const counting = [...mine.values()][0]?.get(identity.publicKey);
+    return writeOwnItem(meDir, identity, {
+      ...(counting === undefined ? {} : { id: counting.key.id, version: counting.key.version + 1 }),
+      type: ANSWER_TYPE,
+      refs: [to],
+      body: new TextEncoder().encode(word),
+    });
+  });
+}
+
+/**
+ * Removes every one of the user's answers to the content `ref` names, from
+ * their own tree. Returns the id of each that it removed. Copies may remain.
+ */
+export async function unanswer(meDir: string, identity: Identity, ref: Ref): Promise<string[]> {
+  return changing(meDir, async () => {
+    await keepOwnBytes(meDir, identity.publicKey);
+    const ids = (await ownAnswers(meDir, identity, ref)).map((item) => item.key.id);
+    for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
+    return ids;
   });
 }
 

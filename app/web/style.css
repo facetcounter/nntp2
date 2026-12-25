@@ -266,7 +266,8 @@ button {
   cursor: pointer;
 }
 button:disabled,
-button[aria-disabled="true"] {
+button[aria-disabled="true"],
+input[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }
@@ -1030,6 +1031,18 @@ mark {
   border-radius: var(--radius);
   font-family: var(--mono);
   font-size: var(--meta);
+}
+
+/*
+ * An offer that cannot be had now, or has ended. Its words are quieter, in the
+ * colour that the theme has for that, and what can be pressed stays as it is.
+ */
+.offer-off .item,
+.offer-off .item .markdown {
+  color: var(--muted);
+}
+.offer-off .item img {
+  filter: grayscale(1);
 }
 
 /*

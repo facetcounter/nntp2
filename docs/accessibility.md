@@ -79,6 +79,14 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     another line, and choose one with Enter: the focus is back in the box, with
     the words of the link selected. Do it once more from "Link to an item", in
     the box for a reply, and in the box that "Edit" opens. Then press the link and the card in what you posted.
+25. Press "Offers". Choose a kind with the arrow keys and press "Offer" with
+    words and no title: the title is said to be missing, beside its box. Write
+    a title, choose a last day, and offer it. Find the offer, go to
+    "Available" with Tab and turn it off with the space bar: the focus stays
+    on it, and the change is read out. Press "Message" on someone else's
+    offer: the focus is in the box for a message, after the title of the
+    offer. Go back, and press "Interested" on one that teaches: the button
+    says whether you are.
 
 With the keyboard, look for these:
 

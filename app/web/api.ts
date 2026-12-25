@@ -1,4 +1,5 @@
 /** Calls the local app's server. Every call returns parsed JSON or throws. */
+import type { OfferKind } from "../../src/offers.ts";
 import type {
   Acknowledged,
   ApiError,
@@ -68,6 +69,15 @@ export interface InitRequest {
 export interface PostImage {
   readonly data: string;
   readonly alt: string;
+}
+
+/** A new offer, as `offer create` takes it. */
+export interface NewOffer {
+  readonly kind: OfferKind;
+  readonly title: string;
+  readonly text: string;
+  readonly images: readonly PostImage[];
+  readonly until?: string;
 }
 
 /** A new vote, as `motion create` takes it. `closes` is a time in UTC. */
@@ -168,6 +178,13 @@ export const api = {
   }) => call<Signed>("POST", "post/create", request),
   /** The picture is square and small enough already: the page cuts it before it sends it. */
   photo: (request: { image: PostImage; caption: string }) => call<Signed>("POST", "photo/create", request),
+  /** `until` is the moment from which it has ended, in UTC. */
+  offer: (request: NewOffer) => call<Signed>("POST", "offer/create", request),
+  /** Says whether an offer of yours can be had now. */
+  switchOffer: (request: { ref: string; available: boolean }) => call<Signed>("POST", "offer/edit", request),
+  /** Says that you are interested in an offer, which everyone who reads you sees. */
+  interest: (ref: string) => call<Signed>("POST", "answer/create", { ref, word: "interested" }),
+  uninterest: (ref: string) => call<Unreacted>("POST", "answer/remove", { ref }),
   reply: (request: { ref: string; text: string }) => call<Signed>("POST", "reply/create", request),
   react: (request: { ref: string; emoji: string }) => call<Reacted>("POST", "reaction/create", request),
   unreact: (request: { ref: string; emoji: string }) => call<Unreacted>("POST", "reaction/remove", request),

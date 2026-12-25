@@ -84,6 +84,7 @@ export function useResults(words: string, by: readonly string[], kind: SearchKin
     const searched = {
       threads: feed.threads,
       photos: feed.photos,
+      offers: feed.offers,
       groups,
       ...(handle === undefined ? {} : { handle }),
     };
@@ -91,7 +92,13 @@ export function useResults(words: string, by: readonly string[], kind: SearchKin
     return search(searched, words, { limit: Infinity }).results;
   }, [feed, groups, handle, words]);
   const tags = useMemo(
-    () => new Map([...itemsIn(feed?.threads ?? []), ...(feed?.photos ?? [])].map(({ item }) => [item.key, item.tags])),
+    () =>
+      new Map(
+        [...itemsIn(feed?.threads ?? []), ...itemsIn(feed?.offers ?? []), ...(feed?.photos ?? [])].map(({ item }) => [
+          item.key,
+          item.tags,
+        ]),
+      ),
     [feed],
   );
   const theirs = all?.filter((r) => by.length === 0 || by.includes(r.author));

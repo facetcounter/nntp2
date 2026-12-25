@@ -163,7 +163,7 @@ describe("once you are", () => {
     const { user } = await open();
     const nav = within(screen.getByRole("navigation"));
     const links = nav.getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual(["Posts", "Votes", "Messages", "Photos", "Connections"]);
+    expect(links.map((a) => a.textContent)).toEqual(["Posts", "Votes", "Messages", "Photos", "Offers", "Connections"]);
     const current = () => links.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent);
     expect(current()).toEqual(["Posts"]);
     await user.click(nav.getByRole("link", { name: "Votes" }));

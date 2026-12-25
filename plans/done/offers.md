@@ -24,9 +24,9 @@ belongs to one kind of content. This plan does the same a second time:
 its own is added.
 
 "Answers" in the format has the item that says someone is interested. This
-plan builds it, and [events](events.md) uses it again for yes, no and maybe.
+plan builds it, and [events](../ready/events.md) uses it again for yes, no and maybe.
 The dates of a `teach` offer are events, and
-[scheduled-offers](scheduled-offers.md) puts them on the offer.
+[scheduled-offers](../ready/scheduled-offers.md) puts them on the offer.
 
 ### What was decided
 
@@ -138,7 +138,7 @@ The thing is `offer`.
 
 ### Left out
 
-1. Dates for teaching: [scheduled-offers](scheduled-offers.md).
+1. Dates for teaching: [scheduled-offers](../ready/scheduled-offers.md).
 2. Asking for something you need, as the opposite of an offer. It gets a
    stub, `wants`, when this is done.
 3. Saying in the offer who has a thing, and a history of who had it.
@@ -174,6 +174,11 @@ The thing is `offer`.
     lend a bread tin, Brian messages Phil from the offer, Phil switches it to
     "Not available", and facetcounter-test sees that. Phil offers to teach
     shaping a loaf, and Brian shows interest.
+12. `src/search.ts`, `app/web/usePlace.ts`: a search finds an offer, as
+    the kind `offer`, by its title, its text, its tags and its author. A
+    reply under an offer is found as a reply. `placeOf` knows where an
+    offer lives, so a link to one opens the "Offers" tab at it, and the
+    link finder lists offers.
 
 ## Tests
 
@@ -209,6 +214,12 @@ The thing is `offer`.
     cannot be pressed, and says why, when the author does not read the user.
 12. The box: no title is refused, and a last day in the past is refused, with
     the message beside the field.
+13. Search: an offer is found by a word of its title and by one of its text,
+    with the kind `offer`, and `--kind offer` gives only offers. A reply to
+    an offer is found as a reply. Without the offers nothing of them is
+    found. A link to an offer, and a result that is pressed, open the
+    "Offers" tab with that offer shown, also one that has ended. The link
+    finder lists an offer.
 
 ## Docs and skills
 
@@ -234,3 +245,34 @@ The thing is `offer`.
    sees "1 interested: brian".
 4. `nntp2 offer list --kind lend` shows the tin and its state.
 5. `npm run check` passes.
+
+## Result
+
+Built as planned, with these differences.
+
+1. Reading an answer is in `src/answer.ts`, and not in `src/answers.ts`: a
+   file of that name counts how often two people answer each other. The rules
+   of an offer are in `src/offers.ts`, which the writer, the reader, the verbs
+   and the page share.
+2. The box opens the chat through an address, `#/messages/about/<offer>`,
+   which the page of messages takes away once it has read it. The words go in
+   with `app/web/useStart.ts`. A message that is being written to someone else
+   stays as it is, and the page says so, or it would go to the wrong person.
+3. An offer that has a last day says it while it can be had too: "Available,
+   until" and the day.
+4. An offer shows also when a filter or its end would hide it, if a link or a
+   search opened it or a reply under it.
+5. A tag finds an offer by the tags of its replies too, as for a thread, in the
+   app and in `offer list --tag`.
+6. `item edit` takes an empty text, and only for an offer, whose title is
+   enough.
+7. An offer can be marked as trustworthy with `trustmark create`, and its
+   card says who did. The tab has no button to mark one.
+8. An offer by a ghost is not shown, and interest by one is not counted, as
+   with photos.
+9. Scenario 45 is in `docs/walkthrough.md` and `scripts/walkthrough.ts`. It
+   was not run, because `npm run walkthrough` publishes to GitHub.
+
+Left for later: [wants](../todo/wants.md), for asking for something you need,
+and [private-offers](../todo/private-offers.md), for an offer that only some
+people can read.

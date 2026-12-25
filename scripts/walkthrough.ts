@@ -95,6 +95,9 @@ const DIALOG = `document.querySelector("dialog[open]")`;
 const PHOTOS = `document.querySelector("main.photos-page")`;
 const photo = (caption: string) =>
   `[...${PHOTOS}.querySelectorAll("[data-testid=photo]")].find((c) => c.innerText.includes(${js(caption)}))`;
+const OFFERS = `document.querySelector("main:has([data-testid=post-offer])")`;
+const offer = (title: string) =>
+  `[...${OFFERS}.querySelectorAll("[data-testid=offer]")].find((o) => o.innerText.includes(${js(title)}))`;
 /** The page that is open, without the connections at the side. */
 const PAGE = `document.querySelector("main:not([hidden])")`;
 /** In the status line: how much is not published, and the list that the button there opens. */
@@ -1265,6 +1268,7 @@ async function laterScenarios(
   await photoScenario(facet, brian, phil, files.photo);
   await searchScenario(facet, brian, phil);
   await linkScenario(facet, brian, phil);
+  await offerScenario(facet, brian, phil, philLine);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -1729,6 +1733,68 @@ async function linkScenario(facet: Page, brian: Page, phil: Page): Promise<void>
   await facet.press("Fetch", DIALOG);
   await facet.until(cardSays("ghost", TITLE, RECIPE, "The item was found."), "Phil's post in the card");
   check("44 the card shows what was fetched, as by a ghost", true);
+}
+
+/** Scenario 45. Brian and Phil follow each other, and have a chat from 31. facetcounter-test follows only Brian until it adds Phil. */
+async function offerScenario(facet: Page, brian: Page, phil: Page, philLine: Share): Promise<void> {
+  await scenario(45, "Phil offers a tin and a lesson");
+  const [TIN, LESSON, ASKED] = ["A bread tin, two pound", "Shaping a loaf", "may I have it on Sunday?"];
+  const says = (title: string, words: string) => `${offer(title)}?.innerText.includes(${js(words)})`;
+  const write = async (kind: string, title: string) => {
+    await phil.press("Offers");
+    await phil.until(OFFERS, "the page of offers");
+    await phil.click(option(kind, OFFERS), `the kind ${kind}`);
+    await phil.type(field("Title", OFFERS), title);
+    await phil.press("Offer", `${OFFERS}.querySelector("[data-testid=post-offer]")`);
+    await phil.until(says(title, "Available"), `the offer ${js(title)}`);
+    await phil.publish();
+  };
+
+  await facet.add(philLine, "phil");
+  await write("Lend", TIN);
+  check("45 the offer is not among the posts", !(await phil.feed()).includes(TIN));
+
+  await brian.fetchAll();
+  await brian.press("Offers");
+  await brian.until(offer(TIN), "Phil's offer");
+  await brian.press("Message philLapsley", offer(TIN));
+  await brian.until(`${WRITE}?.value === ${js(`About “${TIN}”: `)}`, "the chat with the title in the box");
+  await brian.type(WRITE, `About “${TIN}”: ${ASKED}`);
+  await brian.press("Send", GROUP);
+  await brian.until(`${SAID}.at(-1).includes(${js(ASKED)})`, "the message in the chat");
+  await brian.publish();
+
+  await phil.fetchAll();
+  await phil.press("Messages");
+  await phil.click(
+    `[...document.querySelectorAll("nav[aria-label=Groups] a")].find((a) => a.firstChild.textContent === "brianKantor")`,
+    "the chat with Brian",
+  );
+  await phil.until(`${SAID}.at(-1)?.includes(${js(ASKED)})`, "Brian's message");
+  check("45 Phil reads the message in the chat with Brian", true);
+  await phil.press("Offers");
+  await phil.click(option("Available", offer(TIN)), "the switch of the tin");
+  await phil.until(says(TIN, "Not available"), "the tin to be not available");
+  await phil.publish();
+
+  await facet.fetchAll();
+  await facet.press("Offers");
+  await facet.until(says(TIN, "Not available"), "the tin, not available");
+  check(
+    "45 facetcounter-test sees nothing of the message",
+    !(await facet.eval<boolean>(`document.body.innerText.includes(${js(ASKED)})`)),
+  );
+
+  await write("Teach", LESSON);
+  await brian.fetchAll();
+  await brian.press("Offers");
+  await brian.until(offer(LESSON), "the lesson");
+  await brian.press("Interested", offer(LESSON));
+  await brian.until(says(LESSON, "1 interested"), "that Brian is interested");
+  await brian.publish();
+  await phil.fetchAll();
+  await phil.until(says(LESSON, "1 interested: brianKantor"), "Brian's interest");
+  check("45 Phil sees who is interested", true);
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

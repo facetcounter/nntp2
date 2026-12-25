@@ -20,6 +20,8 @@ import { messageCreate } from "../src/verbs/message.ts";
 import { motionCreate } from "../src/verbs/motion.ts";
 import { resultCreate } from "../src/verbs/result.ts";
 import { voteCreate } from "../src/verbs/vote.ts";
+import { answerCreate, answerRemove } from "../src/verbs/answer.ts";
+import { offerCreate, offerEdit } from "../src/verbs/offer.ts";
 import { photoCreate } from "../src/verbs/photo.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
@@ -163,6 +165,10 @@ test("nothing can be written before the profile is out, and all of it can after,
   const calls: [Verb, unknown][] = [
     [postCreate, { text: "x" }],
     [photoCreate, { image: { data: Buffer.from(greyPng(4)).toString("base64"), alt: "" } }],
+    [offerCreate, { kind: "lend", title: "x" }],
+    [offerEdit, { ref, available: false }],
+    [answerCreate, { ref: SOMEONE, word: "interested" }],
+    [answerRemove, { ref: SOMEONE }],
     [replyCreate, { ref: SOMEONE, text: "x" }],
     [reactionCreate, { ref: SOMEONE, emoji: "👍" }],
     [reactionRemove, { ref: SOMEONE, emoji: "👍" }],

@@ -5,6 +5,7 @@ import { fetchedOf, fetchItem, keepFetched, NO_ADDRESS } from "../ghosts.ts";
 import type { Item } from "../item.ts";
 import type { Identity } from "../keys.ts";
 import { isMessage } from "../message.ts";
+import { isOffer } from "../offers.ts";
 import { MOTION_REMOVED } from "../privacy.ts";
 import type { Profile } from "../profile.ts";
 import { formatRef, type Ref } from "../ref.ts";
@@ -18,7 +19,7 @@ import { circleOf, groupsNow, groupWith, refuseStopped } from "./group.ts";
 import { flagField, onlyFields, type OwnRef, ownRefField, refField, textField, titleField } from "./input.ts";
 import { envelopeOf } from "./message.ts";
 import { notesOf, readersOf, refuseLinks, sameReaders } from "./readers.ts";
-import { defineVerb, type Paths, publishedUser, Refused, refusing } from "./verb.ts";
+import { defineVerb, type Paths, publishedUser, Refused, refusing, WrongInput } from "./verb.ts";
 
 /** The user. Refuses a `ref` to someone else's content. */
 async function ownerOf(paths: Paths, ref: OwnRef): Promise<{ identity: Identity; profile: Profile }> {
@@ -59,7 +60,8 @@ async function editMessage(paths: Paths, identity: Identity, message: Item, text
  * Without a title it stays as it was, and an empty one removes it. What is
  * private keeps its readers. If one of them cannot be reached now, this
  * refuses and names them, unless `leaveOut` says to sign it without them. A
- * message always goes to its whole group.
+ * message always goes to its whole group. An offer keeps its kind and its
+ * state: `offer edit` changes those.
  */
 export const itemEdit = defineVerb<{ ref: OwnRef; title?: string; text: string; leaveOut: boolean }, Signed>({
   thing: "item",
@@ -71,13 +73,17 @@ export const itemEdit = defineVerb<{ ref: OwnRef; title?: string; text: string; 
     return {
       ref: ownRefField(given),
       ...(title === undefined ? {} : { title }),
-      text: textField(given),
+      // Only the disk can tell whether it is an offer, whose text may be empty.
+      text: textField(given, true),
       leaveOut: flagField(given, "leaveOut"),
     };
   },
   async run(paths, { ref, title, text, leaveOut }) {
     const user = await ownerOf(paths, ref);
     const latest = await ownLatest(paths, user.identity, ref.id);
+    if (text.trim() === "" && !(latest !== undefined && isOffer(latest))) {
+      throw new WrongInput("the text is empty. Write something.");
+    }
     if (latest !== undefined && (isMotion(latest) || castName(latest) !== undefined)) {
       throw new Refused(
         isMotion(latest)
@@ -141,11 +147,13 @@ export const itemFind = defineVerb<{ ref: Ref }, FoundItem>({
     const versions = items.filter((item) => contentKey(item.key) === id);
     const shown = versions.length > 0 || fetched === undefined ? versions : [fetched];
     const followed = () => link.item?.followed;
-    const [thread] =
+    const built =
       link.item === undefined
-        ? []
-        : buildThreads(shown, profile.publicKey, names, { ...options, linkOf, followed, roots: [id] }).threads;
-    return { ...(thread?.item === undefined ? {} : { item: thread.item }), link, feed: await feedOf(paths) };
+        ? undefined
+        : buildThreads(shown, profile.publicKey, names, { ...options, linkOf, followed, roots: [id] });
+    // A photo is in no thread: something stands in its place there.
+    const item = built?.threads[0]?.item ?? built?.photos[0]?.item;
+    return { ...(item === undefined ? {} : { item }), link, feed: await feedOf(paths) };
   },
 });
 

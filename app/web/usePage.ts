@@ -3,6 +3,7 @@
  * plain link, and the browser's back button and reload keep to it.
  */
 import { useSyncExternalStore } from "react";
+import { isOfferWord } from "../../src/offers.ts";
 import { isTag } from "../../src/tags.ts";
 
 /**
@@ -17,6 +18,7 @@ export type Page =
   | "preferences"
   | "messages"
   | "photos"
+  | "offers"
   | "connections"
   | "ghosts"
   | "tag"
@@ -31,6 +33,7 @@ export const PAGES: Readonly<Record<Exclude<Page, "ghosts" | "tag" | "search" | 
   preferences: "#/preferences",
   messages: "#/messages",
   photos: "#/photos",
+  offers: "#/offers",
   connections: "#/connections",
 };
 
@@ -59,6 +62,11 @@ export const groupPage = (id: string): string => `${PAGES.messages}/${id}`;
 
 const GROUP = /^#\/messages\/([0-9a-f]{64})$/;
 
+/** The address that opens the chat with the author of the offer `ref`, with words about it in the box. */
+export const messageAbout = (ref: string): string => `${PAGES.messages}/about/${ref}`;
+
+const ABOUT = /^#\/messages\/about\/([0-9a-f]{64}\/[0-9a-f]{32})$/;
+
 const TAG = "#/tag/";
 
 /** The address of the page of one tag. */
@@ -79,6 +87,27 @@ export const photosPage = (tag: string): string => `${PHOTOS}${tag}`;
 function photoTagOf(hash: string): string | undefined {
   const tag = hash.startsWith(PHOTOS) ? hash.slice(PHOTOS.length) : "";
   return isTag(tag) ? tag : undefined;
+}
+
+/** What the page of offers shows only, if anything: one kind, or one tag. */
+export interface OffersShown {
+  readonly kind?: string;
+  readonly tag?: string;
+}
+
+/** The address of the offers of one kind: the page of offers, with fewer of them. */
+export const offersPage = (kind: string): string => `${PAGES.offers}/${kind}`;
+
+/** The address of the offers that have one tag. A kind is one word as a tag is, so a tag has a part of its own. */
+export const offersTagged = (tag: string): string => `${PAGES.offers}/tag/${tag}`;
+
+/** What the page of offers at `hash` shows only. Undefined for any other page. */
+function offersOf(hash: string): OffersShown | undefined {
+  if (hash === PAGES.offers) return {};
+  if (!hash.startsWith(`${PAGES.offers}/`)) return undefined;
+  const [first = "", tag, ...rest] = hash.slice(PAGES.offers.length + 1).split("/");
+  if (tag === undefined) return isOfferWord(first) ? { kind: first } : undefined;
+  return first === "tag" && isTag(tag) && rest.length === 0 ? { tag } : undefined;
 }
 
 /** The address of one item, `<public key>/<contentid>`, where it is among the others. */
@@ -123,9 +152,10 @@ const useHash = (): string => useSyncExternalStore(watch, () => location.hash);
 export function usePage(): Page {
   const hash = useHash();
   if (GHOSTS.test(hash)) return "ghosts";
-  if (GROUP.test(hash)) return "messages";
+  if (GROUP.test(hash) || ABOUT.test(hash)) return "messages";
   if (tagOf(hash) !== undefined) return "tag";
   if (photoTagOf(hash) !== undefined) return "photos";
+  if (offersOf(hash) !== undefined) return "offers";
   if (wordsOf(hash) !== undefined) return "search";
   if (ITEM.test(hash)) return "item";
   if (ASKED.test(hash)) return "connections";
@@ -146,6 +176,9 @@ export const useOpenTag = (): string | undefined => tagOf(useHash());
 /** The tag that the page of photos shows only. Undefined when it shows them all, and on any other page. */
 export const usePhotoTag = (): string | undefined => photoTagOf(useHash());
 
+/** What the page of offers shows only. Nothing when it shows them all, and on any other page. */
+export const useOffersShown = (): OffersShown => offersOf(useHash()) ?? {};
+
 /** What is searched for. Undefined on any other page. */
 export const useSearchWords = (): string | undefined => wordsOf(useHash());
 
@@ -154,6 +187,16 @@ export const useOpenItem = (): string | undefined => ITEM.exec(useHash())?.[1];
 
 /** The id of the group that is open. Undefined when none is. */
 export const useOpenGroup = (): string | undefined => GROUP.exec(useHash())?.[1];
+
+/** The offer that the link to the page of messages was about, `<public key>/<contentid>`. */
+export const useAskedAbout = (): string | undefined => ABOUT.exec(useHash())?.[1];
+
+/** Takes that out of the address, for the one of the chat, `to`. Returns whether it was still there, as `takeAsked` does. */
+export function takeAbout(ref: string, to: string): boolean {
+  if (location.hash !== messageAbout(ref)) return false;
+  location.replace(to);
+  return true;
+}
 
 /**
  * What the link to the page of connections asked of it: "add", or the public

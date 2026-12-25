@@ -484,6 +484,18 @@ test("a post's image is served from your tree and a connection's, and nothing el
       "only posts may be large",
     );
 
+    // Well over what any other route takes. That it is no image is found only once it has been read.
+    const large = { data: "A".repeat(200_000), alt: "" };
+    for (const [route, given] of [
+      ["post/create", { text: "x", images: [large] }],
+      ["offer/create", { kind: "lend", title: "A tin", images: [large] }],
+    ] as const) {
+      const answered = await call(app.url, "POST", `/api/${route}`, given);
+      assert.equal(answered.code, 400, route);
+      assert.match(answered.text, /image/i, route);
+      assert.doesNotMatch(answered.text, /too (?:large|long)/i, route);
+    }
+
     const feed = await call(app.url, "POST", "/api/post/create", { text: "", images: [image] });
     assert.equal(feed.code, 200, feed.text);
     const mine = nameIn(feedIn(feed), brian.identity.publicKey);

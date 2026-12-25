@@ -160,7 +160,10 @@ the local app's API are two ways to call them, and a script is a third.
    before the profile is. Use `readyUser` when it only reads, and
    `identityOf` when it works without a profile. They refuse with the command
    for the next step of setting up, which is in `SETUP`.
-5. Wrap a call in `refusing` to turn an error of the code in `src/` into a
+5. `answer` is one thing for every kind of content that people answer in a
+   word of `ANSWER_WORDS`, in `src/answer.ts`. Add the words that a new kind
+   takes to `answer create`, and no second thing.
+6. Wrap a call in `refusing` to turn an error of the code in `src/` into a
    `Refused`. Name the kinds of error, unless every one that the call throws
    tells the user what to do.
 

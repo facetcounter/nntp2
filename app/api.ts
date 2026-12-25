@@ -14,6 +14,7 @@ import { fileGet } from "../src/verbs/file.ts";
 import { hideGhosts } from "../src/verbs/ghost.ts";
 import { VERBS } from "../src/verbs/index.ts";
 import { refField } from "../src/verbs/input.ts";
+import { offerCreate } from "../src/verbs/offer.ts";
 import { photoCreate } from "../src/verbs/photo.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { methodOf, NotFound, type Paths, Refused } from "../src/verbs/verb.ts";
@@ -109,7 +110,7 @@ async function answer(
   }
   const given =
     method === "POST"
-      ? await readJson(req, verb === postCreate || verb === photoCreate ? MAX_POST_BODY : MAX_BODY)
+      ? await readJson(req, WITH_IMAGES.includes(verb) ? MAX_POST_BODY : MAX_BODY)
       : Object.fromEntries(query);
   if (verb === appUpdate) {
     await update(res, paths, appUpdate.input(given), app);
@@ -165,6 +166,9 @@ function send(res: ServerResponse, code: number, body: unknown): void {
 }
 
 const MAX_BODY = 64 * 1024;
+
+/** The verbs whose input has images in it. */
+const WITH_IMAGES: readonly unknown[] = [postCreate, photoCreate, offerCreate];
 
 /** A post carries its images, and a photo its picture, which base64 makes a third larger. */
 const MAX_POST_BODY = 2 * MAX_BODY + MAX_IMAGES * Math.ceil(MAX_IMAGE_BYTES / 3) * 4;

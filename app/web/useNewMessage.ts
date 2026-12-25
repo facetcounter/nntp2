@@ -5,6 +5,7 @@ import { connectionName } from "./names.ts";
 import { useConnections, useGroups, useGroupsBusy, useSend, useStatus } from "./queries.ts";
 import { groupPage } from "./usePage.ts";
 import { noteOn } from "./useReaders.ts";
+import { type Start, withWords } from "./useStart.ts";
 
 /** Someone whom a new message could be for. */
 export interface Person {
@@ -35,6 +36,7 @@ export function useNewMessage() {
   const { data } = useGroups();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [text, setText] = useState("");
+  const [kept, setKept] = useState(false);
   const send = useSend();
   const busy = useGroupsBusy();
   const groups = data?.groups ?? [];
@@ -68,7 +70,24 @@ export function useNewMessage() {
         return next;
       }),
     text,
-    setText,
+    setText: (next: string) => {
+      setText(next);
+      setKept(false);
+    },
+    /**
+     * Starts a message to one person with some words. One that is being
+     * written to anyone else stays as it is, or it would go to the wrong
+     * person: `kept` then says so.
+     */
+    begin: ({ to: who, words }: Start) => {
+      const mine = ticked.size === 1 && ticked.has(who);
+      const free = text.trim() === "" || mine;
+      setKept(!free);
+      if (!free) return;
+      setTicked(new Set([who]));
+      setText(withWords(text, words));
+    },
+    kept,
     /** The group that those who are chosen already are, if they are one. */
     known,
     error: send.error,

@@ -22,16 +22,17 @@ function reactionLabel({ emoji, count, names }: ReactionView): string {
 /**
  * The one line of controls under an item: the reactions it has, "React",
  * "Reply", and as `children` what else can be done with it. The reply box
- * opens under the line.
+ * opens under the line. Without `reactions`, on something that shows none,
+ * there is no "React" either.
  */
 export function Respond({
-  reactions,
+  reactions: given,
   refKey,
   isPrivate,
   actions,
   children,
 }: {
-  reactions: readonly ReactionView[];
+  reactions?: readonly ReactionView[];
   refKey: string;
   /** Who can read what this responds to, when not everyone can. */
   isPrivate: PrivateView | undefined;
@@ -40,6 +41,7 @@ export function Respond({
 }) {
   const { replying, text, setText, opener, box, picker, add, all, ...respond } = useRespond(refKey, actions);
   const pickerId = useId();
+  const reactions = given ?? [];
   const used = new Set(reactions.map((r) => r.emoji));
   return (
     <>
@@ -56,28 +58,32 @@ export function Respond({
             {r.emoji} {r.count}
           </Act>
         ))}
-        <Act ref={add} popoverTarget={pickerId}>
-          React
-        </Act>
+        {given !== undefined && (
+          <Act ref={add} popoverTarget={pickerId}>
+            React
+          </Act>
+        )}
         <Act ref={opener} onClick={respond.toggle}>
           Reply
         </Act>
         {children}
       </Actions>
-      <div ref={picker} id={pickerId} popover="auto" className="picker" onToggle={respond.toggled}>
-        <Actions>
-          {/* One that is there already is pressed in the line, where it says how many gave it. */}
-          {OFFERED.filter((e) => !used.has(e)).map((e) => (
-            <Act key={e} aria-label={`React with ${e}`} disabled={actions.busy} onClick={() => respond.pick(e)}>
-              {e}
+      {given !== undefined && (
+        <div ref={picker} id={pickerId} popover="auto" className="picker" onToggle={respond.toggled}>
+          <Actions>
+            {/* One that is there already is pressed in the line, where it says how many gave it. */}
+            {OFFERED.filter((e) => !used.has(e)).map((e) => (
+              <Act key={e} aria-label={`React with ${e}`} disabled={actions.busy} onClick={() => respond.pick(e)}>
+                {e}
+              </Act>
+            ))}
+            <Act aria-expanded={all} onClick={respond.toggleAll}>
+              More emoji
             </Act>
-          ))}
-          <Act aria-expanded={all} onClick={respond.toggleAll}>
-            More emoji
-          </Act>
-        </Actions>
-        {all && <AllEmoji onPick={respond.pick} />}
-      </div>
+          </Actions>
+          {all && <AllEmoji onPick={respond.pick} />}
+        </div>
+      )}
       {replying && <ReplyForm isPrivate={isPrivate} box={box} text={text} setText={setText} {...respond} />}
     </>
   );

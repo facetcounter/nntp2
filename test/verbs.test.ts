@@ -33,6 +33,8 @@ import { identityCreate, identitySet, identityShow } from "../src/verbs/identity
 import { VERBS } from "../src/verbs/index.ts";
 import { MAX_TEXT } from "../src/verbs/input.ts";
 import { itemEdit, itemFind, itemRemove } from "../src/verbs/item.ts";
+import { answerCreate, answerRemove } from "../src/verbs/answer.ts";
+import { offerCreate, offerEdit, offerList } from "../src/verbs/offer.ts";
 import { photoCreate } from "../src/verbs/photo.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
@@ -513,7 +515,7 @@ test("items are signed, edited and removed, and each verb gives the feed as it t
   refusesInputs(acknowledgementRemove, {}, { ref: `${SOMEONE}/0` });
   refusesInputs(trustmarkCreate, {}, { ref: "nope" });
   refusesInputs(trustmarkRemove, {}, { ref: `${SOMEONE}/0` });
-  refusesInputs(itemEdit, { text: "x" }, { ref: SOMEONE }, { ref: SOMEONE, text: " " }, { ref: "nope", text: "x" });
+  refusesInputs(itemEdit, { text: "x" }, { ref: "nope", text: "x" });
   refusesInputs(itemRemove, {}, { ref: "nope" }, { ref: `${"b".repeat(32)}/0` });
 
   const post = await run(postCreate, paths, { title: " Hi ", text: "First" });
@@ -740,11 +742,20 @@ test("a command with --json prints what its route sends", async () => {
   const square = path.join(path.dirname(image), "loaves.png");
   fs.writeFileSync(square, greyPng(8));
   const place = path.join(tempDir("place"), "phil.git");
-  // A post of Phil's, to acknowledge and to mark as trustworthy.
+  // A post of Phil's, to acknowledge and to mark as trustworthy, and an offer of his, to answer.
   const { raw, key: philKey } = await writeItem(phil.identity, { body: new TextEncoder().encode("Read this.") });
   const philPost = formatRef(philKey);
   fs.mkdirSync(path.join(phil.work, philKey.author, philKey.id), { recursive: true });
   fs.writeFileSync(path.join(phil.work, `${philPost}.txt`), raw);
+  const offered = await writeItem(phil.identity, {
+    title: "Shaping a loaf",
+    feed: "offers",
+    offer: "teach",
+    body: new TextEncoder().encode("At my place."),
+  });
+  const philOffer = `${offered.key.author}/${offered.key.id}`;
+  fs.mkdirSync(path.join(phil.work, philOffer), { recursive: true });
+  fs.writeFileSync(path.join(phil.work, philOffer, "1.txt"), offered.raw);
   git(phil.work, "add", "-A");
   git(phil.work, "commit", "-qm", "post");
   git(phil.work, "push", "-q", "origin", "main");
@@ -807,6 +818,26 @@ test("a command with --json prints what its route sends", async () => {
       body: () => ({ image: { data: base64(greyPng(8)), alt: "two loaves" }, caption: "Proving #bread" }),
       reads: feedShow,
     },
+    {
+      verb: offerCreate,
+      args: () => ["lend", "--title", "A tin"],
+      body: () => ({ kind: "lend", title: "A tin" }),
+      reads: feedShow,
+    },
+    {
+      verb: offerEdit,
+      args: (k) => [k, "--available", "no"],
+      body: (ref) => ({ ref, available: false }),
+      reads: feedShow,
+    },
+    { verb: offerList, reads: offerList },
+    {
+      verb: answerCreate,
+      args: () => [philOffer, "interested"],
+      body: () => ({ ref: philOffer, word: "interested" }),
+      reads: feedShow,
+    },
+    { verb: answerRemove, args: () => [philOffer], body: () => ({ ref: philOffer }), reads: feedShow },
     { verb: replyCreate, args: (k) => [k, "-m", "Yes"], body: (ref) => ({ ref, text: "Yes" }), reads: feedShow },
     { verb: reactionCreate, args: (k) => [k, "👍"], body: (ref) => ({ ref, emoji: "👍" }), reads: feedShow },
     { verb: acknowledgementCreate, args: () => [philPost], body: () => ({ ref: philPost }), reads: feedShow },
@@ -904,6 +935,7 @@ test("a command with --json prints what its route sends", async () => {
 
   await withApi(byRoute, async (call) => {
     let key = { command: "", route: "" };
+    let post = key;
     const commandSteps = steps(url);
     for (const [i, { verb, body, reads }] of steps(other).entries()) {
       const name = `${verb.thing} ${verb.action}`;
@@ -937,7 +969,11 @@ test("a command with --json prints what its route sends", async () => {
         const both = nntp2(byRoute, verb.thing, verb.action, "--json");
         assert.equal(both.out, `${await again.text()}\n`, name);
       }
-      if (verb === postCreate) key = { command: command["key"] as string, route: route["key"] as string };
+      // `offer edit` takes the offer that was just made, and the rest take the post.
+      if (verb === offerCreate) post = key;
+      if (verb === offerEdit) key = post;
+      if (verb === postCreate || verb === offerCreate)
+        key = { command: command["key"] as string, route: route["key"] as string };
     }
   });
   // `repository upgrade` signs a profile in an older format again, with the posts, and waits for "Publish" with them.

@@ -177,8 +177,9 @@ Rules for writers:
 Rules for readers:
 
 1. Ignore it when it is malformed, when there are several, when the item has
-   no `ref`, and on a reaction, an acknowledgement, a trust mark, a message, a
-   vote, a result and a private item. None of these makes the item invalid.
+   no `ref`, and on a reaction, an answer, an acknowledgement, a trust mark, a
+   message, a vote, a result and a private item. None of these makes the item
+   invalid.
 2. Use it only while the chain of `ref` headers from the response to a post
    has a gap. Where the chain is whole, the chain decides.
 3. It lets a reader place a response under a post when the item it answers is
@@ -840,7 +841,9 @@ Rules for writers:
 Rules for readers:
 
 1. An item with `feed: offers` that keeps rule 1 is an offer. One that does
-   not is an ordinary post. Neither is invalid.
+   not is an ordinary post. Neither is invalid. A `thread` on an item with no
+   `ref` is ignored, as "Threads" has it, so an offer that has one is still an
+   offer.
 2. A reader with a list of offers shows an offer there and leaves it out of
    its other feeds. It shows a kind it does not know as an offer of no
    particular kind.
@@ -904,7 +907,8 @@ Rules for readers:
 
 1. An item with `feed: events` that keeps rule 1, and rule 2 or rule 3, is an
    event. One that does not is an ordinary post or an ordinary reply. Neither
-   is invalid.
+   is invalid. A `thread` on an item with no `ref` is ignored, as "Threads"
+   has it, so an event on its own that has one is still an event.
 2. It ignores an `ends` that is not a time or is not later than `when`, and a
    `cancelled` that is not `yes`.
 3. An event is past when its `ends`, or its `when` if it has no `ends`, is
@@ -927,25 +931,37 @@ item with:
 
 1. `type: application/x-nntp2-answer`.
 2. Exactly one `ref`, with no version.
-3. No `title`, `file` or `tag`.
-4. A body that is one of four words and nothing else: `interested`, `yes`,
-   `no` or `maybe`.
+3. No `title` or `file`.
+4. A body that is one word and nothing else: 1 to 64 characters, each a
+   lowercase letter `a` to `z`, a digit or a hyphen. Four words have a meaning
+   here, and a tool writes no other: `interested`, `yes`, `no` and `maybe`.
 
 Rules for readers:
 
 1. An item of this type that breaks any of those rules is treated as
    missing. It is not shown as a reply, and it does not make a thread or
-   move one.
+   move one. A `tag` on an answer is ignored, as "Tags" has it, and the
+   answer still counts.
 2. `interested` is an answer to an offer whose kind is `help` or `teach`.
    `yes`, `no` and `maybe` are answers to an event. An answer to anything
-   else, or with the wrong word for what it answers, is treated as missing.
+   else, or with the wrong one of these four for what it answers, is treated
+   as missing.
 3. A user has one answer to a piece of content. To change it, they publish
    the next version of the same item. If a tree holds more than one for the
    same content, the reader uses the one whose latest version has the latest
-   `created`.
-4. To take an answer back, the user removes the item. As with any removal,
+   `created`. Of those with the same `created`, it uses the one whose content
+   id sorts last.
+4. A word that the reader does not know may have been added after it was
+   made. An answer with one is valid and has its place in rule 3, and when it
+   is the one used, the reader counts no answer by that user. A later version
+   with such a word so takes the earlier answer back: the user has changed
+   their mind, whatever the word means.
+5. A private answer to something public is treated as missing. The reader
+   would otherwise show it beside the public ones, where nothing says that
+   only some can see it.
+6. To take an answer back, the user removes the item. As with any removal,
    copies may remain.
-5. An answer belongs to the content, whichever version that is at. It stays
+7. An answer belongs to the content, whichever version that is at. It stays
    when the offer or the event is edited, and when an event is cancelled.
 
 ### Editing and removing

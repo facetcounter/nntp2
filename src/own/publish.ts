@@ -29,6 +29,8 @@ import { buildIndex, INDEX } from "../indexfile.ts";
 import { isAcknowledgement } from "../acknowledgement.ts";
 import { isMotion, isResult, isVote } from "../ballot.ts";
 import { isReaction, type Item, readItem, reactionEmoji } from "../item.ts";
+import { answerWord, isAnswer } from "../answer.ts";
+import { isOffer } from "../offers.ts";
 import { isPhoto } from "../photos.ts";
 import type { Bytes } from "../keys.ts";
 import { isSealed } from "../private.ts";
@@ -283,6 +285,7 @@ function describe(file: string, items: ReadonlyMap<string, Item>): string {
   // Removed, or it fails verification and is listed as a problem.
   if (item === undefined) return "a post, reply or reaction";
   if (isReaction(item)) return `your reaction ${reactionEmoji(item)}`;
+  if (isAnswer(item)) return `your answer "${answerWord(item)}"`;
   if (isAcknowledgement(item))
     return item.acknowledgement?.confirms === undefined ? "your acknowledgement" : "your confirmation";
   if (isTrustmark(item)) return "your trust mark";
@@ -295,7 +298,7 @@ function describe(file: string, items: ReadonlyMap<string, Item>): string {
   const start = [...text];
   const kind = isMotion(item)
     ? "the vote you started"
-    : `your ${item.refs.length > 0 ? "reply" : isPhoto(item) ? "photo" : "post"}`;
+    : `your ${item.refs.length > 0 ? "reply" : isPhoto(item) ? "photo" : isOffer(item) ? "offer" : "post"}`;
   const what = `${kind} "${start.length > 60 ? start.slice(0, 60).join("") + "…" : text}"`;
   return item.key.version > 1 ? `an edit of ${what}` : what;
 }

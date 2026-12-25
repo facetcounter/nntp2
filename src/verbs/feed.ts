@@ -138,16 +138,23 @@ export async function threadsOf(
     motions,
     texts: await markedTexts(items),
     linkOf: linksTo(paths, { ...library, items }),
+    readers: readersOfUser(library),
     ...(sent === undefined ? {} : { sent: ({ author, id }) => sent(`${author}/${id}/`) }),
   });
   return { library, built, checks };
+}
+
+/** The public key of each connection whose profile, as the copy here has it, lists the user. */
+export function readersOfUser({ profile, profiles }: Pick<Library, "profile" | "profiles">): Set<string> {
+  const me = profile.publicKey;
+  return new Set([...profiles].filter(([, theirs]) => lineOf(theirs, me) !== undefined).map(([key]) => key));
 }
 
 /** The feed, with the replies that checks and lookups of ghosts found since this process started. No network. */
 export async function feedOf(paths: Paths): Promise<Feed> {
   const {
     library: { profile },
-    built: { threads, photos, ghostContent },
+    built: { threads, photos, offers, ghostContent },
     checks,
   } = await threadsOf(paths);
   const authors = new Set(ghostContent.map(({ item }) => item.key.author));
@@ -166,6 +173,7 @@ export async function feedOf(paths: Paths): Promise<Feed> {
   return {
     threads,
     photos,
+    offers,
     ghosts: countGhosts(ghostContent, added),
     ...(Object.keys(checks).length === 0 ? {} : { checks }),
   };
@@ -343,8 +351,8 @@ export const feedSearch = defineVerb<{ words: string } & SearchOptions, SearchRe
     const author = by === undefined ? {} : { by: keyCalled(profile, by) };
     const groups = groupViews(await circleWith(paths, library));
     const { handle } = profile;
-    const { threads, photos } = built;
-    const searched = { threads, photos, groups, ...(handle === undefined ? {} : { handle }) };
+    const { threads, photos, offers } = built;
+    const searched = { threads, photos, offers, groups, ...(handle === undefined ? {} : { handle }) };
     return search(searched, words, { ...options, ...author });
   },
 });

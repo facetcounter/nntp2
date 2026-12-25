@@ -105,7 +105,7 @@ with its test beside it.
 | `Status`             | A sign, a stripe in its colour, a sentence, and the control that settles it |
 | `ErrorText`, `Notice` | A `Status` that is read out when it appears             |
 | `Field`              | A label, its control, a hint under it and its error      |
-| `Choices`, `Choice`  | A `fieldset` of checkboxes, or of radio buttons with `one`. With `line` it goes in an `Actions` |
+| `Choices`, `Choice`  | A `fieldset` of checkboxes, or of radio buttons with `one`. With `line` it goes in an `Actions`. Give a `Choice` that saves at once `waits` while it does |
 | `Hint`               | A sentence of help. At the end of an `Actions` it says what a press would do |
 | `KeyValue`, `Pair`   | A `dl` in two columns                                    |
 | `Table`              | A table that scrolls by itself when it is too wide       |

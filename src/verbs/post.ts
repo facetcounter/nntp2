@@ -9,7 +9,7 @@ import { chosenReaders, notesOf, readersOf, refuseLinks } from "./readers.ts";
 import { defineVerb, publishedUser, Refused, refusing } from "./verb.ts";
 
 /** The `images` of a post: a list of `{ data, alt }`, with the file's bytes in base64. */
-function imagesField(given: unknown): NewImage[] {
+export function imagesField(given: unknown): NewImage[] {
   const list = field(given, "images") ?? [];
   if (!Array.isArray(list)) throw new Refused('"images" must be a list');
   return list.map((image: unknown) => {

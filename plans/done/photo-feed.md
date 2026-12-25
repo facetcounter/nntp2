@@ -258,7 +258,7 @@ Built as planned, with these differences.
    in `src/item.ts`: the writer, the reader, the verb and the page all use
    them, and the page cannot load what `src/item.ts` imports for signing.
 2. `ownFeed` and `takeApart` in `src/feed.ts` are the one place that says
-   which list an item is in. [offers](../ready/offers.md) and
+   which list an item is in. [offers](offers.md) and
    [events](../ready/events.md) add a case there.
 3. `feed show --photos` is an option of the command alone. The verb gives the
    threads and the photos in one feed, so the route needs no second form.

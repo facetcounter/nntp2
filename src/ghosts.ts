@@ -14,6 +14,7 @@ import { buildThreads, contentKey, type FeedOptions, type Fetched, followerView,
 import { openPeek, type Peeked } from "./git.ts";
 import { isStatic, ONLY_CONNECTIONS } from "./staticaddress.ts";
 import { isAcknowledgement } from "./acknowledgement.ts";
+import { isAnswer } from "./answer.ts";
 import { canBeMarked, isReaction, type Item, readItem } from "./item.ts";
 import { isMotion } from "./ballot.ts";
 import { isMessage } from "./message.ts";
@@ -220,6 +221,7 @@ export async function fetchItem(ref: Ref, addresses: readonly Address[], branch?
 async function newestOf(repository: Peeked, author: string, id: string): Promise<Item | undefined> {
   const item = await newestFile(repository, author, id);
   if (item === undefined || isSealed(item)) return undefined;
+  if (isAnswer(item)) return undefined;
   return isMessage(item) || isReaction(item) || isAcknowledgement(item) || isTrustmark(item) ? undefined : item;
 }
 

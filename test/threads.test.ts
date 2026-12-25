@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { handleApi } from "../app/api.ts";
 import { root } from "../src/config.ts";
+import { ANSWER_TYPE } from "../src/answer.ts";
 import { type Item, REACTION_TYPE, readItem } from "../src/item.ts";
 import type { Identity } from "../src/keys.ts";
 import { openPeek } from "../src/git.ts";
@@ -220,6 +221,17 @@ test("looking for a stand-in puts the reply in its place, and hiding ghosts brin
   await assert.rejects(run(ghostFind, paths, { ref: refOf(post) }), NotFound, "a post is no stand-in");
   await assert.rejects(run(ghostFind, paths, { ref: `${"d".repeat(64)}/${"0".repeat(32)}` }), NotFound);
   assert.throws(() => ghostFind.input({ ref: "x" }), Refused);
+});
+
+test("a lookup takes an answer to an offer for no reply", async () => {
+  const { phil, brian, paths, pull } = await three();
+  const post = await publish(phil, "Which newsreader do you use?");
+  const more = { type: ANSWER_TYPE, refs: [{ author: post.key.author, id: post.key.id }] };
+  const answer = await publish(brian, "interested", undefined, more);
+  await publish(phil, "In what?", answer, inThread(post));
+  await pull();
+  const feed = await run(ghostFind, paths, { ref: refOf(answer) });
+  assert.equal(feed.threads[0]!.replies[0]!.missing!.ghost!.problem, NOT_THERE);
 });
 
 test("a lookup goes up a chain through two ghosts to the post", async () => {
