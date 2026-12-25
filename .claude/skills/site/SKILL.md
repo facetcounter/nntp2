@@ -5,10 +5,10 @@ description: Read this when you change anything in `site/`, `scripts/site.ts` or
 
 # The site
 
-The site is seven pages on GitHub Pages for someone who has installed
+The site is eight pages on GitHub Pages for someone who has installed
 nothing. The overview shows that posts are files their author owns, then that
 a key pair is an identity no server has to vouch for. The others are the
-roadmap, the cryptography, the verbs, which the menu calls "API",
+roadmap, the cryptography, the verbs, which the menu calls "API", hosting,
 contributing, groups, and what happens when a key is lost or stolen. The last
 two are not in the menu: the roadmap links to groups, and the signs in rule 9
 of "How it is built" link to the other.
@@ -20,7 +20,12 @@ and build it.
 1. Say only what the README, [docs/format.md](../../../docs/format.md), the
    skills and the plans say. The site is a second telling for a new reader,
    not a second source. When it needs a fact that none of them has, add the
-   fact there first.
+   fact there first. The prices and limits of hosts are the exception:
+   `site/hosting.html` is where they are kept, because they are facts about
+   other companies and go out of date. Take each from the host's own page,
+   link that page, write "Not stated" where it does not say, and give the day
+   it was read. When you read one figure again, read them all, and change the
+   day in both places on the page.
 2. State a limit beside every claim it limits. A visitor decides what to
    trust from these pages, so "your content is yours" is followed by
    "publishing is permanent", as "Published is permanent" in the
@@ -55,6 +60,9 @@ and build it.
 6. When a plan that a page describes is built, move what the page says
    about it out of the future tense, and take its `plan` out of
    `site/contexts.ts`.
+7. When nntp2 can publish to another kind of host, or no longer to one, change
+   `site/hosting.html`. It says which hosts were not tried, so change that too
+   when one is.
 
 ## How it is built
 
@@ -121,6 +129,12 @@ and build it.
 10. Give every input a `label`, and say what changed in an element with
     `role="status"`, as the [web-platform skill](../web-platform/SKILL.md)
     asks of the app.
+11. Give a wide table the class `hosts`, as in `site/hosting.html`. On a
+    narrow screen each row becomes a block, so nobody has to scroll sideways.
+    Each `td` needs `data-label` with the name of its column, which
+    `test/site.test.ts` checks, and each part of the table needs its `role`,
+    because a browser can stop treating it as a table when CSS changes its
+    `display`.
 
 ## Publishing
 
