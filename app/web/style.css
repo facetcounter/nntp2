@@ -1045,6 +1045,22 @@ mark {
   filter: grayscale(1);
 }
 
+/* An event. Its time is what a reader looks for first. */
+.event-when {
+  color: var(--ink);
+  font-weight: 700;
+}
+/* One that is off or over is quieter, as an offer is that cannot be had. Its replies, which are under the same row, are not. */
+.event-cancelled > div > .item,
+.event-cancelled > div > .item > .markdown,
+.event-past > div > .item,
+.event-past > div > .item > .markdown {
+  color: var(--muted);
+}
+.event-cancelled > div > .item > h3 {
+  text-decoration: line-through;
+}
+
 /*
  * The page of photos. It has colours of its own, the same in every theme: flat
  * beige and brown, square corners, and no shadow. They are the properties that

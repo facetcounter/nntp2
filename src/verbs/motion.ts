@@ -12,7 +12,17 @@ import { readProfiles } from "../tree.ts";
 import type { Motions, MotionView, PulledVoters, Signed } from "../views.ts";
 import { motionViews } from "../votes.ts";
 import { feedOf, readLibrary, votingItems } from "./feed.ts";
-import { field, flagField, nothing, onlyFields, refField, textField, titleField } from "./input.ts";
+import {
+  field,
+  flagField,
+  nothing,
+  onlyFields,
+  refField,
+  stringField,
+  textField,
+  timeOf,
+  titleField,
+} from "./input.ts";
 import { addressOf } from "./message.ts";
 import { nameOf, ownKeyNotes } from "./readers.ts";
 import { defineVerb, NotFound, type Paths, publishedUser, readyUser, Refused, statusOf } from "./verb.ts";
@@ -195,11 +205,7 @@ export const motionCreate = defineVerb<NewMotion, Signed>({
     }
     if (new Set(options).size !== options.length) throw new Refused("two options are the same");
     const voters = listField(given, "voters");
-    const closesText = field(given, "closes");
-    const closes = typeof closesText === "string" ? Date.parse(closesText) : NaN;
-    if (typeof closesText !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(closesText) || Number.isNaN(closes)) {
-      throw new Refused('"closes" must be a time such as 2026-12-20T12:00:00Z');
-    }
+    const closes = timeOf(stringField(given, "closes"), "closes");
     const quorum = numberField(given, "quorum");
     const pass = numberField(given, "pass") ?? 50;
     if (pass < 50 || pass > 99) throw new Refused('"pass" is a share in percent, from 50 to 99');
@@ -209,7 +215,7 @@ export const motionCreate = defineVerb<NewMotion, Signed>({
       options,
       voters,
       required: listField(given, "required"),
-      closes: new Date(closes).toISOString().replace(/\.\d+Z$/, "Z"),
+      closes,
       ...(quorum === undefined ? {} : { quorum }),
       pass,
       private: flagField(given, "private"),

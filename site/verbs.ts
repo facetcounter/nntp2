@@ -257,10 +257,28 @@ export const VERBS: readonly Verb[] = [
     does: "Lists the offers of you and your connections, the latest first, with who is interested. You can ask for one kind or one tag, and for those that have ended.",
   },
   {
+    name: "event create",
+    changes: true,
+    context: "signing",
+    does: "Signs an event: a title, when it starts, and an end if you like. It asks who is coming. It shows among the events and not among the posts.",
+  },
+  {
+    name: "event cancel",
+    changes: true,
+    context: "signing",
+    does: "Signs the next version of your event, which says that it is called off. It stays in the list as cancelled until its date has passed, and nothing takes that back.",
+  },
+  {
+    name: "event list",
+    changes: false,
+    context: "reading",
+    does: "Lists the events of you and your connections, the soonest first, with how many answered yes, maybe and no. You can ask for one tag, and for those that are past.",
+  },
+  {
     name: "answer create",
     changes: true,
     context: "signing",
-    does: "Signs that you are interested in an offer to help or to teach. Everyone who reads you can see it, and its author sees it only if they read you.",
+    does: "Signs that you are interested in an offer to help or to teach, or that you come to an event, maybe come or do not. Everyone who reads you can see it, and the author sees it only if they read you.",
   },
   {
     name: "answer remove",

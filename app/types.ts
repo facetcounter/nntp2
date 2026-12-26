@@ -5,6 +5,7 @@
 import type {
   Acknowledged,
   AcknowledgementView,
+  AnsweredView,
   Answers,
   AppState,
   Change,
@@ -17,6 +18,7 @@ import type {
   CreatedRepository,
   Destination,
   Discarded,
+  EventView,
   Feed,
   FollowerView,
   Found,
@@ -85,6 +87,7 @@ import type { Trust } from "../src/profile.ts";
 export type {
   Acknowledged,
   AcknowledgementView,
+  AnsweredView,
   Answers,
   AppState,
   Change,
@@ -97,6 +100,7 @@ export type {
   CreatedRepository,
   Destination,
   Discarded,
+  EventView,
   Feed,
   FollowerView,
   Found,

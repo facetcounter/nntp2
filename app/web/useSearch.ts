@@ -85,6 +85,7 @@ export function useResults(words: string, by: readonly string[], kind: SearchKin
       threads: feed.threads,
       photos: feed.photos,
       offers: feed.offers,
+      events: feed.events,
       groups,
       ...(handle === undefined ? {} : { handle }),
     };
@@ -94,10 +95,12 @@ export function useResults(words: string, by: readonly string[], kind: SearchKin
   const tags = useMemo(
     () =>
       new Map(
-        [...itemsIn(feed?.threads ?? []), ...itemsIn(feed?.offers ?? []), ...(feed?.photos ?? [])].map(({ item }) => [
-          item.key,
-          item.tags,
-        ]),
+        [
+          ...itemsIn(feed?.threads ?? []),
+          ...itemsIn(feed?.offers ?? []),
+          ...itemsIn(feed?.events ?? []),
+          ...(feed?.photos ?? []),
+        ].map(({ item }) => [item.key, item.tags]),
       ),
     [feed],
   );

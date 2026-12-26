@@ -1,0 +1,88 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
+import { api } from "./api.ts";
+import { utcOf, zoneNote } from "./localTime.ts";
+import { PostEvent } from "./PostEvent.tsx";
+import { expectAccessible, jpeg, serve, show, signed } from "./testing.tsx";
+import { eventsTagged, PAGES } from "./usePage.ts";
+
+vi.mock("./api.ts");
+
+const title = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+const send = () => screen.getByRole<HTMLButtonElement>("button", { name: "Publish event" });
+const starts = () => screen.getByLabelText<HTMLInputElement>("Starts");
+const ends = () => screen.getByLabelText<HTMLInputElement>("Ends (optional)");
+const choose = (box: HTMLInputElement, value: string) => fireEvent.change(box, { target: { value } });
+/** What is said beside `box`, which has to be marked as wrong. */
+const beside = (box: HTMLInputElement) => {
+  const alert = screen.getByRole("alert");
+  expect(box.getAttribute("aria-describedby")).toContain(alert.id);
+  expect(box.getAttribute("aria-invalid")).toBe("true");
+  return alert.textContent;
+};
+
+beforeEach(() => {
+  serve();
+  vi.mocked(api.event).mockReset();
+  vi.mocked(api.event).mockResolvedValue(signed());
+});
+
+test("an event is sent with its times in UTC and its images, and the box is empty then", async () => {
+  history.replaceState(null, "", `/${eventsTagged("bread")}`);
+  const posted = vi.fn();
+  const { user, container } = show(<PostEvent onPosted={posted} />);
+  expect(screen.getByText(zoneNote()).id).toBe(starts().getAttribute("aria-describedby"));
+  await expectAccessible(container);
+  await user.type(title(), "Bake sale");
+  choose(starts(), "2999-01-09T10:00");
+  choose(ends(), "2999-01-09T12:00");
+  await user.type(screen.getByRole("textbox", { name: "About the event" }), "At the hall");
+  await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, jpeg());
+  await user.type(await screen.findByRole("textbox", { name: "Description of the image" }), "A cake");
+  await user.click(send());
+  await waitFor(() => expect(api.event).toHaveBeenCalledOnce());
+  expect(vi.mocked(api.event).mock.lastCall![0]).toEqual({
+    title: "Bake sale",
+    when: utcOf("2999-01-09T10:00"),
+    ends: utcOf("2999-01-09T12:00"),
+    text: "At the hall",
+    images: [{ data: expect.any(String) as string, alt: "A cake" }],
+  });
+  await waitFor(() => expect(posted).toHaveBeenCalledOnce());
+  expect([title().value, starts().value, ends().value]).toEqual(["", "", ""]);
+  expect(screen.queryByTestId("chosen-image")).toBeNull();
+  expect(location.hash, "it shows, whatever tag was open").toBe(PAGES.events);
+});
+
+test("no title, no start, a start in the past and an end before the start are each refused beside the field", async () => {
+  const { user } = show(<PostEvent onPosted={vi.fn()} />);
+  expect(send().disabled, "there is nothing to send").toBe(true);
+  choose(starts(), "2999-01-09T10:00");
+  await user.click(send());
+  expect(beside(title())).toBe("An event needs a title.");
+  await user.type(title(), "Bake sale");
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  choose(starts(), "");
+  await user.click(send());
+  expect(beside(starts())).toBe("Say when it starts.");
+  choose(starts(), "2020-01-09T10:00");
+  expect(screen.queryByRole("alert")).toBeNull();
+  await user.click(send());
+  expect(beside(starts())).toBe("That is over already. Choose a later time.");
+
+  choose(starts(), "2999-01-09T10:00");
+  // The browser takes such a year, and it must not pass for an event with no end.
+  choose(ends(), "12999-01-09T12:00");
+  expect(beside(ends())).toBe("Choose a date with a year of four digits.");
+  fireEvent.submit(screen.getByTestId("post-event"));
+  expect(api.event).not.toHaveBeenCalled();
+  choose(ends(), "2999-01-09T10:00");
+  await user.click(send());
+  expect(beside(ends())).toBe("The end has to be after the start.");
+  expect(api.event).not.toHaveBeenCalled();
+  choose(ends(), "");
+  await user.click(send());
+  await waitFor(() => expect(api.event).toHaveBeenCalledOnce());
+  expect(vi.mocked(api.event).mock.lastCall![0]).not.toHaveProperty("ends");
+});

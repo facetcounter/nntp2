@@ -1,5 +1,7 @@
 /** Answers: one word to an offer or an event. See "Answers" in docs/format.md. */
 import { ANSWER_WORDS, type AnswerWord } from "../answer.ts";
+import { EVENT_ANSWERS, eventAnswer, eventState, isEvent } from "../events.ts";
+import type { Item } from "../item.ts";
 import { gathersInterest, isOffer, offerAnswers } from "../offers.ts";
 import { sentOf } from "../own/host.ts";
 import { answer, unanswer } from "../own/items.ts";
@@ -17,10 +19,28 @@ function contentField(given: unknown): Ref {
   return { author, id };
 }
 
+/** The words that `latest` can be answered with now, if `word` is one of them. Refuses otherwise. */
+function takes(latest: Item, word: AnswerWord, isMine: boolean): readonly AnswerWord[] {
+  if (isEvent(latest)) {
+    if (eventAnswer(word) === undefined) throw new WrongInput("an event is answered with yes, no or maybe");
+    const state = eventState({ when: latest.when!, ends: latest.ends, cancelled: latest.cancelled }, Date.now());
+    if (state === "cancelled") throw new Refused("that event is cancelled");
+    if (state === "past") throw new Refused("that event is past");
+    return EVENT_ANSWERS;
+  }
+  if (!isOffer(latest) || !gathersInterest(latest.offer!)) {
+    throw new WrongInput("only an event, or an offer of help or of teaching, can be answered. Reply to anything else.");
+  }
+  if (word !== "interested") throw new WrongInput('an offer is answered with "interested"');
+  if (isMine) throw new WrongInput("that is your own offer");
+  return offerAnswers(latest.offer!);
+}
+
 /**
- * Says that the user is interested in an offer of help or of teaching, which
- * everyone who reads them sees. It writes the next version of the answer they
- * have to it already. The words for an event are refused until there are events.
+ * Says that the user is interested in an offer of help or of teaching, or
+ * whether they are coming to an event, also one of their own. Everyone who
+ * reads them sees it. It writes the next version of the answer they have to it
+ * already.
  */
 export const answerCreate = defineVerb<{ ref: Ref; word: AnswerWord }, Signed>({
   thing: "answer",
@@ -31,9 +51,6 @@ export const answerCreate = defineVerb<{ ref: Ref; word: AnswerWord }, Signed>({
     onlyFields(given, "ref", "word");
     const word = ANSWER_WORDS.find((known) => known === stringField(given, "word"));
     if (word === undefined) throw new Refused(`an answer is one of ${ANSWER_WORDS.join(", ")}`);
-    if (word !== "interested") {
-      throw new Refused(`"${word}" answers an event, and there are no events yet. An offer takes "interested".`);
-    }
     return { ref: contentField(given), word };
   },
   async run(paths, { ref, word }) {
@@ -45,11 +62,7 @@ export const answerCreate = defineVerb<{ ref: Ref; word: AnswerWord }, Signed>({
     if (latest === undefined) {
       throw new WrongInput("you do not have that in a connection's copy. Pull, then try again.");
     }
-    if (!isOffer(latest) || !gathersInterest(latest.offer!)) {
-      throw new WrongInput("only an offer of help or of teaching can be answered. Reply to anything else.");
-    }
-    if (ref.author === me) throw new WrongInput("that is your own offer");
-    const key = await answer(paths.meDir, identity, ref, word, offerAnswers(latest.offer!));
+    const key = await answer(paths.meDir, identity, ref, word, takes(latest, word, ref.author === me));
     return { key: formatRef(key), feed: await feedOf(paths) };
   },
 });

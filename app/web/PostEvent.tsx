@@ -1,0 +1,104 @@
+import { useId, useRef } from "react";
+import { MAX_IMAGES } from "../../src/image.ts";
+import { WhatItDoes } from "./Compose.tsx";
+import { AddImage, Chosen } from "./Images.tsx";
+import { LinkFinder, LinkHint } from "./LinkFinder.tsx";
+import { LATEST, zoneNote } from "./localTime.ts";
+import { useLinkFinder } from "./useLinkFinder.ts";
+import { PAGES } from "./usePage.ts";
+import { usePostEvent } from "./usePostEvent.ts";
+import { Actions } from "./ui/Actions.tsx";
+import { Button } from "./ui/Button.tsx";
+import { ErrorText } from "./ui/ErrorText.tsx";
+import { Field } from "./ui/Field.tsx";
+import { Section } from "./ui/Section.tsx";
+
+/** The box that writes an event. `onPosted` is called once it is saved. */
+export function PostEvent({ onPosted }: { onPosted: () => void }) {
+  const event = usePostEvent(() => {
+    onPosted();
+    // It shows at once, also when the page had only a tag. Not when the user went elsewhere.
+    if (location.hash.startsWith(`${PAGES.events}/`)) location.hash = PAGES.events;
+  });
+  const { text, setText, images, saving } = event;
+  const box = useRef<HTMLTextAreaElement>(null);
+  const finder = useLinkFinder({ box, text, setText, offered: true });
+  const hint = useId();
+  return (
+    <Section label="New event">
+      <form
+        className="compose"
+        data-testid="post-event"
+        aria-busy={saving}
+        onSubmit={(e) => {
+          e.preventDefault();
+          event.send();
+        }}
+      >
+        <Field label="Title" error={event.titleProblem}>
+          {(control) => (
+            <input
+              {...control}
+              value={event.title}
+              onChange={(e) => event.setTitle(e.target.value)}
+              readOnly={saving}
+            />
+          )}
+        </Field>
+        <Field label="Starts" hint={zoneNote()} error={event.startsProblem}>
+          {(control) => (
+            <input
+              {...control}
+              type="datetime-local"
+              max={LATEST}
+              value={event.starts}
+              onChange={(e) => event.setStarts(e.target.value)}
+              readOnly={saving}
+            />
+          )}
+        </Field>
+        <Field label="Ends (optional)" error={event.endsProblem}>
+          {(control) => (
+            <input
+              {...control}
+              type="datetime-local"
+              max={LATEST}
+              value={event.ends}
+              onChange={(e) => event.setEnds(e.target.value)}
+              readOnly={saving}
+            />
+          )}
+        </Field>
+        <textarea
+          ref={box}
+          aria-label="About the event"
+          aria-describedby={hint}
+          value={text}
+          onChange={finder.typed}
+          readOnly={saving}
+          rows={2}
+          placeholder="Say where it is, and more about it. Markdown works, and #tags."
+        />
+        <LinkHint finder={finder} id={hint} />
+        {images.map((image) => (
+          <Chosen
+            key={image.id}
+            image={image}
+            saving={saving}
+            onChange={event.changeImage}
+            onRemove={() => event.dropImage(image.id)}
+          />
+        ))}
+        <ErrorText error={event.error} />
+        <Actions>
+          <Button type="submit" disabled={!event.canSend}>
+            {saving ? "Saving…" : "Publish event"}
+          </Button>
+          {images.length < MAX_IMAGES && <AddImage onAdd={event.addImage} disabled={saving} />}
+          <LinkFinder finder={finder} disabled={saving} />
+          <WhatItDoes />
+        </Actions>
+      </form>
+    </Section>
+  );
+}

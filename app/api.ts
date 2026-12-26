@@ -11,6 +11,7 @@ import { commitAt } from "../src/git.ts";
 import { stepsOf } from "../src/connect/tries.ts";
 import { progressOf } from "../src/ghosts.ts";
 import { appUpdate, prepareAppUpdate } from "../src/verbs/app.ts";
+import { eventCreate } from "../src/verbs/event.ts";
 import { fileGet } from "../src/verbs/file.ts";
 import { hideGhosts } from "../src/verbs/ghost.ts";
 import { VERBS } from "../src/verbs/index.ts";
@@ -173,7 +174,7 @@ function send(res: ServerResponse, code: number, body: unknown): void {
 const MAX_BODY = 64 * 1024;
 
 /** The verbs whose input has images in it. */
-const WITH_IMAGES: readonly unknown[] = [postCreate, photoCreate, offerCreate];
+const WITH_IMAGES: readonly unknown[] = [postCreate, photoCreate, offerCreate, eventCreate];
 
 /** A post carries its images, and a photo its picture, which base64 makes a third larger. */
 const MAX_POST_BODY = 2 * MAX_BODY + MAX_IMAGES * Math.ceil(MAX_IMAGE_BYTES / 3) * 4;

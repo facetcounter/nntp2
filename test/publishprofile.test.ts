@@ -22,6 +22,7 @@ import { motionCreate } from "../src/verbs/motion.ts";
 import { resultCreate } from "../src/verbs/result.ts";
 import { voteCreate } from "../src/verbs/vote.ts";
 import { answerCreate, answerRemove } from "../src/verbs/answer.ts";
+import { eventCancel, eventCreate } from "../src/verbs/event.ts";
 import { offerCreate, offerEdit } from "../src/verbs/offer.ts";
 import { photoCreate } from "../src/verbs/photo.ts";
 import { postCreate } from "../src/verbs/post.ts";
@@ -168,6 +169,8 @@ test("nothing can be written before the profile is out, and all of it can after,
     [photoCreate, { image: { data: Buffer.from(greyPng(4)).toString("base64"), alt: "" } }],
     [offerCreate, { kind: "lend", title: "x" }],
     [offerEdit, { ref, available: false }],
+    [eventCreate, { title: "x", when: "2999-01-09T10:00:00Z" }],
+    [eventCancel, { ref }],
     [answerCreate, { ref: SOMEONE, word: "interested" }],
     [answerRemove, { ref: SOMEONE }],
     [replyCreate, { ref: SOMEONE, text: "x" }],

@@ -34,6 +34,7 @@ import { VERBS } from "../src/verbs/index.ts";
 import { MAX_TEXT } from "../src/verbs/input.ts";
 import { itemEdit, itemFind, itemRemove } from "../src/verbs/item.ts";
 import { answerCreate, answerRemove } from "../src/verbs/answer.ts";
+import { eventCancel, eventCreate, eventList } from "../src/verbs/event.ts";
 import { offerCreate, offerEdit, offerList } from "../src/verbs/offer.ts";
 import { photoCreate } from "../src/verbs/photo.ts";
 import { postCreate } from "../src/verbs/post.ts";
@@ -839,6 +840,14 @@ test("a command with --json prints what its route sends", async () => {
     },
     { verb: offerList, reads: offerList },
     {
+      verb: eventCreate,
+      args: () => ["--title", "Bake sale", "--when", "2999-01-09T10:00:00Z"],
+      body: () => ({ title: "Bake sale", when: "2999-01-09T10:00:00Z" }),
+      reads: feedShow,
+    },
+    { verb: eventCancel, args: (k) => [k], body: (ref) => ({ ref }), reads: feedShow },
+    { verb: eventList, reads: eventList },
+    {
       verb: answerCreate,
       args: () => [philOffer, "interested"],
       body: () => ({ ref: philOffer, word: "interested" }),
@@ -981,10 +990,10 @@ test("a command with --json prints what its route sends", async () => {
         const both = nntp2(byRoute, verb.thing, verb.action, "--json");
         assert.equal(both.out, `${await again.text()}\n`, name);
       }
-      // `offer edit` takes the offer that was just made, and the rest take the post.
-      if (verb === offerCreate) post = key;
-      if (verb === offerEdit) key = post;
-      if (verb === postCreate || verb === offerCreate)
+      // `offer edit` and `event cancel` take what was just made, and the rest take the post.
+      if (verb === offerCreate || verb === eventCreate) post = key;
+      if (verb === offerEdit || verb === eventCancel) key = post;
+      if (verb === postCreate || verb === offerCreate || verb === eventCreate)
         key = { command: command["key"] as string, route: route["key"] as string };
     }
   });

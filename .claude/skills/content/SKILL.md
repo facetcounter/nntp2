@@ -76,6 +76,7 @@ description: Read this when you add a kind of content, change what is stored in 
    header of the item, and changing it signs the next version with every
    other header as it was, as `editOwnOffer` in `src/own/items.ts` does. The
    latest version is then the state, and nothing else has to be read for it.
+   `cancelOwnEvent` does the same for an event that is called off.
    Say in one function what the headers come to, as `offerState` in
    `src/offers.ts` does, and give it the clock: an offer that ends does so
    with no new version. An unknown value means what no header means.
@@ -83,7 +84,9 @@ description: Read this when you add a kind of content, change what is stored in 
    such as "interested", is an answer, in `src/answer.ts`: it is neither a
    reply nor a reaction, and only the latest of each person counts. Keep it
    for any kind of content that asks a question, and let the kind decide
-   which words it takes.
+   which words it takes, as `takes` in `src/verbs/answer.ts` does.
+16. Do not let an author change what people have answered to. The `when` of an
+   event stays through every edit: its author cancels it and writes another.
 
 ## The owner controls it
 
@@ -161,7 +164,8 @@ description: Read this when you add a kind of content, change what is stored in 
    A new header that changes what a post says has to go in the text hash, or the
    type that has it has to be left out of `canBeMarked`. An offer is the
    exception: a mark on one is for its title and text, and does not cover its
-   kind, whether it can be had, or its last day.
+   kind, whether it can be had, or its last day. The same holds for an event:
+   a mark does not cover its times or that it is cancelled.
 
 ## Signed
 

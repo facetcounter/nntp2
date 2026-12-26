@@ -5,6 +5,7 @@ import { ConnectionsBar } from "./Connections.tsx";
 import { ConnectionsPage } from "./ConnectionsPage.tsx";
 import { Compose } from "./Compose.tsx";
 import { StartVote } from "./StartVote.tsx";
+import { Events } from "./Events.tsx";
 import { Feed } from "./Feed.tsx";
 import { GhostPage } from "./GhostPage.tsx";
 import { content, moveFocus } from "./focus.ts";
@@ -12,6 +13,7 @@ import { Messages } from "./Messages.tsx";
 import { Offers } from "./Offers.tsx";
 import { Operations } from "./Operations.tsx";
 import { Photos } from "./Photos.tsx";
+import { PostEvent } from "./PostEvent.tsx";
 import { PostOffer } from "./PostOffer.tsx";
 import { PostPhoto } from "./PostPhoto.tsx";
 import { Preferences } from "./Preferences.tsx";
@@ -23,7 +25,15 @@ import { SearchBox, SearchPage } from "./Search.tsx";
 import { TagPage } from "./TagPage.tsx";
 import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
-import { PAGES, useGhostsPage, useOffersShown, useOpenTag, usePhotoTag, useSearchWords } from "./usePage.ts";
+import {
+  PAGES,
+  useEventTag,
+  useGhostsPage,
+  useOffersShown,
+  useOpenTag,
+  usePhotoTag,
+  useSearchWords,
+} from "./usePage.ts";
 import { type Place, usePlace } from "./usePlace.ts";
 import { useHeight } from "./useHeight.ts";
 import { useTheme } from "./useTheme.ts";
@@ -42,6 +52,7 @@ export function App() {
   const tag = useOpenTag();
   const photoTag = usePhotoTag();
   const offered = useOffersShown();
+  const eventTag = useEventTag();
   useTheme();
   // Nothing but the setup steps and the preferences works before the steps are done.
   useEffect(() => {
@@ -49,7 +60,7 @@ export function App() {
   }, [status, ready, page]);
   // A step that is done takes its button out of the page, and a page that closes
   // takes the link that closed it. What shows next gets the focus.
-  const shown = status && [status.stage, page, tag, photoTag, offered.kind, offered.tag].join(" ");
+  const shown = status && [status.stage, page, tag, photoTag, offered.kind, offered.tag, eventTag].join(" ");
   const was = useRef(shown);
   useLayoutEffect(() => {
     // Not when the page first opens: the focus then starts at its top.
@@ -85,7 +96,7 @@ export function App() {
             </a>
           </div>
           {ready && (
-            <nav aria-label="Posts, votes, messages, photos, offers and connections">
+            <nav aria-label="Posts, votes, messages, photos, offers, events and connections">
               {HOMES.map(([home, name]) => (
                 <a key={home} href={PAGES[home]} aria-current={page === home ? "page" : undefined}>
                   {name}
@@ -156,13 +167,14 @@ const HOMES = [
   ["messages", "Messages"],
   ["photos", "Photos"],
   ["offers", "Offers"],
+  ["events", "Events"],
   ["connections", "Connections"],
 ] as const;
 
 /** The pages that show only what the chosen connections are part of. */
-const FILTERED: readonly Place["page"][] = ["feed", "votes", "photos", "offers", "search"];
+const FILTERED: readonly Place["page"][] = ["feed", "votes", "photos", "offers", "events", "search"];
 
-/** Your connections at the side, and beside them your posts, votes, messages, photos or offers, or one of the other pages. */
+/** Your connections at the side, and beside them your posts, votes, messages, photos, offers or events, or one of the other pages. */
 function Ready({ status, error, place }: { status: Status; error: Error | null; place: Place }) {
   const { page, group } = place;
   const ghosts = useGhostsPage();
@@ -173,13 +185,15 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
   const connectionsOpened = useVisited(page === "connections" ? page : undefined).length > 0;
   const photosOpened = useVisited(page === "photos" ? page : undefined).length > 0;
   const offersOpened = useVisited(page === "offers" ? page : undefined).length > 0;
+  const eventsOpened = useVisited(page === "events" ? page : undefined).length > 0;
   const photoTag = usePhotoTag();
   const offered = useOffersShown();
+  const eventTag = useEventTag();
   const filter = useConnectionFilter();
   const toggle = (publicKey: string) => {
     filter.toggle(publicKey);
-    // Choosing someone is asking to see what they are part of: the votes, the photos, the offers or the results when
-    // those show, and the posts from anywhere else.
+    // Choosing someone is asking to see what they are part of: the votes, the photos, the offers, the events or the
+    // results when those show, and the posts from anywhere else.
     if (!FILTERED.includes(page)) location.hash = PAGES.feed;
   };
   return (
@@ -226,6 +240,14 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
             <ErrorText error={error} />
             <PostOffer onPosted={filter.clear} />
             <Offers filter={filter} only={offered} />
+          </main>
+        )}
+        {/* Hidden once it was open, for the same reason: an event being written, or a reply under one. */}
+        {eventsOpened && (
+          <main hidden={page !== "events"} tabIndex={-1}>
+            <ErrorText error={error} />
+            <PostEvent onPosted={filter.clear} />
+            <Events filter={filter} tag={eventTag} />
           </main>
         )}
         {/* Hidden once it was open, for the same reason, and so that "Test all" goes on. */}

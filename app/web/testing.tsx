@@ -12,10 +12,12 @@ import axe from "axe-core";
 import { StrictMode } from "react";
 import { afterEach, expect, vi } from "vitest";
 import type {
+  AnsweredView,
   AppState,
   ConnectionDetails,
   Connections,
   ConnectionView,
+  EventView,
   Feed,
   Ghosts,
   GhostView,
@@ -214,7 +216,7 @@ export const thread = (
   reactions: readonly ReactionView[] = [],
 ): ThreadView => ({ item: shown, replies, reactions });
 
-export const feed = (...threads: ThreadView[]): Feed => ({ threads, photos: [], offers: [], ghosts: {} });
+export const feed = (...threads: ThreadView[]): Feed => ({ threads, photos: [], offers: [], events: [], ghosts: {} });
 
 /** A `lend` by `author`, who reads you, with nothing under it. `id` is its contentid. */
 export const offer = (author: string, id: string, change: Partial<OfferView> = {}): OfferView => ({
@@ -223,6 +225,27 @@ export const offer = (author: string, id: string, change: Partial<OfferView> = {
   state: "available",
   replies: [],
   readsYou: true,
+  ...change,
+});
+
+/** Who gave one answer, by name. Each needs a public key too. */
+export const answered = (...who: { name?: string; publicKey: string }[]): AnsweredView => ({
+  count: who.length,
+  mine: who.some((p) => p.publicKey === ME),
+  names: who.flatMap((p) => p.name ?? []),
+  people: who.map((p) => p.publicKey),
+});
+
+/** An event by `author`, who reads you, that nobody answered. `id` is its contentid. */
+export const event = (author: string, id: string, change: Partial<EventView> = {}): EventView => ({
+  item: item(author, id, { title: `The title of ${id}` }),
+  when: "2999-01-09T10:00:00Z",
+  state: "coming",
+  replies: [],
+  readsYou: true,
+  yes: answered(),
+  maybe: answered(),
+  no: answered(),
   ...change,
 });
 

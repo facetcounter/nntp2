@@ -259,7 +259,7 @@ Built as planned, with these differences.
    them, and the page cannot load what `src/item.ts` imports for signing.
 2. `ownFeed` and `takeApart` in `src/feed.ts` are the one place that says
    which list an item is in. [offers](offers.md) and
-   [events](../ready/events.md) add a case there.
+   [events](events.md) add a case there.
 3. `feed show --photos` is an option of the command alone. The verb gives the
    threads and the photos in one feed, so the route needs no second form.
 4. Everything that needs a canvas is in `app/web/photoDraw.ts`, which the plan

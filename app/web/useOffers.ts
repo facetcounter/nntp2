@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { offerHasTag } from "../../src/feed.ts";
+import { isUnderTag } from "../../src/feed.ts";
 import { removedNote } from "../../src/privacy.ts";
 import type { OfferView } from "../types.ts";
-import { sameItem } from "./itemKey.ts";
-import { itemsIn } from "./itemsIn.ts";
+import { holds } from "./itemsIn.ts";
 import { lastError } from "./lastError.ts";
 import { useFeed, useInterest, useSwitchOffer, useUninterest } from "./queries.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
@@ -21,12 +20,11 @@ export function useOffers(filter: ConnectionFilter, only: OffersShown) {
   const open = useOpenItem();
   const { people } = filter;
   const offers = feed?.offers;
-  const isOpen = (offer: OfferView) =>
-    open !== undefined && Array.from(itemsIn([offer])).some(({ item }) => sameItem(item.key, open));
+  const isOpen = (offer: OfferView) => open !== undefined && holds(offer, open);
   /** Whether it is among those asked for, ended or not. */
   const fits = (offer: OfferView) =>
     (only.kind === undefined || offer.kind === only.kind) &&
-    (only.tag === undefined || offerHasTag(offer, only.tag)) &&
+    (only.tag === undefined || isUnderTag(offer, only.tag)) &&
     (people.size === 0 || people.has(offer.item.author));
   const isShown = (offer: OfferView) => (fits(offer) && (showsEnded || offer.state !== "ended")) || isOpen(offer);
   return {

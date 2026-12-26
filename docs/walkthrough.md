@@ -56,6 +56,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [43. Search what you read](#43-facetcounter-test-searches) | Phil, Brian, facetcounter-test | facetcounter-test |
 | [44. Link to someone's post](#44-brian-links-to-phils-post) | Phil, Brian, facetcounter-test | facetcounter-test |
 | [45. Offer something, and answer an offer](#45-phil-offers-a-tin-and-a-lesson) | Phil, Brian | All three |
+| [46. Publish an event, answer it, and cancel it](#46-phil-plans-a-bake-sale) | Phil, Brian, facetcounter-test | All three |
 
 Two actions come up in every scenario:
 
@@ -971,6 +972,29 @@ add Phil again first. `npm run walkthrough` runs this one straight after 44.
 
 **Phil sees**, after "Fetch", "1 interested: brianKantor" under the lesson.
 
+## 46. Phil plans a bake sale
+
+facetcounter-test follows Brian and Phil, and Brian and Phil follow each other,
+as 45 leaves them.
+
+1. **Phil** presses "Events" in the header, writes "Bake sale" as the title,
+   chooses a Saturday at ten under "Starts", and presses "Publish event". The
+   event is under the box, with its day and time. It is not under "Posts". Phil
+   publishes.
+2. **Brian** presses "Fetch", then "Events", then "Yes" under the bake sale,
+   and publishes.
+3. **facetcounter-test** presses "Fetch", then "Events", then "Maybe", and
+   publishes.
+4. **Phil** presses "Fetch", then "Events", and sees "Yes: brianKantor."
+5. **Brian** presses "No". "No" is pressed now, and "Yes" is not. Brian
+   publishes. Phil presses "Fetch", and sees Brian under "No" only.
+6. **Phil** presses "Cancel event", reads what it says, and presses "Cancel
+   event" there. The event says "Cancelled", and its title is struck through.
+   Phil publishes.
+
+**facetcounter-test sees**, after "Fetch", the bake sale with "Cancelled", with
+Brian's answer still there, and can press none of the three buttons.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -1028,6 +1052,10 @@ says how to choose.
 | "Available", on your own offer | `offer edit <ref> --available yes` or `no` |
 | "Interested" | `answer create <ref> interested`, and `answer remove <ref>` to take it back |
 | The page of offers, and one kind of them | `offer list`, and `offer list --kind <kind>` |
+| "Publish event" | `event create --title <title> --when <time> -m <text>`, with `--ends <time>` for an end, and `--image <file> --alt <description>` for each image |
+| "Yes", "Maybe" and "No" | `answer create <ref> yes`, `maybe` or `no`, and `answer remove <ref>` to take it back |
+| "Cancel event" | `event cancel <content>` |
+| The page of events, and with a tag | `event list`, and `event list --tag <tag>` |
 | The page that a ghost opens | `ghost list <connection>` |
 | "Preview their posts" | `ghost preview <public key>` |
 | "Check for ghosts" | `ghost check <ref>` |

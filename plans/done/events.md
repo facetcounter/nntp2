@@ -14,7 +14,7 @@ user. "Events" and "Answers" in the [format](../../docs/format.md#events) have
 the headers and the rules for writers and readers. This plan has what our own
 tool and app do.
 
-It waits for [offers](../done/offers.md), which builds the answer: the item, how a
+It waits for [offers](offers.md), which builds the answer: the item, how a
 reader picks the one that counts for each person, and the verbs
 `answer create` and `answer remove`. This plan adds three words to them.
 
@@ -33,9 +33,17 @@ reader picks the one that counts for each person, and the verbs
 6. Nothing limits how many answer yes. An author with room for six says so
    in the words.
 7. The place is words in the body. A time zone is never published: the
-   author types a time in their own zone, and each reader sees it in theirs.
+   author types a time in the app in their own zone, and each reader sees it
+   in theirs.
 8. An event is public here. One for a list of people is
    [private-events](../todo/private-events.md).
+9. A command refuses a time typed with no time zone, because the zone of the
+   computer is not always that of the user, and nothing would show the
+   mistake before the event is signed. The user decided this on 2026-12-25 for
+   every command that takes a time: `event create` and `item edit` here,
+   `offer create` and `offer edit`, which refuse one already, and
+   `motion create --closes`, which this plan changes. The app sends the exact
+   moment, so nothing changes there.
 
 ### What an event is
 
@@ -61,8 +69,8 @@ The thing is `event`.
 1. `event create --title <t> --when <time> [--ends <time>] [-m <text>]
    [--image <file>]...` writes an event. It refuses a title that is empty or
    over 100 characters, a `when` that is not after now, and an `ends` that
-   is not after `when`. A time with no offset is taken in the zone of the
-   computer, and written in UTC.
+   is not after `when`. It refuses a time with no zone. One with an offset,
+   such as `+02:00`, is written in UTC.
 2. `event cancel <content>` writes the next version with `cancelled: yes`.
    It refuses an event that is not yours, one that is cancelled, and one
    that is past. Nothing takes a cancellation back: the author writes
@@ -116,7 +124,7 @@ The thing is `event`.
 
 ### Left out
 
-1. Dates of a `teach` offer: [scheduled-offers](scheduled-offers.md).
+1. Dates of a `teach` offer: [scheduled-offers](../ready/scheduled-offers.md).
 2. An event for a list of people:
    [private-events](../todo/private-events.md).
 3. A limit on how many can come, and a list of who is waiting.
@@ -144,7 +152,9 @@ The thing is `event`.
 10. A scenario in `docs/walkthrough.md` and in the script: Phil publishes a
     bake sale for a Saturday, Brian answers yes and facetcounter-test maybe,
     Brian changes to no, and Phil cancels it.
-11. `src/search.ts`, `app/web/usePlace.ts`: a search finds an event, as
+11. `src/verbs/motion.ts`: `motion create` refuses a `--closes` with no zone,
+    by the check that the offers and the events use, in `src/verbs/input.ts`.
+12. `src/search.ts`, `app/web/usePlace.ts`: a search finds an event, as
     the kind `event`, by its title, its text, its tags and its author. A
     reply under an event is found as a reply. `placeOf` knows where an
     event lives, so a link to one opens the "Events" tab at it, and the
@@ -164,7 +174,8 @@ The thing is `event`.
 4. A time written with an offset of `+02:00` is the same moment as its UTC
    form, in the state and in the order.
 5. `event create`: each refusal, with exit 2, and that nothing is written.
-   A time typed with no offset is written in UTC.
+   A time with no zone is one of the refusals, for `--when` and for `--ends`.
+   One with an offset is written in UTC.
 6. `event cancel`: it writes the next version with the other headers kept,
    and each refusal. `item edit` on an event keeps `when` and `cancelled`.
 7. Answers: `yes`, `maybe` and `no` each count once for a person. A change
@@ -186,11 +197,14 @@ The thing is `event`.
     found. A link to an event, and a result that is pressed, open the
     "Events" tab with that event shown, also one that is past. The link
     finder lists an event.
+12. `motion create`: a `--closes` with no zone is refused, with exit 2, and
+    nothing is written.
 
 ## Docs and skills
 
 1. README: "Events" under "The idea" is written. Add the commands, and the
-   tab to "The local app". Take "The app does not have events yet" out.
+   tab to "The local app". Take "The app does not have events yet" out. Say
+   of `--closes` that it needs its zone.
 2. `docs/format.md`: "Events", "Answers" and the rows of the header table
    are written.
 3. `docs/walkthrough.md` and `docs/accessibility.md`: the scenario, and
@@ -209,3 +223,39 @@ The thing is `event`.
    Brian's answer still there.
 4. `nntp2 event list` shows it with its time and its state.
 5. `npm run check` passes.
+
+## Result
+
+Built as planned, with these differences.
+
+1. `events` in the feed has the past ones too, after those to come, as
+   `offers` has those that have ended. A link and a search could not open one
+   otherwise. The page and `event list` leave them out until they are asked for.
+2. `item edit` changes the end of an event with `--ends`, and `none` takes it
+   off. With `--ends` and no text, the text stays. It works on a cancelled event
+   too. On a past one it changes only the title and the words: a later end would
+   bring the event back, with its old answers. The user decided this.
+3. An event with a `ref` is an ordinary reply until
+   [scheduled-offers](../ready/scheduled-offers.md) is built. `item edit` refuses
+   one until then, because its next version would lose the headers of the
+   event. The user decided this too.
+4. `event cancel` on an event that is cancelled or past exits with 1 and not
+   2, because what is wrong is the state of the event and not the command.
+5. "Starts" is one box for the date and the time, and the edit of an event has
+   one for its end. The date and time of a card are written by the formatter of
+   the browser, so the words between the two times are those of its language.
+6. A person with no name who answered is counted: "No: 1 with no name."
+7. A trust mark on an event covers its title and text, and not its times or
+   that it is cancelled. The tab has no button to make one, as with offers.
+8. Beside the plan: "Message" on an offer and on an event is one piece,
+   `app/web/MessageAuthor.tsx`, and `offerHasTag` in `src/feed.ts` is now
+   `isUnderTag`, for both. The times of a `datetime-local` box are in
+   `app/web/localTime.ts`, which the form of a vote uses too.
+9. Scenario 46 is in `docs/walkthrough.md` and `scripts/walkthrough.ts`. It
+   was not run, because `npm run walkthrough` publishes to GitHub.
+
+The rules are in `src/events.ts`, the verbs in `src/verbs/event.ts`, and the
+tab in `app/web/Events.tsx` and `app/web/PostEvent.tsx`. Nothing was left that
+has no plan yet: dates of an offer are in
+[scheduled-offers](../ready/scheduled-offers.md), and an event for a list of
+people is in [private-events](../todo/private-events.md).

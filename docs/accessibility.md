@@ -87,6 +87,13 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     offer: the focus is in the box for a message, after the title of the
     offer. Go back, and press "Interested" on one that teaches: the button
     says whether you are.
+26. Press "Events". Press "Publish event" with words and no title, then with a
+    title and no start: each time what is missing is said beside its field.
+    Fill in "Starts" with the keys alone, and publish it. Find someone else's
+    event, go to "Yes" with Tab and press it: the focus stays on it, and it is
+    read out as pressed. Press "No": "Yes" is no longer pressed. On your own
+    event press "Cancel event": the focus is in the dialog. Say yes to it: the
+    focus is on the event, which is read out as cancelled.
 
 With the keyboard, look for these:
 

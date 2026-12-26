@@ -53,10 +53,11 @@ export function useLinkFinder({
   // No groups: `public` would leave out every message in them.
   const { results, found } = useMemo<SearchResults>(
     () =>
-      search({ threads: feed?.threads ?? [], offers: feed?.offers ?? [], groups: [] }, sought, {
-        public: true,
-        limit: MAX_FOUND,
-      }),
+      search(
+        { threads: feed?.threads ?? [], offers: feed?.offers ?? [], events: feed?.events ?? [], groups: [] },
+        sought,
+        { public: true, limit: MAX_FOUND },
+      ),
     [feed, sought],
   );
   // The feed can be read again meanwhile, and there can be fewer.
@@ -175,7 +176,8 @@ function wordsFor({ kind, key, author, name, title }: SearchResult, feed: Feed |
 
 function itemIn(feed: Feed | undefined, key: string): ItemView | undefined {
   for (const { item } of itemsIn(feed?.threads ?? [])) if (item.key === key) return item;
-  // A reply under an offer has no title of its own.
+  // A reply under an offer or an event has no title of its own.
+  for (const { item } of itemsIn(feed?.events ?? [])) if (item.key === key) return item;
   for (const { item } of itemsIn(feed?.offers ?? [])) if (item.key === key) return item;
   return undefined;
 }

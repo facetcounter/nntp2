@@ -30,7 +30,7 @@ import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
 import type { Crop } from "./photoCrop.ts";
-import type { NewOffer } from "./api.ts";
+import type { NewEvent, NewOffer } from "./api.ts";
 import { type Picture, renderPhoto } from "./photoDraw.ts";
 import type { Look } from "./photoEffects.ts";
 import type { Words } from "./operations.ts";
@@ -674,10 +674,37 @@ export const useInterest = () =>
     done: "Saved that you are interested.",
   });
 export const useUninterest = () =>
-  useContentChange(FEED, api.uninterest, {
+  useContentChange(FEED, api.unanswer, {
     doing: "Taking back that you are interested…",
     failed: "Could not take back that you are interested.",
     done: "Took back that you are interested.",
+  });
+/** Signs an event. Its images are made ready as those of a post are. */
+export const usePostEvent = () =>
+  useContentChange(
+    FEED,
+    feedFrom(async ({ images, ...event }: Omit<NewEvent, "images"> & Pick<NewPost, "images">) =>
+      api.event({ ...event, images: await imagesOf(images) }),
+    ),
+    { doing: "Saving your event…", failed: "Could not save your event.", done: "Saved your event." },
+  );
+export const useCancelEvent = () =>
+  useContentChange(FEED, feedFrom(api.cancelEvent), {
+    doing: "Cancelling your event…",
+    failed: "Could not cancel your event.",
+    done: "Cancelled your event.",
+  });
+export const useAnswer = () =>
+  useContentChange(FEED, feedFrom(api.answer), {
+    doing: "Saving your answer…",
+    failed: "Could not save your answer.",
+    done: "Saved your answer.",
+  });
+export const useUnanswer = () =>
+  useContentChange(FEED, api.unanswer, {
+    doing: "Taking back your answer…",
+    failed: "Could not take back your answer.",
+    done: "Took back your answer.",
   });
 export const useReply = () =>
   useContentChange(FEED, feedFrom(api.reply), {

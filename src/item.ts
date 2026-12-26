@@ -22,6 +22,7 @@ import {
   votingHeaders,
 } from "./ballot.ts";
 import { ANSWER_WORDS, answerProblem, answerWord, isAnswer, knownAnswer } from "./answer.ts";
+import { checkEvent, isLater } from "./events.ts";
 import { FILE_NAME, MAX_IMAGES } from "./image.ts";
 import { type Bytes, type Identity, toHex } from "./keys.ts";
 import { checkMessage, formatMember, isMessage, type Member, MESSAGE_TYPE } from "./message.ts";
@@ -75,8 +76,9 @@ export interface Item {
   /**
    * The feed its author made it for, such as `photos`. It alone decides
    * nothing: `photoParts` in src/photos.ts says whether the item keeps the
-   * rules of that feed, and `isOffer` in src/offers.ts does for an offer.
-   * See "Photos" and "Offers" in docs/format.md.
+   * rules of that feed, `isOffer` in src/offers.ts does for an offer, and
+   * `isEvent` in src/events.ts for an event. See "Photos", "Offers" and
+   * "Events" in docs/format.md.
    */
   readonly feed?: string;
   /** The kind of an offer, such as `lend`. It can be a word that this code does not know. */
@@ -85,6 +87,12 @@ export interface Item {
   readonly available?: false;
   /** The moment from which an offer has ended. */
   readonly until?: string;
+  /** When an event starts. */
+  readonly when?: string;
+  /** When an event is over: always later than `when`. */
+  readonly ends?: string;
+  /** `true` when the latest word of an event is that it will not happen. Never `false`: no header says so. */
+  readonly cancelled?: true;
   readonly body: Bytes;
   /**
    * Set on a private item that was opened: the public key of each person who
@@ -127,6 +135,10 @@ export interface NewItem {
   readonly offer?: string;
   readonly available?: false;
   readonly until?: string;
+  /** The start and the end of an event, and that it is called off. Only with `feed: events`. */
+  readonly when?: string;
+  readonly ends?: string;
+  readonly cancelled?: true;
   readonly body: Bytes;
   /** Makes it private: only its author and these people can read it. Empty: only its author. */
   readonly readers?: readonly Reader[];
@@ -366,6 +378,20 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
     to: item.readers?.map((r) => r.publicKey),
   });
   if (item.until !== undefined) time(item.until, "until");
+  // And for an event.
+  if (item.when !== undefined) time(item.when, "when");
+  if (item.ends !== undefined) time(item.ends, "ends");
+  checkEvent({
+    type,
+    feed: item.feed,
+    when: item.when,
+    ends: item.ends,
+    cancelled: item.cancelled,
+    title: item.title,
+    refs: item.refs ?? [],
+    thread: item.thread,
+    to: item.readers?.map((r) => r.publicKey),
+  });
   const outside: Header[] = [
     { key: "id", value: key.id },
     { key: "version", value: String(key.version) },
@@ -381,6 +407,9 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (item.offer !== undefined) headers.push({ key: "offer", value: item.offer });
   if (item.available === false) headers.push({ key: "available", value: "no" });
   if (item.until !== undefined) headers.push({ key: "until", value: item.until });
+  if (item.when !== undefined) headers.push({ key: "when", value: item.when });
+  if (item.ends !== undefined) headers.push({ key: "ends", value: item.ends });
+  if (item.cancelled === true) headers.push({ key: "cancelled", value: "yes" });
   for (const value of members) headers.push({ key: "member", value });
   headers.push(...votingHeaders(item));
   checkVoting(key, type, item, headers);
@@ -444,7 +473,7 @@ async function readOne(
 /** Whether a header value is a time, as `time` checks it. */
 function isTime(value: string): boolean {
   try {
-    time(value, "until");
+    time(value, "");
     return true;
   } catch {
     return false;
@@ -468,6 +497,9 @@ function contentOf(
   | "offer"
   | "available"
   | "until"
+  | "when"
+  | "ends"
+  | "cancelled"
   | "body"
   | "members"
   | "motion"
@@ -518,11 +550,17 @@ function contentOf(
   // One that is malformed, or there twice, is ignored: the item is then an ordinary post.
   const feeds = values(content, "feed");
   const feed = feeds.length === 1 && isFeed(feeds[0]!) && canHaveTags({ type }) ? feeds[0] : undefined;
-  // The same holds for each header of an offer: one that is no word, no `no` or no time is ignored.
-  const [offer, available, until] = ["offer", "available", "until"].map((name) => {
+  // The same holds for each header of an offer or an event: one that is no word, no `no`, no `yes` or no time is ignored.
+  const alone = (name: string) => {
     const all = values(content, name);
     return all.length === 1 && canHaveTags({ type }) ? all[0] : undefined;
-  });
+  };
+  const timeIn = (name: string) => {
+    const value = alone(name);
+    return value !== undefined && isTime(value) ? value : undefined;
+  };
+  const offer = alone("offer");
+  const [until, when, ends] = [timeIn("until"), timeIn("when"), timeIn("ends")];
   return {
     type,
     ...(title === undefined ? {} : { title }),
@@ -536,8 +574,12 @@ function contentOf(
       .slice(0, MAX_IMAGES),
     ...(feed === undefined ? {} : { feed }),
     ...(offer === undefined || !isOfferWord(offer) ? {} : { offer }),
-    ...(available === "no" ? { available: false as const } : {}),
-    ...(until === undefined || !isTime(until) ? {} : { until }),
+    ...(alone("available") === "no" ? { available: false as const } : {}),
+    ...(until === undefined ? {} : { until }),
+    ...(when === undefined ? {} : { when }),
+    // An end that is not after the start is ignored too, and the event has none.
+    ...(when === undefined || ends === undefined || !isLater(ends, when) ? {} : { ends }),
+    ...(alone("cancelled") === "yes" ? { cancelled: true as const } : {}),
     body: content.body,
     ...(members === undefined ? {} : { members }),
     ...(motion === undefined ? {} : { motion }),

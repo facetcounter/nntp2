@@ -82,6 +82,12 @@ const POST = field("Post", COMPOSE);
 /** A radio button or a checkbox by its whole label, in `scope`. */
 const option = (label: string, scope = "document") =>
   `[...(${scope})?.querySelectorAll("label") ?? []].find((l) => l.innerText.trim() === ${js(label)})?.control`;
+/** The day `days` from now at `clock`, as a box for a time has it. */
+const inDays = (days: number, clock: string): string => {
+  const at = new Date();
+  at.setDate(at.getDate() + days);
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}T${clock}`;
+};
 const REPLY = field("Reply");
 const EDIT = field("Text");
 const formOf = (box: string) => `${box}.closest("form")`;
@@ -98,6 +104,10 @@ const photo = (caption: string) =>
 const OFFERS = `document.querySelector("main:has([data-testid=post-offer])")`;
 const offer = (title: string) =>
   `[...${OFFERS}.querySelectorAll("[data-testid=offer]")].find((o) => o.innerText.includes(${js(title)}))`;
+/** The page of events, once it was opened, and the card of the event with a title. */
+const EVENTS = `document.querySelector("main:has([data-testid=post-event])")`;
+const event = (title: string) =>
+  `[...${EVENTS}.querySelectorAll("[data-testid=event]")].find((e) => e.innerText.includes(${js(title)}))`;
 /** The page that is open, without the connections at the side. */
 const PAGE = `document.querySelector("main:not([hidden])")`;
 /** In the status line: how much is not published, and the list that the button there opens. */
@@ -347,6 +357,16 @@ class Page {
       await sleep(80);
     }
     throw new Error(`${this.name}: waited for ${what}. The page says:\n${await this.text()}`);
+  }
+
+  /** Chooses a time in a box for one. It has nothing to type text into, so the time is set as the page sets it. */
+  async setTime(box: string, local: string): Promise<void> {
+    await this.until(box, "a box for a time");
+    await this.eval(`(() => {
+      const box = ${box};
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, ${js(local)});
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
   }
 
   async publish(): Promise<void> {
@@ -1269,6 +1289,7 @@ async function laterScenarios(
   await searchScenario(facet, brian, phil);
   await linkScenario(facet, brian, phil);
   await offerScenario(facet, brian, phil, philLine);
+  await eventScenario(facet, brian, phil);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -1373,14 +1394,7 @@ async function voteScenario(facet: Page, brian: Page, phil: Page): Promise<void>
   await phil.type(field("Option 1", START), "The library");
   await phil.type(field("Option 2", START), "The park");
   for (const name of ["brianKantor", "facetcounter-test"]) await phil.click(option(name, START), name);
-  // A box for a time has nothing to type text into, so the time is set as the page sets it.
-  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const local = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}T12:00`;
-  await phil.eval(`(() => {
-    const box = ${field("Voting closes", START)};
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(box, ${js(local)});
-    box.dispatchEvent(new Event("input", { bubbles: true }));
-  })()`);
+  await phil.setTime(field("Voting closes", START), inDays(1, "12:00"));
   await phil.press("Start the vote", START);
   await phil.feedHas(QUESTION);
   check(
@@ -1795,6 +1809,62 @@ async function offerScenario(facet: Page, brian: Page, phil: Page, philLine: Sha
   await phil.fetchAll();
   await phil.until(says(LESSON, "1 interested: brianKantor"), "Brian's interest");
   check("45 Phil sees who is interested", true);
+}
+
+/** Scenario 46. Everyone follows whom they do after 45: facetcounter-test reads Brian and Phil, who read each other. */
+async function eventScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(46, "Phil plans a bake sale");
+  const SALE = "Bake sale";
+  const says = (words: string) => `${event(SALE)}?.innerText.includes(${js(words)})`;
+  const pressed = (name: string) =>
+    `[...(${event(SALE)}?.querySelectorAll("[aria-pressed=true]") ?? [])].map((b) => b.innerText).join() === ${js(name)}`;
+  const answer = async (page: Page, name: string) => {
+    await page.press(name, event(SALE));
+    await page.until(pressed(name), `the answer ${js(name)}`);
+    await page.publish();
+  };
+  await phil.press("Events");
+  await phil.type(field("Title", EVENTS), SALE);
+  // The first Saturday that is at least a week away.
+  await phil.setTime(field("Starts", EVENTS), inDays(13 - new Date().getDay(), "10:00"));
+  await phil.press("Publish event", `${EVENTS}.querySelector("[data-testid=post-event]")`);
+  await phil.until(`!!${event(SALE)}`, "the event");
+  await phil.publish();
+  check("46 the event is not among the posts", !(await phil.feed()).includes(SALE));
+
+  for (const [page, name] of [
+    [brian, "Yes"],
+    [facet, "Maybe"],
+  ] as const) {
+    await page.fetchAll();
+    await page.press("Events");
+    await answer(page, name);
+  }
+  await phil.fetchAll();
+  await phil.until(says("Yes: brianKantor."), "Brian's yes");
+  await answer(brian, "No");
+  await phil.fetchAll();
+  await phil.until(says("No: brianKantor."), "Brian's no");
+  check("46 Brian counts under No only", await phil.eval<boolean>(says("Yes: nobody.")));
+
+  await phil.press("Cancel event", event(SALE));
+  await phil.press("Cancel event", DIALOG);
+  await phil.until(says("Cancelled"), "the event to be cancelled");
+  check(
+    "46 the title of the cancelled event is struck through",
+    await phil.eval<boolean>(
+      `getComputedStyle(${event(SALE)}.querySelector("h3")).textDecorationLine.includes("line-through")`,
+    ),
+  );
+  await phil.publish();
+  await facet.fetchAll();
+  await facet.until(says("Cancelled"), "the cancelled event");
+  check(
+    "46 facetcounter-test sees that it is cancelled, with Brian's answer, and cannot answer",
+    await facet.eval<boolean>(
+      `/No: brian/.test(${event(SALE)}.innerText) && [...${event(SALE)}.querySelectorAll("[aria-pressed]")].every((b) => b.disabled)`,
+    ),
+  );
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

@@ -197,7 +197,7 @@ describe("a group", () => {
     const edited = groups({ ...CHAT, messages: [message(ME, "answer", { key: `${ME}/answer/2`, text: "better" })] });
     vi.mocked(api.edit).mockResolvedValue({
       key: "k",
-      feed: { threads: [], photos: [], offers: [], ghosts: {} },
+      feed: { threads: [], photos: [], offers: [], events: [], ghosts: {} },
       groups: edited.groups,
     });
     vi.mocked(api.groups).mockResolvedValue(edited);
@@ -211,6 +211,7 @@ describe("a group", () => {
       threads: [],
       photos: [],
       offers: [],
+      events: [],
       ghosts: {},
       groups: empty.groups,
       sent: "yes",

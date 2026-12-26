@@ -1,7 +1,5 @@
 # Dates for teaching
 
-After: events
-
 ## Goal
 
 Someone who offers to teach something can give the offer dates, as many as
@@ -14,7 +12,7 @@ to each, and a date that has passed drops out.
 [format](../../docs/format.md#events) have the rules: a date of an offer is
 an event that answers it. This plan has what our own tool and app do.
 
-It waits for [events](events.md), which has the event, its states, its
+It waits for [events](../done/events.md), which has the event, its states, its
 answers and its card, and through it for [offers](../done/offers.md). This plan joins
 the two and adds no header.
 
@@ -51,6 +49,11 @@ the two and adds no header.
 6. Removing an offer leaves its dates, as removing a post leaves its
    replies. `item remove` on your own offer that has dates to come says so
    and asks first.
+7. `item edit` works on a date as on any event: its title, its words and its
+   end, and it keeps the `ref` and the `thread`. Until this plan is built,
+   `editOwnItem` in `src/own/items.ts` refuses an item with `feed: events`, a
+   `when` and a `ref`, because it would drop the headers of the event. Take
+   that refusal out for a date.
 
 ### The tabs
 
@@ -79,7 +82,7 @@ the two and adds no header.
 3. `offer list` and `event list`.
 4. `Offers.tsx`: "Dates" on a `teach` card, "Add a date" and "Cancel".
 5. `Events.tsx`: the line over a date.
-6. `item remove` asking first.
+6. `item remove` asking first, and `item edit` on a date.
 7. A scenario in `docs/walkthrough.md` and in the script: Phil offers to
    teach shaping a loaf and adds two Saturdays, Brian answers yes to the
    first and maybe to the second, and Phil cancels the second.
@@ -102,6 +105,8 @@ the two and adds no header.
    date". The line over a date in "Events" links to the offer.
 7. `item remove` on an offer with a date to come asks, and with none does
    not.
+8. `item edit` on a date keeps `feed`, `when`, the `ref` and the `thread`. The
+   test in `test/events.test.ts` that it is refused goes.
 
 ## Docs and skills
 

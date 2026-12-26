@@ -154,7 +154,7 @@ export function readersOfUser({ profile, profiles }: Pick<Library, "profile" | "
 export async function feedOf(paths: Paths): Promise<Feed> {
   const {
     library: { profile },
-    built: { threads, photos, offers, ghostContent },
+    built: { threads, photos, offers, events, ghostContent },
     checks,
   } = await threadsOf(paths);
   const authors = new Set(ghostContent.map(({ item }) => item.key.author));
@@ -174,6 +174,7 @@ export async function feedOf(paths: Paths): Promise<Feed> {
     threads,
     photos,
     offers,
+    events,
     ghosts: countGhosts(ghostContent, added),
     ...(Object.keys(checks).length === 0 ? {} : { checks }),
   };
@@ -351,8 +352,8 @@ export const feedSearch = defineVerb<{ words: string } & SearchOptions, SearchRe
     const author = by === undefined ? {} : { by: keyCalled(profile, by) };
     const groups = groupViews(await circleWith(paths, library));
     const { handle } = profile;
-    const { threads, photos, offers } = built;
-    const searched = { threads, photos, offers, groups, ...(handle === undefined ? {} : { handle }) };
+    const { threads, photos, offers, events } = built;
+    const searched = { threads, photos, offers, events, groups, ...(handle === undefined ? {} : { handle }) };
     return search(searched, words, { ...options, ...author });
   },
 });

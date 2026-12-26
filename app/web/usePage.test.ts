@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { BRIAN, PHIL, run } from "./testing.tsx";
 import {
   ADD_CONNECTION,
+  eventsTagged,
   ghostsPage,
   groupPage,
   itemPage,
@@ -18,6 +19,7 @@ import {
   testConnection,
   useAskedOfConnections,
   useAskedToTestPlace,
+  useEventTag,
   useGhostsPage,
   useOffersShown,
   useOpenGroup,
@@ -55,6 +57,10 @@ test.each([
   ["#/offers/tag/Bread", "feed"],
   ["#/offers/lend/2", "feed"],
   ["#/offersfoo", "feed"],
+  [PAGES.events, "events"],
+  [eventsTagged("bread"), "events"],
+  ["#/events/tag/Bread", "feed"],
+  ["#/events/bread", "feed"],
   [messageAbout(`${PHIL}/${"1".repeat(32)}`), "messages"],
   ["#/messages/about/phil", "feed"],
   [searchPage("prov"), "search"],
@@ -114,6 +120,13 @@ test("the page of offers says what it shows only, and a tag is not a kind", () =
     history.replaceState(null, "", `/${hash}`);
     expect(run(useOffersShown).result.current, hash).toEqual(only);
   }
+});
+
+test("the page of events says which tag it shows only", () => {
+  history.replaceState(null, "", `/${eventsTagged("bread")}`);
+  expect(run(useEventTag).result.current).toBe("bread");
+  history.replaceState(null, "", `/${PAGES.events}`);
+  expect(run(useEventTag).result.current).toBeUndefined();
 });
 
 test("the page of a tag says which one it is of", () => {

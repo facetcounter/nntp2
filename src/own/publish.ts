@@ -31,6 +31,7 @@ import { isAcknowledgement } from "../acknowledgement.ts";
 import { isMotion, isResult, isVote } from "../ballot.ts";
 import { isReaction, type Item, readItem, reactionEmoji } from "../item.ts";
 import { answerWord, isAnswer } from "../answer.ts";
+import { isEvent } from "../events.ts";
 import { isOffer } from "../offers.ts";
 import { isPhoto } from "../photos.ts";
 import type { Bytes } from "../keys.ts";
@@ -306,7 +307,7 @@ function describe(file: string, items: ReadonlyMap<string, Item>): string {
   const start = [...text];
   const kind = isMotion(item)
     ? "the vote you started"
-    : `your ${item.refs.length > 0 ? "reply" : isPhoto(item) ? "photo" : isOffer(item) ? "offer" : "post"}`;
+    : `your ${item.refs.length > 0 ? "reply" : isPhoto(item) ? "photo" : isOffer(item) ? "offer" : isEvent(item) ? "event" : "post"}`;
   const what = `${kind} "${start.length > 60 ? start.slice(0, 60).join("") + "…" : text}"`;
   return item.key.version > 1 ? `an edit of ${what}` : what;
 }

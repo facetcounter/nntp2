@@ -33,6 +33,19 @@ read by people in every zone.
    `src/hosts/github.ts` does. A clock time goes to the page as a field, and the
    page formats it.
 
+## A time that the user types
+
+1. In a command, refuse one with no zone, with `timeOf` in
+   `src/verbs/input.ts`: the zone of the computer is not always that of the
+   user, and nothing would show the mistake before it is signed. It turns an
+   offset into UTC. For one that has to be yet to come, use `laterTime` beside it.
+2. In the page, use a `datetime-local` box, which has no zone in its value.
+   `utcOf` in `app/web/localTime.ts` makes the UTC string to send, `localOf`
+   fills the box from one, and `zoneNote` says under the box whose zone it is.
+3. Refuse a time that was typed and cannot be read as it stands. Never treat it
+   as none, and never let `Date` move it to another day. `timeOf` does so in a
+   command, and `unreadable` in `app/web/localTime.ts` says it beside the box.
+
 ## Reading and comparing
 
 1. Accept an offset in a file someone else wrote. "Times" in the
@@ -53,7 +66,8 @@ read by people in every zone.
 1. Format a time with `when` in `app/web/common.tsx`, and a day with no time,
    for a claim that is about days such as since when someone has followed
    someone, with `day` beside it. Show who wrote what and when with `Time` from
-   `app/web/ui/`, which is short and has the whole moment on hover. All use the
+   `app/web/ui/`, which is short and has the whole moment on hover. Show when
+   something happens, with its end, with `during`. All use the
    zone and the language of the browser. Do not write a second formatter for the same
    form, and do not name a zone or a language in the call.
 2. Format as late as possible, in the component. State, queries and props

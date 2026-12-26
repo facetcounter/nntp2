@@ -13,6 +13,7 @@ import {
   connectionTroubleshoot,
 } from "./connection.ts";
 import { repositoryConnect } from "./connect.ts";
+import { eventCancel, eventCreate, eventList } from "./event.ts";
 import { feedSearch, feedShow } from "./feed.ts";
 import { fileGet, fileRemove } from "./file.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./ghost.ts";
@@ -88,6 +89,9 @@ export const VERBS: readonly Verb[] = [
   offerCreate,
   offerEdit,
   offerList,
+  eventCreate,
+  eventCancel,
+  eventList,
   answerCreate,
   answerRemove,
   replyCreate,
