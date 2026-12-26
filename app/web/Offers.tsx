@@ -1,10 +1,10 @@
-import { useId } from "react";
-import { gathersInterest, knownKind, OFFER_KINDS, type OfferKind } from "../../src/offers.ts";
+import { gathersInterest, knownKind, OFFER_KINDS, type OfferKind, offerTitleProblem } from "../../src/offers.ts";
 import type { OfferView } from "../types.ts";
 import { day } from "./common.tsx";
 import { everyVersion, versionOf } from "./itemKey.ts";
 import { TagAddress } from "./Markdown.ts";
-import { connectionName, shortKey } from "./names.ts";
+import { authorOf, MessageAuthor } from "./MessageAuthor.tsx";
+import { connectionName } from "./names.ts";
 import { EditOwn, OwnControls } from "./Own.tsx";
 import { Respond } from "./Respond.tsx";
 import { Item, Thread, threadKey } from "./Thread.tsx";
@@ -13,7 +13,7 @@ import { TrustmarkLines } from "./Trustmarks.tsx";
 import { type OfferActions, useOfferActions, useOffers } from "./useOffers.ts";
 import { useOpened } from "./useOpened.ts";
 import { useOwn } from "./useOwn.ts";
-import { messageAbout, type OffersShown, offersPage, offersTagged, PAGES } from "./usePage.ts";
+import { type OffersShown, offersPage, offersTagged, PAGES } from "./usePage.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
 import { Choice } from "./ui/Choices.tsx";
@@ -126,7 +126,7 @@ function Card({ offer, doing, hidden }: { offer: OfferView; doing: OfferActions;
   const { actions } = doing;
   const { opened, spot } = useOpened<HTMLDivElement>(item.key);
   // Here and not beside the item, so that editing it leaves a reply that is being written under it.
-  const own = useOwn(item, false, actions, true);
+  const own = useOwn(item, false, actions, { titleProblem: offerTitleProblem });
   const editing = own.mode === "edit";
   return (
     <li data-testid="offer" className={state === "available" ? undefined : "offer-off"} hidden={hidden}>
@@ -156,7 +156,7 @@ function Card({ offer, doing, hidden }: { offer: OfferView; doing: OfferActions;
             Available
           </Choice>
         )}
-        {!item.mine && <Message offer={offer} />}
+        {!item.mine && <MessageAuthor item={item} readsYou={offer.readsYou} />}
       </Respond>
       {gathersInterest(offer.kind) && <Interest offer={offer} doing={doing} />}
       {replies.length > 0 && (
@@ -167,28 +167,6 @@ function Card({ offer, doing, hidden }: { offer: OfferView; doing: OfferActions;
         </ul>
       )}
     </li>
-  );
-}
-
-const authorOf = ({ item }: OfferView): string => item.name ?? shortKey(item.author);
-
-/** Opens the chat with the author, who can be written to only when they read you. */
-function Message({ offer }: { offer: OfferView }) {
-  const name = authorOf(offer);
-  const why = useId();
-  return (
-    <>
-      <Act
-        disabled={!offer.readsYou}
-        aria-describedby={offer.readsYou ? undefined : why}
-        onClick={() => {
-          location.hash = messageAbout(everyVersion(offer.item));
-        }}
-      >
-        Message {name}
-      </Act>
-      {!offer.readsYou && <Hint id={why}>{name} does not read you, so you cannot message them.</Hint>}
-    </>
   );
 }
 
@@ -215,7 +193,7 @@ function Interest({ offer, doing }: { offer: OfferView; doing: OfferActions }) {
       {item.mine ? (
         <Hint>You see only the people you read.</Hint>
       ) : (
-        !readsYou && <Hint>{authorOf(offer)} does not read you, and will not see this.</Hint>
+        !readsYou && <Hint>{authorOf(item)} does not read you, and will not see this.</Hint>
       )}
     </>
   );

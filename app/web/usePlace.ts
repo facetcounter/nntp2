@@ -11,7 +11,7 @@ export interface Place {
   readonly group?: string | undefined;
 }
 
-/** Where an item lives: among the votes, the posts, the photos, the offers or the messages of a group. */
+/** Where an item lives: among the votes, the posts, the photos, the offers, the events or the messages of a group. */
 function placeOf(ref: string, feed: Feed | undefined, groups: readonly GroupView[]): Place | undefined {
   for (const { item, thread } of itemsIn(feed?.threads ?? [])) {
     if (sameItem(item.key, ref)) return { page: thread.motion === undefined ? "feed" : "votes" };
@@ -19,6 +19,8 @@ function placeOf(ref: string, feed: Feed | undefined, groups: readonly GroupView
   if (feed?.photos.some(({ item }) => sameItem(item.key, ref))) return { page: "photos" };
   // Also a reply under an offer, and an offer that has ended.
   for (const { item } of itemsIn(feed?.offers ?? [])) if (sameItem(item.key, ref)) return { page: "offers" };
+  // The same for an event, and for one that is past.
+  for (const { item } of itemsIn(feed?.events ?? [])) if (sameItem(item.key, ref)) return { page: "events" };
   const group = groups.find((g) => g.messages.some((m) => sameItem(m.key, ref)));
   return group && { page: "messages", group: group.id };
 }

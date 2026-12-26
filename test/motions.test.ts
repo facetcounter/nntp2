@@ -126,6 +126,9 @@ test("a motion is refused when it could not work", async () => {
   const { phil } = await three();
   await refused(run(motionCreate, phil, question({ closes: "2020-01-01T00:00:00Z" })), /later than now/);
   await refused(run(motionCreate, phil, question({ closes: "next week" })), /closes/);
+  // It would be read in the zone of this computer.
+  await refused(run(motionCreate, phil, question({ closes: LATER.replace("Z", "") })), /a time with its zone/);
+  await refused(run(motionCreate, phil, question({ closes: "2999-02-30T10:00:00Z" })), /a day that does not exist/);
   await refused(run(motionCreate, phil, question({ voters: ["nobody"] })), /no connection called nobody/);
   await refused(run(motionCreate, phil, question({ voters: ["stranger"] })), /stranger has to add you/);
   await refused(run(motionCreate, phil, question({ voters: ["philLapsley"] })), /leave yourself out/);
@@ -302,6 +305,15 @@ test("the commands start a vote, vote with the warning first, and sign the resul
     ...["--voter", "brianKantor", "--voter", "facetcounter-test", "--closes", LATER, "-m", ""],
   );
   assert.equal(made.status, 0, made.err);
+  const saved = fs.readdirSync(phil.paths.meDir, { recursive: true }).length;
+  const noZone = nntp2(
+    phil,
+    ...["motion", "create", "--title", "Tea or coffee?", "--option", "Tea", "--option", "Coffee"],
+    ...["--voter", "brianKantor", "--closes", LATER.replace("Z", ""), "-m", ""],
+  );
+  assert.equal(noZone.status, 2);
+  assert.match(noZone.err, /"closes" must be a time with its zone/);
+  assert.equal(fs.readdirSync(phil.paths.meDir, { recursive: true }).length, saved, "nothing was written");
   const key = made.out.split("\n")[0]!;
   const motion = key.replace(/\/1$/, "");
   await publish(phil);

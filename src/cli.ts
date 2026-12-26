@@ -59,6 +59,7 @@ import {
   connectionShow,
   connectionTroubleshoot,
 } from "./verbs/connection.ts";
+import { eventCancel, eventCreate, eventList } from "./verbs/event.ts";
 import { feedSearch, feedShow } from "./verbs/feed.ts";
 import { fileGet, fileRemove } from "./verbs/file.ts";
 import { NO_ADDRESS } from "./ghosts.ts";
@@ -102,6 +103,7 @@ import type {
   ConnectionDetails,
   Connections,
   ConnectionView,
+  EventView,
   Feed,
   FollowerView,
   Ghosts,
@@ -740,6 +742,21 @@ function offerLines(offer: OfferView, width: number, tag?: string): string[] {
   const { item, kind, interested } = offer;
   const keen = interested === undefined ? [] : [`${interested.count} interested`];
   const head = [kind, whoWrote(item, {}), offerStands(offer), ...keen, item.key].join("  ");
+  const title = wrap(clean(item.title ?? ""), width - 2).map((part) => `| ${part}`.trimEnd());
+  const inReply = tag !== undefined && !item.tags.includes(tag);
+  return [head, ...title, ...(inReply ? [`A reply to it has #${tag}.`] : [])];
+}
+
+/**
+ * The lines of one event: when it is, who it is by, how it stands, how many
+ * gave each answer, and its key, then its title with a bar. The times are
+ * printed as they are, in UTC. For `tag`, as in `offerLines`.
+ */
+function eventLines(event: EventView, width: number, tag?: string): string[] {
+  const { item, when, ends, state, yes, maybe, no } = event;
+  const at = ends === undefined ? when : `${when} to ${ends}`;
+  const answers = `yes ${yes.count}, maybe ${maybe.count}, no ${no.count}`;
+  const head = [at, whoWrote(item, {}), state, answers, item.key].join("  ");
   const title = wrap(clean(item.title ?? ""), width - 2).map((part) => `| ${part}`.trimEnd());
   const inReply = tag !== undefined && !item.tags.includes(tag);
   return [head, ...title, ...(inReply ? [`A reply to it has #${tag}.`] : [])];
@@ -1623,14 +1640,56 @@ const COMMANDS: readonly Command[] = [
       else say(offers.map((offer) => offerLines(offer, widthOf(), tag).join("\n")).join("\n\n"));
     },
   }),
+  command(eventCreate, {
+    does: "sign an event: something that happens at a time, and that people say they are coming to",
+    options: {
+      title: { type: "string" },
+      when: { type: "string" },
+      ends: { type: "string" },
+      ...MESSAGE,
+      image: { type: "string", multiple: true },
+      alt: { type: "string", multiple: true },
+    },
+    usage: "--title <t> --when <time> [--ends <time>] [-m <text>] [--image <file> --alt <description>]...",
+    async read({ title, when, ends, message, image = [], alt = [] }) {
+      if (image.length !== alt.length) {
+        throw new UsageError("give --alt once for each --image, in the same order, to say what the image shows");
+      }
+      const images = await Promise.all(
+        image.map(async (file, i) => ({ data: (await fs.readFile(file)).toString("base64"), alt: alt[i] })),
+      );
+      return { title, when, ends, text: message ?? "", images };
+    },
+    print: saySigned,
+  }),
+  command(eventCancel, {
+    does: "call off an event of yours; it stays in the list as cancelled, and this cannot be taken back",
+    args: ["ref"],
+    usage: "<content>",
+    print({ key }) {
+      say(key);
+      say(edited(Number(key.split("/")[2])));
+      sayWaits();
+    },
+  }),
+  command(eventList, {
+    does: "list the events you can see, the soonest first, or those under one tag; --past adds those that are past",
+    options: { tag: { type: "string" }, past: { type: "boolean" } },
+    usage: "[--tag <tag>] [--past]",
+    read: ({ tag, past }) => Promise.resolve({ tag, past: past === true }),
+    print({ events }, { tag }) {
+      if (events.length === 0) say(`No events here. Write one with "nntp2 event create".`);
+      else say(events.map((event) => eventLines(event, widthOf(), tag).join("\n")).join("\n\n"));
+    },
+  }),
   command(answerCreate, {
-    does: "say that you are interested in an offer of help or of teaching, for everyone who reads you to see",
+    does: "say whether you come to an event, or that you are interested in an offer of help or of teaching, for everyone who reads you to see",
     args: ["ref", "word"],
     usage: "<ref> <interested | yes | no | maybe>",
     print: saySigned,
   }),
   command(answerRemove, {
-    does: "take back your answer to an offer",
+    does: "take back your answer to an event or an offer",
     args: ["ref"],
     usage: "<ref>",
     print({ removed, sent }) {
@@ -1855,9 +1914,13 @@ const COMMANDS: readonly Command[] = [
   command(itemEdit, {
     does: "sign the next version of your own content",
     args: ["ref"],
-    options: { title: { type: "string" }, ...MESSAGE, "leave-out": { type: "boolean" } },
-    usage: "<content> [--title <t>] [-m <text>] [--leave-out]",
-    read: ({ ref, title, message, "leave-out": leaveOut }) => withText(itemEdit, { ref, title, leaveOut }, message),
+    options: { title: { type: "string" }, ...MESSAGE, ends: { type: "string" }, "leave-out": { type: "boolean" } },
+    usage: "<content> [--title <t>] [-m <text>] [--ends <time | none>] [--leave-out]",
+    read({ ref, title, message, ends, "leave-out": leaveOut }) {
+      const rest = { ref, title, ends, leaveOut };
+      // A new end for an event can be all that changes. The text then stays as it was.
+      return ends !== undefined && message === undefined ? Promise.resolve(rest) : withText(itemEdit, rest, message);
+    },
     print({ key, notes = [] }) {
       say(key);
       for (const note of notes) say(note);

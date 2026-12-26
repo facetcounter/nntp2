@@ -15,7 +15,8 @@ import {
   show,
   signed,
 } from "./testing.tsx";
-import { useStartVote, utcOf, whyNot } from "./useStartVote.ts";
+import { utcOf } from "./localTime.ts";
+import { useStartVote, whyNot } from "./useStartVote.ts";
 
 vi.mock("./api.ts");
 afterEach(() => document.body.replaceChildren());
@@ -36,12 +37,6 @@ describe("whyNot", () => {
     expect(whyNot(phil, ME, true)).toMatch(/phil has no encryption key here/);
     expect(whyNot(someone, ME, false)).toBe("someone has to add you first, and publish that. Then fetch.");
   });
-});
-
-test("utcOf gives the time in a box in UTC to the second, and nothing for an empty box", () => {
-  expect(utcOf("")).toBeUndefined();
-  expect(utcOf("nonsense")).toBeUndefined();
-  expect(utcOf("2099-01-02T03:04")).toBe(new Date("2099-01-02T03:04").toISOString().replace(".000Z", "Z"));
 });
 
 describe("useStartVote", () => {

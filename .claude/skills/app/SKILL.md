@@ -99,7 +99,7 @@ does is in "The local app" in the [README](../../../README.md).
    or someone in their profile, and keep every header `sendFile` sets. A stranger made the file,
    and the headers stop a browser from running it or another site from
    loading it.
-6. Only `post create`, `photo create` and `offer create` take a large body,
+6. Only `post create`, `photo create`, `offer create` and `event create` take a large body,
    for their images: `WITH_IMAGES` in `app/api.ts` lists them. Keep the small limit on every other route.
 7. `POST /api/app/update` prepares the update, answers, and only then calls
    `restart`, which puts the new code in place and replaces the process. There
@@ -421,6 +421,22 @@ What a user sees is under "The page of offers" in "The local app" in the
    there, and never change to whom a message that is being written goes.
 4. Give `TagAddress` in `app/web/Markdown.ts` the address that a tag leads to
    on a page with tags of its own, in place of a second way to draw a text.
+
+## Events
+
+What a user sees is under "The page of events" in "The local app" in the
+[README](../../../README.md#the-local-app), and what an event is under
+"Events" in the [format](../../../docs/format.md#events).
+
+1. Show an event only on the page of events, `app/web/Events.tsx`, from
+   `events` in the feed. Its state, the order and who answered are in the feed
+   too. The feed has the past ones as well, after the others, so that a link
+   and a search can open one: the page and `event list` leave them out.
+2. Rules 2, 3 and 4 of "Offers" hold here too. "Message" is `MessageAuthor`
+   on both pages.
+3. Do not disable an answer while another change is saved: use
+   `aria-disabled`, so that it keeps the focus. Disable all three on an event
+   that is past or cancelled.
 
 ## Tests
 

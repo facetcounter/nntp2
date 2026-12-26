@@ -1,7 +1,5 @@
 # Private events
 
-After: events
-
 An event can be for a list of people that its author chooses. Only they can
 read it, only they are asked, and only they see who is coming. It is what an
 invitation is, and the list is also the limit on how many can come.

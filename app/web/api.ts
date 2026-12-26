@@ -1,4 +1,5 @@
 /** Calls the local app's server. Every call returns parsed JSON or throws. */
+import type { EventAnswer } from "../../src/events.ts";
 import type { OfferKind } from "../../src/offers.ts";
 import type {
   Acknowledged,
@@ -105,6 +106,24 @@ export interface NewOffer {
   readonly text: string;
   readonly images: readonly PostImage[];
   readonly until?: string;
+}
+
+/** A new event, as `event create` takes it. Both times are in UTC. */
+export interface NewEvent {
+  readonly title: string;
+  readonly when: string;
+  readonly ends?: string;
+  readonly text: string;
+  readonly images: readonly PostImage[];
+}
+
+/** The next version of something of your own. `ends` is for an event, in UTC, and `null` takes its end off. */
+export interface Edit {
+  readonly ref: string;
+  readonly title?: string;
+  readonly text: string;
+  readonly ends?: string | null;
+  readonly leaveOut?: boolean;
 }
 
 /** A new vote, as `motion create` takes it. `closes` is a time in UTC. */
@@ -221,7 +240,13 @@ export const api = {
   switchOffer: (request: { ref: string; available: boolean }) => call<Signed>("POST", "offer/edit", request),
   /** Says that you are interested in an offer, which everyone who reads you sees. */
   interest: (ref: string) => call<Signed>("POST", "answer/create", { ref, word: "interested" }),
-  uninterest: (ref: string) => call<Unreacted>("POST", "answer/remove", { ref }),
+  event: (request: NewEvent) => call<Signed>("POST", "event/create", request),
+  /** Calls off an event of yours. Nothing takes that back. */
+  cancelEvent: (ref: string) => call<Signed>("POST", "event/cancel", { ref }),
+  /** Says whether you come to an event, which everyone who reads you sees. */
+  answer: (request: { ref: string; word: EventAnswer }) => call<Signed>("POST", "answer/create", request),
+  /** Takes back your answer to an event or an offer. */
+  unanswer: (ref: string) => call<Unreacted>("POST", "answer/remove", { ref }),
   reply: (request: { ref: string; text: string }) => call<Signed>("POST", "reply/create", request),
   react: (request: { ref: string; emoji: string }) => call<Reacted>("POST", "reaction/create", request),
   unreact: (request: { ref: string; emoji: string }) => call<Unreacted>("POST", "reaction/remove", request),
@@ -232,8 +257,7 @@ export const api = {
   trust: (ref: string) => call<Marked>("POST", "trustmark/create", { ref }),
   untrust: (ref: string) => call<Unmarked>("POST", "trustmark/remove", { ref }),
   /** `leaveOut` signs a private one again although some of its readers cannot be reached. */
-  edit: (request: { ref: string; title?: string; text: string; leaveOut?: boolean }) =>
-    call<Signed>("POST", "item/edit", request),
+  edit: (request: Edit) => call<Signed>("POST", "item/edit", request),
   /** Starts a vote. The user votes too, unless `notVoting`. */
   startVote: (request: NewVote) => call<Signed>("POST", "motion/create", request),
   /** Votes, once and for good. `ref` is the motion. */

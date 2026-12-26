@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { removedNote } from "../../src/privacy.ts";
 import type { Sent } from "../types.ts";
+import type { Edit } from "./api.ts";
 import { moveFocus } from "./focus.ts";
 import { sameItem } from "./itemKey.ts";
 import { lastError } from "./lastError.ts";
@@ -14,7 +15,7 @@ export interface FeedActions {
   readonly isEditing: (ref: string) => boolean;
   readonly reply: (ref: string, text: string) => Promise<boolean>;
   readonly react: (ref: string, emoji: string, remove: boolean) => Promise<boolean>;
-  readonly edit: (ref: string, change: { title?: string; text: string; leaveOut?: boolean }) => Promise<boolean>;
+  readonly edit: (ref: string, change: Omit<Edit, "ref">) => Promise<boolean>;
   /** `button` is the one that asked, which goes when the item does. */
   readonly remove: (ref: string, button: Element | null) => Promise<boolean>;
 }

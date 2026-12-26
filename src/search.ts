@@ -5,6 +5,7 @@
  */
 import { isTag } from "./tags.ts";
 import type {
+  EventView,
   GroupView,
   ItemView,
   OfferView,
@@ -40,6 +41,8 @@ export interface Searched {
   readonly photos?: readonly PhotoView[];
   /** The offers of the feed, which are in no thread either. Without them, no offer is found, and no reply to one. */
   readonly offers?: readonly OfferView[];
+  /** The events of the feed, by the same rule. */
+  readonly events?: readonly EventView[];
   readonly groups: readonly GroupView[];
   /** The user's own handle: a group names everyone in it but the user. */
   readonly handle?: string;
@@ -177,10 +180,10 @@ function* photosIn(photos: readonly PhotoView[]): Generator<Candidate> {
   }
 }
 
-/** Every offer, also one that has ended, and every reply under one. */
-function* offersIn(offers: readonly OfferView[]): Generator<Candidate> {
-  for (const { item, replies } of offers) {
-    yield candidateOf(item, "offer", item.title, item.text);
+/** Every offer or every event, also one that has ended or is past, and every reply under one. */
+function* askingIn(list: readonly (OfferView | EventView)[], kind: "offer" | "event"): Generator<Candidate> {
+  for (const { item, replies } of list) {
+    yield candidateOf(item, kind, item.title, item.text);
     yield* itemsIn(replies, "reply");
   }
 }
@@ -283,7 +286,7 @@ function lineOf(body: Text, places: readonly Place[]): Pick<SearchResult, "line"
  * are in all. Nothing matches when there is no term in it.
  */
 export function search(
-  { threads, photos = [], offers = [], groups, handle }: Searched,
+  { threads, photos = [], offers = [], events = [], groups, handle }: Searched,
   typed: string,
   options: SearchOptions = {},
 ): SearchResults {
@@ -295,7 +298,14 @@ export function search(
     readonly body: Text;
     readonly places: Place[];
   }[] = [];
-  for (const candidates of [itemsIn(threads), photosIn(photos), offersIn(offers), messagesIn(groups, handle)]) {
+  const all = [
+    itemsIn(threads),
+    photosIn(photos),
+    askingIn(offers, "offer"),
+    askingIn(events, "event"),
+    messagesIn(groups, handle),
+  ];
+  for (const candidates of all) {
     for (const candidate of candidates) {
       if (!isWithin(candidate, options)) continue;
       const body = textOf(candidate.body);

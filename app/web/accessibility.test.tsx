@@ -8,6 +8,7 @@ import {
   BRIAN,
   connection,
   connections,
+  event,
   expectAccessible,
   feed,
   ghost,
@@ -328,6 +329,30 @@ test("the photos: a card with hearts, one of your own, the box with a picture ch
   history.replaceState(null, "", "/");
 });
 
+test("the events: one to come, one of your own with its edit open, one cancelled, one past, and the box", async () => {
+  history.replaceState(null, "", `/${PAGES.events}`);
+  const mine = event(ME, "3".repeat(32), { ends: "2999-01-09T12:00:00Z" });
+  serve({
+    feed: {
+      ...feed(),
+      events: [
+        event(PHIL, "1".repeat(32), { readsYou: false }),
+        mine,
+        event(PHIL, "4".repeat(32), { state: "cancelled" }),
+        event(PHIL, "5".repeat(32), { state: "past", when: MONDAY }),
+      ],
+    },
+    connections: connections([connection(PHIL, "phil")]),
+  });
+  const { user, container } = show(<App />);
+  await user.click(await screen.findByRole("button", { name: "Show past" }));
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  await user.type(screen.getAllByRole("textbox", { name: "Title" })[0]!, "x");
+  await user.click(screen.getByRole("button", { name: "Publish event" }));
+  expect(screen.getByRole("alert").textContent).toBe("Say when it starts.");
+  await expectAccessible(container);
+});
+
 test("links to items: in a sentence, and a card in each of its states, with the question before a fetch", async () => {
   const id = (n: number) => `${BRIAN}/${String(n).repeat(32)}`;
   const link = (n: number) => ({ ref: id(n), author: BRIAN, name: "brian" });
@@ -421,6 +446,7 @@ test("ghosts: beside a name, in a thread, standing in for a reply, and the page 
     feed: {
       photos: [],
       offers: [],
+      events: [],
       threads: [
         thread(post, [
           thread(item(BRIAN, "found", { ghost: true, followed })),

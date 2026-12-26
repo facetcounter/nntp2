@@ -1,11 +1,12 @@
 /**
- * The user's own items: posts, offers, replies, edits, reactions, answers, acknowledgements, trust marks and removals.
+ * The user's own items: posts, offers, events, replies, edits, reactions, answers, acknowledgements, trust marks and removals.
  * Takes every path as an argument. See `src/config.ts` for where they are.
  */
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ACKNOWLEDGEMENT_TYPE, acknowledgementBody, isAcknowledgement } from "../acknowledgement.ts";
 import { ANSWER_TYPE, type AnswerWord, countingAnswers, isAnswer } from "../answer.ts";
+import { EVENTS_FEED, eventTitleProblem, isEvent, isLater } from "../events.ts";
 import { exists } from "../files.ts";
 import { cleanImage, FILE_NAME, filesIn, ImageError, imageMarkdown, imageSize, MAX_IMAGES } from "../image.ts";
 import {
@@ -103,11 +104,17 @@ export async function writeOwnPost(
     readonly readers?: readonly Reader[];
     /** Makes it an offer of this kind, which may have a last moment. See "Offers" in docs/format.md. */
     readonly offer?: { readonly kind: string; readonly until?: string };
+    /** Makes it an event, with its start and maybe its end. See "Events" in docs/format.md. */
+    readonly event?: { readonly when: string; readonly ends?: string };
   },
 ): Promise<ItemKey> {
   const images = post.images ?? [];
   if (post.offer !== undefined) {
     const problem = offerTitleProblem(post.title ?? "");
+    if (problem !== undefined) throw new Error(problem);
+  }
+  if (post.event !== undefined) {
+    const problem = eventTitleProblem(post.title ?? "");
     if (problem !== undefined) throw new Error(problem);
   }
   // A file in the tree is public.
@@ -134,6 +141,7 @@ export async function writeOwnPost(
     ...(post.readers === undefined ? {} : { readers: post.readers }),
     ...(post.offer === undefined ? {} : { feed: OFFERS_FEED, offer: post.offer.kind }),
     ...(post.offer?.until === undefined ? {} : { until: post.offer.until }),
+    ...(post.event === undefined ? {} : { feed: EVENTS_FEED, ...post.event }),
     body: new TextEncoder().encode(body),
   });
 }
@@ -283,6 +291,8 @@ export interface ItemChange {
   /** The new title. Omit to keep the title; `null` removes it. */
   readonly title?: string | null;
   readonly body: Uint8Array<ArrayBuffer>;
+  /** When an event is over. `null` takes it off. Omit to keep it, and on anything but an event. */
+  readonly ends?: string | null;
   /** Who can read the new version, besides the user. Give it for private content, and only for that. */
   readonly readers?: readonly Reader[];
   /** Where each person in the group publishes now. Give it for a message, and only for that. */
@@ -296,6 +306,7 @@ export interface ItemChange {
  * has no content with that id, or if it is a reaction. An image stays in the
  * new version if the new text still shows it, and the tags are those of the new text.
  * An offer stays an offer of its kind, as available as it was and with its last day.
+ * An event keeps its start, and stays cancelled if it was. Throws for one that has a `ref`.
  */
 export async function editOwnItem(meDir: string, identity: Identity, id: string, change: ItemChange): Promise<ItemKey> {
   return changing(meDir, async () => {
@@ -314,6 +325,10 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     if (isTrustmark(latest)) throw new Error("a trust mark cannot be edited. Remove it and mark the item again.");
     // An edit could leave a picture that was never checked as a photo's is.
     if (isPhoto(latest)) throw new Error("a photo cannot be edited. Remove it and post it again.");
+    // Its next version would lose the headers of an event, and with them the answers to it.
+    if (latest.feed === EVENTS_FEED && latest.when !== undefined && latest.refs.length > 0) {
+      throw new Error("an event that answers something, such as a date of an offer, cannot be edited yet");
+    }
     if ((latest.to === undefined) !== (change.readers === undefined)) {
       throw new Error("an edit cannot make private content public, or public content private");
     }
@@ -324,10 +339,20 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     const text = new TextDecoder().decode(change.body);
     const title = change.title === undefined ? latest.title : (change.title ?? undefined);
     // Another tool made it, and every reader shows it as an ordinary post, which it stays without the header.
-    const isMisfiled = latest.feed === PHOTOS_FEED || (latest.feed === OFFERS_FEED && !isOffer(latest));
-    if (isOffer(latest)) {
-      const problem = offerTitleProblem(title ?? "");
-      if (problem !== undefined) throw new Error(problem);
+    const isMisfiled =
+      latest.feed === PHOTOS_FEED ||
+      (latest.feed === OFFERS_FEED && !isOffer(latest)) ||
+      (latest.feed === EVENTS_FEED && !isEvent(latest));
+    const problem = isOffer(latest)
+      ? offerTitleProblem(title ?? "")
+      : isEvent(latest)
+        ? eventTitleProblem(title ?? "")
+        : undefined;
+    if (problem !== undefined) throw new Error(problem);
+    if (change.ends !== undefined && !isEvent(latest)) throw new Error("only an event has an end");
+    const ends = change.ends === undefined ? latest.ends : (change.ends ?? undefined);
+    if (isEvent(latest) && ends !== undefined && !isLater(ends, latest.when!)) {
+      throw new Error("an event ends after it starts");
     }
     return writeOwnItem(meDir, identity, {
       id,
@@ -339,6 +364,7 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
       files: filesIn(text).filter((name) => known.has(name)),
       ...(latest.feed === undefined || isMisfiled ? {} : { feed: latest.feed }),
       ...offerHeaders(latest),
+      ...eventHeaders({ ...latest, ends }),
       ...(title === undefined ? {} : { title }),
       ...(change.readers === undefined ? {} : { readers: change.readers }),
       ...(change.members === undefined ? {} : { members: change.members }),
@@ -355,6 +381,28 @@ function offerHeaders(latest: Item): Pick<NewItem, "offer" | "available" | "unti
     ...(latest.available === false ? { available: false as const } : {}),
     ...(latest.until === undefined ? {} : { until: latest.until }),
   };
+}
+
+/** The headers of an event as `latest` has them, to keep in its next version. None on anything else. */
+function eventHeaders(
+  latest: Omit<Item, "ends"> & { readonly ends: string | undefined },
+): Pick<NewItem, "when" | "ends" | "cancelled"> {
+  if (!isEvent(latest)) return {};
+  return {
+    when: latest.when!,
+    ...(latest.ends === undefined ? {} : { ends: latest.ends }),
+    ...(latest.cancelled === true ? { cancelled: true as const } : {}),
+  };
+}
+
+/** The latest version of the user's own content `id`. Throws if there is none. */
+async function latestOwn(meDir: string, identity: Identity, id: string): Promise<Item> {
+  if (!ID.test(id)) throw new Error(`bad content id ${JSON.stringify(id)}`);
+  await keepOwnBytes(meDir, identity.publicKey);
+  const tree = await readTree(meDir, identity.publicKey, { encryption: await encryptionOf(identity) });
+  const versions = tree.items.filter((item) => item.key.id === id);
+  if (versions.length === 0) throw new Error(`you have no content ${id}`);
+  return versions.reduce((a, b) => (b.key.version > a.key.version ? b : a));
 }
 
 /** What `editOwnOffer` changes. What is left out stays as it was. */
@@ -378,12 +426,7 @@ export async function editOwnOffer(
   change: OfferChange,
 ): Promise<ItemKey> {
   return changing(meDir, async () => {
-    if (!ID.test(id)) throw new Error(`bad content id ${JSON.stringify(id)}`);
-    await keepOwnBytes(meDir, identity.publicKey);
-    const tree = await readTree(meDir, identity.publicKey, { encryption: await encryptionOf(identity) });
-    const versions = tree.items.filter((item) => item.key.id === id);
-    if (versions.length === 0) throw new Error(`you have no content ${id}`);
-    const latest = versions.reduce((a, b) => (b.key.version > a.key.version ? b : a));
+    const latest = await latestOwn(meDir, identity, id);
     if (!isOffer(latest)) throw new Error("that is not an offer");
     const available = change.available ?? latest.available !== false;
     const until = change.until === undefined ? latest.until : (change.until ?? undefined);
@@ -398,6 +441,31 @@ export async function editOwnOffer(
       offer: latest.offer!,
       ...(available ? {} : { available: false as const }),
       ...(until === undefined ? {} : { until }),
+      body: latest.body,
+    });
+  });
+}
+
+/**
+ * Signs the next version of one of the user's own events with
+ * `cancelled: yes`, and everything else as it was. Throws if the user has no
+ * content with that id, or if it is not an event. See "Events" in docs/format.md.
+ */
+export async function cancelOwnEvent(meDir: string, identity: Identity, id: string): Promise<ItemKey> {
+  return changing(meDir, async () => {
+    const latest = await latestOwn(meDir, identity, id);
+    if (!isEvent(latest)) throw new Error("that is not an event");
+    return writeOwnItem(meDir, identity, {
+      id,
+      version: latest.key.version + 1,
+      type: latest.type,
+      title: latest.title!,
+      tags: latest.tags,
+      files: latest.files,
+      feed: EVENTS_FEED,
+      when: latest.when!,
+      ...(latest.ends === undefined ? {} : { ends: latest.ends }),
+      cancelled: true,
       body: latest.body,
     });
   });

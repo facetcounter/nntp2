@@ -16,6 +16,7 @@ const EDIT_NOTE = "Earlier versions stay in your repository, and anyone who fetc
 const ASK = {
   post: "Remove this post?",
   offer: "Remove this offer?",
+  event: "Remove this event?",
   reply: "Remove this reply?",
   message: "Remove this message?",
   motion: "Remove this vote?",
@@ -39,8 +40,15 @@ export function Own(props: { item: OwnItem; what: What; actions: OwnActions; chi
   );
 }
 
-/** In the place of an item of your own while it is edited: a box with its text, and for a post or an offer one with its title. */
-export function EditOwn({ item, what, own }: { item: OwnItem; what: What; own: Owning }) {
+/**
+ * In the place of an item of your own while it is edited: a box with its text,
+ * and for a post, an offer or an event one with its title. `children` is what
+ * else can be changed.
+ */
+export function EditOwn(props: { item: OwnItem; what: What; own: Owning; children?: React.ReactNode }) {
+  const { item, what, own, children } = props;
+  /** What needs its title, and not its text. */
+  const isTitled = what === "offer" || what === "event";
   const { title, setTitle, text, setText, box } = own;
   // A message is always private, and says so nowhere.
   const offered = what !== "message" && item.private === undefined;
@@ -55,13 +63,13 @@ export function EditOwn({ item, what, own }: { item: OwnItem; what: What; own: O
         own.save();
       }}
     >
-      {(what === "post" || what === "offer") && (
+      {(what === "post" || isTitled) && (
         <input
           aria-label="Title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           readOnly={own.saving}
-          placeholder={what === "offer" ? "Title" : "Title (optional)"}
+          placeholder={isTitled ? "Title" : "Title (optional)"}
         />
       )}
       <textarea
@@ -72,8 +80,9 @@ export function EditOwn({ item, what, own }: { item: OwnItem; what: What; own: O
         onChange={finder.typed}
         readOnly={own.saving}
         rows={3}
-        required={what !== "offer"}
+        required={!isTitled}
       />
+      {children}
       <LinkHint finder={finder} id={hint} />
       <SameReaders of={item.private} what="edit" />
       <Actions>

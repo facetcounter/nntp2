@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ConnectionView } from "../types.ts";
+import { utcOf } from "./localTime.ts";
 import { connectionName } from "./names.ts";
 import { useConnections, useStartVote as useStart, useStatus } from "./queries.ts";
 
@@ -28,12 +29,6 @@ export function whyNot(view: ConnectionView, me: string | undefined, isPrivate: 
   }
   return undefined;
 }
-
-/** A time from a `datetime-local` box, which is in the page's time zone, in UTC to the second. */
-export const utcOf = (local: string): string | undefined => {
-  const at = new Date(local);
-  return local === "" || Number.isNaN(at.getTime()) ? undefined : at.toISOString().replace(/\.\d+Z$/, "Z");
-};
 
 /** The vote being written: the question, the options, who may vote and when it ends, and starting it. */
 export function useStartVote() {

@@ -207,12 +207,12 @@ describe("interest", () => {
 
   test("yours is pressed, and pressing it takes it back", async () => {
     serve({ feed: offers({ ...lesson, interested: { count: 1, mine: true, names: ["you"], people: [ME] } }) });
-    vi.mocked(api.uninterest).mockResolvedValue({ ...feed(), removed: 1, sent: "yes" });
+    vi.mocked(api.unanswer).mockResolvedValue({ ...feed(), removed: 1, sent: "yes" });
     const { user } = show(<Offers filter={filterOf()} only={all} />);
     const button = await screen.findByRole("button", { name: "Interested" });
     expect(button.getAttribute("aria-pressed")).toBe("true");
     await user.click(button);
-    expect(vi.mocked(api.uninterest).mock.lastCall![0]).toBe(lesson.item.key);
+    expect(vi.mocked(api.unanswer).mock.lastCall![0]).toBe(lesson.item.key);
   });
 
   test("someone who does not read you will not see it, and cannot be messaged", async () => {

@@ -24,7 +24,7 @@ belongs to one kind of content. This plan does the same a second time:
 its own is added.
 
 "Answers" in the format has the item that says someone is interested. This
-plan builds it, and [events](../ready/events.md) uses it again for yes, no and maybe.
+plan builds it, and [events](events.md) uses it again for yes, no and maybe.
 The dates of a `teach` offer are events, and
 [scheduled-offers](../ready/scheduled-offers.md) puts them on the offer.
 

@@ -489,6 +489,7 @@ test("a post's image is served from your tree and a connection's, and nothing el
     for (const [route, given] of [
       ["post/create", { text: "x", images: [large] }],
       ["offer/create", { kind: "lend", title: "A tin", images: [large] }],
+      ["event/create", { title: "Bake sale", when: "2999-01-09T10:00:00Z", images: [large] }],
     ] as const) {
       const answered = await call(app.url, "POST", `/api/${route}`, given);
       assert.equal(answered.code, 400, route);

@@ -855,8 +855,7 @@ post cannot say whether the thing is still there.
 
 ### Events
 
-An event says that something happens at a time, and asks who is coming. The
-app does not have events yet: they are [planned](plans/ready/events.md).
+An event says that something happens at a time, and asks who is coming.
 
 1. **An event has a title, a start, and an end if you like.** Where it is,
    and anything else, is in its words. Each reader sees the time in their own
@@ -1036,7 +1035,7 @@ day. The history of a connection's profile is in their copy, so this works for
 a ghost too, with no copy of the ghost. At most 1,000 versions are read.
 
 How often you and a connection answered each other is plain counts of replies,
-of reactions and of saying that you are interested in an offer, the private ones you can open too, but no group messages and no
+of reactions and of answers to offers and events, the private ones you can open too, but no group messages and no
 trust marks. Only you see them, and they are never written.
 
 A [trust mark](#trust-marks) is about one text and not about a person. It says
@@ -1165,7 +1164,8 @@ src/signed.ts    the signed file layout shared by items and profiles, and readin
 src/changesets/  what takes a file from one version of the format to the next (none yet)
 src/item.ts      items
 src/offers.ts    offers: their rules, their kinds and whether one can be had
-src/answer.ts    an answer to an item, such as "interested", and which one of a person's counts
+src/events.ts    events: their rules, their answers, their order and whether one is to come
+src/answer.ts    an answer to an item, such as "interested" or "yes", and which one of a person's counts
 src/message.ts   messages: their rules, which group each is in, and the order
 src/profile.ts   profiles and connections
 src/connectionline.ts a connection line as text to copy, paste and edit
@@ -1351,7 +1351,12 @@ nntp2 offer edit <content> [--available <yes or no>] [--until <time, or none>]
                                                say whether an offer of yours is available, or change its last day
 nntp2 offer list [--kind <kind>] [--tag <tag>] [--ended]
                                                list the offers of you and your connections
+nntp2 event create --title <t> --when <time> [--ends <time>] [-m <text>] [--image <file> --alt <description>]...
+                                               sign an event, and ask who is coming
+nntp2 event cancel <content>                   call off an event of yours
+nntp2 event list [--tag <tag>] [--past]        list the events of you and your connections, the soonest first
 nntp2 answer create <ref> interested           say that you are interested in an offer to help or to teach
+nntp2 answer create <ref> <yes, no or maybe>   say whether you come to an event
 nntp2 answer remove <ref>                      take back your answer
 nntp2 reply create <ref> [-m <text>]           respond to an item
 nntp2 reaction create <ref> <emoji>            add a reaction
@@ -1369,7 +1374,7 @@ nntp2 motion pull [<motion>] [--yes]           read the voters you do not follow
 nntp2 vote create <motion> --choice <n>|abstain
                                                vote, once and for good
 nntp2 result create <motion> [--yes]           sign the result of a vote that is over, after it is shown
-nntp2 item edit <content> [--title <t>] [-m <text>] [--leave-out]
+nntp2 item edit <content> [--title <t>] [-m <text>] [--ends <time, or none>] [--leave-out]
                                                sign the next version of your own content
 nntp2 item remove <content>[/<version>]        delete your own content, or one version of it
 nntp2 item find <public key>/<contentid>       read one item that a link names and you do not have
@@ -1692,8 +1697,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     then its title, or the part of its text that matched, and its key. The
     words are joined with spaces, so quote a phrase for the shell too:
     `nntp2 feed search '"proving overnight"' tin`. `--kind` is `post`, `reply`,
-    `offer`, `event`, `photo` or `message`. There are no
-    events yet, so that one finds nothing. `--by` and `--tag` keep what one person wrote or what has one
+    `offer`, `event`, `photo` or `message`. `--by` and `--tag` keep what one person wrote or what has one
     tag, and `--public` leaves out what is private. It prints at most 50, or `--limit`, and says how many there are.
 
     `ghost list` gives those people for one connection, from what is on disk.
@@ -1762,7 +1766,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     know only through it, and `group resume` undoes that. Which groups you
     stopped is kept on this computer alone, in git's own directory for `me/`.
 21. `motion create` signs a vote: the question after `--title`, an option after
-    each `--option`, from 2 to 20, and the time after `--closes`, in UTC. The
+    each `--option`, from 2 to 20, and the time after `--closes`, with its zone,
+    such as `2027-01-03T23:59:59Z` in UTC. One with no zone is refused. The
     people after `--voter` may vote, and so do you, unless you pass
     `--not-voting`. Each has to be a connection of yours who has you as one.
     `--quorum` is how many must vote, half of the voters rounded up if you
@@ -1832,6 +1837,20 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     `answer create <ref> interested` works on an offer to help or to teach, by
     someone else, that is in your copies. A second one signs the next version
     of your answer.
+25. `event create` signs an event, as "Events" in the
+    [format](docs/format.md#events) defines one. It needs a title and
+    `--when`, which has to be yet to come. `--ends` has to be later than that.
+    Each is a time with its zone, such as `2027-01-09T10:00:00Z` in UTC or
+    `2027-01-09T10:00:00+02:00`, and one with no zone is refused. `event
+    cancel` signs the next version, which says that it is called off. Nothing
+    takes that back, and one that is past cannot be cancelled. `item edit`
+    changes the title, the text, and with `--ends` the end, which `none` takes
+    off. With `--ends` and no `-m` the text stays as it is. The start cannot
+    be changed, and neither can the end once the event is past. `event list` prints the events that are to come, the soonest
+    first, each with its time, whether it is cancelled, how many answered each
+    way and its key. `--past` adds those that are past, the latest first.
+    `answer create <ref> yes`, `no` or `maybe` works on an event that is in
+    your copies, also your own, until it is past or cancelled.
 
 ### The local app
 
@@ -2131,7 +2150,7 @@ The page of a search:
    matches as you type, the latest first. Enter does not wait, and takes the
    keyboard to the results. "Search" under [The idea](#search) says what
    matches. The page runs the same code as `nntp2 feed search`, on the posts,
-   photos, offers and messages that it has already, and asks this computer's server for nothing more.
+   photos, offers, events and messages that it has already, and asks this computer's server for nothing more.
 2. Over the results are how many there are, and "All" and a button for each kind
    that has a match, with its count. Choosing connections at the side leaves
    only what they wrote. It shows the latest 50, and says so when there are more.
@@ -2141,7 +2160,8 @@ The page of a search:
 4. Pressing a result opens the item where it lives, scrolled to and with a line
    at its left: a post or a reply in its thread, a vote under "Votes", a
    photo under "Photos", an offer or a reply to one under "Offers", also when
-   it has ended, and a message in its group. A link to an item in a post does the same. When nothing
+   it has ended, an event or a reply to one under "Events", also when it is
+   past, and a message in its group. A link to an item in a post does the same. When nothing
    here has the item, the page says "This is not here".
 5. Clearing the box goes back to where you were before the search. The words are
    in the address, so the back button and a reload keep them.
@@ -2200,6 +2220,30 @@ The page of offers, which "Offers" in the header opens:
    is interested, among the people you read.
 7. Your own offer has the checkbox "Available", which signs its next version,
    and "Edit" and "Remove".
+
+The page of events, which "Events" in the header opens:
+
+1. At its top is the box for a new event: a title, when it starts, when it ends
+   if you like, more words, and up to four images. Under "Starts" it says which
+   time zone the times are in. What is wrong is said beside its field.
+2. Under the box are the events of you and your connections, the soonest first.
+   Choosing a connection at the side shows only their events. A tag in an event
+   or in a reply to one leads to the events that have it, under "Events tagged
+   #bread", with "Show all" beside it. One that is past shows only after "Show
+   past", under the list, or when a link or a search opens it.
+3. Each has its day and time, its title, its author, its words and its images.
+   Under each are its replies, with "Reply". An event has no reactions.
+4. "Yes", "Maybe" and "No" say to everyone who reads you whether you come. The
+   one you chose is pressed. Another takes its place, and pressing it again
+   takes it back. Beside them is who answered what, among the people you read.
+   When the author does not read you, it says that they will not see your
+   answer.
+5. "Message Phil" on Phil's event opens your chat with Phil, as on an offer.
+6. Your own event has "Edit", which changes its title, its words and, until it
+   is past, its end, and "Remove". It has "Cancel event" too, which asks first. The event then
+   stays in the list, with "Cancelled" and its title struck through, until its
+   date has passed, and nobody can answer it any more. Removing it instead
+   would tell nobody.
 
 The page of messages:
 

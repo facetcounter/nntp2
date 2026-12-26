@@ -19,6 +19,7 @@ export type Page =
   | "messages"
   | "photos"
   | "offers"
+  | "events"
   | "connections"
   | "ghosts"
   | "tag"
@@ -34,6 +35,7 @@ export const PAGES: Readonly<Record<Exclude<Page, "ghosts" | "tag" | "search" | 
   messages: "#/messages",
   photos: "#/photos",
   offers: "#/offers",
+  events: "#/events",
   connections: "#/connections",
 };
 
@@ -62,7 +64,7 @@ export const groupPage = (id: string): string => `${PAGES.messages}/${id}`;
 
 const GROUP = /^#\/messages\/([0-9a-f]{64})$/;
 
-/** The address that opens the chat with the author of the offer `ref`, with words about it in the box. */
+/** The address that opens the chat with the author of the offer or the event `ref`, with words about it in the box. */
 export const messageAbout = (ref: string): string => `${PAGES.messages}/about/${ref}`;
 
 const ABOUT = /^#\/messages\/about\/([0-9a-f]{64}\/[0-9a-f]{32})$/;
@@ -108,6 +110,16 @@ function offersOf(hash: string): OffersShown | undefined {
   const [first = "", tag, ...rest] = hash.slice(PAGES.offers.length + 1).split("/");
   if (tag === undefined) return isOfferWord(first) ? { kind: first } : undefined;
   return first === "tag" && isTag(tag) && rest.length === 0 ? { tag } : undefined;
+}
+
+/** The address of the events that have one tag. */
+export const eventsTagged = (tag: string): string => `${PAGES.events}/tag/${tag}`;
+
+function eventTagOf(hash: string): string | undefined {
+  const start = eventsTagged("");
+  if (!hash.startsWith(start)) return undefined;
+  const tag = hash.slice(start.length);
+  return isTag(tag) ? tag : undefined;
 }
 
 /** The address of one item, `<public key>/<contentid>`, where it is among the others. */
@@ -156,6 +168,7 @@ export function usePage(): Page {
   if (tagOf(hash) !== undefined) return "tag";
   if (photoTagOf(hash) !== undefined) return "photos";
   if (offersOf(hash) !== undefined) return "offers";
+  if (eventTagOf(hash) !== undefined) return "events";
   if (wordsOf(hash) !== undefined) return "search";
   if (ITEM.test(hash)) return "item";
   if (ASKED.test(hash)) return "connections";
@@ -179,6 +192,9 @@ export const usePhotoTag = (): string | undefined => photoTagOf(useHash());
 /** What the page of offers shows only. Nothing when it shows them all, and on any other page. */
 export const useOffersShown = (): OffersShown => offersOf(useHash()) ?? {};
 
+/** The tag that the page of events shows only. Undefined when it shows them all, and on any other page. */
+export const useEventTag = (): string | undefined => eventTagOf(useHash());
+
 /** What is searched for. Undefined on any other page. */
 export const useSearchWords = (): string | undefined => wordsOf(useHash());
 
@@ -188,7 +204,7 @@ export const useOpenItem = (): string | undefined => ITEM.exec(useHash())?.[1];
 /** The id of the group that is open. Undefined when none is. */
 export const useOpenGroup = (): string | undefined => GROUP.exec(useHash())?.[1];
 
-/** The offer that the link to the page of messages was about, `<public key>/<contentid>`. */
+/** The offer or the event that the link to the page of messages was about, `<public key>/<contentid>`. */
 export const useAskedAbout = (): string | undefined => ABOUT.exec(useHash())?.[1];
 
 /** Takes that out of the address, for the one of the chat, `to`. Returns whether it was still there, as `takeAsked` does. */

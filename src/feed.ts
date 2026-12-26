@@ -3,11 +3,12 @@
  * verified. No Node code, so the browser reader can use it too.
  */
 import { isAcknowledgement } from "./acknowledgement.ts";
-import { answerWord, countingAnswers, isAnswer } from "./answer.ts";
+import { type AnswerWord, answerWord, countingAnswers, isAnswer, knownAnswer } from "./answer.ts";
 import { isMotion, isResult, isVote } from "./ballot.ts";
 import { canBeMarked, type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
 import { linksIn, startOfText } from "./links.ts";
 import { isMessage } from "./message.ts";
+import { EVENT_ANSWERS, eventState, inOrder, isEvent } from "./events.ts";
 import { gathersInterest, isOffer, offerAnswers, offerState } from "./offers.ts";
 import { HEART, isPhoto, photoParts } from "./photos.ts";
 import { audienceOf, isSealed } from "./private.ts";
@@ -16,6 +17,8 @@ import { formatRef, type Ref } from "./ref.ts";
 import { isTrustmark, markedHash } from "./trustmark.ts";
 import type {
   AcknowledgementView,
+  AnsweredView,
+  EventView,
   Feed,
   FollowerView,
   ItemView,
@@ -34,7 +37,7 @@ import type {
   TrustmarkView,
 } from "./views.ts";
 
-export type { Feed, ItemView, MissingView, OfferView, PhotoView, ReactionView, ThreadView };
+export type { EventView, Feed, ItemView, MissingView, OfferView, PhotoView, ReactionView, ThreadView };
 
 /**
  * What you call each author: your own handle for yourself, and for each
@@ -108,7 +111,7 @@ export interface FeedOptions {
   readonly linkOf?: (ref: Ref) => LinkView;
   /** The public key of each person whose profile, as the user's copy has it, lists the user. Without it, nobody. */
   readonly readers?: ReadonlySet<string>;
-  /** The moment to tell by whether an offer has ended, as `Date.now` gives it. Without it, now. */
+  /** The moment to tell by whether an offer has ended or an event is past, as `Date.now` gives it. Without it, now. */
   readonly clock?: number;
 }
 
@@ -156,7 +159,15 @@ export function linkViews(
     const ghost = author !== me && !connections.has(author);
     const follower = ghost ? followed?.(author) : undefined;
     return {
-      kind: isMotion(latest) ? "vote" : latest.refs.length > 0 ? "reply" : isOffer(latest) ? "offer" : "post",
+      kind: isMotion(latest)
+        ? "vote"
+        : latest.refs.length > 0
+          ? "reply"
+          : isOffer(latest)
+            ? "offer"
+            : isEvent(latest)
+              ? "event"
+              : "post",
       created: pick((a, b) => a < b).created,
       ...(latest.title === undefined ? {} : { title: latest.title }),
       ...(start === "" ? {} : { start }),
@@ -192,6 +203,8 @@ export interface Threads {
   readonly photos: PhotoView[];
   /** The offers, which are in no thread either, the latest first. */
   readonly offers: OfferView[];
+  /** The events, which are in no thread either: those to come, the soonest first, and then those that are past. */
+  readonly events: EventView[];
   readonly ghostContent: readonly GhostContent[];
   /** Each stand-in in the threads, by the missing item: the post it is under. Each is `<public key>/<contentid>`. */
   readonly standIns: ReadonlyMap<string, string>;
@@ -237,8 +250,8 @@ export function buildFeed(
   names: ReadonlyMap<string, string>,
   options: FeedOptions = {},
 ): Feed {
-  const { threads, photos, offers, ghostContent } = buildThreads(items, me, names, options);
-  return { threads, photos, offers, ghosts: countGhosts(ghostContent) };
+  const { threads, photos, offers, events, ghostContent } = buildThreads(items, me, names, options);
+  return { threads, photos, offers, events, ghosts: countGhosts(ghostContent) };
 }
 
 /**
@@ -266,7 +279,8 @@ export function buildFeed(
  *
  * An offer starts no thread: it is in `offers`, with the replies to it under
  * it. An answer is in no thread and moves none. Who is interested in an offer
- * is with the offer. A reaction to an offer is in no list.
+ * is with the offer. A reaction to an offer is in no list. The same holds for
+ * an event, which is in `events` with who answered it.
  *
  * A vote and a result are in no thread. Each is activity on its motion, which
  * shows the count from `options.motions`. A motion that was removed is a
@@ -353,7 +367,7 @@ export function buildThreads(
 
   const visited = new Set<string>();
   const roots: { at: number; key: string; thread: ThreadView }[] = [];
-  /** By each offer, the thread that it starts. */
+  /** By each offer and each event, the thread that it starts. */
   const offered = new Map<string, ThreadView>();
   const ghostContent: GhostContent[] = [];
 
@@ -522,8 +536,8 @@ export function buildThreads(
       if (options.roots === undefined && !all.some((item) => item.key.author === me)) return;
     }
     const content = shown.get(root);
-    // Whoever asks for the threads of some roots gets each of them, also one that is an offer.
-    const isApart = options.roots === undefined && content !== undefined && ownFeed(content.latest) === "offers";
+    // Whoever asks for the threads of some roots gets each of them, also one that is an offer or an event.
+    const isApart = options.roots === undefined && content !== undefined && ownFeed(content.latest) !== undefined;
     if (isApart) offered.set(root, top[0]!);
     else roots.push({ key: root, at, thread: top[0]! });
   };
@@ -548,15 +562,26 @@ export function buildThreads(
         };
       });
     const clock = options.clock ?? Date.now();
-    const offers = [...offered]
-      .map(([id, thread]) => ({ id, thread, ...shown.get(id)! }))
-      .filter(({ latest }) => !isGhost(latest.key.author))
+    const listed = (feed: "offers" | "events") =>
+      [...offered]
+        .map(([id, thread]) => ({ id, thread, ...shown.get(id)! }))
+        .filter(({ latest }) => ownFeed(latest) === feed && !isGhost(latest.key.author));
+    /** Who gave the answer `word` to `id`. Someone the user does not read could be anyone, with any number of keys. */
+    const answered = (id: string, word: AnswerWord): AnsweredView => {
+      const who = [...(apart.answered.get(id) ?? [])].filter(([key, said]) => said === word && !isGhost(key));
+      const people = who.map(([key]) => key).sort();
+      return {
+        count: people.length,
+        mine: people.includes(me),
+        names: people.flatMap((key) => names.get(key) ?? []).sort(),
+        people,
+      };
+    };
+    const readsYou = (author: string) => author === me || (options.readers?.has(author) ?? false);
+    const offers = listed("offers")
       .sort((a, b) => Date.parse(b.earliest.created) - Date.parse(a.earliest.created) || compare(a.id, b.id))
       .map(({ id, thread, latest }): OfferView => {
-        const { author } = latest.key;
         const kind = latest.offer!;
-        // Someone the user does not read could be anyone, with any number of keys.
-        const who = [...(apart.interested.get(id) ?? [])].filter((key) => !isGhost(key)).sort();
         return {
           item: thread.item!,
           kind,
@@ -564,20 +589,37 @@ export function buildThreads(
           ...(latest.until === undefined ? {} : { until: latest.until }),
           replies: thread.replies,
           ...trustmarkViews(id),
-          readsYou: author === me || (options.readers?.has(author) ?? false),
-          ...(gathersInterest(kind)
-            ? {
-                interested: {
-                  count: who.length,
-                  mine: who.includes(me),
-                  names: who.flatMap((key) => names.get(key) ?? []).sort(),
-                  people: who,
-                },
-              }
-            : {}),
+          readsYou: readsYou(latest.key.author),
+          ...(gathersInterest(kind) ? { interested: answered(id, "interested") } : {}),
         };
       });
-    return { threads: roots.map((r) => r.thread), photos, offers, ghostContent, standIns };
+    const events = listed("events")
+      .map(({ id, thread, latest, earliest }) => {
+        const { when, ends, cancelled } = latest;
+        const state = eventState({ when: when!, ends, cancelled }, clock);
+        return { id, thread, latest, state, when: when!, created: earliest.created };
+      })
+      .sort(inOrder)
+      .map(({ id, thread, latest, state, when }): EventView => {
+        const [yes, maybe, no] = EVENT_ANSWERS.map((word) => answered(id, word)) as [
+          AnsweredView,
+          AnsweredView,
+          AnsweredView,
+        ];
+        return {
+          item: thread.item!,
+          when,
+          ...(latest.ends === undefined ? {} : { ends: latest.ends }),
+          state,
+          replies: thread.replies,
+          ...trustmarkViews(id),
+          readsYou: readsYou(latest.key.author),
+          yes,
+          maybe,
+          no,
+        };
+      });
+    return { threads: roots.map((r) => r.thread), photos, offers, events, ghostContent, standIns };
   };
 
   if (options.roots !== undefined) {
@@ -613,8 +655,8 @@ export function buildThreads(
  * version, or `undefined` for what is in the threads. This is the one place
  * that decides it: a kind of content with a tab of its own is added here.
  */
-export function ownFeed(item: Item): "photos" | "offers" | undefined {
-  return isPhoto(item) ? "photos" : isOffer(item) ? "offers" : undefined;
+export function ownFeed(item: Item): "photos" | "offers" | "events" | undefined {
+  return isPhoto(item) ? "photos" : isOffer(item) ? "offers" : isEvent(item) ? "events" : undefined;
 }
 
 /**
@@ -622,29 +664,35 @@ export function ownFeed(item: Item): "photos" | "offers" | undefined {
  * answers that at any depth: a reply or a reaction to a photo is in no list.
  * Gives the photos, and for each who gave it a heart.
  *
- * An offer stays, with the replies to it, and starts a thread that
- * `buildThreads` puts among the offers. What goes is every answer, with
- * whatever answers one, and each reaction to an offer. Gives for each offer of
- * help or teaching who is interested: the one answer that counts for each
- * person says so.
+ * An offer and an event stay, with the replies to them, and each starts a
+ * thread that `buildThreads` puts among the offers or the events. What goes is
+ * every answer, with whatever answers one, and each reaction to an offer or an
+ * event. Gives for each of those who answered it, and with which word: the one
+ * of the answer that counts for each person. A word we do not know is left out.
  */
 function takeApart(byContent: Map<string, Content>): {
   photos: Map<string, Content>;
   hearts: Map<string, Set<string>>;
-  interested: Map<string, Set<string>>;
+  answered: Map<string, Map<string, AnswerWord>>;
 } {
   const photos = new Map([...byContent].filter(([, { latest }]) => ownFeed(latest) === "photos"));
   const hearts = new Map<string, Set<string>>();
-  const interested = new Map<string, Set<string>>();
+  const answered = new Map<string, Map<string, AnswerWord>>();
   const given = [...byContent].filter(([, { latest }]) => isAnswer(latest));
-  const offers = new Set([...byContent].filter(([, { latest }]) => ownFeed(latest) === "offers").map(([id]) => id));
-  if (photos.size === 0 && given.length === 0 && offers.size === 0) return { photos, hearts, interested };
-  const takes = (target: string) => (offers.has(target) ? offerAnswers(byContent.get(target)!.latest.offer!) : []);
+  /** The words that each offer and each event can be answered with. */
+  const words = new Map<string, readonly AnswerWord[]>();
+  for (const [id, { latest }] of byContent) {
+    const own = ownFeed(latest);
+    if (own === "offers") words.set(id, offerAnswers(latest.offer!));
+    else if (own === "events") words.set(id, EVENT_ANSWERS);
+  }
+  if (photos.size === 0 && given.length === 0 && words.size === 0) return { photos, hearts, answered };
   for (const [target, by] of countingAnswers(
     given.map(([, { latest }]) => latest),
-    takes,
+    (target) => words.get(target) ?? [],
   )) {
-    interested.set(target, new Set([...by].filter(([, a]) => answerWord(a) === "interested").map(([key]) => key)));
+    const said = [...by].map(([key, answer]) => [key, knownAnswer(answerWord(answer))] as const);
+    answered.set(target, new Map(said.flatMap(([key, word]) => (word === undefined ? [] : [[key, word]]))));
   }
   const answers = new Map<string, string[]>();
   for (const [id, { latest }] of byContent) {
@@ -659,8 +707,8 @@ function takeApart(byContent: Map<string, Content>): {
   // A loop closes where an answer is found already.
   const gone = new Set([...photos.keys(), ...given.map(([id]) => id)]);
   for (const id of gone) for (const answer of answers.get(id) ?? []) gone.add(answer);
-  for (const offer of offers) {
-    for (const id of answers.get(offer) ?? []) if (isReaction(byContent.get(id)!.latest)) gone.add(id);
+  for (const asked of words.keys()) {
+    for (const id of answers.get(asked) ?? []) if (isReaction(byContent.get(id)!.latest)) gone.add(id);
   }
   for (const id of gone) {
     const latest = byContent.get(id)?.latest;
@@ -672,7 +720,7 @@ function takeApart(byContent: Map<string, Content>): {
     hearts.set(target, who);
     who.add(latest.key.author);
   }
-  return { photos, hearts, interested };
+  return { photos, hearts, answered };
 }
 
 /** One person's acknowledgement of one piece of content, and whether its author confirmed it. */
@@ -899,19 +947,21 @@ function itemView(
 
 /**
  * `feed` with only the threads in which the post or any reply has `tag`,
- * each of them whole, and only the photos and the offers that have it. A placeholder has no tags.
+ * each of them whole, and only the photos, the offers and the events that have it. A placeholder has no tags.
  */
 export function withTag(feed: Feed, tag: string): Feed {
   return {
     ...feed,
     threads: feed.threads.filter((thread) => hasTag(thread, tag)),
     photos: feed.photos.filter((photo) => photo.item.tags.includes(tag)),
-    offers: feed.offers.filter((offer) => offerHasTag(offer, tag)),
+    offers: feed.offers.filter((offer) => isUnderTag(offer, tag)),
+    events: feed.events.filter((event) => isUnderTag(event, tag)),
   };
 }
 
-/** Whether an offer, or any reply under it, has `tag`. */
-export const offerHasTag = ({ item, replies }: OfferView, tag: string): boolean => hasTag({ item, replies }, tag);
+/** Whether an offer or an event, or any reply under it, has `tag`. */
+export const isUnderTag = ({ item, replies }: OfferView | EventView, tag: string): boolean =>
+  hasTag({ item, replies }, tag);
 
 function hasTag(thread: Pick<ThreadView, "item" | "replies">, tag: string): boolean {
   return thread.item?.tags.includes(tag) === true || thread.replies.some((reply) => hasTag(reply, tag));

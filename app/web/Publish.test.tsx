@@ -293,7 +293,14 @@ describe("a file that stops a publish", () => {
     ["Remove this file?", 0, item, () => vi.mocked(api.remove)],
     ["Remove this image?", 1, image, () => vi.mocked(api.removeFile)],
   ] as const)("%s is asked first, and only yes removes it", async (title, at, what, call) => {
-    vi.mocked(api.remove).mockResolvedValue({ threads: [], photos: [], offers: [], ghosts: {}, sent: "yes" });
+    vi.mocked(api.remove).mockResolvedValue({
+      threads: [],
+      photos: [],
+      offers: [],
+      events: [],
+      ghosts: {},
+      sent: "yes",
+    });
     vi.mocked(api.removeFile).mockResolvedValue({ ...unpublished(), sent: "yes" });
     const user = await draw(stopped);
     await user.click(screen.getByTestId("publish-summary"));

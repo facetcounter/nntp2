@@ -68,9 +68,9 @@ export function Messages({ open, shown }: { open: string | undefined; shown: boo
 }
 
 /**
- * What "Message" on an offer asked for, which is in the address: the chat with
- * its author, with words about the offer in the box. Waits for the groups and
- * the offers, takes it out of the address, and opens the chat, or a new
+ * What "Message" on an offer or an event asked for, which is in the address: the
+ * chat with its author, with words about it in the box. Waits for the groups and
+ * the feed, takes it out of the address, and opens the chat, or a new
  * message to the author when there is none. It writes nothing.
  */
 function useAsked(): Start | undefined {
@@ -87,7 +87,7 @@ function useAsked(): Start | undefined {
     if (ready !== undefined && data !== undefined && feed !== undefined) {
       const [to] = ready.split("/") as [string];
       const group = groupOf(data.groups, [to])?.id;
-      const title = feed.offers.find(({ item }) => sameItem(item.key, ready))?.item.title;
+      const title = [...feed.offers, ...feed.events].find(({ item }) => sameItem(item.key, ready))?.item.title;
       const words = title === undefined ? "" : `About “${title}”: `;
       setStart({ to, words, ...(group === undefined ? {} : { group }) });
     }
@@ -183,7 +183,7 @@ function NewMessage({ start, shown }: { start: Start | undefined; shown: boolean
         </Notice>
         <Notice kind="waits">
           {kept &&
-            "You are writing another message here. Send it or empty the box, and then press “Message” on the offer again."}
+            "You are writing another message here. Send it or empty the box, and then press “Message” there again."}
         </Notice>
         <textarea
           ref={box}
