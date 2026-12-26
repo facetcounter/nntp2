@@ -111,8 +111,10 @@ nntp2 is in alpha.
    `SIGN_IN_LINE`, their names in `linesFor` in `src/destination.ts`, and its
    place in `signInsOf`. A place names the key it uses, and `keyOf` in
    `src/signins.ts` finds it: in `.env`, or for `aws-profile:<profile>` in
-   `~/.aws/credentials`, which is read each time and copied nowhere. `.env.lock` and `.env.new` beside the file are the lock and the
-   file being written.
+   `~/.aws/credentials`, which is read each time and copied nowhere. `.env.lock` beside the file is the lock, and holds nothing from it. The
+   new text is written in the folder `.env.nntp2-new` beside it, which has a
+   `.gitignore` of its own. When `.env` is a symbolic link, both are beside the
+   file it leads to, in a folder whose repository may ignore neither name.
 
 ## Content repositories outlive the tools
 
