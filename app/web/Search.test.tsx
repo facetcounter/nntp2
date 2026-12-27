@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
 import { withTagAdded } from "./useSearch.ts";
@@ -275,6 +275,43 @@ describe("one item", () => {
     await waitFor(() => expect(opened()?.textContent).toContain("In the cold."));
     expect(location.hash).toBe(itemPage(ref));
     expect(document.activeElement).toBe(opened());
+  });
+
+  test.each([
+    ["the card of a link", (ref: string) => `Phil explains it:\n\n[the loaf](nntp2:${ref})`, "Proving overnight"],
+    ["a link in a sentence", (ref: string) => `Phil explains it in [the loaf](nntp2:${ref}).`, "the loaf"],
+  ])("pressing %s again goes to the item again", async (_, text, name) => {
+    const ref = `${PHIL}/${id(1)}`;
+    const linking = item(BRIAN, id(8), {
+      ...brian,
+      text: text(ref),
+      links: [{ ref, author: PHIL, ...phil, item: { kind: "post", created: MONDAY, title: "Proving overnight" } }],
+    });
+    const { user, box } = await open("", { feed: feed(thread(linking), ...FEED.threads) });
+    const link = await screen.findByRole("link", { name });
+    await user.click(link);
+    await waitFor(() => expect(document.activeElement).toBe(opened()));
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scrolled.mockRestore());
+    // The user goes elsewhere on the page, and the address stays.
+    await user.click(box);
+    expect(document.activeElement).toBe(box);
+    expect(scrolled).not.toHaveBeenCalled();
+    await user.click(link);
+    expect(location.hash).toBe(itemPage(ref));
+    expect(document.activeElement).toBe(opened());
+    expect(scrolled.mock.contexts).toEqual([opened()]);
+    // With the keyboard too.
+    act(() => link.focus());
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(opened());
+    // With Control the browser opens another tab, and this one stays as it is.
+    await user.click(box);
+    scrolled.mockClear();
+    await user.keyboard("{Control>}");
+    await user.click(link);
+    await user.keyboard("{/Control}");
+    expect(scrolled).not.toHaveBeenCalled();
   });
 
   test("a vote opens among the votes", async () => {
