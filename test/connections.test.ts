@@ -14,6 +14,7 @@ import {
   verifyConnections,
 } from "../src/connections.ts";
 import { moveDirectory, notForWindows } from "../src/files.ts";
+import { clone, peek } from "../src/git.ts";
 import { writeItem } from "../src/item.ts";
 import { newIdentity } from "../src/keys.ts";
 import { type Connection, writeProfile } from "../src/profile.ts";
@@ -463,6 +464,8 @@ test("connect refuses, and changes nothing, in every case it must", async (t) =>
     ["a name taken by a connection", otherSam.url, {}, /another connection is already called sam.*alias/],
     ["a bad alias", phil.url, { alias: ".hidden" }, /an alias is/],
     ["a bad key", phil.url, { key: "nope" }, /a public key is/],
+    ["an address with a space in it", `${phil.url} x`, {}, /an address with no spaces: a git URL, or .*files\+https/],
+    ["an empty address", "", {}, /give the address where they publish/],
     ["a location that cannot be reached", path.join(tempDir("nothing"), "missing.git"), {}, /could not copy/],
   ];
   for (const [name, location, more, message] of cases) {
@@ -622,4 +625,44 @@ test("someone whose profile is newer cannot be added, and it says to update", as
   assert.deepEqual(fs.readdirSync(dir), []);
   const own = (await readOwnProfile(me.me, me.identity.publicKey))!;
   assert.equal((await findConnections(own, phil.url)).found[0]!.problem, message);
+});
+
+/** Adds `count` directories to the user's repository that are named as keys and sort before any real one. */
+function addKeyNames(user: RemoteUser, count: number, file: string): void {
+  for (let i = 0; i < count; i++) {
+    const to = path.join(user.work, String(i).padStart(64, "0"), file);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, "x");
+  }
+  git(user.work, "add", "-A");
+  git(user.work, "commit", "-qm", "names");
+  git(user.work, "push", "-q", "origin", "main");
+}
+
+test("a profile is found behind any number of directories that are named as keys and have none", async () => {
+  const phil = await publishedUser("philLapsley");
+  // More than are looked up in one run of git.
+  addKeyNames(phil, 250, "notes.txt");
+  const me = await newUser("brianKantor");
+  const own = (await readOwnProfile(me.me, me.identity.publicKey))!;
+  const [found] = (await findConnections(own, phil.url)).found;
+  assert.deepEqual([found!.publicKey, found!.problem], [phil.identity.publicKey, undefined]);
+  const added = await connectTo(me, tempDir("connections"), phil.url);
+  assert.equal(added.connection.publicKey, phil.identity.publicKey);
+});
+
+test("at most ten files of a repository are read without a copy", async () => {
+  const phil = await publishedUser("philLapsley");
+  addKeyNames(phil, 12, "profile.txt");
+  const files = await peek(phil.url, (name) => (/^[0-9a-f]{64}$/.test(name) ? `${name}/profile.txt` : undefined));
+  assert.equal(files.size, 10);
+});
+
+test("an address that starts with a dash is an address to git, and never an option", async () => {
+  const names = (e: unknown) => e instanceof Error && e.message.includes("'--no-tags'");
+  await assert.rejects(clone("--no-tags", path.join(tempDir("dash"), "copy")), names);
+  await assert.rejects(
+    peek("--no-tags", () => undefined),
+    names,
+  );
 });

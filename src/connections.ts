@@ -305,6 +305,9 @@ export async function readingElsewhere(
 /** A connection that was refused. The message says why, and what to do. */
 export class ConnectError extends Error {}
 
+/** Refused because their profile is in a newer format than this code reads. */
+export class NewerProfile extends ConnectError {}
+
 export interface ConnectRequest {
   /** Where they publish: a git URL, or the address of a static host, which needs `key` too. */
   readonly location: string;
@@ -332,7 +335,7 @@ function onlyProfile({ profiles, newer }: Profiles): Profile {
   }
   const [profile] = profiles.values();
   if (profile === undefined) {
-    throw new ConnectError("This person publishes with a newer version of nntp2. Update nntp2, then try again.");
+    throw new NewerProfile("This person publishes with a newer version of nntp2. Update nntp2, then try again.");
   }
   return profile;
 }
@@ -356,7 +359,7 @@ export async function profileAt(location: string, branch?: string, publicKey?: s
     try {
       return await staticProfile(location, publicKey);
     } catch (e) {
-      if (e instanceof NewerFormat) throw new ConnectError(THEY_ARE_AHEAD, { cause: e });
+      if (e instanceof NewerFormat) throw new NewerProfile(THEY_ARE_AHEAD, { cause: e });
       throw new ConnectError(`could not read their profile at ${location}: ${message(e)}`, { cause: e });
     }
   }
@@ -424,7 +427,6 @@ export async function connect(
   branch?: string,
 ): Promise<ConnectionView> {
   const { location, alias, key, trust } = request;
-  if (location === "") throw new ConnectError("a location is a git URL with no spaces");
   checkAddress(location);
   if (alias !== undefined && !HANDLE.test(alias)) {
     throw new ConnectError("an alias is 1 to 64 letters, digits, '.', '_' or '-', and does not start with a dot");
@@ -559,7 +561,12 @@ export async function moveConnection(
 
 /** Refuses an address that nobody could be read at. */
 function checkAddress(location: string): void {
-  if (/\s/.test(location)) throw new ConnectError("a location is a git URL with no spaces");
+  if (location === "") throw new ConnectError("give the address where they publish");
+  if (/\s/.test(location)) {
+    throw new ConnectError(
+      "a location is an address with no spaces: a git URL, or one that starts with files+https://",
+    );
+  }
   try {
     filesAt(location);
   } catch (e) {
