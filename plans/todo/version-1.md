@@ -19,6 +19,7 @@ seldom, and what is being built next is on a branch of its own:
 7. [encryption-explainers](encryption-explainers.md).
 8. [release-channels](release-channels.md), without which there is no
    release.
+9. [tab-update-marks](tab-update-marks.md).
 
 ### In, to check and to decide
 
@@ -53,9 +54,11 @@ seldom, and what is being built next is on a branch of its own:
 
 ## Open questions
 
-1. Whether a plan that was added to `plans/todo/` after this list was made,
-   such as [tab-update-marks](tab-update-marks.md), is in. Until someone
-   says so it is after version 1.
+1. Whether a plan that was added to `plans/todo/` after this list was made
+   is in: [sanitizers](sanitizers.md), [violations](violations.md),
+   [imitated-app-text](imitated-app-text.md) and
+   [post-floods](post-floods.md). Until someone says so each is after
+   version 1.
 2. Whether anything new merges while the polish goes on, and where new
    ideas go meanwhile.
 3. How it is known to be ready. [getting-users](getting-users.md) has a
