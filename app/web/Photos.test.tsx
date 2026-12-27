@@ -48,11 +48,11 @@ test("each photo is a card with who and when, the picture, its heart and its cap
   expect(first.getByText(/\*\*not\*\*/)).toBeDefined();
 });
 
-test("a photo with no description is called a photo by its author", async () => {
+test("a photo with no alt text is called by its caption, and by its author when it has neither", async () => {
   show(<Photos filter={filterOf()} tag={undefined} />);
   await screen.findAllByTestId("photo");
   expect(within(cards()[1]!).getByRole("img", { name: "Photo by brian" })).toBeDefined();
-  expect(within(cards()[2]!).getByRole("img", { name: "Photo by you" })).toBeDefined();
+  expect(within(cards()[2]!).getByRole("img", { name: "My own" })).toBeDefined();
 });
 
 test("the heart is named for what it shows and who gave one, and is pressed when yours is among them", async () => {

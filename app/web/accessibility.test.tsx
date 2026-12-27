@@ -1,5 +1,5 @@
 /** Every screen, checked by axe. What only a person can check is in docs/accessibility.md. */
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { LinkView } from "../types.ts";
 import { api } from "./api.ts";
@@ -51,6 +51,7 @@ import { Table } from "./ui/Table.tsx";
 import { Tag } from "./ui/Tag.tsx";
 import { Time } from "./ui/Time.tsx";
 import { openPicture } from "./photoDraw.ts";
+import { SCROLL } from "./usePull.ts";
 import { PAGES, photosPage, searchPage, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
@@ -566,6 +567,14 @@ test.each([
   const { user, container } = await open();
   await user.click(press(name));
   expect(screen.getByRole("dialog", { name: title })).toBeDefined();
+  await expectAccessible(container);
+});
+
+test("the question that a pull at the top of the page opens", async () => {
+  const { user, container } = await open();
+  fireEvent.wheel(document.body, { deltaY: -SCROLL });
+  expect(screen.getByRole("dialog", { name: "Fetch from your connections?" })).toBeDefined();
+  await user.click(screen.getByRole("checkbox", { name: "Don't show this again" }));
   await expectAccessible(container);
 });
 

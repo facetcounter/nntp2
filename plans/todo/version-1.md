@@ -1,0 +1,67 @@
+# Version 1
+
+Build what is listed here, then stop adding and spend a while on polish and
+tests, and release. From then on the app has a stable copy that changes
+seldom, and what is being built next is on a branch of its own:
+[release-channels](release-channels.md).
+
+## Decided
+
+### In, to build
+
+1. `scheduled-offers` and `private-images`, which are ready.
+2. [private-events](private-events.md) and
+   [private-offers](private-offers.md).
+3. [tag-list](tag-list.md).
+4. [ghost-post-placeholder](ghost-post-placeholder.md).
+5. [github-limit](github-limit.md), as a clear message and no more.
+6. [image-sizes](image-sizes.md) and [session-log](session-log.md).
+7. [encryption-explainers](encryption-explainers.md).
+8. [release-channels](release-channels.md), without which there is no
+   release.
+
+### In, to check and to decide
+
+1. `git-hosts`, by hand on Codeberg, and
+   [try-connecting-hosts](try-connecting-hosts.md) with real accounts.
+2. The reviews in `plans/reviews/`, and
+   [crypto-review-trials](crypto-review-trials.md).
+3. Every issue in `issues/open/`.
+4. [getting-users](getting-users.md): the front page, the write-up, and the
+   test with someone who was not helped.
+5. [ethics](ethics.md), as far as saying on the day what nntp2 is for.
+
+### After version 1
+
+1. [desktop-app](desktop-app.md). Version 1 is for people who will run a
+   command.
+2. [calendar](calendar.md) and
+   [calendar-only-follow](calendar-only-follow.md).
+3. [two-way-connections](two-way-connections.md) and
+   [share-connection](share-connection.md).
+4. [feed-index](feed-index.md), the measuring included.
+5. Every other plan in `plans/todo/` that is not named above.
+
+### The format
+
+1. Nothing in the format is checked or frozen for version 1 beyond what
+   "Changing the format" in the [format](../../docs/format.md) already says
+   no version may change.
+2. A change to the format after version 1 is a changeset, as
+   [format-upgrades](../done/format-upgrades.md) built them, and it reaches
+   people with a release.
+
+## Open questions
+
+1. Whether a plan that was added to `plans/todo/` after this list was made,
+   such as [tab-update-marks](tab-update-marks.md), is in. Until someone
+   says so it is after version 1.
+2. Whether anything new merges while the polish goes on, and where new
+   ideas go meanwhile.
+3. How it is known to be ready. [getting-users](getting-users.md) has a
+   test: someone who was not helped gets from the front page to reading a
+   friend's post in a few minutes.
+4. What has to be true of the licence and of [funding](funding.md) on the
+   day.
+5. Whether the announcement is the same day as the release or later.
+6. The date, if there is one.

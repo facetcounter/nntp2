@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IMAGE_TYPES } from "../../src/image.ts";
 import { WhatItDoes } from "./Compose.tsx";
 import { Looks, PhotoFrame } from "./PhotoFrame.tsx";
@@ -17,6 +17,13 @@ export function PostPhoto() {
   const photo = usePostPhoto();
   const { picture, frame } = photo;
   const input = useRef<HTMLInputElement>(null);
+  /** Whether "Provide alt text" was pressed. */
+  const [describing, setDescribing] = useState(false);
+  const altBox = useRef<HTMLInputElement>(null);
+  // The press that opened the box took its own button away, so the focus goes to the box.
+  useEffect(() => {
+    if (describing) altBox.current?.focus();
+  }, [describing]);
   return (
     <Section label="New photo">
       <form
@@ -39,16 +46,6 @@ export function PostPhoto() {
               disabled={photo.saving}
             />
             {photo.moves && <Hint>Of a GIF that moves, only the first picture is kept.</Hint>}
-            <Field label="Describe the photo (optional)" hint="For someone who cannot see it.">
-              {(control) => (
-                <input
-                  {...control}
-                  value={photo.alt}
-                  onChange={(e) => photo.setAlt(e.target.value)}
-                  readOnly={photo.saving}
-                />
-              )}
-            </Field>
             <Field
               label="Caption"
               hint={photo.left >= 0 ? `${photo.left} characters left. #tags work.` : undefined}
@@ -64,6 +61,25 @@ export function PostPhoto() {
                 />
               )}
             </Field>
+            {/* The caption is the alt text unless another is given, so the box is there only when asked for. */}
+            {describing || photo.alt !== "" ? (
+              <Field label="Alt text" hint="For someone who cannot see the photo. Without one, the caption is used.">
+                {(control) => (
+                  <input
+                    {...control}
+                    ref={altBox}
+                    value={photo.alt}
+                    onChange={(e) => photo.setAlt(e.target.value)}
+                    readOnly={photo.saving}
+                  />
+                )}
+              </Field>
+            ) : (
+              <Actions>
+                <Act onClick={() => setDescribing(true)}>Provide alt text</Act>
+                <Hint>Without one, the caption is used.</Hint>
+              </Actions>
+            )}
           </>
         )}
         {photo.unreadable && <Status kind="failed">That is not a JPEG, PNG, GIF or WebP image.</Status>}
@@ -77,6 +93,17 @@ export function PostPhoto() {
           <Act disabled={photo.saving} onClick={() => input.current?.click()}>
             {picture === undefined ? "Choose a photo" : "Choose another photo"}
           </Act>
+          {picture !== undefined && (
+            <Act
+              disabled={photo.saving}
+              onClick={() => {
+                photo.discard();
+                setDescribing(false);
+              }}
+            >
+              Cancel
+            </Act>
+          )}
           {picture !== undefined && <WhatItDoes />}
         </Actions>
         <input

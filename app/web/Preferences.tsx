@@ -1,6 +1,7 @@
 /** The preferences page: how the app behaves, and when it publishes. Nothing here is content, and none of it is published. */
 import { Questions } from "./AskFirst.tsx";
 import { Look } from "./Look.tsx";
+import { WhenPulled } from "./PullToFetch.tsx";
 import { PAGES } from "./usePage.ts";
 import { Act } from "./ui/Act.tsx";
 import { Hint } from "./ui/Hint.tsx";
@@ -12,7 +13,7 @@ export function Preferences({ ready }: { ready: boolean }) {
   return (
     <>
       {!ready && <Act href={PAGES.profile}>Back to setting up</Act>}
-      <Section label="Preferences">
+      <Section label="Settings">
         <Hint>These are kept on this computer. A change takes effect at once, and none of it is published.</Hint>
         <Look />
         {ready && (
@@ -22,6 +23,15 @@ export function Preferences({ ready }: { ready: boolean }) {
             </Section>
             <Section label="Questions" level={3}>
               <Questions />
+              <WhenPulled />
+            </Section>
+            {/* Not a setting, but this is where people look for it. */}
+            <Section label="Profile" level={3}>
+              <p>
+                Your handle and bio are published, so they are not kept here. Press "Edit" on your profile page to
+                change them.
+              </p>
+              <Act href={PAGES.profile}>Open your profile</Act>
             </Section>
           </>
         )}

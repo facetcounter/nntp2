@@ -110,7 +110,7 @@ const event = (title: string) =>
   `[...${EVENTS}.querySelectorAll("[data-testid=event]")].find((e) => e.innerText.includes(${js(title)}))`;
 /** The page that is open, without the connections at the side. */
 const PAGE = `document.querySelector("main:not([hidden])")`;
-/** In the status line: how much is not published, and the list that the button there opens. */
+/** Over the tabs: how much is not published, and the list that the button there opens. */
 const SUMMARY = `document.querySelector("[data-testid=publish-summary]").innerText`;
 const UNPUBLISHED = `document.querySelector("[data-testid=unpublished]").textContent`;
 /** The text of every thread. */
@@ -525,14 +525,14 @@ async function firstScenarios(everyone: readonly Page[], brian: Page, phil: Page
   await brian.press("Reply", formOf(REPLY));
   await brian.feedHas("reply from brian");
   await brian.react("👍", TOP);
-  await brian.feedHas("👍 1");
+  await brian.feedHas("👍1");
   await brian.publish();
   await phil.fetchAll();
   check("3 Phil does not see the reply before adding Brian", !(await phil.feed()).includes("reply from brian"));
   const brianLine = await brian.share();
   await phil.add(brianLine);
   await phil.feedHas("reply from brian");
-  await phil.feedHas("👍 1");
+  await phil.feedHas("👍1");
   check("3 Phil sees the reply and the reaction", true);
   return { brianLine, philLine };
 }
@@ -576,16 +576,16 @@ async function laterScenarios(
   await facet.type(REPLY, "answer from facetcounter-test");
   await facet.press("Reply", formOf(REPLY));
   await facet.feedHas("answer from facetcounter-test");
-  await facet.press("👍 1", TOP);
-  await facet.feedHas("👍 2");
+  await facet.press("👍1", TOP);
+  await facet.feedHas("👍2");
   await facet.publish();
   await brian.add(await facet.share());
   await phil.fetchAll();
   await brian.feedHas("answer from facetcounter-test");
-  await brian.feedHas("👍 2");
+  await brian.feedHas("👍2");
   check("5 Brian sees the answer", true);
   const unconnected = await phil.feed();
-  check("5 Phil does not", !unconnected.includes("answer from facetcounter-test") && unconnected.includes("👍 1"));
+  check("5 Phil does not", !unconnected.includes("answer from facetcounter-test") && unconnected.includes("👍1"));
 
   await scenario(6, "Phil edits the post");
   await phil.press("Edit", TOP);
@@ -599,7 +599,7 @@ async function laterScenarios(
     const feed = await p.feed();
     check(
       `6 ${p.name} sees the edit`,
-      ["Changed title", "changed text", "edited", "to an earlier version", "👍 2"].every((t) => feed.includes(t)),
+      ["Changed title", "changed text", "edited", "to an earlier version", "👍2"].every((t) => feed.includes(t)),
     );
     check(
       `6 ${p.name} cannot edit it`,
@@ -610,9 +610,9 @@ async function laterScenarios(
   }
 
   await scenario(7, "Brian takes back a reaction");
-  await brian.press("👍 2", TOP);
+  await brian.press("👍2", TOP);
   await brian.sees("Copies may remain.");
-  await brian.feedHas("👍 1");
+  await brian.feedHas("👍1");
   await brian.publish();
   await phil.fetchAll();
   check("7 Phil sees no reaction", !(await phil.feed()).includes("👍"));
@@ -892,7 +892,7 @@ async function laterScenarios(
   await phil.until(`!document.querySelector("[data-testid=found]")`, "the new connection");
   await phil.profileOut();
   await phil.press("Posts");
-  for (const text of ["talking to myself", "answer from facetcounter-test", "🎉 1"]) await phil.feedHas(text);
+  for (const text of ["talking to myself", "answer from facetcounter-test", "🎉1"]) await phil.feedHas(text);
   check("20 Phil sees what facetcounter-test wrote", true);
 
   await scenario(21, "Phil types a wrong address, and troubleshoots");
@@ -941,7 +941,7 @@ async function laterScenarios(
   await phil.press("Publish");
   await phil.sees("Everything is published");
   check("22 nothing is asked after that", await phil.eval<boolean>(`${DIALOG} === null`));
-  await phil.press("Preferences");
+  await phil.press("Settings");
   await phil.click(option(ASK_PUBLIC), "the box that asks again");
   await phil.press("Posts");
   await post("a third note");
@@ -958,7 +958,7 @@ async function laterScenarios(
 
   await scenario(23, "Brian changes how the app looks");
   const background = "getComputedStyle(document.documentElement).backgroundColor";
-  await brian.press("Preferences");
+  await brian.press("Settings");
   await brian.click(option("Light"), "the light look");
   const light = await brian.eval<string>(background);
   await brian.click(option("Dark"), "the dark look");
@@ -1037,7 +1037,7 @@ async function laterScenarios(
   );
 
   await scenario(25, "Brian writes to both, and keeps a note");
-  await brian.press("Preferences");
+  await brian.press("Settings");
   await brian.click(option(ASK_PUBLIC), "the box that stops the question about public posts");
   await brian.press("Posts");
   await postPrivately(brian, "for the two of you", ["philLapsley", "facetcounter-test"]);
@@ -1069,7 +1069,7 @@ async function laterScenarios(
   for (const p of [phil, facet]) {
     check(`25 ${p.name} does not see Brian's note`, !(await p.feed()).includes("a note to myself"));
   }
-  await brian.press("Preferences");
+  await brian.press("Settings");
   await brian.click(option(ASK_PUBLIC), "the box that asks about public posts again");
   await brian.press("Posts");
 
@@ -1077,10 +1077,10 @@ async function laterScenarios(
   await facet.fetchAll();
   const before26 = await facet.feed();
   await brian.react("👍", item(SECRETLY));
-  await brian.until(`${item(SECRETLY)}?.innerText.includes("👍 1")`, "the reaction to the private post");
+  await brian.until(`${item(SECRETLY)}?.innerText.includes("👍1")`, "the reaction to the private post");
   await brian.publish();
   await phil.fetchAll();
-  await phil.until(`${item(SECRETLY)}?.innerText.includes("👍 1")`, "Brian's reaction");
+  await phil.until(`${item(SECRETLY)}?.innerText.includes("👍1")`, "Brian's reaction");
   check("26 Phil sees Brian's reaction to the private post", true);
   const REWRITTEN = "still only for you, Brian";
   await phil.press("Edit", item(SECRETLY));
@@ -1094,7 +1094,7 @@ async function laterScenarios(
   check(
     "26 Brian sees the edit, which is still private",
     await brian.eval<boolean>(
-      `["edited", "philLapsley says this is for you.", "👍 1"].every((t) => ${item(REWRITTEN)}.innerText.includes(t))`,
+      `["edited", "philLapsley says this is for you.", "👍1"].every((t) => ${item(REWRITTEN)}.innerText.includes(t))`,
     ),
   );
   await brian.press("Remove", item("a note to myself"));
@@ -1145,7 +1145,7 @@ async function laterScenarios(
     await p.feedHas("one more thing ★");
     check(`27 once updated, ${p.name} reads Phil's posts`, !(await p.text()).includes(AHEAD));
   }
-  await facet.until(`${item("look at this")}?.innerText.includes("🎉 1")`, "the reaction under Phil's photo");
+  await facet.until(`${item("look at this")}?.innerText.includes("🎉1")`, "the reaction under Phil's photo");
   check("27 what was under Phil's photo still is", true);
   await brian.feedHas(`${REWRITTEN} ★`);
   check(
@@ -1579,7 +1579,7 @@ async function photoScenario(facet: Page, brian: Page, phil: Page, picture: stri
   await scenario(42, "Phil posts in the photos");
   const CAPTION = "Out of the oven #bread";
   const image = `${photo(CAPTION)}?.querySelector("img")`;
-  const hearted = `${photo(CAPTION)}?.innerText.includes("❤️ 1")`;
+  const hearted = `${photo(CAPTION)}?.innerText.includes("❤️1")`;
 
   await phil.press("Photos");
   await phil.until(PHOTOS, "the page of photos");
@@ -1982,7 +1982,7 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
   await brian.fetchAll();
   await brian.feedHas("who has butter?");
 
-  await brian.press("Preferences");
+  await brian.press("Settings");
   await brian.click(option("At once"), "the choice to publish at once");
   await brian.until(`${DIALOG}?.innerText.includes("You will not be asked again.")`, "what it means");
   await brian.press("Publish at once from now on", DIALOG);
@@ -2003,7 +2003,7 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
   await phil.feedHas("I have butter");
   check("34 Phil sees it", true);
 
-  await brian.press("Preferences");
+  await brian.press("Settings");
   await brian.click(option("When I press Publish"), "the choice to publish on demand");
   await brian.until(`${option("When I press Publish")}?.checked === true`, "on demand to be chosen");
   await brian.press("Posts");

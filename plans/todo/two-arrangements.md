@@ -23,7 +23,7 @@ as it is for a wide window.
    app loses a little density on a phone. That is the price of building it
    once.
 4. **A choice, and not only a width.** Someone with a large screen can have
-   one at a time, in one column in the middle. "Look" under "Preferences"
+   one at a time, in one column in the middle. "Look" under "Settings"
    gets "Arrangement", with "Match the window", which is the choice at
    first, and "One at a time". It is kept in this browser, as the theme is.
 5. **A theme may change how the app is used, and not only its colours.** The
@@ -68,8 +68,7 @@ every page" says where each is needed.
    with its bar and tabs, as in `Ready` in `app/web/App.tsx`. One at a time:
    a bar at the top with "Back" and the name of the screen, the screen, and
    a bar at the foot with the places to go. Only those two bars stay in
-   view. Today the top and the bar that fetches and publishes both do, and
-   at a narrow width they take 17rem of the screen.
+   view. Today only the top row does at a narrow width.
 2. **List and one of them.** Side by side: the list and the open one are
    both in view, as the groups and a group are. One at a time: the list is a
    screen, and pressing a row opens that one on its own screen.
@@ -100,7 +99,7 @@ every page" says where each is needed.
 | Where | Today | Pattern | One at a time |
 |---|---|---|---|
 | The top, the left column, the bar, the tabs | All in view | Shell | Two bars, and the screen |
-| "Fetch", "Publish" and what is not published | A bar that stays in view, a popover with the list | Shell, Question | A line under the top bar that names what waits and opens a screen with the list and the buttons |
+| "Fetch", "Publish" and what is not published | "Fetch" over the connections, the rest over the tabs, a popover with the list | Shell, Question | A line under the top bar that names what waits and opens a screen with the list and the buttons |
 | What the app is doing, at the foot of the left column | Always in view | Shell | A line above the bar at the foot, there while something runs and after it ends |
 | The branch, the version and "Update" | At the foot of the left column | Shell | On the profile's screen |
 | Connections in the left column, and the feed | Pressing one or more shows their threads | List and one of them | A screen of people. One of them opens their screen, with "Their threads" |
@@ -121,7 +120,7 @@ every page" says where each is needed.
 | The page of a tag | Threads, as the feed | as the feed | as the feed |
 | The profile | Handle, bio and key, where you publish, "Move" | More, Steps | The profile, with the key and the addresses under "More", and "Move" as steps |
 | Setting up | Steps | Steps | As now |
-| "Preferences" | Three groups on one page | List and one of them | A list of the groups. One opens it |
+| "Settings" | Three groups on one page | List and one of them | A list of the groups. One opens it |
 | Every question before something that cannot be taken back | A `dialog` | Question | Fills the screen |
 
 Two things fit no pattern. Replies inside a reply have no room to be
@@ -209,7 +208,7 @@ narrow window never gets an arrangement that is half built.
 ## Docs and skills
 
 1. README: "The local app" says what each arrangement shows, and "Look"
-   under "Preferences" has the choice.
+   under "Settings" has the choice.
 2. The front-end skill: the patterns, the rule that only a pattern asks, the
    rule that both forms keep their children in place, and no `@media` width
    for layout.

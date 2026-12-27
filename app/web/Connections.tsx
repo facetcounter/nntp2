@@ -3,6 +3,7 @@ import { lineField } from "../../src/connectionline.ts";
 import { CONNECTION_PUBLIC } from "../../src/privacy.ts";
 import type { ConnectionView } from "../types.ts";
 import { when } from "./common.tsx";
+import { FetchBar } from "./Fetch.tsx";
 import { FindConnection } from "./FindConnection.tsx";
 import { GhostMark } from "./Ghost.tsx";
 import { Known, TrustForm } from "./ConnectionDetails.tsx";
@@ -14,7 +15,7 @@ import { ChooseTrust } from "./Trust.tsx";
 import { useAddConnection } from "./useAddConnection.ts";
 import { useConnectionDialog } from "./useConnectionDialog.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
-import { ADD_CONNECTION, seeConnection, testConnection } from "./usePage.ts";
+import { ADD_CONNECTION, PAGES, seeConnection, testConnection, usePage } from "./usePage.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
@@ -32,53 +33,62 @@ import { Status } from "./ui/Status.tsx";
 const DISCONNECTED =
   "Your profile listed this connection publicly while the line was there, and copies of that profile may remain.";
 
-/** Your connections, which filter the feed when pressed, the way to add one, and the strays. */
+/** Fetching, and under it your connections, which filter the feed when pressed, the way to add one, and the strays. */
 export function ConnectionsBar({ filter }: { filter: ConnectionFilter }) {
   const { data: list, error } = useConnections();
   const { heading, removed, open, shown } = useConnectionDialog(list?.connections);
+  const page = usePage();
 
   return (
     <aside className="connections-bar" aria-label="Connections">
-      <Section
-        label="Connections"
-        heading={heading}
-        actions={
-          <Act href={ADD_CONNECTION} aria-label="Add connection">
-            Add
-          </Act>
-        }
-      >
-        <ErrorText error={error} />
-        <Notice kind="done">{removed !== undefined && removedText(removed)}</Notice>
-        {list !== undefined && list.connections.length === 0 && <Meta>No connections in your profile yet.</Meta>}
-        {list !== undefined && list.connections.length > 0 && (
-          <Rows>
-            {list.connections.map((c) => (
-              <ConnectionRow
-                key={c.connection.publicKey}
-                c={c}
-                chosen={filter.chosen.some((f) => f.connection.publicKey === c.connection.publicKey)}
-                onToggle={() => filter.toggle(c.connection.publicKey)}
-                onDetails={(button) => open(c, "details", button)}
-              />
-            ))}
-          </Rows>
-        )}
-      </Section>
-      {list !== undefined && list.strays.length > 0 && (
-        <Section label="Not in your profile" level={3}>
-          <p>
-            These are in your connections folder, but no connection in your profile accounts for them. Nothing is read
-            from them, and "Fetch" deletes them.
-          </p>
-          <Rows>
-            {list.strays.map((s) => (
-              <Row key={s} start={<code>{s}</code>} />
-            ))}
-          </Rows>
+      <FetchBar />
+      <div className="connections">
+        <Section
+          // The heading is the way to the page of connections, which opens beside this and leaves the tabs as they are.
+          label={
+            <a href={PAGES.connections} aria-current={page === "connections" ? "page" : undefined}>
+              Connections
+            </a>
+          }
+          heading={heading}
+          actions={
+            <Act href={ADD_CONNECTION} aria-label="Add connection">
+              Add
+            </Act>
+          }
+        >
+          <ErrorText error={error} />
+          <Notice kind="done">{removed !== undefined && removedText(removed)}</Notice>
+          {list !== undefined && list.connections.length === 0 && <Meta>No connections in your profile yet.</Meta>}
+          {list !== undefined && list.connections.length > 0 && (
+            <Rows>
+              {list.connections.map((c) => (
+                <ConnectionRow
+                  key={c.connection.publicKey}
+                  c={c}
+                  chosen={filter.chosen.some((f) => f.connection.publicKey === c.connection.publicKey)}
+                  onToggle={() => filter.toggle(c.connection.publicKey)}
+                  onDetails={(button) => open(c, "details", button)}
+                />
+              ))}
+            </Rows>
+          )}
         </Section>
-      )}
-      {shown && <ConnectionDialog {...shown} />}
+        {list !== undefined && list.strays.length > 0 && (
+          <Section label="Not in your profile" level={3}>
+            <p>
+              These are in your connections folder, but no connection in your profile accounts for them. Nothing is read
+              from them, and "Fetch" deletes them.
+            </p>
+            <Rows>
+              {list.strays.map((s) => (
+                <Row key={s} start={<code>{s}</code>} />
+              ))}
+            </Rows>
+          </Section>
+        )}
+        {shown && <ConnectionDialog {...shown} />}
+      </div>
     </aside>
   );
 }

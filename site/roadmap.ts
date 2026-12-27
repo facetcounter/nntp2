@@ -75,6 +75,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "easier-connections": "Identity and connections",
   "share-connection": "Identity and connections",
   "two-way-connections": "Identity and connections",
+  "calendar-only-follow": "Identity and connections",
   connections: "Identity and connections",
   disconnect: "Identity and connections",
   pull: "Identity and connections",
@@ -107,9 +108,9 @@ export const THEMES: Readonly<Record<string, string>> = {
   "tag-list": "Groups and community",
   events: "Groups and community",
   "private-events": "Groups and community",
+  calendar: "Groups and community",
   offers: "Groups and community",
   "scheduled-offers": "Groups and community",
-  wants: "Groups and community",
 
   "where-you-publish": "Hosting and reach",
   "git-hosts": "Hosting and reach",
@@ -140,10 +141,16 @@ export const THEMES: Readonly<Record<string, string>> = {
   localization: "The app",
   "two-arrangements": "The app",
   "text-size": "The app",
+  "tab-update-marks": "The app",
+  "columns-under-the-top": "The app",
+  "pull-to-fetch": "The app",
+  "return-sends-and-publishes": "The app",
 
   ethics: "The project",
   funding: "The project",
   "getting-users": "The project",
+  "version-1": "The project",
+  "release-channels": "The project",
 };
 
 /** Markdown reduced to text: a link becomes its words, and emphasis marks go. Backticks stay. */

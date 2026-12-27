@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import type { MovingView, Status } from "../types.ts";
 import { api } from "./api.ts";
 import { Place } from "./Place.tsx";
-import { SyncBar } from "./Publish.tsx";
+import { PublishBar } from "./Publish.tsx";
 import { useStatus } from "./queries.ts";
 import { PAGES, TEST_PLACE } from "./usePage.ts";
 import {
@@ -270,7 +270,7 @@ test("older copies of a site that are left can be deleted by a publish of nothin
     publish: unpublished({ olderCopies: true, warnings: ["Older copies of your site are still at the host."] }),
   });
   vi.mocked(api.publish).mockResolvedValue(unpublished());
-  const { user } = show(<SyncBar />);
+  const { user } = show(<PublishBar />);
   expect(await screen.findByText(/^Older copies of your site are still there/)).toBeDefined();
   await user.click(button("Publish"));
   expect(api.publish).toHaveBeenCalledOnce();
@@ -279,7 +279,7 @@ test("older copies of a site that are left can be deleted by a publish of nothin
 test("what the old place lacks can be published with nothing else, and the question names both places", async () => {
   const moving = { from: OLD, to: NEW, behind: true };
   serve({ publish: unpublished({ moving }) });
-  const first = show(<SyncBar />);
+  const first = show(<PublishBar />);
   expect(await screen.findByText(/^Your old place is behind/)).toBeDefined();
   vi.mocked(api.publish).mockResolvedValue(unpublished());
   await first.user.click(button("Publish"));
@@ -288,7 +288,7 @@ test("what the old place lacks can be published with nothing else, and the quest
 
   const changes = [{ path: "a", kind: "new", what: "your post", private: false }] as const;
   serve({ publish: unpublished({ changes, moving }) });
-  const { user } = show(<SyncBar />);
+  const { user } = show(<PublishBar />);
   await screen.findByText(/^1 change not published/);
   await user.click(button("Publish"));
   expect(screen.getByRole("dialog").textContent).toContain(`it goes to both places: ${NEW} and ${OLD}`);

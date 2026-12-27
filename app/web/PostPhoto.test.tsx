@@ -51,7 +51,8 @@ test("a chosen picture shows in its frame, with the zoom, the looks, its words a
     "Crossed",
   ]);
   expect(screen.getByRole<HTMLInputElement>("radio", { name: "None" }).checked).toBe(true);
-  expect(screen.getByRole("textbox", { name: "Describe the photo (optional)" })).toBeDefined();
+  expect(screen.queryByRole("textbox", { name: "Alt text" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Provide alt text" })).toBeDefined();
   expect(screen.getByRole("textbox", { name: "Caption" })).toBeDefined();
   expect(screen.getByText("280 characters left. #tags work.")).toBeDefined();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Post" }).disabled).toBe(false);
@@ -103,7 +104,8 @@ test("a caption that is too long says so beside the box, and cannot be posted", 
 test("posting sends the square with its words, and leaves the box as it started", async () => {
   vi.mocked(api.photo).mockResolvedValue(signed());
   const { user } = await chosen();
-  await user.type(screen.getByRole("textbox", { name: "Describe the photo (optional)" }), "two loaves");
+  await user.click(screen.getByRole("button", { name: "Provide alt text" }));
+  await user.type(screen.getByRole("textbox", { name: "Alt text" }), "two loaves");
   await user.type(screen.getByRole("textbox", { name: "Caption" }), "Proving overnight #bread");
   await user.click(screen.getByRole("radio", { name: "Mono" }));
   await user.click(screen.getByRole("button", { name: "Post" }));

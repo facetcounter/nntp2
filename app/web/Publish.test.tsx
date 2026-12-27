@@ -3,7 +3,8 @@ import { describe, expect, test, vi } from "vitest";
 import type { Publishes, PublishState } from "../types.ts";
 import { api } from "./api.ts";
 import { when } from "./common.tsx";
-import { summary, SyncBar } from "./Publish.tsx";
+import { FetchBar } from "./Fetch.tsx";
+import { PublishBar, summary } from "./Publish.tsx";
 import {
   BRIAN,
   connection,
@@ -36,12 +37,20 @@ test.each([
   expect(summary(state)).toBe(words);
 });
 
-/** The bar, once it knows what is not published. */
+/** Both bars, as the page has them: each shows what the other started. */
+const Bars = () => (
+  <>
+    <FetchBar />
+    <PublishBar />
+  </>
+);
+
+/** The bars, once they know what is not published. */
 async function draw(publish: PublishState, list = connections([connection(BRIAN, "brian")])) {
   serve({ publish, connections: list });
   vi.mocked(api.refresh).mockResolvedValue(list);
   vi.mocked(api.publish).mockResolvedValue(unpublished());
-  const { user } = show(<SyncBar />);
+  const { user } = show(<Bars />);
   await screen.findByTestId("publish-summary");
   return user;
 }
@@ -118,7 +127,7 @@ describe("the bar", () => {
   test("nothing can be published before it is known what would be", async () => {
     serve();
     vi.mocked(api.publishState).mockRejectedValue(new Error("not a repository"));
-    show(<SyncBar />);
+    show(<Bars />);
     expect((await screen.findByRole("alert")).textContent).toBe("not a repository");
     expect(enabled()).toEqual(["Fetch"]);
   });
@@ -128,7 +137,7 @@ describe("the bar of someone who publishes at once", () => {
   async function drawAtOnce(publish: PublishState) {
     serve({ publish, status: status({ publishes: "at-once" }) });
     vi.mocked(api.refresh).mockResolvedValue(connections());
-    const { user } = show(<SyncBar />);
+    const { user } = show(<Bars />);
     await waitFor(() => expect(screen.getByRole<HTMLInputElement>("checkbox").checked).toBe(true));
     await screen.findByTestId("publish-summary");
     return user;
@@ -197,7 +206,7 @@ describe("the choice of when to publish, in the bar", () => {
       serve({ publish, status: status({ publishes: choice.publish }) });
       return Promise.resolve(status({ publishes: choice.publish }));
     });
-    const { user } = show(<SyncBar />);
+    const { user } = show(<Bars />);
     await screen.findByTestId("publish-summary");
     await waitFor(() => expect(box().checked).toBe(publishes === "at-once"));
     return user;
@@ -245,7 +254,7 @@ describe("the choice of when to publish, in the bar", () => {
   test("cannot be turned on before it is known what would be published", async () => {
     serve();
     vi.mocked(api.publishState).mockRejectedValue(new Error("not a repository"));
-    show(<SyncBar />);
+    show(<Bars />);
     await screen.findByRole("alert");
     expect(box().disabled).toBe(true);
   });
@@ -254,7 +263,7 @@ describe("the choice of when to publish, in the bar", () => {
     serve({ status: status({ publishes: "at-once" }) });
     vi.mocked(api.publishState).mockRejectedValue(new Error("not a repository"));
     vi.mocked(api.choosePublish).mockResolvedValue(status({ publishes: "on-demand" }));
-    const { user } = show(<SyncBar />);
+    const { user } = show(<Bars />);
     await screen.findByRole("alert");
     await waitFor(() => expect(box().checked).toBe(true));
     await user.click(box());
