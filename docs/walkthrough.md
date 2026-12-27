@@ -18,7 +18,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [5. Be seen by some and not others](#5-facetcounter-test-joins-in) | facetcounter-test, Brian | Brian, not Phil |
 | [6. Edit a post and its title](#6-phil-edits-the-post) | Phil | Brian, facetcounter-test |
 | [7. Take back a reaction](#7-brian-takes-back-a-reaction) | Brian | Phil |
-| [8. Change a profile](#8-brian-changes-their-profile) | Brian | facetcounter-test |
+| [8. Change a profile](#8-brian-changes-their-profile) | Brian | Phil, facetcounter-test |
 | [9. Remove a post](#9-phil-removes-the-post) | Phil | Brian, facetcounter-test |
 | [10. Stop following someone](#10-brian-removes-facetcounter-test) | Brian | Brian |
 | [11. Post a photo](#11-phil-posts-a-photo) | Phil | Brian |
@@ -1089,6 +1089,7 @@ says how to choose.
 | "Try there", and "Their address changed" | `connection move <name> <address>` |
 | "Upgrade", on the profile page when the format has changed | `repository upgrade` |
 | Your profile page | `identity show` |
+| "Copy my connection info" | `identity show`, which has the public key and the address that someone gives to `connection create` |
 | The feed | `feed show` |
 | The page of a tag | `feed show --tag <tag>` |
 | The search box | `feed search <words>`, with `--kind <kind>` and `--by <name>` |

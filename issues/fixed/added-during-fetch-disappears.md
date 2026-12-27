@@ -1,7 +1,7 @@
 # A connection added during a fetch disappears from the list
 
 Level: medium
-Confirmed: no
+Confirmed: yes
 
 ## Where
 
@@ -21,3 +21,11 @@ profile", with a note that "Fetch" deletes it, although the profile has it.
 ## What should happen
 
 The list at the end comes from the profile as it is then.
+
+## Result
+
+`connectionPull` in `src/verbs/connection.ts` reads the profile again when the
+fetch ends. If the connections changed meanwhile, it lists them from the profile
+as it is then, and keeps what the fetch found out about anyone it could not
+reach. `app/web/queries.ts` did not have to change: the page shows the list that
+it is given. Tests are in `test/slowpull.test.ts`.

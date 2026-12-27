@@ -607,8 +607,12 @@ export function useUpdateApp() {
 /** Whether a change to the connections is running. */
 export const useConnectionsBusy = () => useIsMutating({ mutationKey: CONNECTIONS }) > 0;
 
-/** Whether your connections are being fetched, whatever started it. */
-export const useFetching = () => useIsMutating({ mutationKey: FETCH, exact: true }) > 0;
+/** Whether your connections are being fetched, or the groups they made known, whatever started it. */
+export function useFetching(): boolean {
+  const connections = useIsMutating({ mutationKey: FETCH, exact: true });
+  const groups = useIsMutating({ mutationKey: PULL_GROUPS });
+  return connections + groups > 0;
+}
 
 interface NewPost {
   readonly title?: string;

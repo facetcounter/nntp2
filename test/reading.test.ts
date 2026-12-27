@@ -9,6 +9,7 @@ import { test, type TestContext } from "node:test";
 import { connect, findConnections, profileAt, refreshConnections } from "../src/connections.ts";
 import { anonymousEnv, clone, fetchMain, ORIGIN_MAIN, quietEnv, readProblem } from "../src/git.ts";
 import { readOwnProfile } from "../src/own/profile.ts";
+import { FORMAT } from "../src/signed.ts";
 import { troubleshoot } from "../src/troubleshoot.ts";
 import type { Troubleshooting } from "../src/views.ts";
 import { connectionCreate, connectionFind, connectionPull, connectionTroubleshoot } from "../src/verbs/connection.ts";
@@ -21,6 +22,7 @@ import {
   publishProfile,
   type RemoteUser,
   serveGit,
+  signedAt,
   tempDir,
   setUpUser,
 } from "./helpers.ts";
@@ -489,6 +491,35 @@ test("GitHub is not tested for an address that is not on it", async () => {
   });
   const gone = await troubleshoot(dir, path.join(phil.url, "gone"));
   assert.match(gone.checks[1]!.fix!, /^Open the address/);
+});
+
+test("troubleshooting a profile in a newer format says to update nntp2, and not to ask its owner", async () => {
+  const phil = await publishedUser("philLapsley");
+  const file = path.join(phil.work, phil.identity.publicKey, "profile.txt");
+  fs.writeFileSync(file, await signedAt(phil.identity, FORMAT + 1, [["handle", "philLapsley"]], ""));
+  git(phil.work, "commit", "-qam", "newer");
+  git(phil.work, "push", "-q", "origin", "main");
+  const { checks } = await troubleshoot(tempDir("connections"), phil.url);
+  const check = checks.find((c) => c.name === "The repository has their profile")!;
+  assert.equal(check.result, "problem");
+  assert.match(check.fix!, /^Update nntp2/);
+  assert.doesNotMatch(check.fix!, /owner/);
+});
+
+test("troubleshooting makes no connections directory, and says when one cannot be made", async () => {
+  const phil = await publishedUser("philLapsley");
+  const parent = tempDir("parent");
+  const copy = async (dir: string) => (await troubleshoot(dir, phil.url)).checks.at(-1)!;
+  assert.equal((await copy(path.join(parent, "a", "connections"))).result, "ok");
+  assert.deepEqual(fs.readdirSync(parent), []);
+
+  const file = path.join(parent, "file");
+  fs.writeFileSync(file, "");
+  for (const dir of [file, path.join(file, "connections")]) {
+    const check = await copy(dir);
+    assert.equal(check.result, "problem", dir);
+    assert.ok(check.fix!.includes(dir));
+  }
 });
 
 test("a user name and a password in the address of a connection are taken out before it is used", async (t) => {

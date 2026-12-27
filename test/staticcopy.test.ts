@@ -38,11 +38,12 @@ const { writeItem } = await import("../src/item.ts");
 const { newIdentity } = await import("../src/keys.ts");
 const { readOwnProfile } = await import("../src/own/profile.ts");
 const { writeProfile } = await import("../src/profile.ts");
+const { FORMAT } = await import("../src/signed.ts");
 const { followedSince } = await import("../src/since.ts");
 const { readTree, readTrees } = await import("../src/tree.ts");
 const { troubleshoot } = await import("../src/troubleshoot.ts");
 const { feedOf } = await import("../src/verbs/feed.ts");
-const { git, publishedUser, newUser, tempDir } = await import("./helpers.ts");
+const { git, publishedUser, newUser, signedAt, tempDir } = await import("./helpers.ts");
 const { IMAGES } = await import("./images.ts");
 
 const sha256 = (raw: Uint8Array) => createHash("sha256").update(raw).digest("hex");
@@ -291,6 +292,13 @@ test("finding and testing an address read the profile when the key is known, and
   assert.deepEqual(await results(), ["problem", "ok"]);
   const [check] = (await troubleshoot(dir, location, { connection })).checks;
   assert.match(check?.fix ?? "", /cannot find the host/);
+
+  hosts.set(HOST, host.dir);
+  const newer = await signedAt(host.identity, FORMAT + 1, [["handle", "brianKantor"]]);
+  fs.writeFileSync(path.join(host.tree, "profile.txt"), newer);
+  const [ahead] = (await troubleshoot(dir, location, { connection, connections: [connection] })).checks;
+  assert.equal(ahead?.result, "problem");
+  assert.match(ahead?.fix ?? "", /^Update nntp2: [^.]*\.$/, "and nothing about another address");
 });
 
 test("a copy is made again when the address changes between a repository and a static host", async () => {

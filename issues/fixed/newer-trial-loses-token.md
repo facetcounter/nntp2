@@ -1,7 +1,7 @@
 # In a trial of a newer format, a token is refused or lost
 
 Level: low
-Confirmed: no
+Confirmed: yes
 
 ## Where
 
@@ -34,3 +34,13 @@ the checkout is not changed.
 
 A trial changes and keeps a sign-in in the `.env` of the checkout it was
 started from, or says before anything is typed that it cannot keep one.
+
+## Result
+
+1. `scripts/trial-format.ts` makes `.env` in the copy a link to the `.env` of
+   the checkout, also when that file is not there yet. A change through the
+   link is made to the file itself, so it stays when the copy is deleted.
+2. `scripts/sim.sh` no longer gives Node that file, so `startEnv` does not
+   have its lines and nntp2 may change them.
+
+The test is in `test/sim.test.ts`.

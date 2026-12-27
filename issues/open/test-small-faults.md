@@ -18,12 +18,7 @@ Confirmed: yes
    `MOST_FOUND`, the refusal of spaces in a location, names compared without
    regard to case, and the warnings that a copy fetches from another address
    and that a repository has other profiles.
-4. No test fails without these, in `src/own/`: the author in the comparison of
-   reactions (`items.ts`), the line break before the rule for the key in a
-   `.gitignore` that does not end with one (`keyfile.ts`), the refusal to
-   publish with no profile, and the advice to sign in after a failed push
-   (`publish.ts`).
-5. No test fails without these, in `app/web/`: changes while the browser is
+4. No test fails without these, in `app/web/`: changes while the browser is
    offline (`client.ts`), "Check that this is the public key they gave you."
    and `gitAddress` (`Connections.tsx`), `canSave` and "Edit" hidden on what is
    not text (`Own.tsx`), what is shown for an image or a post that cannot be

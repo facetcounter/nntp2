@@ -13,6 +13,7 @@ import {
   MONDAY,
   PHIL,
   serve,
+  settle,
   show,
   status,
   TUESDAY,
@@ -95,6 +96,27 @@ describe("the bar", () => {
     expect(calls()).toEqual({ publish: 0, fetch: 1 });
   });
 
+  test('"Fetch" keeps the focus while it fetches, and a press meanwhile does nothing', async () => {
+    const user = await draw(unpublished());
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof api.refresh>>>();
+    vi.mocked(api.refresh).mockReturnValue(answer.promise);
+    const fetch = button("Fetch");
+    await user.click(fetch);
+    await waitFor(() => expect(fetch.textContent).toBe("Fetching…"));
+    expect([fetch.disabled, fetch.getAttribute("aria-disabled")]).toEqual([false, "true"]);
+    await user.click(fetch);
+    expect(calls().fetch).toBe(1);
+    const groups = Promise.withResolvers<Awaited<ReturnType<typeof api.pullGroups>>>();
+    vi.mocked(api.pullGroups).mockReturnValue(groups.promise);
+    answer.resolve(connections());
+    await waitFor(() => expect(api.pullGroups).toHaveBeenCalledOnce());
+    await settle(() => undefined);
+    expect([fetch.disabled, fetch.textContent], "the messages come after it").toEqual([false, "Fetching…"]);
+    groups.resolve({ groups: [] });
+    await waitFor(() => expect(fetch.textContent).toBe("Fetch"));
+    expect(document.activeElement).toBe(fetch);
+  });
+
   test("a problem is shown, and stops every publish but not a fetch", async () => {
     await draw(unpublished({ changes: [change(1)], problems: ["A secret is in the folder."] }));
     expect(screen.getByTestId("publish-summary").textContent).toContain("Something stops a publish");
@@ -108,6 +130,7 @@ describe("the bar", () => {
     expect(within(screen.getByTestId("unpublished")).getByText(/^Your profile is in/)).toBeDefined();
     vi.mocked(api.publishProfile).mockRejectedValue(new Error("no network"));
     await user.click(button("Try again"));
+    expect(document.activeElement, "the button goes while it runs").toBe(screen.getByTestId("publish-summary"));
     expect((await screen.findByRole("alert")).textContent).toBe("no network");
 
     serve();
@@ -405,6 +428,7 @@ describe("publishing", () => {
     await waitFor(() => expect(button("Publish").disabled).toBe(false));
     await user.click(button("Publish"));
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement, "the button goes once it is published").toBe(screen.getByTestId("publish-summary"));
     expect(calls()).toEqual({ publish: 2, fetch: 0 });
     expect(api.publish, "the server still hears what was shown").toHaveBeenLastCalledWith("shown");
   });
@@ -417,7 +441,7 @@ describe("publishing", () => {
     await user.click(button("Fetch and publish now"));
     expect(calls()).toEqual({ publish: 1, fetch: 1 });
     expect(await screen.findByText("Everything is published", { exact: false })).toBeDefined();
-    expect(button("Fetching…").disabled).toBe(true);
+    expect(button("Fetching…").getAttribute("aria-disabled")).toBe("true");
   });
 });
 

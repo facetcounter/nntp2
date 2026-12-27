@@ -35,8 +35,11 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    `connect` replaces a stray that has the name it needs. Compare names
    without case before deleting, because on some disks `Phil` and `phil`
    are one folder. Only `POST` routes and commands that fetch delete
-   strays. `disconnect` is the one place that deletes a connection's copy,
-   and only the copy of the connection it removes, after the line is gone.
+   strays. A fetch holds no lock, so `connection pull` reads the profile again
+   when it ends, and lists from that: otherwise someone added meanwhile would
+   be shown as a stray. `disconnect` is the one place that deletes a
+   connection's copy, and only the copy of the connection it removes, after the
+   line is gone.
    It leaves a copy that a connection still in the profile uses.
    `src/config.ts` refuses a connections directory that is, contains or is
    inside `me/` or the code, or that contains the key file, because a fetch
@@ -99,7 +102,9 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    The key it gives comes from the repository itself, so `FindConnection` and
    `AddConnection` in `app/web/` still ask the user to check it with the person.
 15. `troubleshoot` changes nothing, and tests each thing by itself, also when
-   an earlier one failed. A failure is a `problem` only if it stops a fetch,
+   an earlier one failed. It does not make the connections directory either:
+   it tests whether one could be made. For a profile in a newer format, which is
+   a `NewerProfile`, it says to update nntp2 and not to ask the owner. A failure is a `problem` only if it stops a fetch,
    and otherwise a `note`. Add a failure that people meet to `FIXES` with
    what to do, in words for someone who does not know git. Do not test or
    advise a sign-in: reading never uses one. The page of connections puts the

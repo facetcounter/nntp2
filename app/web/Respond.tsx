@@ -53,8 +53,8 @@ export function Respond({
             aria-pressed={r.mine}
             aria-label={reactionLabel(r)}
             title={r.names.length > 0 ? r.names.join(", ") : undefined}
-            disabled={actions.busy}
-            onClick={() => void actions.react(refKey, r.emoji, r.mine)}
+            {...respond.waits(r.emoji)}
+            onClick={(e) => respond.press(r, e.currentTarget)}
           >
             {/* No space: beside other reactions, "👍 2 🎉 1" does not say which count is whose. */}
             {r.emoji}
@@ -76,7 +76,7 @@ export function Respond({
           <Actions>
             {/* One that is there already is pressed in the line, where it says how many gave it. */}
             {OFFERED.filter((e) => !used.has(e)).map((e) => (
-              <Act key={e} bare aria-label={`React with ${e}`} disabled={actions.busy} onClick={() => respond.pick(e)}>
+              <Act key={e} bare aria-label={`React with ${e}`} {...respond.waits(e)} onClick={() => respond.pick(e)}>
                 {e}
               </Act>
             ))}
@@ -131,7 +131,7 @@ function ReplyForm({
       <LinkHint finder={finder} id={hint} />
       <SameReaders of={isPrivate} what="reply" />
       <Actions>
-        <Button type="submit" disabled={!canSend}>
+        <Button type="submit" disabled={!canSend && !saving} aria-disabled={saving}>
           {saving ? "Saving…" : "Reply"}
         </Button>
         <Act disabled={saving} onClick={cancel}>

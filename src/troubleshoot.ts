@@ -5,7 +5,7 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { profileAt, whereElse } from "./connections.ts";
+import { NewerProfile, profileAt, whereElse } from "./connections.ts";
 import { shellHere } from "./files.ts";
 import {
   currentBranch,
@@ -78,8 +78,9 @@ async function troubleshootStatic(
       ],
     };
   } catch (e) {
-    const moving = connection === undefined ? [] : await ifTheyMoved(dir, connections, connection);
-    const fix = [fixFor(message(e)) ?? [], moving].flat().join(" ");
+    const newer = e instanceof NewerProfile;
+    const moving = newer || connection === undefined ? [] : await ifTheyMoved(dir, connections, connection);
+    const fix = [(newer ? UPDATE : fixFor(message(e))) ?? [], moving].flat().join(" ");
     check = { name, result: "problem", detail: message(e), ...(fix === "" ? {} : { fix }) };
   }
   return { location, checks: adviseOnce([check, here]) };
@@ -179,6 +180,9 @@ const FIXES: readonly (readonly [RegExp, string])[] = [
   ],
 ];
 
+/** What to do about a profile in a newer format. Nothing is wrong with it, so its owner can do nothing. */
+const UPDATE = 'Update nntp2: run "nntp2 app update", then restart the app.';
+
 /** What to do when nothing says whose fault it is but the network's. */
 const networkFix = (problem: string): string | undefined => NETWORK.find(([said]) => said.test(problem))?.[1];
 
@@ -193,7 +197,7 @@ async function checkProfile(location: string, connection?: Connection, branch?: 
   try {
     profile = await profileAt(location, branch);
   } catch (e) {
-    const fix = "Only its owner can put this right. Ask them to publish.";
+    const fix = e instanceof NewerProfile ? UPDATE : "Only its owner can put this right. Ask them to publish.";
     return [{ name, result: "problem", detail: message(e), fix }];
   }
   const { publicKey, handle, location: now } = profile;
@@ -235,8 +239,7 @@ function ifElsewhere(now: string | undefined, location: string, connection?: Con
 async function checkCopy(dir: string, connection?: Connection): Promise<Check> {
   const name = "The copy on this computer is sound";
   try {
-    await fs.mkdir(dir, { recursive: true });
-    await fs.access(dir, fs.constants.W_OK);
+    await checkWritable(dir);
   } catch (e) {
     return { name, result: "problem", detail: message(e), fix: `Make sure that you may write in ${dir}.` };
   }
@@ -264,6 +267,17 @@ async function checkCopy(dir: string, connection?: Connection): Promise<Check> {
     }
   }
   return { name, result: "ok", detail: copy };
+}
+
+/** Throws unless files can be made in `dir`, or in the nearest directory above it when it is not there. Makes nothing. */
+async function checkWritable(dir: string): Promise<void> {
+  const found = await fs.stat(dir).catch((e: NodeJS.ErrnoException) => {
+    if (e.code === "ENOENT" && path.dirname(dir) !== dir) return undefined;
+    throw e;
+  });
+  if (found === undefined) return checkWritable(path.dirname(dir));
+  if (!found.isDirectory()) throw new Error(`${dir} is not a directory`);
+  await fs.access(dir, fs.constants.W_OK);
 }
 
 /** What the user has written that is not on the host. */
