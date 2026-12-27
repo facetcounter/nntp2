@@ -249,6 +249,10 @@ header .wordmark {
  * for all of them, the row scrolls by itself.
  */
 .tabs {
+  /* The line and the corner of the theme, for the tab of the photos, which has colours and corners of its own inside. */
+  --tabs-line: var(--line);
+  /* A little rounder than a button. */
+  --tabs-radius: calc(var(--radius) + 2px);
   position: relative;
   display: flex;
   /* Apart from the line about publishing, and larger than it: the tabs say where you are. */
@@ -270,6 +274,8 @@ header .wordmark {
   /* As wide as the open one, which has an edge at each side. */
   padding: 1px calc(var(--s3) + 1px) 0;
   border-bottom: 1px solid var(--line);
+  /* A tiny round at the top corners, which shows on a tab that has an edge or a colour. */
+  border-radius: var(--tabs-radius) var(--tabs-radius) 0 0;
   font-family: var(--mono);
   font-size: var(--text);
   text-decoration: none;
@@ -1217,8 +1223,45 @@ mark {
  * room that the page has around it.
  */
 .tabs a.photos-page {
-  gap: var(--s2);
+  position: relative;
+  /*
+   * The name starts after the band of leather: the room at the left is more
+   * than a fifth of the tab, however long the name is in a translation of this
+   * length.
+   */
+  padding-left: var(--s6);
+  /* The edges of a tab are those of the theme, as on the tabs beside it, and not the line of the page of photos. */
+  border-color: var(--tabs-line);
+  /* So that the leather and the ribbon follow the round of the corners. */
+  overflow: hidden;
   color: var(--accent);
+}
+/*
+ * A band as of old leather over the fifth of the tab at its left: decoration,
+ * with no meaning. From the top layer down: light along its top and shade
+ * along its bottom, which round it; shade at its right edge, which lifts it
+ * off the beige; a grain of pale specks, which is the dust; and the brown.
+ * The grain is a small SVG of noise, written here, so there is no image file.
+ */
+.tabs a.photos-page::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 20%;
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, white 22%, transparent),
+      transparent 30% 60%,
+      color-mix(in srgb, black 28%, transparent)
+    ),
+    linear-gradient(to right, transparent 70%, color-mix(in srgb, black 30%, transparent)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.9 0 0 0 -0.32'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--leather);
+}
+/* The open tab is one pixel narrower inside, for its edge. */
+.tabs a.photos-page[aria-current="page"] {
+  padding-left: calc(var(--s6) - 1px);
 }
 .tabs a.photos-page[aria-current="page"] {
   color: var(--ink);
@@ -1238,11 +1281,13 @@ mark {
   --ghost: #2f5a5a;
   --warn: #6b4a00;
   --err: #8f2a1e;
+  /* The band at the left of the tab: decoration too. */
+  --leather: #5b3a29;
   /* The ribbon: decoration, with no meaning and no text on it. */
   --ribbon-1: #b5402e;
   --ribbon-2: #d9a520;
-  --ribbon-3: #4f7a3a;
-  --ribbon-4: #2f6690;
+  /* One colour between a green and a blue, in place of one of each. */
+  --ribbon-3: #3b7270;
   --radius: 0;
 
   padding: var(--s3) var(--s4);
@@ -1252,23 +1297,27 @@ mark {
 .photos-page * {
   box-shadow: none;
 }
-/* Four flat bands, each 4 pixels wide, before the name of the tab and down the left of the heading. Not on each photo. */
-.tabs a.photos-page::before,
+/* Three flat bands, each 4 pixels wide, down the left of the heading, and smaller at the top right of the tab. Not on each photo. */
+.tabs a.photos-page::after,
 .photos-page .ui-label::before {
   content: "";
   flex: none;
-  width: 16px;
+  width: 12px;
   height: var(--s6);
   /* Each band is one flat colour: the stops meet, so nothing fades. */
   background: linear-gradient(
     to right,
-    var(--ribbon-1) 0 25%,
-    var(--ribbon-2) 25% 50%,
-    var(--ribbon-3) 50% 75%,
-    var(--ribbon-4) 75% 100%
+    var(--ribbon-1) 0 33.34%,
+    var(--ribbon-2) 33.34% 66.67%,
+    var(--ribbon-3) 66.67% 100%
   );
 }
-.tabs a.photos-page::before {
+/* Small, in the top right corner, and hanging a little way into the tab beside the name. Each band is 2 pixels wide. */
+.tabs a.photos-page::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
   height: var(--s3);
 }
 .photo-frame {
