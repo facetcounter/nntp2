@@ -9,7 +9,17 @@ import { ANSWER_TYPE, type AnswerWord, countingAnswers, isAnswer } from "../answ
 import { EVENTS_FEED, eventTitleProblem, isAnyEvent, isLater } from "../events.ts";
 import { latestOf } from "../feed.ts";
 import { exists } from "../files.ts";
-import { cleanImage, FILE_NAME, filesIn, ImageError, imageMarkdown, imageSize, MAX_IMAGES } from "../image.ts";
+import {
+  cleanImage,
+  filesIn,
+  ImageError,
+  imageMarkdown,
+  imageSize,
+  isFileName,
+  MAX_IMAGES,
+  sealImage,
+  SEALED_NAME,
+} from "../image.ts";
 import {
   canHaveTags,
   isEmoji,
@@ -32,8 +42,10 @@ import { tagsIn } from "../tags.ts";
 import { readTree, spareFiles } from "../tree.ts";
 import { isTrustmark, markedHash, textHash, TRUSTMARK_TYPE } from "../trustmark.ts";
 import { keepOwnBytes } from "./bytes.ts";
+import { privateImageBytes } from "./choice.ts";
 import { changing } from "./lock.ts";
 import { readOwnProfile } from "./profile.ts";
+import { scaleImage } from "./scale.ts";
 import { replaceFile } from "./write.ts";
 
 /**
@@ -90,9 +102,10 @@ export interface NewImage {
 /**
  * Signs a new post with images after its text, and writes the images just
  * before it. Each image is cleaned first, as `src/image.ts` says, so there is
- * no way to post one with what the camera wrote in it. If anything fails,
- * nothing is left behind that this call wrote. Throws `ImageError` for an
- * image that cannot be used.
+ * no way to post one with what the camera wrote in it. An image of a private
+ * post is then sealed, and one that is over the user's limit for those is made
+ * smaller first. If anything fails, nothing is left behind that this call
+ * wrote. Throws `ImageError` for an image that cannot be used.
  *
  * `again` is for a post that depends on something else in `me/`: it runs once
  * the images are cleaned and no other change can come between, and gives the
@@ -128,14 +141,24 @@ export async function writeOwnPost(
     const problem = eventTitleProblem(post.title ?? "");
     if (problem !== undefined) throw new Error(problem);
   }
-  // A file in the tree is public.
-  if (images.length > 0 && post.readers !== undefined) throw new ImageError("a private post cannot have images yet");
   if (images.length > MAX_IMAGES) throw new ImageError(`a post can have at most ${MAX_IMAGES} images`);
   const cleaned = new Map<string, Uint8Array>();
+  const fileKeys = new Map<string, string>();
   const shown: string[] = [];
+  const limit = post.readers === undefined || images.length === 0 ? undefined : privateImageBytes(meDir);
   for (const [i, image] of images.entries()) {
     try {
-      const { name, bytes } = await cleanImage(image.bytes);
+      let made: { readonly name: string; readonly bytes: Uint8Array };
+      if (limit === undefined) made = await cleanImage(image.bytes);
+      else {
+        // Cleaned first, so that one that is over the limit only by what the camera wrote keeps its pixels and motion.
+        const clean = (await cleanImage(image.bytes, Infinity)).bytes;
+        const small = clean.length > limit ? await scaleImage(clean, limit) : clean;
+        const sealed = await sealImage(small, limit);
+        fileKeys.set(sealed.name, sealed.key);
+        made = sealed;
+      }
+      const { name, bytes } = made;
       cleaned.set(name, bytes);
       shown.push(imageMarkdown(name, image.alt));
     } catch (e) {
@@ -149,6 +172,7 @@ export async function writeOwnPost(
     ...(post.title === undefined ? {} : { title: post.title }),
     tags: tagsIn(body),
     files: [...cleaned.keys()],
+    ...(fileKeys.size === 0 ? {} : { fileKeys }),
     ...(post.readers === undefined ? {} : { readers: post.readers }),
     ...(post.offer === undefined ? {} : { feed: OFFERS_FEED, offer: post.offer.kind }),
     ...(post.offer?.until === undefined ? {} : { until: post.offer.until }),
@@ -211,8 +235,9 @@ export async function writeOwnPhoto(
 }
 
 /**
- * Writes cleaned images, each under its name, just before the item that names
- * them. If anything fails, nothing is left behind that this call wrote.
+ * Writes cleaned images, or sealed ones, each under its name, just before the
+ * item that names them. If anything fails, nothing is left behind that this
+ * call wrote.
  */
 async function writeWithImages(
   meDir: string,
@@ -228,7 +253,7 @@ async function writeWithImages(
       if (cleaned.size > 0) await fs.mkdir(dir, { recursive: true });
       for (const [name, bytes] of cleaned) {
         const file = path.join(dir, name);
-        // The name is the hash of the bytes, so a file already there is this image.
+        // The name is the hash of the bytes, so a file already there is this one.
         if (!(await exists(file))) written.push(file);
         await replaceFile(meDir, file, bytes);
       }
@@ -242,16 +267,20 @@ async function writeWithImages(
 
 /**
  * Runs `remove`, which deletes versions of the user's own content, then
- * deletes the images those versions named and nothing left in the tree does.
+ * deletes the files those versions named that are spare now, as `spareFiles`
+ * says. So a version that cannot be read, such as one in a newer format, keeps
+ * what it may use. Reads the tree with the user's encryption key, because only
+ * a private item that is open says which sealed files it uses.
  */
-async function removingFiles(meDir: string, publicKey: string, remove: () => Promise<void>): Promise<void> {
-  const named = async () => new Set((await readTree(meDir, publicKey)).items.flatMap((item) => item.files));
-  const before = await named();
+async function removingFiles(meDir: string, identity: Identity, remove: () => Promise<void>): Promise<void> {
+  const { publicKey } = identity;
+  const encryption = await encryptionOf(identity);
+  const read = () => readTree(meDir, publicKey, { encryption });
+  const named = new Set((await read()).items.flatMap((item) => item.files));
   await remove();
-  if (before.size === 0) return;
-  const after = await named();
-  for (const name of before) {
-    if (!after.has(name)) await fs.rm(path.join(meDir, publicKey, "files", name), { force: true });
+  if (named.size === 0) return;
+  for (const name of spareFiles(await read())) {
+    if (named.has(name)) await fs.rm(path.join(meDir, publicKey, "files", name), { force: true });
   }
 }
 
@@ -262,13 +291,14 @@ async function removingFiles(meDir: string, publicKey: string, remove: () => Pro
  * people fetched, and the repository's git history, are not touched.
  * Returns whether there was anything to delete.
  */
-export async function removeOwnItem(meDir: string, publicKey: string, id: string): Promise<boolean> {
+export async function removeOwnItem(meDir: string, identity: Identity, id: string): Promise<boolean> {
+  const { publicKey } = identity;
   return changing(meDir, async () => {
     if (!ID.test(id)) throw new Error(`bad content id ${JSON.stringify(id)}`);
     await keepOwnBytes(meDir, publicKey);
     const dir = path.join(meDir, publicKey, id);
     if (!(await exists(dir))) return false;
-    await removingFiles(meDir, publicKey, () => fs.rm(dir, { recursive: true, force: true, maxRetries: 5 }));
+    await removingFiles(meDir, identity, () => fs.rm(dir, { recursive: true, force: true, maxRetries: 5 }));
     return true;
   });
 }
@@ -281,10 +311,11 @@ export async function removeOwnItem(meDir: string, publicKey: string, id: string
  */
 export async function removeOwnVersion(
   meDir: string,
-  publicKey: string,
+  identity: Identity,
   id: string,
   version: number,
 ): Promise<boolean> {
+  const { publicKey } = identity;
   return changing(meDir, async () => {
     if (!ID.test(id)) throw new Error(`bad content id ${JSON.stringify(id)}`);
     if (!Number.isSafeInteger(version) || version < 1) throw new Error(`bad version ${version}`);
@@ -292,27 +323,28 @@ export async function removeOwnVersion(
     const dir = path.join(meDir, publicKey, id);
     const file = path.join(dir, `${version}.txt`);
     if (!(await exists(file))) return false;
-    await removingFiles(meDir, publicKey, () => fs.rm(file));
+    await removingFiles(meDir, identity, () => fs.rm(file));
     if ((await fs.readdir(dir)).length === 0) await fs.rmdir(dir);
     return true;
   });
 }
 
 /**
- * Deletes one image from the user's own tree, when no item there uses it. A
- * post that was cut short while it was saved can leave one. Returns whether it
- * was there. Throws when an item uses it, or could.
+ * Deletes one image or sealed file from the user's own tree, when no item
+ * there uses it. A post that was cut short while it was saved can leave one.
+ * Returns whether it was there. Throws when an item uses it, or could.
  */
-export async function removeOwnFile(meDir: string, publicKey: string, name: string): Promise<boolean> {
-  if (!FILE_NAME.test(name)) throw new Error(`bad image name ${JSON.stringify(name)}`);
+export async function removeOwnFile(meDir: string, identity: Identity, name: string): Promise<boolean> {
+  if (!isFileName(name)) throw new Error(`bad file name ${JSON.stringify(name)}`);
+  const { publicKey } = identity;
   return changing(meDir, async () => {
     await keepOwnBytes(meDir, publicKey);
     const file = path.join(meDir, publicKey, "files", name);
     if (!(await exists(file))) return false;
-    if (!spareFiles(await readTree(meDir, publicKey)).includes(name)) {
+    if (!spareFiles(await readTree(meDir, publicKey, { encryption: await encryptionOf(identity) })).includes(name)) {
       throw new Error(
-        "a post of yours uses that image, or one that cannot be read could use it. Remove the post first, with " +
-          `"nntp2 item remove".`,
+        `a post of yours uses that ${SEALED_NAME.test(name) ? "file" : "image"}, or one that cannot be read could use it. ` +
+          'Remove the post first, with "nntp2 item remove".',
       );
     }
     await fs.rm(file);
@@ -375,7 +407,11 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     if (isMessage(latest) !== (change.members !== undefined)) {
       throw new Error("a message stays a message, and nothing else becomes one");
     }
-    const known = new Set(versions.flatMap((item) => item.files));
+    // A public version names no sealed file, and a private one no other.
+    const alike = versions.filter((item) => (item.to === undefined) === (latest.to === undefined));
+    const known = new Set(alike.flatMap((item) => item.files));
+    /** The same file keeps its key. An edit of what is private then adds no file for an image that it keeps. */
+    const fileKeys = new Map([...alike, latest].flatMap((item) => [...(item.fileKeys ?? [])]));
     const text = new TextDecoder().decode(change.body);
     const title = change.title === undefined ? latest.title : (change.title ?? undefined);
     const isEvent = isAnyEvent(latest, (ref) => latestOf(tree.items, ref));
@@ -403,6 +439,7 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
       ...(latest.thread === undefined ? {} : { thread: latest.thread }),
       ...(canHaveTags(latest) ? { tags: tagsIn(text) } : {}),
       files: filesIn(text).filter((name) => known.has(name)),
+      ...(fileKeys.size === 0 ? {} : { fileKeys }),
       ...(latest.feed === undefined || isMisfiled ? {} : { feed: latest.feed }),
       ...offerHeaders(latest),
       ...(isEvent ? eventHeaders({ ...latest, ends }) : {}),
@@ -568,7 +605,7 @@ export async function unreact(meDir: string, identity: Identity, ref: Ref, emoji
     await keepOwnBytes(meDir, identity.publicKey);
     const found = await ownReactions(meDir, identity, ref, emoji);
     const ids = new Set(found.map((item) => item.key.id));
-    for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
+    for (const id of ids) await removeOwnItem(meDir, identity, id);
     return [...ids];
   });
 }
@@ -619,7 +656,7 @@ export async function unanswer(meDir: string, identity: Identity, ref: Ref): Pro
   return changing(meDir, async () => {
     await keepOwnBytes(meDir, identity.publicKey);
     const ids = (await ownAnswers(meDir, identity, ref)).map((item) => item.key.id);
-    for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
+    for (const id of ids) await removeOwnItem(meDir, identity, id);
     return ids;
   });
 }
@@ -670,7 +707,7 @@ export async function unacknowledge(meDir: string, identity: Identity, ref: Ref)
   return changing(meDir, async () => {
     await keepOwnBytes(meDir, identity.publicKey);
     const ids = new Set((await ownAcknowledgements(meDir, identity, ref)).map((item) => item.key.id));
-    for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
+    for (const id of ids) await removeOwnItem(meDir, identity, id);
     return [...ids];
   });
 }
@@ -708,7 +745,7 @@ export async function markTrustworthy(
       ...(readers === undefined ? {} : { readers }),
     });
     // Only once the new one is there, so that a failure never leaves the user with none.
-    for (const id of new Set(before.map((mark) => mark.key.id))) await removeOwnItem(meDir, identity.publicKey, id);
+    for (const id of new Set(before.map((mark) => mark.key.id))) await removeOwnItem(meDir, identity, id);
     return key;
   });
 }
@@ -721,7 +758,7 @@ export async function unmarkTrustworthy(meDir: string, identity: Identity, ref: 
   return changing(meDir, async () => {
     await keepOwnBytes(meDir, identity.publicKey);
     const ids = new Set((await ownTrustmarks(meDir, identity, ref)).map((mark) => mark.key.id));
-    for (const id of ids) await removeOwnItem(meDir, identity.publicKey, id);
+    for (const id of ids) await removeOwnItem(meDir, identity, id);
     return [...ids];
   });
 }

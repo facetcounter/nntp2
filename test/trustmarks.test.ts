@@ -91,6 +91,25 @@ test("the text hash is of the type, the title, each ref and the exact body", asy
   );
 });
 
+test("no item has a line for its files in the text hash, public or private", async () => {
+  const encryption = await encryptionOf(phil);
+  const expected = async (s: string) => Buffer.from(await crypto.subtle.digest("SHA-256", text(s))).toString("hex");
+  const hashOf = async (more: Partial<NewItem>) => {
+    const { raw, key } = await post(phil, "Look", more);
+    return textHash(await readItem(raw, key, encryption));
+  };
+  const sealed = `${"b".repeat(64)}.sealed`;
+  const picture = { files: [sealed], fileKeys: new Map([[sealed, "1".repeat(64)]]), readers: [] };
+  const plain = await expected("type: text/markdown\n\nLook");
+  // A sealed file opens with one key only, so its name in the body says which picture it is, as for a public one.
+  for (const more of [{}, { files: [`${"a".repeat(64)}.png`] }, { readers: [] }, picture]) {
+    assert.equal(await hashOf(more), plain);
+  }
+  const refs: Ref[] = [{ author: brian.publicKey, id: "c".repeat(32) }];
+  const more = await expected(`type: text/markdown\ntitle: Hi\nref: ${formatRef(refs[0]!)}\n\nLook`);
+  for (const how of [{}, { readers: [] }, picture]) assert.equal(await hashOf({ title: "Hi", refs, ...how }), more);
+});
+
 test("a mark is read back, and shown with the name of who made it", async () => {
   const phils = await post(phil);
   const brians = await mark(brian, phils);

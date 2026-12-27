@@ -9,7 +9,7 @@ import { givenUp, type SiteHost } from "../deploys/host.ts";
 import { fetchFile, NotServed } from "../fetchfile.ts";
 import { blobs, committedFiles } from "../git.ts";
 import { filesAt } from "../staticaddress.ts";
-import { MOST } from "../staticcopy.ts";
+import { mostOf } from "../staticcopy.ts";
 import type { Target } from "../targets/target.ts";
 
 /** The site has something that is not nntp2's, which a publish would take away. Nothing was changed. */
@@ -48,7 +48,7 @@ export async function refuseOtherSite(host: SiteHost, isOurs: (file: string) => 
 
 /** How many files are sent, or versions deleted, at once. */
 const AT_ONCE = 4;
-/** How many files are read from git at once. Each can be 5 MB. */
+/** How many files are read from git at once. Each can be 8 MB. */
 const BATCH = 20;
 
 /** Reads a site as people do, at `location`: the host's own API gives no file. */
@@ -58,7 +58,7 @@ export function siteReader(host: SiteHost, location: string): Pick<Target, "top"
     async get(file) {
       const url = `${filesAt(location) ?? ""}${file}`;
       try {
-        return await fetchFile(url, MOST);
+        return await fetchFile(url, mostOf(file));
       } catch (e) {
         if (!(e instanceof NotServed)) throw e;
         // "Not there" is said of a site that asks for a password too, and that one may have newer posts.

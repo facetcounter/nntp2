@@ -37,7 +37,7 @@ export class PublishedElsewhere extends Error {
 
 /** How many files are sent at once. */
 const AT_ONCE = 4;
-/** How many files are read from git at once. Each can be 5 MB. */
+/** How many files are read from git at once. Each can be 8 MB. */
 const BATCH = 20;
 
 const same = (a: Uint8Array | undefined, b: Uint8Array | undefined): boolean =>

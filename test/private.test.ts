@@ -388,3 +388,88 @@ test("anyone can see, without a key, a private item whose sealed text is not pad
     await invalid(opens(phil, body), /power of two/);
   }
 });
+
+const SEALED = `${"a".repeat(64)}.sealed`;
+const OTHER = `${"b".repeat(64)}.sealed`;
+const PLAIN = `${"c".repeat(64)}.jpg`;
+const [FILE_KEY_1, FILE_KEY_2] = ["1".repeat(64), "2".repeat(64)];
+
+test("a private post names sealed files with their keys, and only who opens it sees either", async () => {
+  const fileKeys = new Map([
+    [SEALED, FILE_KEY_1],
+    [OTHER, FILE_KEY_2],
+  ]);
+  const { raw } = await writeItem(brian, { body: text("Look"), readers, files: [SEALED, OTHER], fileKeys });
+  for (const who of [brian, phil]) {
+    const item = await readAs(who, raw);
+    assert.deepEqual([item.files, item.fileKeys], [[SEALED, OTHER], fileKeys]);
+  }
+  const outside = await readAs(stranger, raw);
+  assert.deepEqual([outside.files, outside.fileKeys], [[], undefined]);
+  for (const secret of [SEALED, FILE_KEY_1]) assert.equal(find(raw, secret), -1);
+  assert.equal(JSON.stringify(await readAs(phil, raw)).includes(FILE_KEY_1), false, "nor by accident in JSON");
+});
+
+test("a public item cannot name a sealed file, and a private one no plain file and none without its key", async () => {
+  const body = text("Look");
+  const fileKeys = new Map([[SEALED, FILE_KEY_1]]);
+  await assert.rejects(writeItem(brian, { body, files: [SEALED] }), /none that is sealed/);
+  await assert.rejects(writeItem(brian, { body, files: [PLAIN], fileKeys }), /no key of a file/);
+  for (const files of [[PLAIN], [SEALED, PLAIN], [OTHER]]) {
+    await assert.rejects(writeItem(brian, { body, readers, files, fileKeys }), /only sealed files, each with its key/);
+  }
+  // With a key, so that only its name is what is wrong.
+  const withKey = new Map([[PLAIN, FILE_KEY_1]]);
+  await assert.rejects(writeItem(brian, { body, readers, files: [PLAIN], fileKeys: withKey }), /only sealed files/);
+  const bad = new Map([[SEALED, "not a key"]]);
+  await assert.rejects(writeItem(brian, { body, readers, files: [SEALED], fileKeys: bad }), /each with its key/);
+  const reaction = { type: REACTION_TYPE, refs: [REF], body: text("👍"), readers, files: [SEALED], fileKeys };
+  await assert.rejects(writeItem(brian, reaction), /in Markdown/);
+});
+
+test("a reader ignores a file of the wrong shape, and shows the item", async () => {
+  const file = (value: string) => ["file", value] as const;
+  const good = [
+    ["nntp2", String(FORMAT)],
+    ["type", "text/markdown"],
+    ["to", phil.publicKey],
+  ] as const;
+  const read = async (...values: string[]) => {
+    const item = await readAs(phil, await crafted([...good, ...values.map(file)]));
+    assert.equal(str(item.body), "hi");
+    return item;
+  };
+  const none = await read(
+    PLAIN,
+    SEALED,
+    `${SEALED} `,
+    `${SEALED} x`,
+    `${SEALED} ${FILE_KEY_1} x`,
+    `${PLAIN} ${FILE_KEY_1}`,
+  );
+  assert.deepEqual([none.files, none.fileKeys], [[], undefined]);
+  const twice = await read(`${SEALED} ${FILE_KEY_1}`, `${SEALED} ${FILE_KEY_2}`);
+  assert.deepEqual([twice.files, twice.fileKeys!.get(SEALED)], [[SEALED], FILE_KEY_1], "the first one counts");
+  const many = await read(...[..."abcdef"].map((c) => `${c.repeat(64)}.sealed ${FILE_KEY_1}`));
+  assert.equal(many.files.length, 4);
+  // A file that is named twice is one of the four, and not two.
+  const names = [..."abcde"].map((c) => `${c.repeat(64)}.sealed`);
+  const [a, ...others] = names.map((name) => `${name} ${FILE_KEY_1}`);
+  const repeated = await read(a!, a!, `${names[0]!} ${FILE_KEY_2}`, ...others);
+  assert.deepEqual(
+    [...repeated.fileKeys!],
+    names.slice(0, 4).map((name) => [name, FILE_KEY_1]),
+  );
+
+  const open = [
+    ["id", "a".repeat(32)],
+    ["version", "1"],
+    ["created", "2026-12-14T09:00:00Z"],
+    ["type", "text/markdown"],
+    file(`${SEALED} ${FILE_KEY_1}`),
+    file(SEALED),
+    file(PLAIN),
+  ] as const;
+  const item = await readItem(await signedWith(brian, open, text("hi")));
+  assert.deepEqual([item.files, item.fileKeys], [[PLAIN], undefined]);
+});

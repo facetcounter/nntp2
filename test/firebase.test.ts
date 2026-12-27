@@ -7,6 +7,7 @@ import { EMAIL, filesShown, google, keyFileIn, PEM, PROJECT, reset, writes } fro
 
 const { refreshConnections } = await import("../src/connections.ts");
 const { firebase } = await import("../src/deploys/firebase.ts");
+const { setPrivateImageBytes } = await import("../src/own/choice.ts");
 const { createKeyFile, loadKeyFile } = await import("../src/own/keyfile.ts");
 const { editOwnItem, removeOwnItem, writeOwnPost } = await import("../src/own/items.ts");
 const { updateOwnProfile } = await import("../src/own/profile.ts");
@@ -14,7 +15,10 @@ const { publish, publishProfile } = await import("../src/own/publish.ts");
 const { repositoryChanges, repositoryInit, repositoryMove, repositoryTest } =
   await import("../src/verbs/repository.ts");
 const { git, setUpUser, tempDir } = await import("./helpers.ts");
+const { siteReader } = await import("../src/own/site.ts");
+const { MAX_SEALED_FILE_BYTES } = await import("../src/seal.ts");
 const { IMAGES } = await import("./images.ts");
+const { bytesOf, noise } = await import("./pictures.ts");
 
 const FOUND = /recognise-me|PRIVATE KEY/i;
 
@@ -89,7 +93,7 @@ test("a post, an edit, an image and a removal arrive, and only what changed is s
   const hash = filesShown().get(`/${image}`);
 
   await editOwnItem(meDir, identity, first.id, { body: new TextEncoder().encode("Hello again") });
-  await removeOwnItem(meDir, key, photo.id);
+  await removeOwnItem(meDir, identity, photo.id);
   google.asked = [];
   assert.deepEqual((await publish(meDir, keyFile)).state.warnings, []);
   assert.equal(sentFiles().length, 2, "the edit and the index");
@@ -307,6 +311,26 @@ test("the test fails when something else is there by now", async () => {
   assert.equal(publishes!.result, "problem");
   assert.match(publishes!.detail, /did not put there: index\.html/);
   assert.match(publishes!.fix!, /See what is there at https:/);
+});
+
+test("a sealed file of the largest size is read back from the site, and by the test of it", async () => {
+  const user = await brian();
+  await setPrivateImageBytes(user.meDir, 5_000_000);
+  // So many bytes that it is sealed in the largest size there is.
+  const picture = await bytesOf(noise(1250, 1200).png());
+  assert.ok(picture.length > 4_194_300 && picture.length <= 5_000_000, `${picture.length} bytes`);
+  await writeOwnPost(user.meDir, user.identity, { text: "Look", images: [{ bytes: picture, alt: "" }], readers: [] });
+  await publish(user.meDir, user.keyFile);
+  const file = committed(user.meDir, user.key).find((name) => name.endsWith(".sealed"))!;
+  const site = {
+    name: "the site",
+    shows: () => Promise.resolve([...filesShown().keys()].map((name) => name.slice(1))),
+  };
+  const raw = await siteReader(site as Parameters<typeof siteReader>[0], user.location).get(file);
+  assert.equal(raw?.length, MAX_SEALED_FILE_BYTES);
+  const [read] = (await repositoryTest.run(user.paths)).checks;
+  assert.equal(read!.result, "ok", read!.detail);
+  assert.ok(read!.detail.includes(file), "it is that file that was read");
 });
 
 test("the test leaves no version, and fails for an image with other bytes", async () => {

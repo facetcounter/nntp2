@@ -173,13 +173,14 @@ mock.method(globalThis, "fetch", async (url: URL | string, init: RequestInit = {
 });
 
 /** What people get, with no sign-in. */
-const fetchFile: real.FetchFile = (url) => {
+const fetchFile: real.FetchFile = (url, most) => {
   const { host, pathname } = new URL(url);
   const hash = host === google.site.host ? filesShown().get(pathname) : undefined;
   const bytes = hash === undefined ? undefined : google.blobs.get(hash);
   const plain = bytes === undefined ? undefined : gunzipSync(bytes);
   const got = plain === undefined ? undefined : google.changed(pathname, plain);
   if (got === undefined) return Promise.reject(new real.NotServed("the host has no such file (404)"));
+  if (got.length > most) return Promise.reject(new real.NotServed(`it is larger than ${most} bytes`));
   return Promise.resolve(new Uint8Array(got));
 };
 mock.module(new URL("../src/fetchfile.ts", import.meta.url).href, { exports: { ...real, fetchFile } });

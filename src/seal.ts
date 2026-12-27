@@ -17,10 +17,15 @@ const ENCAPSULATED_BYTES = 1120;
 /** The bytes of the content key, of each key made from it, and of a hash. */
 const KEY_BYTES = 32;
 const TAG_BYTES = 16;
+/** The bytes at the start of a sealed file that tie it to its key. */
+const COMMIT_BYTES = 32;
 const SLOT_BYTES = ENCAPSULATED_BYTES + KEY_BYTES + TAG_BYTES;
 const SALT_BYTES = 32;
 /** The fewest bytes that the padded text takes. It is a power of two. */
 const LEAST_PADDED = 1024;
+/** The fewest bytes that the padded image in a sealed file takes, and the most. Both are powers of two. */
+const LEAST_PADDED_FILE = 262_144;
+const MOST_PADDED_FILE = 8_388_608;
 /** The bytes before the text that say how long it is. */
 const LENGTH_BYTES = 4;
 
@@ -121,11 +126,16 @@ async function decrypt(key: CryptoKey, sealed: Bytes, additionalData = new Uint8
   }
 }
 
+/** What `length` bytes take once padded: a power of two, and no less than `least`, which is one. */
+function paddedSize(length: number, least: number): number {
+  let size = least;
+  while (size < LENGTH_BYTES + length) size *= 2;
+  return size;
+}
+
 /** The length, then the text, then zeros, so that the size says little. */
-function pad(text: Bytes): Bytes {
-  let size = LEAST_PADDED;
-  while (size < LENGTH_BYTES + text.length) size *= 2;
-  const out = new Uint8Array(size);
+function pad(text: Bytes, least: number): Bytes {
+  const out = new Uint8Array(paddedSize(text.length, least));
   new DataView(out.buffer).setUint32(0, text.length);
   out.set(text, LENGTH_BYTES);
   return out;
@@ -154,7 +164,7 @@ function shuffled<T>(items: readonly T[]): T[] {
 async function sealAfter(head: Bytes, contentKey: Bytes, itemKey: string, text: Bytes): Promise<Bytes> {
   const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
   const before = concat(head, salt);
-  return concat(before, await encrypt(await postKey(contentKey, salt, itemKey), pad(text), before));
+  return concat(before, await encrypt(await postKey(contentKey, salt, itemKey), pad(text, LEAST_PADDED), before));
 }
 
 /**
@@ -243,4 +253,73 @@ export async function open(itemKey: string, bytes: Bytes, encryption: Encryption
     };
   }
   return undefined;
+}
+
+// Sealed files. See "Sealed files" in docs/format.md.
+
+/** The key of a sealed file: 32 bytes in lowercase hex. */
+export const FILE_KEY = new RegExp(`^[0-9a-f]{${KEY_BYTES * 2}}$`);
+
+/** The key that encrypts a file. Each file key makes one, and is given to one file. */
+const keyOfFile = (fileKey: Bytes): Promise<CryptoKey> => aesKey(fileKey, NO_SALT, label("nntp2 private file 1"));
+
+/**
+ * What a sealed file begins with, which ties it to one key: AES-GCM does not,
+ * and someone can make bytes that open to two pictures with two keys.
+ *
+ * This and the key that encrypts both come from the file key by HKDF, with a
+ * label for each. That is the "Generic Solution" in section 5.4 of Albertini
+ * and others, "How to Abuse and Fix Authenticated Encryption Without Key
+ * Commitment", USENIX Security 2022, whose example uses SHA-256 for both.
+ * `commitTo`, for a private item, is a plain SHA-256 beside keys made with
+ * HKDF. The paper's argument is not about that mix, so the user chose this for
+ * a file, whose bytes stay for good.
+ */
+async function commitToFile(fileKey: Bytes): Promise<Bytes> {
+  const bits = await crypto.subtle.deriveBits(
+    { name: "HKDF", hash: "SHA-256", salt: NO_SALT, info: label("nntp2 private file commit 1") },
+    await crypto.subtle.importKey("raw", fileKey, "HKDF", false, ["deriveBits"]),
+    COMMIT_BYTES * 8,
+  );
+  return new Uint8Array(bits);
+}
+
+/** What an image of `length` bytes takes once padded, before the commit and the tag. */
+export const paddedFileSize = (length: number): number => paddedSize(length, LEAST_PADDED_FILE);
+
+/** The most bytes that a sealed file takes. */
+export const MAX_SEALED_FILE_BYTES = COMMIT_BYTES + MOST_PADDED_FILE + TAG_BYTES;
+
+/** Whether a sealed file can be `size` bytes long. */
+export function isSealedFileSize(size: number): boolean {
+  const padded = size - COMMIT_BYTES - TAG_BYTES;
+  return padded >= LEAST_PADDED_FILE && padded <= MOST_PADDED_FILE && Number.isInteger(Math.log2(padded));
+}
+
+/**
+ * Seals a file under a new key, and gives that key in hex. The key is made
+ * here, and nobody can give one: it may never encrypt a second file.
+ */
+export async function sealFile(file: Bytes): Promise<{ key: string; bytes: Bytes }> {
+  if (paddedFileSize(file.length) > MOST_PADDED_FILE) throw new Error("a file this large cannot be sealed");
+  const fileKey = crypto.getRandomValues(new Uint8Array(KEY_BYTES));
+  const commit = await commitToFile(fileKey);
+  const sealed = await encrypt(await keyOfFile(fileKey), pad(file, LEAST_PADDED_FILE), commit);
+  return { key: toHex(fileKey), bytes: concat(commit, sealed) };
+}
+
+/** What `sealFile` sealed with `key`, or undefined when the key is another, or the bytes are not as they were. */
+export async function openFile(key: string, bytes: Bytes): Promise<Bytes | undefined> {
+  const fileKey = FILE_KEY.test(key) ? fromHex(key) : undefined;
+  if (fileKey === undefined || !isSealedFileSize(bytes.length)) return undefined;
+  const commit = bytes.slice(0, COMMIT_BYTES);
+  if (toHex(await commitToFile(fileKey)) !== toHex(commit)) return undefined;
+  const padded = await decrypt(await keyOfFile(fileKey), bytes.slice(COMMIT_BYTES), commit);
+  if (padded === undefined) return undefined;
+  try {
+    return unpad(padded);
+  } catch {
+    // The length inside is wrong: its author's tool made it so.
+    return undefined;
+  }
 }

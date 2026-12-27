@@ -257,8 +257,8 @@ export const itemRemove = defineVerb<{ ref: OwnRef; confirm: boolean }, RemovedI
     }
     const found =
       version === undefined
-        ? await removeOwnItem(paths.meDir, publicKey, id)
-        : await removeOwnVersion(paths.meDir, publicKey, id, version);
+        ? await removeOwnItem(paths.meDir, identity, id)
+        : await removeOwnVersion(paths.meDir, identity, id, version);
     if (!found) throw new Refused(`you have no content ${version === undefined ? id : `${id}/${version}`}`);
     const removed = version === undefined ? `${publicKey}/${id}/` : `${publicKey}/${id}/${version}.txt`;
     return {

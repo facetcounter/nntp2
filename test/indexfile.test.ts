@@ -240,7 +240,7 @@ test("a publish commits an index that matches the tree, after a post, an edit an
   assert.deepEqual((await publishAll()).files, files(user));
   await editOwnItem(user.me, user.identity, key.id, { body: bytes("Hello again") });
   assert.deepEqual([...(await publishAll()).items.get(key.id)!.versions.keys()], [1, 2]);
-  await removeOwnItem(user.me, user.identity.publicKey, key.id);
+  await removeOwnItem(user.me, user.identity, key.id);
   const last = await publishAll();
   assert.deepEqual([last.items.size, last.files], [0, []]);
 });

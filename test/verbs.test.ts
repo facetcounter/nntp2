@@ -77,6 +77,8 @@ import {
   setUpUser,
 } from "./helpers.ts";
 import { greyPng, IMAGES, SVG } from "./images.ts";
+import { bytesOf, noise } from "./pictures.ts";
+import type { Signed } from "../src/views.ts";
 
 /** Checks `given` and runs the verb on it, as a command and a route do. */
 const run = async <Input, Result>(verb: Verb<Input, Result>, paths: Paths, given: unknown = {}): Promise<Result> =>
@@ -1123,6 +1125,52 @@ test("file get writes the same bytes as its route, to standard output or to a fi
   });
   assert.equal(nntp2(paths, "file", "get", "a".repeat(64), name).status, 1);
   assert.equal(nntp2(paths, "file", "get", identity.publicKey, "../identity.key").status, 2);
+});
+
+test("a large picture in a private post is stored the same by the command and the route, which both open it", async () => {
+  const { paths, identity } = await ready("brianKantor");
+  const picture = await bytesOf(noise(1600, 1200).jpeg({ quality: 95 }));
+  const file = path.join(tempDir("pictures"), "large.jpg");
+  fs.writeFileSync(file, picture);
+  const command = nntp2(
+    paths,
+    "post",
+    "create",
+    "--private",
+    "-m",
+    "Look",
+    "--image",
+    file,
+    "--alt",
+    "a cat",
+    "--json",
+  );
+  assert.equal(command.status, 0, command.err);
+  const keys = [(JSON.parse(command.out) as Signed).key];
+  await withApi(paths, async (call) => {
+    const given = { text: "Look", images: [{ data: base64(picture), alt: "a cat" }], private: true };
+    const made = (await (await call("POST", "post/create", given)).json()) as Signed;
+    keys.push(made.key);
+    const shown: Buffer[] = [];
+    for (const { item } of made.feed.threads) {
+      const [name] = item!.files;
+      const at = path.join(paths.meDir, identity.publicKey, "files", name!);
+      assert.equal(fs.statSync(at).size, 524_336);
+      const [author, id, version] = item!.key.split("/");
+      const res = await call("GET", `file/get/${author}/${name}/${id}/${version}`);
+      assert.deepEqual([res.status, res.headers.get("content-type")], [200, "image/jpeg"]);
+      assert.equal(res.headers.get("cache-control"), "no-store");
+      const bytes = Buffer.from(await res.arrayBuffer());
+      assert.deepEqual(nntp2(paths, "file", "get", author!, name!, "--item", `${id}/${version}`).bytes, bytes);
+      shown.push(bytes);
+      for (const bad of [`${author}/${name}`, `${author}/${name}/${id}`, `${author}/${name}/${id}/2`]) {
+        assert.equal((await call("GET", `file/get/${bad}`)).status, 404, bad);
+      }
+    }
+    assert.equal(shown.length, 2);
+    assert.deepEqual(shown[0], shown[1], "both hold the same picture");
+  });
+  assert.equal(new Set(keys).size, 2);
 });
 
 test("with --json an error is JSON on standard error, with the same exit code", async () => {

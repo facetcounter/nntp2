@@ -18,7 +18,7 @@ export const PART = ".nntp2-part";
 /** The program, and what comes before the arguments this gives it. A test gives a stand-in. */
 export type Program = readonly [string, ...string[]];
 
-/** How long one run may take, in milliseconds. It can send 20 files of 5 MB. */
+/** How long one run may take, in milliseconds. It can send 20 files of 8 MB. */
 const LONGEST = 30 * 60_000;
 /** How many puts or deletes go in one run. */
 const AT_ONCE = 20;

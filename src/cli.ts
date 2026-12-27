@@ -1286,13 +1286,26 @@ const COMMANDS: readonly Command[] = [
     print: ({ discards }) => say(discards.length === 0 ? "Discarded. Everything you have is published." : "Discarded."),
   }),
   command(repositorySet, {
-    does: "choose when what you write is published: when you run repository publish, or at once",
-    options: { publish: { type: "string" }, yes: { type: "boolean" } },
-    usage: "--publish <at-once | on-demand> [--yes]",
-    read: async ({ publish, yes }, json) =>
-      publish === "at-once" ? confirmAtOnce(yes === true, json) : { ...(publish === undefined ? {} : { publish }) },
-    print: ({ publishes }) =>
-      say(publishes === "at-once" ? "Everything you do is published at once from now on." : NOT_PUBLISHED),
+    does: "choose when what you write is published: when you run repository publish, or at once; or the most bytes of an image in a private post, over which it is made smaller",
+    options: { publish: { type: "string" }, "private-image-bytes": { type: "string" }, yes: { type: "boolean" } },
+    usage: "[--publish <at-once | on-demand>] [--private-image-bytes <n>] [--yes]",
+    async read({ publish, "private-image-bytes": bytes, yes }, json) {
+      // The verb says what is wrong with one that is no number.
+      const limit = bytes === undefined ? {} : { privateImageBytes: /^\d+$/.test(bytes) ? Number(bytes) : bytes };
+      if (publish !== "at-once") return { ...(publish === undefined ? {} : { publish }), ...limit };
+      // Before anything is asked.
+      repositorySet.input({ publish: "on-demand", ...limit });
+      const agreed = await confirmAtOnce(yes === true, json);
+      return agreed === undefined ? undefined : { ...agreed, ...limit };
+    },
+    print({ publishes, privateImageBytes }, { publish, "private-image-bytes": bytes }) {
+      if (publish !== undefined) {
+        say(publishes === "at-once" ? "Everything you do is published at once from now on." : NOT_PUBLISHED);
+      }
+      if (bytes !== undefined) {
+        say(`An image in a private post can be up to ${privateImageBytes} bytes. A larger one is made smaller.`);
+      }
+    },
   }),
 
   command(signInSet, {
@@ -1983,17 +1996,17 @@ const COMMANDS: readonly Command[] = [
   }),
 
   command(fileGet, {
-    does: "write an image from a post to stdout, or to a file",
+    does: "write an image from a post to stdout, or to a file; one of a private post needs --item, the post that shows it",
     args: ["author", "name"],
-    options: { out: { type: "string" } },
-    usage: "<public key> <name> [--out <path>]",
+    options: { item: { type: "string" }, out: { type: "string" } },
+    usage: "<public key> <name> [--item <contentid>/<version>] [--out <path>]",
     async print(bytes, { out }) {
       if (out === undefined) process.stdout.write(bytes);
       else await fs.writeFile(out, bytes);
     },
   }),
   command(fileRemove, {
-    does: "delete an image of yours that no post uses",
+    does: "delete an image or a private file of yours that no post uses",
     args: ["name"],
     usage: "<name>",
     print: ({ sent }) => sayRemoved(sent),

@@ -63,7 +63,7 @@ test("a publish that was stopped after a removal was staged is finished by the n
   const user = await newUser("philLapsley");
   const key = await writeOwnPost(user.me, user.identity, { text: "x", images: [] });
   await publish(user.me, user.keyFile);
-  await removeOwnItem(user.me, user.identity.publicKey, key.id);
+  await removeOwnItem(user.me, user.identity, key.id);
   await stoppedPublish(user);
 
   const { state } = await publish(user.me, user.keyFile);
@@ -76,7 +76,7 @@ test("a post that was staged by a stopped publish and then removed is nothing to
   await publish(user.me, user.keyFile);
   const key = await writeOwnPost(user.me, user.identity, { text: "x", images: [] });
   await stoppedPublish(user);
-  await removeOwnItem(user.me, user.identity.publicKey, key.id);
+  await removeOwnItem(user.me, user.identity, key.id);
 
   assert.deepEqual((await publishState(user.me, user.keyFile)).changes, []);
   assert.equal((await publish(user.me, user.keyFile)).pushed, false);

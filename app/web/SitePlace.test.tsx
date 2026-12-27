@@ -8,7 +8,14 @@ import { expectAccessible, serve, show, status } from "./testing.tsx";
 
 vi.mock("./api.ts");
 
-const noRepo: Status = { stage: "no-repo", publishes: "on-demand", meDir: "/me", keyFile: "/me/key", shell: "sh" };
+const noRepo: Status = {
+  stage: "no-repo",
+  publishes: "on-demand",
+  privateImageBytes: 500_000,
+  meDir: "/me",
+  keyFile: "/me/key",
+  shell: "sh",
+};
 const kept: Kept = { firebase: "FIREBASE", lines: ["NNTP2_FIREBASE_KEY_FILE"], from: ".env" };
 const radio = (name: string) => screen.findByRole("radio", { name });
 

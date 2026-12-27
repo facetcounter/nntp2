@@ -255,10 +255,19 @@ test("the link beside a publish that failed runs the test once, and again when i
 });
 
 test("a place that does not say where people read you can still be tested, and has nothing to move", async () => {
-  const { stage, publishes, meDir, keyFile, shell } = status();
+  const { stage, publishes, privateImageBytes, meDir, keyFile, shell } = status();
   const { publishesWith, signIn, signsInWith } = GIT;
   const destination = { name: "gitlab.com", publishesWith, signIn, signsInWith };
-  open({ stage, publishes, meDir, keyFile, shell, unreadableOrigin: "git@gitlab.com:a/b.git", destination });
+  open({
+    stage,
+    publishes,
+    privateImageBytes,
+    meDir,
+    keyFile,
+    shell,
+    unreadableOrigin: "git@gitlab.com:a/b.git",
+    destination,
+  });
   expect(await screen.findByText("gitlab.com")).toBeDefined();
   expect(button("Test")).toBeDefined();
   expect(screen.queryByText(/^People read you at/)).toBeNull();

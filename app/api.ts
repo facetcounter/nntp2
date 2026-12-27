@@ -4,7 +4,7 @@
  * it against a temp content repository without touching configuration.
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { IMAGE_TYPES, kindOf, MAX_IMAGE_BYTES, MAX_IMAGES } from "../src/image.ts";
+import { IMAGE_TYPES, imageKind, MAX_IMAGE_BYTES, MAX_IMAGES } from "../src/image.ts";
 import type { Bytes } from "../src/keys.ts";
 import { contentKey } from "../src/feed.ts";
 import { commitAt } from "../src/git.ts";
@@ -104,14 +104,16 @@ async function answer(
   }
   const [thing, action, ...rest] = pathname.slice("/api/".length).split("/");
   const verb = VERBS.find((v) => v.thing === thing && v.action === action);
-  // An `img` can only name a path, so the input of `file get` is in it: `<public key>/<name>`.
-  const inPath = verb === fileGet ? 2 : 0;
-  if (verb === undefined || method !== methodOf(verb) || rest.length !== inPath) {
+  // An `img` can only name a path, so the input of `file get` is in it: `<public key>/<name>`, and for an image of a
+  // private post `/<contentid>/<version>` after that.
+  const inPath = verb === fileGet ? [2, 4] : [0];
+  if (verb === undefined || method !== methodOf(verb) || !inPath.includes(rest.length)) {
     throw new NotFound(`no route ${method} ${pathname}`);
   }
   if (verb === fileGet) {
-    const input = fileGet.input({ author: rest[0], name: rest[1] });
-    sendFile(res, input.name, await fileGet.run(paths, input));
+    const [author, name, ...item] = rest;
+    const input = fileGet.input({ author, name, ...(item.length === 0 ? {} : { item: item.join("/") }) });
+    sendFile(res, await fileGet.run(paths, input));
     return;
   }
   const given =
@@ -152,9 +154,10 @@ async function update(res: ServerResponse, paths: Paths, input: { commit: string
 }
 
 /** Sends an image. */
-function sendFile(res: ServerResponse, name: string, bytes: Bytes): void {
+function sendFile(res: ServerResponse, bytes: Bytes): void {
   res.writeHead(200, {
-    "content-type": IMAGE_TYPES[kindOf(name)],
+    // `file get` gives nothing but an image of a kind that the format has.
+    "content-type": IMAGE_TYPES[imageKind(bytes)!],
     "content-length": bytes.length,
     "cache-control": "no-store",
     // Someone else made this file: the browser may draw it, and nothing more.

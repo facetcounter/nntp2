@@ -71,7 +71,7 @@ async function changeAll({ user, edited, removed }: Awaited<ReturnType<typeof wi
   await writeOwnItem(me, identity, { body: bytes("a reply"), refs: [edited] });
   await react(me, identity, edited, "👍");
   await editOwnItem(me, identity, edited.id, { body: bytes("edited again") });
-  await removeOwnItem(me, identity.publicKey, removed.id);
+  await removeOwnItem(me, identity, removed.id);
   await updateOwnProfile(me, identity, { bio: "new" });
 }
 
@@ -129,7 +129,7 @@ test("something removed after a publish that failed comes back only if that publ
     const key = await write(user, "x");
     const sent = await failedPublish(user);
     if (arrived) arrives(user, sent);
-    await removeOwnItem(user.me, user.identity.publicKey, key.id);
+    await removeOwnItem(user.me, user.identity, key.id);
     await discard(user);
     assert.equal(fs.existsSync(path.join(user.me, `${formatRef(key)}.txt`)), arrived);
   }
@@ -257,6 +257,21 @@ test("a private item is named as nothing else, also in a commit that was not pus
   );
 });
 
+test("the picture of a private post is only a private file in what a discard takes away", async () => {
+  const user = await setUpUser("philLapsley");
+  await writeOwnPost(user.me, user.identity, {
+    text: "Secret",
+    images: [{ bytes: IMAGES.png, alt: "a cat" }],
+    readers: [],
+  });
+  await failedPublish(user);
+  const { discards } = await publishState(user.me, user.keyFile);
+  assert.deepEqual(discards.map((d) => [d.what, d.private, d.unsure]).sort(), [
+    ["a private file", true, true],
+    ["a private item", true, true],
+  ]);
+});
+
 function nntp2(user: NewUser, ...args: string[]) {
   const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(root, "src/cli.ts"), ...args], {
     env: { PATH: process.env["PATH"] ?? "", NNTP2_ME_DIR: user.me, NNTP2_CONNECTIONS_DIR: tempDir("connections") },
@@ -268,7 +283,7 @@ function nntp2(user: NewUser, ...args: string[]) {
 test("the command lists what becomes of each change, and does nothing without a yes", async () => {
   const { user, edited, removed } = await withPosts();
   await editOwnItem(user.me, user.identity, edited.id, { body: bytes("again") });
-  await removeOwnItem(user.me, user.identity.publicKey, removed.id);
+  await removeOwnItem(user.me, user.identity, removed.id);
   const asked = nntp2(user, "repository", "discard");
   assert.equal(asked.status, 2);
   assert.match(asked.err, /Pass --yes to discard it/);

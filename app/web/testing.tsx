@@ -146,6 +146,7 @@ export const TUESDAY = "2026-12-08T10:00:00.000Z";
 export const status = (change: Partial<Status> = {}): Status => ({
   stage: "ready",
   publishes: "on-demand",
+  privateImageBytes: 500_000,
   meDir: "/home/facet/nntp2/me",
   keyFile: "/home/facet/keys/nntp2.key",
   shell: "sh",
@@ -167,9 +168,9 @@ export const status = (change: Partial<Status> = {}): Status => ({
 /** A status before the profile is published. Before it is made, there is none to show. */
 export const unready = (stage: Exclude<Status["stage"], "ready">): Status => {
   if (stage === "not-published") return status({ stage });
-  const { publishes, meDir, keyFile, shell } = status();
+  const { publishes, privateImageBytes, meDir, keyFile, shell } = status();
   const keys = stage === "wrong-key" ? { publicKey: ME, committedKey: BRIAN } : {};
-  return { stage, publishes, meDir, keyFile, shell, ...keys };
+  return { stage, publishes, privateImageBytes, meDir, keyFile, shell, ...keys };
 };
 
 export const connection = (

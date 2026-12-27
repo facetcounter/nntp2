@@ -17,6 +17,8 @@ export interface Status {
   readonly stage: Stage;
   /** The user's choice on this computer. Their profile publishes itself with either. */
   readonly publishes: Publishes;
+  /** The user's choice on this computer: the most bytes of an image in a private post. A larger one is scaled down. */
+  readonly privateImageBytes: number;
   readonly meDir: string;
   readonly keyFile: string;
   /** For the commands that the page shows. The browser can be on another system, and must not guess. */
@@ -358,7 +360,7 @@ export interface Discarded extends Pick<Change, "path" | "what" | "private"> {
 export interface Removable {
   /** What `problems` says about it. */
   readonly problem: string;
-  /** An item has `item remove`, and an image has `file remove`. */
+  /** An item has `item remove`, and an image has `file remove`, as has a sealed file: `path` then ends in `.sealed`. */
   readonly kind: "item" | "image";
   /** What that verb takes: `<public key>/<contentid>/<version>`, or the name of the image. */
   readonly ref: string;
@@ -411,7 +413,7 @@ export interface PublishState {
   readonly olderCopies?: true;
 }
 
-/** What removing an image gives: what is not published now, and whether the image was. */
+/** What removing a file in `files/` gives: what is not published now, and whether the file was. */
 export interface RemovedFile extends PublishState {
   readonly sent: Sent;
 }

@@ -4,6 +4,7 @@
  * docs/format.md. No Node code, so the front end can share the limits.
  */
 import { type Bytes, toHex } from "./keys.ts";
+import { isSealedFileSize, openFile, sealFile } from "./seal.ts";
 
 /** The kinds of image the format allows, as the extension in a file's name. */
 export type ImageKind = "jpg" | "png" | "gif" | "webp";
@@ -25,6 +26,12 @@ export const MAX_IMAGES = 4;
 /** The name of a file: the SHA-256 of its bytes, and its kind. */
 export const FILE_NAME = /^[0-9a-f]{64}\.(jpg|png|gif|webp)$/;
 
+/** The name of a sealed file: the SHA-256 of its bytes as they are stored. It does not say what is inside. */
+export const SEALED_NAME = /^[0-9a-f]{64}\.sealed$/;
+
+/** Whether the format has a file in `files/` by this name: an image, or a sealed one. */
+export const isFileName = (name: string): boolean => FILE_NAME.test(name) || SEALED_NAME.test(name);
+
 /** An image that cannot be used. The message says why. */
 export class ImageError extends Error {}
 
@@ -42,8 +49,8 @@ export function kindOf(name: string): ImageKind {
   return name.slice(name.indexOf(".") + 1) as ImageKind;
 }
 
-/** The name an image has in `files/`. */
-async function fileName(bytes: Bytes, kind: ImageKind): Promise<string> {
+/** The name a file has in `files/`. */
+async function fileName(bytes: Bytes, kind: ImageKind | "sealed"): Promise<string> {
   return `${toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)))}.${kind}`;
 }
 
@@ -56,11 +63,52 @@ export async function checkImage(name: string, bytes: Bytes): Promise<void> {
   if ((await fileName(bytes, kind)) !== name) throw new ImageError("the file's bytes do not match its name");
 }
 
-/** Throws `ImageError` if an image of `size` bytes is over the limit. */
-export function checkSize(size: number): void {
-  if (size > MAX_IMAGE_BYTES) {
-    throw new ImageError(`an image can be at most ${sizeText(MAX_IMAGE_BYTES)}, and this one is ${sizeText(size)}`);
+/** Throws `ImageError` if an image of `size` bytes is over `most`. */
+export function checkSize(size: number, most = MAX_IMAGE_BYTES): void {
+  if (size > most) {
+    throw new ImageError(`an image can be at most ${sizeText(most)}, and this one is ${sizeText(size)}`);
   }
+}
+
+/** Throws `ImageError` if the file in `files/` that `name` names cannot be `size` bytes long. */
+export function checkFileSize(name: string, size: number): void {
+  if (!SEALED_NAME.test(name)) checkSize(size);
+  else if (!isSealedFileSize(size)) throw new ImageError("the file does not have the size of a sealed one");
+}
+
+/**
+ * Throws `ImageError` unless these bytes are the file in `files/` that `name`
+ * names. Of a sealed one that is all anyone can check without its key.
+ */
+export async function checkFile(name: string, bytes: Bytes): Promise<void> {
+  if (!SEALED_NAME.test(name)) return checkImage(name, bytes);
+  checkFileSize(name, bytes.length);
+  if ((await fileName(bytes, "sealed")) !== name) throw new ImageError("the file's bytes do not match its name");
+}
+
+/** An image as it is stored for a private post, and the key that opens it, which goes in that post and nowhere else. */
+export interface SealedImage {
+  readonly name: string;
+  readonly bytes: Bytes;
+  readonly key: string;
+}
+
+/**
+ * Cleans an image, as `cleanImage` does, and seals the result under a new key.
+ * Throws `ImageError` when it cannot be used, or is then over `most` bytes.
+ */
+export async function sealImage(image: Bytes, most = MAX_IMAGE_BYTES): Promise<SealedImage> {
+  const clean = await cleanImage(image);
+  checkSize(clean.bytes.length, most);
+  const { key, bytes } = await sealFile(clean.bytes);
+  return { name: await fileName(bytes, "sealed"), bytes, key };
+}
+
+/** The image in a sealed file, or undefined when `key` does not open it, or it holds no image that the format allows. */
+export async function openImage(key: string, sealed: Bytes): Promise<Bytes | undefined> {
+  const image = await openFile(key, sealed);
+  if (image === undefined || image.length > MAX_IMAGE_BYTES || imageKind(image) === undefined) return undefined;
+  return image;
 }
 
 /** A size in bytes, for a person to read. */
@@ -74,9 +122,9 @@ export function sizeText(bytes: number): string {
  * the color profile stay, and the pixels are not compressed again. Only
  * known parts are kept, so a kind of metadata this code has never heard of
  * is dropped too. Throws `ImageError` for anything that is not a whole image
- * of an allowed kind.
+ * of an allowed kind, and when the result is over `most` bytes.
  */
-export async function cleanImage(bytes: Bytes): Promise<{ name: string; bytes: Bytes }> {
+export async function cleanImage(bytes: Bytes, most = MAX_IMAGE_BYTES): Promise<{ name: string; bytes: Bytes }> {
   const kind = imageKind(bytes);
   if (kind === undefined) throw new ImageError("that is not a JPEG, PNG, GIF or WebP image");
   let parts: Uint8Array[];
@@ -88,7 +136,7 @@ export async function cleanImage(bytes: Bytes): Promise<{ name: string; bytes: B
     throw e;
   }
   const clean = concat(parts);
-  checkSize(clean.length);
+  checkSize(clean.length, most);
   return { name: await fileName(clean, kind), bytes: clean };
 }
 
@@ -535,5 +583,5 @@ export function imageMarkdown(name: string, alt: string): string {
 
 /** The names of the files that a body refers to as `files/<name>`, each once. */
 export function filesIn(text: string): string[] {
-  return [...new Set([...text.matchAll(/\bfiles\/([0-9a-f]{64}\.(?:jpg|png|gif|webp))\b/g)].map((m) => m[1]!))];
+  return [...new Set([...text.matchAll(/\bfiles\/([0-9a-f]{64}\.(?:jpg|png|gif|webp|sealed))\b/g)].map((m) => m[1]!))];
 }

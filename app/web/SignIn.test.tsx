@@ -117,6 +117,7 @@ test("a key has two boxes, and both are needed", async () => {
 const nobody: Status = {
   stage: "no-repo",
   publishes: "on-demand",
+  privateImageBytes: 500_000,
   meDir: "/me",
   keyFile: "/me/identity.key",
   shell: "sh",

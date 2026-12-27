@@ -268,7 +268,7 @@ test("Brian publishes a post, an image, an edit and a removal, and the test says
   assert.equal(whole().items.size, 2);
   assert.equal(whole().files.length, 1);
   fs.writeFileSync(path.join(host.folder, key, "index.html"), "a page of the site");
-  await removeOwnItem(me, key, id);
+  await removeOwnItem(me, identity, id);
   const { state } = await publish(me, keyFile);
   assert.equal(whole().items.has(id), false);
   assert.equal(whole().files.length, 0, "the image went with the post");

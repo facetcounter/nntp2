@@ -283,11 +283,11 @@ What a command is called, what it takes and how it prints are in the
 
 1. `item remove` and `reaction remove` delete content. They go through
    `removeOwnItem` and `removeOwnVersion` in `src/own/items.ts`, which delete
-   inside the user's own tree and nothing outside it, and then delete images
-   that no other version names. Add any other removal
+   inside the user's own tree and nothing outside it, and then delete the
+   files of what was removed that `spareFiles` in `src/tree.ts` gives. Add any other removal
    the same way, never with a path built in `src/verbs/`, `src/cli.ts` or `app/`.
-   `file remove` goes through `removeOwnFile` there, and only for an image that
-   `spareFiles` in `src/tree.ts` gives. That is none while an item cannot be
+   `file remove` goes through `removeOwnFile` there, and only for a file that
+   `spareFiles` gives. That is none while an item cannot be
    read: it could use any of them, and a newer nntp2 may read it.
 2. After a removal, print `removedNote` from `src/privacy.ts`, with the `sent`
    in the verb's result. Work that out with `sentOf`: from every commit that

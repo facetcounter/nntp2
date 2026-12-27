@@ -23,7 +23,7 @@ import {
 } from "./ballot.ts";
 import { ANSWER_WORDS, answerProblem, answerWord, isAnswer, knownAnswer } from "./answer.ts";
 import { checkEvent, isLater } from "./events.ts";
-import { FILE_NAME, MAX_IMAGES } from "./image.ts";
+import { FILE_NAME, MAX_IMAGES, SEALED_NAME } from "./image.ts";
 import { type Bytes, type Identity, toHex } from "./keys.ts";
 import {
   checkMessage,
@@ -38,7 +38,7 @@ import { checkOffer, isOfferWord } from "./offers.ts";
 import { checkPhoto, isFeed } from "./photos.ts";
 import { checkSealed, isSealed, openContent, PRIVATE_TYPE, type Reader, sealContent } from "./private.ts";
 import { formatRef, parseRef, type Ref } from "./ref.ts";
-import type { Encryption } from "./seal.ts";
+import { type Encryption, FILE_KEY } from "./seal.ts";
 import {
   type Content,
   type Header,
@@ -79,8 +79,14 @@ export interface Item {
   readonly thread?: Ref;
   /** The topics its author put it under. Always empty on an item that `canHaveTags` leaves out. See "Tags" in docs/format.md. */
   readonly tags: readonly string[];
-  /** The names of the files it uses, in the author's `files/`. */
+  /** The names of the files it uses, in the author's `files/`. Those of a private item are sealed, and no other is. */
   readonly files: readonly string[];
+  /**
+   * The key that opens each of `files`, by its name. Set only on a private item
+   * that was opened and has some. Never put one in a view, an address, a
+   * message or a file.
+   */
+  readonly fileKeys?: ReadonlyMap<string, string>;
   /**
    * The feed its author made it for, such as `photos`. It alone decides
    * nothing: `photoParts` in src/photos.ts says whether the item keeps the
@@ -138,7 +144,10 @@ export interface NewItem {
   readonly thread?: Ref;
   /** The topics to put it under. Only on an item that `canHaveTags`. */
   readonly tags?: readonly string[];
+  /** Images on a public item, and sealed files on a private one. */
   readonly files?: readonly string[];
+  /** The key of each of `files`, by its name. Only on a private item. */
+  readonly fileKeys?: ReadonlyMap<string, string>;
   /** The feed it is for, such as `photos`. Only on a public post in Markdown. */
   readonly feed?: string;
   /** The kind, the switch and the last day of an offer. Only with `feed: offers`. */
@@ -368,8 +377,19 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
     throw new Error(`an item has at most ${MAX_TAGS} tags, each once, of lowercase letters, digits and hyphens`);
   }
   const files = item.files ?? [];
-  if (files.length > MAX_IMAGES || files.some((name) => !FILE_NAME.test(name))) {
-    throw new Error(`an item names at most ${MAX_IMAGES} files, each as <sha256>.<ext>`);
+  if (files.length > MAX_IMAGES) throw new Error(`an item names at most ${MAX_IMAGES} files`);
+  if (item.readers === undefined) {
+    if (files.some((name) => !FILE_NAME.test(name))) {
+      throw new Error("a public item names each file as <sha256>.<ext>, and none that is sealed");
+    }
+    // It would be in the clear, and open the file for everyone.
+    if (item.fileKeys !== undefined) throw new Error("a public item has no key of a file");
+  } else if (files.length > 0) {
+    if (!canHaveTags({ type })) throw new Error("only a private item in Markdown names files");
+    // The name of an image is its hash, and the image itself would be in the clear.
+    if (files.some((name) => !SEALED_NAME.test(name) || !FILE_KEY.test(item.fileKeys?.get(name) ?? ""))) {
+      throw new Error("a private item names only sealed files, each with its key");
+    }
   }
   if (item.feed !== undefined) {
     if (!isFeed(item.feed)) throw new Error("a feed is one word of lowercase letters, digits and hyphens");
@@ -424,7 +444,9 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   for (const ref of item.refs ?? []) headers.push({ key: "ref", value: formatRef(ref) });
   if (item.thread !== undefined) headers.push({ key: "thread", value: formatRef(item.thread) });
   for (const tag of tags) headers.push({ key: "tag", value: tag });
-  for (const name of files) headers.push({ key: "file", value: name });
+  for (const name of files) {
+    headers.push({ key: "file", value: item.readers === undefined ? name : `${name} ${item.fileKeys!.get(name)!}` });
+  }
   if (item.feed !== undefined) headers.push({ key: "feed", value: item.feed });
   if (item.offer !== undefined) headers.push({ key: "offer", value: item.offer });
   if (item.available === false) headers.push({ key: "available", value: "no" });
@@ -439,8 +461,6 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (item.readers === undefined) {
     return { raw: await writeSigned(identity, [...outside, ...headers], item.body), key };
   }
-  // Files are public, and their names would show what is inside.
-  if (files.length > 0) throw new Error("a private item cannot name files");
   const body = await sealContent(identity, formatRef(key), item.readers, { headers, body: item.body });
   return { raw: await writeSigned(identity, [...outside, { key: "type", value: PRIVATE_TYPE }], body), key };
 }
@@ -489,8 +509,26 @@ async function readOne(
   const opened = encryption === undefined ? undefined : await openContent(raw, file, formatRef(key), encryption);
   if (opened === undefined)
     return { ...common, type: PRIVATE_TYPE, refs: [], tags: [], files: [], body: file.before.body };
-  // A `file` header inside has no meaning yet: files are public.
-  return acknowledged({ ...common, ...contentOf(opened, key, opened.to), files: [], to: opened.to });
+  return acknowledged({ ...common, ...contentOf(opened, key, opened.to), to: opened.to });
+}
+
+/**
+ * The files that an item may show, and the key of each when it is private, for
+ * `to`. A value of any other shape is ignored: a private item uses only sealed
+ * files, and a public one none.
+ */
+function filesOf(content: Content, to: readonly string[] | undefined): Pick<Item, "files" | "fileKeys"> {
+  const named = values(content, "file");
+  // A name this reader does not know may be a kind of file added later.
+  if (to === undefined) return { files: named.filter((name) => FILE_NAME.test(name)).slice(0, MAX_IMAGES) };
+  const fileKeys = new Map<string, string>();
+  for (const value of named) {
+    const [name = "", key = "", ...more] = value.split(" ");
+    if (!SEALED_NAME.test(name) || !FILE_KEY.test(key) || more.length > 0) continue;
+    // One that is named again keeps its first key, so that every reader opens it with the same one.
+    if (!fileKeys.has(name) && fileKeys.size < MAX_IMAGES) fileKeys.set(name, key);
+  }
+  return fileKeys.size === 0 ? { files: [] } : { files: [...fileKeys.keys()], fileKeys };
 }
 
 /** Whether a header value is a time, as `time` checks it. */
@@ -516,6 +554,7 @@ function contentOf(
   | "thread"
   | "tags"
   | "files"
+  | "fileKeys"
   | "feed"
   | "offer"
   | "available"
@@ -593,10 +632,7 @@ function contentOf(
     ...(placed ? { thread } : {}),
     // One that is malformed or too many is ignored, and never a reason to reject the item.
     tags: canHaveTags({ type }) ? usableTags(values(content, "tag")) : [],
-    // A name this reader does not know may be a kind of file added later.
-    files: values(content, "file")
-      .filter((name) => FILE_NAME.test(name))
-      .slice(0, MAX_IMAGES),
+    ...filesOf(content, to),
     ...(feed === undefined ? {} : { feed }),
     ...(offer === undefined || !isOfferWord(offer) ? {} : { offer }),
     ...(alone("available") === "no" ? { available: false as const } : {}),

@@ -36,7 +36,7 @@ interface NewPost {
   readonly to?: readonly string[];
 }
 
-/** With `private` or anyone in `to`, the post is private. */
+/** With `private` or anyone in `to`, the post is private, and so are its images. */
 export const postCreate = defineVerb<NewPost, Signed>({
   thing: "post",
   action: "create",
@@ -47,7 +47,6 @@ export const postCreate = defineVerb<NewPost, Signed>({
     const images = imagesField(given);
     const to = toField(given);
     const isPrivate = flagField(given, "private") || to.length > 0;
-    if (isPrivate && images.length > 0) throw new Refused("a private post cannot have images yet");
     return {
       ...(title === undefined ? {} : { title }),
       text: textField(given, images.length > 0),

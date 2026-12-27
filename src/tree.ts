@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { checkImage, checkSize, FILE_NAME } from "./image.ts";
+import { checkFile, checkFileSize, isFileName, openImage, SEALED_NAME } from "./image.ts";
 import { changes } from "./git.ts";
 import { INDEX } from "./indexfile.ts";
 import { type Item, type ItemKey, readItem } from "./item.ts";
@@ -41,8 +41,8 @@ const FILES = "files";
  * Each file is read on its own: a file that fails becomes a problem, and the
  * rest are still returned. A tree that does not exist is empty.
  *
- * What is inside the images in `files/` is checked only with `checkFiles`,
- * because that reads all of every image. Without it only their names are.
+ * The bytes of what is in `files/` are checked only with `checkFiles`,
+ * because that reads all of every file. Without it only their names are.
  * With `encryption`, opens the private items that its holder can read.
  */
 export async function readTree(
@@ -78,7 +78,7 @@ export async function readTree(
     if (entry.name === FILES && entry.isDirectory()) {
       for (const f of (await entries(file)) ?? []) {
         const frel = `${rel}/${f.name}`;
-        if (!FILE_NAME.test(f.name) || !f.isFile()) {
+        if (!isFileName(f.name) || !f.isFile()) {
           problems.push({ path: frel, reason: "the format has no file or directory by this name" });
           continue;
         }
@@ -127,7 +127,7 @@ function isOwnFile(file: string): boolean {
   if (file === ".gitignore" || ITEM_PATH.test(file)) return true;
   const [author = "", name = "", image, ...more] = file.split("/");
   if (!/^[0-9a-f]{64}$/.test(author) || more.length > 0) return false;
-  return image === undefined ? name === "profile.txt" || name === INDEX : name === FILES && FILE_NAME.test(image);
+  return image === undefined ? name === "profile.txt" || name === INDEX : name === FILES && isFileName(image);
 }
 
 /**
@@ -139,14 +139,16 @@ function isOwnFile(file: string): boolean {
 export const ownChanges = (meDir: string, paths: readonly string[]) => changes(meDir, paths, isOwnFile);
 
 /**
- * The images in a tree that no item uses, so that nothing is lost with them.
- * None while an item cannot be read, because that one could use any of them.
- * `tree` is the user's own, read with their encryption key or without.
+ * The files in a tree's `files/` that no item uses, so that nothing is lost
+ * with them. None while an item cannot be read, because that one could use any
+ * of them. No sealed file either while there is a private item that is not
+ * open, for the same reason. So give a tree read with the user's encryption
+ * key: without it, every private item in it is closed.
  */
 export function spareFiles(tree: Tree): string[] {
   if (tree.problems.some((p) => ITEM_PATH.test(p.path))) return [];
-  const named = new Set([...tree.items, ...tree.sealed].flatMap((item) => item.files));
-  return tree.files.filter((name) => !named.has(name));
+  const named = new Set(tree.items.flatMap((item) => item.files));
+  return tree.files.filter((name) => !named.has(name) && (tree.sealed.length === 0 || !SEALED_NAME.test(name)));
 }
 
 /** A file that can be signed: the profile, or the item whose key its path gives. */
@@ -184,8 +186,8 @@ export async function verifyBytes(publicKey: string, file: string, raw: Bytes): 
       await readProfile(raw, publicKey);
       return;
     }
-    if (first === FILES && second !== undefined && FILE_NAME.test(second)) {
-      await checkImage(second, raw);
+    if (first === FILES && second !== undefined && isFileName(second)) {
+      await checkFile(second, raw);
       return;
     }
     const version = second?.endsWith(".txt") ? second.slice(0, -".txt".length) : "";
@@ -198,18 +200,18 @@ export async function verifyBytes(publicKey: string, file: string, raw: Bytes): 
 }
 
 /**
- * Reads one image from the tree of `publicKey` inside `repo`. Throws unless it
- * is there and is what its name says. Never follows a symbolic link, which
- * could lead out of the repository.
+ * Reads one image, or one sealed file as it is stored, from the tree of
+ * `publicKey` inside `repo`. Throws unless it is there and is what its name
+ * says. Never follows a symbolic link, which could lead out of the repository.
  */
 export async function readFile(repo: string, publicKey: string, name: string): Promise<Bytes> {
-  if (!FILE_NAME.test(name)) throw new Error("the format has no file by this name");
+  if (!isFileName(name)) throw new Error("the format has no file by this name");
   const file = path.join(repo, publicKey, FILES, name);
   const stat = await fs.lstat(file);
   if (!stat.isFile()) throw new Error("not a file");
-  checkSize(stat.size);
+  checkFileSize(name, stat.size);
   const bytes = await read(file);
-  await checkImage(name, bytes);
+  await checkFile(name, bytes);
   return bytes;
 }
 
@@ -238,7 +240,8 @@ function copies(connectionsDir: string, connections: readonly Connection[]): [re
 }
 
 /**
- * One image of `author`, who must be the user or one of their connections.
+ * One image of `author`, or one sealed file as it is stored. The author must
+ * be the user or one of their connections.
  * Returns undefined when it is missing, fails its check, or is a stranger's.
  */
 export async function readFileOf(
@@ -256,6 +259,28 @@ export async function readFileOf(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The image in the sealed file `name`, opened with the key that the version
+ * `item` names it with. Undefined when that version is missing, does not open
+ * for the holder of `encryption` or does not name the file, and when the file
+ * is missing, fails a check or does not open. Never written to disk here.
+ */
+export async function readSealedFileOf(
+  item: ItemKey,
+  name: string,
+  meDir: string,
+  publicKey: string,
+  connectionsDir: string,
+  connections: readonly Connection[],
+  encryption: Encryption,
+): Promise<Bytes | undefined> {
+  const versions = await readContent(item, meDir, publicKey, connectionsDir, connections, encryption);
+  const key = versions.find((one) => one.key.version === item.version)?.fileKeys?.get(name);
+  if (key === undefined) return undefined;
+  const sealed = await readFileOf(item.author, name, meDir, publicKey, connectionsDir, connections);
+  return sealed === undefined ? undefined : openImage(key, sealed);
 }
 
 /**

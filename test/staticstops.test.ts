@@ -16,7 +16,7 @@ test("a publish that stops at any step is finished by the next one", async () =>
   const { key } = user;
   const old = await post(user, "Old", [IMAGES.gif]);
   await publish(user.me, user.keyFile);
-  await removeOwnItem(user.me, key, old.id);
+  await removeOwnItem(user.me, user.identity, old.id);
   await post(user, "New", [IMAGES.png]);
   const second = await post(user, "Newer");
   const start = host.folder;
@@ -36,7 +36,7 @@ test("a publish that stops at any step is finished by the next one", async () =>
     host.before = () => undefined;
     assert.equal((await publishState(me, keyFile)).unpushed, 1, `stopped at ${stop}`);
     // Removed since, so it must not stay, whether or not it had arrived.
-    if (stop % 2 === 1) await removeOwnItem(me, key, second.id);
+    if (stop % 2 === 1) await removeOwnItem(me, user.identity, second.id);
     const { state } = await publish(me, keyFile);
     assert.equal(state.unpushed, 0);
     assertWhole(key);

@@ -4,7 +4,7 @@
  * docs/format.md. It is not signed, so nothing in it is shown before the file
  * it names is fetched and verified. No Node code.
  */
-import { FILE_NAME } from "./image.ts";
+import { isFileName } from "./image.ts";
 import type { Item } from "./item.ts";
 import type { Bytes } from "./keys.ts";
 import { isSealed, PRIVATE_TYPE } from "./private.ts";
@@ -33,7 +33,7 @@ export interface Index {
   readonly profile: string;
   /** By content id. */
   readonly items: ReadonlyMap<string, IndexedItem>;
-  /** The names of the images in `files/`. */
+  /** The names of the images and the sealed files in `files/`. */
   readonly files: readonly string[];
 }
 
@@ -93,14 +93,14 @@ function claims(item: Item) {
 }
 
 const HASH = /^[0-9a-f]{64}$/;
-/** An image of a kind that this code may not know. */
+/** A file of a kind that this code may not know. */
 export const ANY_FILE = /^[0-9a-f]{64}\.[a-z0-9]+$/;
 
 /**
  * Parses the index of the tree of `publicKey`. Checks every name and hash, so
  * that each is safe to make a path from. Throws `InvalidFile` if anything is
  * malformed, and `NewerFormat` if it is in a version still to come. It ignores
- * members it does not know, and leaves out images of a kind it does not know.
+ * members it does not know, and leaves out files of a kind it does not know.
  */
 export function readIndex(raw: Bytes, publicKey: string): Index {
   const index = object(parse(raw), "the index");
@@ -119,7 +119,7 @@ export function readIndex(raw: Bytes, publicKey: string): Index {
     ),
     files: strings(index["files"], "files").filter((name) => {
       if (!ANY_FILE.test(name)) throw new InvalidFile(`bad file name ${JSON.stringify(name)} in the index`);
-      return FILE_NAME.test(name);
+      return isFileName(name);
     }),
   };
 }
@@ -129,9 +129,9 @@ export function indexedFiles(index: Index): (readonly [string, string])[] {
   const items = [...index.items].flatMap(([id, { versions }]) =>
     [...versions].map(([version, hash]) => [`${id}/${version}.txt`, hash] as const),
   );
-  // An image is named by its hash. A list from someone else can hold a name twice.
-  const images = [...new Set(index.files)].map((name) => [`files/${name}`, name.slice(0, 64)] as const);
-  return [["profile.txt", index.profile], ...items, ...images];
+  // Each is named by its hash. A list from someone else can hold a name twice.
+  const files = [...new Set(index.files)].map((name) => [`files/${name}`, name.slice(0, 64)] as const);
+  return [["profile.txt", index.profile], ...items, ...files];
 }
 
 function itemIn(item: Readonly<Record<string, unknown>>, id: string): IndexedItem {

@@ -12,11 +12,14 @@ import { isRepository } from "./git.ts";
 import { INDEX, indexedFiles, readIndex } from "./indexfile.ts";
 import type { Bytes } from "./keys.ts";
 import { type Profile, readProfile } from "./profile.ts";
+import { MAX_SEALED_FILE_BYTES } from "./seal.ts";
 import { NewerFormat } from "./signed.ts";
 import { BadAddress, filesAt } from "./staticaddress.ts";
 
-/** The most bytes in one file of any kind, the index too. */
+/** The most bytes in one file of any kind but a sealed one, the index too. */
 export const MOST = 5_000_000;
+/** The most bytes to take for `file`, a path in a tree. */
+export const mostOf = (file: string): number => (file.endsWith(".sealed") ? MAX_SEALED_FILE_BYTES : MOST);
 /** The most bytes in one user's tree. */
 const MOST_IN_ALL = 1_000_000_000;
 /** The most time one pull may take, in milliseconds. A host could otherwise hold it up for ever, a little at a time. */
@@ -83,7 +86,7 @@ export async function fillFrom(
     const mine = await before(file);
     let bytes = mine;
     if (mine === undefined || sha256(mine) !== hash) {
-      const theirs = await fetch(`${base}${file}`, MOST, signal).catch((e: unknown) => {
+      const theirs = await fetch(`${base}${file}`, mostOf(file), signal).catch((e: unknown) => {
         if (e instanceof NotServed) return undefined;
         throw e;
       });

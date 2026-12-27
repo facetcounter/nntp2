@@ -65,6 +65,7 @@ const { writeOwnItem } = await import("../src/own/items.ts");
 const { addOwnConnection, readOwnProfile, updateOwnProfile } = await import("../src/own/profile.ts");
 const { publish, publishState } = await import("../src/own/publish.ts");
 const { UpgradeError, upgradeOwn } = await import("../src/own/upgrade.ts");
+const { openImage } = await import("../src/image.ts");
 const { readTree } = await import("../src/tree.ts");
 const { repositoryUpgrade } = await import("../src/verbs/repository.ts");
 const { git, newUser, signedAt, tempDir } = await import("./helpers.ts");
@@ -302,11 +303,17 @@ test("a tree that version 1 wrote is upgraded whole", async () => {
   fs.writeFileSync(user.keyFile, identity.secret + "\n");
   fs.rmSync(path.join(user.me, user.identity.publicKey), { recursive: true });
   fs.cpSync(path.join(import.meta.dirname, "formats/1"), user.me, { recursive: true });
-  assert.equal((await upgradeOwn(user.me, identity)).files, 8);
+  assert.equal((await upgradeOwn(user.me, identity)).files, 9);
   const state = await publishState(user.me, user.keyFile);
   assert.deepEqual([state.older, state.problems], [0, []]);
   const { items, files } = await readTree(user.me, identity.publicKey, { checkFiles: true });
-  assert.deepEqual([items.length, items[0]!.files], [4, files]);
+  assert.deepEqual([items.length, items[0]!.files], [4, files.filter((name) => !name.endsWith(".sealed"))]);
+  // A private post is sealed again, and still opens its picture, whose file is as it was.
+  const opened = await readTree(user.me, identity.publicKey, { encryption: await encryptionOf(identity) });
+  const [name, key] = opened.items.flatMap((item) => [...(item.fileKeys ?? [])])[0]!;
+  assert.ok(
+    await openImage(key, new Uint8Array(fs.readFileSync(path.join(user.me, identity.publicKey, "files", name)))),
+  );
 });
 
 const PRIVATE = "d".repeat(32);
