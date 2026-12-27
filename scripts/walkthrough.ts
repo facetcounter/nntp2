@@ -116,6 +116,15 @@ const UNPUBLISHED = `document.querySelector("[data-testid=unpublished]").textCon
 /** The text of every thread. */
 const FEED = `[...document.querySelectorAll("${THREAD}")].filter((l) => !l.parentElement.closest("${THREAD}")).map((l) => l.innerText).join()`;
 
+/** The names under "Connections". */
+const CONNECTED = `[...document.querySelectorAll("[data-testid=connection-row]")].map((r) => r.querySelector("button").innerText.trim())`;
+/** When the last fetch was, beside "Fetch". */
+const FETCHED = `document.querySelector("aside[aria-label=Connections] time")?.dateTime`;
+/** Whether the box that writes a post has "Add image". */
+const CAN_ADD_IMAGE = `[...${COMPOSE}.querySelectorAll("button")].some((b) => b.innerText.trim() === "Add image")`;
+/** How many images the list of what is not published has as new. */
+const NEW_IMAGES = `(${UNPUBLISHED}.match(/new an image/g) ?? []).length`;
+
 /** The search box, at the top of every page. */
 const SEARCH = field("Search");
 
@@ -129,6 +138,7 @@ interface Share {
   readonly line: string;
   readonly key: string;
   readonly location: string;
+  readonly handle: string;
 }
 
 interface Reply {
@@ -280,6 +290,32 @@ class Page {
     throw new Error(`${this.name}: could not press ${what}`);
   }
 
+  /** Drags an element down by `dy` pixels, with the mouse. */
+  async drag(element: string, dy: number): Promise<void> {
+    const { x, y } = await this.eval<{ x: number; y: number }>(
+      `(() => {
+        const e = ${element};
+        e.scrollIntoView({ block: "center" });
+        const r = e.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      })()`,
+    );
+    const mouse = (type: string, down: number, buttons: number) =>
+      this.send("Input.dispatchMouseEvent", { type, x, y: y + down, button: "left", buttons, clickCount: 1 });
+    await mouse("mousePressed", 0, 1);
+    await mouse("mouseMoved", dy / 2, 1);
+    await mouse("mouseMoved", dy, 1);
+    await mouse("mouseReleased", dy, 0);
+    await sleep(40);
+  }
+
+  /** Reloads the page, and waits until `expression` is true in the new one. */
+  async reload(expression: string, what: string): Promise<void> {
+    await this.gather();
+    await this.eval("(() => { window.old = true; location.reload(); })()");
+    await this.until(`!window.old && ${expression}`, what);
+  }
+
   /** Replaces what is in a box by typing. */
   async type(element: string, text: string): Promise<void> {
     await this.until(element, "a box to type in");
@@ -416,9 +452,9 @@ class Page {
     await this.sees("Copied.");
     const line = await this.eval<string>("navigator.clipboard.readText()");
     await this.press("Posts");
-    const m = /^connection: key=(\S+) type=pull location=(\S+) handle=\S+$/.exec(line);
+    const m = /^connection: key=(\S+) type=pull location=(\S+) handle=(\S+)$/.exec(line);
     if (m === null) throw new Error(`${this.name}: not a connection line: ${line}`);
-    return { line, key: m[1]!, location: m[2]! };
+    return { line, key: m[1]!, location: m[2]!, handle: m[3]! };
   }
 
   /** Presses the button that adds someone, once the page shows `key` to check, and waits until it is published. */
@@ -443,6 +479,7 @@ class Page {
     await this.press("Add");
     await this.moreOptions();
     await this.type(LINE, them.line);
+    check(`${this.name}: the name fills in`, (await this.value(field("Display name"))) === them.handle);
     if (alias !== undefined) await this.type(field("Display name"), alias);
     check(
       `${this.name}: the line and the boxes agree`,
@@ -516,7 +553,9 @@ async function firstScenarios(everyone: readonly Page[], brian: Page, phil: Page
   await phil.type(field("Title", COMPOSE), "First post");
   await phil.type(POST, "original text with **bold words**");
   await phil.press("Post");
+  await phil.feedHas("original text");
   await phil.until(`${UNPUBLISHED}.includes('your post "First post"')`, "the post among what is not published");
+  check("2 one change is not published", (await phil.eval<string>(SUMMARY)).includes("1 change not published"));
   await phil.publish();
   const philLine = await phil.share();
   await brian.add(philLine);
@@ -524,6 +563,11 @@ async function firstScenarios(everyone: readonly Page[], brian: Page, phil: Page
   check(
     "2 Brian sees Phil's post, with its Markdown shown",
     await brian.eval<boolean>(`[...${TOP}.querySelectorAll("strong")].some((s) => s.innerText === "bold words")`),
+  );
+  check("2 Brian has Phil as a connection", (await brian.eval<string[]>(CONNECTED)).join() === "philLapsley");
+  check(
+    "2 Phil sees nothing new",
+    (await phil.eval<string[]>(CONNECTED)).length === 0 && !(await phil.text()).includes("brianKantor"),
   );
 
   await scenario(3, "Brian responds, and Phil sees it");
@@ -585,12 +629,27 @@ async function laterScenarios(
   await facet.feedHas("answer from facetcounter-test");
   await facet.press("👍1", TOP);
   await facet.feedHas("👍2");
+  check(
+    "5 the reaction is marked as including facetcounter-test's",
+    await facet.eval<boolean>(
+      `[...${TOP}.querySelectorAll("button")].find((b) => b.innerText.trim() === "👍2")?.ariaPressed === "true"`,
+    ),
+  );
   await facet.publish();
   await brian.add(await facet.share());
   await phil.fetchAll();
   await brian.feedHas("answer from facetcounter-test");
   await brian.feedHas("👍2");
-  check("5 Brian sees the answer", true);
+  check(
+    "5 Brian sees the answer indented under their reply",
+    await brian.eval<boolean>(
+      `(() => {
+        const [reply, answer] = [${item("reply from brian")}, ${item("answer from facetcounter-test")}];
+        const left = (thread) => thread.getBoundingClientRect().left;
+        return answer.parentElement.closest("[data-testid=thread]") === reply && left(answer) > left(reply);
+      })()`,
+    ),
+  );
   const unconnected = await phil.feed();
   check("5 Phil does not", !unconnected.includes("answer from facetcounter-test") && unconnected.includes("👍1"));
 
@@ -678,6 +737,7 @@ async function laterScenarios(
     "10 the answer is gone for Brian, and their own reply is not",
     (await brian.feed()).includes("reply from brian"),
   );
+  await brian.until(`${CONNECTED}.join() === "philLapsley"`, "facetcounter-test to go from the connections");
   await brian.profileOut();
   await facet.fetchAll();
   check("10 facetcounter-test's feed is as it was", (await facet.feed()) === before);
@@ -692,6 +752,10 @@ async function laterScenarios(
   // The photo is 24 by 16 and says to turn it on its side.
   const upright = `${image}?.naturalWidth === 16 && ${image}.naturalHeight === 24 && ${image}.alt === "a colorful square"`;
   await phil.until(upright, "the photo");
+  await phil.until(
+    `${SUMMARY}.includes("2 changes") && ${UNPUBLISHED}.includes('new your post "look at this') && ${NEW_IMAGES} === 1`,
+    "the post and an image to publish",
+  );
   await phil.publish();
   await brian.fetchAll();
   await brian.look();
@@ -720,17 +784,31 @@ async function laterScenarios(
   await phil.press("Remove image", chosen(0));
   await phil.choose(files.large);
   await phil.sees("and the most is 5 MB");
+  check("12 the app says how large it is", /This image is 5\.\d MB, and/.test(await phil.text()));
   check("12 a picture that is too large cannot be posted", await phil.eval<boolean>(cannotPost));
   await phil.press("Make it smaller", chosen(0));
   await phil.until(`!${cannotPost}`, "the smaller picture");
   await phil.choose(files.small);
   await phil.choose(files.moving);
   await phil.press("Remove image", chosen(2));
+  await phil.until(`${CHOSEN}.length === 2`, "the last picture to go");
+  // The document says that a post can have four, though Phil posts two.
+  await phil.choose(files.moving);
+  check("12 a third picture leaves room for one more", await phil.eval<boolean>(CAN_ADD_IMAGE));
+  await phil.choose(files.moving);
+  check("12 after the fourth picture, no more can be added", !(await phil.eval<boolean>(CAN_ADD_IMAGE)));
+  await phil.press("Remove image", chosen(3));
+  await phil.until(`${CHOSEN}.length === 3`, "the fourth picture to go");
+  await phil.press("Remove image", chosen(2));
+  await phil.until(`${CHOSEN}.length === 2`, "the third picture to go");
   await phil.type(description(0), "a tall square");
   await phil.type(description(1), "a small square");
   await phil.press("Post");
   await phil.until(shown("a tall square", "a small square"), "both pictures");
-  await phil.until(`${SUMMARY}.includes("3 changes")`, "the post and two images to publish");
+  await phil.until(
+    `${SUMMARY}.includes("3 changes") && ${UNPUBLISHED}.includes("new your post") && ${NEW_IMAGES} === 2`,
+    "the post and two images to publish",
+  );
   await phil.publish();
   await brian.fetchAll();
   await brian.look();
@@ -739,8 +817,22 @@ async function laterScenarios(
 
   await scenario(13, "Phil takes a picture out of the post");
   await phil.look();
+  const dropped = await phil.eval<string>(`${pictures}[1].src`);
   await phil.press("Edit", TOP);
   const lines = await phil.value(EDIT);
+  check(
+    "13 each picture is a line in the text",
+    lines
+      .trim()
+      .split(/\n+/)
+      .every((l, i) => new RegExp(`^!\\[a ${["tall", "small"][i]} square\\]\\(files/\\S+\\)$`).test(l)),
+  );
+  check(
+    "13 an edit cannot add a picture",
+    await phil.eval<boolean>(
+      `!/Add image/.test(${formOf(EDIT)}.innerText) && !${formOf(EDIT)}.querySelector("[type=file]")`,
+    ),
+  );
   await phil.type(
     EDIT,
     lines
@@ -755,6 +847,10 @@ async function laterScenarios(
   await brian.look();
   await brian.until(shown("a tall square"), "one picture");
   check("13 Brian sees one picture, marked edited", await brian.eval<boolean>(`${TOP}.innerText.includes("edited")`));
+  check(
+    "13 the other picture is still in Phil's repository",
+    await phil.eval<boolean>(`fetch(${js(dropped)}, { cache: "no-store" }).then((r) => r.ok)`),
+  );
 
   await scenario(14, "Phil removes the post with the picture");
   await phil.look();
@@ -823,10 +919,18 @@ async function laterScenarios(
   await brian.press("Add and publish", PAGE);
   await brian.sees("another connection is already called philLapsley");
   check("17 neither mistake added anyone", await brian.eval<boolean>(`${SUMMARY}.includes("Everything is published")`));
-  await brian.press("Clear", PAGE);
-  await brian.add(facetLine);
+  await brian.type(field("Display name"), "");
+  check(
+    "17 emptying the display name takes it out of the line",
+    (await brian.value(field("Display name"))) === "" && (await brian.value(LINE)) === facetLine.line,
+  );
+  await brian.addShown(facetLine.key);
+  await brian.press("Posts");
   await brian.feedHas("answer from facetcounter-test");
-  check("17 the answer is back for Brian", true);
+  check(
+    "17 facetcounter-test and their answer are back for Brian",
+    (await brian.eval<string[]>(CONNECTED)).includes("facetcounter-test"),
+  );
 
   await scenario(18, "facetcounter-test reads one person at a time");
   await facet.fetchAll();
@@ -846,7 +950,10 @@ async function laterScenarios(
     return ["talking to myself", "look at this", "reply from brian"].map((t) => feed.includes(t)).join();
   };
   await facet.press("brian");
-  check("18 only what Brian took part in", (await has()) === "false,false,true");
+  check(
+    "18 only what Brian took part in, with everyone's part in it",
+    (await has()) === "false,false,true" && (await facet.feed()).includes("answer from facetcounter-test"),
+  );
   await facet.press("phil");
   check("18 what either took part in", (await has()) === "false,true,true");
   await facet.press("brian");
@@ -860,16 +967,33 @@ async function laterScenarios(
   );
   await facet.press("Only mine");
   check("18 and everything once more", (await facet.feed()) === everything);
+  await facet.press("brian");
+  check("18 Brian is chosen again", (await has()) === "false,false,true");
+  await facet.reload(`${FEED} === ${js(everything)}`, "the whole feed after a reload");
+  check("18 a reload shows everything, so nothing was saved", true);
 
   await scenario(19, "facetcounter-test fetches and publishes at once");
   await phil.type(POST, "one more thing");
   await phil.press("Post");
   await phil.publish();
+  const fetchedBefore = await facet.eval<string>(FETCHED);
   await facet.press("Fetch and publish");
+  await facet.until(DIALOG, "the question");
+  const question = await facet.eval<string>(`${DIALOG}.innerText`);
+  check(
+    "19 the question has the list and the warning",
+    ['your post "talking to myself"', "your reaction 🎉", "Publishing is permanent."].every((t) =>
+      question.includes(t),
+    ),
+  );
   await facet.press("Fetch and publish now", DIALOG);
   await facet.sees("Everything is published");
   await facet.feedHas("one more thing");
   check("19 one press fetched Phil's post and published facetcounter-test's", true);
+  await facet.until(
+    `Date.parse(${FETCHED}) > Date.parse(${js(fetchedBefore)})`,
+    'the time after "Fetched" to be of this fetch',
+  );
 
   await scenario(20, "Phil finds facetcounter-test by a GitHub username");
   const account = githubRepository(facetLine.location)?.account;
@@ -965,6 +1089,8 @@ async function laterScenarios(
 
   await scenario(23, "Brian changes how the app looks");
   const background = "getComputedStyle(document.documentElement).backgroundColor";
+  const others = async () => [await phil.eval<string>(background), await facet.eval<string>(background)].join();
+  const othersBefore = await others();
   await brian.press("Settings");
   await brian.click(option("Light"), "the light look");
   const light = await brian.eval<string>(background);
@@ -984,13 +1110,16 @@ async function laterScenarios(
   await brian.sees("Showing now: TokyoNight Night");
   const chosenTheme = await brian.eval<string>(background);
   check("23 a theme shows at once", chosenTheme !== dark && chosenTheme !== light);
-  await brian.gather();
-  await brian.eval("(() => { window.old = true; location.reload(); })()");
-  await brian.until(`!window.old && document.body.innerText.includes("Showing now: TokyoNight Night")`, "the reload");
+  await brian.reload(`document.body.innerText.includes("Showing now: TokyoNight Night")`, "the reload");
   check("23 and after a reload", (await brian.eval<string>(background)) === chosenTheme);
   await brian.click(option("Match the system"), "the system's look");
   check("23 the look goes back to the system's", await brian.eval<boolean>(`localStorage.getItem("look") === null`));
   await brian.press("Posts");
+  await brian.until(
+    `${background} === (matchMedia("(prefers-color-scheme: dark)").matches ? ${js(chosenTheme)} : ${js(light)})`,
+    "the page to be light or dark as the computer is, with the theme chosen for that",
+  );
+  check("23 Phil and facetcounter-test see no change", (await others()) === othersBefore);
   await brian.sees("Everything is published");
   check("23 it is not content", true);
 
@@ -1001,6 +1130,12 @@ async function laterScenarios(
     await page.type(POST, text);
     await page.click(option("Private", COMPOSE), "the choice of a private post");
     await page.sees("Only you can read this.");
+    check(
+      `${page.name}: there is a box for each connection`,
+      await page.eval<boolean>(
+        `[...${COMPOSE}.querySelectorAll("[type=checkbox]")].map((b) => b.labels[0].innerText.trim()).join() === ${CONNECTED}.join()`,
+      ),
+    );
     for (const name of to) await page.click(option(name, COMPOSE), `the box for ${name}`);
     check(
       `${page.name}: the box to write in warns about a private post`,
@@ -1019,6 +1154,13 @@ async function laterScenarios(
   await phil.press("Publish");
   await phil.until(`${DIALOG} && ${dialogText}.includes("a private item")`, "the question");
   const asked = await phil.eval<string>(dialogText);
+  check(
+    '24 the list is under "Private", and nothing is under "Public"',
+    await phil.eval<boolean>(
+      `${DIALOG}.querySelector("section[aria-label=Private]").innerText.includes("a private item") &&
+       !${DIALOG}.querySelector("section[aria-label=Public]")`,
+    ),
+  );
   check(
     "24 the question has the warning about private posts, and not what the post says",
     asked.includes(WARNING) && !asked.includes(SECRETLY) && !asked.includes("Publishing is permanent"),
@@ -1593,6 +1735,12 @@ async function photoScenario(facet: Page, brian: Page, phil: Page, picture: stri
   await phil.until(PHOTOS, "the page of photos");
   await phil.look();
   await phil.choosePhoto(picture);
+  const FRAME = `${PHOTOS}.querySelector(".photo-frame")`;
+  const position = `${FRAME}.getAttribute("aria-valuetext")`;
+  const start = await phil.eval<string>(position);
+  // The picture is higher than it is wide, so it moves only up and down.
+  await phil.drag(FRAME, 40);
+  check("42 dragging the picture moves it under the square", (await phil.eval<string>(position)) !== start);
   await phil.click(option("Sepia", PHOTOS), "the look Sepia");
   await phil.type(field("Caption", PHOTOS), CAPTION);
   await phil.press("Post", PHOTOS);
