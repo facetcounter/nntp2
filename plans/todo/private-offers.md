@@ -11,5 +11,5 @@ who reads you. Today every [offer](../done/offers.md) is public.
 2. Where the headers of an offer go. A private item has no `feed` header, and
    `feed: offers` is part of what makes an item an offer.
 3. Whether interest in one is private to the same list, as
-   [private-events](private-events.md) decided for answers.
+   [private-events](../ready/private-events.md) decided for answers.
 4. Whether the list can change after the offer is written.

@@ -212,6 +212,22 @@ test("a thread under a ghost leaves the feed, and is counted for the connections
   }
 });
 
+test("the top of a thread with something of yours is a stand-in when something public answers it", async () => {
+  const [me, brian, ghost] = await Promise.all([newIdentity(), newIdentity(), newIdentity()]);
+  const missing = await item(ghost, { created: "2026-01-01T00:00:00Z", body: text("a ghost's") });
+  const mine = await reply(me, missing, "mine", "2026-01-02T00:00:00Z");
+  const like = await reaction(me, missing, "👍");
+  const secret = { ...mine, to: [me.publicKey, brian.publicKey] };
+  const topOf = (...items: Item[]) =>
+    buildFeed(items, me.publicKey, new Map(), { connections: new Set([brian.publicKey]) }).threads[0]!.missing!;
+  for (const items of [[mine], [like], [secret, like]]) {
+    assert.deepEqual(topOf(...items).ghost, { located: false, earlier: false, top: true });
+  }
+  assert.equal(topOf(secret).ghost, undefined, "what it answers may be private too");
+  const gone = await item(brian, { created: "2026-01-01T00:00:00Z", body: text("gone") });
+  assert.equal(topOf(await reply(me, gone, "to Brian", "2026-01-02T00:00:00Z")).ghost, undefined, "not a ghost's");
+});
+
 test("replies under a post are found at any depth, through anyone's, and a loop ends", async () => {
   const [phil, ghost] = await Promise.all([newIdentity(), newIdentity()]);
   const post = await item(phil, { created: "2026-01-01T00:00:00Z", body: text("post") });

@@ -793,7 +793,7 @@ function threadLines(
   if (standIn !== undefined) {
     if (standIn.earlier) lines.push("Earlier replies may be missing.");
     lines.push(
-      `👻 ${asFollowed(missing!.author, standIn.followed)}  ${missing!.ref}  a reply by someone you do not follow`,
+      `👻 ${asFollowed(missing!.author, standIn.followed)}  ${missing!.ref}  ${standIn.top ? "something" : "a reply"} by someone you do not follow`,
     );
     if (standIn.problem !== undefined) lines.push(standIn.problem);
     else if (!standIn.located) lines.push(NO_ADDRESS);
@@ -1526,7 +1526,7 @@ const COMMANDS: readonly Command[] = [
   }),
 
   command(ghostFind, {
-    does: "read a missing reply by someone you do not follow, which stands in a thread, and each missing one above it",
+    does: "read a missing post or reply by someone you do not follow, which stands in a thread, and each missing one above it",
     args: ["ref"],
     usage: "<ref>",
     print({ threads, offers, events, ghosts }, { ref }) {

@@ -25,7 +25,7 @@ import type {
   Status,
   Troubleshooting,
 } from "../types.ts";
-import { api, type Choice, type ConnectRequest, type NewSignIn, type NewVote } from "./api.ts";
+import { api, type Choice, type ConnectRequest, type Edit, type NewSignIn, type NewVote } from "./api.ts";
 import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
@@ -297,10 +297,16 @@ export const useFinishMove = () =>
  * once, it is published, and then what others wrote is fetched. One that came
  * back with a question changed nothing.
  */
-function useContentChange<Result, Input>(key: QueryKey, call: (input: Input) => Promise<Result>, words: Words<Result>) {
+function useContentChange<Result, Input>(
+  key: QueryKey,
+  call: (input: Input) => Promise<Result>,
+  words: Words<Result>,
+  more: { readonly onError?: () => void } = {},
+) {
   const client = useQueryClient();
   const publish = usePublishAtOnce();
   return useChange(key, call, words, {
+    ...more,
     then: (result) => asksOf(result) === undefined && isAtOnce(client) && publish(),
   });
 }
@@ -764,12 +770,18 @@ export const useUntrust = () =>
     failed: "Could not take back your mark.",
     done: "Took back your mark.",
   });
-export const useEdit = () =>
-  useContentChange(FEED, feedFrom(api.edit), {
-    doing: "Saving your edit…",
-    failed: "Could not save your edit.",
-    done: "Saved your edit.",
-  });
+/** Signs the next version of something, where `key` has it. */
+function useEditOf<Result>(key: QueryKey, call: (input: Edit) => Promise<Result>) {
+  const client = useQueryClient();
+  return useContentChange(
+    key,
+    call,
+    { doing: "Saving your edit…", failed: "Could not save your edit.", done: "Saved your edit." },
+    // It is refused when there is a newer version than the page has.
+    { onError: () => void client.invalidateQueries({ queryKey: key }) },
+  );
+}
+export const useEdit = () => useEditOf(FEED, feedFrom(api.edit));
 /** An item to remove, by someone who saw what the verb would otherwise ask first. */
 interface Confirmed {
   readonly ref: string;
@@ -866,14 +878,18 @@ export const useCheckGhosts = () =>
     { mutationKey: GHOSTS },
   );
 /**
- * Reads a missing reply of a ghost's, and those above it. As a check, it
+ * Reads what is missing of a ghost's, and what is missing above it. As a check, it
  * changes nothing of yours. `then` runs also once the stand-in is out of the page.
  */
 export const useFindGhost = (then: (feed: Feed) => void) =>
   useChange(
     FEED,
     api.findGhost,
-    { doing: "Looking for the reply…", failed: "Could not look for the reply.", done: "Looked for the reply." },
+    {
+      doing: "Looking for what is missing…",
+      failed: "Could not look for what is missing.",
+      done: "Looked for what is missing.",
+    },
     { mutationKey: GHOSTS, then },
   );
 /** Reads an item that a link names. As a lookup of a reply, it changes nothing of yours. */
@@ -955,12 +971,7 @@ const groupsFrom =
   <Input>(call: (input: Input) => Promise<Partial<Groups>>) =>
   async (input: Input): Promise<Groups> => ({ groups: (await call(input)).groups ?? [] });
 
-export const useEditMessage = () =>
-  useContentChange(GROUPS, groupsFrom(api.edit), {
-    doing: "Saving your edit…",
-    failed: "Could not save your edit.",
-    done: "Saved your edit.",
-  });
+export const useEditMessage = () => useEditOf(GROUPS, groupsFrom(api.edit));
 export const useRemoveMessage = () =>
   useContentChange(
     GROUPS,

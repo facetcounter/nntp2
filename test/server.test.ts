@@ -655,6 +655,15 @@ before(async () => {
 
 after(() => child?.kill());
 
+test("the page has the icon of the site", async () => {
+  const page = await (await fetch(`${base}/`)).text();
+  const href = /<link rel="icon" href="([^"]+)"/.exec(page)?.[1];
+  assert.ok(href, "the page names an icon");
+  const icon = await fetch(new URL(href, `${base}/`));
+  assert.match(icon.headers.get("content-type")!, /^image\/svg\+xml/);
+  assert.equal(await icon.text(), fs.readFileSync(path.join(root, "site/public/favicon.svg"), "utf8"));
+});
+
 test(
   "an update replaces the running server with the new code, in the same process and on the same port",
   notOnWindows("the app cannot update itself on Windows"),

@@ -217,7 +217,10 @@ export interface Threads {
   /** The events, which are in no thread either: those to come, the soonest first, and then those that are past. */
   readonly events: EventView[];
   readonly ghostContent: readonly GhostContent[];
-  /** Each stand-in in the threads, by the missing item: the post it is under. Each is `<public key>/<contentid>`. */
+  /**
+   * Each stand-in in the threads, by the missing item: the post it is under,
+   * or itself at the top of a thread. Each is `<public key>/<contentid>`.
+   */
   readonly standIns: ReadonlyMap<string, string>;
 }
 
@@ -279,6 +282,9 @@ export function buildFeed(
  *
  * A thread whose top is missing and was written by a ghost is left out, unless
  * something in it is yours. What connections wrote in it is in `ghostContent`.
+ * The top of one that stays is a stand-in, when something public answers it or
+ * reacts to it. What only private items answer may be private itself, and is
+ * never looked for.
  *
  * A missing reply by a ghost is a stand-in under a post instead, when public
  * answers to it by you or a connection say that it is in the thread of that
@@ -389,6 +395,8 @@ export function buildThreads(
   /** By each offer and each event, the thread that it starts. */
   const offered = new Map<string, ThreadView>();
   const ghostContent: GhostContent[] = [];
+  /** The stand-ins at the top of a thread. */
+  const tops = new Set<string>();
 
   const reactionViews = (id: string): ReactionView[] =>
     [...(reactions.get(id) ?? new Map<string, Set<string>>())]
@@ -473,8 +481,9 @@ export function buildThreads(
     if (content === undefined) {
       const [author] = id.split("/") as [string];
       const name = names.get(author);
-      const ghost =
-        answeredBy === undefined ? undefined : (options.standIn?.(id, answeredBy) ?? { located: false, earlier: true });
+      const known = answeredBy && (options.standIn?.(id, answeredBy) ?? { located: false, earlier: true });
+      const ghost: StandInView | undefined =
+        known !== undefined && tops.has(id) ? { ...known, earlier: false, top: true } : known;
       return {
         missing: {
           ref: id,
@@ -500,6 +509,16 @@ export function buildThreads(
     if (content !== undefined) return Date.parse(content.earliest.created);
     return Math.min(...(children.get(id) ?? []).filter(isPublic).map(madeAt));
   };
+
+  /** Whether what is missing at the top of a thread is a stand-in there, with `under` as the replies to it. */
+  const isTop = (id: string, under: readonly string[]): boolean =>
+    options.roots === undefined &&
+    !shown.has(id) &&
+    isGhost(id.split("/")[0]!) &&
+    // One in a post's thread already has only private answers left. A removed vote shows its count.
+    !standIns.has(id) &&
+    !options.motions?.has(id) &&
+    (under.some(isPublic) || (reactionItems.get(id) ?? []).some((reaction) => reaction.to === undefined));
 
   /** The replies to `id` that are in no thread yet, oldest first. One that is in a thread is where a loop closes. */
   const repliesTo = (id: string): string[] =>
@@ -530,7 +549,10 @@ export function buildThreads(
       const replies: ThreadView[] = [];
       // What is private stays with the ghost, out of this thread.
       const under = standIn ? repliesTo(id).filter(isPublic) : repliesTo(id);
-      const answeredBy = standIn ? [...new Set(under.map((child) => shown.get(child)!.latest.key.author))] : undefined;
+      const isAtTop = id === root && isTop(id, under);
+      if (isAtTop) tops.add(id);
+      const answeredBy =
+        standIn || isAtTop ? [...new Set(under.map((child) => shown.get(child)!.latest.key.author))] : undefined;
       siblings.push(threadView(id, replies, shownVersion, answeredBy));
       if (standIn) {
         for (const child of under) {
@@ -552,7 +574,10 @@ export function buildThreads(
     }
     if (!shown.has(root) && isGhost(root.split("/")[0]!)) {
       for (const item of all) if (connections.has(item.key.author)) ghostContent.push({ item, top: root });
-      if (options.roots === undefined && !all.some((item) => item.key.author === me)) return;
+      if (options.roots === undefined && !all.some((item) => item.key.author === me)) {
+        tops.delete(root);
+        return;
+      }
     }
     const content = shown.get(root);
     // Whoever asks for the threads of some roots gets each of them, also one that is an offer or an event.
@@ -580,6 +605,7 @@ export function buildThreads(
           },
         };
       });
+    const allStandIns = new Map([...standIns, ...[...tops].map((id) => [id, id] as const)]);
     const clock = options.clock ?? Date.now();
     const listed = (feed: "offers" | "events") =>
       [...offered]
@@ -646,7 +672,7 @@ export function buildThreads(
           ...(takesEvents(kind) ? { dates: ofOffer.get(id) ?? [] } : {}),
         };
       });
-    return { threads: roots.map((r) => r.thread), photos, offers, events, ghostContent, standIns };
+    return { threads: roots.map((r) => r.thread), photos, offers, events, ghostContent, standIns: allStandIns };
   };
 
   if (options.roots !== undefined) {
@@ -922,6 +948,30 @@ export function repliesUnder(post: string, items: readonly Item[], theirs: reado
   const found = new Set<string>([post]);
   for (const id of found) for (const child of children.get(id) ?? []) found.add(child);
   return theirs.filter((item) => found.has(contentKey(item.key)));
+}
+
+/**
+ * Whether `author` wrote or reacted to anything under `top`, at any depth, as
+ * a thread shows it. `top` is `<public key>/<contentid>`, and need not be in `items`.
+ */
+export function isInThread(author: string, top: string, items: readonly Item[]): boolean {
+  const answers = Map.groupBy(
+    items.filter(
+      (item) =>
+        item.refs.length > 0 &&
+        ![isSealed, isAcknowledgement, isTrustmark, isAnswer, isVote, isResult].some((is) => is(item)),
+    ),
+    (item) => contentKey(item.refs[0]!),
+  );
+  // A loop closes where an answer is found already.
+  const found = new Set([top]);
+  for (const id of found) {
+    for (const { key } of answers.get(id) ?? []) {
+      if (key.author === author) return true;
+      found.add(contentKey(key));
+    }
+  }
+  return false;
 }
 
 /** What a follower's profile calls someone, from the `connection` line it has for them. */

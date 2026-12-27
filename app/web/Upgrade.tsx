@@ -28,14 +28,15 @@ export function Upgrade() {
       <ErrorText error={upgrade.error} />
       <Actions>
         <Button
-          onClick={({ currentTarget: button }) =>
+          onClick={({ currentTarget: button }) => {
+            if (upgrade.isPending) return;
             // Nothing here is left once it is done. `ErrorText` shows an error.
             void upgrade.mutateAsync().then(
               () => moveFocus(button, content()),
               () => undefined,
-            )
-          }
-          disabled={upgrade.isPending}
+            );
+          }}
+          aria-disabled={upgrade.isPending}
         >
           Upgrade
         </Button>

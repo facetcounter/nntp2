@@ -33,8 +33,9 @@ test("it says what changed and in how many files, and the button upgrades once",
   vi.mocked(api.upgrade).mockReturnValue(answer.promise);
   const button = screen.getByRole<HTMLButtonElement>("button", { name: "Upgrade" });
   await user.click(button);
-  await waitFor(() => expect(button.disabled).toBe(true));
+  await waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("true"));
   await user.click(button);
+  expect(document.activeElement, "it keeps the focus while it runs").toBe(button);
   answer.resolve(unpublished());
   await waitFor(() => expect(section()).toBeNull());
   expect(api.upgrade).toHaveBeenCalledTimes(1);

@@ -876,7 +876,7 @@ An event says that something happens at a time, and asks who is coming.
    the words.
 7. **A private event will be for a list of people**, as a group of messages
    is: only they see it, and only they see who is coming. That is a
-   [stub](plans/todo/private-events.md) so far, and an event is public until
+   [plan](plans/ready/private-events.md) so far, and an event is public until
    it is built.
 
 "Events" and "Answers" in the [format](docs/format.md#events) have the rules.
@@ -1082,7 +1082,8 @@ Your connections talk with people you do not follow. Nothing of those
 people's is fetched or shown until you ask.
 
 1. A thread whose top is missing, and was written by a ghost, is not in the
-   feed. One that holds anything of yours stays, and so does one whose missing
+   feed. One that holds anything of yours stays, with a stand-in at the top:
+   see "At the top of a thread", below. So does one whose missing
    top is yours or a connection's: that was removed, or is not fetched yet.
 2. A connection's answer to a ghost's reply that you do not have shows in the
    thread it is in, under a stand-in for the missing reply, when the answer
@@ -1155,6 +1156,28 @@ phil   Which newsreader do you use?
    leads to another thread, the answers go there with it: the chain decides,
    not the header. It stays until "Hide ghosts" on the post, or until the app
    stops.
+
+#### At the top of a thread
+
+You answer Phil under Brian's post, or stop following Brian after you wrote
+under one. The thread stays in your feed because something in it is yours.
+
+```
+👻 Something by someone you do not follow: brianKantor, as phil follows them   [Look for it]
+ └ phil   I'll be there.
+    └ you   Me too.
+```
+
+1. The placeholder at the top is a stand-in too. It says "Something" because
+   nobody can say whether a post is missing there or a reply.
+2. "Look for it" works as in a thread. If it finds a reply, it goes on up, and
+   the next missing one is the new top.
+3. A photo, an offer or an event of a ghost's is not shown. The stand-in then
+   says that it is one of those.
+4. What it found shows until "Hide ghosts", until the app stops, or until
+   nothing in the thread is yours.
+5. When only private items answer what is missing, it may be private too. The
+   placeholder is then a plain one, and nothing looks for it.
 
 ## Implementation plan
 
@@ -1336,7 +1359,7 @@ nntp2 feed search <words>... [--kind <kind>] [--by <name or public key>] [--tag 
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
 nntp2 ghost preview <public key>               copy the repository of one of those, and show their posts
 nntp2 ghost check <ref>                        look for their replies to a connection's post
-nntp2 ghost find <ref>                         read a missing reply of theirs that stands in a thread
+nntp2 ghost find <ref>                         read a missing post or reply of theirs that stands in a thread
 nntp2 group list                               show your messages, by the people they are between
 nntp2 group pull                               read the people in your groups whom you do not follow
 nntp2 group set --with <who>... --title <title>
@@ -1628,7 +1651,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    versions, the `type` and every `ref`, each image that the new text still
    shows, and the title unless you give `--title`; `--title ""` removes it.
    The text comes from `-m` or standard input. A reaction cannot be edited. It says that anyone who fetched an
-   earlier version may keep it. An edit of a private post is for the same
+   earlier version may keep it. When the reference names a version and there is
+   a newer one, it refuses and saves nothing. An edit of a private post is for the same
    people. When you no longer have the encryption key of one, it names them and
    refuses, unless you give `--leave-out`. To change who can read a post,
    remove it and write another.
@@ -1698,7 +1722,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     read it. One that is not for you is left out. `👻` after a connection's name
     says that they answer people you do not follow, with how many of them they
     answered in the last fetch. A stand-in is a line that starts with `👻` and
-    says whose the missing reply is. The last line names the connections who have moved, and
+    says whose the missing reply or post is. The last line names the connections who have moved, and
     `connection pull` ends with it too.
 
     `feed search` looks for words in the same content and in your messages, as
@@ -1715,7 +1739,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     `ghost check` takes a public post of a connection's, says how many
     repositories it could read, and prints the thread with `👻` before the
     author of each reply it found. Only that run shows them. `ghost find` takes
-    the missing reply of a stand-in, and prints its thread with what it found,
+    what is missing at a stand-in, and prints its thread with what it found,
     or why it found nothing.
 15. `connection find` shows whom you could add. For an address, it reads the
     profile there. For a GitHub username, it lists the account's repositories

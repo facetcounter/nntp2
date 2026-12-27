@@ -39,6 +39,8 @@ export function Thread(props: {
   actions: FeedActions;
   parentVersion?: number;
   hidden?: boolean;
+  /** On the page of a ghost, whose copy is what shows: there is nothing to check or to hide. */
+  onGhostPage?: boolean;
 }) {
   const { thread, depth, actions, parentVersion } = props;
   // Respond to the version shown. A placeholder has no version to give.
@@ -49,6 +51,12 @@ export function Thread(props: {
   // Whether a link or a search led to this item.
   const { opened, spot } = useOpened<HTMLDivElement>(thread.item?.key);
   const isItem = thread.item !== undefined;
+  // "Hide ghosts" puts the stand-in back, and what was said of the reply is not so any more.
+  const [wasItem, setWasItem] = useState(isItem);
+  if (wasItem !== isItem) {
+    setWasItem(isItem);
+    if (!isItem) setLooked(undefined);
+  }
   const what = thread.motion !== undefined ? "motion" : depth === 0 ? "post" : "reply";
   // Here and not beside the item, so that editing it leaves a reply that is being written under it.
   const own = useOwn(thread.item, what === "post", actions);
@@ -88,7 +96,9 @@ export function Thread(props: {
         {thread.item !== undefined && !thread.item.mine && !thread.item.ghost && thread.motion === undefined && (
           <Trustmark item={thread.item} what={depth === 0 ? "post" : "reply"} marks={thread.trustmarks} />
         )}
-        {depth === 0 && thread.item !== undefined && <CheckGhosts post={thread.item} ghosts={hasGhosts(thread)} />}
+        {depth === 0 && !props.onGhostPage && (
+          <CheckGhosts top={thread.item ?? thread.missing!} ghosts={hasGhosts(thread)} />
+        )}
         {thread.item !== undefined && (
           <Acknowledgements item={thread.item} acknowledgements={thread.acknowledgements} />
         )}

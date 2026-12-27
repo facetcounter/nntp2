@@ -196,6 +196,10 @@ the copies, `src/ghosts.ts` says whose, and `buildThreads` in `src/feed.ts` deci
    or a connection, and only while the chain of `ref` headers has a gap. Never
    let a `thread` move something whose chain is whole, and never take one from a
    ghost's item: a stranger could put anything in any thread.
+9. What a ghost wrote that is missing at the top of a thread is a stand-in only
+   while something of the user's is in the thread and something public answers
+   it or reacts to it. `withReplies` in `src/verbs/feed.ts` drops what a lookup
+   found there once nothing of the user's is left.
 
 ## Groups
 

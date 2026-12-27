@@ -8,7 +8,7 @@ import { PUBLIC_KEY } from "../keys.ts";
 import { connectionsCalled, dirName } from "../profile.ts";
 import { followedSince } from "../since.ts";
 import type { Ref } from "../ref.ts";
-import type { Feed, GhostPosts, Ghosts } from "../views.ts";
+import type { Feed, GhostPosts, Ghosts, ThreadView } from "../views.ts";
 import { feedOf, type Library, readLibrary, threadsOf } from "./feed.ts";
 import { isEventIn } from "./event.ts";
 import { onlyFields, refField, trimmedField } from "./input.ts";
@@ -123,7 +123,7 @@ export const ghostCheck = defineVerb<{ ref: Ref }, Feed>({
 });
 
 /**
- * Reads a missing reply by a ghost, which stands in a thread, from its
+ * Reads a missing reply or post by a ghost, which stands in a thread, from its
  * author's repository, and each missing one above it, up to the post. Uses
  * the network. What it finds is in every feed that this process builds from
  * then on. See "Look for it" under "Ghosts" in the README.
@@ -145,7 +145,7 @@ export const ghostFind = defineVerb<{ ref: Ref }, Feed>({
     } = await threadsOf(paths);
     // Only what the feed shows, so that a page cannot have the app read any address it likes.
     const post = standIns.get(missing);
-    if (post === undefined) throw new NotFound("there is no stand-in for that reply in your feed");
+    if (post === undefined) throw new NotFound("there is no stand-in for that in your feed");
     const here = new Set(items.map((item) => contentKey(item.key)));
     const lookup = await lookFor(missing, post, {
       has: (id) => here.has(id),
@@ -158,13 +158,25 @@ export const ghostFind = defineVerb<{ ref: Ref }, Feed>({
   },
 });
 
+/** `<public key>/<contentid>` of what a thread starts with. */
+const idOf = ({ item, missing }: ThreadView): string => missing?.ref ?? item!.key.split("/", 2).join("/");
+
 /**
  * Forgets what a check of a post found, and what lookups in its thread found,
  * and gives the feed without it. For the server, which is what remembers.
  */
 export async function hideGhosts(paths: Paths, given: unknown): Promise<Feed> {
   const post = contentKey(refField(given));
+  const { threads } = (await threadsOf(paths)).built;
+  const thread = threads.find((t) => idOf(t) === post);
+  const shown = new Set<string>();
+  const next = thread === undefined ? [] : [thread];
+  for (let t = next.pop(); t !== undefined; t = next.pop()) {
+    shown.add(idOf(t));
+    // Not `push(...)`: a stranger decides how many replies there are.
+    for (const reply of t.replies) next.push(reply);
+  }
   keepCheck(paths.meDir, post, undefined);
-  forgetLookups(paths.meDir, post);
+  forgetLookups(paths.meDir, post, shown);
   return feedOf(paths);
 }
