@@ -35,7 +35,17 @@ The user said these on 2026-12-26.
    `connection`, `member` and `voter` line and each body is.
 4. The exact characters that a line of text and a text may hold. The research
    is in `runs/ui-review/sanitizers-characters.md` in the development
-   context, once it is done.
+   context. It gives lists of code points, so that two readers on different
+   versions of Unicode agree, and ends with 17 questions, each with a
+   recommendation. Four of them cost honest writers something:
+   1. U+200B, the zero width space, is refused, though Khmer, Burmese and Lao
+      text often holds it. Recommended: refused.
+   2. The direction marks U+200E, U+200F and U+061C are allowed only on a
+      line with a right-to-left letter. Recommended: so.
+   3. A tag and a name hold no joiner, so a Persian tag cannot hold U+200C.
+      Recommended: so, for now.
+   4. A tag and a name are in one script, as a rule of the format.
+      Recommended: so.
 5. How a tag and a name in any script are written so that the same word is
    the same bytes, and how a name that looks like another is found.
 6. That a handle in another script makes a profile invalid for a reader of
