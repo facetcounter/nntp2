@@ -96,7 +96,7 @@ with its test beside it.
 
 | Piece                | What it is                                               |
 |----------------------|----------------------------------------------------------|
-| `Section`            | A label with a line after it, and its actions at the end of the line. The label is a heading, of the `level` that its place in the page asks for |
+| `Section`            | A label with a line after it, and its actions at the end of the line. The label is a heading, of the `level` that its place in the page asks for. `under` is what is said about the label, straight under it |
 | `Rows`, `Row`        | A list with a line between rows. A row has a start, an end, and what is under it. `ordered` is for a list in order of time |
 | `Meta`               | One line in monospace: who, when, and what else is true  |
 | `Actions`            | A line of controls, which wraps                          |

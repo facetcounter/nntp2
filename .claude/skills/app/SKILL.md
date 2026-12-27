@@ -371,7 +371,10 @@ What a user sees is under "The page of messages" in the
    first finds the people whom the second brought word of. `useFetchAll` does.
    A fetch is no change to the groups as far as `useGroupsBusy` goes, so the
    user can send while one runs.
-6. Do not move the focus or the page when a fetch brings messages. `Operations`, at
+6. Change the title of a group only when the user presses Return in the box that
+   its heading opens, `app/web/useGroupTitle.ts`. It is a message, so the
+   question of rule 1 comes before it too.
+7. Do not move the focus or the page when a fetch brings messages. `Operations`, at
    the foot of the left column, says how many came.
 
 ## Photos

@@ -190,6 +190,13 @@ export function personName({ publicKey, name, followed }: PersonView): string {
 export const groupName = ({ people }: Pick<GroupView, "people">): string =>
   new Intl.ListFormat("en").format(people.map(personName));
 
+/** What to show a group under: the title that its messages give it, or its people when it has none. */
+export const groupLabel = (group: Pick<GroupView, "people" | "title">): string => group.title ?? groupName(group);
+
+/** What someone did who changed the title of a group. The title is theirs, as they wrote it. `mine` is for the user. */
+export const titleChange = (title: string, name: string, mine: boolean): string =>
+  mine ? `You changed the group's title to: ${title}` : `${name} changed the group's title to: ${title}`;
+
 /** Said once a message made a new group, so that a slip in the list of people does not go unseen. */
 export const startsGroup = (group: Pick<GroupView, "people">): string =>
   `This starts a group with ${groupName(group)}.`;

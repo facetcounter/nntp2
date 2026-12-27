@@ -24,3 +24,12 @@ test("a script can move the focus to its label when it is given a ref", () => {
   heading.current!.focus();
   expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Connections" }));
 });
+
+test("what is said about the label is between it and the rest", () => {
+  show(
+    <Section label="Bike trip" under={<p>brianKantor</p>}>
+      <p>The rest</p>
+    </Section>,
+  );
+  expect(screen.getByText("The rest").parentElement!.textContent).toBe("Bike tripbrianKantorThe rest");
+});

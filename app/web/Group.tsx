@@ -1,18 +1,21 @@
 /** One group: who is in it, its messages, and a box to write the next one in. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { setLineField } from "../../src/connectionline.ts";
-import { GROUP_NOTE, groupName, personName, PRIVATE_WARNING, STOP_NOTE } from "../../src/privacy.ts";
+import { GROUP_NOTE, groupLabel, personName, PRIVATE_WARNING, STOP_NOTE } from "../../src/privacy.ts";
 import type { GroupView, MessageView, PersonView } from "../types.ts";
 import { AskFirst } from "./AskFirst.tsx";
 import { useAskFirst } from "./useAskFirst.ts";
 import { AddConnection } from "./Connections.tsx";
 import { moveFocus } from "./focus.ts";
+import { GroupTitle, TitleChange, UnderTitle } from "./GroupTitle.tsx";
 import { everyVersion, sameItem } from "./itemKey.ts";
 import { Markdown } from "./Markdown.ts";
 import { Own } from "./Own.tsx";
 import { useAtOnce, useGroupsBusy, useResumeGroup, useSend, useStopGroup } from "./queries.ts";
+import { useGroupTitle } from "./useGroupTitle.ts";
 import { useMessageActions } from "./useMessageActions.ts";
 import { useOpened } from "./useOpened.ts";
+import type { OwnActions } from "./useOwn.ts";
 import { useOpenItem } from "./usePage.ts";
 import { type Start, useStart, withWords } from "./useStart.ts";
 import { Act } from "./ui/Act.tsx";
@@ -36,6 +39,7 @@ export function Group(props: { group: GroupView; shown: boolean; start?: Start |
   const { group, shown, start } = props;
   const { people, messages, reading, warnings } = group;
   const { actions, notice, error, heading } = useMessageActions();
+  const titling = useGroupTitle(group);
   /** Whom "Add connection" is open for. */
   const [adding, setAdding] = useState<PersonView>();
   const names = new Map(people.map((p) => [p.publicKey, personName(p)]));
@@ -48,10 +52,11 @@ export function Group(props: { group: GroupView; shown: boolean; start?: Start |
   };
   return (
     <Section
-      label={groupName(group)}
+      label={<GroupTitle group={group} titling={titling} />}
+      under={<UnderTitle group={group} titling={titling} />}
       heading={heading}
       hidden={!shown}
-      aria-label={groupName(group)}
+      aria-label={groupLabel(group)}
       data-testid="group"
     >
       <Rows aria-label="Who is in it, besides you">
@@ -87,9 +92,7 @@ export function Group(props: { group: GroupView; shown: boolean; start?: Start |
           <Rows ordered aria-label="Messages">
             {messages.map((m) => (
               <Entry key={everyVersion(m)} message={m}>
-                <Own item={m} what="message" actions={actions}>
-                  <Message message={m} name={names.get(m.author)} />
-                </Own>
+                <Sent message={m} name={names.get(m.author)} actions={actions} />
               </Entry>
             ))}
           </Rows>
@@ -118,6 +121,25 @@ function Entry({ message, children }: { message: MessageView; children: React.Re
         {children}
       </div>
     </li>
+  );
+}
+
+/** One message, with what can be done to your own. A change of the title is a line, and has no "Edit". */
+function Sent(props: { message: MessageView; name: string | undefined; actions: OwnActions }) {
+  const { message, name = "", actions } = props;
+  const { groupTitle } = message;
+  if (groupTitle !== undefined) {
+    const { key, mine, sent } = message;
+    return (
+      <Own item={{ key, mine, ...(sent === undefined ? {} : { sent }) }} what="title" actions={actions}>
+        <TitleChange message={{ ...message, groupTitle }} name={name} />
+      </Own>
+    );
+  }
+  return (
+    <Own item={message} what="message" actions={actions}>
+      <Message message={message} name={name} />
+    </Own>
   );
 }
 

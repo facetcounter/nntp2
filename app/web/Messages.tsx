@@ -1,9 +1,10 @@
 /** The page of messages: your groups, and beside them the one that is open, or a new message. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { GROUP_NOTE, groupName, PRIVATE_WARNING } from "../../src/privacy.ts";
+import { GROUP_NOTE, groupLabel, PRIVATE_WARNING } from "../../src/privacy.ts";
 import type { GroupView } from "../types.ts";
 import { content, moveFocus } from "./focus.ts";
 import { Group } from "./Group.tsx";
+import { People } from "./GroupTitle.tsx";
 import { useAtOnce, useFeed, useGroups } from "./queries.ts";
 import { PersonBox } from "./Readers.tsx";
 import { sameItem } from "./itemKey.ts";
@@ -108,10 +109,11 @@ function GroupList(props: { groups: readonly GroupView[]; open: string | undefin
         key={g.id}
         start={
           <Act href={groupPage(g.id)} aria-current={g.id === open ? "page" : undefined}>
-            {groupName(g)}
+            {groupLabel(g)}
           </Act>
         }
       >
+        {g.title !== undefined && <People people={g.people} />}
         {last !== undefined && (
           <Meta>
             <Time at={last} />

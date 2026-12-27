@@ -23,7 +23,7 @@ import {
   timeOf,
   titleField,
 } from "./input.ts";
-import { addressOf } from "./message.ts";
+import { addressOf } from "./envelope.ts";
 import { nameOf, ownKeyNotes } from "./readers.ts";
 import { defineVerb, NotFound, type Paths, publishedUser, readyUser, Refused, statusOf } from "./verb.ts";
 import { writeOwnItem } from "../own/items.ts";

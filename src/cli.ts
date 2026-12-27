@@ -64,7 +64,7 @@ import { feedSearch, feedShow } from "./verbs/feed.ts";
 import { fileGet, fileRemove } from "./verbs/file.ts";
 import { NO_ADDRESS } from "./ghosts.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./verbs/ghost.ts";
-import { groupList, groupPull, groupResume, groupStop } from "./verbs/group.ts";
+import { groupList, groupPull, groupResume, groupSet, groupStop } from "./verbs/group.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./verbs/item.ts";
 import { messageCreate } from "./verbs/message.ts";
@@ -675,12 +675,14 @@ function sayGhosts({ connection, ghosts }: Ghosts): void {
 /** Prints one group: who is in it, what is wrong, and its messages, each text with a bar before it. */
 function sayGroup(group: GroupView): void {
   say(`${groupName(group)}${group.reading ? "" : "  (not reading)"}`);
+  if (group.title !== undefined) say(`  title: ${group.title}`);
   for (const p of group.people) say(`  ${p.publicKey}  ${personName(p)}`);
   for (const w of group.warnings) say(`  warning: ${w}`);
   const names = new Map(group.people.map((p) => [p.publicKey, personName(p)]));
-  for (const { key, author, mine, created, edited, text, unpublished } of group.messages) {
+  for (const { key, author, mine, created, edited, text, groupTitle, unpublished } of group.messages) {
     const marks = [edited ? "  (edited)" : "", unpublished === true ? "  (not published yet)" : ""].join("");
     say(`\n  ${mine ? "you" : names.get(author)}  ${created}  ${key}${marks}`);
+    if (groupTitle !== undefined) say("  changed the group's title to:");
     for (const line of clean(text.trimEnd()).split("\n")) {
       for (const part of wrap(line, widthOf() - 4)) say(`  | ${part}`.trimEnd());
     }
@@ -1531,6 +1533,16 @@ const COMMANDS: readonly Command[] = [
   command(groupPull, {
     does: "read the people in your groups whom you do not follow; run connection pull first",
     print: sayGroups,
+  }),
+  command(groupSet, {
+    does: "change the title of the group with exactly these people, with a message that everyone in it gets",
+    options: { ...WITH, title: { type: "string" } },
+    usage: "--with <who>... --title <title>",
+    read({ with: who, title }, json) {
+      if (!json) say(`${PRIVATE_WARNING}\n`);
+      return Promise.resolve({ with: who, title });
+    },
+    print: saySigned,
   }),
   command(groupStop, {
     does: "stop reading the group with exactly these people",

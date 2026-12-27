@@ -9,6 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { loadIdentity } from "../src/keys.ts";
 import { isReaction, reactionEmoji } from "../src/item.ts";
+import { groupsOf } from "../src/message.ts";
 import { formatRef } from "../src/ref.ts";
 import { encryptionOf } from "../src/seal.ts";
 import { FORMAT } from "../src/signed.ts";
@@ -64,7 +65,7 @@ for (const version of versions) {
     assert.equal(reactionEmoji(reaction!), "👍");
     assert.deepEqual(
       sealed.map((i) => formatRef(i.key)),
-      [of("4", 1)],
+      [of("4", 1), of("5", 1), of("6", 1)],
     );
   });
 
@@ -74,7 +75,7 @@ for (const version of versions) {
       const encryption = await encryptionOf(who);
       const tree = await readTree(path.join(dir, String(version)), AUTHOR.publicKey, { encryption });
       assert.deepEqual([tree.problems, tree.sealed], [[], []]);
-      const secret = tree.items.at(-1)!;
+      const secret = tree.items.find((item) => item.title === "Between us")!;
       assert.deepEqual(
         [secret.title, new TextDecoder().decode(secret.body), secret.to, secret.refs.map(formatRef)],
         [
@@ -85,5 +86,19 @@ for (const version of versions) {
         ],
       );
     }
+  });
+
+  test(`a message in version ${version} of the format, and one that gives its group a title`, async () => {
+    const encryption = await encryptionOf(READER);
+    const tree = await readTree(path.join(dir, String(version)), AUTHOR.publicKey, { encryption });
+    const [group, ...rest] = await groupsOf(READER.publicKey, tree.items);
+    assert.deepEqual([group!.title, rest], ["Bike trip", []]);
+    assert.deepEqual(
+      group!.messages.map(({ latest }) => [new TextDecoder().decode(latest.body), latest.groupTitle]),
+      [
+        ["Shall we go?\n", undefined],
+        ["Bike trip", "Bike trip"],
+      ],
+    );
   });
 }

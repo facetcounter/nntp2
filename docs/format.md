@@ -476,9 +476,10 @@ what they publish. It is a private item whose inner `type` is
 `application/x-nntp2-message`. Its body is Markdown in UTF-8.
 
 Its **group** is its author and everyone in `to`, in any order. Two messages
-are in the same group when those people are the same. A group has no name, no
-owner and no id in any file, and nothing creates it but its first message.
-Another set of people is another group.
+are in the same group when those people are the same. A group has no owner and
+no id in any file, and nothing creates it but its first message. Another set
+of people is another group. A message can give its group a title, as
+"[The title of a group](#the-title-of-a-group)" says.
 
 ```
 nntp2: 1
@@ -530,6 +531,45 @@ Rules for readers:
    public key beside it, and verify every file. To find someone the user does
    not have as a connection, use what the user or a connection wrote. Anyone in
    a group can write any address and any time.
+
+#### The title of a group
+
+A message changes the title of its group when it has one more header inside,
+`group-title`. In everything else it is a message as above, and its body is the
+title and nothing else.
+
+```
+nntp2: 1
+type: application/x-nntp2-message
+member: key=<public key> location=https://github.com/philLapsley/philLapsley-nntp2.git
+member: key=<public key> location=https://github.com/brianKantor/brianKantor-nntp2.git
+group-title: Bike trip
+to: <public key>
+
+Bike trip
+```
+
+A title is one line of UTF-8 with no control characters (the Unicode category
+Cc). Without the white space at its ends it is 1 to 80 Unicode code points.
+
+Rules for readers:
+
+1. Ignore a `group-title` that is anything else, or that is there more than
+   once. The message is then an ordinary one, and shows its body.
+2. Show a message that changes the title as a line that says so, with who
+   wrote it, and never show its body. A reader that does not know the header
+   shows the body, which is the title.
+3. The title of a group is that of the message with the latest `created`, as a
+   moment in time, among those that change it, are there and verify. Of each
+   message, the highest version counts, with its own `created`. Of two at the
+   same time, the one whose item key is greater as text counts. An item key
+   starts with the public key of its author. Every reader with the same
+   messages then has the same title.
+4. A group with no such message has no title. Name it by its people.
+
+Anyone in the group can change the title. `created` is their claim, so someone
+can write a later time and keep a title in place. To take a title back, remove
+the message: the title is then what rule 3 gives without it.
 
 ### Votes
 

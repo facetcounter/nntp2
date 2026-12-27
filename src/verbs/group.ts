@@ -1,16 +1,20 @@
 /** Groups: the people that messages are sent to, and reading what they wrote. See "Messages" in docs/format.md. */
 import { type Circle, groupViews, peopleOf, pullMembers } from "../groups.ts";
 import { PUBLIC_KEY } from "../keys.ts";
-import { groupId, type Group } from "../message.ts";
+import { groupId, groupTitleProblem, type Group } from "../message.ts";
 import { votersToRead } from "../motions.ts";
+import { writeOwnItem } from "../own/items.ts";
 import { setStopped } from "../own/stopped.ts";
 import { groupName } from "../privacy.ts";
 import { connectionsCalled } from "../profile.ts";
+import { formatRef } from "../ref.ts";
 import { MAX_READERS } from "../seal.ts";
-import type { Groups } from "../views.ts";
+import type { Groups, TitledGroup } from "../views.ts";
+import { envelopeOf } from "./envelope.ts";
 import { circleWith, readLibrary } from "./feed.ts";
-import { field, nothing, onlyFields } from "./input.ts";
-import { defineVerb, NotFound, type Paths, Refused } from "./verb.ts";
+import { field, nothing, onlyFields, stringField } from "./input.ts";
+import { ownKeyNotes } from "./readers.ts";
+import { defineVerb, NotFound, type Paths, publishedUser, Refused } from "./verb.ts";
 
 /** The user's groups, from what is on disk. No network. */
 export async function circleOf(paths: Paths): Promise<Circle> {
@@ -54,6 +58,15 @@ export async function groupWith({ groups }: Circle, people: readonly string[]): 
   return groups.find((group) => group.id === id);
 }
 
+/** The group of exactly `people`. Refuses when the user can see no message in it: nothing else makes a group. */
+async function knownGroup(circle: Circle, people: readonly string[]): Promise<Group> {
+  const group = await groupWith(circle, people);
+  if (group === undefined) {
+    throw new NotFound(`you have no messages with exactly ${groupName({ people: peopleOf(circle, people) })}`);
+  }
+  return group;
+}
+
 /** Refuses when the user does not read the group: they would not see an answer. */
 export function refuseStopped(circle: Circle, group: Group | undefined): void {
   if (group !== undefined && circle.stopped.has(group.id)) {
@@ -86,6 +99,41 @@ export const groupPull = defineVerb<void, Groups>({
   },
 });
 
+/** Gives a group a title, with a message that says so to everyone in it. The latest one holds, whoever wrote it. */
+export const groupSet = defineVerb<{ with: string[]; title: string }, TitledGroup>({
+  thing: "group",
+  action: "set",
+  changes: true,
+  publishes: "content",
+  input(given) {
+    onlyFields(given, "with", "title");
+    const title = stringField(given, "title")?.trim();
+    if (title === undefined) throw new Refused("say what the title is (--title <title>)");
+    const problem = groupTitleProblem(title);
+    if (problem !== undefined) throw new Refused(problem);
+    return { with: withField(given), title };
+  },
+  async run(paths, { with: who, title }) {
+    const user = await publishedUser(paths);
+    const circle = await circleOf(paths);
+    const people = peopleCalled(circle, who);
+    const group = await knownGroup(circle, people);
+    refuseStopped(circle, group);
+    const key = await writeOwnItem(paths.meDir, user.identity, {
+      ...(await envelopeOf(paths, circle, people)),
+      groupTitle: title,
+      body: new TextEncoder().encode(title),
+    });
+    const notes = await ownKeyNotes(user);
+    return {
+      key: formatRef(key),
+      group: group.id,
+      ...(notes.length === 0 ? {} : { notes }),
+      ...(await groupsNow(paths)),
+    };
+  },
+});
+
 const choose = (stopped: boolean) =>
   defineVerb<{ with: string[] }, Groups>({
     thing: "group",
@@ -99,10 +147,7 @@ const choose = (stopped: boolean) =>
     async run(paths, { with: who }) {
       const circle = await circleOf(paths);
       const people = peopleCalled(circle, who);
-      const group = await groupWith(circle, people);
-      if (group === undefined) {
-        throw new NotFound(`you have no messages with exactly ${groupName({ people: peopleOf(circle, people) })}`);
-      }
+      const group = await knownGroup(circle, people);
       await setStopped(paths.meDir, group.id, stopped);
       return groupsNow(paths);
     },

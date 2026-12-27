@@ -20,6 +20,7 @@ const ASK = {
   reply: "Remove this reply?",
   message: "Remove this message?",
   motion: "Remove this vote?",
+  title: "Remove this change of the title?",
 };
 type What = keyof typeof ASK;
 type Owning = ReturnType<typeof useOwn>;

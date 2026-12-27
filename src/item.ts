@@ -25,7 +25,15 @@ import { ANSWER_WORDS, answerProblem, answerWord, isAnswer, knownAnswer } from "
 import { checkEvent, isLater } from "./events.ts";
 import { FILE_NAME, MAX_IMAGES } from "./image.ts";
 import { type Bytes, type Identity, toHex } from "./keys.ts";
-import { checkMessage, formatMember, isMessage, type Member, MESSAGE_TYPE } from "./message.ts";
+import {
+  checkMessage,
+  formatMember,
+  groupTitleIn,
+  groupTitleProblem,
+  isMessage,
+  type Member,
+  MESSAGE_TYPE,
+} from "./message.ts";
 import { checkOffer, isOfferWord } from "./offers.ts";
 import { checkPhoto, isFeed } from "./photos.ts";
 import { checkSealed, isSealed, openContent, PRIVATE_TYPE, type Reader, sealContent } from "./private.ts";
@@ -101,6 +109,8 @@ export interface Item {
   readonly to?: readonly string[];
   /** Set on a message: where its author and each person in `to` publish, as the author says. */
   readonly members?: readonly Member[];
+  /** Set on a message that changes the title of its group: the new one. See "The title of a group" in docs/format.md. */
+  readonly groupTitle?: string;
   /** Set on an acknowledgement or a confirmation. See "Acknowledgements" in docs/format.md. */
   readonly acknowledgement?: Acknowledgement;
   /** Set on a motion, a vote and a result: what it says besides what any item says. See "Votes" in docs/format.md. */
@@ -144,6 +154,8 @@ export interface NewItem {
   readonly readers?: readonly Reader[];
   /** Makes it a message, which has readers and no `type` of its own. One for the author and one for each reader. */
   readonly members?: readonly Member[];
+  /** Makes a message change the title of its group. The body is then this title, and nothing else. */
+  readonly groupTitle?: string;
   /** Makes it a motion, a vote or a result, each of which has its own `type`. See "Votes" in docs/format.md. */
   readonly motion?: MotionFields;
   readonly vote?: VoteFields;
@@ -322,6 +334,15 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
       body: item.body,
     });
   } else if (item.members !== undefined) throw new Error("only a message has members");
+  if (item.groupTitle !== undefined) {
+    if (!isMessage({ type })) throw new Error("only a message changes the title of a group");
+    // A reader would show it as an ordinary message, which is not what its author asked for.
+    const problem = groupTitleProblem(item.groupTitle);
+    if (problem !== undefined) throw new Error(problem);
+    if (new TextDecoder().decode(item.body) !== item.groupTitle) {
+      throw new Error("the body of a message that changes a title is that title");
+    }
+  }
   if (isSealed({ type })) throw new Error("make an item private with its readers, not its type");
   // Parsing the key back catches a bad id or version before anything is signed.
   if (parseRef(formatRef(key))?.version !== key.version) {
@@ -411,6 +432,7 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (item.ends !== undefined) headers.push({ key: "ends", value: item.ends });
   if (item.cancelled === true) headers.push({ key: "cancelled", value: "yes" });
   for (const value of members) headers.push({ key: "member", value });
+  if (item.groupTitle !== undefined) headers.push({ key: "group-title", value: item.groupTitle });
   headers.push(...votingHeaders(item));
   checkVoting(key, type, item, headers);
   if (item.readers === undefined) {
@@ -502,6 +524,7 @@ function contentOf(
   | "cancelled"
   | "body"
   | "members"
+  | "groupTitle"
   | "motion"
   | "vote"
   | "result"
@@ -528,6 +551,7 @@ function contentOf(
         body: content.body,
       })
     : undefined;
+  const groupTitle = members === undefined ? undefined : groupTitleIn(values(content, "group-title"));
   const parts = { key, to, title, refs, files: values(content, "file"), body: content.body, content };
   const motion = isMotion({ type }) ? checkMotion(parts) : undefined;
   const vote = isVote({ type }) ? checkVote(parts) : undefined;
@@ -582,6 +606,7 @@ function contentOf(
     ...(alone("cancelled") === "yes" ? { cancelled: true as const } : {}),
     body: content.body,
     ...(members === undefined ? {} : { members }),
+    ...(groupTitle === undefined ? {} : { groupTitle }),
     ...(motion === undefined ? {} : { motion }),
     ...(vote === undefined ? {} : { vote }),
     ...(result === undefined ? {} : { result }),

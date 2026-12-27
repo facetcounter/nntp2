@@ -57,6 +57,14 @@ const { name, bytes } = await cleanImage(IMAGES.png);
 await save(`files/${name}`, bytes);
 
 const post = { author: identity.publicKey, id: "1".repeat(32) };
+/** A message is from its author to Phil. */
+const toPhil = {
+  readers: [{ publicKey: phil.publicKey, encryptKey: (await encryptionOf(phil)).encryptKey }],
+  members: [
+    { publicKey: identity.publicKey, location: "https://example.com/facetcounter-test-nntp2.git" },
+    { publicKey: phil.publicKey, location: "https://example.com/philLapsley-nntp2.git" },
+  ],
+};
 const items: (NewItem & { id: string })[] = [
   {
     id: post.id,
@@ -81,7 +89,15 @@ const items: (NewItem & { id: string })[] = [
     title: "Between us",
     refs: [post],
     body: text("Only two of us can read this.\n"),
-    readers: [{ publicKey: phil.publicKey, encryptKey: (await encryptionOf(phil)).encryptKey }],
+    readers: toPhil.readers,
+  },
+  { id: "5".repeat(32), created: "2026-12-14T09:06:00.000Z", body: text("Shall we go?\n"), ...toPhil },
+  {
+    id: "6".repeat(32),
+    created: "2026-12-14T09:07:00.000Z",
+    body: text("Bike trip"),
+    groupTitle: "Bike trip",
+    ...toPhil,
   },
 ];
 for (const item of items) await save(`${item.id}/${item.version ?? 1}.txt`, (await writeItem(identity, item)).raw);

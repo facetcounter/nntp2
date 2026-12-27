@@ -94,6 +94,11 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     read out as pressed. Press "No": "Yes" is no longer pressed. On your own
     event press "Cancel event": the focus is in the dialog. Say yes to it: the
     focus is on the event, which is read out as cancelled.
+27. Press "Messages" and open a group. Go to its heading with Tab: it is read
+    out as a button that changes the title. Press it: the focus is in a box,
+    and what Return and Escape do is read out. Press Escape, and then change
+    the title with Return: each time the focus is on the heading again. In a
+    group with a title, all of its people are read out under it, and once.
 
 With the keyboard, look for these:
 

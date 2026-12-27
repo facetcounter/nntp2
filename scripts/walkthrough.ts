@@ -294,6 +294,13 @@ class Page {
     await sleep(40);
   }
 
+  /** Presses a key that types nothing, such as Escape, where the focus is. */
+  async key(key: "Enter" | "Escape"): Promise<void> {
+    const code = { key, code: key, windowsVirtualKeyCode: key === "Enter" ? 13 : 27 };
+    for (const type of ["rawKeyDown", "keyUp"]) await this.send("Input.dispatchKeyEvent", { type, ...code });
+    await sleep(40);
+  }
+
   /** Brings the page to the front. Chrome loads images only in a page that can be seen. */
   async look(): Promise<void> {
     await this.send("Page.bringToFront");
@@ -1290,6 +1297,7 @@ async function laterScenarios(
   await linkScenario(facet, brian, phil);
   await offerScenario(facet, brian, phil, philLine);
   await eventScenario(facet, brian, phil);
+  await titleScenario(brian, phil);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -1865,6 +1873,53 @@ async function eventScenario(facet: Page, brian: Page, phil: Page): Promise<void
       `/No: brian/.test(${event(SALE)}.innerText) && [...${event(SALE)}.querySelectorAll("[aria-pressed]")].every((b) => b.disabled)`,
     ),
   );
+}
+
+/** Scenario 48. Brian and Phil follow each other, and have the chat of 45. */
+async function titleScenario(brian: Page, phil: Page): Promise<void> {
+  await scenario(48, "Brian gives a group a title");
+  const TITLE = "Bike trip";
+  const link = (name: string) =>
+    `[...document.querySelectorAll("nav[aria-label=Groups] a")].find((a) => a.firstChild.textContent === ${js(name)})`;
+  const headed = (name: string) => `${GROUP}?.querySelector("h2").innerText === ${js(name)}`;
+  const box = field("Title of the group", GROUP);
+  const last = `[...(${GROUP}?.querySelectorAll("[data-testid=message]") ?? [])].at(-1)`;
+
+  await brian.press("Messages");
+  await brian.click(link("philLapsley"), "the chat with Phil");
+  await brian.until(headed("philLapsley"), "the chat with Phil");
+  await brian.press("philLapsley", GROUP);
+  await brian.until(`document.activeElement === ${box}`, "the box for the title, with the focus");
+  await brian.key("Escape");
+  await brian.until(`!${box} && ${headed("philLapsley")}`, "the heading to be back");
+  await brian.press("philLapsley", GROUP);
+  await brian.type(box, TITLE);
+  await brian.key("Enter");
+  await brian.until(headed(TITLE), "the title as the heading");
+  await brian.until(
+    `${last}.innerText.includes(${js(`You changed the group's title to: ${TITLE}`)}) && ${last}.innerText.includes("Not published yet")`,
+    "the line about the change",
+  );
+  await brian.publish();
+
+  await phil.fetchAll();
+  await phil.press("Messages");
+  await phil.until(`${link(TITLE)}?.closest("li").innerText.includes("brianKantor")`, "the title and who is in it");
+  await phil.click(link(TITLE), "the group with a title");
+  await phil.until(headed(TITLE), "the title as the heading");
+  await phil.until(
+    `${last}.innerText.includes(${js(`brianKantor changed the group's title to: ${TITLE}`)})`,
+    "the line that says who changed it",
+  );
+  check("48 Phil sees the title at the top, in the list and in the messages", true);
+
+  await brian.press("Remove", last);
+  await brian.press("Remove", DIALOG);
+  await brian.until(headed("philLapsley"), "the people as the heading again");
+  await brian.publish();
+  await phil.fetchAll();
+  await phil.until(headed("brianKantor"), "the people as the heading again");
+  check("48 without the change, Phil sees no title", !(await phil.text()).includes(TITLE));
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

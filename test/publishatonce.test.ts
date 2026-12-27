@@ -132,6 +132,7 @@ test("every verb that changes something says what is published after it, and no 
     "event cancel",
     "event create",
     "file remove",
+    "group set",
     "item edit",
     "item remove",
     "message create",

@@ -17,7 +17,7 @@ import { eventCancel, eventCreate, eventList } from "./event.ts";
 import { feedSearch, feedShow } from "./feed.ts";
 import { fileGet, fileRemove } from "./file.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./ghost.ts";
-import { groupList, groupPull, groupResume, groupStop } from "./group.ts";
+import { groupList, groupPull, groupResume, groupSet, groupStop } from "./group.ts";
 import { identityCreate, identitySet, identityShow } from "./identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./item.ts";
 import { messageCreate } from "./message.ts";
@@ -81,6 +81,7 @@ export const VERBS: readonly Verb[] = [
   ghostFind,
   groupList,
   groupPull,
+  groupSet,
   groupStop,
   groupResume,
   messageCreate,

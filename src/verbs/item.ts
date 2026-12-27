@@ -16,6 +16,7 @@ import { encryptionOf } from "../seal.ts";
 import { readVersions } from "../tree.ts";
 import type { FoundItem, RemovedItem, Signed } from "../views.ts";
 import { addressesOf, feedOf, linksTo, readLibrary, wholeLibrary } from "./feed.ts";
+import { envelopeOf } from "./envelope.ts";
 import { circleOf, groupsNow, groupWith, refuseStopped } from "./group.ts";
 import {
   field,
@@ -29,7 +30,6 @@ import {
   timeOf,
   titleField,
 } from "./input.ts";
-import { envelopeOf } from "./message.ts";
 import { notesOf, readersOf, refuseLinks, sameReaders } from "./readers.ts";
 import { defineVerb, type Paths, publishedUser, Refused, refusing, WrongInput } from "./verb.ts";
 
@@ -132,6 +132,11 @@ export const itemEdit = defineVerb<EditedItem, Signed>({
     }
     const message = await ownMessage(paths, user.identity, ref.id);
     if (message !== undefined) {
+      if (message.groupTitle !== undefined) {
+        throw new Refused(
+          "a change of a group's title cannot be edited. Change the title again (group set), or remove it (item remove).",
+        );
+      }
       if (title !== undefined) throw new Refused("a message has no title");
       await refuseLinks(paths, user, text, true);
       return editMessage(paths, user.identity, message, text);

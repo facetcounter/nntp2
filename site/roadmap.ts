@@ -106,6 +106,8 @@ export const THEMES: Readonly<Record<string, string>> = {
   "shared-authority": "Groups and community",
   tags: "Groups and community",
   "tag-list": "Groups and community",
+  "group-titles": "Groups and community",
+  sanitizers: "Writing and reading",
   events: "Groups and community",
   "private-events": "Groups and community",
   calendar: "Groups and community",
