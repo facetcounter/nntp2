@@ -39,6 +39,8 @@ export function Thread(props: {
   actions: FeedActions;
   parentVersion?: number;
   hidden?: boolean;
+  /** On the page of a ghost, whose copy is what shows: there is nothing to check or to hide. */
+  onGhostPage?: boolean;
 }) {
   const { thread, depth, actions, parentVersion } = props;
   // Respond to the version shown. A placeholder has no version to give.
@@ -94,7 +96,9 @@ export function Thread(props: {
         {thread.item !== undefined && !thread.item.mine && !thread.item.ghost && thread.motion === undefined && (
           <Trustmark item={thread.item} what={depth === 0 ? "post" : "reply"} marks={thread.trustmarks} />
         )}
-        {depth === 0 && thread.item !== undefined && <CheckGhosts post={thread.item} ghosts={hasGhosts(thread)} />}
+        {depth === 0 && !props.onGhostPage && (
+          <CheckGhosts top={thread.item ?? thread.missing!} ghosts={hasGhosts(thread)} />
+        )}
         {thread.item !== undefined && (
           <Acknowledgements item={thread.item} acknowledgements={thread.acknowledgements} />
         )}

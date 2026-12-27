@@ -196,7 +196,7 @@ export const VERBS: readonly Verb[] = [
     name: "ghost find",
     changes: true,
     context: "reading",
-    does: "Reads a missing reply by someone you do not follow, which stands in a thread, and each missing one above it, from their repositories.",
+    does: "Reads a missing post or reply by someone you do not follow, which stands in a thread, and each missing one above it, from their repositories.",
   },
   {
     name: "group list",

@@ -1,4 +1,4 @@
-/** The stand-in for a missing reply by a ghost, in the thread that the answers to it name. See "Ghosts" in the app skill. */
+/** The stand-in for a missing reply by a ghost, or for what one wrote at the top of a thread. See "Ghosts" in the app skill. */
 import type { Feed, MissingView, StandInView, ThreadView } from "../types.ts";
 import { GhostAuthor, nameOfGhost } from "./Ghost.tsx";
 import { shortKey } from "./names.ts";
@@ -15,9 +15,13 @@ export function lookupResult(feed: Feed, ref: string): string {
   const next = [...feed.threads];
   for (let t = next.pop(); t !== undefined; t = next.pop()) {
     if (t.missing?.ref === ref && t.missing.ghost !== undefined) {
-      return `The reply was not found. ${t.missing.ghost.problem ?? ""}`.trim();
+      const { top, problem = "" } = t.missing.ghost;
+      return `${top ? "It was not found." : "The reply was not found."} ${problem}`.trim();
     }
-    if (t.item?.key.startsWith(`${ref}/`)) return foundWords(t);
+    if (t.item?.key.startsWith(`${ref}/`)) {
+      // Only a post starts a thread.
+      return feed.threads.includes(t) ? "The post was found, and is in its place." : foundWords(t);
+    }
     // Not `push(...)`: a stranger decides how many replies there are.
     for (const reply of t.replies) next.push(reply);
   }
@@ -33,7 +37,7 @@ const foundWords = (t: ThreadView) =>
 const ghostName = (missing: MissingView, ghost: StandInView) => nameOfGhost(ghost.followed) ?? shortKey(missing.author);
 
 /**
- * A missing reply by a ghost, and "Look for it". `onResult` gets what a
+ * A missing reply by a ghost, or what is missing at the top of a thread, and "Look for it". `onResult` gets what a
  * lookup came to, in words. The reply may be in its place by then, and this
  * out of the page.
  */
@@ -46,7 +50,7 @@ export function StandIn({ missing, onResult }: { missing: MissingView; onResult:
     <div className="by-ghost">
       {ghost.earlier && <Hint>Earlier replies may be missing.</Hint>}
       <Meta>
-        A reply by someone you do not follow:{" "}
+        {ghost.top ? "Something by someone you do not follow:" : "A reply by someone you do not follow:"}{" "}
         <GhostAuthor
           item={{ author: missing.author, ...(ghost.followed === undefined ? {} : { followed: ghost.followed }) }}
         />
@@ -56,7 +60,13 @@ export function StandIn({ missing, onResult }: { missing: MissingView; onResult:
           {/* Not `disabled`, which would take the focus away from whoever pressed it. */}
           <Act
             aria-disabled={find.isPending}
-            aria-label={find.isPending ? undefined : `Look for it: the reply by ${name}`}
+            aria-label={
+              find.isPending
+                ? undefined
+                : ghost.top
+                  ? `Look for it: what ${name} wrote`
+                  : `Look for it: the reply by ${name}`
+            }
             onClick={() => {
               if (!find.isPending) told.start();
             }}

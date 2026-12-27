@@ -878,14 +878,18 @@ export const useCheckGhosts = () =>
     { mutationKey: GHOSTS },
   );
 /**
- * Reads a missing reply of a ghost's, and those above it. As a check, it
+ * Reads what is missing of a ghost's, and what is missing above it. As a check, it
  * changes nothing of yours. `then` runs also once the stand-in is out of the page.
  */
 export const useFindGhost = (then: (feed: Feed) => void) =>
   useChange(
     FEED,
     api.findGhost,
-    { doing: "Looking for the reply…", failed: "Could not look for the reply.", done: "Looked for the reply." },
+    {
+      doing: "Looking for what is missing…",
+      failed: "Could not look for what is missing.",
+      done: "Looked for what is missing.",
+    },
     { mutationKey: GHOSTS, then },
   );
 /** Reads an item that a link names. As a lookup of a reply, it changes nothing of yours. */

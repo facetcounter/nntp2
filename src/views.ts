@@ -592,11 +592,14 @@ export interface MissingView {
   readonly author: string;
   /** What you call the author, if you have a name for them. */
   readonly name?: string;
-  /** Set when it is a stand-in: a reply by a ghost, placed in the thread that the answers to it name. */
+  /**
+   * Set when it is a stand-in: a reply by a ghost, placed in the thread that
+   * the answers to it name, or what a ghost wrote at the top of a thread.
+   */
   readonly ghost?: StandInView;
 }
 
-/** What is known about a missing reply by a ghost, which stands in a thread. See "Ghosts" in the README. */
+/** What is known about something missing by a ghost, which stands in a thread. See "Ghosts" in the README. */
 export interface StandInView {
   /** Who of your connections follows its author, and as whom. Absent when none does. */
   readonly followed?: FollowerView;
@@ -604,6 +607,8 @@ export interface StandInView {
   readonly located: boolean;
   /** Whether there may be more missing replies between it and the post. */
   readonly earlier: boolean;
+  /** Set at the top of a thread that something of the user's is in. It may be a post or a reply: nobody can say. */
+  readonly top?: true;
   /** Why the last lookup did not find it. */
   readonly problem?: string;
 }

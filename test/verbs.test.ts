@@ -1214,7 +1214,9 @@ test("feed show prints replies under what they answer, and no text can control t
   const missing = threads.find((t) => t !== thread)!;
   assert.match(
     missing,
-    new RegExp(`^a{16}… {2}${SOMEONE} {2}not here.*\n {4}brianKantor .*${answer.key}\n {4}\\| Three$`),
+    new RegExp(
+      `^👻 a{16}… {2}${SOMEONE} {2}something by someone you do not follow\n.*\n {4}brianKantor .*${answer.key}\n {4}\\| Three$`,
+    ),
   );
 });
 

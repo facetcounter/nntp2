@@ -7,6 +7,7 @@ import {
   feedNames,
   type FeedOptions,
   followerView,
+  isInThread,
   linkViews,
   repliesUnder,
   type Threads,
@@ -277,9 +278,12 @@ function withReplies(
     }
     checks[post] = { of, failed, replies: new Set(replies.map((item) => contentKey(item.key))).size };
   }
-  for (const { post, items: theirs } of looked.values()) {
+  const lookedUp = [...looked.values()].flatMap((lookup) => lookup.items);
+  for (const [missing, { post, items: theirs }] of looked) {
     const [author] = post.split("/") as [string];
-    if (!here.has(post)) continue;
+    // What was missing at the top of a thread shows only while something of the user's is under it.
+    const isWanted = post === missing ? isInThread(profile.publicKey, post, [...items, ...lookedUp]) : here.has(post);
+    if (!isWanted) continue;
     for (const item of theirs) {
       if (!isGhost(item.key.author)) continue;
       const key = formatRef(item.key);

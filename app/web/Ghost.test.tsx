@@ -259,6 +259,66 @@ describe("a stand-in for a missing reply of a ghost's", () => {
   });
 });
 
+describe("a ghost's missing post at the top of a thread", () => {
+  const ref = `${BRIAN}/lunch`;
+  const mine = thread(item(ME, "answer"));
+  const problem = "It is not in their repository. They may have removed it.";
+  const topped = (ghost: Partial<StandInView> = {}): FeedState =>
+    feed(thread(post), {
+      missing: { ref, author: BRIAN, ghost: { followed, located: true, earlier: false, top: true, ...ghost } },
+      replies: [mine],
+      reactions: [],
+    });
+  const lunch = item(BRIAN, "lunch", { ghost: true, followed });
+  const found = feed(thread(post), thread(lunch, [mine]));
+  const look = () => screen.getByRole("button", { name: "Look for it: what brianKantor, as phil follows them wrote" });
+
+  test("says whose it is, and not that it is a reply or that earlier ones are missing", async () => {
+    await open({ feed: topped() });
+    expect(screen.getByText(/^Something by someone you do not follow/).textContent).toBe(
+      "Something by someone you do not follow: ghost brianKantor, as phil follows them Add…",
+    );
+    expect(screen.queryByText("Earlier replies may be missing.")).toBeNull();
+    expect(look()).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Hide ghosts" })).toBeNull();
+  });
+
+  test("is in its place once found, with the focus and the result, and can be hidden again", async () => {
+    vi.mocked(api.findGhost).mockResolvedValue(found);
+    vi.mocked(api.hideGhosts).mockResolvedValue(topped());
+    const { user } = await open({ feed: topped() });
+    vi.mocked(api.feed).mockResolvedValue(found);
+    await user.click(look());
+    expect(api.findGhost).toHaveBeenCalledWith(ref);
+    const entry = (await screen.findByText("The text of lunch")).closest("li")!;
+    expect(within(entry).getByText("The post was found, and is in its place.")).toBeDefined();
+    expect(entry.contains(document.activeElement)).toBe(true);
+    vi.mocked(api.feed).mockResolvedValue(topped());
+    await user.click(button("Hide ghosts"));
+    expect(api.hideGhosts).toHaveBeenCalledWith(ref);
+    expect(await screen.findByText(/^Something by someone you do not follow/)).toBeDefined();
+    expect(screen.queryByText("The post was found, and is in its place."), "it is not in its place now").toBeNull();
+  });
+
+  test("says when it was not found", async () => {
+    vi.mocked(api.findGhost).mockResolvedValue(topped({ problem }));
+    const { user } = await open({ feed: topped() });
+    vi.mocked(api.feed).mockResolvedValue(topped({ problem }));
+    await user.click(look());
+    const said = `It was not found. ${problem}`;
+    await waitFor(() => expect(screen.getAllByRole("status").some((s) => s.textContent === said)).toBe(true));
+  });
+
+  test("has Hide ghosts when a lookup found something under it", async () => {
+    const above = topped({ problem });
+    const under = { ...above.threads[1]!, replies: [thread(reply, [mine])] };
+    vi.mocked(api.hideGhosts).mockResolvedValue(topped());
+    const { user } = await open({ feed: { ...above, threads: [above.threads[0]!, under] } });
+    await user.click(button("Hide ghosts"));
+    expect(api.hideGhosts).toHaveBeenCalledWith(ref);
+  });
+});
+
 describe("an item of a ghost's", () => {
   test("shows an image by its description alone", async () => {
     const name = `${"0".repeat(64)}.png`;

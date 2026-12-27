@@ -184,8 +184,8 @@ does is in "The local app" in the [README](../../../README.md).
    of the public key. Never show the handle a stranger's profile claims.
 10. Show a placeholder where content that something refers to is missing,
    and keep its replies and reactions under it. Name its author by the
-   same rule as any author. A thread under a ghost's missing post is not in
-   the feed: see "Ghosts" below. A missing post is normal, not an error. See
+   same rule as any author. A thread under a ghost's missing post is in the
+   feed only with something of the user's in it: see "Ghosts" below. A missing post is normal, not an error. See
    "Reading other people's content" in the [content skill](../content/SKILL.md).
 11. Respond to the version the user was looking at: send `item.key`, which
    is versioned, as the `ref`. A placeholder has only the unversioned
@@ -354,9 +354,11 @@ the [connections skill](../connections/SKILL.md).
    any ghost. Its button says which reply it looks for, and there is none when
    `located` is false. A stand-in and the reply found in its place have one key,
    so `Thread` keeps the result in its own `Notice` and moves the focus there
-   once the button is gone.
+   once the button is gone. One with `top` is at the top of a thread. Do not
+   call it a post or a reply: nobody can say which it is.
 6. Offer "Hide ghosts" in the line of controls of any post whose thread has
-   something found in a ghost's repository, also one of yours. It takes out
+   something found in a ghost's repository, also one of yours or a ghost's, and
+   of a placeholder, but not on the page of ghosts. It takes out
    what checks and lookups found.
 
 ## Messages
