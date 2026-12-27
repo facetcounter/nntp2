@@ -472,6 +472,20 @@ describe("your own", () => {
     expect(screen.queryByText(/Copies may remain/)).toBeNull();
   });
 
+  test("while one is removed, another cannot be", async () => {
+    const { user } = await draw([thread(item(ME, "one")), thread(item(ME, "two"))]);
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof api.remove>>>();
+    vi.mocked(api.remove).mockReturnValue(answer.promise);
+    const yes = () => press("Remove", within(screen.getByRole("dialog")));
+    await user.click(entry("The text of one").getByRole("button", { name: "Remove" }));
+    expect(yes().disabled).toBe(false);
+    await user.click(yes());
+    await user.click(entry("The text of two").getByRole("button", { name: "Remove" }));
+    expect(yes().disabled).toBe(true);
+    answer.reject(new Error("the disk is full"));
+    await waitFor(() => expect(yes().disabled).toBe(false));
+  });
+
   test("a removal that fails says so above the feed, and the reply stays", async () => {
     const { user } = await draw([thread(item(BRIAN, "post"), [thread(item(ME, "mine"))])]);
     vi.mocked(api.remove).mockRejectedValue(new Error("the disk is full"));
