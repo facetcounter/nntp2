@@ -351,29 +351,61 @@ test("an account is read page after page", async (t) => {
   assert.deepEqual([pages, found.length], [2, 1]);
 });
 
-test("when GitHub answers no more questions this hour, it says when to try again, and gh is not asked", async (t) => {
+test("when GitHub refuses a lookup, it says why, when to try again and that an address works, and gh is not asked", async (t) => {
+  const phil = await publishedUser("philLapsley");
   const { me: meDir, keyFile, dir } = await me();
   const { web, calls } = computer(t);
   const paths = { meDir, keyFile, connectionsDir: dir };
-  const find = () => connectionFind.run(paths, { who: "philLapsley" });
-  const limited = (headers: Record<string, string>) =>
-    web.mock.mockImplementation(() => Promise.resolve(new Response("", { status: 403, headers })));
+  const find = (who = "philLapsley") => connectionFind.run(paths, { who });
+  const refuses = (status: number, headers: Record<string, string> = {}, body = "") =>
+    web.mock.mockImplementation(() => Promise.resolve(new Response(body, { status, headers })));
+  const says = (again: string) =>
+    assert.rejects(
+      find(),
+      (e) =>
+        e instanceof Refused &&
+        e.message ===
+          `GitHub has answered as many lookups by account name as it will for now from this network. ${again} The address of their repository works at once: give that instead.`,
+    );
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-01-02T15:04:00Z") });
-  for (const [reset, words] of [
-    ["2026-01-02T15:15:30Z", "Try again in 12 minutes."],
-    ["2026-01-02T15:04:20Z", "Try again in 1 minute."],
-    ["2026-01-02T15:03:00Z", "Try again in 1 minute."],
-  ] as const) {
-    limited({ "x-ratelimit-reset": String(Date.parse(reset) / 1000) });
-    await assert.rejects(find(), (e) => e instanceof Refused && e.message.includes(words));
+  const reset = (time: string) => ({ "x-ratelimit-reset": String(Date.parse(time) / 1000) });
+  const none = { "x-ratelimit-remaining": "0" };
+  for (const status of [403, 429]) {
+    refuses(status, { ...none, ...reset("2026-01-02T15:15:30Z") });
+    await says("Try again in 12 minutes.");
   }
-  for (const headers of [{}, { "x-ratelimit-reset": "soon" }]) {
-    limited(headers);
-    await assert.rejects(find(), /Try again in an hour\./);
+  for (const time of ["2026-01-02T15:04:20Z", "2026-01-02T15:03:00Z"]) {
+    refuses(403, { ...none, ...reset(time) });
+    await says("Try again in 1 minute.");
+  }
+  // The limit on many questions in a short time, while some of the hour's remain.
+  const remain = { "x-ratelimit-remaining": "31", ...reset("2026-01-02T15:50:00Z") };
+  refuses(403, { ...remain, "retry-after": "120" });
+  await says("Try again in 2 minutes.");
+  refuses(403, remain, '{"message":"You have exceeded a secondary rate limit."}');
+  await says("Try again later.");
+  for (const headers of [none, { ...none, "x-ratelimit-reset": "soon" }]) {
+    refuses(403, headers);
+    await says("Try again later.");
+  }
+
+  const asked = web.mock.callCount();
+  assert.equal((await find(phil.url)).found[0]!.handle, "philLapsley");
+  assert.equal(web.mock.callCount(), asked, "an address does not ask GitHub's API");
+
+  for (const status of [403, 500]) {
+    refuses(status, remain, '{"message":"Forbidden"}');
+    await assert.rejects(
+      find(),
+      (e) => e instanceof Refused && e.message === `GitHub answered with the error ${status}.`,
+    );
   }
   web.mock.mockImplementation(() => Promise.reject(new TypeError("fetch failed")));
   await assert.rejects(find(), /could not reach api\.github\.com/);
-  assert.deepEqual(calls(), []);
+  assert.deepEqual(
+    calls().filter((c) => c.startsWith("gh")),
+    [],
+  );
 });
 
 test("an alias that is their handle is not recorded, and a web address becomes the repository's", async () => {
