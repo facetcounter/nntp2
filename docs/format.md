@@ -99,7 +99,9 @@ Every version of an item has a key with three parts:
    the content is first created: 32 lowercase hex characters, random. It is
    unique only within that user, and it never changes across edits.
 3. `version` is a whole number with no leading zero. The first version is
-   `1`, and each edit adds 1.
+   `1`, and each edit adds 1. When the author removes a version that was
+   published, its number is not used again, because responses may name it. The
+   next edit takes a higher one, so numbers can be missing in a tree.
 
 The key is also the file's path, with `.txt` added. Writing a key is
 idempotent: publishing the same version twice writes the same bytes to the

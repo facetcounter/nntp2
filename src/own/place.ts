@@ -92,6 +92,9 @@ function pointAt(meDir: string, location: string): string {
   );
 }
 
+/** Whether a push failed with `message` because the host has commits that are not here. */
+export const isBehind = (message: string): boolean => /\[rejected\]|fetch first|non-fast-forward/i.test(message);
+
 /**
  * What to do when a push failed because the host has commits that are not
  * here, and the profile there says that the user moved: this is another
@@ -100,7 +103,7 @@ function pointAt(meDir: string, location: string): string {
  */
 export async function movedAway(meDir: string, publicKey: string, message: string): Promise<string | undefined> {
   const origin = remoteUrl(meDir);
-  if (origin === undefined || !/\[rejected\]|fetch first|non-fast-forward/i.test(message)) return undefined;
+  if (origin === undefined || !isBehind(message)) return undefined;
   try {
     const found = await peek(origin, (name) => (name === publicKey ? `${publicKey}/profile.txt` : undefined));
     const raw = found.get(publicKey);

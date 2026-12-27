@@ -9,6 +9,7 @@ import { ANSWER_TYPE, type AnswerWord, countingAnswers, isAnswer } from "../answ
 import { EVENTS_FEED, eventTitleProblem, isAnyEvent, isLater } from "../events.ts";
 import { latestOf } from "../feed.ts";
 import { exists } from "../files.ts";
+import { everSent, inUnsent, isRepository } from "../git.ts";
 import {
   cleanImage,
   filesIn,
@@ -433,7 +434,7 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     }
     return writeOwnItem(meDir, identity, {
       id,
-      version: latest.key.version + 1,
+      version: nextVersion(meDir, latest.key),
       type: latest.type,
       refs: latest.refs,
       ...(latest.thread === undefined ? {} : { thread: latest.thread }),
@@ -449,6 +450,18 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
       body: change.body,
     });
   });
+}
+
+/**
+ * The number of the version after `latest`, the newest that the user has. One
+ * that was published, or may have been, is not used again after it is removed:
+ * replies to it would point at another text. Reads git's history, and no network.
+ */
+function nextVersion(meDir: string, { author, id, version }: ItemKey): number {
+  const dir = `${author}/${id}`;
+  const committed = isRepository(meDir) ? [...everSent(meDir, dir), ...inUnsent(meDir, dir)] : [];
+  const numbers = committed.map((file) => Number(path.posix.basename(file, ".txt"))).filter(Number.isSafeInteger);
+  return numbers.reduce((a, b) => Math.max(a, b), version) + 1;
 }
 
 /** The headers of an offer as `latest` has them, to keep in its next version. None on anything else. */
@@ -513,7 +526,7 @@ export async function editOwnOffer(
     const until = change.until === undefined ? latest.until : (change.until ?? undefined);
     return writeOwnItem(meDir, identity, {
       id,
-      version: latest.key.version + 1,
+      version: nextVersion(meDir, latest.key),
       type: latest.type,
       title: latest.title!,
       tags: latest.tags,
@@ -538,7 +551,7 @@ export async function cancelOwnEvent(meDir: string, identity: Identity, id: stri
     if (!isAnyEvent(latest, (ref) => latestOf(items, ref))) throw new Error("that is not an event");
     return writeOwnItem(meDir, identity, {
       id,
-      version: latest.key.version + 1,
+      version: nextVersion(meDir, latest.key),
       type: latest.type,
       title: latest.title!,
       tags: latest.tags,
@@ -640,7 +653,7 @@ export async function answer(
     const mine = countingAnswers(await ownAnswers(meDir, identity, to), () => takes);
     const counting = [...mine.values()][0]?.get(identity.publicKey);
     return writeOwnItem(meDir, identity, {
-      ...(counting === undefined ? {} : { id: counting.key.id, version: counting.key.version + 1 }),
+      ...(counting === undefined ? {} : { id: counting.key.id, version: nextVersion(meDir, counting.key) }),
       type: ANSWER_TYPE,
       refs: [to],
       body: new TextEncoder().encode(word),

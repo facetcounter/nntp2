@@ -256,7 +256,10 @@ What a command is called, what it takes and how it prints are in the
    changeset leaves the tree as it was.
 2. A user needs a profile before they write an item, so readers have a name
    to show.
-3. Read the user's tree with `readTree` before writing anything that
+3. Number a new version with `nextVersion` in `src/own/items.ts`, and never
+   by adding 1 to the latest on disk. A version that was published and then
+   removed keeps its number: replies to it would otherwise point at another text.
+4. Read the user's tree with `readTree` before writing anything that
    depends on what is there, as `react` does to skip an emoji the user
    already has on that content.
 
@@ -346,7 +349,9 @@ What a command is called, what it takes and how it prints are in the
    the public key.
 4. Never pull, merge or force in a publish. A push that fails leaves the
    commit in place, and the message says to run
-   `nntp2 repository publish` again. What becomes of that commit is under
+   `nntp2 repository publish` again. When the host has commits that are not
+   here, that would fail each time, so it says to bring this computer up to
+   date first, with `BEHIND` in `src/own/host.ts`. What becomes of that commit is under
    "Commits that were not pushed".
 5. With the `branch` setting, refuse to publish from a checkout on any other
    branch. Switching it would mix an experiment with real content.
@@ -520,7 +525,10 @@ may be published, and nobody knows until the host is asked.
    apart, each with its own warning from "Published is permanent" and "Private"
    in the [content skill](../content/SKILL.md), then asks once. Without `--yes` and with no terminal it exits with `2` and
    publishes nothing.
-5. Never print the secret. `identity create` prints the public key and the key file's
+5. After any publish, `sayPublished` in `src/cli.ts` prints every warning of the
+   state. Some are found only by that publish, such as that people do not get
+   what was uploaded, and nothing else would say them.
+6. Never print the secret. `identity create` prints the public key and the key file's
    path, and nothing else about the key.
 
 ## Tests

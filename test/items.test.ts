@@ -4,11 +4,21 @@ import path from "node:path";
 import { test } from "node:test";
 import { cleanImage, sealImage } from "../src/image.ts";
 import { readItem, writeItem } from "../src/item.ts";
-import { editOwnItem, removeOwnItem, removeOwnVersion, writeOwnItem, writeOwnPost } from "../src/own/items.ts";
+import {
+  answer,
+  cancelOwnEvent,
+  editOwnItem,
+  editOwnOffer,
+  react,
+  removeOwnItem,
+  removeOwnVersion,
+  writeOwnItem,
+  writeOwnPost,
+} from "../src/own/items.ts";
 import { publish, publishState } from "../src/own/publish.ts";
 import { encryptionOf } from "../src/seal.ts";
 import { FORMAT } from "../src/signed.ts";
-import { files, newUser, remoteFiles, signedAt } from "./helpers.ts";
+import { files, git, newUser, remoteFiles, signedAt } from "./helpers.ts";
 import { IMAGES, SECRET, SVG, TAGGED } from "./images.ts";
 
 const text = (s: string) => new TextEncoder().encode(s);
@@ -227,4 +237,55 @@ test("removing content by an id that is not one deletes nothing, and least of al
   await assert.rejects(removeOwnVersion(user.me, user.identity, "..", 1), /bad content id/);
   assert.deepEqual(tree(), before);
   assert.ok(fs.existsSync(user.keyFile));
+});
+
+test("the number of a version that was published is not used again after it is removed", async () => {
+  const { me, identity, keyFile } = await newUser("philLapsley");
+  const { id } = await writeOwnItem(me, identity, { body: text("one") });
+  const edit = async (body: string) => (await editOwnItem(me, identity, id, { body: text(body) })).version;
+  assert.equal(await edit("two"), 2);
+  await removeOwnVersion(me, identity, id, 2);
+  assert.equal(await edit("two, which nobody had"), 2);
+  await publish(me, keyFile);
+
+  await removeOwnVersion(me, identity, id, 2);
+  assert.equal(await edit("three"), 3);
+  await removeOwnVersion(me, identity, id, 3);
+  await publish(me, keyFile);
+  assert.equal(await edit("still three"), 3, "3 was never published, and 2 was");
+
+  // A push that failed may have arrived.
+  git(me, "remote", "set-url", "--push", "origin", "/nowhere");
+  await assert.rejects(publish(me, keyFile), /the push failed/);
+  await removeOwnVersion(me, identity, id, 3);
+  assert.equal(await edit("four"), 4);
+});
+
+test("nor is it for an offer, an event or an answer", async () => {
+  const { me, identity, keyFile } = await newUser("philLapsley");
+  const to = { author: "a".repeat(64), id: "b".repeat(32) };
+  const offer = await writeOwnItem(me, identity, { title: "A bike", feed: "offers", offer: "lend", body: text("x") });
+  const when = "2030-01-01T00:00:00Z";
+  const event = await writeOwnItem(me, identity, { title: "A walk", feed: "events", when, body: text("x") });
+  const first = await answer(me, identity, to, "yes", ["yes", "no"]);
+  const next = {
+    offer: () => editOwnOffer(me, identity, offer.id, { available: false }),
+    event: () => cancelOwnEvent(me, identity, event.id),
+    answer: () => answer(me, identity, to, "no", ["yes", "no"]),
+  };
+  const ids = { offer: offer.id, event: event.id, answer: first.id };
+  for (const change of Object.values(next)) assert.equal((await change()).version, 2);
+  await publish(me, keyFile);
+  for (const [kind, change] of Object.entries(next)) {
+    await removeOwnVersion(me, identity, ids[kind as keyof typeof ids], 2);
+    assert.equal((await change()).version, 3, kind);
+  }
+});
+
+test("a reaction to one person's post is not taken for one to another's with the same id", async () => {
+  const { me, identity } = await newUser("philLapsley");
+  const id = "b".repeat(32);
+  assert.ok(await react(me, identity, { author: "a".repeat(64), id }, "👍"));
+  assert.ok(await react(me, identity, { author: "c".repeat(64), id }, "👍"));
+  assert.equal(await react(me, identity, { author: "c".repeat(64), id }, "👍"), undefined);
 });

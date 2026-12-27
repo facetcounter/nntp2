@@ -1541,7 +1541,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    the question, and `--json` needs it. It refuses before your profile is
    published, and when something stops a publish. After that, each command that
    changes what you wrote publishes everything that is saved, and then fetches
-   as `connection pull` does, with no question. It prints "Published." If
+   as `connection pull` does, with no question. It prints "Published.", and any
+   warning of that publish. If
    publishing fails, the change is saved, the command says why on standard
    error, and it still exits 0. The next thing you do tries again, and so does
    `repository publish`. A connection that cannot be reached is a warning, and
