@@ -19,7 +19,9 @@ import {
   thread,
   unready,
   photo,
+  unpublished,
 } from "./testing.tsx";
+import { PAGES } from "./usePage.ts";
 
 vi.mock("./api.ts");
 
@@ -159,24 +161,63 @@ describe("once you are", () => {
     expect(isShown("The text of other")).toBe(true);
   });
 
-  test("the header has a link to each page, and marks the one that is open", async () => {
+  test("the header has the way home, the search, you and the settings, and nothing else", async () => {
+    await open();
+    const header = within(screen.getByRole("banner"));
+    expect(header.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
+      "#/",
+      "#/profile",
+      PAGES.preferences,
+    ]);
+    expect(header.getByRole("searchbox", { name: "Search" })).toBeDefined();
+    expect(header.queryByRole("navigation")).toBeNull();
+    expect(header.queryByRole("button")).toBeNull();
+  });
+
+  test("fetching is over the connections, and publishing over the tabs, which are over the page", async () => {
+    const changes = [{ path: "items/1", kind: "new", what: "your post", private: false }] as const;
+    await open({ publish: unpublished({ changes }) });
+    const side = screen.getByRole("complementary", { name: "Connections" });
+    const publish = await screen.findByRole("button", { name: "Publish" });
+    const main = screen.getByRole("main");
+    const column = main.parentElement!;
+    const fetch = screen.getByRole("button", { name: "Fetch" });
+    expect(side.contains(fetch)).toBe(true);
+    expect(column.contains(fetch)).toBe(false);
+    const inOrder = [
+      fetch,
+      within(side).getByRole("heading", { name: "Connections" }),
+      publish,
+      screen.getByRole("button", { name: "Fetch and publish" }),
+      screen.getByRole("navigation"),
+      main,
+    ];
+    const isBefore = (a: Element, b: Element) =>
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    for (const [i, next] of inOrder.slice(1).entries()) expect(isBefore(inOrder[i]!, next)).toBe(true);
+    for (const e of inOrder.slice(2, 5)) expect(column.contains(e)).toBe(true);
+  });
+
+  test("the row of tabs scrolls to the one that is open, when they do not all fit", async () => {
+    const sizes = { offsetLeft: 300, offsetWidth: 100, clientWidth: 200 };
+    for (const [name, value] of Object.entries(sizes)) {
+      vi.spyOn(HTMLElement.prototype, name as "offsetLeft", "get").mockReturnValue(value);
+    }
+    await open();
+    expect(screen.getByRole("navigation").scrollLeft, "it is in the middle").toBe(250);
+    vi.restoreAllMocks();
+  });
+
+  test("the tabs have a link to each page, and mark the one that is open", async () => {
     const { user } = await open();
     const nav = within(screen.getByRole("navigation"));
     const links = nav.getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual([
-      "Posts",
-      "Votes",
-      "Messages",
-      "Photos",
-      "Offers",
-      "Events",
-      "Connections",
-    ]);
+    expect(links.map((a) => a.textContent)).toEqual(["Posts", "Votes", "Messages", "Photos", "Offers", "Events"]);
     const current = () => links.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent);
     expect(current()).toEqual(["Posts"]);
     await user.click(nav.getByRole("link", { name: "Votes" }));
     await waitFor(() => expect(current()).toEqual(["Votes"]));
-    await user.click(screen.getByRole("link", { name: "Preferences" }));
+    await user.click(screen.getByRole("link", { name: "Settings" }));
     await waitFor(() => expect(current()).toEqual([]));
   });
 
@@ -213,7 +254,7 @@ describe("once you are", () => {
   test("there is no way to sign in to choose", async () => {
     await open();
     const header = within(screen.getByRole("banner"));
-    expect(header.getByRole("link", { name: "Preferences" })).toBeDefined();
+    expect(header.getByRole("link", { name: "Settings" })).toBeDefined();
     expect(header.queryByRole("radio")).toBeNull();
   });
 

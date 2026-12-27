@@ -122,7 +122,9 @@ function Card({ photo, actions }: { photo: PhotoView; actions: PhotoActions }) {
   const { opened, spot } = useOpened<HTMLLIElement>(item.key);
   const author = item.name ?? "someone you have no name for";
   // Something to call it, for someone who cannot see it, when its author said nothing.
-  const described = alt === "" ? `Photo by ${item.mine ? "you" : author}` : alt;
+  // The caption stands in for an alt text that was not given.
+  const said = alt !== "" ? alt : caption.trim();
+  const described = said === "" ? `Photo by ${item.mine ? "you" : author}` : said;
   return (
     <li ref={spot} className="photo-card" data-testid="photo" tabIndex={-1} aria-current={opened ? "true" : undefined}>
       <Meta>
@@ -130,7 +132,7 @@ function Card({ photo, actions }: { photo: PhotoView; actions: PhotoActions }) {
         <Time at={item.created} />
       </Meta>
       {failed ? (
-        <p className="photo-missing">[photo: {alt === "" ? "no description" : alt}]</p>
+        <p className="photo-missing">[photo: {said === "" ? "no description" : said}]</p>
       ) : (
         <img
           src={`/api/file/get/${item.author}/${file}`}
@@ -143,13 +145,14 @@ function Card({ photo, actions }: { photo: PhotoView; actions: PhotoActions }) {
       )}
       <Actions>
         <Act
+          bare={hearts.count > 0}
           aria-pressed={hearts.mine}
           aria-label={heartLabel(hearts)}
           title={hearts.names.length > 0 ? hearts.names.join(", ") : undefined}
           disabled={actions.busy}
           onClick={() => actions.heart(photo)}
         >
-          {hearts.count === 0 ? "♡ Heart" : `${hearts.emoji} ${hearts.count}`}
+          {hearts.count === 0 ? "♡ Heart" : `${hearts.emoji}${hearts.count}`}
         </Act>
         {item.mine && (
           <Act ref={removeButton} onClick={() => setAsking(true)}>

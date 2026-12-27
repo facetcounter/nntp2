@@ -54,6 +54,15 @@ export function usePostPhoto() {
         setUnreadable(true);
       }
     },
+    /** Leaves the photo and its words, as if none had been chosen. */
+    discard: () => {
+      setChosen(undefined);
+      setUnreadable(false);
+      setLook("none");
+      setAlt("");
+      setCaption("");
+      frame.reset();
+    },
     error: save.error,
     /** Whether the photo is being saved. Nothing can be typed or chosen then, or it would be lost. */
     saving: save.isPending,

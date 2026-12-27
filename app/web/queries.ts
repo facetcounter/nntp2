@@ -604,6 +604,9 @@ export function useUpdateApp() {
 /** Whether a change to the connections is running. */
 export const useConnectionsBusy = () => useIsMutating({ mutationKey: CONNECTIONS }) > 0;
 
+/** Whether your connections are being fetched, whatever started it. */
+export const useFetching = () => useIsMutating({ mutationKey: FETCH, exact: true }) > 0;
+
 interface NewPost {
   readonly title?: string;
   readonly text: string;
@@ -987,3 +990,33 @@ export function useDiscard() {
 
 /** Whether anything is being published or discarded. */
 export const usePublishing = () => useIsMutating({ mutationKey: PUBLISH }) > 0;
+/** Whether what you wrote is being published, whatever started it. */
+export const usePublishingContent = () => useIsMutating({ mutationKey: PUBLISH_CONTENT }) > 0;
+
+/**
+ * Reads what is not published, once no publish and no change to a group runs:
+ * until then it would have something that is on its way, or lack a message
+ * that is being saved. Undefined when it could not be read, which `usePublishState` says.
+ */
+export function useSettledPublishState(): () => Promise<PublishState | undefined> {
+  const client = useQueryClient();
+  const runs = () => [PUBLISH, GROUPS].some((mutationKey) => client.isMutating({ mutationKey }) > 0);
+  const ended = () =>
+    new Promise<void>((resolve) => {
+      const cache = client.getMutationCache();
+      const stop = cache.subscribe(() => {
+        if (runs()) return;
+        stop();
+        resolve();
+      });
+    });
+  return async () => {
+    for (;;) {
+      if (runs()) await ended();
+      const state = await client
+        .fetchQuery({ queryKey: PUBLISH, queryFn: api.publishState, staleTime: 0 })
+        .catch(() => undefined);
+      if (!runs()) return state;
+    }
+  };
+}

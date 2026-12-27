@@ -4,7 +4,7 @@ import { useStored } from "./useStored.ts";
 /**
  * Each thing the app asks about before it does it, until the user says not to
  * ask again: what this browser keeps the answer under, and the words of the
- * box under "Preferences" that turns the question back on.
+ * box under "Settings" that turns the question back on.
  */
 export const QUESTIONS = {
   ghosts: { key: "told-about-ghosts", label: "Ask before reading people you do not follow." },

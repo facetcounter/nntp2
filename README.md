@@ -65,7 +65,7 @@ place of steps 1 and 2.
    repository.
 4. Back up `me/identity.key` somewhere private. It is your identity, and
    nobody can reset it.
-5. Write a post and press "Publish", or choose under "Preferences" to publish
+5. Write a post and press "Publish", or choose under "Settings" to publish
    everything at once as you do it. Publishing is permanent: you can remove
    your own copy later, but not the copies other people made.
 
@@ -174,7 +174,7 @@ Their profile shows, with their public key to check and "Add and publish"
 beside it. The `connection` line they send you works too. Yours, to send to
 them, is under your name.
 
-"Connections", at the top of the app, opens a page with everyone you read. "Test
+"Connections", the last tab in the app, opens a page with everyone you read. "Test
 all" there tests whether you can read each of them, and says what is wrong and
 what to do. If a fetch does not work, "Troubleshoot" beside the connection opens
 that page and tests that one.
@@ -1870,7 +1870,7 @@ the React front end, built by Vite, with live reload while you edit.
 
 When it opens, the app works out who you are. Until you are set up it opens
 on the profile page, which shows the first step that is not done yet. Only
-the Preferences page can be opened before then:
+the Settings page can be opened before then:
 
 1. **No content repository.** `me/` is missing or is not a git repository.
    The app asks for a handle, and then "Where should your posts be kept?":
@@ -1944,16 +1944,31 @@ the Preferences page can be opened before then:
 
 The page has three parts:
 
-1. **The top** has two lines that stay in view while the page scrolls. The
-   first, the header, has the search box, and at
-   the right your name with the start of your public key, which is a link to
-   your profile page, and "Preferences". Under those are "Posts", "Votes",
-   "Messages" and "Connections". The page that is open is bold and
-   underlined.
+1. **The top** is one row that stays in view while the page scrolls. It has the
+   search box, and at the right your name with the start of your public key,
+   which is a link to your profile page, and a gear, which opens "Settings".
+2. **The left column** has "Fetch" at its top, with when you last fetched, and
+   under it your connections, with "Add" above them. "!" beside
+   someone says that they moved, could not be reached or have not been fetched,
+   and leads to their row on the page of connections. Its foot
+   says what the app is doing now and how the last three things
+   you did came out, such as "Fetched. Could not reach brian." Under that is
+   the date of the version of nntp2 that runs and "Check for
+   updates", or, when there is a new version, "Update". "Fetch" looks for one
+   too. Until you are set up, that is under the step you are on.
 
-   The second is the status line. It has the branch you publish to, when it is
-   not the default one, when you last fetched, with "Fetch", and how much is not
-   published, such as "2 changes not published". Pressing that shows the list
+   Pulling the page down when it is at its top already can fetch too: drag it down
+   with a finger, or scroll up past the top with a wheel or a trackpad. It asks
+   first. "Yes, fetch" and "No" are for that pull alone, unless you tick "Don't
+   show this again": from then on a pull fetches at once, or does nothing.
+   "Settings" has the choice.
+3. **The main column** has publishing at its top, then the tabs, and under them
+   the page that is open. In a window with room for two columns, publishing and
+   the tabs stay in view while the page scrolls.
+
+   The first line of the column is about publishing. It has the branch you
+   publish to, when it is not the default one, and how much is not published,
+   such as "2 changes not published". Pressing that shows the list
    without publishing, and what stops a publish if something does. While
    something waits, "Publish" and "Fetch and publish" are beside it. "Publish" shows each file that
    is not published, what it is and whether it is new, changed or removed,
@@ -1965,17 +1980,18 @@ The page has three parts:
    terminal, nothing is published and you are shown it again. "Don't show this
    again" makes both publish at once from then on. It is kept in the browser,
    for one identity on one branch, and "Ask before publishing" under
-   "Preferences" turns the question back on. "Discard all", in the list and in the
+   "Settings" turns the question back on. Return in a message still asks when more
+   than the message waits. "Discard all", in the list and in the
    question before a publish, asks and then runs the same code as
    `nntp2 repository discard`. Text that you typed and have not posted stays. Your
    profile does not wait for "Publish": it is published by itself when you
-   change it, or add or remove a connection. If that fails, the status line says so
+   change it, or add or remove a connection. If that fails, the line says so
    and why, with "Try again". A post, reply or reaction of yours that cannot
    be read, and an image that no post uses, have "Remove" beside them there. A
    program that is killed while it saves a post can leave either.
 
    "Publish what you write at once", a box at the end of the line, is the same
-   choice as "At once" under "Preferences". Both say what it does, the box when
+   choice as "At once" under "Settings". Both say what it does, the box when
    the pointer rests on it. Turning it on asks first, and turning it off does
    not. With it on, each thing you do is saved and shows, then is published,
    and then the app fetches. The foot of the left column says how that goes.
@@ -1984,15 +2000,14 @@ The page has three parts:
    "Saved, and not published yet", and why. The next thing you do tries again.
    Nothing is published or fetched by a timer. Several things done close
    together share a publish.
-2. **The left column** has your connections, with "Add" above them. "!" beside
-   someone says that they moved, could not be reached or have not been fetched,
-   and leads to their row on the page of connections. Its foot
-   says what the app is doing now and how the last three things
-   you did came out, such as "Fetched. Could not reach brian." Under that is
-   the date of the version of nntp2 that runs and "Check for
-   updates", or, when there is a new version, "Update". "Fetch" looks for one
-   too. Until you are set up, that is under the step you are on.
-3. **The main column** has the page that is open. "Posts" has the box for a new
+
+   The tabs are "Posts", "Votes", "Messages", "Photos", "Offers" and "Events".
+   The page of connections opens from the heading "Connections" above the
+   list of them, and has a tab at the end of the row only while it is open.
+   The open one is bold, and joined to the page under it. In a
+   narrow window the row of them scrolls sideways.
+
+   "Posts" has the box for a new
    post and the feed. "Votes" has "Start a
    vote" and every vote, with what was written under it. "Messages" has the
    groups. What you were writing in one is still there after a look at
@@ -2016,7 +2031,7 @@ The page has three parts:
    results are in no thread: they show as "your vote" and "your signature under
    a result" in the list of what is not published.
 
-**Preferences** holds how the app behaves. A choice there is kept on this
+**Settings** holds how the app behaves. A choice there is kept on this
 computer, takes effect at once and is never published:
 
 1. **Look.** "Match the system", which is the choice at first, "Light" or
@@ -2038,8 +2053,12 @@ computer, takes effect at once and is never published:
 3. **Questions.** Whether the app asks before it reads people you do not
    follow, before it fetches an item that a link names, before it acknowledges
    something public, and before your first message in a group. Each of those
-   questions has "Don't show this again", and the box here turns it back on. They are for
+   questions has "Don't show this again", and the box here turns it back on.
+   "When you pull the page down at its top" is "Ask each time", which is the
+   choice at first, "Fetch" or "Do nothing". They are for
    this browser alone, and show once you are set up.
+4. **Profile.** A link to your profile page, where "Edit" changes your handle
+   and bio. They are published, so they are not kept here.
 
 Pressing a connection shows only the threads they are part of: those where
 they posted, replied, reacted or marked something as trustworthy. "Only mine", beside the heading of the feed
@@ -2050,7 +2069,7 @@ choice is not saved. Posting something clears it, so that your post shows.
 The feed:
 
 1. A box above the feed takes an optional title and the text. "Post" runs
-   the same code as `nntp2 post create`, and the top of the page then shows a
+   the same code as `nntp2 post create`, and the line over the tabs then shows a
    change not published, unless you publish at once. "Add image" adds up to four images, each with a box for a
    description. An image stays in the page until you post, so one you drop
    is never in `me/`. For an image over 5 MB, the app offers to make it
@@ -2087,7 +2106,7 @@ The feed:
    [emoji-picker-element](https://github.com/nolanlawson/emoji-picker-element),
    and its list is a file among the packages that this computer serves, so
    nothing is asked of another server. "Reply" opens a box in place. These run the
-   same code as `nntp2 reply create` and `nntp2 reaction create`, and the top of the page
+   same code as `nntp2 reply create` and `nntp2 reaction create`, and the line over the tabs
    then shows there is something to publish. Taking a reaction back says
    whether others may have it.
    At the end of the same line is who acknowledged the item, as in "Acknowledged by brianKantor
@@ -2130,7 +2149,7 @@ The feed:
    The card of an item that is not here says whose it is, and has "Try to fetch"
    when you or a connection says where they publish. The first press opens a
    dialog that says what fetching tells their host, until you tick "Don't show
-   this again". "Questions" under "Preferences" turns it back on. It runs the same
+   this again". "Questions" under "Settings" turns it back on. It runs the same
    code as `nntp2 item find`. What it found shows in the card, in the colour of a
    ghost when you do not read its author, until the app stops. It is in no thread,
    so that card opens nothing.
@@ -2166,7 +2185,7 @@ The page of a search:
 5. Clearing the box goes back to where you were before the search. The words are
    in the address, so the back button and a reload keep them.
 
-The page of photos, which "Photos" in the header opens:
+The page of photos, which the tab "Photos" opens:
 
 1. At its top is the box for a new photo. "Choose a photo" takes a JPEG, PNG,
    GIF or WebP file. The picture then shows under a square, with what falls
@@ -2175,8 +2194,11 @@ The page of photos, which "Photos" in the header opens:
 2. Under the frame is a row of looks, each shown on your picture: None,
    Faded, Sepia, Mono, Warm, Cool and Crossed. Choosing one shows it in the
    frame at once, and saves nothing.
-3. A description of the photo is optional. The caption has at most 280
-   characters, in one paragraph, and its `#tags` work.
+3. The caption has at most 280 characters, in one paragraph, and its `#tags`
+   work. "Provide alt text", under it, opens a box for words for someone who
+   cannot see the photo. Without them the caption is read out in their place,
+   by the app that shows the photo: the file holds no alt text then.
+   "Cancel" leaves the photo and its words, and nothing is saved.
 4. "Post" cuts the square, puts the look on it, and saves it as a JPEG of at
    most 1080 pixels on a side, never larger than the square was. Only that
    file is sent to the server. The file you chose never leaves the page, and
@@ -2191,11 +2213,12 @@ The page of photos, which "Photos" in the header opens:
    connection at the side shows only their photos, and with a tag too a photo
    has to pass both.
 7. The page has colours of its own, the same in every theme: beige and brown,
-   with a small ribbon of four colours beside its heading and on each photo.
+   with a small ribbon of four colours beside its heading. Its tab has the
+   same beige and the ribbon, whichever page is open.
 8. No photo is among the posts, and no reply or other reaction to one shows
    anywhere.
 
-The page of offers, which "Offers" in the header opens:
+The page of offers, which the tab "Offers" opens:
 
 1. At its top is the box for a new offer: "Give away", "Lend", "Help" or
    "Teach", a title, more words and up to four images if you like, and a last
@@ -2221,7 +2244,7 @@ The page of offers, which "Offers" in the header opens:
 7. Your own offer has the checkbox "Available", which signs its next version,
    and "Edit" and "Remove".
 
-The page of events, which "Events" in the header opens:
+The page of events, which the tab "Events" opens:
 
 1. At its top is the box for a new event: a title, when it starts, when it ends
    if you like, more words, and up to four images. Under "Starts" it says which
@@ -2259,7 +2282,11 @@ The page of messages:
    started, the app asks, and says what a message does not protect and what
    everyone in the group learns. Yours have "Edit" and "Remove", and "Not published yet"
    until you publish. What you type in a group stays there while you look at
-   another page.
+   another page. "Return sends", beside "Send", is off at first and kept in this
+   browser. With it on, Return sends the message and then does what "Publish"
+   does, with the same question before it, and Shift and Return starts a new
+   line. When more than the message waits, it asks every time and shows all of
+   it, also when you said not to ask. "Send" publishes nothing by itself.
 4. Beside someone you do not follow is "Add connection", with their address and
    public key filled in.
 5. "Stop reading" asks first, and says that the others are not told. "Read it
@@ -2314,7 +2341,7 @@ Pulling from your connections:
    beside it opens the page of connections and tests it. It is also there when
    the form cannot read an address, and then shows the checks
    in the form.
-7. **The page of connections**, which "Connections" at the top opens, is a table
+7. **The page of connections**, which the tab "Connections" opens, is a table
    of the people you read: their name, how well you know them, their address, when they were last
    fetched, and a result, which is empty until you test them. "Test" runs the
    same code as `nntp2 connection troubleshoot` and shows its checks under the

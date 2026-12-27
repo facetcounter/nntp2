@@ -15,7 +15,7 @@ Confirmed: no
    With the processor slowed 6 times, clicks 30 to 90 ms apart did it.
 3. An edit that was opened on version 1 replaces version 2 with no warning
    (`itemEdit` in `src/verbs/item.ts`). Version 2 stays on disk.
-4. A handle typed during setup is lost after a look at "Preferences"
+4. A handle typed during setup is lost after a look at "Settings"
    (`App.tsx`).
 5. "This browser could not make it smaller." is not read out (`Images.tsx`).
    Rule 4 of the accessibility skill asks for `ErrorText`.

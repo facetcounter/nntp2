@@ -53,8 +53,12 @@ describe("the list", () => {
     await draw(connections([], ["old-phil"]));
     expect(screen.getByRole("heading", { name: "Not in your profile" })).toBeDefined();
     expect(screen.getByRole("listitem").textContent).toBe("old-phil");
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual(["Add connection"]);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Fetch"]);
+    // The heading, which opens the page of connections, and "Add".
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("aria-label") ?? a.textContent)).toEqual([
+      "Connections",
+      "Add connection",
+    ]);
   });
 
   test("without strays there is no word of them", async () => {
