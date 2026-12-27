@@ -54,6 +54,17 @@ describe("before you are set up", () => {
     expect(document.activeElement).toBe(screen.getByRole("main"));
   });
 
+  test("a handle being typed outlives a look at the settings", async () => {
+    serve({ status: unready("no-repo") });
+    const { user } = show(<App />);
+    await user.type(await screen.findByRole("textbox", { name: "Handle" }), "brianKantor");
+    await user.click(screen.getByRole("link", { name: "Settings" }));
+    await screen.findByRole("heading", { name: "Settings" });
+    expect(screen.queryByRole("textbox", { name: "Handle" }), "one page shows at a time").toBeNull();
+    location.hash = PAGES.profile;
+    expect((await screen.findByRole<HTMLInputElement>("textbox", { name: "Handle" })).value).toBe("brianKantor");
+  });
+
   test("a status that cannot be read is an error and no step", async () => {
     serve();
     vi.mocked(api.status).mockRejectedValue(new Error("the key file is bad"));

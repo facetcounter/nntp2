@@ -21,3 +21,8 @@ Confirmed: no
    only while the user moves (`sayPublished` in `src/cli.ts`). After an upload
    to a static host nobody hears that people do not get the new index, or that
    a web server kept a file that no tree has. `--json` has them.
+5. No test fails without these, in `src/own/`: the author in the comparison of
+   reactions (`items.ts`), the line break before the rule for the key in a
+   `.gitignore` that does not end with one (`keyfile.ts`), the refusal to
+   publish with no profile, and the advice to sign in after a failed push
+   (`publish.ts`).

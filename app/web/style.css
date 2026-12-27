@@ -1008,7 +1008,7 @@ mark {
   color: var(--ink);
   font-weight: 700;
 }
-.ui-button:hover:not(:disabled) {
+.ui-button:hover:not(:disabled, [aria-disabled="true"]) {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 .ui-button {

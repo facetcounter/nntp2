@@ -10,16 +10,16 @@ seldom, and what is being built next is on a branch of its own:
 ### In, to build
 
 1. `scheduled-offers` and `private-images`, which are ready.
-2. [private-events](private-events.md) and
+2. [private-events](../ready/private-events.md) and
    [private-offers](private-offers.md).
-3. [tag-list](tag-list.md).
+3. [tag-list](../ready/tag-list.md).
 4. [ghost-post-placeholder](ghost-post-placeholder.md).
-5. [github-limit](github-limit.md), as a clear message and no more.
-6. [image-sizes](image-sizes.md) and [session-log](session-log.md).
-7. [encryption-explainers](encryption-explainers.md).
-8. [release-channels](release-channels.md), without which there is no
+5. [github-limit](../done/github-limit.md), as a clear message and no more.
+6. [encryption-explainers](encryption-explainers.md).
+7. [release-channels](release-channels.md), without which there is no
    release.
-9. [tab-update-marks](tab-update-marks.md).
+8. [private-memory](../ready/private-memory.md), then
+   [tab-update-marks](../ready/tab-update-marks.md), which keeps its times in it.
 
 ### In, to check and to decide
 
@@ -41,7 +41,11 @@ seldom, and what is being built next is on a branch of its own:
 3. [two-way-connections](two-way-connections.md) and
    [share-connection](share-connection.md).
 4. [feed-index](feed-index.md), the measuring included.
-5. Every other plan in `plans/todo/` that is not named above.
+5. [image-sizes](image-sizes.md). The page may jump while images arrive until
+   then.
+6. [session-log](session-log.md). The foot of the left column still shows
+   the last three things that ended.
+7. Every other plan in `plans/todo/` that is not named above.
 
 ### The format
 

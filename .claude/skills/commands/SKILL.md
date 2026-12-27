@@ -295,7 +295,8 @@ What a command is called, what it takes and how it prints are in the
    that published content is gone. See "Published is permanent" in the
    [content skill](../content/SKILL.md).
 3. `item edit` writes the next version with `editOwnItem` and keeps the earlier
-   ones. It says that anyone who fetched them may keep them.
+   ones. It says that anyone who fetched them may keep them. When the reference
+   names a version and there is a newer one, it refuses and saves nothing.
 
 ## Reading for the reader
 

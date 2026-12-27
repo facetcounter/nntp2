@@ -432,20 +432,24 @@ describe("changing", () => {
     expect(result.current.error).toBeNull();
   });
 
-  test.each(CHANGES)("$name leaves the cache as it was when it is refused, and gives the error", async (c) => {
-    const { result } = run(c.useChange);
-    await waitFor(() => expect(result.current.disk).toEqual(before));
+  test.each(CHANGES)(
+    "$name reads no more than what was out of date when it is refused, and gives the error",
+    async (c) => {
+      const { result } = run(c.useChange);
+      await waitFor(() => expect(result.current.disk).toEqual(before));
 
-    c.fails();
-    serve(after);
-    act(() => result.current.start());
-    await waitFor(() => expect(result.current.error).toEqual(new Error("refused")));
-    // A publish is refused when what was shown is out of date, so that alone is read again.
-    const again = c.name === "usePublish";
-    await waitFor(() => expect(result.current.disk).toEqual(again ? { ...before, publish: after.publish } : before));
-    expect(reads()).toEqual(again ? { ...once, publish: 2 } : once);
-    expect(c.call).toHaveBeenCalledTimes(1);
-  });
+      c.fails();
+      serve(after);
+      act(() => result.current.start());
+      await waitFor(() => expect(result.current.error).toEqual(new Error("refused")));
+      // A publish or an edit is refused when what was shown is out of date, so that alone is read again.
+      const again = c.name === "usePublish" ? "publish" : c.name === "useEdit" ? "feed" : undefined;
+      const now = again === undefined ? before : { ...before, [again]: after[again] };
+      await waitFor(() => expect(result.current.disk).toEqual(now));
+      expect(reads()).toEqual(again === undefined ? once : { ...once, [again]: 2 });
+      expect(c.call).toHaveBeenCalledTimes(1);
+    },
+  );
 
   test.each(CHANGES)("$name is busy while it runs, and only for its own part", async (c) => {
     const { result } = run(c.useChange);

@@ -189,7 +189,8 @@ does is in "The local app" in the [README](../../../README.md).
    "Reading other people's content" in the [content skill](../content/SKILL.md).
 11. Respond to the version the user was looking at: send `item.key`, which
    is versioned, as the `ref`. A placeholder has only the unversioned
-   `missing.ref`. To remove an item, leave the version out: `item remove`
+   `missing.ref`. An edit sends the version that its form was opened on, so that
+   it is refused when there is a newer one. To remove an item, leave the version out: `item remove`
    with a version removes that one, and the one before it then shows.
 12. Show a connection to copy or paste as the `connection` line in the
    [format](../../../docs/format.md), not as a command. In "Add connection"

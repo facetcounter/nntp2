@@ -29,6 +29,8 @@ export function useOwn(item: OwnItem | undefined, isPost: boolean, actions: OwnA
   const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
+  // The version that the edit starts from. A newer one can arrive while it is open, and is not to be written over.
+  const [from, setFrom] = useState("");
   const { opener, box } = usePanelFocus<HTMLTextAreaElement>(mode === "edit");
   const removeButton = useRef<HTMLButtonElement>(null);
   const canSaveMore = titled === undefined || !("more" in titled) || titled.more !== undefined;
@@ -43,6 +45,7 @@ export function useOwn(item: OwnItem | undefined, isPost: boolean, actions: OwnA
     box,
     removeButton,
     edit: () => {
+      setFrom(item?.key ?? "");
       setTitle(item?.title ?? "");
       setText(item?.text ?? "");
       titled?.onEdit?.();
@@ -65,7 +68,7 @@ export function useOwn(item: OwnItem | undefined, isPost: boolean, actions: OwnA
         ...titled?.more,
         ...(leaveOut ? { leaveOut } : {}),
       };
-      void actions.edit(item.key, change).then((ok) => ok && setMode("view"));
+      void actions.edit(from, change).then((ok) => ok && setMode("view"));
     },
     /** Removes every version, and stops asking at once. `confirm` is as in `FeedActions`. */
     remove: (confirm = false) => {

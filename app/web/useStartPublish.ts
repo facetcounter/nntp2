@@ -33,13 +33,14 @@ export function useStartPublish() {
     if (kind === "both") fetchAll.mutate();
   };
   return {
-    /** With `always` it asks whatever the user chose, and shows all of it. */
-    start: (kind: Kind, state: PublishState, always = false) => {
+    /** With `always` it asks whatever the user chose, and shows all of it. Returns whether it asks. */
+    start: (kind: Kind, state: PublishState, always = false): boolean => {
       if (always || (!atOnce && SECTIONS.some((s) => asks[s] && !sectionOf(state, s).empty))) {
         setAsking({ kind, always });
-        return;
+        return true;
       }
       go(kind, state);
+      return false;
     },
     /** What the open question is about, or undefined with none open. */
     asking,

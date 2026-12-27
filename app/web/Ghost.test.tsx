@@ -229,7 +229,12 @@ describe("a stand-in for a missing reply of a ghost's", () => {
     ).not.toBeNull();
     expect(entry.contains(document.activeElement)).toBe(true);
     expect(within(entry).getByText("The text of answer")).toBeDefined();
-    expect(screen.getByRole("button", { name: "Hide ghosts" })).toBeDefined();
+
+    vi.mocked(api.hideGhosts).mockResolvedValue(standing());
+    vi.mocked(api.feed).mockResolvedValue(standing());
+    await user.click(button("Hide ghosts"));
+    expect(await screen.findByRole("button", { name: /^Look for it/ })).toBeDefined();
+    expect(screen.queryByText("The reply was found, and is in its place."), "it is not in its place now").toBeNull();
   });
 
   test("says when it found nothing, and the button keeps the focus", async () => {

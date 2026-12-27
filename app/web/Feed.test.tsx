@@ -236,6 +236,57 @@ describe("responding", () => {
     expect(await screen.findByText(/Copies may remain\./)).toBeDefined();
   });
 
+  test("the reaction pressed keeps the focus while it is saved, and a press meanwhile does nothing", async () => {
+    const { user } = await draw([
+      thread(item(BRIAN, "post"), [], [reaction("🎉", [PHIL]), reaction("👍", [PHIL])]),
+      thread(item(PHIL, "other")),
+    ]);
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof api.react>>>();
+    vi.mocked(api.react).mockReturnValue(answer.promise);
+    const party = press("🎉 1");
+    await user.click(party);
+    await waitFor(() => expect(party.getAttribute("aria-disabled")).toBe("true"));
+    expect(party.disabled, "that would take the focus away").toBe(false);
+    expect(press("👍 1").disabled, "it has no focus to keep").toBe(true);
+    expect(document.activeElement).toBe(party);
+    await user.click(party);
+    expect(api.react).toHaveBeenCalledOnce();
+    answer.reject(new Error("the disk is full"));
+    await screen.findByRole("alert");
+    expect(document.activeElement).toBe(party);
+  });
+
+  test("a reaction taken back gives the focus to React when it goes, and keeps it when others gave it too", async () => {
+    const { user } = await draw([thread(item(BRIAN, "post"), [], [reaction("🎉", [ME, PHIL]), reaction("👍", [ME])])]);
+    const left = (...reactions: ReactionView[]) => ({
+      ...feed(thread(item(BRIAN, "post"), [], reactions)),
+      removed: 1,
+      sent: "yes" as const,
+    });
+    vi.mocked(api.unreact).mockResolvedValue(left(reaction("🎉", [PHIL]), reaction("👍", [ME])));
+    await user.click(press("🎉 2"));
+    await screen.findByRole("button", { name: "🎉 1" });
+    expect(document.activeElement).toBe(press("🎉 1"));
+    await waitFor(() => expect(press("👍 1").disabled).toBe(false));
+    vi.mocked(api.unreact).mockResolvedValue(left(reaction("🎉", [PHIL])));
+    await user.click(press("👍 1"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "👍 1" })).toBeNull());
+    expect(document.activeElement).toBe(press("React"));
+  });
+
+  test("an emoji that could not be added keeps the focus in what React opened", async () => {
+    const { user } = await draw([thread(item(BRIAN, "post"))]);
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof api.react>>>();
+    vi.mocked(api.react).mockReturnValue(answer.promise);
+    await user.click(press("React"));
+    await user.click(press("React with 🎉"));
+    await waitFor(() => expect(press("React with 👍").disabled).toBe(true));
+    expect(press("React with 🎉").disabled).toBe(false);
+    answer.reject(new Error("the disk is full"));
+    await screen.findByRole("alert");
+    expect(document.activeElement).toBe(press("React with 🎉"));
+  });
+
   test("an emoji that is already there is not offered again", async () => {
     const { user } = await draw([thread(item(BRIAN, "post"), [], [reaction("👍", [PHIL])])]);
     await user.click(press("React"));
@@ -297,7 +348,11 @@ describe("responding", () => {
     await user.type(box, "Yes");
     await user.click(form.getByRole("button", { name: "Reply" }));
     const saving = await form.findByRole<HTMLButtonElement>("button", { name: "Saving…" });
-    expect([saving.disabled, press("Cancel", form).disabled]).toEqual([true, true]);
+    expect([saving.disabled, press("Cancel", form).disabled]).toEqual([false, true]);
+    expect(saving.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement, "the button that was pressed keeps the focus").toBe(saving);
+    await user.click(saving);
+    expect(api.reply).toHaveBeenCalledOnce();
     await user.type(box, " and no");
     expect(box.value).toBe("Yes");
     expect(document.activeElement, "it can still have the focus").toBe(box);
@@ -357,6 +412,20 @@ describe("your own", () => {
     const boxes = ["Title", "Text"].map((name) => screen.getByRole<HTMLInputElement>("textbox", { name }));
     for (const box of boxes) await user.type(box, "!");
     expect(boxes.map((b) => b.value)).toEqual(["Hello", "All"]);
+  });
+
+  test("an edit that is refused stays open, and what is there now is read again", async () => {
+    const mine = item(ME, "mine", { key: `${ME}/mine/1`, text: "All" });
+    const { user } = await draw([thread(mine)]);
+    await user.click(press("Edit"));
+    await user.type(screen.getByRole("textbox", { name: "Text" }), " of you");
+    vi.mocked(api.edit).mockRejectedValue(new Error("there is a version 2 by now"));
+    vi.mocked(api.feed).mockResolvedValue(feed(thread({ ...mine, key: `${ME}/mine/2`, text: "Newer" })));
+    await user.click(press("Save"));
+    expect((await screen.findByRole("alert")).textContent).toBe("there is a version 2 by now");
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" }).value).toBe("All of you");
+    await user.click(press("Cancel"));
+    expect(await screen.findByText("Newer")).toBeDefined();
   });
 
   test("a reply has no title to edit", async () => {
@@ -458,6 +527,11 @@ describe("writing a post", () => {
     for (const box of boxes) await user.type(box, "Cats");
     await user.click(post);
     await waitFor(() => expect(post.textContent).toBe("Saving…"));
+    expect([post.disabled, post.getAttribute("aria-disabled")]).toEqual([false, "true"]);
+    expect(document.activeElement, "the button that was pressed keeps the focus").toBe(post);
+    await user.click(post);
+    await user.type(title, "{Enter}");
+    expect(api.post).toHaveBeenCalledOnce();
     for (const box of boxes) await user.type(box, "!");
     expect(boxes.map((b) => b.value)).toEqual(["Cats", "Cats", "Cats"]);
     for (const name of ["Add image", "Remove image"]) expect(press(name).disabled).toBe(true);
@@ -468,6 +542,20 @@ describe("writing a post", () => {
     await waitFor(() => expect(post.textContent).toBe("Post"));
     await user.type(text, "Dogs");
     expect(text.value).toBe("Dogs");
+  });
+
+  test("the heading gets the focus once a post is saved, unless the user went on to something else", async () => {
+    vi.mocked(api.post).mockResolvedValue(signed());
+    const { user, title, text, post, onPosted } = draft();
+    await user.type(text, "Hello");
+    await user.click(post);
+    await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(1));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "New post" }));
+    await waitFor(() => expect(post.textContent).toBe("Post"));
+    await user.type(text, "Again");
+    await user.type(title, "Hello{Enter}");
+    await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(2));
+    expect(document.activeElement).toBe(title);
   });
 
   test("an image stays in the page until the post is sent, and one that is dropped is never sent", async () => {

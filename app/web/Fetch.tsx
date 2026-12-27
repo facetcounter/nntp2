@@ -13,7 +13,14 @@ export function FetchBar() {
   const last = list && lastFetched(list);
   return (
     <div className="sync-line">
-      <Act onClick={() => fetchAll.mutate()} disabled={busy}>
+      <Act
+        disabled={busy && !fetching}
+        // Not `disabled`, which would take the focus away from who pressed it.
+        aria-disabled={fetching}
+        onClick={() => {
+          if (!fetching) fetchAll.mutate();
+        }}
+      >
         {fetching ? "Fetching…" : "Fetch"}
       </Act>
       <Meta>

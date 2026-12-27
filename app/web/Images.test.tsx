@@ -103,7 +103,7 @@ describe("a chosen image", () => {
     vi.stubGlobal("createImageBitmap", () => Promise.reject(new Error("bad picture")));
     const { user, onChange } = draw(large);
     await user.click(screen.getByRole("button", { name: "Make it smaller" }));
-    expect(await screen.findByText("This browser could not make it smaller.")).toBeDefined();
+    expect((await screen.findByRole("alert")).textContent).toBe("This browser could not make it smaller.");
     expect(onChange).not.toHaveBeenCalled();
   });
 });

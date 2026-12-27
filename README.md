@@ -876,7 +876,7 @@ An event says that something happens at a time, and asks who is coming.
    the words.
 7. **A private event will be for a list of people**, as a group of messages
    is: only they see it, and only they see who is coming. That is a
-   [stub](plans/todo/private-events.md) so far, and an event is public until
+   [plan](plans/ready/private-events.md) so far, and an event is public until
    it is built.
 
 "Events" and "Answers" in the [format](docs/format.md#events) have the rules.
@@ -1628,7 +1628,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    versions, the `type` and every `ref`, each image that the new text still
    shows, and the title unless you give `--title`; `--title ""` removes it.
    The text comes from `-m` or standard input. A reaction cannot be edited. It says that anyone who fetched an
-   earlier version may keep it. An edit of a private post is for the same
+   earlier version may keep it. When the reference names a version and there is
+   a newer one, it refuses and saves nothing. An edit of a private post is for the same
    people. When you no longer have the encryption key of one, it names them and
    refuses, unless you give `--leave-out`. To change who can read a post,
    remove it and write another.
@@ -1723,8 +1724,9 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     checks each profile's signature, says why one cannot be added, and keeps
     and changes nothing. GitHub sees which account you ask about, and answers
     only so many questions an hour from one network. When it stops, the command
-    says when to try again, and an address still works. A repository with another
-    name is found only by its address.
+    says so, and how long until it answers again when GitHub gives that. An
+    address still works at once. A repository with another name is found only by
+    its address.
 16. `connection move` reads a connection at another address from now on: the one
     that their profile says they moved to, or the one you give. It copies what
     is there, and checks that it has one profile, for the public key you have,
