@@ -876,7 +876,7 @@ An event says that something happens at a time, and asks who is coming.
    the words.
 7. **A private event will be for a list of people**, as a group of messages
    is: only they see it, and only they see who is coming. That is a
-   [stub](plans/todo/private-events.md) so far, and an event is public until
+   [plan](plans/ready/private-events.md) so far, and an event is public until
    it is built.
 
 "Events" and "Answers" in the [format](docs/format.md#events) have the rules.
