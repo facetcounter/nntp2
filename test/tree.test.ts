@@ -6,7 +6,7 @@ import { cleanImage } from "../src/image.ts";
 import { writeItem } from "../src/item.ts";
 import { newIdentity } from "../src/keys.ts";
 import { type Connection, writeProfile } from "../src/profile.ts";
-import { readTree, readTrees } from "../src/tree.ts";
+import { readFile, readTree, readTrees } from "../src/tree.ts";
 import { needsLinks, tempDir } from "./helpers.ts";
 import { IMAGES, SVG } from "./images.ts";
 
@@ -172,4 +172,42 @@ test("readTree checks what is in files/ only when asked, and never follows a lin
     (await readTree(repo, pk, { checkFiles })).problems.map((p) => path.basename(p.path)).sort();
   assert.deepEqual(await names(false), [link, "cat.svg"]);
   assert.deepEqual(await names(true), [changed, link, "cat.svg"]);
+});
+
+test("readTree lists a files/ that is a file as a problem", async () => {
+  const { identity, repo, put } = await treeWith();
+  put("files", body("not a directory"));
+  const { files, problems } = await readTree(repo, identity.publicKey);
+  assert.deepEqual(files, []);
+  assert.deepEqual(
+    problems.map((p) => p.path),
+    [`${identity.publicKey}/files`],
+  );
+});
+
+test("readTree does not follow a files/ that is a link", needsLinks, async () => {
+  const { identity, repo, tree } = await treeWith();
+  const good = await cleanImage(IMAGES.png);
+  const elsewhere = tempDir("elsewhere");
+  fs.writeFileSync(path.join(elsewhere, good.name), good.bytes);
+  fs.symlinkSync(elsewhere, path.join(tree, "files"));
+  const { files, problems } = await readTree(repo, identity.publicKey);
+  assert.deepEqual(files, []);
+  assert.deepEqual(
+    problems.map((p) => p.path),
+    [`${identity.publicKey}/files`],
+  );
+});
+
+test("readFile reads an image, and refuses a link to one", needsLinks, async () => {
+  const { identity, repo, tree, put } = await treeWith();
+  const good = await cleanImage(IMAGES.png);
+  put(`files/${good.name}`, good.bytes);
+  assert.deepEqual(Buffer.from(await readFile(repo, identity.publicKey, good.name)), Buffer.from(good.bytes));
+
+  // To the same bytes, so that only the link is wrong.
+  const elsewhere = path.join(tempDir("elsewhere"), "image.png");
+  fs.renameSync(path.join(tree, "files", good.name), elsewhere);
+  fs.symlinkSync(elsewhere, path.join(tree, "files", good.name));
+  await assert.rejects(readFile(repo, identity.publicKey, good.name), /not a file/);
 });
