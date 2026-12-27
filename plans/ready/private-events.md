@@ -355,7 +355,7 @@ people who all answer, that is about 0.5 MB across their repositories.
    answer, and facetcounter-test cancels it.
    `docs/accessibility.md`: inviting people with the keyboard alone.
 7. `site/verbs.ts`: `event create` and `answer create`.
-8. [private-offers](../todo/private-offers.md): what was decided here about
+8. [private-offers](private-offers.md): what was decided here about
    answers and lists.
 
 ## Done when
