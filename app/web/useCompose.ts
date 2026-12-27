@@ -39,7 +39,9 @@ export function useCompose(onPosted: () => void, draft?: Draft) {
     /** Whether the post is being saved. Nothing can be typed or chosen then, or it would be lost. */
     saving: post.isPending,
     canSend: !busy && !empty && !privateImages && images.every((i) => i.problem === undefined),
-    send: () =>
+    /** Does nothing while the post is being saved: its button keeps the focus, and can be pressed. */
+    send: () => {
+      if (post.isPending) return;
       post.mutate(
         {
           ...(title.trim() === "" ? {} : { title }),
@@ -57,6 +59,7 @@ export function useCompose(onPosted: () => void, draft?: Draft) {
             onPosted();
           },
         },
-      ),
+      );
+    },
   };
 }
