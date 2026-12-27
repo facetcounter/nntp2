@@ -128,15 +128,15 @@ export interface OwnRef {
   readonly version?: number;
 }
 
-/** The `ref` of the user's own content: a reference, or one without its public key. */
-export function ownRefField(given: unknown): OwnRef {
-  const [id = "", version, ...rest] = (stringField(given, "ref") ?? "").split("/");
+/** The `ref` of the user's own content, or the field `name`: a reference, or one without its public key. */
+export function ownRefField(given: unknown, name = "ref"): OwnRef {
+  const [id = "", version, ...rest] = (stringField(given, name) ?? "").split("/");
   if (ID.test(id) && rest.length === 0) {
     if (version === undefined) return { id };
     if (VERSION.test(version) && Number.isSafeInteger(Number(version))) return { id, version: Number(version) };
   }
-  const ref = parseRef(stringField(given, "ref") ?? "");
-  if (ref === undefined) throw new Refused('"ref" must be [<public key>/]<contentid>[/<version>]');
+  const ref = parseRef(stringField(given, name) ?? "");
+  if (ref === undefined) throw new Refused(`"${name}" must be [<public key>/]<contentid>[/<version>]`);
   return ref;
 }
 

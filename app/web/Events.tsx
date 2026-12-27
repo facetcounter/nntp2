@@ -15,7 +15,7 @@ import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { type EventActions, ownAnswer, useEventActions, useEvents } from "./useEvents.ts";
 import { useOpened } from "./useOpened.ts";
 import { useOwn } from "./useOwn.ts";
-import { eventsTagged, PAGES } from "./usePage.ts";
+import { eventsTagged, itemPage, PAGES } from "./usePage.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
@@ -61,8 +61,8 @@ export function Events({ filter, tag }: { filter: ConnectionFilter; tag: string 
           </>
         )}
       </Notice>
-      <ErrorText error={doing.error ?? error} />
-      <Notice>{doing.notice}</Notice>
+      <ErrorText error={doing.outcome.error ?? error} />
+      <Notice>{doing.outcome.notice}</Notice>
       {none && (
         <Meta>
           {tag !== undefined
@@ -146,18 +146,21 @@ function Card({ event, doing, hidden }: { event: EventView; doing: EventActions;
             )}
           </EditOwn>
         ) : (
-          <Item
-            item={item}
-            lead={
-              <>
-                {state !== "coming" && <Tag>{state === "past" ? "Past" : "Cancelled"}</Tag>}{" "}
-                <time className="event-when" dateTime={when} title={moment(when)}>
-                  {during(when, ends)}
-                </time>{" "}
-                ·{" "}
-              </>
-            }
-          />
+          <>
+            {event.offer !== undefined && <PartOf offer={event.offer} />}
+            <Item
+              item={item}
+              lead={
+                <>
+                  {state !== "coming" && <Tag>{state === "past" ? "Past" : "Cancelled"}</Tag>}{" "}
+                  <time className="event-when" dateTime={when} title={moment(when)}>
+                    {during(when, ends)}
+                  </time>{" "}
+                  ·{" "}
+                </>
+              }
+            />
+          </>
         )}
       </div>
       <TrustmarkLines marks={event.trustmarks} />
@@ -180,6 +183,16 @@ function Card({ event, doing, hidden }: { event: EventView; doing: EventActions;
   );
 }
 
+/** Over an event of an offer: which offer it is, as a link to it. */
+function PartOf({ offer: { ref, title } }: { offer: NonNullable<EventView["offer"]> }) {
+  if (title === undefined) return <Meta>Part of an offer that is not here</Meta>;
+  return (
+    <Actions>
+      <Act href={itemPage(ref)}>Part of “{title}”</Act>
+    </Actions>
+  );
+}
+
 /** Who gave an answer, as "Brian and Phil", with how many of them have no name. */
 function whoSaid({ count, names }: AnsweredView): string {
   if (count === 0) return "nobody";
@@ -187,46 +200,67 @@ function whoSaid({ count, names }: AnsweredView): string {
   return new Intl.ListFormat().format([...names, ...(nameless > 0 ? [`${nameless} with no name`] : [])]);
 }
 
-/** Whether you come, who else does, and who of them the author sees. Only an event that is to come can be answered. */
+/** Whether you come, who else does, and who of them the author sees. */
 function Answers({ event, doing }: { event: EventView; doing: EventActions }) {
-  const { item, state, readsYou } = event;
-  const mine = ownAnswer(event);
   return (
     <>
-      <div role="group" aria-label="Are you coming?">
-        <Actions>
-          {EVENT_ANSWERS.map((word) => (
-            <Act
-              key={word}
-              aria-pressed={mine === word}
-              aria-disabled={doing.actions.busy}
-              disabled={state !== "coming"}
-              onClick={() => doing.toggleAnswer(event, word)}
-            >
-              {ANSWER_NAMES[word]}
-            </Act>
-          ))}
-          <Meta>{EVENT_ANSWERS.map((word) => `${ANSWER_NAMES[word]}: ${whoSaid(event[word])}.`).join(" ")}</Meta>
-        </Actions>
-      </div>
-      {item.mine ? (
-        <Hint>You see only the answers of people you read.</Hint>
-      ) : (
-        !readsYou &&
-        state === "coming" && <Hint>{authorOf(item)} does not read you, and will not see your answer.</Hint>
-      )}
+      <AnswerButtons event={event} doing={doing} label="Are you coming?" />
+      {(event.item.mine || event.state === "coming") && <WhoSees event={event} />}
     </>
   );
 }
 
-/** "Cancel event", and the question that it asks. `onCancel` is given the button, which goes once it is done. */
-function Cancel({ busy, onCancel }: { busy: boolean; onCancel: (button: Element | null) => void }) {
+/** Who of those who answer the author sees, when that is not everyone. */
+export function WhoSees({ event: { item, readsYou } }: { event: Pick<EventView, "item" | "readsYou"> }) {
+  if (item.mine) return <Hint>You see only the answers of people you read.</Hint>;
+  return readsYou ? null : <Hint>{authorOf(item)} does not read you, and will not see your answer.</Hint>;
+}
+
+/**
+ * The three answers, and who gave each. Only an event that is to come can be
+ * answered. `label` is the question, and `children` what else is in the line.
+ */
+export function AnswerButtons(props: {
+  event: EventView;
+  doing: EventActions;
+  label: string;
+  children?: React.ReactNode;
+}) {
+  const { event, doing, label, children } = props;
+  const mine = ownAnswer(event);
+  return (
+    <div role="group" aria-label={label}>
+      <Actions>
+        {EVENT_ANSWERS.map((word) => (
+          <Act
+            key={word}
+            aria-pressed={mine === word}
+            aria-disabled={doing.actions.busy}
+            disabled={event.state !== "coming"}
+            onClick={() => doing.toggleAnswer(event, word)}
+          >
+            {ANSWER_NAMES[word]}
+          </Act>
+        ))}
+        <Meta>{EVENT_ANSWERS.map((word) => `${ANSWER_NAMES[word]}: ${whoSaid(event[word])}.`).join(" ")}</Meta>
+        {children}
+      </Actions>
+    </div>
+  );
+}
+
+/**
+ * "Cancel event", and the question that it asks. `onCancel` is given the
+ * button, which goes once it is done. For one of several events of an offer, `date` says which.
+ */
+export function Cancel(props: { busy: boolean; onCancel: (button: Element | null) => void; date?: string }) {
+  const { busy, onCancel, date } = props;
   const [asking, setAsking] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <Act ref={button} onClick={() => setAsking(true)}>
-        Cancel event
+      <Act ref={button} aria-label={date === undefined ? undefined : `Cancel ${date}`} onClick={() => setAsking(true)}>
+        {date === undefined ? "Cancel event" : "Cancel"}
       </Act>
       {asking && (
         <Dialog title="Cancel this event?" onClose={() => setAsking(false)}>

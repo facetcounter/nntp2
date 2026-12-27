@@ -382,6 +382,7 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   if (item.when !== undefined) time(item.when, "when");
   if (item.ends !== undefined) time(item.ends, "ends");
   checkEvent({
+    key,
     type,
     feed: item.feed,
     when: item.when,

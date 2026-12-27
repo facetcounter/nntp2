@@ -294,12 +294,15 @@ export const useFinishMove = () =>
   });
 /**
  * A change to what you wrote. Once it is saved, and you chose to publish at
- * once, it is published, and then what others wrote is fetched.
+ * once, it is published, and then what others wrote is fetched. One that came
+ * back with a question changed nothing.
  */
 function useContentChange<Result, Input>(key: QueryKey, call: (input: Input) => Promise<Result>, words: Words<Result>) {
   const client = useQueryClient();
   const publish = usePublishAtOnce();
-  return useChange(key, call, words, { then: () => isAtOnce(client) && publish() });
+  return useChange(key, call, words, {
+    then: (result) => asksOf(result) === undefined && isAtOnce(client) && publish(),
+  });
 }
 
 /** Whether everything is published as you do it. */
@@ -763,12 +766,22 @@ export const useEdit = () =>
     failed: "Could not save your edit.",
     done: "Saved your edit.",
   });
+/** An item to remove, by someone who saw what the verb would otherwise ask first. */
+interface Confirmed {
+  readonly ref: string;
+  readonly confirm: true;
+}
 export const useRemove = () =>
-  useContentChange(FEED, api.remove, {
-    doing: "Removing it…",
-    failed: "Could not remove it.",
-    done: "Removed it from your repository.",
-  });
+  useContentChange(
+    FEED,
+    (asked: string | Confirmed) => (typeof asked === "string" ? api.remove(asked) : api.remove(asked.ref, true)),
+    {
+      doing: "Removing it…",
+      failed: "Could not remove it.",
+      done: ({ question }) =>
+        question === undefined ? "Removed it from your repository." : "Nothing was removed yet.",
+    },
+  );
 /** Removes an image that no post uses. */
 export const useRemoveFile = () =>
   useContentChange(PUBLISH, api.removeFile, {

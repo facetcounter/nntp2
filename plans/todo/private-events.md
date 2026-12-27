@@ -26,5 +26,5 @@ invitation is, and the list is also the limit on how many can come.
    publish.
 6. Whether it needs images in private items first. An event has words
    without them.
-7. Whether a date of a `teach` offer can be private while the offer is
+7. Whether an event of a `teach` offer can be private while the offer is
    public.

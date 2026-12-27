@@ -464,28 +464,6 @@ test("a post of another tool among the events that has no start can be edited, a
   assert.deepEqual([feed.events, feed.threads.map((t) => t.item?.text)], [[], ["Better."]]);
 });
 
-test("an event that answers something, as a date of an offer does, is not edited, and nothing is written", async () => {
-  const user = await setUpUser("philLapsley");
-  const paths = pathsOf(user);
-  const lesson = contentOf((await run(offerCreate, paths, { kind: "teach", title: "Shaping a loaf" })).key);
-  const id = "d".repeat(32);
-  const headers = [
-    ["id", id],
-    ["version", "1"],
-    ["created", "2026-12-01T00:00:00Z"],
-    ...without("when"),
-    ["when", WHEN],
-    ["ref", lesson],
-    ["thread", lesson],
-  ].map(([key, value]) => ({ key: key!, value: value! }));
-  const dir = path.join(user.me, user.identity.publicKey, id);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "1.txt"), await writeSigned(user.identity, headers, text("Bring an apron.")));
-  const tried = nntp2(paths, "item", "edit", id, "-m", "Bring two aprons.");
-  assert.deepEqual([tried.status, /cannot be edited yet/.test(tried.err)], [1, true], tried.err);
-  assert.deepEqual(fs.readdirSync(dir), ["1.txt"]);
-});
-
 test("the end of a past event cannot be changed, and its words can", async () => {
   const user = await setUpUser("philLapsley");
   const paths = pathsOf(user);

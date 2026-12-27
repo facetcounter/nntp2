@@ -57,6 +57,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [44. Link to someone's post](#44-brian-links-to-phils-post) | Phil, Brian, facetcounter-test | facetcounter-test |
 | [45. Offer something, and answer an offer](#45-phil-offers-a-tin-and-a-lesson) | Phil, Brian | All three |
 | [46. Publish an event, answer it, and cancel it](#46-phil-plans-a-bake-sale) | Phil, Brian, facetcounter-test | All three |
+| [47. Attach events to an offer to teach](#47-phil-attaches-two-events-to-the-lesson) | Phil, Brian, facetcounter-test | All three |
 
 Two actions come up in every scenario:
 
@@ -996,6 +997,27 @@ as 45 leaves them.
 **facetcounter-test sees**, after "Fetch", the bake sale with "Cancelled", with
 Brian's answer still there, and can press none of the three buttons.
 
+## 47. Phil attaches two events to the lesson
+
+Everyone follows whom they do in 46. Phil's offer to teach "Shaping a loaf" is
+the one from 45, and has no events yet. An event attached to an offer connects it
+with a real opportunity to learn: here, two Saturdays. The card of the offer
+calls them dates.
+
+1. **Phil** presses the tab "Offers", then "Add a date" under the lesson,
+   chooses a Saturday at ten under "Starts", and presses "Publish date". Phil
+   does the same for the Saturday before it. Both are under "Dates", the
+   soonest first. Phil publishes.
+2. **Brian** presses "Fetch", then "Offers", and sees both events. Brian presses
+   "Yes" on the first and "Maybe" on the second, and publishes.
+3. **Brian** presses "Events", and sees both there, each with "Part of
+   “Shaping a loaf”" over it. Neither is under "Posts".
+4. **Phil** presses "Fetch", then "Cancel" on the second event, reads what it
+   says, and presses "Cancel event" there. Phil publishes.
+
+**facetcounter-test sees**, after "Fetch" and "Offers", the first event with
+Brian under "Yes", and the second with "Cancelled".
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -1055,7 +1077,8 @@ says how to choose.
 | The page of offers, and one kind of them | `offer list`, and `offer list --kind <kind>` |
 | "Publish event" | `event create --title <title> --when <time> -m <text>`, with `--ends <time>` for an end, and `--image <file> --alt <description>` for each image |
 | "Yes", "Maybe" and "No" | `answer create <ref> yes`, `maybe` or `no`, and `answer remove <ref>` to take it back |
-| "Cancel event" | `event cancel <content>` |
+| "Add a date", on your own offer to teach | `event create --offer <content> --when <time> -m <text>`, with `--ends <time>` for an end |
+| "Cancel event", and "Cancel" on an event under its offer | `event cancel <content>` |
 | The page of events, and with a tag | `event list`, and `event list --tag <tag>` |
 | The page that a ghost opens | `ghost list <connection>` |
 | "Preview their posts" | `ghost preview <public key>` |

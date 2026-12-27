@@ -330,6 +330,17 @@ describe("publishing at once", () => {
     expect(order).toEqual(["save"]);
   });
 
+  test("a removal that only asked publishes nothing", async () => {
+    vi.mocked(api.remove).mockResolvedValue({ ...feed(), sent: "yes", question: "Remove the offer?" });
+    const { result } = run(() => ({ remove: useRemove(), atOnce: useAtOnce(), publishing: usePublishing() }));
+    await waitFor(() => expect(result.current.atOnce).toBe(true));
+    act(() => result.current.remove.mutate("x"));
+    await waitFor(() => expect(result.current.remove.isSuccess).toBe(true));
+    // A publish would start only after the change has ended.
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect([order, result.current.publishing]).toEqual([[], false]);
+  });
+
   test("five at the same time share a publish: one runs, and one more takes the rest along", async () => {
     const result = await ready();
     const saved: string[] = [];

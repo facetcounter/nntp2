@@ -842,9 +842,10 @@ post cannot say whether the thing is still there.
 5. **Help and teaching can gather interest.** Anyone can press "Interested"
    on one, and everyone who reads the offer sees who did. The author sees
    only the people they read.
-6. **Teaching can have dates.** Each date is an event under the offer, and
-   the offer shows the ones to come. A [plan](plans/ready/scheduled-offers.md)
-   has this.
+6. **Teaching can have events.** An event attached to an offer connects the
+   offer to teach with a real opportunity to learn: a Saturday at ten, and who
+   is coming. It is an event as any other, and the offer shows the ones to come.
+   The card of the offer calls them dates.
 7. **An offer can end.** You give it a last day when you write it, or switch
    it to "Not available" when you like.
 8. **An offer is public**, with who is interested in it. A private item
@@ -865,8 +866,8 @@ An event says that something happens at a time, and asks who is coming.
 3. **You answer yes, no or maybe.** Everyone who reads the event sees who
    answered what, of the people they read. You can change your answer or
    take it back.
-4. **A date is not moved.** To change one, you cancel the event and write
-   another, so nobody is counted as coming to a date they did not answer.
+4. **An event is not moved.** To change its time, you cancel it and write
+   another, so nobody is counted as coming at a time they did not answer.
 5. **A cancelled event stays**, marked "Cancelled", until its date has
    passed, so that the people who answered see it.
 6. **Nothing limits how many come.** Someone with room for six says so in
@@ -1133,7 +1134,8 @@ phil   Which newsreader do you use?
    thread that the answers to it name. There is one when you or a connection
    wrote a public answer to it that names a post, every such answer names the
    same post, and that post is here, public, starts a thread, and is yours or a
-   connection's. Otherwise the answer is hidden as above.
+   connection's. An offer starts one, and so does an event, also one of an
+   offer. Otherwise the answer is hidden as above.
 2. It stands directly under the post, at the time of the earliest answer to it,
    and everything public that answers it is under it. A line above it says
    "Earlier replies may be missing": nobody can say how many there are between
@@ -1353,6 +1355,8 @@ nntp2 offer list [--kind <kind>] [--tag <tag>] [--ended]
                                                list the offers of you and your connections
 nntp2 event create --title <t> --when <time> [--ends <time>] [-m <text>] [--image <file> --alt <description>]...
                                                sign an event, and ask who is coming
+nntp2 event create --offer <content> --when <time> [--title <t>] [--ends <time>] [-m <text>] [--image <file> --alt <description>]...
+                                               the same, attached to an offer of yours to teach
 nntp2 event cancel <content>                   call off an event of yours
 nntp2 event list [--tag <tag>] [--past]        list the events of you and your connections, the soonest first
 nntp2 answer create <ref> interested           say that you are interested in an offer to help or to teach
@@ -1376,7 +1380,8 @@ nntp2 vote create <motion> --choice <n>|abstain
 nntp2 result create <motion> [--yes]           sign the result of a vote that is over, after it is shown
 nntp2 item edit <content> [--title <t>] [-m <text>] [--ends <time, or none>] [--leave-out]
                                                sign the next version of your own content
-nntp2 item remove <content>[/<version>]        delete your own content, or one version of it
+nntp2 item remove <content>[/<version>] [--yes]
+                                               delete your own content, or one version of it
 nntp2 item find <public key>/<contentid>       read one item that a link names and you do not have
 nntp2 file get <public key> <name> [--out <path>]
                                                write an image from a post to stdout, or to a file
@@ -1851,6 +1856,16 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     way and its key. `--past` adds those that are past, the latest first.
     `answer create <ref> yes`, `no` or `maybe` works on an event that is in
     your copies, also your own, until it is past or cancelled.
+26. `event create --offer <content>` signs an event of an offer, and takes the
+    title of the offer when you give none. The offer has to be your own, to
+    teach, available and not ended. `event list` prints the title of the offer
+    under each such event, or that the offer is not here, and `offer list` prints
+    the next event of each offer, leaving out one that is cancelled. Everything
+    that works on an event works on one of an offer, and a reply to it is in the
+    thread of the event, not in that of the offer. So `ghost check` on the offer
+    looks for no reply to its events: give it the event. `item remove` on an offer with
+    events to come asks first, or needs `--yes`: the events stay, each on its
+    own.
 
 ### The local app
 
@@ -2242,7 +2257,14 @@ The page of offers, which the tab "Offers" opens:
    you that you are, and pressing it again takes that back. Beside it is who
    is interested, among the people you read.
 7. Your own offer has the checkbox "Available", which signs its next version,
-   and "Edit" and "Remove".
+   and "Edit" and "Remove". "Remove" says how many events to come stay behind.
+8. An offer to teach has "Dates" under its text: each of its events that is not past,
+   the soonest first, with its time, "Yes", "Maybe" and "No", who answered, and
+   "Details", which opens it among the events. With none it says "No dates
+   yet". With more than three, the rest are behind "2 more dates".
+9. On your own offer to teach, while it is available, "Add a date" opens
+   "Starts", "Ends (optional)" and a few words. Each event to come has "Cancel",
+   which asks first, as "Cancel event" does.
 
 The page of events, which the tab "Events" opens:
 
@@ -2255,7 +2277,9 @@ The page of events, which the tab "Events" opens:
    #bread", with "Show all" beside it. One that is past shows only after "Show
    past", under the list, or when a link or a search opens it.
 3. Each has its day and time, its title, its author, its words and its images.
-   Under each are its replies, with "Reply". An event has no reactions.
+   Under each are its replies, with "Reply". An event has no reactions. An event
+   of an offer has "Part of “Shaping a loaf”" over it, which leads to the offer,
+   or "Part of an offer that is not here".
 4. "Yes", "Maybe" and "No" say to everyone who reads you whether you come. The
    one you chose is pressed. Another takes its place, and pressing it again
    takes it back. Beside them is who answered what, among the people you read.

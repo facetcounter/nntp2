@@ -1,6 +1,8 @@
+import { comingEvents, eventsStay } from "../../src/events.ts";
 import { gathersInterest, knownKind, OFFER_KINDS, type OfferKind, offerTitleProblem } from "../../src/offers.ts";
 import type { OfferView } from "../types.ts";
 import { day } from "./common.tsx";
+import { Dates } from "./Dates.tsx";
 import { everyVersion, versionOf } from "./itemKey.ts";
 import { TagAddress } from "./Markdown.ts";
 import { authorOf, MessageAuthor } from "./MessageAuthor.tsx";
@@ -10,6 +12,8 @@ import { Respond } from "./Respond.tsx";
 import { Item, Thread, threadKey } from "./Thread.tsx";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { TrustmarkLines } from "./Trustmarks.tsx";
+import { type EventActions, useEventActions } from "./useEvents.ts";
+import { lastOutcome } from "./lastError.ts";
 import { type OfferActions, useOfferActions, useOffers } from "./useOffers.ts";
 import { useOpened } from "./useOpened.ts";
 import { useOwn } from "./useOwn.ts";
@@ -47,6 +51,8 @@ function kindName(kind: string): string {
 export function Offers({ filter, only }: { filter: ConnectionFilter; only: OffersShown }) {
   const { offers, isShown, none, someEnded, showsEnded, toggleEnded, error } = useOffers(filter, only);
   const doing = useOfferActions();
+  const dates = useEventActions();
+  const said = lastOutcome(doing.outcome, dates.outcome);
   const { people } = filter;
   const names = new Intl.ListFormat(undefined, { type: "disjunction" }).format([
     ...(filter.you ? ["you"] : []),
@@ -81,8 +87,8 @@ export function Offers({ filter, only }: { filter: ConnectionFilter; only: Offer
           </>
         )}
       </Notice>
-      <ErrorText error={doing.error ?? error} />
-      <Notice>{doing.notice}</Notice>
+      <ErrorText error={said.error ?? error} />
+      <Notice>{said.notice}</Notice>
       {none && (
         <Meta>
           {only.tag !== undefined
@@ -97,7 +103,7 @@ export function Offers({ filter, only }: { filter: ConnectionFilter; only: Offer
         <TagAddress value={offersTagged}>
           <Rows data-testid="offers" hidden={none}>
             {offers.map((offer) => (
-              <Card key={everyVersion(offer.item)} offer={offer} doing={doing} hidden={!isShown(offer)} />
+              <Card key={everyVersion(offer.item)} offer={offer} doing={doing} dates={dates} hidden={!isShown(offer)} />
             ))}
           </Rows>
         </TagAddress>
@@ -120,14 +126,16 @@ function stands({ state, until }: OfferView): string {
   return until === undefined ? said : `${said}, until ${day(until)}`;
 }
 
-/** One offer: its kind and how it stands, who offers it, its words, what can be done with it, and its replies. */
-function Card({ offer, doing, hidden }: { offer: OfferView; doing: OfferActions; hidden: boolean }) {
+/** One offer: its kind and how it stands, who offers it, its words, its events, what can be done with it, and its replies. */
+function Card(props: { offer: OfferView; doing: OfferActions; dates: EventActions; hidden: boolean }) {
+  const { offer, doing, dates, hidden } = props;
   const { item, state, replies } = offer;
   const { actions } = doing;
   const { opened, spot } = useOpened<HTMLDivElement>(item.key);
   // Here and not beside the item, so that editing it leaves a reply that is being written under it.
   const own = useOwn(item, false, actions, { titleProblem: offerTitleProblem });
   const editing = own.mode === "edit";
+  const coming = comingEvents(offer.dates);
   return (
     <li data-testid="offer" className={state === "available" ? undefined : "offer-off"} hidden={hidden}>
       <div ref={spot} tabIndex={-1} aria-current={opened ? "true" : undefined}>
@@ -145,8 +153,17 @@ function Card({ offer, doing, hidden }: { offer: OfferView; doing: OfferActions;
         )}
       </div>
       <TrustmarkLines marks={offer.trustmarks} />
+      {offer.dates !== undefined && <Dates offer={offer} dates={offer.dates} doing={dates} />}
       <Respond refKey={item.key} isPrivate={undefined} actions={actions}>
-        {item.mine && !editing && <OwnControls item={item} what="offer" own={own} actions={actions} />}
+        {item.mine && !editing && (
+          <OwnControls
+            item={item}
+            what="offer"
+            own={own}
+            actions={actions}
+            stays={coming === 0 ? undefined : eventsStay(coming)}
+          />
+        )}
         {item.mine && state !== "ended" && (
           <Choice
             chosen={state === "available"}
