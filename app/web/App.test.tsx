@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
@@ -21,7 +21,7 @@ import {
   photo,
   unpublished,
 } from "./testing.tsx";
-import { PAGES } from "./usePage.ts";
+import { ghostsPage, itemPage, PAGES, searchPage, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
 
@@ -304,6 +304,33 @@ describe("once you are", () => {
     await waitFor(() => expect(api.server).toHaveBeenCalled());
     await vi.mocked(api.server).mock.results[0]!.value;
     expect(screen.queryByText(/has changed since/)).toBeNull();
+  });
+
+  test("a status that cannot be read any more is an error on every page", async () => {
+    await open();
+    vi.mocked(api.status).mockRejectedValue(new Error("the key file is bad"));
+    // Coming back to the page reads everything again.
+    fireEvent.focus(window);
+    const main = () => document.querySelector<HTMLElement>("main:not([hidden])")!;
+    const said = () =>
+      within(main())
+        .queryAllByRole("alert")
+        .map((alert) => alert.textContent);
+    await waitFor(() => expect(said(), "feed").toContain("the key file is bad"));
+    const pages = {
+      ...PAGES,
+      tag: tagPage("bread"),
+      search: searchPage("bread"),
+      item: itemPage(`${PHIL}/${"1".repeat(32)}`),
+      ghosts: ghostsPage(PHIL),
+    };
+    // The feed is the one that is open now.
+    for (const [name, page] of Object.entries(pages).filter(([, page]) => page !== PAGES.feed)) {
+      const before = main();
+      location.hash = page;
+      await waitFor(() => expect(main(), `${name} opens`).not.toBe(before));
+      await waitFor(() => expect(said(), name).toContain("the key file is bad"));
+    }
   });
 
   test("the default branch is not worth a word", async () => {

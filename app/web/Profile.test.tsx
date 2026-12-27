@@ -22,6 +22,7 @@ test("a repository is named after a handle, and the handle is found in its addre
 });
 
 describe("setting up", () => {
+  const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
   const step = (container: HTMLElement) => container.querySelector('[aria-current="step"]')!.textContent;
 
   test("without a repository, it asks for a handle, and makes one named after it", async () => {
@@ -196,6 +197,40 @@ describe("setting up", () => {
     expect(await screen.findByRole("button", { name: "Create a new identity" })).toBeDefined();
   });
 
+  test("a repository cannot be made twice", async () => {
+    serve({ status: unready("no-repo") });
+    const { user } = show(<Setup status={unready("no-repo")} />);
+    const answer = Promise.withResolvers<CreatedRepository>();
+    vi.mocked(api.createRepository).mockReturnValue(answer.promise);
+    await user.type(screen.getByLabelText("Handle"), "brianKantor");
+    await user.click(screen.getByRole("button", { name: "Make my repository" }));
+    expect(button("Making it…").disabled).toBe(true);
+    answer.reject(new Error("no network"));
+    await waitFor(() => expect(button("Make my repository").disabled).toBe(false));
+  });
+
+  test.each([
+    ["A git repository you made yourself", { "Git URL": "https://example.com/me.git" }, "Clone", "Cloning…"],
+    [
+      "A bucket or a web server",
+      { "Address people read you at": "files+https://pub.example.com/", Folder: "/srv/www/nntp2" },
+      "Set up",
+      "Setting up…",
+    ],
+  ])("%s cannot be set up twice", async (place, boxes, start, running) => {
+    serve({ status: unready("no-repo") });
+    const { user } = show(<Setup status={unready("no-repo")} />);
+    const answer = Promise.withResolvers<Status>();
+    vi.mocked(api.init).mockReturnValue(answer.promise);
+    await user.click(screen.getByRole("radio", { name: place }));
+    if ("Folder" in boxes) await user.click(screen.getByRole("radio", { name: "A folder on this computer" }));
+    for (const [name, text] of Object.entries(boxes)) await user.type(screen.getByRole("textbox", { name }), text);
+    await user.click(button(start));
+    expect(button(running).disabled).toBe(true);
+    answer.reject(new Error("no network"));
+    await waitFor(() => expect(button(start).disabled).toBe(false));
+  });
+
   /** What `repository create` gives when the repository holds an identity. */
   const asks = (existing: CreatedRepository["existing"] & {}): CreatedRepository => ({
     ...unready("no-repo"),
@@ -235,6 +270,19 @@ describe("setting up", () => {
     });
     expect((await screen.findByRole("alert")).textContent).toBe("no network");
     expect(screen.getByText(BRIAN), "the question stays").toBeDefined();
+  });
+
+  test("while one of the two answers is sent, neither can be", async () => {
+    const { user } = await askedFor(HELD);
+    await user.type(screen.getByRole("textbox", { name: "Handle" }), "philLapsley");
+    const waiting = () => ["Continue", "Make my repository"].map((name) => button(name).disabled);
+    expect(waiting()).toEqual([false, false]);
+    const answer = Promise.withResolvers<CreatedRepository>();
+    vi.mocked(api.createRepository).mockReturnValue(answer.promise);
+    await user.click(button("Continue"));
+    expect(waiting()).toEqual([true, true]);
+    answer.reject(new Error("no network"));
+    await waitFor(() => expect(waiting()).toEqual([false, false]));
   });
 
   test("another handle makes another repository, with no yes, and is asked about in the same way", async () => {
@@ -313,6 +361,14 @@ describe("setting up", () => {
     expect(said.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  test("an identity that cannot be made says why, and can be tried again", async () => {
+    const { user } = show(<Setup status={unready("no-key")} />);
+    vi.mocked(api.keygen).mockRejectedValue(new Error("the disk is full"));
+    await user.click(button("Create a new identity"));
+    expect((await screen.findByRole("alert")).textContent).toBe("the disk is full");
+    expect(button("Create a new identity").disabled).toBe(false);
+  });
+
   test("a profile that did not reach the host is the last step, with why, until it does", async () => {
     vi.mocked(api.publishProfile).mockRejectedValue(new Error("the push failed: no network"));
     const { user, container } = show(<Setup status={status({ stage: "not-published" })} />);
@@ -340,8 +396,11 @@ describe("setting up", () => {
     const { user } = show(<Page />);
     await screen.findByRole("heading", { name: "Choose a handle" });
     await user.click(screen.getByRole("radio", { name: "A git repository you made yourself" }));
-    serve({ status: unready("no-key") });
-    await user.click(screen.getByRole("button", { name: "Check again" }));
+    const answer = Promise.withResolvers<Status>();
+    vi.mocked(api.status).mockReturnValue(answer.promise);
+    await user.click(button("Check again"));
+    expect(button("Check again").disabled).toBe(true);
+    answer.resolve(unready("no-key"));
     expect(await screen.findByRole("heading", { name: "Set up your key" })).toBeDefined();
   });
 });
@@ -378,6 +437,18 @@ describe("your profile", () => {
     await waitFor(() => expect(screen.queryByLabelText("Handle")).toBeNull());
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit" }));
     expect(api.profile).toHaveBeenLastCalledWith({ handle: "facetcounter-test", bio: "I count facets." });
+  });
+
+  test("an edit cannot be saved twice", async () => {
+    const { user } = draw();
+    const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save and publish" });
+    const answer = Promise.withResolvers<Status>();
+    vi.mocked(api.profile).mockReturnValue(answer.promise);
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(save());
+    expect(save().disabled).toBe(true);
+    answer.reject(new Error("the disk is full"));
+    await waitFor(() => expect(save().disabled).toBe(false));
   });
 
   const LINE = `connection: key=${ME} type=pull location=https://github.com/facetcounter-test/facetcounter-test-nntp2.git handle=facetcounter-test`;

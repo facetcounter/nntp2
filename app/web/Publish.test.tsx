@@ -356,6 +356,24 @@ describe("a file that stops a publish", () => {
   });
 });
 
+test("while a file is removed, no other can be", async () => {
+  const problems = ["a/1.txt: no signature line", "a/2.txt: no signature line"];
+  const removable = problems.map((problem, i) => {
+    return { problem, kind: "item", ref: `a/${i + 1}`, path: `a/${i + 1}.txt`, sent: "yes" } as const;
+  });
+  const user = await draw(unpublished({ problems, removable }));
+  const answer = Promise.withResolvers<Awaited<ReturnType<typeof api.remove>>>();
+  vi.mocked(api.remove).mockReturnValue(answer.promise);
+  await user.click(screen.getByTestId("publish-summary"));
+  const removes = () =>
+    within(screen.getByTestId("unpublished")).getAllByRole<HTMLButtonElement>("button", { name: "Remove" });
+  await user.click(removes()[0]!);
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
+  expect(removes().map((b) => b.disabled)).toEqual([true, true]);
+  answer.reject(new Error("the disk is full"));
+  await waitFor(() => expect(removes().map((b) => b.disabled)).toEqual([false, false]));
+});
+
 describe("publishing", () => {
   test("asks first, with the files and the warning, and nothing happens on the way out", async () => {
     const user = await draw(PENDING);
@@ -431,6 +449,31 @@ describe("publishing", () => {
     expect(document.activeElement, "the button goes once it is published").toBe(screen.getByTestId("publish-summary"));
     expect(calls()).toEqual({ publish: 2, fetch: 0 });
     expect(api.publish, "the server still hears what was shown").toHaveBeenLastCalledWith("shown");
+  });
+
+  test("while it runs, it cannot start again, and nothing can be discarded", async () => {
+    const discards = [{ path: "items/1", what: "post 1", private: false, becomes: "deleted" }] as const;
+    const user = await draw(unpublished({ changes: [change(1)], discards }));
+    const answer = Promise.withResolvers<PublishState>();
+    vi.mocked(api.publish).mockReturnValue(answer.promise);
+    await user.click(button("Publish"));
+    await user.click(button("Publish now"));
+    await user.click(screen.getByTestId("publish-summary"));
+    const waiting = (publish: string) => [publish, "Fetch and publish", "Discard all"].map((n) => button(n).disabled);
+    expect(waiting("Publishing…")).toEqual([true, true, true]);
+    answer.reject(new Error("no network"));
+    await waitFor(() => expect(waiting("Publish")).toEqual([false, false, false]));
+  });
+
+  test("with a fetch waits for a fetch that runs, and alone does not", async () => {
+    const user = await draw(PENDING);
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof api.refresh>>>();
+    vi.mocked(api.refresh).mockReturnValue(answer.promise);
+    expect(enabled()).toEqual(["Fetch", "Publish", "Fetch and publish"]);
+    await user.click(button("Fetch"));
+    expect(enabled()).toEqual(["Publish"]);
+    answer.resolve(connections());
+    await waitFor(() => expect(enabled()).toEqual(["Fetch", "Publish", "Fetch and publish"]));
   });
 
   test("never waits for the fetch beside it, in which more could be written", async () => {
