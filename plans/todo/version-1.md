@@ -10,8 +10,7 @@ seldom, and what is being built next is on a branch of its own:
 ### In, to build
 
 1. `scheduled-offers` and `private-images`, which are ready.
-2. [private-events](../ready/private-events.md) and
-   [private-offers](private-offers.md).
+2. [private-events](../ready/private-events.md).
 3. [tag-list](../ready/tag-list.md).
 4. [ghost-post-placeholder](ghost-post-placeholder.md).
 5. [github-limit](../done/github-limit.md), as a clear message and no more.
@@ -45,7 +44,9 @@ seldom, and what is being built next is on a branch of its own:
    then.
 6. [session-log](session-log.md). The foot of the left column still shows
    the last three things that ended.
-7. Every other plan in `plans/todo/` that is not named above.
+7. [private-offers](../ready/private-offers.md). Its plan is complete. An offer
+   is public until then.
+8. Every other plan in `plans/todo/` that is not named above.
 
 ### The format
 
