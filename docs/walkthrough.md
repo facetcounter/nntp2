@@ -60,19 +60,19 @@ The [README](../README.md) explains the ideas and the exact rules.
 
 Two actions come up in every scenario:
 
-1. **Publish** makes what you wrote visible to others. In the status line
-   under the header, press "Publish", read the list of what is not published and the
+1. **Publish** makes what you wrote visible to others. In the line
+   over the tabs, press "Publish", read the list of what is not published and the
    warning, which says where it goes, then press "Publish now". Your profile needs none of that: when
    you change it, or add or remove a connection, it is published by itself at
    once, and what you wrote still waits. The box at the foot of the left
    column says "Publishing…" and then "Published.", and you can go on in the
-   meantime. The status line then says "Everything is published". Pressing those
+   meantime. The line over the tabs then says "Everything is published". Pressing those
    words, or "1 change not published", shows the same list at any time.
    "Don't show this again" makes "Publish" publish at once from then on.
    Leave it alone until scenario 22: the steps before it say what each
    question shows. Someone who chose "At once", as in scenario 34, presses
    nothing.
-2. **Fetch** gets what others published. In the same line, press "Fetch". The
+2. **Fetch** gets what others published. Above your connections, press "Fetch". The
    app does not fetch by itself. The box says when it is done, and whom it
    could not reach.
 
@@ -119,7 +119,7 @@ so do this once, before the first one, with `npm run sim` and no branch. If it i
 done, go on to scenario 2.
 
 The app opens on the profile page, and stays there until these steps are done.
-Only "Preferences", at the top of the page, opens before then.
+Only "Settings", the gear at the top of the page, opens before then.
 
 1. Each person types a handle and presses "Make my repository". The app makes
    a public repository on GitHub, named `<handle>-nntp2`, or uses the one that
@@ -158,7 +158,8 @@ one, so each person keeps a copy somewhere safe.
 
 1. **Phil** types a title and some text in the box above "Feed" and presses
    "Post". Markdown works: `**bold**` shows as bold. The post appears in
-   Phil's feed, and the top of the page says there is a change not published.
+   Phil's feed, and the line over the tabs says there is a
+   change not published.
 2. **Phil** publishes.
 3. **Phil** presses their own name at the top of the page, which opens their
    profile, then "Copy my connection info", and gives Brian the line it
@@ -188,7 +189,7 @@ one, so each person keeps a copy somewhere safe.
 5. **Brian** gives Phil the line from "Copy my connection info".
 6. **Phil** adds Brian.
 
-**Phil sees** Brian's reply under the post, and 👍 1.
+**Phil sees** Brian's reply under the post, and 👍1.
 
 ## 4. facetcounter-test finds the conversation
 
@@ -209,22 +210,22 @@ one, so each person keeps a copy somewhere safe.
 5. **facetcounter-test** adds Phil, with "phil" as the display name.
 
 **facetcounter-test sees** Phil's post, with
-Brian's reply under it and 👍 1. The names are "phil" and "brian", the display
+Brian's reply under it and 👍1. The names are "phil" and "brian", the display
 names facetcounter-test chose.
 
 ## 5. facetcounter-test joins in
 
 1. **facetcounter-test** presses "Reply" under Brian's reply, types an answer,
    and presses "Reply".
-2. **facetcounter-test** presses the 👍 on Phil's post. It now says 👍 2, and is
+2. **facetcounter-test** presses the 👍 on Phil's post. It now says 👍2, and is
    marked as including theirs.
 3. **facetcounter-test** publishes, then gives Brian the line from "Copy my
    connection info".
 4. **Brian** adds facetcounter-test.
 5. **Phil** presses "Fetch".
 
-**Brian sees** facetcounter-test's answer indented under their reply, and 👍 2.
-**Phil sees** neither the answer nor the second 👍, and still has 👍 1. Phil
+**Brian sees** facetcounter-test's answer indented under their reply, and 👍2.
+**Phil sees** neither the answer nor the second 👍, and still has 👍1. Phil
 follows Brian but not facetcounter-test, and you see only what the people you
 follow write.
 
@@ -246,14 +247,14 @@ Neither has "Edit" under the post: only its author can change it.
 2. **Brian** publishes.
 3. **Phil** presses "Fetch".
 
-**Phil sees** no 👍 at all. **Brian** still sees 👍 1, which is
+**Phil sees** no 👍 at all. **Brian** still sees 👍1, which is
 facetcounter-test's.
 
 ## 8. Brian changes their profile
 
 1. **Brian** presses their own name at the top of the page, which
    opens their profile, then presses "Edit", changes "Handle" to "brianK" and
-   also changes "About you", and presses "Save and publish". The top of the page
+   also changes "About you", and presses "Save and publish". The line over the tabs
    has the new handle.
 2. **facetcounter-test** presses "Fetch", then "⋯" beside brian in
    "Connections".
@@ -291,7 +292,7 @@ follow Brian, and are not told.
 1. **Phil** types some text in the box above "Feed", presses "Add image" and
    chooses a photo from a phone or a camera. It appears under the text, with
    a box for a description.
-2. **Phil** describes the photo and presses "Post". The list at the top
+2. **Phil** describes the photo and presses "Post". The list of what is not published
    of the page has two new files: the post and an image.
 3. **Phil** publishes.
 4. **Brian** presses "Fetch".
@@ -309,7 +310,7 @@ does not say where or when it was taken, or with what camera.
 3. **Phil** adds two more, then changes their mind about the last one and
    presses "Remove image" beside it.
 4. **Phil** describes the two that are left, leaves the text empty, and
-   presses "Post". The list at the top has the post and two images. The picture Phil
+   presses "Post". The list of what is not published has the post and two images. The picture Phil
    dropped is not there: it was never saved.
 5. **Phil** publishes, and **Brian** presses "Fetch".
 
@@ -330,7 +331,7 @@ cannot add a picture.
 ## 14. Phil removes the post with the picture
 
 1. **Phil** presses "Remove" under the post, then "Remove" again. The
-   list at the top has both versions and both images as removed.
+   list of what is not published has both versions and both images as removed.
 2. **Phil** publishes, and **Brian** presses "Fetch".
 
 **Brian sees** nothing where the post was. There is no placeholder, because
@@ -446,11 +447,11 @@ is public and is read with no sign-in, so there is nothing to sign in to here.
    and presses "Publish now".
 2. **Phil** posts something else and presses "Publish". It is published at
    once, with no question.
-3. **Phil** presses "Preferences" at the top of the page, and ticks "Ask before
+3. **Phil** presses "Settings", the gear at the top of the page, and ticks "Ask before
    publishing something public, and show what will be published." Then Phil presses
    "Posts".
 4. **Phil** posts a third time and presses "Publish". The question is back.
-   **Phil** presses "Cancel", and the top of the page still says "1 change not
+   **Phil** presses "Cancel", and the line over the tabs still says "1 change not
    published".
 5. **Phil** publishes, and **Brian** presses "Fetch".
 
@@ -459,7 +460,7 @@ this branch: it does not turn the question off for Phil's real repository.
 
 ## 23. Brian changes how the app looks
 
-1. **Brian** presses "Preferences" and chooses "Dark" under "Look". The page
+1. **Brian** presses "Settings" and chooses "Dark" under "Look". The page
    turns dark at once.
 2. **Brian** opens "More themes" and chooses "TokyoNight Night" under "Dark
    theme". The page says "Showing now: TokyoNight Night".
@@ -493,7 +494,7 @@ something private, and when.
 
 ## 25. Brian writes to both, and keeps a note
 
-1. **Brian** opens "Preferences", takes the tick out of "Ask before publishing
+1. **Brian** opens "Settings", takes the tick out of "Ask before publishing
    something public, and show what will be published.", and goes back to the
    feed.
 2. **Brian** writes a private post, ticks both "philLapsley" and
@@ -523,7 +524,7 @@ public post. Neither sees Brian's note, nor that it is missing.
    "a private item" as removed, and not what the note said.
 4. **facetcounter-test** presses "Fetch".
 
-**Phil sees** "👍 1" under the post.
+**Phil sees** "👍1" under the post.
 
 **Brian sees** the new text, marked "edited" and still private, with the 👍.
 The note is gone from the feed. Its encrypted file is still in the history of
@@ -545,12 +546,12 @@ every text ends with a star, ★.
    same branch as before:
    `npm run sim -- --branch try-1 --newer philLapsley`.
 2. **Phil** looks at the feed. Everyone's posts are there, and each ends with
-   ★. The status line still says "Everything is published": older posts are only shown
+   ★. The line over the tabs still says "Everything is published": older posts are only shown
    in the new way, and no file has changed. Brian's and facetcounter-test's
    pages are as they were.
 3. **Phil** opens their profile. "Your content can move to the newest format"
    says what changed and how many files are older. Phil presses "Upgrade".
-   The offer goes, and the list at the top has Phil's profile, posts and
+   The offer goes, and the list of what is not published has Phil's profile, posts and
    replies as changed.
 4. **Phil** publishes.
 5. **Brian** and **facetcounter-test** press "Fetch".
@@ -610,7 +611,7 @@ again.
 
 ## 30. Brian tests the people they read
 
-1. **Brian** presses "Connections" at the top of the page. A table has a row for
+1. **Brian** presses "Connections", the last tab. A table has a row for
    Phil and one for facetcounter-test, each with its address and when it was
    last fetched.
 2. **Brian** presses "Test all". One row after the other says "Testing…", and
@@ -624,7 +625,7 @@ fetch.", with what to do under it, and the other would be as it is.
 
 ## 31. Phil and Brian send each other messages
 
-1. **Phil** presses "Messages", beside "Votes" in the header. At the left it says
+1. **Phil** presses "Messages", the tab beside "Votes". At the left it says
    "No messages yet." Under "New message", Phil ticks "brianKantor", writes
    "soup on Friday?" and presses "Send".
 2. The app opens the group "brianKantor", and the box at the foot of the left
@@ -679,7 +680,7 @@ and then all four.
    question says "Copies may remain.", because that post is published. Under a
    post that was never published it would say that nobody has it. Phil presses
    "Remove" again, and publishes nothing.
-2. **Phil** presses the number of changes not published at the top, then
+2. **Phil** presses the number of changes not published, over the tabs, then
    "Discard all". The app lists each change with what becomes of it: the new
    post and the edit are deleted, and what was removed comes back. It says
    that this cannot be undone.
@@ -691,23 +692,23 @@ post, and "Everything is published". Nobody else sees any of this.
 ## 34. Brian publishes everything at once
 
 1. **Phil** posts "who has butter?" and publishes. **Brian** presses "Fetch".
-2. **Brian** opens "Preferences" and chooses "At once" under "When to publish".
+2. **Brian** opens "Settings" and chooses "At once" under "When to publish".
    The app says that everything is published from now on without asking, and
    that anyone can see the time of each thing Brian does. Brian presses "Publish
    at once from now on". The two boxes that start "Ask before publishing" go.
-3. **Brian** goes back to the feed. "Publish what you write at once" in the status line
-   is ticked, and the line has "Fetch" and no "Publish". That box is the same choice,
+3. **Brian** goes back to the feed. "Publish what you write at once", in the
+   line over the tabs, is ticked, and the line has no "Publish". That box is the same choice,
    and ticking it asks the same question.
 4. **Brian** replies "I have butter" to Phil's post, and presses nothing else. No
    question comes. The box at the foot of the left column says "Publishing…",
    then "Published.", and then that it fetched.
 5. **Phil** presses "Fetch".
-6. **Brian** opens "Preferences" again and chooses "When I press Publish". Nothing
-   is asked. The box in the status line has no tick, and "Publish" is there
+6. **Brian** opens "Settings" again and chooses "When I press Publish". Nothing
+   is asked. The box over the tabs has no tick, and "Publish" is there
    again when something waits.
 
 **Phil sees** Brian's reply. With no network, Brian's reply would be saved, the
-status line would say "Saved, and not published yet" and why, and the next thing that
+line over the tabs would say "Saved, and not published yet" and why, and the next thing that
 Brian does would send both.
 
 ## 35. Phil moves to another place
@@ -813,7 +814,7 @@ Phil follows Brian and facetcounter-test, and both follow Phil.
 facetcounter-test follows Brian since 38, and Brian does not follow
 facetcounter-test. `npm run walkthrough` runs this one straight after 38.
 
-1. **Everyone** presses "Votes", beside "Posts" in the header. **Phil** presses
+1. **Everyone** presses "Votes", the tab beside "Posts". **Phil** presses
    "Start a vote", asks "Where do we meet next?" with the options "The
    library" and "The park", ticks "brianKantor" and "facetcounter-test", sets
    "Voting closes" to tomorrow, presses "Start the vote" and publishes.
@@ -884,14 +885,14 @@ that.
 Brian and Phil follow each other, and facetcounter-test follows both since 38.
 `npm run walkthrough` runs this one straight after 41.
 
-1. **Phil** presses "Photos" in the header, then "Choose a photo", and chooses
+1. **Phil** presses the tab "Photos", then "Choose a photo", and chooses
    a picture that is not square. It shows under a square, with the rest dimmed.
 2. **Phil** drags the picture, picks "Sepia", writes "Out of the oven #bread"
    as the caption, and presses "Post". The photo is under the box, square and
    brown. It is not under "Posts". Phil publishes.
 3. **Brian** presses "Fetch", then "Photos", and sees Phil's photo. Brian
-   presses "Heart", which becomes "❤️ 1", and publishes.
-4. **Phil** presses "Fetch", and the photo has "❤️ 1".
+   presses "Heart", which becomes "❤️1", and publishes.
+4. **Phil** presses "Fetch", and the photo has "❤️1".
 5. **facetcounter-test** presses "Fetch", then "Photos", and sees the photo
    with its heart. They press `#bread` in the caption, and read "Photos tagged
    #bread" over that photo alone.
@@ -953,7 +954,7 @@ Brian and Phil follow each other. facetcounter-test removed Phil in 44, so they
 add Phil again first. `npm run walkthrough` runs this one straight after 44.
 
 1. **facetcounter-test** adds Phil as a connection again.
-2. **Phil** presses "Offers" in the header, chooses "Lend", writes "A bread tin,
+2. **Phil** presses the tab "Offers", chooses "Lend", writes "A bread tin,
    two pound" as the title, and presses "Offer". The offer is under the box,
    with "Available". It is not under "Posts". Phil publishes.
 3. **Brian** presses "Fetch", then "Offers", and sees the tin. Brian presses
@@ -977,7 +978,7 @@ add Phil again first. `npm run walkthrough` runs this one straight after 44.
 facetcounter-test follows Brian and Phil, and Brian and Phil follow each other,
 as 45 leaves them.
 
-1. **Phil** presses "Events" in the header, writes "Bake sale" as the title,
+1. **Phil** presses the tab "Events", writes "Bake sale" as the title,
    chooses a Saturday at ten under "Starts", and presses "Publish event". The
    event is under the box, with its day and time. It is not under "Posts". Phil
    publishes.
@@ -1036,7 +1037,7 @@ says how to choose.
 | "Troubleshoot", and "Test" on the page of connections | `connection troubleshoot <name or address>` |
 | "Publish" | `repository publish` |
 | "Discard all" | `repository discard` |
-| "When to publish", on the Preferences page | `repository set --publish at-once`, or `on-demand` |
+| "When to publish", on the Settings page | `repository set --publish at-once`, or `on-demand` |
 | "Move and publish", on your profile page | `repository move <git-url>`, with `--push <git-url>` if you push to another address, or `<files+https-url>` with the options of `repository init`, or `--name <repository>` for GitHub |
 | "Stop publishing to the old place" | `repository move --finish` |
 | "Read them there" | `connection move <name>` |
@@ -1093,7 +1094,7 @@ Three things are only there:
 | "[image: …]" in place of a picture | The file is missing or was changed, or it is on another site. The app loads nothing from other sites |
 | "That file could not be read." beside "Add image" | The file was moved or deleted, or you may not open it. Choose it again, or choose another |
 | "another connection is already called …" | Enter another display name |
-| "Something stops a publish" at the top | Press it, fix the problems listed there, then publish. "Remove" beside one deletes the file it names |
+| "Something stops a publish" over the tabs | Press it, fix the problems listed there, then publish. "Remove" beside one deletes the file it names |
 | "the profile there is for …" when adding a connection | The key and the location do not belong together. Ask the person for their line again |
 | "nothing was published: what there is to publish changed after you were shown it" | Something else changed your content while the question was open, such as a command in a terminal. Read the list again, then publish |
 | "an earlier publish may have arrived" when publishing or discarding | Connect to the network and try again. The app has to look at what your repository has before it replaces anything |
@@ -1107,10 +1108,10 @@ Three things are only there:
 | A name under "Not in your profile" | Nothing is read from it, and "Fetch" deletes it |
 | A connection with an old "fetched" time and a warning | Their repository could not be reached. You still see the last copy. Press "Troubleshoot" beside it |
 | "!" beside a connection | They moved, could not be reached or have not been fetched. Press it: it leads to their row, which says what to do |
-| "Your old place is behind" at the top | You are moving, and the last publish did not reach the old place. Press "Publish" to try again. If that host is gone, press "Stop publishing to the old place" on your profile page |
+| "Your old place is behind" over the tabs | You are moving, and the last publish did not reach the old place. Press "Publish" to try again. If that host is gone, press "Stop publishing to the old place" on your profile page |
 | "No one can add you as a connection" on your profile page | Your repository also holds someone else's profile. Run the commands shown there, then press "Check again" |
-| "no post of yours uses this image" in the list at the top | Press "Remove" beside it |
-| "no post of yours that can be read uses this image" in the list at the top | Remove the post in the list that cannot be read, or update nntp2 if it is in a newer format |
+| "no post of yours uses this image" in the list of what is not published | Press "Remove" beside it |
+| "no post of yours that can be read uses this image" in the list of what is not published | Remove the post in the list that cannot be read, or update nntp2 if it is in a newer format |
 | "The code of nntp2 has changed since this app started" | Stop the app in its terminal with Ctrl-C, and run `npm start` there |
 | "How to update" in place of "Update" | Press it. It says why the app cannot update itself, and what to do |
 | "They publish with a newer version of nntp2" beside a connection | Update nntp2, with "Check for updates" at the bottom left. What you can read of theirs still shows |

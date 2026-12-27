@@ -1,5 +1,6 @@
 /** One group: who is in it, its messages, and a box to write the next one in. */
 import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { setLineField } from "../../src/connectionline.ts";
 import { GROUP_NOTE, groupName, personName, PRIVATE_WARNING, STOP_NOTE } from "../../src/privacy.ts";
 import type { GroupView, MessageView, PersonView } from "../types.ts";
@@ -10,14 +11,19 @@ import { moveFocus } from "./focus.ts";
 import { everyVersion, sameItem } from "./itemKey.ts";
 import { Markdown } from "./Markdown.ts";
 import { Own } from "./Own.tsx";
+import { PublishQuestion } from "./Publish.tsx";
 import { useAtOnce, useGroupsBusy, useResumeGroup, useSend, useStopGroup } from "./queries.ts";
 import { useMessageActions } from "./useMessageActions.ts";
 import { useOpened } from "./useOpened.ts";
 import { useOpenItem } from "./usePage.ts";
+import { usePublishSent } from "./usePublishSent.ts";
 import { type Start, useStart, withWords } from "./useStart.ts";
+import { useStartPublish } from "./useStartPublish.ts";
+import { useStored } from "./useStored.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
+import { Choice } from "./ui/Choices.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Hint } from "./ui/Hint.tsx";
@@ -46,6 +52,7 @@ export function Group(props: { group: GroupView; shown: boolean; start?: Start |
     setAdding(undefined);
     moveFocus(null, heading.current);
   };
+  const strangers = people.filter((p) => !p.connection);
   return (
     <Section
       label={groupName(group)}
@@ -54,26 +61,22 @@ export function Group(props: { group: GroupView; shown: boolean; start?: Start |
       aria-label={groupName(group)}
       data-testid="group"
     >
-      <Rows aria-label="Who is in it, besides you">
-        {people.map((p) => (
-          <Row
-            key={p.publicKey}
-            start={
-              <>
-                {personName(p)}
-                {!p.connection && " · not a connection of yours"}
-              </>
-            }
-            end={
-              !p.connection && (
+      {/* The heading names everyone, so only those there is something to do about are listed again. */}
+      {strangers.length > 0 && (
+        <Rows aria-label="In it, and not a connection of yours">
+          {strangers.map((p) => (
+            <Row
+              key={p.publicKey}
+              start={<>{personName(p)} · not a connection of yours</>}
+              end={
                 <Act aria-label={`Add connection: ${personName(p)}`} onClick={() => setAdding(p)}>
                   Add connection
                 </Act>
-              )
-            }
-          />
-        ))}
-      </Rows>
+              }
+            />
+          ))}
+        </Rows>
+      )}
       {warnings.map((w) => (
         <Status key={w} kind="waits">
           {w}
@@ -191,20 +194,44 @@ function Reading(props: {
  * latest messages are above it, unless one message was opened, for which
  * `shown` is false. Before the `first` message of yours in a group
  * it asks, and says who can read it and what the group tells its hosts.
+ * With "Return sends", Return publishes the message too, and "Send" does not.
  */
 function Write(props: { to: readonly string[]; shown: boolean; first: boolean; start: Start | undefined }) {
   const { to, shown, first, start } = props;
   const [text, setText] = useState("");
   const box = useStart(start, shown, ({ words }) => setText((now) => withWords(now, words)));
   const send = useSend();
-  const sendIt = () => send.mutate({ to, text }, { onSuccess: () => setText("") });
+  const starting = useStartPublish();
+  const publishSent = usePublishSent(starting.start);
+  // Whether Return sent it. The question before a first message is between the key and the sending.
+  const byReturn = useRef(false);
+  const sendIt = () => {
+    const publishes = byReturn.current;
+    send.mutate(
+      { to, text },
+      {
+        onSuccess: ({ key }) => {
+          setText("");
+          if (publishes) void publishSent(key);
+        },
+      },
+    );
+  };
   const asked = useAskFirst("messaging", sendIt);
   const busy = useGroupsBusy();
   const atOnce = useAtOnce();
+  // Kept in this browser. Off at first: a message is Markdown, and Return starts a new line in it.
+  const [kept, keep] = useStored("return-sends");
+  const returnSends = kept === "on";
   const form = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
     if (shown) form.current?.scrollIntoView({ block: "nearest" });
   }, [shown]);
+  const submit = (withReturn: boolean) => {
+    byReturn.current = withReturn;
+    if (first) asked.start();
+    else sendIt();
+  };
   return (
     <>
       <form
@@ -213,8 +240,7 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
         aria-busy={send.isPending}
         onSubmit={(e) => {
           e.preventDefault();
-          if (first) asked.start();
-          else sendIt();
+          submit(false);
         }}
       >
         <textarea
@@ -222,6 +248,13 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
           aria-label="Message"
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            // Not while a word is being put together, such as in Japanese, where Return picks it.
+            if (!returnSends || e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+            e.preventDefault();
+            if (!busy && text.trim() !== "") submit(true);
+          }}
           readOnly={send.isPending}
           rows={3}
           placeholder="Write a message. Markdown works."
@@ -231,10 +264,20 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
           <Button type="submit" disabled={busy || text.trim() === ""}>
             {send.isPending ? "Saving…" : "Send"}
           </Button>
+          {/* Beside "Send", with what it means where the pointer rests: a line has no room for a note. */}
+          <Choice
+            chosen={returnSends}
+            onChange={(on) => keep(on ? "on" : null)}
+            means="Return sends the message and publishes it. Shift and Return starts a new line."
+          >
+            Return sends
+          </Choice>
           <Hint>
             {atOnce
               ? "Signed, saved and published at once."
-              : 'Signed and saved. They get it once you press "Publish".'}
+              : returnSends
+                ? 'Return publishes it too. After "Send", they get it once you press "Publish".'
+                : 'Signed and saved. They get it once you press "Publish".'}
           </Hint>
         </Actions>
       </form>
@@ -243,6 +286,8 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
         <Status kind="waits">{PRIVATE_WARNING}</Status>
         <p>{GROUP_NOTE}</p>
       </AskFirst>
+      {/* Not in this group, which is hidden once the user opens something else, and an open dialog with it. */}
+      {createPortal(<PublishQuestion starting={starting} stays={box} />, document.body)}
     </>
   );
 }

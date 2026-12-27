@@ -101,9 +101,22 @@ There are three places for state. Choose by where the state comes from.
    again" box. Never stop asking because the user said yes once.
 2. Add it to `QUESTIONS` in `app/web/useAskFirst.ts`, start it with
    `useAskFirst`, and show it with `AskFirst` in `app/web/AskFirst.tsx`.
-   "Preferences" then has a box that turns it back on, with no more code.
+   "Settings" then has a box that turns it back on, with no more code.
 3. "Publish" asks about two sections in one dialog, so it has its own boxes
    and `useAskBeforePublishing`. It works the same way for the user.
+4. A question whose "No" can be kept too, as the one after a pull at the top of
+   the page, does not fit `QUESTIONS`, which keeps only that the user is not
+   asked. Give it a hook that keeps one of three answers, as `useOnPull` does,
+   and radio buttons under "Settings", as `WhenPulled` does. Closing it with
+   Escape is no answer: keep nothing.
+
+## Gestures
+
+1. A gesture is only a second way to do what a button does, so that a keyboard
+   and a screen reader need nothing new.
+2. `usePull` in `app/web/usePull.ts` reports a pull at the top of the page. It
+   leaves alone what scrolls by itself, what floats over the page, and what has
+   `touch-action: none`. Give that to anything new that a finger drags.
 
 ## Words and looks
 

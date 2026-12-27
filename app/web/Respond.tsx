@@ -49,13 +49,16 @@ export function Respond({
         {reactions.map((r) => (
           <Act
             key={r.emoji}
+            bare
             aria-pressed={r.mine}
             aria-label={reactionLabel(r)}
             title={r.names.length > 0 ? r.names.join(", ") : undefined}
             disabled={actions.busy}
             onClick={() => void actions.react(refKey, r.emoji, r.mine)}
           >
-            {r.emoji} {r.count}
+            {/* No space: beside other reactions, "👍 2 🎉 1" does not say which count is whose. */}
+            {r.emoji}
+            {r.count}
           </Act>
         ))}
         {given !== undefined && (
@@ -73,7 +76,7 @@ export function Respond({
           <Actions>
             {/* One that is there already is pressed in the line, where it says how many gave it. */}
             {OFFERED.filter((e) => !used.has(e)).map((e) => (
-              <Act key={e} aria-label={`React with ${e}`} disabled={actions.busy} onClick={() => respond.pick(e)}>
+              <Act key={e} bare aria-label={`React with ${e}`} disabled={actions.busy} onClick={() => respond.pick(e)}>
                 {e}
               </Act>
             ))}

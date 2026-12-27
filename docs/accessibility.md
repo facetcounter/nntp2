@@ -17,7 +17,9 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 
 1. Set up: choose a handle, make a key, publish a profile. Use a user directory
    with nothing in it.
-2. Go past the header with "Skip to the content".
+2. Go past the header, the connections and the tabs with "Skip to the content". Then go
+   back to the tabs with Shift and Tab, and open another: the open one is said to be
+   the current page.
 3. Write a post with a title and an image, and describe the image.
 4. Reply to a post. Cancel a reply.
 5. Press "React" under a post and add one of the emoji. Press it again, then
@@ -27,10 +29,10 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 7. Remove a post. Cancel a removal.
 8. Add a connection, look at its details, and remove it.
 9. Publish, and look at the list of what is not published.
-10. Change the look and the theme on the Preferences page. Choose "At once" under
+10. Change the look and the theme on the Settings page. Choose "At once" under
     "When to publish", cancel, choose it again and say yes. Then add a reaction:
     "Published" is read out. Go back to "When I press Publish". Do the same with
-    "Publish what you write at once", the box in the status line: what it
+    "Publish what you write at once", the box over the tabs: what it
     does is read out with its name.
 11. Press "Check for updates".
 12. Press the ghost beside a connection's name, go to one of the people in
@@ -41,7 +43,9 @@ VoiceOver in Safari, which Command-F5 turns on and off.
 14. Open "Connections", press "Test all", and open and close the checks of one.
 15. Send a message to two people, answer in the group, edit and remove a message,
     and stop reading the group. Press "Fetch" while you are typing a message: the
-    focus stays, and how many messages came is read out.
+    focus stays, and how many messages came is read out. Turn on "Return sends", which
+    says what it does, and send one with Return: the focus is on "Cancel" in the
+    question, and after "Publish now" it is back in the box.
 16. Press "!" beside a connection that could not be reached. On your profile page,
     open "Move to another place" and close it again.
 17. Press "Votes", and start a vote among two connections, with an option added and one removed.
@@ -62,7 +66,7 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     read has this tag."
 22. Press "Photos". Choose a picture, go to the frame with Tab, and move the
     picture with the arrow keys: the frame says that they do. Change "Zoom",
-    choose a look with the arrow keys, describe the photo, write a caption and
+    choose a look with the arrow keys, write a caption, give an alt text and
     post it, all without the mouse. Find the photo, give it a heart, and take
     the heart back: the button says whether it is yours. Remove the photo, and
     find the focus on the heading "Photos".
@@ -71,7 +75,7 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     results, choose one kind, and open a reply: the focus is on it, and it is
     said to be the current one. Go back, press the slash key and clear the box. Type
     a slash in a post, which stays there. Turn off "Press / to search" under
-    "Preferences", and press it again: nothing happens.
+    "Settings", and press it again: nothing happens.
 24. In the box for a post, type a few words, start a new line and type `[[`. The
     finder opens with the focus in its field. Type a word: how many were found is
     read out. Go through them with the arrow keys: each is read out. Press
@@ -94,6 +98,11 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     read out as pressed. Press "No": "Yes" is no longer pressed. On your own
     event press "Cancel event": the focus is in the dialog. Say yes to it: the
     focus is on the event, which is read out as cancelled.
+27. With a trackpad, scroll up past the top of the page: a question opens with the
+    focus in it. Close it with Escape: the focus is back where it was. Choose
+    "Do nothing" under "When you pull the page down at its top" on the Settings
+    page with the arrow keys, and scroll past the top again: nothing opens.
+    "Fetch" does the same as a pull, so nothing needs the gesture.
 
 With the keyboard, look for these:
 
@@ -111,7 +120,8 @@ With VoiceOver, listen for these:
 ## Size and width
 
 1. Make the window 320 pixels wide, with the browser's tools for small
-   screens. Nothing is cut off, and the page does not scroll sideways. The table of
+   screens. Nothing is cut off but the end of your own name
+   at the top, and the page does not scroll sideways. The row of tabs, the table of
    connections, and a table or a line of code in a post, may scroll by itself.
 2. Set the browser's own text size to twice its usual one: in Chrome,
    "Font size" under "Appearance" in its settings. The same holds.

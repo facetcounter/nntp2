@@ -7,8 +7,8 @@ export const AT_ONCE_MEANS =
   "Nothing is published or fetched by a timer.";
 
 /**
- * Choosing when what you write is published, for `SyncBar` and for
- * "Preferences". "At once" asks first: while `asking` holds what waits, the
+ * Choosing when what you write is published, for `PublishBar` and for
+ * "Settings". "At once" asks first: while `asking` holds what waits, the
  * caller shows it in `ConfirmAtOnce`. Going back asks nothing.
  */
 export function useWhenToPublish() {

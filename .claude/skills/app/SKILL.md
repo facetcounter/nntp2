@@ -94,7 +94,11 @@ does is in "The local app" in the [README](../../../README.md).
    refuses when there is something else to publish by then. With
    `"only": "profile"` in place of `shown` it can add nothing but the profile,
    so there is nothing to have been shown. `"atOnce": true` needs neither, and
-   is refused unless the choice in `me/` is "at once".
+   is refused unless the choice in `me/` is "at once". One publish with `shown` comes with no
+   press on "Publish": that of a message sent with Return, with "Return sends" on
+   and the question turned off. It is safe because the state with that `hash` held
+   nothing but what the user had just sent with Return. `usePublishSent`
+   checks that, and asks every time when the state holds more.
 5. Serve an image only through `file get`, which gives one only for the user
    or someone in their profile, and keep every header `sendFile` sets. A stranger made the file,
    and the headers stop a browser from running it or another site from
@@ -120,11 +124,11 @@ does is in "The local app" in the [README](../../../README.md).
 
 1. Show the first setup step that is not done, as `ownStatus` reports it,
    on the profile page, and send the user there from any other page but
-   Preferences. Do not let them skip ahead: nothing else works before the
+   Settings. Do not let them skip ahead: nothing else works before the
    steps are done. When the repository holds an identity already, `committedKey`
    says whose, and the key step offers no new one. The last step is `not-published`: a profile that is saved
    and did not reach the host, since nobody could find out who wrote what came
-   after it. What Preferences holds, such as the look, may be what
+   after it. What Settings holds, such as the look, may be what
    someone needs to get past the step they are on.
 2. Commands shown to the user start with a `cd` to the directory they run
    in, using the real paths from `Status`. Build each one in
@@ -135,10 +139,12 @@ does is in "The local app" in the [README](../../../README.md).
    have written it. Join commands with `inTurn`, or with `inTurnLines`
    for a block of them: after a new line or a `;` the next one runs although a
    `cd` failed, and Windows PowerShell has no `&&`.
-3. Say when something is saved but not published. `SyncBar`, the
-   status line under the header, does this. Commit and push what they wrote only when the user
+3. Say when something is saved but not published. `PublishBar`, the
+   line over the tabs, does this. Commit and push what they wrote only when the user
    presses "Publish" or "Fetch and publish", never as a side effect of
-   saving. The one exception is rule 5. Show the files and the warning first, unless the user has turned
+   saving. The exceptions are rule 5, and Return in a message with "Return sends"
+   on. Start each through `useStartPublish`, with `PublishQuestion` to show what
+   it asks. Show the files and the warning first, unless the user has turned
    the question off. There are two questions, one for what is public and one
    for what is private, because the warnings differ: someone tired of one has
    not yet read the other. Turning one off leaves the other on, and the dialog
@@ -155,15 +161,15 @@ does is in "The local app" in the [README](../../../README.md).
    saved. The button is the user's yes, so name it for both, as "Save and
    publish" is, put beside it what becomes public, from `src/privacy.ts`, and
    open no dialog after it. A publish that fails leaves the change saved:
-   `SyncBar`, or the setup step, says why and offers to try again.
+   `PublishBar`, or the setup step, says why and offers to try again.
 5. With "at once" chosen, in `me/` and not in the browser, publish after every
    change to what the user wrote, and then fetch. `useContentChange` in
    `app/web/queries.ts` does both, once the change is saved, and no dialog opens.
    Keep at most one publish and one fetch waiting behind one that runs: it takes
-   along all that is saved by then. `SyncBar` shows "Publish" only while something
+   along all that is saved by then. `PublishBar` shows "Publish" only while something
    waits, and says why it does. Nothing may publish or fetch on a timer.
    Choosing it asks, because it is the yes to every publish after it.
-   The checkbox in `SyncBar` and the choice under "Preferences" both use
+   The checkbox in `PublishBar` and the choice under "Settings" both use
    `useWhenToPublish` and show `ConfirmAtOnce`. Do the same in anything else that
    chooses it, with `AT_ONCE_MEANS` beside it.
 6. Show someone's public key, to check with them, before the button that adds
@@ -225,7 +231,7 @@ does is in "The local app" in the [README](../../../README.md).
 19. Offer no choice of how to sign in or how to reach a repository. Reading has
    one way, with no sign-in, and publishing is signed in however git is.
 20. Put a choice about how the app behaves on the
-   Preferences page, `app/web/Preferences.tsx`, in a section of its own. It
+   Settings page, `app/web/Preferences.tsx`, in a section of its own. It
    is kept in the browser, unless the commands need it too, and takes effect at once, with no "Save". What is content or is published, such
    as the handle, goes on the profile page. Leave a section out before the user
    is set up when what it keeps belongs to an identity.

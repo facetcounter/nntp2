@@ -19,9 +19,11 @@ import { PostPhoto } from "./PostPhoto.tsx";
 import { Preferences } from "./Preferences.tsx";
 import { UnusedBuckets } from "./ConnectPlace.tsx";
 import { Profile, Setup } from "./Profile.tsx";
-import { Branch, SyncBar } from "./Publish.tsx";
+import { Branch, PublishBar } from "./Publish.tsx";
+import { PullToFetch } from "./PullToFetch.tsx";
 import { useFeed, useGroups, useServer, useStatus } from "./queries.ts";
 import { SearchBox, SearchPage } from "./Search.tsx";
+import { Tabs } from "./Tabs.tsx";
 import { TagPage } from "./TagPage.tsx";
 import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
@@ -43,6 +45,16 @@ import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PublicKey } from "./ui/PublicKey.tsx";
 import { Section } from "./ui/Section.tsx";
+
+/** The gear that opens "Settings". The link names it, so this is hidden from a screen reader. */
+function GearIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+      <circle cx="8" cy="8" r="3.6" />
+      <path d="M8 1v2.4M8 12.6V15M1 8h2.4M12.6 8H15M3.05 3.05l1.7 1.7M11.25 11.25l1.7 1.7M3.05 12.95l1.7-1.7M11.25 4.75l1.7-1.7" />
+    </svg>
+  );
+}
 
 export function App() {
   const { data: status, error } = useStatus();
@@ -91,21 +103,17 @@ export function App() {
                 {status.profile!.handle ?? "(no handle)"} <PublicKey id={status.profile!.publicKey} />
               </a>
             )}
-            <a href={PAGES.preferences} aria-current={page === "preferences" ? "page" : undefined}>
-              Preferences
+            <a
+              className="settings"
+              href={PAGES.preferences}
+              aria-label="Settings"
+              title="Settings"
+              aria-current={page === "preferences" ? "page" : undefined}
+            >
+              <GearIcon />
             </a>
           </div>
-          {ready && (
-            <nav aria-label="Posts, votes, messages, photos, offers, events and connections">
-              {HOMES.map(([home, name]) => (
-                <a key={home} href={PAGES[home]} aria-current={page === home ? "page" : undefined}>
-                  {name}
-                </a>
-              ))}
-            </nav>
-          )}
         </header>
-        {ready && <SyncBar />}
         <Stale />
       </div>
       {ready ? (
@@ -160,17 +168,6 @@ function Stale() {
   );
 }
 
-/** The pages of what you read and write, and of whom you read. */
-const HOMES = [
-  ["feed", "Posts"],
-  ["votes", "Votes"],
-  ["messages", "Messages"],
-  ["photos", "Photos"],
-  ["offers", "Offers"],
-  ["events", "Events"],
-  ["connections", "Connections"],
-] as const;
-
 /** The pages that show only what the chosen connections are part of. */
 const FILTERED: readonly Place["page"][] = ["feed", "votes", "photos", "offers", "events", "search"];
 
@@ -198,6 +195,7 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
   };
   return (
     <div className="layout">
+      <PullToFetch />
       <div className="side">
         <ConnectionsBar filter={{ ...filter, toggle }} />
         <div className="foot">
@@ -206,6 +204,10 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
         </div>
       </div>
       <div className="column">
+        <div className="bar" ref={useHeight("--bar")}>
+          <PublishBar />
+          <Tabs page={page} />
+        </div>
         {/* Hidden and not taken out, so that a post being written is still there after a look at another page. */}
         <main hidden={page !== "feed"} tabIndex={-1}>
           <ErrorText error={error} />

@@ -19,12 +19,12 @@ test("the question that was turned off when publishing is turned on again here",
   await screen.findByTestId("publish-summary");
   await user.click(publish());
   await user.click(screen.getByRole("checkbox", { name: "Don't show this again" }));
-  expect(screen.getByText(/You can turn this back on under "Preferences"/)).toBeDefined();
+  expect(screen.getByText(/You can turn this back on under "Settings"/)).toBeDefined();
   await user.click(screen.getByRole("button", { name: "Publish now" }));
 
-  await user.click(link("Preferences"));
+  await user.click(link("Settings"));
   expect((await screen.findByRole("heading", { name: "Publishing" })).tagName).toBe("H3");
-  expect(link("Preferences").getAttribute("aria-current")).toBe("page");
+  expect(link("Settings").getAttribute("aria-current")).toBe("page");
   expect(asks().checked).toBe(false);
   await user.click(asks());
   expect(asks().checked).toBe(true);
@@ -38,7 +38,7 @@ test("each other question that was turned off is turned on again here", async ()
   localStorage.setItem(QUESTIONS.ghosts.key, "told");
   serve();
   const { user } = show(<App />);
-  await user.click(await screen.findByRole("link", { name: "Preferences" }));
+  await user.click(await screen.findByRole("link", { name: "Settings" }));
   expect((await screen.findByRole("heading", { name: "Questions" })).tagName).toBe("H3");
   const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
   expect(Object.values(QUESTIONS).map((q) => box(q.label).checked)).toEqual([false, true, true, true]);
@@ -56,8 +56,8 @@ test("a post being written is still there after a look at the page, and the feed
   serve();
   const { user } = show(<App />);
   await user.type(await screen.findByRole("textbox", { name: "Post" }), "Half a thou");
-  await user.click(link("Preferences"));
-  await screen.findByRole("heading", { name: "Preferences" });
+  await user.click(link("Settings"));
+  await screen.findByRole("heading", { name: "Settings" });
   expect(screen.queryByRole("textbox", { name: "Post" })).toBeNull();
   await user.click(link("Posts"));
   expect((await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Post" })).value).toBe("Half a thou");
@@ -68,7 +68,7 @@ test("it opens before the user is set up, without what belongs to an identity, a
   serve({ status: unready("no-key") });
   const { user } = show(<App />);
   await screen.findByRole("heading", { name: "Set up your key" });
-  await user.click(link("Preferences"));
+  await user.click(link("Settings"));
   expect(await screen.findByRole("group", { name: "Look" })).toBeDefined();
   expect(location.hash).toBe("#/preferences");
   const boxes = within(screen.getByRole("main")).getAllByRole("checkbox");

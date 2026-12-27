@@ -1,20 +1,21 @@
-type Link = { href: string } & Omit<React.ComponentProps<"a">, "className">;
-type Press = { href?: undefined } & Omit<React.ComponentProps<"button">, "className">;
+type Link = { href: string; bare?: boolean } & Omit<React.ComponentProps<"a">, "className">;
+type Press = { href?: undefined; bare?: boolean } & Omit<React.ComponentProps<"button">, "className">;
 
 /**
  * One control, drawn in square brackets. With `href` it is a link, and without
  * one it is a button. The style sheet draws the brackets, so leave them out of
- * the words.
+ * the words. A `bare` one has none: it is an emoji, with or without a count,
+ * which reads as a control without them.
  */
 export function Act(props: Link | Press) {
   if (props.href !== undefined) {
-    const { children, ...rest } = props;
+    const { children, bare = false, ...rest } = props;
     return (
-      <a {...rest} className="ui-act">
+      <a {...rest} className={bare ? "ui-act ui-bare" : "ui-act"}>
         {children}
       </a>
     );
   }
-  const { type = "button", ...rest } = props;
-  return <button {...rest} type={type} className="ui-act" />;
+  const { type = "button", bare = false, ...rest } = props;
+  return <button {...rest} type={type} className={bare ? "ui-act ui-bare" : "ui-act"} />;
 }

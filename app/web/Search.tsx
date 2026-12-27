@@ -1,4 +1,4 @@
-/** The box over the tabs, and the page of what matches the words in it. */
+/** The box in the top row, and the page of what matches the words in it. */
 import { useRef, useState } from "react";
 import type { SearchKind } from "../types.ts";
 import { Author } from "./Author.tsx";

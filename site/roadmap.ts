@@ -142,6 +142,10 @@ export const THEMES: Readonly<Record<string, string>> = {
   localization: "The app",
   "two-arrangements": "The app",
   "text-size": "The app",
+  "tab-update-marks": "The app",
+  "columns-under-the-top": "The app",
+  "pull-to-fetch": "The app",
+  "return-sends-and-publishes": "The app",
 
   ethics: "The project",
   funding: "The project",

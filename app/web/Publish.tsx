@@ -13,27 +13,24 @@ import {
   SENT_NOTE,
 } from "../../src/privacy.ts";
 import type { Discarded, PublishState, Removable } from "../types.ts";
-import { lastFetched } from "./fetches.ts";
 import { usePanelFocus } from "./focus.ts";
 import { shortAddress } from "./names.ts";
 import {
   useAtOnce,
-  useConnections,
   useConnectionsBusy,
   useDiscard,
   useFeedBusy,
-  useFetchAll,
   useProfilePublish,
-  usePublish,
   usePublishError,
   usePublishing,
+  usePublishingContent,
   usePublishProfile,
   usePublishState,
   useRemove,
   useRemoveFile,
   useStatus,
 } from "./queries.ts";
-import { useAskBeforePublishing } from "./useAskBeforePublishing.ts";
+import { type Kind, SECTIONS, useStartPublish } from "./useStartPublish.ts";
 import { AT_ONCE_MEANS, useWhenToPublish } from "./useWhenToPublish.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
@@ -48,10 +45,6 @@ import { Row, Rows } from "./ui/Rows.tsx";
 import { Section as Part } from "./ui/Section.tsx";
 import { Status } from "./ui/Status.tsx";
 import { Tag } from "./ui/Tag.tsx";
-import { Time } from "./ui/Time.tsx";
-
-/** Publishing alone, or fetching and publishing. */
-type Kind = "publish" | "both";
 
 /** The branch you are on, when it is not the default one. */
 export function Branch({ name }: { name: string | undefined }) {
@@ -60,68 +53,39 @@ export function Branch({ name }: { name: string | undefined }) {
 }
 
 /**
- * The status line: when you last fetched, what is not published, and fetching
- * and publishing, together or each alone. It stays in view under the header.
+ * What is not published, and publishing it, alone or together with a fetch.
+ * It is above what you read and write. Fetching alone is in `FetchBar`.
  */
-export function SyncBar() {
+export function PublishBar() {
   const { data: status } = useStatus();
   const { data: state, error } = usePublishState();
-  const { data: list } = useConnections();
-  const fetchAll = useFetchAll();
-  const publish = usePublish();
   const publishing = usePublishing();
-  const fetching = useConnectionsBusy();
+  const publishingContent = usePublishingContent();
+  const connectionsBusy = useConnectionsBusy();
   const atOnce = useAtOnce();
-  const ask = useAsk();
-  const [asking, setAsking] = useState<Kind>();
   const [removing, setRemoving] = useState<Removable>();
-  const [discarding, setDiscarding] = useState(false);
-  const discard = useDiscard();
+  const starting = useStartPublish();
   const chooseWhen = useWhenToPublish();
   // Each dialog closes the list, and what was pressed in it, so the focus goes back to what opens the list.
-  const { opener } = usePanelFocus(removing !== undefined || discarding);
+  const { opener } = usePanelFocus(removing !== undefined || starting.discarding);
   const pending =
     state !== undefined &&
     (state.changes.length + state.unpushed > 0 || state.moving?.behind === true || state.olderCopies === true);
   const stopped = state !== undefined && state.problems.length > 0;
-  const last = list && lastFetched(list);
   // Only while pressing one would do something. Published at once, something waits only after a publish that
   // did not work. Not while one runs, or the buttons would come and go with each thing the user does.
   const canPublish = pending && !stopped && !(atOnce && publishing);
 
-  // `Operations` shows how each is going and how it came out. Both start at
-  // once: neither needs the other, and something the user writes during a long
-  // fetch would otherwise be published without being in the list they saw.
-  // `shown` is what was on the screen when the user pressed, and the server publishes nothing else.
-  const go = (kind: Kind, { hash: shown }: PublishState) => {
-    publish.mutate(shown);
-    if (kind === "both") fetchAll.mutate();
-  };
-  const mustAsk = !atOnce && state !== undefined && SECTIONS.some((s) => ask[s].on && !sectionOf(state, s).empty);
   const start = (kind: Kind) => {
-    if (mustAsk) setAsking(kind);
-    else if (state !== undefined) {
-      // The button goes while it publishes.
-      if (atOnce) opener.current?.focus();
-      go(kind, state);
-    }
+    if (state === undefined) return;
+    // The button goes while it publishes.
+    if (atOnce) opener.current?.focus();
+    starting.start(kind, state);
   };
   return (
     <div>
       <div className="sync-line">
         <Branch name={status?.branch} />
-        <Meta>
-          {last === undefined ? (
-            "Nothing fetched yet"
-          ) : (
-            <>
-              Fetched <Time at={last} />
-            </>
-          )}
-        </Meta>
-        <Act onClick={() => fetchAll.mutate()} disabled={fetching}>
-          {fetchAll.isPending ? "Fetching…" : "Fetch"}
-        </Act>
         {state !== undefined && (
           <span role="status">
             <button
@@ -137,14 +101,14 @@ export function SyncBar() {
         {canPublish && (
           <>
             <Button onClick={() => start("publish")} disabled={publishing}>
-              {publish.isPending ? "Publishing…" : "Publish"}
+              {publishingContent ? "Publishing…" : "Publish"}
             </Button>
-            <Act onClick={() => start("both")} disabled={fetching || publishing}>
+            <Act onClick={() => start("both")} disabled={connectionsBusy || publishing}>
               Fetch and publish
             </Act>
           </>
         )}
-        {/* The same choice as under "Preferences". */}
+        {/* The same choice as under "Settings". */}
         <Choice chosen={atOnce} onChange={chooseWhen.set} disabled={!atOnce && !chooseWhen.ready} means={AT_ONCE_MEANS}>
           Publish what you write at once
         </Choice>
@@ -162,12 +126,33 @@ export function SyncBar() {
           {SECTIONS.map((s) => (
             <Unpublished key={s} section={s} state={sectionOf(state, s)} profile={hasProfile(state, s)} />
           ))}
-          <DiscardAll state={state} disabled={publishing} onPress={() => setDiscarding(true)} />
+          <DiscardAll state={state} disabled={publishing} onPress={() => starting.setDiscarding(true)} />
         </div>
       )}
       {/* Outside the list, which the browser hides when a dialog opens. */}
       {removing && <ConfirmRemove what={removing} onClose={() => setRemoving(undefined)} />}
-      {discarding && state !== undefined && (
+      <PublishQuestion starting={starting} stays={opener} />
+    </div>
+  );
+}
+
+/**
+ * The questions of `useStartPublish`: before a publish, and before all of it is
+ * discarded instead. `stays` gets the focus after a yes: a button to publish
+ * goes once there is nothing more.
+ */
+export function PublishQuestion(props: {
+  starting: ReturnType<typeof useStartPublish>;
+  stays: React.RefObject<HTMLElement | null>;
+}) {
+  const { starting, stays } = props;
+  const { data: state } = usePublishState();
+  const discard = useDiscard();
+  const { asking, asks, discarding, setDiscarding } = starting;
+  if (state === undefined) return null;
+  return (
+    <>
+      {discarding && (
         <ConfirmDiscard
           state={state}
           onYes={() => {
@@ -177,26 +162,26 @@ export function SyncBar() {
           onClose={() => setDiscarding(false)}
         />
       )}
-      {asking && state !== undefined && (
+      {asking && (
         <Confirm
           state={state}
-          kind={asking}
-          asked={SECTIONS.filter((s) => ask[s].on)}
+          kind={asking.kind}
+          always={asking.always}
+          asked={SECTIONS.filter((s) => asks[s])}
           onYes={(stop) => {
-            for (const s of stop) ask[s].set(false);
             // The dialog gives the focus back to the button that opened it, which goes once this is published.
-            flushSync(() => setAsking(undefined));
-            opener.current?.focus();
-            go(asking, state);
+            flushSync(starting.close);
+            stays.current?.focus();
+            starting.yes(asking.kind, state, stop);
           }}
           onDiscard={() => {
-            setAsking(undefined);
+            starting.close();
             setDiscarding(true);
           }}
-          onClose={() => setAsking(undefined)}
+          onClose={starting.close}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -268,17 +253,9 @@ function ProfileWaits({ state }: { state: PublishState }) {
   );
 }
 
-/** Whether each section is asked about, and how to change that. */
-function useAsk(): Readonly<Record<Section, { readonly on: boolean; readonly set: (ask: boolean) => void }>> {
-  const [askPublic, setPublic] = useAskBeforePublishing("public");
-  const [askPrivate, setPrivate] = useAskBeforePublishing("private");
-  return { public: { on: askPublic, set: setPublic }, private: { on: askPrivate, set: setPrivate } };
-}
-
 /** Whether commits that were not pushed have your profile, which is public. */
 export const hasProfile = (state: PublishState, section: Section) => section === "public" && state.unpushedProfile;
 
-export const SECTIONS: readonly Section[] = ["public", "private"];
 const TITLES: Readonly<Record<Section, string>> = { public: "Public", private: "Private" };
 /** What to know before something in each section is published. */
 export const WARNINGS: Readonly<Record<Section, string>> = {
@@ -298,6 +275,8 @@ export const WARNINGS: Readonly<Record<Section, string>> = {
 function Confirm(props: {
   state: PublishState;
   kind: Kind;
+  /** Whether this opens whatever the user chose: a message was sent with Return, and more than that waits. */
+  always: boolean;
   /** The sections whose question is on. */
   asked: readonly Section[];
   /** Called with the sections not to ask about again. */
@@ -306,27 +285,36 @@ function Confirm(props: {
   onDiscard: () => void;
   onClose: () => void;
 }) {
-  const { state, kind, asked, onYes, onDiscard, onClose } = props;
+  const { state, kind, always, asked, onYes, onDiscard, onClose } = props;
   const [stop, setStop] = useState<readonly Section[]>([]);
   const both = kind === "both";
   return (
     <Dialog title={both ? "Fetch and publish" : "Publish"} onClose={onClose}>
+      {always && (
+        <p>
+          More than the message you sent with Return waits, and a publish sends all of it. You are asked each time that
+          happens.
+        </p>
+      )}
       <Stopping state={state} />
       {SECTIONS.map((s) => {
         const section = sectionOf(state, s);
         if (section.empty) return null;
-        if (!asked.includes(s)) {
+        if (!always && !asked.includes(s)) {
           return <p key={s}>{alsoPublishes(s, section)}</p>;
         }
         return (
           <Unpublished key={s} section={s} state={section} profile={hasProfile(state, s)}>
             <Status kind="waits">{WARNINGS[s]}</Status>
-            <Choice
-              chosen={stop.includes(s)}
-              onChange={(chosen) => setStop(chosen ? [...stop, s] : stop.filter((other) => other !== s))}
-            >
-              Don't show this again
-            </Choice>
+            {/* Not where it is off already, and this opened all the same. */}
+            {asked.includes(s) && (
+              <Choice
+                chosen={stop.includes(s)}
+                onChange={(chosen) => setStop(chosen ? [...stop, s] : stop.filter((other) => other !== s))}
+              >
+                Don't show this again
+              </Choice>
+            )}
           </Unpublished>
         );
       })}
@@ -334,7 +322,7 @@ function Confirm(props: {
       <Goes state={state} />
       <DiscardAll state={state} onPress={onDiscard} />
       {stop.length > 0 && (
-        <Hint>From then on "Publish" does not ask about it. You can turn this back on under "Preferences".</Hint>
+        <Hint>From then on "Publish" does not ask about it. You can turn this back on under "Settings".</Hint>
       )}
       <Actions>
         {/* It has the focus, so a second Enter publishes nothing. `showModal` looks for the attribute, which React's `autoFocus` does not set. */}
