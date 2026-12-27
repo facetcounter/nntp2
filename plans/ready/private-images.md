@@ -62,6 +62,12 @@ An encrypted file is a **sealed file**. It is at
    it from the first bytes once the file is open.
 7. The tool cleans the image with `cleanImage` before it encrypts it. A
    reader of the post should not get the place and the camera either.
+8. The text hash of a trust mark takes in the name and the key of each sealed
+   file that a reader uses. AES-GCM does not tie a file to one key, so an
+   author could make one file that opens to two pictures, collect a mark on the
+   first, and then put the other key in the post. The body would stay the same.
+   With the key in the hash, the mark no longer holds. The hash of a public
+   item, and of a private one without files, is as it was.
 
 ### Two sizes
 
@@ -105,8 +111,11 @@ and the photo feed stay exactly as they are, at the format's 5,000,000.
 3. It is a rule of the author's tool and not of the format. A reader takes a
    sealed image of up to 5,000,000 bytes from anyone.
 4. The tool scales, in one place, for the app and the command alike:
-   `postOwn` gives each image of a private post that is over the limit to the
-   scaler below, then cleans and checks the result as it does any image. The
+   `postOwn` cleans each image of a private post first, and gives it to the
+   scaler below only when the clean image is still over the limit. It then
+   cleans and checks the result as it does any image. So an image that is over
+   the limit only by its metadata is not scaled, and a moving GIF like that
+   keeps its motion. An image over 5,000,000 bytes is cleaned and scaled too. The
    same file then gives the same bytes from the app and from
    `nntp2 post create`, and there is one thing to test.
 5. The page does not scale for the limit. It sends the file as chosen, and
@@ -115,9 +124,9 @@ and the photo feed stay exactly as they are, at the format's 5,000,000.
    smaller. A file over 5,000,000 bytes still shows "Make it smaller" first,
    as for a public post, because that is the most the server takes. Such a
    picture is compressed twice.
-6. An image that is under the limit already is left as it is.
-7. Scaling makes a still JPEG. A moving GIF over the limit loses its motion,
-   and a PNG over it loses its sharp edges and its clear parts.
+6. An image that is under the limit once it is clean is not scaled.
+7. Scaling makes a still JPEG. A moving GIF that is still over the limit loses
+   its motion, and a PNG over it loses its sharp edges and its clear parts.
 
 ### The scaler
 
@@ -250,9 +259,19 @@ are a reader of every private item they write.
    item that cannot be read.
 3. A publish refuses a sealed file that nothing names, as it refuses a spare
    image, and offers to delete it. The words say "file", not "image": the
-   tool does not know what an unused one holds.
-4. Removing a private post removes its sealed files that no other version or
-   item names. `SENT_NOTE` still says that copies remain.
+   tool does not know what an unused one holds. When a private item of the
+   user's that does not open could use the file, the problem names each such
+   item with the `nntp2 item remove` for it, because no other list shows them
+   and nothing can be published until then. This stands in until the gate of
+   [sanitizers](../todo/sanitizers.md) is built, which then replaces it: there,
+   such an item is a problem of its own.
+4. Removing a post, or one version of it, deletes only the files which what was
+   removed named and which `spareFiles` gives after the removal. So a version
+   or an item that cannot be read, in a newer format or private and not open for
+   the user, keeps its files. This is for public images too. A file that is kept
+   for that reason stays until the user can read everything again: then a
+   publish says that nothing uses it, if nothing does. `SENT_NOTE` still says
+   that copies remain.
 5. Lists of what is not published call one "a private file", with nothing
    else. A commit that holds only private items and their sealed files counts
    as private in `publishState`.
@@ -283,7 +302,7 @@ private post, and it gets the opened image the same way.
 ### What an older reader does
 
 No new value for `nntp2` and no changeset: nothing that was valid changes,
-and an older reader misreads nothing.
+and an older reader misreads nothing but a trust mark, as item 4 says.
 
 1. It opens the post and shows its words. Reader rule 6 under "Private items"
    tells it to ignore the inner `file` header, and the name in the body is not
@@ -292,6 +311,12 @@ and an older reader misreads nothing.
    never fetches the file.
 3. In a clone it has the file and does not use it. Its `repository verify`
    names the file as one the format does not have.
+4. It leaves the `file` lines out of the text hash. So a trust mark that a newer
+   nntp2 made on a private post with an image is shown as one on another text,
+   as if the author had changed the post, until that reader updates. The newer
+   one shows a mark that the older one made in the same way, and that is right:
+   whoever made it never saw the picture. Neither shows a mark as holding when
+   it does not.
 
 ### Review
 
@@ -309,6 +334,8 @@ files already out. The review should look at these first:
 3. The same file and key in a later version, sealed to other readers.
 4. Padding to a power of two from 262,144, and what the two sizes still say.
 5. That the key reaches no address, view, log, error or file.
+6. That one file can open with two keys, and that the text hash of a trust mark
+   is all that has to take in the key because of it.
 
 The stub private-offers, which is being added on another branch, would come
 after this plan: an offer has a picture.
@@ -346,6 +373,8 @@ then.
 6. In `src/own/items.ts`, let `postOwn` seal the images of a private post, keep
    the sealed files and keys of earlier versions in `editOwnItem`, and read
    the tree with the encryption key in `removingFiles` and `removeOwnFile`.
+   Let `removingFiles` delete only what `spareFiles` gives after the removal,
+   among the files that the removed versions named.
 7. In `src/own/publish.ts`, word the problem for a sealed file that nothing
    names, and count its commit as private.
 8. In `src/verbs/file.ts` and `app/api.ts`, take the item for a sealed file
@@ -357,7 +386,8 @@ then.
 10. Add sharp to `package.json`, and see `npm ci` and one scaled picture
     work on Windows, macOS and Linux before the rest. Write `scaleImage` in
     `src/own/scale.ts`, and call it in `postOwn` for each image of a private
-    post that is over the limit. Check the cleaned result against the limit.
+    post that is over the limit once it is clean. Check the cleaned result
+    against the limit.
 11. In `app/web/`, build the address in `Markdown.ts`, take the refusal out
     of `Compose.tsx` and `useCompose`, add the hint, and add the limit to
     `Preferences.tsx`. `chosenImage.ts` does not change.
@@ -381,7 +411,8 @@ then.
    holds something that is not an image leaves the post showing with the
    description.
 7. An edit keeps the file and adds none. Removing the post removes the file,
-   and removing one of two versions that name it does not.
+   and removing one of two versions that name it does not. Nor does it when
+   the other version is in a newer format, or is private and does not open.
 8. A publish refuses a sealed file that no private post names, and does not
    call any sealed file spare while a private item of the user's does not
    open.
@@ -402,7 +433,8 @@ then.
     `ImageError`.
 15. A private post with an image over the limit stores a sealed file of
     524,304 bytes, the same from `post create` and from the API. One under
-    the limit is sealed as it was. A public post and a photo store the same
+    the limit is sealed as it was, and so is one that is over it only by its
+    metadata: a moving GIF like that still moves. A public post and a photo store the same
     file untouched.
 16. The tests of `scaleImage` pass on Windows, macOS and Linux. Where the
     tests do not run on one of them today, someone runs them there once and

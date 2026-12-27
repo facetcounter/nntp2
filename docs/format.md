@@ -360,13 +360,21 @@ The **text hash** is the SHA-256 of these, in UTF-8 and in this order:
 1. The line `type: <value>`.
 2. The line `title: <value>`, if there is a title.
 3. The line `ref: <value>` for each `ref`, in the order of the file.
-4. An empty line.
-5. The exact bytes of the body.
+4. For a private item, the line `file: <sha256>.sealed <file key>` for each
+   sealed file that a reader uses, in the order of the file. "Sealed files" says
+   which those are. A `file` header that a reader ignores has no line.
+5. An empty line.
+6. The exact bytes of the body.
 
 Each line ends in one newline. For a private item, these are the inner headers
 and the inner body. It is not a hash of the file, because bringing a file
 forward to a newer version of the format changes its bytes and not what it says.
-An image needs nothing more: the body names it by the hash of its bytes.
+
+An image of a public item needs no line: the body names it by the hash of its
+bytes, so it cannot change while the body stays the same. A sealed file needs one.
+The body names it by the hash of its encrypted bytes, and someone can make a file
+that opens to one picture with one key and to another with a second key. With the
+key in the text hash, a mark does not hold once the author changes the key.
 
 Rules for readers:
 

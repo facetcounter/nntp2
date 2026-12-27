@@ -151,7 +151,9 @@ export async function writeOwnPost(
       let made: { readonly name: string; readonly bytes: Uint8Array };
       if (limit === undefined) made = await cleanImage(image.bytes);
       else {
-        const small = image.bytes.length > limit ? await scaleImage(image.bytes, limit) : image.bytes;
+        // Cleaned first, so that one that is over the limit only by what the camera wrote keeps its pixels and motion.
+        const clean = (await cleanImage(image.bytes, Infinity)).bytes;
+        const small = clean.length > limit ? await scaleImage(clean, limit) : clean;
         const sealed = await sealImage(small, limit);
         fileKeys.set(sealed.name, sealed.key);
         made = sealed;
@@ -265,21 +267,20 @@ async function writeWithImages(
 
 /**
  * Runs `remove`, which deletes versions of the user's own content, then
- * deletes the images those versions named and nothing left in the tree does.
- * Reads the tree with the user's encryption key, because only a private item
- * that is open says which sealed files it uses.
+ * deletes the files those versions named that are spare now, as `spareFiles`
+ * says. So a version that cannot be read, such as one in a newer format, keeps
+ * what it may use. Reads the tree with the user's encryption key, because only
+ * a private item that is open says which sealed files it uses.
  */
 async function removingFiles(meDir: string, identity: Identity, remove: () => Promise<void>): Promise<void> {
   const { publicKey } = identity;
   const encryption = await encryptionOf(identity);
-  const named = async () =>
-    new Set((await readTree(meDir, publicKey, { encryption })).items.flatMap((item) => item.files));
-  const before = await named();
+  const read = () => readTree(meDir, publicKey, { encryption });
+  const named = new Set((await read()).items.flatMap((item) => item.files));
   await remove();
-  if (before.size === 0) return;
-  const after = await named();
-  for (const name of before) {
-    if (!after.has(name)) await fs.rm(path.join(meDir, publicKey, "files", name), { force: true });
+  if (named.size === 0) return;
+  for (const name of spareFiles(await read())) {
+    if (named.has(name)) await fs.rm(path.join(meDir, publicKey, "files", name), { force: true });
   }
 }
 

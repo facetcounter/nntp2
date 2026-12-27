@@ -112,11 +112,7 @@ async function stateAndTree(
   for (const name of tree.files) {
     if (named.has(name)) continue;
     const file = `${publicKey}/files/${name}`;
-    // What is in a sealed one that nothing names cannot be known.
-    const what = SEALED_NAME.test(name) ? "file" : "image";
-    const problem = spare.has(name)
-      ? `${file}: no post of yours uses this ${what}. Delete the file.`
-      : `${file}: no post of yours that can be read uses this ${what}. Put the posts that cannot be read right first.`;
+    const problem = `${file}: ${unusedProblem(tree, name, spare.has(name))}`;
     problems.push(problem);
     if (spare.has(name)) removable.push({ problem, kind: "image", ref: name, path: file, sent: sent(file) });
   }
@@ -166,6 +162,36 @@ async function stateAndTree(
     ...(older ? { olderCopies: true as const } : {}),
   };
   return { state, tree };
+}
+
+/**
+ * What is wrong with the file `name`, which no item that can be read names, and
+ * what to do. A private item that does not open is no problem of its own, so it
+ * is named here: nothing else would tell the user what stops the publish.
+ *
+ * What it says of those items stands in until the gate of
+ * plans/todo/sanitizers.md is built. The gate then finds them itself, and its
+ * result replaces these words.
+ */
+function unusedProblem(tree: Tree, name: string, spare: boolean): string {
+  const sealed = SEALED_NAME.test(name);
+  // What is in a sealed one that nothing names cannot be known.
+  const what = sealed ? "file" : "image";
+  if (spare) return `no post of yours uses this ${what}. Delete the file.`;
+  const parts: string[] = [];
+  if (tree.problems.some((p) => ITEM_PATH.test(p.path))) {
+    parts.push(`no post of yours that can be read uses this ${what}. Put the posts that cannot be read right first.`);
+  }
+  if (sealed && tree.sealed.length > 0) {
+    const commands = tree.sealed.map((item) => `"nntp2 item remove ${formatRef(item.key)}"`).join(", ");
+    const one = tree.sealed.length === 1;
+    parts.push(
+      `${one ? "a private item of yours does" : `${tree.sealed.length} private items of yours do`} not open, and could ` +
+        `use this file. If you do not need ${one ? "it" : "them"}, remove ${one ? "it" : "each"} with ${commands}. ` +
+        "Then delete the file.",
+    );
+  }
+  return parts.join(" ");
 }
 
 /**

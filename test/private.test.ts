@@ -7,6 +7,7 @@ import { isSealed, PRIVATE_TYPE, type Reader } from "../src/private.ts";
 import { formatRef } from "../src/ref.ts";
 import { encryptionOf, isUsable, open, partsOf, seal } from "../src/seal.ts";
 import { FORMAT, formatContent, InvalidFile } from "../src/signed.ts";
+import { textHash } from "../src/trustmark.ts";
 import { signedAt } from "./helpers.ts";
 
 const text = (s: string) => new TextEncoder().encode(s);
@@ -447,6 +448,9 @@ test("a reader ignores a file of the wrong shape, and shows the item", async () 
   assert.deepEqual([none.files, none.fileKeys], [[], undefined]);
   const twice = await read(`${SEALED} ${FILE_KEY_1}`, `${SEALED} ${FILE_KEY_2}`);
   assert.deepEqual([twice.files, twice.fileKeys!.get(SEALED)], [[SEALED], FILE_KEY_1], "the first one counts");
+  // The text hash is of what is used, and of nothing that is ignored.
+  assert.equal(await textHash(none), await textHash(await read()));
+  assert.equal(await textHash(twice), await textHash(await read(`${SEALED} ${FILE_KEY_1}`)));
   const many = await read(...[..."abcdef"].map((c) => `${c.repeat(64)}.sealed ${FILE_KEY_1}`));
   assert.equal(many.files.length, 4);
 

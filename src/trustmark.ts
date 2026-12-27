@@ -54,12 +54,18 @@ export function checkTrustmark(item: {
  * The text hash of a version: the SHA-256 of what it says, as 64 lowercase hex
  * characters. It is not a hash of the file, so bringing the file forward to a
  * newer format does not change it. For a private item, give it opened.
+ *
+ * The keys of its sealed files are in it. The body names such a file by the
+ * hash of its encrypted bytes, and a file can be made that opens to another
+ * picture with another key. Without the key, its author could change the
+ * picture under a mark. A public item has no keys, and its body says enough.
  */
-export async function textHash(item: Pick<Item, "type" | "title" | "refs" | "body">): Promise<string> {
+export async function textHash(item: Pick<Item, "type" | "title" | "refs" | "body" | "fileKeys">): Promise<string> {
   const lines = [
     `type: ${item.type}`,
     ...(item.title === undefined ? [] : [`title: ${item.title}`]),
     ...item.refs.map((ref) => `ref: ${formatRef(ref)}`),
+    ...[...(item.fileKeys ?? [])].map(([name, key]) => `file: ${name} ${key}`),
   ];
   const head = new TextEncoder().encode(`${lines.join("\n")}\n\n`);
   const all = new Uint8Array(head.length + item.body.length);

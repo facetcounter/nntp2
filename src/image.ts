@@ -122,9 +122,9 @@ export function sizeText(bytes: number): string {
  * the color profile stay, and the pixels are not compressed again. Only
  * known parts are kept, so a kind of metadata this code has never heard of
  * is dropped too. Throws `ImageError` for anything that is not a whole image
- * of an allowed kind.
+ * of an allowed kind, and when the result is over `most` bytes.
  */
-export async function cleanImage(bytes: Bytes): Promise<{ name: string; bytes: Bytes }> {
+export async function cleanImage(bytes: Bytes, most = MAX_IMAGE_BYTES): Promise<{ name: string; bytes: Bytes }> {
   const kind = imageKind(bytes);
   if (kind === undefined) throw new ImageError("that is not a JPEG, PNG, GIF or WebP image");
   let parts: Uint8Array[];
@@ -136,7 +136,7 @@ export async function cleanImage(bytes: Bytes): Promise<{ name: string; bytes: B
     throw e;
   }
   const clean = concat(parts);
-  checkSize(clean.length);
+  checkSize(clean.length, most);
   return { name: await fileName(clean, kind), bytes: clean };
 }
 

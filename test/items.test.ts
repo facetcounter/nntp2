@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { sealImage } from "../src/image.ts";
+import { cleanImage, sealImage } from "../src/image.ts";
 import { readItem, writeItem } from "../src/item.ts";
 import { editOwnItem, removeOwnItem, removeOwnVersion, writeOwnItem, writeOwnPost } from "../src/own/items.ts";
 import { publish, publishState } from "../src/own/publish.ts";
 import { encryptionOf } from "../src/seal.ts";
-import { files, newUser, remoteFiles } from "./helpers.ts";
+import { FORMAT } from "../src/signed.ts";
+import { files, newUser, remoteFiles, signedAt } from "./helpers.ts";
 import { IMAGES, SECRET, SVG, TAGGED } from "./images.ts";
 
 const text = (s: string) => new TextEncoder().encode(s);
@@ -110,6 +111,38 @@ test("an edit keeps the images its text still shows, and the file stays while an
   await removeOwnVersion(user.me, user.identity, id, 2);
   assert.deepEqual(files(user), []);
   assert.deepEqual((await publishState(user.me, user.keyFile)).problems, []);
+});
+
+test("removing a version leaves a file that a version which cannot be read may use, and any other goes", async () => {
+  const user = await newUser("philLapsley");
+  const images = [{ bytes: IMAGES.png, alt: "" }];
+  for (const more of [{}, { readers: [] }]) {
+    const { id } = await writeOwnPost(user.me, user.identity, { text: "Look", images, ...more });
+    const kept = files(user);
+    assert.equal(kept.length, 1);
+    // Their other computer has a later nntp2, which kept the picture in version 2.
+    const second = path.join(user.me, user.identity.publicKey, id, "2.txt");
+    const headers = [["id", id], ["version", "2"], ["file", kept[0]!]] as const; // prettier-ignore
+    fs.writeFileSync(second, await signedAt(user.identity, FORMAT + 1, headers, "Look again"));
+    await removeOwnVersion(user.me, user.identity, id, 1);
+    assert.deepEqual(files(user), kept);
+    fs.rmSync(path.dirname(second), { recursive: true });
+    fs.rmSync(path.join(user.me, user.identity.publicKey, "files", kept[0]!));
+  }
+});
+
+test("a removal leaves every spare file that what it removes never named", async () => {
+  const user = await newUser("philLapsley");
+  const { id } = await writeOwnPost(user.me, user.identity, { text: "", images: [{ bytes: IMAGES.png, alt: "" }] });
+  const named = files(user);
+  // As two saves that were cut short leave them. The user may want to copy them first.
+  const [plain, sealed] = [await cleanImage(IMAGES.gif), await sealImage(IMAGES.gif)];
+  for (const { name, bytes } of [plain, sealed]) {
+    fs.writeFileSync(path.join(user.me, user.identity.publicKey, "files", name), bytes);
+  }
+  await removeOwnItem(user.me, user.identity, id);
+  assert.deepEqual(files(user).sort(), [plain.name, sealed.name].sort());
+  assert.ok(!files(user).includes(named[0]!));
 });
 
 test("an edit takes no file from a version that another tool made public, or private, under the same id", async () => {

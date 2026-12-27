@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { imageKind } from "../src/image.ts";
+import sharp from "sharp";
+import { cleanImage, imageKind } from "../src/image.ts";
 import { readItem, writeItem } from "../src/item.ts";
 import { PRIVATE_WARNING, sectionOf, whoCanRead } from "../src/privacy.ts";
 import { isSealed } from "../src/private.ts";
@@ -501,6 +502,68 @@ test("removing another post leaves the picture of a private one", async () => {
   assert.deepEqual((await run(repositoryChanges, phil)).problems, []);
 });
 
+/** Writes an item of `who` that does not open for them, as if another tool sealed it without its author. Returns its directory. */
+async function closedItem(who: Person, other: Person, id?: string, version = 1): Promise<string> {
+  const body = new TextEncoder().encode("x");
+  const { raw, key } = await writeItem(who.identity, {
+    body,
+    readers: [],
+    version,
+    ...(id === undefined ? {} : { id }),
+  });
+  const theirs = await writeItem(other.identity, { body, readers: [] });
+  const cut = (bytes: Uint8Array) => Buffer.from(bytes).indexOf("\n\n") + 2;
+  const signed = new Uint8Array(
+    Buffer.concat([raw.slice(raw.indexOf(10) + 1, cut(raw)), theirs.raw.slice(cut(theirs.raw))]),
+  );
+  const sig = new TextEncoder().encode(`sig: ${await who.identity.sign(signed)}\n`);
+  const dir = path.join(who.paths.meDir, who.key, key.id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${version}.txt`), Buffer.concat([sig, signed]));
+  return dir;
+}
+
+test("removing a version leaves its picture while a private item of the user's does not open", async () => {
+  const [phil, brian] = await threePeople();
+  const post = await run(postCreate, phil, { text: "Look", images: [image(IMAGES.png)], private: true });
+  const open = await run(postCreate, phil, { text: "Open", images: [image(IMAGES.gif)] });
+  const [name] = filesOf(phil).filter((file) => file.endsWith(".sealed"));
+  await closedItem(phil, brian, post.key.split("/")[1], 2);
+  await run(itemRemove, phil, { ref: post.key });
+  assert.ok(filesOf(phil).includes(name!), "version 2 could name it");
+  await run(itemRemove, phil, { ref: open.key });
+  assert.deepEqual(filesOf(phil), [name], "a private item names no public image, so that one goes");
+});
+
+test("a file that only a closed private item could use stops a publish, which says how to go on", async () => {
+  const [phil, brian] = await threePeople();
+  const post = await run(postCreate, phil, { text: "Look", images: [image(IMAGES.png)], private: true });
+  const refOf = (dir: string) => `${phil.key}/${path.basename(dir)}/1`;
+  const refs = [refOf(await closedItem(phil, brian)), refOf(await closedItem(phil, brian))].sort();
+  await publish(phil);
+  await run(itemRemove, phil, { ref: post.key });
+  const [name] = filesOf(phil);
+  const problems = async () => (await run(repositoryChanges, phil)).problems;
+  assert.deepEqual(await problems(), [
+    `${phil.key}/files/${name}: 2 private items of yours do not open, and could use this file. If you do not need ` +
+      `them, remove each with "nntp2 item remove ${refs[0]}", "nntp2 item remove ${refs[1]}". Then delete the file.`,
+  ]);
+  await assert.rejects(publish(phil), /private items of yours do not open/);
+
+  // Doing what it says, and nothing else, gets the user out.
+  await run(itemRemove, phil, { ref: refs[0] });
+  assert.match(
+    (await problems()).join(),
+    new RegExp(`a private item of yours does .* it with "nntp2 item remove ${refs[1]}"`),
+  );
+  await run(itemRemove, phil, { ref: refs[1] });
+  assert.match((await problems()).join(), /no post of yours uses this file\. Delete the file/);
+  await run(fileRemove, phil, { name });
+  await publish(phil);
+  const { changes, unpushed } = await run(repositoryChanges, phil);
+  assert.deepEqual([await problems(), changes, unpushed, filesOf(phil)], [[], [], 0, []]);
+});
+
 test("a sealed file that nothing names stops a publish, and is never called unused while a private item is closed", async () => {
   const [phil, brian] = await threePeople();
   const post = await run(postCreate, phil, { text: "Look", images: [image(IMAGES.png)], private: true });
@@ -516,20 +579,11 @@ test("a sealed file that nothing names stops a publish, and is never called unus
   );
   await assert.rejects(publish(phil), /no post of yours uses this file/);
 
-  // One of the user's own that does not open for them: another tool sealed it without its author.
-  const { raw, key } = await writeItem(phil.identity, { body: new TextEncoder().encode("x"), readers: [] });
-  const theirs = await writeItem(brian.identity, { body: new TextEncoder().encode("x"), readers: [] });
-  const cut = (bytes: Uint8Array) => Buffer.from(bytes).indexOf("\n\n") + 2;
-  const signed = new Uint8Array(
-    Buffer.concat([raw.slice(raw.indexOf(10) + 1, cut(raw)), theirs.raw.slice(cut(theirs.raw))]),
-  );
-  const sig = new TextEncoder().encode(`sig: ${await phil.identity.sign(signed)}\n`);
-  const closed = path.join(phil.paths.meDir, phil.key, key.id);
-  fs.mkdirSync(closed);
-  fs.writeFileSync(path.join(closed, "1.txt"), Buffer.concat([sig, signed]));
+  const closed = await closedItem(phil, brian);
   const now = await run(repositoryChanges, phil);
   assert.deepEqual(now.removable, []);
-  assert.match(now.problems.join(), /Put the posts that cannot be read right first/);
+  assert.match(now.problems.join(), /a private item of yours does not open, and could use this file/);
+  assert.doesNotMatch(now.problems.join(), /cannot be read/);
   await assert.rejects(run(fileRemove, phil, { name }), /cannot be read could use it/);
 
   fs.rmSync(closed, { recursive: true });
@@ -566,4 +620,32 @@ test("a picture over the limit is made smaller in a private post, and in nothing
   const raised = await stored({ images: [image(large)], private: true });
   assert.equal(raised.size, 1_048_592);
   assert.ok(raised.shown.length > 500_000);
+});
+
+test("a picture that is over the limit only by its metadata is not scaled, and a GIF like that still moves", async () => {
+  const [phil] = await threePeople();
+  const stored = async (bytes: Uint8Array) => {
+    const before = new Set(filesOf(phil));
+    const { key } = await run(postCreate, phil, { text: "Look", images: [image(bytes)], private: true });
+    const [name] = filesOf(phil).filter((file) => !before.has(file));
+    return run(fileGet, phil, wanted(key, name!));
+  };
+  // What follows the end of an image is none of it, as a phone puts a second picture there.
+  const padded = (bytes: Uint8Array) => new Uint8Array(Buffer.concat([bytes, Buffer.alloc(600_000, "x")]));
+  const photo = await bytesOf(noise(400, 300).jpeg());
+  // With `equals`, because `deepEqual` takes minutes to say how two pictures differ.
+  const isCleaned = async (shown: Uint8Array, bytes: Uint8Array<ArrayBuffer>) =>
+    Buffer.from(shown).equals((await cleanImage(bytes)).bytes);
+  assert.ok(await isCleaned(await stored(padded(photo)), photo), "the photo is not compressed again");
+
+  const frames = await Promise.all([noise(40, 30).png().toBuffer(), noise(40, 30).negate().png().toBuffer()]);
+  const moving = await bytesOf(sharp(frames, { join: { animated: true } }).gif({ delay: [100, 100] }));
+  const shown = await stored(padded(moving));
+  assert.deepEqual([imageKind(shown), (await sharp(shown).metadata()).pages], ["gif", 2]);
+  assert.ok(await isCleaned(shown, moving));
+
+  // One over the most that the format allows is still made smaller.
+  const huge = await bytesOf(noise(1600, 1200).png());
+  assert.ok(huge.length > 5_000_000);
+  assert.ok((await stored(huge)).length <= 500_000);
 });
