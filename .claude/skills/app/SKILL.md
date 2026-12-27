@@ -184,12 +184,13 @@ does is in "The local app" in the [README](../../../README.md).
    of the public key. Never show the handle a stranger's profile claims.
 10. Show a placeholder where content that something refers to is missing,
    and keep its replies and reactions under it. Name its author by the
-   same rule as any author. A thread under a ghost's missing post is not in
-   the feed: see "Ghosts" below. A missing post is normal, not an error. See
+   same rule as any author. A thread under a ghost's missing post is in the
+   feed only with something of the user's in it: see "Ghosts" below. A missing post is normal, not an error. See
    "Reading other people's content" in the [content skill](../content/SKILL.md).
 11. Respond to the version the user was looking at: send `item.key`, which
    is versioned, as the `ref`. A placeholder has only the unversioned
-   `missing.ref`. To remove an item, leave the version out: `item remove`
+   `missing.ref`. An edit sends the version that its form was opened on, so that
+   it is refused when there is a newer one. To remove an item, leave the version out: `item remove`
    with a version removes that one, and the one before it then shows.
 12. Show a connection to copy or paste as the `connection` line in the
    [format](../../../docs/format.md), not as a command. In "Add connection"
@@ -298,9 +299,13 @@ does is in "The local app" in the [README](../../../README.md).
    the text, so that every tag can be pressed. An address in the text that leads
    into this app stays no link: `safeUrl` refuses it.
 34. Fill the page of a tag, `app/web/TagPage.tsx`, with `withTag` from the feed
-   that the page already has, and ask the server for nothing. A user can write a
+   that the page already has, and ask the server for nothing. Threads show whole,
+   and photos, offers and events, which are in no thread, as one link each. A user can write a
    reply there, so a page that was open is hidden and not taken out, and so is a
-   thread that lost the tag.
+   thread that lost the tag. Fill the list of tags, `app/web/TagsPage.tsx`, from
+   the same feed with `tagsOf`, which `tag list` uses too. Its numbers must be
+   those of the pages that it leads to, so a new kind of content with tags goes in
+   `withTag`, in `tagsOf` and on both pages.
 35. Make a new kind of place to publish one more answer to "Where should your
    posts be kept?", in `PLACES` in `app/web/Profile.tsx`, and let it fill in the
    same card, `app/web/Place.tsx`, from `destination` in `Status`. Never add a
@@ -353,9 +358,11 @@ the [connections skill](../connections/SKILL.md).
    any ghost. Its button says which reply it looks for, and there is none when
    `located` is false. A stand-in and the reply found in its place have one key,
    so `Thread` keeps the result in its own `Notice` and moves the focus there
-   once the button is gone.
+   once the button is gone. One with `top` is at the top of a thread. Do not
+   call it a post or a reply: nobody can say which it is.
 6. Offer "Hide ghosts" in the line of controls of any post whose thread has
-   something found in a ghost's repository, also one of yours. It takes out
+   something found in a ghost's repository, also one of yours or a ghost's, and
+   of a placeholder, but not on the page of ghosts. It takes out
    what checks and lookups found.
 
 ## Messages

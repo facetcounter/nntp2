@@ -29,6 +29,25 @@ test("a panel has the focus while it is open, and its button gets it back", asyn
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit" }));
 });
 
+test("a panel that closes by itself leaves alone someone who is typing elsewhere", async () => {
+  function Panel({ open }: { open: boolean }) {
+    const { opener, box } = usePanelFocus<HTMLTextAreaElement>(open);
+    return (
+      <>
+        <button ref={opener}>Reply</button>
+        {open && <textarea ref={box} aria-label="Reply" />}
+        <input aria-label="Title" />
+      </>
+    );
+  }
+  const { user, rerender } = show(<Panel open={false} />);
+  rerender(<Panel open />);
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Reply" }));
+  await user.click(screen.getByRole("textbox", { name: "Title" }));
+  rerender(<Panel open={false} />);
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Title" }));
+});
+
 test("the focus moves from what is going, or from nowhere, and not from anything else", () => {
   show(
     <>

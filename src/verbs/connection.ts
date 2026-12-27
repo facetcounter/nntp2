@@ -1,5 +1,6 @@
 /** The user's connections, and the copies of their repositories. */
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { answersBetween } from "../answers.ts";
 import {
   connect,
@@ -217,10 +218,31 @@ export const connectionPull = defineVerb<void, Connections>({
   publishes: "nothing",
   input: (given) => onlyFields(given),
   async run(paths) {
-    const { profile } = await readyUser(paths);
-    return refreshConnections(paths.connectionsDir, profile.connections, paths.branch);
+    let lines = (await readyUser(paths)).profile.connections;
+    const fetched = await refreshConnections(paths.connectionsDir, lines, paths.branch);
+    let listed = fetched;
+    // A fetch and a list both take time and hold no lock, so the user can have changed the lines meanwhile.
+    for (;;) {
+      const now = (await readyUser(paths)).profile.connections;
+      if (isDeepStrictEqual(now, lines)) return listed;
+      lines = now;
+      listed = withUnreached(await listConnections(paths.connectionsDir, lines), fetched);
+    }
   },
 });
+
+/** `listed`, with what only the fetch knows: whom it could not reach at the address that is still in their line. */
+function withUnreached(listed: Connections, fetched: Connections): Connections {
+  const missed = fetched.connections.filter((c) => c.unreachable);
+  const connections = listed.connections.map((c) => {
+    const then = missed.find(
+      ({ dir, connection: { publicKey, location } }) =>
+        dir === c.dir && publicKey === c.connection.publicKey && location === c.connection.location,
+    );
+    return then === undefined ? c : { ...then, connection: c.connection };
+  });
+  return { ...listed, connections };
+}
 
 export const connectionTroubleshoot = defineVerb<{ who: string }, Troubleshooting>({
   thing: "connection",

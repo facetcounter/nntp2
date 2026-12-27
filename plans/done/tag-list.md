@@ -3,8 +3,8 @@
 ## Goal
 
 The user opens one page that lists every tag that they and their connections
-use, with how many threads and how many people each has, and goes from a row
-to the page of that tag. Until now the page of a tag opened only from an item
+use, with how many threads, photos, offers, events and people each has, and
+goes from a row to the page of that tag. Until now the page of a tag opened only from an item
 that has it, so nothing showed what there is to read about.
 `nntp2 tag list` prints the same list.
 
@@ -13,33 +13,39 @@ that has it, so nothing showed what there is to read about.
 "Tags" in the [README](../../README.md#tags) and in the
 [format](../../docs/format.md#tags) say what a tag is. The page of a tag is
 described where the README describes the feed's pages. This plan adds what
-follows and changes none of that.
+follows, and changes what that page shows only as rule 6 below says.
 
 ### What the list counts
 
 1. The list is made from the feed, as the page of a tag is. A tag is in the
-   list when the page of that tag would show at least one thread.
+   list when the page of that tag would show at least one thread, photo, offer
+   or event.
 2. The number of threads of a tag is the number that its page shows: each
    thread in which the post or any reply has the tag. The two numbers can
    then never disagree.
 3. The number of people of a tag is the number of different authors of the
-   posts and replies in those threads that have the tag themselves. The user
+   posts, replies, photos, offers and events there that have the tag themselves. The user
    is one of them when they wrote one.
 4. A private item counts like any other, with no mark. The list is made from
-   the user's feed, and the page of the tag already shows those threads. The
+   the user's feed, and the page of the tag already shows those items. The
    list is as private as the feed is: someone who shows it to others shows
    the tags of what was sent only to them.
 5. The connections chosen at the side do not narrow the list, as they do not
    narrow the page of a tag.
-6. A photo, an offer or an event counts as the thread it is in. The list
-   does not count them apart, and a row leads to the page of the tag, not to
-   the photos, offers or events that have it.
+6. A photo, an offer or an event is in no thread of the feed, so each kind is
+   counted apart, with its own word. A kind with none is left out: "2 threads, 1
+   photo, 3 people". An offer or an event also counts when only a reply to it
+   has the tag. A row leads to the page of the tag. Under its threads that
+   page has one line for each photo, offer and event with the tag, a link to
+   that item. It says "Nothing you read has this tag." only when there is none
+   of any kind.
 
 ### The order
 
 1. By the number of people, the most first. Someone who writes a great deal
    counts once, so one person does not decide what comes first.
-2. Then by the number of threads, the most first.
+2. Then by the number of threads, photos, offers and events together, the most
+   first.
 3. Then by the tag, in the order of its characters.
 
 ### The page
@@ -47,7 +53,7 @@ follows and changes none of that.
 1. The page is at `#/tags`. It is one page, like "Preferences", and not one
    for each thing as the page of a tag is.
 2. Its heading is "Tags". Each row is the tag as a link to its page, then the
-   two numbers in words, such as "12 threads, 3 people", with "1 thread" and
+   numbers in words, such as "12 threads, 3 people", with "1 thread" and
    "1 person" for one.
 3. With no tag in the feed it says "Nothing you read has a tag."
 4. Two links lead to it. "Tags" stands in the header beside the search box,
@@ -64,13 +70,14 @@ follows and changes none of that.
    [verbs skill](../../.claude/skills/verbs/SKILL.md) says. `tag` is a new
    thing. The route `/api/tag/list` then exists, although the page does not
    use it.
-2. It takes no input. It gives the tags in the order above, each with its two
+2. It takes no input. It gives the tags in the order above, each with its
    numbers.
 3. The command prints one line for each tag, such as
    `#bread  12 threads, 3 people`, and "Nothing you read has a tag." when
    there is none.
-4. `feed show --tag <tag>` stays as it is. It shows a feed, so it is not
-   moved under `tag`.
+4. `feed show --tag <tag>` prints the threads, as it did. When there are none and
+   a photo, an offer or an event has the tag, it says so. It shows a feed, so
+   it is not moved under `tag`.
 
 ## Steps
 
@@ -105,9 +112,13 @@ follows and changes none of that.
 9. The page passes `app/web/accessibility.test.tsx`: the list is a list, each
    row's link is named by its tag, and the link of the page being shown has
    `aria-current`.
-10. Scenario 53: after scenario 41, facetcounter-test presses "Tags", reads
-    `#bread` with its threads and people, presses it and lands on the page of
-    that tag, then presses "All tags" and is back at the list.
+10. Scenario 53: after scenario 42, facetcounter-test presses "Tags", reads
+    `#bread` with its thread, its photo and its people, presses it and lands on
+    the page of that tag, presses "All tags" and is back at the list, then goes
+    to that page again and from there to the photo.
+11. A photo, an offer and an event with a tag each count, and so does a reply to
+    an offer or an event. The page of the tag links to each, also when no
+    thread has the tag.
 
 ## Docs and skills
 
@@ -125,3 +136,26 @@ follows and changes none of that.
    "All tags" goes back.
 2. `nntp2 tag list` prints the same tags in the same order.
 3. `npm run check` passes, and scenario 53 passes in the walkthrough.
+
+## Result
+
+Built as designed. `tagsOf` in `src/feed.ts` makes the list, `tagUse` in
+`src/tags.ts` says the numbers in words, the verb is in `src/verbs/tag.ts`,
+the page is `app/web/TagsPage.tsx`, and `app/web/TagPage.tsx` has the links to
+photos, offers and events. What the plan left open, or what changed:
+
+1. Rule 6 first said that a photo, an offer or an event counts as the thread it
+   is in, and they are in none. The user decided on 2026-12-27 that a tag that
+   only they have is in the list, and that the page of a tag links to them. The
+   rules above are written as decided.
+2. With as many people, the order goes by all kinds together, and not by the
+   threads alone.
+3. `feed show --tag` said "Nothing you read has this tag." for a tag that only a
+   photo, an offer or an event has. It now says that one of those has it.
+4. A reply by a ghost that the feed shows counts, and the ghost is one of the
+   people, because the page of the tag leads to it.
+5. The list is an `ol`, because its order says something. Each tag is a link in
+   brackets, as the links in the list of groups are.
+6. Scenario 53 stands and runs straight after 42, whose photo it needs, although
+   its number is higher. The walkthrough was not run.
+7. `site/verbs.ts` has the verb too, which its test asks for.

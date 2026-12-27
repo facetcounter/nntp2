@@ -35,3 +35,19 @@ passes, so a later change could lose it unseen.
 
 Each has a test that fails without it: for a button, that it is disabled until
 the answer arrives, and for an error, that it is read out.
+
+## Result
+
+Each was taken out by itself, and a test failed each time. No code of the app
+changed.
+
+1. `app/web/api.test.ts` tests `api.ts` itself, with a stand-in for `fetch`: a
+   refusal is an error with the server's reason.
+2. The same file checks what a publish, a discard and the removal of a
+   connection send.
+3. Each button waits until the answer arrives. "Reply" is `aria-disabled` since
+   an earlier fix, and a test had that already. The tests also cover the other
+   buttons in these files that wait, and the two in `FindConnection.tsx`.
+4. `app/web/testing.tsx` fails every test in which a form is sent that would
+   load the page again. That covers every form that a test sends.
+5. Each of the four is read out, and the status is on every page.

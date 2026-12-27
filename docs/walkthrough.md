@@ -53,6 +53,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [40. Mark a post as trustworthy](#40-brian-marks-phils-post-as-trustworthy) | Phil, Brian, facetcounter-test | Brian, facetcounter-test |
 | [41. Put a post and a reply under a tag](#41-brian-and-phil-write-tags) | Brian, Phil, facetcounter-test | facetcounter-test |
 | [42. Post a photo, and give it a heart](#42-phil-posts-in-the-photos) | Phil, Brian | facetcounter-test |
+| [53. See every tag in use](#53-facetcounter-test-looks-through-the-tags) | facetcounter-test | facetcounter-test |
 | [43. Search what you read](#43-facetcounter-test-searches) | Phil, Brian, facetcounter-test | facetcounter-test |
 | [44. Link to someone's post](#44-brian-links-to-phils-post) | Phil, Brian, facetcounter-test | facetcounter-test |
 | [45. Offer something, and answer an offer](#45-phil-offers-a-tin-and-a-lesson) | Phil, Brian | All three |
@@ -902,10 +903,26 @@ Brian and Phil follow each other, and facetcounter-test follows both since 38.
 **facetcounter-test sees** Phil's photo and Brian's heart, in a page of their
 own, and nothing of them among the posts.
 
+## 53. facetcounter-test looks through the tags
+
+`npm run walkthrough` runs this one straight after 42. It needs the tags of 41
+and the photo of 42.
+
+1. **facetcounter-test** presses "Tags", beside the search box. The page "Tags"
+   has a row for `#bread` with "1 thread, 1 photo, 2 people", and under it one
+   for `#sourdough` with "1 thread, 1 person".
+2. **facetcounter-test** presses `#bread`, and is on the page of that tag, with
+   Brian's post, and under it one line for Phil's photo.
+3. **facetcounter-test** presses "All tags" there, and is back at the list.
+4. **facetcounter-test** presses `#bread` again, then "Out of the oven #bread" in
+   the line of the photo, and sees the photo among the photos.
+
+**facetcounter-test sees** which tags Brian and Phil use, and how much.
+
 ## 43. facetcounter-test searches
 
 Brian and Phil follow each other, and facetcounter-test follows both since 38.
-`npm run walkthrough` runs this one straight after 42.
+`npm run walkthrough` runs this one straight after 53.
 
 1. **Phil** presses "Posts", posts "The dough stays in the cold." with the title
    "Proving overnight", and publishes.
@@ -1092,6 +1109,7 @@ says how to choose.
 | "Copy my connection info" | `identity show`, which has the public key and the address that someone gives to `connection create` |
 | The feed | `feed show` |
 | The page of a tag | `feed show --tag <tag>` |
+| "Tags" | `tag list` |
 | The search box | `feed search <words>`, with `--kind <kind>` and `--by <name>` |
 | "Post", on the page of photos | `photo create --image <file> --alt <description> -m <caption>`, with a picture that is square already |
 | The page of photos, and with a tag | `feed show --photos`, and `feed show --photos --tag <tag>` |

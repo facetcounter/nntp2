@@ -102,7 +102,7 @@ with its test beside it.
 | Piece                | What it is                                               |
 |----------------------|----------------------------------------------------------|
 | `Section`            | A label with a line after it, and its actions at the end of the line. The label is a heading, of the `level` that its place in the page asks for. `under` is what is said about the label, straight under it |
-| `Rows`, `Row`        | A list with a line between rows. A row has a start, an end, and what is under it. `ordered` is for a list in order of time |
+| `Rows`, `Row`        | A list with a line between rows. A row has a start, an end, and what is under it. `ordered` is for a list whose order says something |
 | `Meta`               | One line in monospace: who, when, and what else is true  |
 | `Actions`            | A line of controls, which wraps                          |
 | `Act`                | One control in brackets: a `button`, or an `a` when given `href` |
@@ -132,7 +132,7 @@ with its test beside it.
 ## The top of the page
 
 1. Keep the header one row: the wordmark, the search box, which takes the room
-   that is left, the user's name and "Settings". What acts on the connections
+   that is left, "Tags", the user's name and "Settings". What acts on the connections
    goes at the top of their column, and what acts on what the user wrote goes
    over the tabs. In a narrow window the end of the user's name is cut off.
 2. Mark the open page with `aria-current="page"`. In the header that makes it

@@ -61,6 +61,14 @@ describe("the list", () => {
     ]);
   });
 
+  test("connections that cannot be read are an error", async () => {
+    serve();
+    vi.mocked(api.connections).mockRejectedValue(new Error("the profile is bad"));
+    show(<ConnectionsBar filter={filterOf()} />);
+    expect((await screen.findByRole("alert")).textContent).toBe("the profile is bad");
+    expect(screen.queryByText(/^No connections/)).toBeNull();
+  });
+
   test("without strays there is no word of them", async () => {
     await draw(connections([brian]));
     expect(screen.queryByText("Not in your profile")).toBeNull();
@@ -171,6 +179,21 @@ describe("the details", () => {
     );
   });
 
+  test("while one is removed, another cannot be", async () => {
+    const { user } = await draw(connections([brian, phil]));
+    const answer = Promise.withResolvers<Connections>();
+    vi.mocked(api.disconnect).mockReturnValue(answer.promise);
+    await user.click(button("Details of brian"));
+    await user.click(button("Remove"));
+    expect(button("Remove and publish").disabled).toBe(false);
+    await user.click(button("Remove and publish"));
+    await user.click(button("Details of phil"));
+    await user.click(button("Remove"));
+    expect(button("Remove and publish").disabled).toBe(true);
+    answer.reject(new Error("refused"));
+    await waitFor(() => expect(button("Remove and publish").disabled).toBe(false));
+  });
+
   test("a removal that is refused leaves the connection and says nothing was removed", async () => {
     const { user } = await draw(connections([brian]));
     vi.mocked(api.disconnect).mockRejectedValue(new Error("refused"));
@@ -207,6 +230,7 @@ describe("adding one", () => {
     await user.type(box(WHO), `${HOME}/tree/main{Enter}`);
     expect(api.find).toHaveBeenCalledExactlyOnceWith(`${HOME}/tree/main`);
     expect(values()).toEqual([found.location, "philLapsley", ""]);
+    expect(button("Looking…").disabled).toBe(true);
     answer.resolve({ found: [{ ...found, handle: "phil" }] });
     await waitFor(() => expect(values()).toEqual([found.location, "phil", PHIL]));
     expect(box(CONNECTION).value).toBe(`connection: key=${PHIL} type=pull location=${found.location} handle=phil`);
@@ -269,6 +293,21 @@ describe("adding one", () => {
     await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
   });
 
+  test("someone who was found cannot be added twice, and nobody else can be found meanwhile", async () => {
+    const { user } = open();
+    vi.mocked(api.find).mockResolvedValue({ found: [found] });
+    const answer = Promise.withResolvers<Connections>();
+    vi.mocked(api.connect).mockReturnValue(answer.promise);
+    await user.type(box(WHO), `${HOME}{Enter}`);
+    const row = within(await screen.findByTestId("found"));
+    await user.click(row.getByRole("button", { name: "Add and publish" }));
+    expect(row.getByRole<HTMLButtonElement>("button", { name: "Working…" }).disabled).toBe(true);
+    expect(button("Find").disabled).toBe(true);
+    answer.reject(new Error("refused"));
+    expect((await row.findByRole<HTMLButtonElement>("button", { name: "Add and publish" })).disabled).toBe(false);
+    expect(button("Find").disabled).toBe(false);
+  });
+
   test("someone found with another key than the one that was given cannot be added from their profile", async () => {
     const given = `connection: key=${BRIAN} type=pull location=${found.location}`;
     const { user } = show(<AddConnection onDone={vi.fn()} line={given} />);
@@ -279,6 +318,20 @@ describe("adding one", () => {
     const row = within(await screen.findByTestId("found"));
     expect(row.getByText(/^This is not the public key you were given for them/)).toBeDefined();
     expect(row.queryByRole("button", { name: "Add and publish" })).toBeNull();
+  });
+
+  test("a lookup that GitHub refuses says why under the box, and the address can be given instead", async () => {
+    const { user } = open();
+    const why = "GitHub has answered as many lookups as it will. Try again in 12 minutes.";
+    vi.mocked(api.find).mockRejectedValueOnce(new Error(why));
+    await user.type(box(WHO), "philLapsley{Enter}");
+    expect((await screen.findByRole("alert")).textContent).toContain(why);
+
+    vi.mocked(api.find).mockResolvedValue({ found: [found] });
+    await user.clear(box(WHO));
+    await user.type(box(WHO), `${found.location}{Enter}`);
+    expect(await screen.findByTestId("found")).toBeDefined();
+    expect(screen.queryByText(why)).toBeNull();
   });
 
   test("a username with none, and one that cannot be read, say so", async () => {
@@ -406,6 +459,7 @@ describe("adding one", () => {
       boxes.map((b) => b.readOnly),
       "the form empties after this, so nothing can be typed",
     ).toEqual(boxes.map(() => true));
+    expect([button("Working…").disabled, button("Clear").disabled]).toEqual([true, true]);
     answer.resolve(connections([phil]));
     expect(api.connect).toHaveBeenCalledExactlyOnceWith({
       location: LOCATION,

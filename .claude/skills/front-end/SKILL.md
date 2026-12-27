@@ -82,7 +82,8 @@ There are three places for state. Choose by where the state comes from.
    form that empties or closes after its save is being saved, freeze that form
    alone, as `Compose`, `Respond` and `Own` do with `saving`. Make its text
    boxes `readOnly` and not `disabled`, which would take the focus away, and
-   disable its other controls. For a change that can run while the user types,
+   disable its other controls, except the button that was pressed: see rule 5
+   under "What everyone needs" in the accessibility skill. For a change that can run while the user types,
    read the text when it ends with `useLatest` in `app/web/useLatest.ts`: the
    function that started it still has the old values.
 11. Compute what follows from data that the page holds, such as the results of
@@ -183,7 +184,8 @@ about themes and words.
    and that roles, labels and test ids are there. Leave the logic to the
    hook's tests.
 3. A test never reaches the real server. Write `vi.mock("./api.ts")` in each
-   test file. `app/web/testing.tsx` refuses to load without it.
+   test file. `app/web/testing.tsx` refuses to load without it. Only
+   `api.test.ts` tests `api.ts` itself, and it replaces `fetch`.
 4. Take the page from `app/web/testing.tsx`: `show` draws a component and
    `run` runs a hook, each with an empty cache, and `serve` says what each
    `GET` returns. It also makes the people, posts and connections to show,
@@ -192,7 +194,9 @@ about themes and words.
    is not emptied between tests, so test what that list says in one test.
 5. The stand-in page, jsdom, has no layout, focus in a `dialog`, `popover`,
    `matchMedia` or canvas. `app/web/testing.tsx` stands in for what the tests
-   need of them. `npm run walkthrough` and a look in a browser show the rest.
+   need of them. It also fails a test that sends a form with no `preventDefault`,
+   which would load the page again in a browser. `npm run walkthrough` and a
+   look in a browser show the rest.
 6. After writing a test, break the code it is for and see it fail. A test that
    looks before an answer arrives passes whatever the answer does.
 7. Code passes `npm run lint` and is formatted by `npm run format` before

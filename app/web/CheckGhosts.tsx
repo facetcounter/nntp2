@@ -1,4 +1,4 @@
-import type { GhostCheck, ItemView } from "../types.ts";
+import type { GhostCheck, ItemView, MissingView } from "../types.ts";
 import { everyVersion } from "./itemKey.ts";
 import { shortKey } from "./names.ts";
 import { useCheckGhosts, useFeed, useGhostProgress, useHideGhosts } from "./queries.ts";
@@ -18,20 +18,25 @@ export function checkResult(who: string, { of, failed, replies }: GhostCheck): s
 /**
  * In the line of controls of a connection's public post: looks for replies to it from people whom
  * its author follows and you do not, and takes what it found out again. On
- * a post of yours, takes out what lookups found in its thread. `ghosts` says
- * whether anything in the thread was found in a ghost's repository.
+ * a post of yours, one of a ghost's and a placeholder, takes out what lookups
+ * found in its thread. `ghosts` says whether anything under `top` was found in
+ * a ghost's repository.
  */
-export function CheckGhosts({ post, ghosts }: { post: ItemView; ghosts: boolean }) {
+export function CheckGhosts({ top, ghosts }: { top: ItemView | MissingView; ghosts: boolean }) {
+  if (!("key" in top)) return ghosts ? <Hide post={top.ref} /> : null;
+  // A lookup found it: nothing else puts a ghost's at the top of a thread.
+  if (top.ghost) return <Hide post={everyVersion(top)} />;
   // A reply to a private post is private.
-  if (post.ghost || post.private !== undefined) return null;
+  if (top.private !== undefined) return null;
   // The ghosts are the people its author follows.
-  if (post.mine) return ghosts ? <Hide post={post} /> : null;
-  return <Check post={post} ghosts={ghosts} />;
+  if (top.mine) return ghosts ? <Hide post={everyVersion(top)} /> : null;
+  return <Check post={top} ghosts={ghosts} />;
 }
 
-function Hide({ post }: { post: ItemView }) {
+/** `post` is `<public key>/<contentid>` of what starts the thread. */
+function Hide({ post }: { post: string }) {
   const hide = useHideGhosts();
-  return <Act onClick={() => hide.mutate(everyVersion(post))}>Hide ghosts</Act>;
+  return <Act onClick={() => hide.mutate(post)}>Hide ghosts</Act>;
 }
 
 function Check({ post, ghosts }: { post: ItemView; ghosts: boolean }) {

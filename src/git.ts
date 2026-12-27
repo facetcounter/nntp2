@@ -476,11 +476,15 @@ export async function makeRepository(dir: string, location: string): Promise<voi
 
 /** The most files that `peek` reads. Each can be a request of its own, and a stranger made the repository. */
 const PEEK_FILES = 10;
+/** The most paths that git is asked about in one run. Windows takes about 32,000 characters in all. */
+const PATHS_AT_ONCE = 200;
 
 /** A repository that is read a file at a time, as it is asked for. Nothing of it is kept once it is closed. */
 export interface Peeked {
   /** The names in a directory of its tree. None when it is not there. */
   list(dir: string): Promise<string[]>;
+  /** Those of `files` that are in its tree. Fetches nothing. */
+  having(files: readonly string[]): Promise<string[]>;
   /** The bytes of a file, or undefined when it is not there. */
   read(file: string): Promise<Uint8Array<ArrayBuffer> | undefined>;
   /** Deletes all that was fetched. */
@@ -508,12 +512,12 @@ export async function openPeek(url: string, branch?: string, { stranger = false 
   }
   const empty = !hasCommits(dir);
   const ref = branch !== undefined && hasRemoteBranch(dir, branch) ? `refs/remotes/origin/${branch}` : "HEAD";
-  /** The paths that `at` names in the tree, or with none, the names at its top. */
-  const names = async (at?: string) =>
+  /** The paths that `at` name in the tree, or with none, the names at its top. */
+  const names = async (...at: readonly string[]) =>
     (
       await readFrom(
         url,
-        ["ls-tree", "--name-only", "-z", ref, ...(at === undefined ? [] : ["--", at])],
+        ["ls-tree", "--name-only", "-z", ref, ...(at.length === 0 ? [] : ["--", ...at])],
         dir,
         SHORT,
         env,
@@ -527,6 +531,13 @@ export async function openPeek(url: string, branch?: string, { stranger = false 
       const prefix = `${at.replace(/\/+$/, "")}/`;
       if (prefix === "/") return names();
       return (await names(prefix)).flatMap((name) => (name.startsWith(prefix) ? [name.slice(prefix.length)] : []));
+    },
+    async having(files) {
+      const found: string[] = [];
+      for (let i = 0; !empty && i < files.length; i += PATHS_AT_ONCE) {
+        found.push(...(await names(...files.slice(i, i + PATHS_AT_ONCE))));
+      }
+      return found;
     },
     async read(file) {
       if (empty || (await names(file)).length === 0) return undefined;
@@ -556,7 +567,9 @@ export async function peek(
       const file = wanted(name);
       return file === undefined ? [] : [{ name, file }];
     });
-    for (const { name, file } of files.slice(0, PEEK_FILES)) {
+    // Only a file that is there counts: names that lead to none could otherwise hide the one that does.
+    const there = new Set(await peeked.having(files.map(({ file }) => file)));
+    for (const { name, file } of files.filter((f) => there.has(f.file)).slice(0, PEEK_FILES)) {
       const bytes = await peeked.read(file);
       if (bytes !== undefined) found.set(name, bytes);
     }

@@ -83,9 +83,9 @@ async function webJson(path: string): Promise<unknown> {
     throw new GitHubError("this computer could not reach api.github.com.");
   }
   if (answer.status === 404) return undefined;
-  if (answer.status === 403 || answer.status === 429) {
+  if (await isLimit(answer)) {
     throw new GitHubError(
-      `GitHub answers only so many questions an hour from someone not signed in. ${tryAgain(answer)} Until then, give the address of their repository.`,
+      `GitHub has answered as many lookups by account name as it will for now from this network. ${tryAgain(answer)} The address of their repository works at once: give that instead.`,
     );
   }
   if (!answer.ok) throw new GitHubError(`GitHub answered with the error ${answer.status}.`);
@@ -93,14 +93,33 @@ async function webJson(path: string): Promise<unknown> {
 }
 
 /**
- * When GitHub's hourly limit ends, as a sentence that says what to do. It says
- * how long and not a clock time, because the user's time zone is not known here.
+ * Whether GitHub refused because it was asked too much. It says 403 for other
+ * reasons too. For a limit on many questions in a short time, it may say so
+ * only in the text of its answer.
+ */
+async function isLimit(answer: Response): Promise<boolean> {
+  if (answer.status === 429) return true;
+  if (answer.status !== 403) return false;
+  if (answer.headers.get("x-ratelimit-remaining") === "0" || answer.headers.has("retry-after")) return true;
+  return /rate limit/i.test(await answer.text().catch(() => ""));
+}
+
+/**
+ * When GitHub's limit ends, as a sentence that says what to do. It says how
+ * long and not a clock time, because the user's time zone is not known here.
+ * It names no time when GitHub gave none.
  */
 function tryAgain(answer: Response): string {
-  // In seconds since 1970, as GitHub gives it.
-  const reset = Number(answer.headers.get("x-ratelimit-reset") ?? NaN) * 1000;
-  if (Number.isNaN(reset)) return "Try again in an hour.";
-  const minutes = Math.max(1, Math.ceil((reset - Date.now()) / 60_000));
+  const seconds = (name: string) => {
+    const value = answer.headers.get(name);
+    return value !== null && /^\d+$/.test(value) ? Number(value) : undefined;
+  };
+  // The hourly limit ends at a time in seconds since 1970. GitHub gives that
+  // time with every answer, so it says nothing while questions remain.
+  const reset = answer.headers.get("x-ratelimit-remaining") === "0" ? seconds("x-ratelimit-reset") : undefined;
+  const wait = seconds("retry-after") ?? (reset === undefined ? undefined : reset - Date.now() / 1000);
+  if (wait === undefined) return "Try again later.";
+  const minutes = Math.max(1, Math.ceil(wait / 60));
   return minutes === 1 ? "Try again in 1 minute." : `Try again in ${minutes} minutes.`;
 }
 

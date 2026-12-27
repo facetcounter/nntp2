@@ -13,13 +13,13 @@ import { ANSWER_TYPE } from "../src/answer.ts";
 import { type Item, REACTION_TYPE, readItem } from "../src/item.ts";
 import type { Identity } from "../src/keys.ts";
 import { openPeek } from "../src/git.ts";
-import { lookupsOf, MOST_LOOKED_UP, NO_ADDRESS, NOT_THERE } from "../src/ghosts.ts";
+import { lookupsOf, MOST_LOOKED_UP, NO_ADDRESS, NOT_IN_THREADS, NOT_THERE } from "../src/ghosts.ts";
 import { parseRef } from "../src/ref.ts";
 import { encryptionOf } from "../src/seal.ts";
 import { connectionCreate, connectionPull } from "../src/verbs/connection.ts";
 import { feedOf, feedSearch } from "../src/verbs/feed.ts";
 import { ghostCheck, ghostFind, hideGhosts } from "../src/verbs/ghost.ts";
-import { itemEdit } from "../src/verbs/item.ts";
+import { itemEdit, itemRemove } from "../src/verbs/item.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
 import { NotFound, type Paths, Refused } from "../src/verbs/verb.ts";
@@ -320,6 +320,82 @@ test("looking for a stand-in puts the reply in its place, and hiding ghosts brin
   assert.throws(() => ghostFind.input({ ref: "x" }), Refused);
 });
 
+/** Brian's post, which facet does not have, Phil's answer to it, and facet's reply to Phil. */
+async function topped(more: Parameters<typeof publish>[3] = {}) {
+  const people = await three();
+  const { phil, brian, paths, pull } = people;
+  const post = await publish(brian, "Lunch on Friday?", undefined, more);
+  const answer = await publish(phil, "I'll be there.", post, inThread(post));
+  await pull();
+  assert.deepEqual((await feedOf(paths)).threads, [], "nothing of facet's is in it");
+  await assert.rejects(run(ghostFind, paths, { ref: refOf(post) }), NotFound, "so nothing stands in");
+  const mine = await run(replyCreate, paths, { ref: refOf(answer), text: "Me too." });
+  return { ...people, post, answer, mine };
+}
+
+test("a ghost's missing post in a thread you wrote in is a stand-in, which a lookup finds and hiding brings back", async () => {
+  const { phil, paths, post, mine, mark } = await topped();
+  const before = await feedOf(paths);
+  assert.deepEqual(shape(before.threads), [["stand-in", ["I'll be there.", "Me too."]]]);
+  assert.deepEqual(before.threads[0]!.missing!.ghost, {
+    followed: { publicKey: phil.identity.publicKey, name: "phil", handle: "brianKantor", alias: "brian" },
+    located: true,
+    earlier: false,
+    top: true,
+  });
+  assert.equal(await mark(), 1, "Phil's answer still counts");
+
+  const feed = await run(ghostFind, paths, { ref: refOf(post) });
+  const whole = ["ghost: Lunch on Friday?", ["I'll be there.", "Me too."]];
+  assert.deepEqual(shape(feed.threads), [whole]);
+  assert.equal(feed.threads[0]!.item!.followed?.handle, "brianKantor");
+  assert.deepEqual(await hideGhosts(paths, { ref: refOf(post) }), before);
+
+  await run(ghostFind, paths, { ref: refOf(post) });
+  assert.deepEqual(shape((await feedOf(paths)).threads), [whole]);
+  await run(itemRemove, paths, { ref: contentOf(mine.key), confirm: true });
+  assert.deepEqual((await feedOf(paths)).threads, [], "with nothing of yours left, it goes, found or not");
+});
+
+test("the command prints a stand-in at the top, and ghost find prints the post", async () => {
+  const { paths, post } = await topped();
+  const nntp2 = commandOf(paths);
+  assert.match(
+    nntp2("feed", "show").stdout,
+    /^👻 brianKantor, as phil follows them {2}[0-9a-f]{64}\/[0-9a-f]{32} {2}something by someone you do not follow$/m,
+  );
+  const found = nntp2("ghost", "find", refOf(post));
+  assert.equal(found.status, 0, found.stderr);
+  assert.match(found.stdout, /^👻 brianKantor, as phil follows them {2}2026.*\n\| Lunch on Friday\?$/m);
+});
+
+test("a lookup at the top goes on up, and hiding ghosts from the new top takes out all of it", async () => {
+  const { phil, brian, paths, pull } = await three();
+  const third = await publishedUser("third");
+  await follow(phil, "philLapsley", [line(brian, { handle: "brianKantor" })]);
+  const unknown = await publish(third, "Nobody says where I am.");
+  // From before replies said which thread they are in.
+  const reply = await publish(brian, "I do not know either.", unknown);
+  const answer = await publish(phil, "I do.", reply);
+  await pull();
+  await run(replyCreate, paths, { ref: refOf(answer), text: "Where?" });
+  const before = await feedOf(paths);
+  assert.deepEqual(shape(before.threads), [["stand-in", ["I do.", "Where?"]]]);
+  const feed = await run(ghostFind, paths, { ref: refOf(reply) });
+  assert.deepEqual(shape(feed.threads), [["stand-in", ["ghost: I do not know either.", ["I do.", "Where?"]]]]);
+  const { missing } = feed.threads[0]!;
+  assert.equal(missing!.ref, refOf(unknown));
+  assert.deepEqual(missing!.ghost, { located: false, earlier: false, top: true, problem: NO_ADDRESS });
+  assert.deepEqual(await hideGhosts(paths, { ref: refOf(unknown) }), before);
+});
+
+test("a lookup of a ghost's offer says what it is, and keeps the thread", async () => {
+  const { paths, post } = await topped({ type: "text/markdown", title: "A tent", feed: "offers", offer: "lend" });
+  const feed = await run(ghostFind, paths, { ref: refOf(post) });
+  assert.deepEqual(shape(feed.threads), [["stand-in", ["I'll be there.", "Me too."]]]);
+  assert.equal(feed.threads[0]!.missing!.ghost!.problem, NOT_IN_THREADS);
+});
+
 test("a lookup takes an answer to an offer for no reply", async () => {
   const { phil, brian, paths, pull } = await three();
   const post = await publish(phil, "Which newsreader do you use?");
@@ -486,9 +562,10 @@ test("only an answer to the ghost counts, and the ghost page lists the answers t
   ]);
 });
 
-test("the command prints a stand-in, and ghost find prints the thread with what it found, as the route gives", async (t) => {
-  const { paths, reply } = await standing();
-  const nntp2 = (...args: string[]) => {
+/** Runs the command as the user of `paths`. */
+const commandOf =
+  (paths: Paths) =>
+  (...args: string[]) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(root, "src/cli.ts"), ...args], {
       env: {
         PATH: process.env["PATH"],
@@ -502,6 +579,10 @@ test("the command prints a stand-in, and ghost find prints the thread with what 
     });
     return { status, stdout, stderr };
   };
+
+test("the command prints a stand-in, and ghost find prints the thread with what it found, as the route gives", async (t) => {
+  const { paths, reply } = await standing();
+  const nntp2 = commandOf(paths);
   const shown = nntp2("feed", "show").stdout;
   assert.match(
     shown,

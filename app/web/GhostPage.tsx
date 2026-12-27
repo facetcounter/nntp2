@@ -159,7 +159,7 @@ function Ghost(props: {
       {open && (
         <Rows>
           {threads.map((t) => (
-            <Thread key={threadKey(t)} thread={t} depth={0} actions={actions} />
+            <Thread key={threadKey(t)} thread={t} depth={0} actions={actions} onGhostPage />
           ))}
         </Rows>
       )}

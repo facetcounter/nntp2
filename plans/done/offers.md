@@ -273,5 +273,5 @@ Built as planned, with these differences.
 9. Scenario 45 is in `docs/walkthrough.md` and `scripts/walkthrough.ts`. It
    was not run, because `npm run walkthrough` publishes to GitHub.
 
-Left for later: [private-offers](../todo/private-offers.md), for an offer
+Left for later: [private-offers](../ready/private-offers.md), for an offer
 that only some people can read.

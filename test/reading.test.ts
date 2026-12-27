@@ -9,6 +9,7 @@ import { test, type TestContext } from "node:test";
 import { connect, findConnections, profileAt, refreshConnections } from "../src/connections.ts";
 import { anonymousEnv, clone, fetchMain, ORIGIN_MAIN, quietEnv, readProblem } from "../src/git.ts";
 import { readOwnProfile } from "../src/own/profile.ts";
+import { FORMAT } from "../src/signed.ts";
 import { troubleshoot } from "../src/troubleshoot.ts";
 import type { Troubleshooting } from "../src/views.ts";
 import { connectionCreate, connectionFind, connectionPull, connectionTroubleshoot } from "../src/verbs/connection.ts";
@@ -21,6 +22,7 @@ import {
   publishProfile,
   type RemoteUser,
   serveGit,
+  signedAt,
   tempDir,
   setUpUser,
 } from "./helpers.ts";
@@ -349,29 +351,61 @@ test("an account is read page after page", async (t) => {
   assert.deepEqual([pages, found.length], [2, 1]);
 });
 
-test("when GitHub answers no more questions this hour, it says when to try again, and gh is not asked", async (t) => {
+test("when GitHub refuses a lookup, it says why, when to try again and that an address works, and gh is not asked", async (t) => {
+  const phil = await publishedUser("philLapsley");
   const { me: meDir, keyFile, dir } = await me();
   const { web, calls } = computer(t);
   const paths = { meDir, keyFile, connectionsDir: dir };
-  const find = () => connectionFind.run(paths, { who: "philLapsley" });
-  const limited = (headers: Record<string, string>) =>
-    web.mock.mockImplementation(() => Promise.resolve(new Response("", { status: 403, headers })));
+  const find = (who = "philLapsley") => connectionFind.run(paths, { who });
+  const refuses = (status: number, headers: Record<string, string> = {}, body = "") =>
+    web.mock.mockImplementation(() => Promise.resolve(new Response(body, { status, headers })));
+  const says = (again: string) =>
+    assert.rejects(
+      find(),
+      (e) =>
+        e instanceof Refused &&
+        e.message ===
+          `GitHub has answered as many lookups by account name as it will for now from this network. ${again} The address of their repository works at once: give that instead.`,
+    );
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-01-02T15:04:00Z") });
-  for (const [reset, words] of [
-    ["2026-01-02T15:15:30Z", "Try again in 12 minutes."],
-    ["2026-01-02T15:04:20Z", "Try again in 1 minute."],
-    ["2026-01-02T15:03:00Z", "Try again in 1 minute."],
-  ] as const) {
-    limited({ "x-ratelimit-reset": String(Date.parse(reset) / 1000) });
-    await assert.rejects(find(), (e) => e instanceof Refused && e.message.includes(words));
+  const reset = (time: string) => ({ "x-ratelimit-reset": String(Date.parse(time) / 1000) });
+  const none = { "x-ratelimit-remaining": "0" };
+  for (const status of [403, 429]) {
+    refuses(status, { ...none, ...reset("2026-01-02T15:15:30Z") });
+    await says("Try again in 12 minutes.");
   }
-  for (const headers of [{}, { "x-ratelimit-reset": "soon" }]) {
-    limited(headers);
-    await assert.rejects(find(), /Try again in an hour\./);
+  for (const time of ["2026-01-02T15:04:20Z", "2026-01-02T15:03:00Z"]) {
+    refuses(403, { ...none, ...reset(time) });
+    await says("Try again in 1 minute.");
+  }
+  // The limit on many questions in a short time, while some of the hour's remain.
+  const remain = { "x-ratelimit-remaining": "31", ...reset("2026-01-02T15:50:00Z") };
+  refuses(403, { ...remain, "retry-after": "120" });
+  await says("Try again in 2 minutes.");
+  refuses(403, remain, '{"message":"You have exceeded a secondary rate limit."}');
+  await says("Try again later.");
+  for (const headers of [none, { ...none, "x-ratelimit-reset": "soon" }]) {
+    refuses(403, headers);
+    await says("Try again later.");
+  }
+
+  const asked = web.mock.callCount();
+  assert.equal((await find(phil.url)).found[0]!.handle, "philLapsley");
+  assert.equal(web.mock.callCount(), asked, "an address does not ask GitHub's API");
+
+  for (const status of [403, 500]) {
+    refuses(status, remain, '{"message":"Forbidden"}');
+    await assert.rejects(
+      find(),
+      (e) => e instanceof Refused && e.message === `GitHub answered with the error ${status}.`,
+    );
   }
   web.mock.mockImplementation(() => Promise.reject(new TypeError("fetch failed")));
   await assert.rejects(find(), /could not reach api\.github\.com/);
-  assert.deepEqual(calls(), []);
+  assert.deepEqual(
+    calls().filter((c) => c.startsWith("gh")),
+    [],
+  );
 });
 
 test("an alias that is their handle is not recorded, and a web address becomes the repository's", async () => {
@@ -457,6 +491,35 @@ test("GitHub is not tested for an address that is not on it", async () => {
   });
   const gone = await troubleshoot(dir, path.join(phil.url, "gone"));
   assert.match(gone.checks[1]!.fix!, /^Open the address/);
+});
+
+test("troubleshooting a profile in a newer format says to update nntp2, and not to ask its owner", async () => {
+  const phil = await publishedUser("philLapsley");
+  const file = path.join(phil.work, phil.identity.publicKey, "profile.txt");
+  fs.writeFileSync(file, await signedAt(phil.identity, FORMAT + 1, [["handle", "philLapsley"]], ""));
+  git(phil.work, "commit", "-qam", "newer");
+  git(phil.work, "push", "-q", "origin", "main");
+  const { checks } = await troubleshoot(tempDir("connections"), phil.url);
+  const check = checks.find((c) => c.name === "The repository has their profile")!;
+  assert.equal(check.result, "problem");
+  assert.match(check.fix!, /^Update nntp2/);
+  assert.doesNotMatch(check.fix!, /owner/);
+});
+
+test("troubleshooting makes no connections directory, and says when one cannot be made", async () => {
+  const phil = await publishedUser("philLapsley");
+  const parent = tempDir("parent");
+  const copy = async (dir: string) => (await troubleshoot(dir, phil.url)).checks.at(-1)!;
+  assert.equal((await copy(path.join(parent, "a", "connections"))).result, "ok");
+  assert.deepEqual(fs.readdirSync(parent), []);
+
+  const file = path.join(parent, "file");
+  fs.writeFileSync(file, "");
+  for (const dir of [file, path.join(file, "connections")]) {
+    const check = await copy(dir);
+    assert.equal(check.result, "problem", dir);
+    assert.ok(check.fix!.includes(dir));
+  }
 });
 
 test("a user name and a password in the address of a connection are taken out before it is used", async (t) => {

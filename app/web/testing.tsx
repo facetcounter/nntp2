@@ -114,6 +114,18 @@ let lastUrl = 0;
 URL.createObjectURL = () => `blob:test/${++lastUrl}`;
 URL.revokeObjectURL = () => undefined;
 
+// Nor does it load the page again when a form is sent, as a browser does unless the form prevents it. What was typed
+// would be lost, so a test in which that would happen fails.
+let reloads = 0;
+window.addEventListener("submit", (event) => {
+  if (!event.defaultPrevented) reloads++;
+});
+afterEach(() => {
+  const count = reloads;
+  reloads = 0;
+  expect(count, "forms sent that would load the page again").toBe(0);
+});
+
 afterEach(() => {
   localStorage.clear();
   systemIsDark = true;

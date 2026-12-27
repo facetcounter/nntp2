@@ -1435,6 +1435,7 @@ async function laterScenarios(
   await trustmarkScenario(facet, brian, phil);
   await tagScenario(facet, brian, phil);
   await photoScenario(facet, brian, phil, files.photo);
+  await tagListScenario(facet);
   await searchScenario(facet, brian, phil);
   await linkScenario(facet, brian, phil);
   await offerScenario(facet, brian, phil, philLine);
@@ -1775,6 +1776,36 @@ async function photoScenario(facet: Page, brian: Page, phil: Page, picture: stri
     "42 with the tag, the photo is there alone",
     await facet.eval<boolean>(`${PHOTOS}.querySelectorAll("[data-testid=photo]").length === 1`),
   );
+}
+
+/** Scenario 53. It needs the tags of 41 and the photo of 42, and runs straight after them. */
+async function tagListScenario(facet: Page): Promise<void> {
+  await scenario(53, "facetcounter-test looks through the tags");
+  const CAPTION = "Out of the oven #bread";
+  const heading = `${PAGE}?.querySelector("h2")?.innerText`;
+  const row = (tag: string) =>
+    `[...${PAGE}.querySelectorAll("ol[aria-label=Tags] > li")].find((l) => l.querySelector("a").innerText === ${js(tag)})?.innerText`;
+  await facet.press("Tags");
+  await facet.until(`${heading} === "Tags"`, "the list of tags");
+  for (const [tag, use] of [
+    ["#bread", "1 thread, 1 photo, 2 people"],
+    ["#sourdough", "1 thread, 1 person"],
+  ] as const) {
+    check(`53 ${tag} says how much it is used`, await facet.eval<boolean>(`!!${row(tag)}?.includes(${js(use)})`));
+  }
+  await facet.press("#bread", PAGE);
+  await facet.until(`${heading} === "#bread"`, "the page of #bread");
+  check(
+    "53 a row leads to the page of its tag, with the post and the photo",
+    await facet.eval<boolean>(`${js(["Crusty outside", CAPTION])}.every((t) => ${PAGE}.innerText.includes(t))`),
+  );
+  await facet.press("All tags", PAGE);
+  await facet.until(`${heading} === "Tags"`, "the list of tags again");
+  await facet.press("#bread", PAGE);
+  await facet.until(`${heading} === "#bread"`, "the page of #bread again");
+  await facet.press(CAPTION, PAGE);
+  await facet.until(`${PHOTOS}?.checkVisibility() && !!${photo(CAPTION)}`, "the photo among the photos");
+  check("53 the line of the photo leads to it", true);
 }
 
 /** Scenario 43. facetcounter-test follows both others, and all three start on the page of photos. */

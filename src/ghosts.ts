@@ -10,7 +10,15 @@
 import path from "node:path";
 import { latestOf, tally } from "./answers.ts";
 import { fewAtOnce, makeCopy, problemOf, readCopy } from "./copies.ts";
-import { buildThreads, contentKey, type FeedOptions, type Fetched, followerView, type GhostContent } from "./feed.ts";
+import {
+  buildThreads,
+  contentKey,
+  type FeedOptions,
+  type Fetched,
+  followerView,
+  type GhostContent,
+  ownFeed,
+} from "./feed.ts";
 import { openPeek, type Peeked } from "./git.ts";
 import { isStatic, ONLY_CONNECTIONS } from "./staticaddress.ts";
 import { isAcknowledgement } from "./acknowledgement.ts";
@@ -58,7 +66,7 @@ export function keepCheck(meDir: string, post: string, check: PostCheck | undefi
 
 /** What a lookup of a missing reply by a ghost found. See "Look for it" under "Ghosts" in the README. */
 export interface Lookup {
-  /** The post whose thread the missing reply was in: `<public key>/<contentid>`. */
+  /** The post whose thread the missing reply was in, or what was missing at the top of it: `<public key>/<contentid>`. */
   readonly post: string;
   /** What it read, each verified: the newest version of each reply, from the missing one up. */
   readonly items: readonly Item[];
@@ -82,10 +90,15 @@ export function keepLookup(meDir: string, missing: string, lookup: Lookup): void
   of.set(missing, lookup);
 }
 
-/** Forgets what every lookup in the thread of `post` found. */
-export function forgetLookups(meDir: string, post: string): void {
+/**
+ * Forgets what every lookup in the thread of `post` found, and every lookup
+ * that found something of `shown`: a chain can lead to another thread.
+ */
+export function forgetLookups(meDir: string, post: string, shown: ReadonlySet<string>): void {
   const of = lookups.get(path.resolve(meDir));
-  for (const [missing, lookup] of of ?? []) if (lookup.post === post) of!.delete(missing);
+  for (const [missing, lookup] of of ?? []) {
+    if (lookup.post === post || lookup.items.some(({ key }) => shown.has(contentKey(key)))) of!.delete(missing);
+  }
 }
 
 /** The most replies that one lookup reads. Each is a request or more, and a stranger decides how long a chain is. */
@@ -93,6 +106,7 @@ export const MOST_LOOKED_UP = 20;
 
 /** Why a lookup found nothing where a reply should be. */
 export const NOT_THERE = "It is not in their repository. They may have removed it.";
+export const NOT_IN_THREADS = "It is a photo, an offer or an event, and those do not show here.";
 export const NO_ADDRESS = "None of your connections says where they publish.";
 
 /** What a lookup needs to know of the user's own library. */
@@ -144,6 +158,8 @@ export async function lookFor(missing: string, post: string, from: LookingFrom):
         return stop(at, `Could not read their repository: ${e instanceof Error ? e.message : String(e)}`);
       }
       if (item === undefined) return stop(at, NOT_THERE);
+      // Those of a ghost are in no list, and would take the answers out of the feed with them.
+      if (ownFeed(item, () => undefined) !== undefined) return stop(at, NOT_IN_THREADS);
       items.push(item);
       read.add(at);
       if (item.refs.length === 0) return { post, items };

@@ -746,13 +746,14 @@ A tag is a topic that you put a post or a reply under, by writing `#bread` in
 it. The reader can show everything that you and your connections wrote under
 one tag. It gives the feed topics, as newsgroups gave Usenet.
 
-1. **Nobody owns a tag.** There is no list of them and nothing to join. A tag
-   is the same tag when its characters are the same.
+1. **Nobody owns a tag.** There is no list of all of them and nothing to join.
+   A tag is the same tag when its characters are the same.
 2. **A tag is on what its author put it on.** A reply does not take the tags
    of the post it answers. The page of a tag shows each thread that has the
-   tag anywhere in it.
+   tag anywhere in it, and leads to each photo, offer and event with it.
 3. **You see a tag as far as you read.** The page has what you and your
-   connections wrote, and nothing from anyone else.
+   connections wrote, and nothing from anyone else. The list of tags has those
+   in it, and no others.
 4. **A tag on a private post is private.** Only the people who can read the
    post see it.
 
@@ -876,7 +877,7 @@ An event says that something happens at a time, and asks who is coming.
    the words.
 7. **A private event will be for a list of people**, as a group of messages
    is: only they see it, and only they see who is coming. That is a
-   [stub](plans/todo/private-events.md) so far, and an event is public until
+   [plan](plans/ready/private-events.md) so far, and an event is public until
    it is built.
 
 "Events" and "Answers" in the [format](docs/format.md#events) have the rules.
@@ -1082,7 +1083,8 @@ Your connections talk with people you do not follow. Nothing of those
 people's is fetched or shown until you ask.
 
 1. A thread whose top is missing, and was written by a ghost, is not in the
-   feed. One that holds anything of yours stays, and so does one whose missing
+   feed. One that holds anything of yours stays, with a stand-in at the top:
+   see "At the top of a thread", below. So does one whose missing
    top is yours or a connection's: that was removed, or is not fetched yet.
 2. A connection's answer to a ghost's reply that you do not have shows in the
    thread it is in, under a stand-in for the missing reply, when the answer
@@ -1155,6 +1157,28 @@ phil   Which newsreader do you use?
    leads to another thread, the answers go there with it: the chain decides,
    not the header. It stays until "Hide ghosts" on the post, or until the app
    stops.
+
+#### At the top of a thread
+
+You answer Phil under Brian's post, or stop following Brian after you wrote
+under one. The thread stays in your feed because something in it is yours.
+
+```
+👻 Something by someone you do not follow: brianKantor, as phil follows them   [Look for it]
+ └ phil   I'll be there.
+    └ you   Me too.
+```
+
+1. The placeholder at the top is a stand-in too. It says "Something" because
+   nobody can say whether a post is missing there or a reply.
+2. "Look for it" works as in a thread. If it finds a reply, it goes on up, and
+   the next missing one is the new top.
+3. A photo, an offer or an event of a ghost's is not shown. The stand-in then
+   says that it is one of those.
+4. What it found shows until "Hide ghosts", until the app stops, or until
+   nothing in the thread is yours.
+5. When only private items answer what is missing, it may be private too. The
+   placeholder is then a plain one, and nothing looks for it.
 
 ## Implementation plan
 
@@ -1333,10 +1357,11 @@ nntp2 connection troubleshoot <name, public key or address>
 nntp2 feed show [--photos] [--tag <tag>]       show what you and your connections wrote, or their photos, or what is under one tag
 nntp2 feed search <words>... [--kind <kind>] [--by <name or public key>] [--tag <tag>] [--public] [--limit <n>]
                                                find what you and your connections wrote, the latest first
+nntp2 tag list                                 list the tags in what you and your connections wrote
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
 nntp2 ghost preview <public key>               copy the repository of one of those, and show their posts
 nntp2 ghost check <ref>                        look for their replies to a connection's post
-nntp2 ghost find <ref>                         read a missing reply of theirs that stands in a thread
+nntp2 ghost find <ref>                         read a missing post or reply of theirs that stands in a thread
 nntp2 group list                               show your messages, by the people they are between
 nntp2 group pull                               read the people in your groups whom you do not follow
 nntp2 group set --with <who>... --title <title>
@@ -1628,7 +1653,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    versions, the `type` and every `ref`, each image that the new text still
    shows, and the title unless you give `--title`; `--title ""` removes it.
    The text comes from `-m` or standard input. A reaction cannot be edited. It says that anyone who fetched an
-   earlier version may keep it. An edit of a private post is for the same
+   earlier version may keep it. When the reference names a version and there is
+   a newer one, it refuses and saves nothing. An edit of a private post is for the same
    people. When you no longer have the encryption key of one, it names them and
    refuses, unless you give `--leave-out`. To change who can read a post,
    remove it and write another.
@@ -1698,7 +1724,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     read it. One that is not for you is left out. `👻` after a connection's name
     says that they answer people you do not follow, with how many of them they
     answered in the last fetch. A stand-in is a line that starts with `👻` and
-    says whose the missing reply is. The last line names the connections who have moved, and
+    says whose the missing reply or post is. The last line names the connections who have moved, and
     `connection pull` ends with it too.
 
     `feed search` looks for words in the same content and in your messages, as
@@ -1715,7 +1741,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     `ghost check` takes a public post of a connection's, says how many
     repositories it could read, and prints the thread with `👻` before the
     author of each reply it found. Only that run shows them. `ghost find` takes
-    the missing reply of a stand-in, and prints its thread with what it found,
+    what is missing at a stand-in, and prints its thread with what it found,
     or why it found nothing.
 15. `connection find` shows whom you could add. For an address, it reads the
     profile there. For a GitHub username, it lists the account's repositories
@@ -1723,8 +1749,9 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     checks each profile's signature, says why one cannot be added, and keeps
     and changes nothing. GitHub sees which account you ask about, and answers
     only so many questions an hour from one network. When it stops, the command
-    says when to try again, and an address still works. A repository with another
-    name is found only by its address.
+    says so, and how long until it answers again when GitHub gives that. An
+    address still works at once. A repository with another name is found only by
+    its address.
 16. `connection move` reads a connection at another address from now on: the one
     that their profile says they moved to, or the one you give. It copies what
     is there, and checks that it has one profile, for the public key you have,
@@ -1969,8 +1996,8 @@ the Settings page can be opened before then:
 The page has three parts:
 
 1. **The top** is one row that stays in view while the page scrolls. It has the
-   search box, and at the right your name with the start of your public key,
-   which is a link to your profile page, and a gear, which opens "Settings".
+   search box, "Tags" beside it, which opens the list of tags, and at the right
+   your name with the start of your public key, which is a link to your profile page, and a gear, which opens "Settings".
 2. **The left column** has "Fetch" at its top, with when you last fetched, and
    under it your connections, with "Add" above them. "!" beside
    someone says that they moved, could not be reached or have not been fetched,
@@ -2185,7 +2212,24 @@ The page of a tag, which you open from a tag in an item, has every thread in
 which the post or any reply has that tag, as the feed shows them. It has them
 all, whichever connections you chose. With none it says "Nothing you read has
 this tag." The box for a post says that `#tags` work, and there is no other
-place to write one. `nntp2 feed show --tag <tag>` prints the same threads.
+place to write one. `nntp2 feed show --tag <tag>` prints the same threads, and says so when only a
+photo, an offer or an event has the tag.
+
+Under the threads is one line for each photo, offer and event that has the tag,
+also when only a reply to the offer or the event has it: what it is, who wrote
+it and when, and a link to it.
+
+"Tags" at the top, and "All tags" on the page of a tag, open the list of the
+tags that you and your connections use. A row has the tag, which leads to its
+page, then how many threads, photos, offers and events that page shows, and how
+many people wrote something there with the tag, such as "2 threads, 1 photo, 3
+people". A kind that has none is left out. You are one of the people when you
+wrote one. The tag that the most people use is first, then the one with the most
+threads, photos, offers and events together, then by the characters of the tag.
+It counts all that you read, whichever connections you chose, and a private item
+like any other. If you show the list to someone, they see the tags of what was
+sent only to you. With no tag it says "Nothing you read has a tag." `nntp2 tag
+list` prints the same list.
 
 The page of a search:
 
