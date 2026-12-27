@@ -29,6 +29,12 @@ to protect.
 7. How a release is made is written down in a `release` skill in
    `nntp2-dev-context`, which only the user starts. It is written during
    the first release, from what was done.
+8. A copy of nntp2 that has fallen behind the current release is not
+   supported. Someone who uses two computers keeps both up to date. Nothing
+   is built, tested or fixed for an older copy that meets content a newer
+   one wrote: it may misread it, and may call an image unused that a newer
+   version of a post still names. The `release` skill says so when it is
+   written.
 
 ## Open questions
 
