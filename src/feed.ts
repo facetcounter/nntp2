@@ -8,7 +8,7 @@ import { isMotion, isResult, isVote } from "./ballot.ts";
 import { canBeMarked, type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
 import { linksIn, startOfText } from "./links.ts";
 import { isMessage } from "./message.ts";
-import { EVENT_ANSWERS, eventState, inOrder, isEvent } from "./events.ts";
+import { EVENT_ANSWERS, eventState, takesEvents, inOrder, isAnyEvent, offerOfEvent } from "./events.ts";
 import { gathersInterest, isOffer, offerAnswers, offerState } from "./offers.ts";
 import { HEART, isPhoto, photoParts } from "./photos.ts";
 import { audienceOf, isSealed } from "./private.ts";
@@ -146,6 +146,7 @@ export function linkViews(
   const { connections = new Set(names.keys()), followed, fetched, located } = from;
   /** Made for the first link: most feeds have none. */
   let byContent: Map<string, Item[]> | undefined;
+  const isEventHere = (item: Item) => isAnyEvent(item, (to) => latestOf(items, to));
   const linked = (versions: readonly Item[], foundOnly: boolean): LinkedItem | undefined => {
     const [first] = versions;
     if (first === undefined) return undefined;
@@ -161,12 +162,12 @@ export function linkViews(
     return {
       kind: isMotion(latest)
         ? "vote"
-        : latest.refs.length > 0
-          ? "reply"
-          : isOffer(latest)
-            ? "offer"
-            : isEvent(latest)
-              ? "event"
+        : isEventHere(latest)
+          ? "event"
+          : latest.refs.length > 0
+            ? "reply"
+            : isOffer(latest)
+              ? "offer"
               : "post",
       created: pick((a, b) => a < b).created,
       ...(latest.title === undefined ? {} : { title: latest.title }),
@@ -194,6 +195,16 @@ export function linkViews(
       missing: { located: located?.(author) ?? false, ...(problem === undefined ? {} : { problem }) },
     };
   };
+}
+
+/** The latest version in `items` of the content `ref` names, unless it is private and does not open. */
+export function latestOf(items: Iterable<Item>, ref: Ref): Item | undefined {
+  let latest: Item | undefined;
+  for (const item of items) {
+    if (item.key.id !== ref.id || item.key.author !== ref.author || isSealed(item)) continue;
+    if (latest === undefined || item.key.version > latest.key.version) latest = item;
+  }
+  return latest;
 }
 
 /** The threads, and what connections wrote in a thread whose missing top is by a ghost. */
@@ -280,7 +291,9 @@ export function buildFeed(
  * An offer starts no thread: it is in `offers`, with the replies to it under
  * it. An answer is in no thread and moves none. Who is interested in an offer
  * is with the offer. A reaction to an offer is in no list. The same holds for
- * an event, which is in `events` with who answered it.
+ * an event, which is in `events` with who answered it. An event of an
+ * offer is there too, and is no reply to the offer, which has those that are
+ * not past in `dates`.
  *
  * A vote and a result are in no thread. Each is activity on its motion, which
  * shows the count from `options.motions`. A motion that was removed is a
@@ -306,8 +319,14 @@ export function buildThreads(
     if (item.key.version > seen.latest.key.version) seen.latest = item;
     if (item.key.version < seen.earliest.key.version) seen.earliest = item;
   }
+  // Before anything is taken out: the offer that an event names would seem not to be here.
+  const own = new Map(
+    [...byContent].map(([id, { latest }]) => [id, ownFeed(latest, (ref) => byContent.get(contentKey(ref))?.latest)]),
+  );
   for (const [id, { latest }] of byContent) if (isMessage(latest)) byContent.delete(id);
-  const apart = takeApart(byContent);
+  const apart = takeApart(byContent, own);
+  /** Whether it answers something in a thread. An event of an offer has a `ref`, and starts a thread of its own. */
+  const isReply = (id: string, { refs }: Item) => refs.length > 0 && own.get(id) !== "events";
 
   /** Content shown in a thread: everything but reactions. */
   const shown = new Map<string, Content>();
@@ -348,7 +367,7 @@ export function buildThreads(
       lastReaction.set(target, Math.max(lastReaction.get(target) ?? -Infinity, Date.parse(latest.created)));
     } else {
       shown.set(id, content);
-      if (latest.refs.length === 0) continue;
+      if (!isReply(id, latest)) continue;
       const target = contentKey(latest.refs[0]!);
       const replies = children.get(target) ?? [];
       children.set(target, replies);
@@ -356,7 +375,7 @@ export function buildThreads(
     }
   }
 
-  const standIns = standInsOf(shown, children, isGhost, options.placed);
+  const standIns = standInsOf(shown, children, isGhost, isReply, options.placed);
   for (const [missing, post] of standIns) {
     const replies = children.get(post) ?? [];
     children.set(post, replies);
@@ -537,7 +556,7 @@ export function buildThreads(
     }
     const content = shown.get(root);
     // Whoever asks for the threads of some roots gets each of them, also one that is an offer or an event.
-    const isApart = options.roots === undefined && content !== undefined && ownFeed(content.latest) !== undefined;
+    const isApart = options.roots === undefined && content !== undefined && own.get(root) !== undefined;
     if (isApart) offered.set(root, top[0]!);
     else roots.push({ key: root, at, thread: top[0]! });
   };
@@ -565,7 +584,7 @@ export function buildThreads(
     const listed = (feed: "offers" | "events") =>
       [...offered]
         .map(([id, thread]) => ({ id, thread, ...shown.get(id)! }))
-        .filter(({ latest }) => ownFeed(latest) === feed && !isGhost(latest.key.author));
+        .filter(({ id, latest }) => own.get(id) === feed && !isGhost(latest.key.author));
     /** Who gave the answer `word` to `id`. Someone the user does not read could be anyone, with any number of keys. */
     const answered = (id: string, word: AnswerWord): AnsweredView => {
       const who = [...(apart.answered.get(id) ?? [])].filter(([key, said]) => said === word && !isGhost(key));
@@ -578,21 +597,6 @@ export function buildThreads(
       };
     };
     const readsYou = (author: string) => author === me || (options.readers?.has(author) ?? false);
-    const offers = listed("offers")
-      .sort((a, b) => Date.parse(b.earliest.created) - Date.parse(a.earliest.created) || compare(a.id, b.id))
-      .map(({ id, thread, latest }): OfferView => {
-        const kind = latest.offer!;
-        return {
-          item: thread.item!,
-          kind,
-          state: offerState(latest, clock),
-          ...(latest.until === undefined ? {} : { until: latest.until }),
-          replies: thread.replies,
-          ...trustmarkViews(id),
-          readsYou: readsYou(latest.key.author),
-          ...(gathersInterest(kind) ? { interested: answered(id, "interested") } : {}),
-        };
-      });
     const events = listed("events")
       .map(({ id, thread, latest, earliest }) => {
         const { when, ends, cancelled } = latest;
@@ -606,17 +610,40 @@ export function buildThreads(
           AnsweredView,
           AnsweredView,
         ];
+        const of = offerOfEvent(latest);
+        const title = of === undefined ? undefined : shown.get(contentKey(of))?.latest.title;
         return {
           item: thread.item!,
           when,
           ...(latest.ends === undefined ? {} : { ends: latest.ends }),
           state,
+          ...(of === undefined ? {} : { offer: { ref: contentKey(of), ...(title === undefined ? {} : { title }) } }),
           replies: thread.replies,
           ...trustmarkViews(id),
           readsYou: readsYou(latest.key.author),
           yes,
           maybe,
           no,
+        };
+      });
+    const ofOffer = Map.groupBy(
+      events.filter(({ state }) => state !== "past"),
+      ({ offer }) => offer?.ref,
+    );
+    const offers = listed("offers")
+      .sort((a, b) => Date.parse(b.earliest.created) - Date.parse(a.earliest.created) || compare(a.id, b.id))
+      .map(({ id, thread, latest }): OfferView => {
+        const kind = latest.offer!;
+        return {
+          item: thread.item!,
+          kind,
+          state: offerState(latest, clock),
+          ...(latest.until === undefined ? {} : { until: latest.until }),
+          replies: thread.replies,
+          ...trustmarkViews(id),
+          readsYou: readsYou(latest.key.author),
+          ...(gathersInterest(kind) ? { interested: answered(id, "interested") } : {}),
+          ...(takesEvents(kind) ? { dates: ofOffer.get(id) ?? [] } : {}),
         };
       });
     return { threads: roots.map((r) => r.thread), photos, offers, events, ghostContent, standIns };
@@ -628,7 +655,7 @@ export function buildThreads(
   }
 
   for (const [id, { latest }] of shown) {
-    if (latest.refs.length > 0) continue;
+    if (isReply(id, latest)) continue;
     start(id);
   }
   for (const id of new Set([...children.keys(), ...reactions.keys(), ...(options.motions?.keys() ?? [])])) {
@@ -654,10 +681,14 @@ export function buildThreads(
  * The feed of its own that a piece of content belongs to, by its latest
  * version, or `undefined` for what is in the threads. This is the one place
  * that decides it: a kind of content with a tab of its own is added here.
+ * `latestOf` gives the latest version of other content: whether an item is a
+ * event can depend on what it names.
  */
-export function ownFeed(item: Item): "photos" | "offers" | "events" | undefined {
-  return isPhoto(item) ? "photos" : isOffer(item) ? "offers" : isEvent(item) ? "events" : undefined;
+export function ownFeed(item: Item, latestOf: (ref: Ref) => Item | undefined): OwnFeed | undefined {
+  return isPhoto(item) ? "photos" : isOffer(item) ? "offers" : isAnyEvent(item, latestOf) ? "events" : undefined;
 }
+
+type OwnFeed = "photos" | "offers" | "events";
 
 /**
  * Takes out of `byContent` what belongs to the feed of photos, and whatever
@@ -669,22 +700,26 @@ export function ownFeed(item: Item): "photos" | "offers" | "events" | undefined 
  * every answer, with whatever answers one, and each reaction to an offer or an
  * event. Gives for each of those who answered it, and with which word: the one
  * of the answer that counts for each person. A word we do not know is left out.
+ * `own` has the feed of each that has one, as `ownFeed` gives it.
  */
-function takeApart(byContent: Map<string, Content>): {
+function takeApart(
+  byContent: Map<string, Content>,
+  own: ReadonlyMap<string, OwnFeed | undefined>,
+): {
   photos: Map<string, Content>;
   hearts: Map<string, Set<string>>;
   answered: Map<string, Map<string, AnswerWord>>;
 } {
-  const photos = new Map([...byContent].filter(([, { latest }]) => ownFeed(latest) === "photos"));
+  const photos = new Map([...byContent].filter(([id]) => own.get(id) === "photos"));
   const hearts = new Map<string, Set<string>>();
   const answered = new Map<string, Map<string, AnswerWord>>();
   const given = [...byContent].filter(([, { latest }]) => isAnswer(latest));
   /** The words that each offer and each event can be answered with. */
   const words = new Map<string, readonly AnswerWord[]>();
   for (const [id, { latest }] of byContent) {
-    const own = ownFeed(latest);
-    if (own === "offers") words.set(id, offerAnswers(latest.offer!));
-    else if (own === "events") words.set(id, EVENT_ANSWERS);
+    const feed = own.get(id);
+    if (feed === "offers") words.set(id, offerAnswers(latest.offer!));
+    else if (feed === "events") words.set(id, EVENT_ANSWERS);
   }
   if (photos.size === 0 && given.length === 0 && words.size === 0) return { photos, hearts, answered };
   for (const [target, by] of countingAnswers(
@@ -818,17 +853,19 @@ function trustmarksOf(
  * The stand-ins: by each missing reply by a ghost, the post whose thread it is
  * in. Public answers by you or a connection name the post in their `thread`,
  * and none names another. The post is here, public, starts a thread, and is
- * yours or a connection's. `placed` adds those that lookups left.
+ * yours or a connection's. `isReply` says what starts none: an event of an offer
+ * does, although it has a `ref`. `placed` adds those that lookups left.
  */
 function standInsOf(
   shown: ReadonlyMap<string, Content>,
   children: ReadonlyMap<string, readonly string[]>,
   isGhost: (publicKey: string) => boolean,
+  isReply: (id: string, item: Item) => boolean,
   placed: ReadonlyMap<string, string> = new Map(),
 ): Map<string, string> {
   const isPost = (id: string) => {
     const latest = shown.get(id)?.latest;
-    return latest !== undefined && latest.refs.length === 0 && latest.to === undefined && !isGhost(latest.key.author);
+    return latest !== undefined && !isReply(id, latest) && latest.to === undefined && !isGhost(latest.key.author);
   };
   const missing = (id: string) => !shown.has(id) && isGhost(id.split("/")[0]!);
   const found = new Map<string, string>();
@@ -857,7 +894,9 @@ function compare(a: string, b: string): number {
 /**
  * The items in `theirs` that answer `post`, at any depth: each replies to the
  * post, to another reply there, or to one in `items`. Every version of each.
- * Reactions, acknowledgements, trust marks, votes and results are left out. `post` is `<public key>/<contentid>`.
+ * Reactions, acknowledgements, trust marks, votes and results are left out. So
+ * are the events of an offer, with the replies to them: each starts a
+ * thread of its own. `post` is `<public key>/<contentid>`.
  */
 export function repliesUnder(post: string, items: readonly Item[], theirs: readonly Item[]): Item[] {
   const latest = new Map<string, Item>();
@@ -865,11 +904,15 @@ export function repliesUnder(post: string, items: readonly Item[], theirs: reado
     const id = contentKey(item.key);
     if (item.key.version > (latest.get(id)?.key.version ?? 0)) latest.set(id, item);
   }
+  const readable = (ref: Ref) => {
+    const named = latest.get(contentKey(ref));
+    return named === undefined || isSealed(named) ? undefined : named;
+  };
   const children = new Map<string, string[]>();
   for (const [id, item] of latest) {
     if (isSealed(item) || isReaction(item) || isVote(item) || isResult(item)) continue;
     if (isAcknowledgement(item) || isTrustmark(item) || isAnswer(item)) continue;
-    if (item.refs.length === 0) continue;
+    if (item.refs.length === 0 || isAnyEvent(item, readable)) continue;
     const target = contentKey(item.refs[0]!);
     const replies = children.get(target) ?? [];
     children.set(target, replies);

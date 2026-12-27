@@ -17,6 +17,7 @@ import {
   item,
   jpeg,
   ME,
+  offer,
   message,
   MONDAY,
   motion,
@@ -349,6 +350,21 @@ test("the events: one to come, one of your own with its edit open, one cancelled
   await user.click(screen.getByRole("button", { name: "Edit" }));
   await user.type(screen.getAllByRole("textbox", { name: "Title" })[0]!, "x");
   await user.click(screen.getByRole("button", { name: "Publish event" }));
+  expect(screen.getByRole("alert").textContent).toBe("Say when it starts.");
+  await expectAccessible(container);
+});
+
+test("the dates of an offer of your own: four of them, one cancelled, and the form for one more", async () => {
+  history.replaceState(null, "", `/${PAGES.offers}`);
+  const dates = [1, 2, 3, 4].map((n) =>
+    event(ME, String(n).repeat(32), { when: `2999-01-0${n}T10:00:00Z`, state: n === 2 ? "cancelled" : "coming" }),
+  );
+  serve({ feed: { ...feed(), offers: [offer(ME, "7".repeat(32), { kind: "teach", dates })] } });
+  const { user, container } = show(<App />);
+  await user.click(await screen.findByRole("button", { name: "1 more date" }));
+  await user.click(screen.getByRole("button", { name: "Add a date" }));
+  await user.type(screen.getByRole("textbox", { name: "About the date" }), "x");
+  await user.click(screen.getByRole("button", { name: "Publish date" }));
   expect(screen.getByRole("alert").textContent).toBe("Say when it starts.");
   await expectAccessible(container);
 });

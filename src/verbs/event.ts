@@ -1,14 +1,19 @@
 /** Events: something that happens at a time, and who is coming. See "Events" in docs/format.md. */
-import { eventState, eventTitleProblem, isEvent, isLater } from "../events.ts";
+import { eventState, eventTitleProblem, takesEvents, isAnyEvent, isLater, offerOfEvent } from "../events.ts";
 import { isUnderTag } from "../feed.ts";
 import { ImageError } from "../image.ts";
+import type { Item } from "../item.ts";
+import type { Identity } from "../keys.ts";
+import { isOffer, offerState } from "../offers.ts";
 import { cancelOwnEvent, type NewImage, writeOwnPost } from "../own/items.ts";
-import { formatRef } from "../ref.ts";
+import { formatRef, type Ref } from "../ref.ts";
 import { encryptionOf } from "../seal.ts";
+import { isSealed } from "../private.ts";
 import { readVersions } from "../tree.ts";
 import type { Events, Signed } from "../views.ts";
 import { feedOf } from "./feed.ts";
 import {
+  field,
   laterTime,
   onlyFields,
   type OwnRef,
@@ -22,26 +27,64 @@ import {
 } from "./input.ts";
 import { imagesField } from "./post.ts";
 import { refuseLinks } from "./readers.ts";
-import { defineVerb, NotFound, publishedUser, Refused, refusing } from "./verb.ts";
+import { defineVerb, NotFound, type Paths, publishedUser, Refused, refusing, WrongInput } from "./verb.ts";
+
+/**
+ * Whether `item` is an event, on its own or as one of an offer. `versionsOf`
+ * reads what the item names, the oldest first, from where the item came from. A
+ * version that the user cannot open counts as not here, as in the feed.
+ */
+export async function isEventIn(item: Item, versionsOf: (ref: Ref) => Promise<readonly Item[]>): Promise<boolean> {
+  const ref = offerOfEvent(item);
+  const named = ref === undefined ? undefined : (await versionsOf(ref)).filter((version) => !isSealed(version)).at(-1);
+  return isAnyEvent(item, () => named);
+}
+
+/** The same, for an item of the user's own. */
+export async function isOwnEvent(paths: Paths, identity: Identity, item: Item): Promise<boolean> {
+  const encryption = await encryptionOf(identity);
+  return isEventIn(item, (ref) => readVersions(paths.meDir, ref, encryption));
+}
+
+/** The offer of the user's own that `ref` names. Refuses one that takes no new event. */
+async function offerForEvent(paths: Paths, identity: Identity, ref: OwnRef): Promise<Item> {
+  if (ref.author !== undefined && ref.author !== identity.publicKey) {
+    throw new WrongInput(`that is ${ref.author}'s offer. You can attach events only to your own.`);
+  }
+  const own = { author: identity.publicKey, id: ref.id };
+  const offer = (await readVersions(paths.meDir, own, await encryptionOf(identity))).at(-1);
+  if (offer === undefined) throw new WrongInput(`you have no content ${ref.id}`);
+  if (!isOffer(offer) || !takesEvents(offer.offer!)) throw new WrongInput("only an offer to teach can have events");
+  const state = offerState(offer, Date.now());
+  if (state === "ended") throw new WrongInput("that offer has ended, so it takes no new event");
+  if (state === "unavailable") throw new WrongInput("that offer is not available, so it takes no new event");
+  return offer;
+}
 
 interface NewEvent {
-  readonly title: string;
+  /** Left out only for an event of an offer, which then has the title of the offer. */
+  readonly title?: string;
   readonly when: string;
   readonly ends?: string;
   readonly text: string;
   readonly images: readonly NewImage[];
+  readonly offer?: OwnRef;
 }
 
-/** Signs an event. The text may be empty: the title and the time say what happens. */
+/**
+ * Signs an event. The text may be empty: the title and the time say what
+ * happens. With `offer`, an offer to teach of the user's own, it is attached to that.
+ */
 export const eventCreate = defineVerb<NewEvent, Signed>({
   thing: "event",
   action: "create",
   changes: true,
   publishes: "content",
   input(given) {
-    onlyFields(given, "title", "when", "ends", "text", "images");
-    const title = titleField(given) ?? "";
-    const problem = eventTitleProblem(title);
+    onlyFields(given, "title", "when", "ends", "text", "images", "offer");
+    const offer = field(given, "offer") === undefined ? undefined : ownRefField(given, "offer");
+    const title = titleField(given);
+    const problem = title === undefined && offer !== undefined ? undefined : eventTitleProblem(title ?? "");
     if (problem !== undefined) throw new Refused(problem);
     const when = laterTime(stringField(given, "when"), "when");
     const until = stringField(given, "ends");
@@ -49,18 +92,34 @@ export const eventCreate = defineVerb<NewEvent, Signed>({
     // Both are to the second by now, as a reader compares them.
     if (ends !== undefined && !isLater(ends, when)) throw new Refused('"ends" has to be later than "when"');
     return {
-      title,
+      ...(title === undefined ? {} : { title }),
+      ...(offer === undefined ? {} : { offer }),
       when,
       ...(ends === undefined ? {} : { ends }),
       text: textField(given, true),
       images: imagesField(given),
     };
   },
-  async run(paths, { when, ends, ...post }) {
+  async run(paths, { when, ends, offer: ref, title: given, ...post }) {
     const user = await publishedUser(paths);
+    const titleNow = async () => {
+      const offer = ref === undefined ? undefined : await offerForEvent(paths, user.identity, ref);
+      const title = given ?? offer?.title ?? "";
+      const problem = eventTitleProblem(title);
+      // Another tool can give an offer a longer title than ours do.
+      if (problem !== undefined) throw new WrongInput(`${problem}. Give the event a title of its own.`);
+      return title;
+    };
+    const title = await titleNow();
     await refuseLinks(paths, user, post.text, false);
-    const event = { when, ...(ends === undefined ? {} : { ends }) };
-    const key = await refusing(writeOwnPost(paths.meDir, user.identity, { ...post, event }), ImageError);
+    const event = {
+      when,
+      ...(ends === undefined ? {} : { ends }),
+      ...(ref === undefined ? {} : { offer: { author: user.identity.publicKey, id: ref.id } }),
+    };
+    // The offer can be edited, removed or taken back while the images are cleaned.
+    const write = writeOwnPost(paths.meDir, user.identity, { ...post, title, event }, titleNow);
+    const key = await refusing(write, ImageError);
     return { key: formatRef(key), feed: await feedOf(paths) };
   },
 });
@@ -87,7 +146,7 @@ export const eventCancel = defineVerb<{ ref: OwnRef }, Signed>({
     const own = { author: identity.publicKey, id: ref.id };
     const latest = (await readVersions(paths.meDir, own, await encryptionOf(identity))).at(-1);
     if (latest === undefined) throw new NotFound(`you have no content ${ref.id}`);
-    if (!isEvent(latest)) throw new Refused("that is not an event");
+    if (!(await isOwnEvent(paths, identity, latest))) throw new Refused("that is not an event");
     const state = eventState({ when: latest.when!, ends: latest.ends, cancelled: latest.cancelled }, Date.now());
     if (state === "past") throw new Refused("that event is past");
     if (state === "cancelled") throw new Refused("that event is cancelled already");

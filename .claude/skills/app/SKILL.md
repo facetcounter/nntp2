@@ -429,7 +429,9 @@ What a user sees is under "The page of events" in "The local app" in the
 "Events" in the [format](../../../docs/format.md#events).
 
 1. Show an event only on the page of events, `app/web/Events.tsx`, from
-   `events` in the feed. Its state, the order and who answered are in the feed
+   `events` in the feed. An event of an offer is there too, and in a short row
+   under its offer, in `app/web/Dates.tsx`, from `dates` of the offer. A link
+   to one leads to the page of events. Its state, the order and who answered are in the feed
    too. The feed has the past ones as well, after the others, so that a link
    and a search can open one: the page and `event list` leave them out.
 2. Rules 2, 3 and 4 of "Offers" hold here too. "Message" is `MessageAuthor`

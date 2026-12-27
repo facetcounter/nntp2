@@ -86,7 +86,11 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     on it, and the change is read out. Press "Message" on someone else's
     offer: the focus is in the box for a message, after the title of the
     offer. Go back, and press "Interested" on one that teaches: the button
-    says whether you are.
+    says whether you are. On your own offer to teach press "Add a date": the
+    focus is in "Starts". Fill it in with the keys alone and publish it: the
+    focus is on "Add a date" again. What you added is an event attached to the
+    offer. Go to its "Yes", and to "Cancel": each says the day and the time
+    that it is for.
 26. Press "Events". Press "Publish event" with words and no title, then with a
     title and no start: each time what is missing is said beside its field.
     Fill in "Starts" with the keys alone, and publish it. Find someone else's

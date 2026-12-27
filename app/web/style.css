@@ -1060,6 +1060,11 @@ mark {
 .event-cancelled > div > .item > h3 {
   text-decoration: line-through;
 }
+/* The same for an event under its offer, where the time is all that there is to strike through. */
+.date-cancelled .event-when {
+  color: var(--muted);
+  text-decoration: line-through;
+}
 
 /*
  * The page of photos. It has colours of its own, the same in every theme: flat

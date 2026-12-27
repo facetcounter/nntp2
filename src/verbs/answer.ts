@@ -1,6 +1,6 @@
 /** Answers: one word to an offer or an event. See "Answers" in docs/format.md. */
 import { ANSWER_WORDS, type AnswerWord } from "../answer.ts";
-import { EVENT_ANSWERS, eventAnswer, eventState, isEvent } from "../events.ts";
+import { EVENT_ANSWERS, eventAnswer, eventState } from "../events.ts";
 import type { Item } from "../item.ts";
 import { gathersInterest, isOffer, offerAnswers } from "../offers.ts";
 import { sentOf } from "../own/host.ts";
@@ -9,6 +9,7 @@ import { formatRef, type Ref } from "../ref.ts";
 import { encryptionOf } from "../seal.ts";
 import { readContent } from "../tree.ts";
 import type { Signed, Unreacted } from "../views.ts";
+import { isEventIn } from "./event.ts";
 import { feedOf } from "./feed.ts";
 import { onlyFields, refField, stringField } from "./input.ts";
 import { defineVerb, publishedUser, Refused, WrongInput } from "./verb.ts";
@@ -19,9 +20,12 @@ function contentField(given: unknown): Ref {
   return { author, id };
 }
 
-/** The words that `latest` can be answered with now, if `word` is one of them. Refuses otherwise. */
-function takes(latest: Item, word: AnswerWord, isMine: boolean): readonly AnswerWord[] {
-  if (isEvent(latest)) {
+/**
+ * The words that `latest` can be answered with now, if `word` is one of them.
+ * Refuses otherwise. `isEvent` is whether it is an event, also one of an offer.
+ */
+function takes(latest: Item, isEvent: boolean, word: AnswerWord, isMine: boolean): readonly AnswerWord[] {
+  if (isEvent) {
     if (eventAnswer(word) === undefined) throw new WrongInput("an event is answered with yes, no or maybe");
     const state = eventState({ when: latest.when!, ends: latest.ends, cancelled: latest.cancelled }, Date.now());
     if (state === "cancelled") throw new Refused("that event is cancelled");
@@ -57,12 +61,14 @@ export const answerCreate = defineVerb<{ ref: Ref; word: AnswerWord }, Signed>({
     const { identity, profile } = await publishedUser(paths);
     const me = identity.publicKey;
     const encryption = await encryptionOf(identity);
-    const versions = await readContent(ref, paths.meDir, me, paths.connectionsDir, profile.connections, encryption);
-    const latest = versions.at(-1);
+    const versionsOf = (of: Ref) =>
+      readContent(of, paths.meDir, me, paths.connectionsDir, profile.connections, encryption);
+    const latest = (await versionsOf(ref)).at(-1);
     if (latest === undefined) {
       throw new WrongInput("you do not have that in a connection's copy. Pull, then try again.");
     }
-    const key = await answer(paths.meDir, identity, ref, word, takes(latest, word, ref.author === me));
+    const words = takes(latest, await isEventIn(latest, versionsOf), word, ref.author === me);
+    const key = await answer(paths.meDir, identity, ref, word, words);
     return { key: formatRef(key), feed: await feedOf(paths) };
   },
 });

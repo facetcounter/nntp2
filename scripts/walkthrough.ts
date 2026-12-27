@@ -1290,6 +1290,7 @@ async function laterScenarios(
   await linkScenario(facet, brian, phil);
   await offerScenario(facet, brian, phil, philLine);
   await eventScenario(facet, brian, phil);
+  await dateScenario(facet, brian, phil);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -1864,6 +1865,53 @@ async function eventScenario(facet: Page, brian: Page, phil: Page): Promise<void
     await facet.eval<boolean>(
       `/No: brian/.test(${event(SALE)}.innerText) && [...${event(SALE)}.querySelectorAll("[aria-pressed]")].every((b) => b.disabled)`,
     ),
+  );
+}
+
+/** Scenario 47. Everyone follows whom they do in 46, and Phil's lesson from 45 has no events. */
+async function dateScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(47, "Phil attaches two events to the lesson");
+  const LESSON = "Shaping a loaf";
+  const ROWS = `[...(${offer(LESSON)}?.querySelectorAll("[data-testid=date]") ?? [])]`;
+  const says = (row: number, words: string) => `${ROWS}[${row}]?.innerText.includes(${js(words)})`;
+  const FORM = `${offer(LESSON)}.querySelector("form[aria-label='Add a date']")`;
+  await phil.press("Offers");
+  for (const [i, days] of [20, 13].entries()) {
+    await phil.press("Add a date", offer(LESSON));
+    await phil.setTime(field("Starts", FORM), inDays(days - new Date().getDay(), "10:00"));
+    await phil.press("Publish date", FORM);
+    await phil.until(`${ROWS}.length === ${i + 1}`, `date ${i + 1}`);
+  }
+  const starts = `${ROWS}.map((row) => Date.parse(row.querySelector("time").dateTime))`;
+  check("47 the soonest event is first", await phil.eval<boolean>(`${starts}[0] < ${starts}[1]`));
+  await phil.publish();
+
+  await brian.fetchAll();
+  await brian.press("Offers");
+  await brian.until(`${ROWS}.length === 2`, "both dates");
+  for (const [row, name] of ["Yes", "Maybe"].entries()) {
+    await brian.press(name, `${ROWS}[${row}]`);
+    await brian.until(says(row, `${name}: brianKantor.`), `the answer ${js(name)}`);
+  }
+  await brian.publish();
+  await brian.press("Events");
+  const lined = `[...${EVENTS}.querySelectorAll("[data-testid=event]")].filter((e) => e.innerText.includes(${js(`Part of “${LESSON}”`)}))`;
+  await brian.until(`${lined}.length === 2`, "both of them among the events, each with the line over it");
+  check("47 neither event is among the posts", !(await brian.feed()).includes(LESSON));
+
+  await phil.fetchAll();
+  await phil.until(says(1, "Maybe: brianKantor."), "Brian's maybe");
+  await phil.press("Cancel", `${ROWS}[1]`);
+  await phil.press("Cancel event", DIALOG);
+  await phil.until(says(1, "Cancelled"), "the second date to be cancelled");
+  await phil.publish();
+
+  await facet.fetchAll();
+  await facet.press("Offers");
+  await facet.until(says(1, "Cancelled"), "the cancelled date");
+  check(
+    "47 facetcounter-test sees Brian under Yes on the first date only",
+    await facet.eval<boolean>(`/Yes: brian/.test(${ROWS}[0].innerText) && !/Yes: brian/.test(${ROWS}[1].innerText)`),
   );
 }
 

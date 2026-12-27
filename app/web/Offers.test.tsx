@@ -1,14 +1,17 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { OfferView } from "../types.ts";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
-import { day } from "./common.tsx";
+import { day, during } from "./common.tsx";
+import { utcOf } from "./localTime.ts";
 import { Offers } from "./Offers.tsx";
 import {
+  answered,
   BRIAN,
   connection,
   connections,
+  event,
   expectAccessible,
   feed,
   filterOf,
@@ -312,5 +315,178 @@ describe("in the app", () => {
     await user.click(screen.getByRole("link", { name: "Lend" }));
     await waitFor(() => expect(location.hash).toBe(offersPage("lend")));
     expect(titles()).toEqual(["A bread tin, two pound"]);
+  });
+});
+
+describe("the dates of an offer to teach", () => {
+  const at = (n: number) => `2999-01-${String(n).padStart(2, "0")}T10:00:00Z`;
+  const ref = (author: string) => ({ offer: { ref: `${author}/${id(7)}`, title: "Shaping a loaf" } });
+  const dateBy = (author: string, n: number, change = {}) =>
+    event(author, `d${n}`.padEnd(32, "0"), {
+      item: item(author, `d${n}`.padEnd(32, "0"), { title: "Shaping a loaf" }),
+      when: at(n),
+      ...ref(author),
+      ...change,
+    });
+  const teach = (author: string, change: Partial<OfferView> = {}) =>
+    offer(author, id(7), {
+      item: item(author, id(7), { title: "Shaping a loaf" }),
+      kind: "teach",
+      dates: [],
+      ...change,
+    });
+  const rows = () => screen.queryAllByTestId("date");
+  const row = (n: number) => within(rows()[n]!);
+  const open = async (view: OfferView) => {
+    serve({ feed: offers(view) });
+    const shown = show(<Offers filter={filterOf()} only={all} />);
+    await screen.findAllByTestId("offer");
+    return shown;
+  };
+
+  test("each is a row with its time, who answered and the three buttons, and a help has none", async () => {
+    const brian = { name: "brian", publicKey: BRIAN };
+    const off = dateBy(PHIL, 2, { state: "cancelled", item: item(PHIL, id(8), { title: "With rye" }) });
+    const lessons = teach(PHIL, { dates: [dateBy(PHIL, 1, { yes: answered(brian) }), off] });
+    vi.mocked(api.answer).mockResolvedValue(signed());
+    const { user, container } = await open(lessons);
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]!.querySelector("time")!.textContent).toBe(during(at(1)));
+    expect(row(0).getByText("Yes: brian. Maybe: nobody. No: nobody.")).toBeDefined();
+    expect(row(0).queryByText(/Shaping a loaf/), "the title of the offer is over it already").toBeNull();
+    expect(row(1).getByText("Cancelled")).toBeDefined();
+    expect(row(1).getByText(/With rye/)).toBeDefined();
+    expect(row(1).getByRole<HTMLButtonElement>("button", { name: "Yes" }).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Add a date" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Cancel/ })).toBeNull();
+    await expectAccessible(container);
+    await user.click(row(0).getByRole("button", { name: "Maybe" }));
+    await waitFor(() => expect(api.answer).toHaveBeenCalledOnce());
+    expect(vi.mocked(api.answer).mock.lastCall![0]).toEqual({ ref: lessons.dates![0]!.item.key, word: "maybe" });
+  });
+
+  test("a help says nothing of dates, and a teach with none says so", async () => {
+    serve({ feed: offers(mine, teach(PHIL)) });
+    show(<Offers filter={filterOf()} only={all} />);
+    await screen.findAllByTestId("offer");
+    expect(card("Carrying things").queryByText("Dates")).toBeNull();
+    expect(card("Shaping a loaf").getByText("No dates yet")).toBeDefined();
+  });
+
+  test("the fourth date is behind a button that says how many more there are", async () => {
+    const dates = [1, 2, 3, 4].map((n) => dateBy(PHIL, n));
+    const { user } = await open(teach(PHIL, { dates }));
+    expect(rows()).toHaveLength(3);
+    const more = screen.getByRole("button", { name: "1 more date" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    await user.click(more);
+    expect(rows()).toHaveLength(4);
+  });
+
+  test('"Add a date" on your own sends the times in UTC and the offer, with no title', async () => {
+    vi.mocked(api.event).mockResolvedValue({ ...signed(), feed: offers(teach(ME, { dates: [dateBy(ME, 1)] })) });
+    const { user, container } = await open(teach(ME));
+    const add = screen.getByRole("button", { name: "Add a date" });
+    await user.click(add);
+    const starts = screen.getByLabelText<HTMLInputElement>("Starts");
+    expect(document.activeElement).toBe(starts);
+    await expectAccessible(container);
+    const send = screen.getByRole("button", { name: "Publish date" });
+    await user.type(screen.getByRole("textbox", { name: "About the date" }), "Bring an apron.");
+    await user.click(send);
+    expect(screen.getByText("Say when it starts.")).toBeDefined();
+    expect(api.event).not.toHaveBeenCalled();
+    fireEvent.change(starts, { target: { value: "2999-01-09T10:00" } });
+    fireEvent.change(screen.getByLabelText("Ends (optional)"), { target: { value: "2999-01-09T12:00" } });
+    await user.click(send);
+    await waitFor(() => expect(api.event).toHaveBeenCalledOnce());
+    expect(vi.mocked(api.event).mock.lastCall![0]).toEqual({
+      offer: `${ME}/${id(7)}`,
+      when: utcOf("2999-01-09T10:00"),
+      ends: utcOf("2999-01-09T12:00"),
+      text: "Bring an apron.",
+      images: [],
+    });
+    await waitFor(() => expect(add.getAttribute("aria-expanded")).toBe("false"));
+    expect(document.activeElement).toBe(add);
+  });
+
+  test("your own that is not available takes no new date, and each date to come has a Cancel that asks", async () => {
+    vi.mocked(api.cancelEvent).mockResolvedValue(signed());
+    const dates = [dateBy(ME, 1), dateBy(ME, 2, { state: "cancelled" })];
+    const { user } = await open(teach(ME, { state: "unavailable", dates }));
+    expect(screen.queryByRole("button", { name: "Add a date" })).toBeNull();
+    expect(row(1).queryByRole("button", { name: /^Cancel/ })).toBeNull();
+    await user.click(row(0).getByRole("button", { name: `Cancel ${during(at(1))}` }));
+    expect(api.cancelEvent).not.toHaveBeenCalled();
+    const dialog = within(await screen.findByRole("dialog", { name: "Cancel this event?" }));
+    await user.click(dialog.getByRole("button", { name: "Cancel event" }));
+    await waitFor(() => expect(api.cancelEvent).toHaveBeenCalledOnce());
+    expect(vi.mocked(api.cancelEvent).mock.lastCall![0]).toBe(dates[0]!.item.key);
+  });
+
+  test("a date being written stays when the offer is not available for a while", async () => {
+    vi.mocked(api.switchOffer).mockReset();
+    vi.mocked(api.switchOffer)
+      .mockResolvedValueOnce({ ...signed(), feed: offers(teach(ME, { state: "unavailable" })) })
+      .mockResolvedValueOnce({ ...signed(), feed: offers(teach(ME)) });
+    const { user } = await open(teach(ME));
+    await user.click(screen.getByRole("button", { name: "Add a date" }));
+    await user.type(screen.getByRole("textbox", { name: "About the date" }), "Bring an apron.");
+    await user.click(screen.getByRole("checkbox", { name: "Available" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Add a date" })).toBeNull());
+    expect(screen.queryByRole("textbox", { name: "About the date" })).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Available" }));
+    await screen.findByRole("button", { name: "Add a date" });
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "About the date" }).value).toBe("Bring an apron.");
+  });
+
+  test("only what the last change has to say is there, of the offer or of a date", async () => {
+    // Which change was last is told by the clock, in milliseconds.
+    const pause = () => new Promise((done) => setTimeout(done, 5));
+    const view = teach(PHIL, { dates: [dateBy(PHIL, 1)] });
+    vi.mocked(api.interest).mockReset();
+    vi.mocked(api.interest).mockRejectedValueOnce(new Error("the disk is full"));
+    vi.mocked(api.answer).mockReset();
+    vi.mocked(api.answer)
+      .mockRejectedValueOnce(new Error("that event is over"))
+      .mockResolvedValueOnce({ ...signed(), feed: offers(view) });
+    const { user } = await open(view);
+    await user.click(screen.getByRole("button", { name: "Interested" }));
+    expect(await screen.findByText(/the disk is full/)).toBeDefined();
+    await pause();
+    await user.click(row(0).getByRole("button", { name: "Yes" }));
+    expect(await screen.findByText(/that event is over/)).toBeDefined();
+    expect(screen.queryByText(/the disk is full/)).toBeNull();
+    await pause();
+    await user.click(row(0).getByRole("button", { name: "Yes" }));
+    await waitFor(() => expect(screen.queryByText(/that event is over/)).toBeNull());
+    expect(screen.queryByText(/the disk is full/)).toBeNull();
+  });
+
+  test('"Remove" says that the events to come stay, and says yes to that', async () => {
+    vi.mocked(api.remove).mockResolvedValue({ ...feed(), sent: "yes" });
+    const { user } = await open(teach(ME, { dates: [dateBy(ME, 1), dateBy(ME, 2)] }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Remove this offer?" }));
+    expect(dialog.getByText(/2 events to come\. They stay/)).toBeDefined();
+    await user.click(dialog.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(api.remove).toHaveBeenCalledExactlyOnceWith(`${ME}/${id(7)}`, true));
+  });
+
+  test("a removal that comes back with a question says that nothing was removed", async () => {
+    const question = "This offer has an event to come. Remove the offer?";
+    vi.mocked(api.remove).mockReset();
+    vi.mocked(api.remove).mockResolvedValue({
+      ...offers(teach(ME, { dates: [dateBy(ME, 1)] })),
+      sent: "yes",
+      question,
+    });
+    const { user } = await open(teach(ME));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" }));
+    expect(await screen.findByText(`Nothing was removed. ${question}`)).toBeDefined();
+    expect(api.remove).toHaveBeenCalledExactlyOnceWith(`${ME}/${id(7)}`);
+    expect(rows()).toHaveLength(1);
   });
 });

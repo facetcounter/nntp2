@@ -355,6 +355,30 @@ test("a check puts ghosts' replies in their place with the answers to them, and 
   for (const given of [{}, { ref: "x" }]) assert.throws(() => ghostCheck.input(given), Refused);
 });
 
+test("an event of an offer can be checked as the post that it is, and a reply to it cannot", async () => {
+  const { phil, brian, paths, pull } = await three();
+  const lesson = await write(phil, "", undefined, { title: "Shaping a loaf", feed: "offers", offer: "teach" });
+  const thread = { author: lesson.key.author, id: lesson.key.id };
+  const when = "2999-01-09T10:00:00Z";
+  const date = await publish(phil, "", undefined, {
+    title: "A Saturday",
+    feed: "events",
+    when,
+    refs: [thread],
+    thread,
+  });
+  const answer = await publish(phil, "Bring an apron.", date);
+  await publish(brian, "May I bring rye?", date);
+  await pull();
+  const feed = await run(ghostCheck, paths, { ref: refOf(date) });
+  assert.deepEqual(feed.checks, { [refOf(date)]: { of: 1, failed: 0, replies: 1 } });
+  assert.deepEqual(
+    feed.events[0]!.replies.map((r) => r.item?.text),
+    ["Bring an apron.", "May I bring rye?"],
+  );
+  await assert.rejects(run(ghostCheck, paths, { ref: refOf(answer) }), /that is a reply/);
+});
+
 test("one ghost that cannot be read is counted and stops no other, and no more than four are read at once", async (t) => {
   const { phil, brian, paths, pull, list } = await three();
   const key = "d".repeat(64);
@@ -476,6 +500,8 @@ test("the command marks a connection that answers ghosts, and what a ghost wrote
   const post = await publish(phil, "Hello?");
   await publish(brian, "Hello.", post);
   await publish(phil, "To Brian", await publish(brian, "Lunch?"));
+  const sale = await publish(phil, "", undefined, { title: "Bake sale", feed: "events", when: "2999-01-09T10:00:00Z" });
+  await publish(brian, "I will bring rye.", sale);
   await pull();
   const nntp2 = (...args: string[]) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(root, "src/cli.ts"), ...args], {
@@ -509,6 +535,8 @@ test("the command marks a connection that answers ghosts, and what a ghost wrote
   const check = nntp2("ghost", "check", refOf(post));
   assert.match(check, /^ {4}👻 brianKantor, as phil follows them {2}2026/m);
   assert.match(check, /People you do not follow, read: 1 of 1\.\nReplies from them: 1\.$/m);
+  // Offers and events are in lists of their own, and are printed as a post is.
+  assert.match(nntp2("ghost", "check", refOf(sale)), /\| Bake sale\n[^]*\| I will bring rye\.\n/);
   const json = JSON.parse(nntp2("ghost", "check", refOf(post), "--json")) as Feed;
   assert.deepEqual(json.checks, { [refOf(post)]: { of: 1, failed: 0, replies: 1 } });
 });

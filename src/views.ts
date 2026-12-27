@@ -742,6 +742,8 @@ export interface OfferView {
   readonly readsYou: boolean;
   /** Who is interested, of you and the people you read. Only on a `help` or a `teach`. */
   readonly interested?: AnsweredView;
+  /** The events of this offer that are not past, which its card calls dates, the soonest first, each as it is in `events`. Only on a `teach`. */
+  readonly dates?: readonly EventView[];
 }
 
 /** What `offer list` gives. */
@@ -758,6 +760,8 @@ export interface EventView {
   readonly ends?: string;
   /** How it stood when the feed was read: `past` once its time has gone, also when it was cancelled. */
   readonly state: "coming" | "cancelled" | "past";
+  /** The offer that it is attached to: `<public key>/<contentid>`, and its title when you have it. */
+  readonly offer?: { readonly ref: string; readonly title?: string };
   /** The replies to it, each with its own under it, the oldest first. */
   readonly replies: readonly ThreadView[];
   /** As in `ThreadView`. */
@@ -972,7 +976,13 @@ export interface SentMessage extends Groups {
  * What removing an item gives. `groups` is there when it was a message, and
  * `notes` when it was a motion: the votes on it stay.
  */
-export type RemovedItem = Feed & Partial<Groups> & { readonly sent: Sent; readonly notes?: readonly string[] };
+export type RemovedItem = Feed &
+  Partial<Groups> & {
+    readonly sent: Sent;
+    readonly notes?: readonly string[];
+    /** Set when nothing was removed, because the user has to be asked first. `confirm` is a yes. */
+    readonly question?: string;
+  };
 
 /** What reading the voters of motions gives. With a `question`, nothing was read, and `confirm` is a yes. */
 export interface PulledVoters {

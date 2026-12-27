@@ -57,7 +57,9 @@ There are three places for state. Choose by where the state comes from.
    `app/web/queries.ts`. `Operations`, at the foot of the left column, shows
    them while it runs and says how it came out, so a dialog can close as
    soon as the user has answered. Keep one open only when they may have to
-   correct what they typed, as in "Add connection".
+   correct what they typed, as in "Add connection". Where a page has several
+   sets of changes, show the error and the notice of `lastOutcome` in
+   `lastError.ts`: with `??` between them, an old error hides a newer one.
 6. Use `useState` for state that belongs to one component and can be lost
    when it goes away: the text in a box, whether a panel is open, "Copied".
 7. Use Jotai for state that does not come from the API and that components

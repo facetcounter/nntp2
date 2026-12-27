@@ -5,7 +5,7 @@ import { fetchedOf, fetchItem, keepFetched, NO_ADDRESS } from "../ghosts.ts";
 import type { Item } from "../item.ts";
 import type { Identity } from "../keys.ts";
 import { isMessage } from "../message.ts";
-import { eventState, isEvent, isLater } from "../events.ts";
+import { comingEvents, eventsStay, eventState, takesEvents, isLater } from "../events.ts";
 import { isOffer } from "../offers.ts";
 import { MOTION_REMOVED } from "../privacy.ts";
 import type { Profile } from "../profile.ts";
@@ -14,7 +14,8 @@ import { editOwnItem, removeOwnItem, removeOwnVersion } from "../own/items.ts";
 import { sentOf } from "../own/host.ts";
 import { encryptionOf } from "../seal.ts";
 import { readVersions } from "../tree.ts";
-import type { FoundItem, RemovedItem, Signed } from "../views.ts";
+import type { Feed, FoundItem, RemovedItem, Signed } from "../views.ts";
+import { isOwnEvent } from "./event.ts";
 import { addressesOf, feedOf, linksTo, readLibrary, wholeLibrary } from "./feed.ts";
 import { circleOf, groupsNow, groupWith, refuseStopped } from "./group.ts";
 import {
@@ -83,7 +84,7 @@ interface EditedItem {
  * refuses and names them, unless `leaveOut` says to sign it without them. A
  * message always goes to its whole group. An offer keeps its kind and its
  * state: `offer edit` changes those. An event keeps its start and whether it
- * is cancelled. `ends` is a new end for one, and `null` or `none` takes the
+ * is cancelled, and an event of an offer stays one. `ends` is a new end for one, and `null` or `none` takes the
  * end off, until the event is past. With an `ends`, the text can be left out,
  * and stays as it was.
  */
@@ -109,9 +110,10 @@ export const itemEdit = defineVerb<EditedItem, Signed>({
   async run(paths, { ref, title, text: given, ends, leaveOut }) {
     const user = await ownerOf(paths, ref);
     const latest = await ownLatest(paths, user.identity, ref.id);
+    const isEvent = latest !== undefined && (await isOwnEvent(paths, user.identity, latest));
     if (ends !== undefined) {
       if (latest === undefined) throw new Refused(`you have no content ${ref.id}`);
-      if (!isEvent(latest)) throw new WrongInput("only an event has an end");
+      if (!isEvent) throw new WrongInput("only an event has an end");
       const state = eventState({ when: latest.when!, ends: latest.ends, cancelled: latest.cancelled }, Date.now());
       // A later end would bring it back, with the answers to a day that is over.
       if (state === "past") throw new Refused("that event is past, so its end cannot be changed. Its words can.");
@@ -120,7 +122,7 @@ export const itemEdit = defineVerb<EditedItem, Signed>({
       }
     }
     const text = given ?? new TextDecoder().decode(latest?.body);
-    if (text.trim() === "" && !(latest !== undefined && (isOffer(latest) || isEvent(latest)))) {
+    if (text.trim() === "" && !(latest !== undefined && (isOffer(latest) || isEvent))) {
       throw new WrongInput("the text is empty. Write something.");
     }
     if (latest !== undefined && (isMotion(latest) || castName(latest) !== undefined)) {
@@ -197,14 +199,25 @@ export const itemFind = defineVerb<{ ref: Ref }, FoundItem>({
   },
 });
 
-/** With a version in `ref`, removes that version. Without one, removes them all. */
-export const itemRemove = defineVerb<{ ref: OwnRef }, RemovedItem>({
+/** What to ask before an offer goes that has events to come, or undefined when it has none. */
+function eventsQuestion({ offers }: Feed, ref: string): string | undefined {
+  const offer = offers.find(({ item }) => item.key.startsWith(`${ref}/`));
+  const coming = comingEvents(offer?.dates);
+  return coming === 0 ? undefined : `${eventsStay(coming)} Remove the offer?`;
+}
+
+/**
+ * With a version in `ref`, removes that version. Without one, removes them
+ * all. Removing an offer that has events to come gives a question first, and
+ * `confirm` is a yes to it.
+ */
+export const itemRemove = defineVerb<{ ref: OwnRef; confirm: boolean }, RemovedItem>({
   thing: "item",
   action: "remove",
   changes: true,
   publishes: "content",
-  input: (given) => ({ ref: ownRefField(given) }),
-  async run(paths, { ref }) {
+  input: (given) => ({ ref: ownRefField(given), confirm: flagField(given, "confirm") }),
+  async run(paths, { ref, confirm }) {
     const { identity } = await ownerOf(paths, ref);
     const { publicKey } = identity;
     const { id, version } = ref;
@@ -220,6 +233,14 @@ export const itemRemove = defineVerb<{ ref: OwnRef }, RemovedItem>({
         `a publish of your ${cast} failed, and it may have arrived. Publish again, which asks your host, and it is ` +
           "for good if it is there, or discard what is not published.",
       );
+    }
+    if (!confirm && latest !== undefined && isOffer(latest) && takesEvents(latest.offer!)) {
+      const own = { author: publicKey, id };
+      const versions = await readVersions(paths.meDir, own, await encryptionOf(identity));
+      const goes = version === undefined || (versions.length === 1 && latest.key.version === version);
+      const feed = goes ? await feedOf(paths) : undefined;
+      const question = feed && eventsQuestion(feed, `${publicKey}/${id}`);
+      if (feed !== undefined && question !== undefined) return { ...feed, sent, question };
     }
     const found =
       version === undefined

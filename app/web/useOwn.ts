@@ -67,11 +67,11 @@ export function useOwn(item: OwnItem | undefined, isPost: boolean, actions: OwnA
       };
       void actions.edit(item.key, change).then((ok) => ok && setMode("view"));
     },
-    /** Removes every version, and stops asking at once. */
-    remove: () => {
+    /** Removes every version, and stops asking at once. `confirm` is as in `FeedActions`. */
+    remove: (confirm = false) => {
       setMode("view");
       if (item === undefined) return;
-      void actions.remove(everyVersion(item), removeButton.current);
+      void actions.remove(everyVersion(item), removeButton.current, confirm);
     },
   };
 }

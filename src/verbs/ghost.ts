@@ -10,6 +10,7 @@ import { followedSince } from "../since.ts";
 import type { Ref } from "../ref.ts";
 import type { Feed, GhostPosts, Ghosts } from "../views.ts";
 import { feedOf, type Library, readLibrary, threadsOf } from "./feed.ts";
+import { isEventIn } from "./event.ts";
 import { onlyFields, refField, trimmedField } from "./input.ts";
 import { defineVerb, NotFound, type Paths, Refused, refusing } from "./verb.ts";
 
@@ -76,16 +77,17 @@ export const ghostPreview = defineVerb<{ key: string }, GhostPosts>({
   },
 });
 
-/** The author of a post that can be checked: a public one by a connection. */
-function authorOfPost({ profile, items, options }: Library, ref: Ref): string {
-  const id = contentKey(ref);
-  const versions = items.filter((item) => contentKey(item.key) === id);
-  const post = versions.sort((a, b) => a.key.version - b.key.version).at(-1);
+/** The author of a post that can be checked: a public one by a connection. An event of an offer is one, and no reply. */
+async function authorOfPost({ profile, items, options }: Library, ref: Ref): Promise<string> {
+  const versionsOf = (named: Ref) =>
+    items.filter((item) => contentKey(item.key) === contentKey(named)).sort((a, b) => a.key.version - b.key.version);
+  const post = versionsOf(ref).at(-1);
   if (post === undefined) throw new NotFound("that post is not here");
   if (ref.author === profile.publicKey || !options.connections.has(ref.author)) {
     throw new Refused("only a connection's post can be checked: the ghosts are the people its author follows");
   }
-  if (post.refs.length > 0) throw new Refused("that is a reply. Give the post that starts the thread.");
+  const isReply = post.refs.length > 0 && !(await isEventIn(post, (named) => Promise.resolve(versionsOf(named))));
+  if (isReply) throw new Refused("that is a reply. Give the post that starts the thread.");
   if (post.to !== undefined) throw new Refused("that post is private, and so is every reply to it");
   return ref.author;
 }
@@ -108,7 +110,7 @@ export const ghostCheck = defineVerb<{ ref: Ref }, Feed>({
     const ghostsDir = ghostsDirOf(paths);
     const library = await readLibrary(paths);
     const { profile, profiles, options } = library;
-    const author = authorOfPost(library, ref);
+    const author = await authorOfPost(library, ref);
     const ghosts = (profiles.get(author)?.connections ?? [])
       .map((c) => c.publicKey)
       .filter((key) => key !== profile.publicKey && !options.connections.has(key))

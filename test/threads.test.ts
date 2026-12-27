@@ -17,7 +17,7 @@ import { lookupsOf, MOST_LOOKED_UP, NO_ADDRESS, NOT_THERE } from "../src/ghosts.
 import { parseRef } from "../src/ref.ts";
 import { encryptionOf } from "../src/seal.ts";
 import { connectionCreate, connectionPull } from "../src/verbs/connection.ts";
-import { feedOf } from "../src/verbs/feed.ts";
+import { feedOf, feedSearch } from "../src/verbs/feed.ts";
 import { ghostCheck, ghostFind, hideGhosts } from "../src/verbs/ghost.ts";
 import { itemEdit } from "../src/verbs/item.ts";
 import { postCreate } from "../src/verbs/post.ts";
@@ -62,6 +62,103 @@ test("a reply names its thread: the post it answers, or the thread of the reply 
   await run(ghostCheck, paths, { ref: refOf(post) });
   const toGhost = await run(replyCreate, paths, { ref: refOf(ghostly), text: "Me too." });
   assert.equal(threadOf((await read(toGhost.key)).item), refOf(post));
+});
+
+/** Phil's lesson, and an event of it. */
+async function lessonOf(phil: Awaited<ReturnType<typeof three>>["phil"]) {
+  const lesson = await write(phil, "", undefined, { title: "Shaping a loaf", feed: "offers", offer: "teach" });
+  const more = { title: "A Saturday", feed: "events", when: "2999-01-09T10:00:00Z" };
+  const date = await publish(phil, "", undefined, { ...more, refs: [inThread(lesson).thread], ...inThread(lesson) });
+  return { lesson, date };
+}
+
+test("a reply to an event of an offer names the event, also when the offer is not here", async () => {
+  const { me, phil, paths, pull } = await three();
+  const { lesson, date } = await lessonOf(phil);
+  // It has the headers of an event of an offer, and names one that has none.
+  const help = await write(phil, "", undefined, { title: "Carrying", feed: "offers", offer: "help" });
+  const more = { title: "A Sunday", feed: "events", when: "2999-01-10T10:00:00Z" };
+  const plain = await publish(phil, "", undefined, { ...more, refs: [inThread(help).thread], ...inThread(help) });
+  await pull();
+  const thread = async (key: string) => threadOf((await own(paths, me.identity, key)).item);
+  const answer = async (ref: string) => (await run(replyCreate, paths, { ref, text: "May I bring rye?" })).key;
+
+  const first = await answer(refOf(date));
+  assert.equal(await thread(first), refOf(date));
+  assert.equal(await thread(await answer(contentOf(first))), refOf(date), "a reply to that copies it");
+  const edit = await run(itemEdit, paths, { ref: contentOf(first), text: "May I bring spelt?" });
+  assert.equal(await thread(edit.key), refOf(date), "an edit keeps it");
+  assert.equal(await thread(await answer(refOf(lesson))), refOf(lesson));
+  assert.equal(
+    await thread(await answer(refOf(plain))),
+    refOf(help),
+    "a reply that is no event is in the thread it names",
+  );
+
+  fs.rmSync(path.join(phil.work, refOf(lesson)), { recursive: true });
+  push(phil);
+  await pull();
+  assert.equal(await thread(await answer(refOf(date))), refOf(date));
+});
+
+test("an answer to a ghost's reply to an event of an offer is under the event, with the offer here or not", async () => {
+  const { phil, brian, paths, pull } = await three();
+  const { lesson, date } = await lessonOf(phil);
+  const reply = await publish(brian, "May I bring rye?", date, inThread(date));
+  await publish(phil, "Please do.", reply, inThread(date));
+  await pull();
+  const under = ({ offers, events, threads }: Feed) => [
+    offers.map((o) => shape(o.replies)),
+    events.map((e) => shape(e.replies)),
+    shape(threads),
+  ];
+  const standing = [["stand-in", "Please do."]];
+  const found = [["ghost: May I bring rye?", "Please do."]];
+  const before = await feedOf(paths);
+  assert.deepEqual(under(before), [[[]], [standing], []]);
+  assert.equal(before.offers[0]!.dates![0]!.replies.length, 1, "the event under the offer is the same one");
+
+  // A check of the offer is about the offer, and one of the event about the event.
+  const offer = await run(ghostCheck, paths, { ref: refOf(lesson) });
+  assert.equal(offer.checks![refOf(lesson)]!.replies, 0);
+  assert.deepEqual(under(offer), under(before));
+  await hideGhosts(paths, { ref: refOf(lesson) });
+  const checked = await run(ghostCheck, paths, { ref: refOf(date) });
+  assert.equal(checked.checks![refOf(date)]!.replies, 1);
+  assert.deepEqual(under(checked), [[[]], [found], []]);
+  assert.deepEqual(await hideGhosts(paths, { ref: refOf(date) }), before);
+
+  // A lookup goes up to the event, and hiding it under the event forgets it.
+  assert.deepEqual(under(await run(ghostFind, paths, { ref: refOf(reply) })), [[[]], [found], []]);
+  assert.equal(lookupsOf(paths.meDir).get(refOf(reply))!.items.length, 1, "it reads nothing above the event");
+  assert.deepEqual(await hideGhosts(paths, { ref: refOf(date) }), before);
+
+  fs.rmSync(path.join(phil.work, refOf(lesson)), { recursive: true });
+  push(phil);
+  await pull();
+  assert.deepEqual(under(await feedOf(paths)), [[], [standing], []]);
+  const search = await run(feedSearch, paths, { words: "please" });
+  assert.deepEqual(
+    search.results.map((r) => r.kind),
+    ["reply"],
+  );
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [path.join(root, "src/cli.ts"), "ghost", "find", refOf(reply)],
+    {
+      env: {
+        PATH: process.env["PATH"],
+        GIT_CONFIG_GLOBAL: allowPaths,
+        NNTP2_ME_DIR: paths.meDir,
+        NNTP2_KEY_FILE: paths.keyFile,
+        NNTP2_CONNECTIONS_DIR: paths.connectionsDir,
+        NNTP2_GHOSTS_DIR: paths.ghostsDir,
+      },
+      encoding: "utf8",
+    },
+  );
+  assert.equal(status, 0, stderr);
+  assert.match(stdout, /\| A Saturday\n[^]*\| May I bring rye\?\n[^]*\| Please do\.\n/);
 });
 
 test("nothing private names its thread, neither in its file nor inside", async () => {

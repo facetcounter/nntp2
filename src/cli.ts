@@ -735,31 +735,38 @@ function offerStands({ state, until }: OfferView): string {
 /**
  * The lines of one offer: its kind, who offers it, how it stands, how many
  * are interested, and its key, then its title with a bar, as the text of a
- * thread has. When it is listed for a `tag` that only a reply to it has, a
+ * thread has, and the next of its events. When it is listed for a `tag` that only a reply to it has, a
  * line says so.
  */
 function offerLines(offer: OfferView, width: number, tag?: string): string[] {
-  const { item, kind, interested } = offer;
+  const { item, kind, interested, dates = [] } = offer;
   const keen = interested === undefined ? [] : [`${interested.count} interested`];
   const head = [kind, whoWrote(item, {}), offerStands(offer), ...keen, item.key].join("  ");
   const title = wrap(clean(item.title ?? ""), width - 2).map((part) => `| ${part}`.trimEnd());
   const inReply = tag !== undefined && !item.tags.includes(tag);
-  return [head, ...title, ...(inReply ? [`A reply to it has #${tag}.`] : [])];
+  // Nobody can come to one that is cancelled.
+  const next = dates.find(({ state }) => state === "coming");
+  const soonest = next === undefined ? [] : [`Next event: ${timesOf(next)}  ${next.item.key}`];
+  return [head, ...title, ...soonest, ...(inReply ? [`A reply to it has #${tag}.`] : [])];
 }
+
+/** When an event is, with its end when it has one. The times are printed as they are, in UTC. */
+const timesOf = ({ when, ends }: EventView): string => (ends === undefined ? when : `${when} to ${ends}`);
 
 /**
  * The lines of one event: when it is, who it is by, how it stands, how many
- * gave each answer, and its key, then its title with a bar. The times are
- * printed as they are, in UTC. For `tag`, as in `offerLines`.
+ * gave each answer, and its key, then its title with a bar, and the offer that
+ * it is attached to. For `tag`, as in `offerLines`.
  */
 function eventLines(event: EventView, width: number, tag?: string): string[] {
-  const { item, when, ends, state, yes, maybe, no } = event;
-  const at = ends === undefined ? when : `${when} to ${ends}`;
+  const { item, state, offer, yes, maybe, no } = event;
   const answers = `yes ${yes.count}, maybe ${maybe.count}, no ${no.count}`;
-  const head = [at, whoWrote(item, {}), state, answers, item.key].join("  ");
+  const head = [timesOf(event), whoWrote(item, {}), state, answers, item.key].join("  ");
   const title = wrap(clean(item.title ?? ""), width - 2).map((part) => `| ${part}`.trimEnd());
   const inReply = tag !== undefined && !item.tags.includes(tag);
-  return [head, ...title, ...(inReply ? [`A reply to it has #${tag}.`] : [])];
+  const named = offer?.title === undefined ? "an offer that is not here" : `“${clean(offer.title)}”`;
+  const part = offer === undefined ? [] : wrap(`Part of ${named}`, width - 2).map((part) => `| ${part}`.trimEnd());
+  return [head, ...title, ...part, ...(inReply ? [`A reply to it has #${tag}.`] : [])];
 }
 
 /**
@@ -1502,10 +1509,10 @@ const COMMANDS: readonly Command[] = [
     does: "look for replies to a connection's post from people its author follows, and you do not",
     args: ["ref"],
     usage: "<ref>",
-    print({ threads, ghosts, checks = {} }, { ref }) {
+    print({ threads, offers, events, ghosts, checks = {} }, { ref }) {
       const id = ref.split("/", 2).join("/");
-      const thread = threads.find((t) => t.item?.key.startsWith(`${id}/`));
-      if (thread !== undefined) say(`${threadLines(thread, widthOf(), ghosts).join("\n")}\n`);
+      const thread = [...threads, ...offers, ...events].find((t) => t.item?.key.startsWith(`${id}/`));
+      if (thread !== undefined) say(`${threadLines({ reactions: [], ...thread }, widthOf(), ghosts).join("\n")}\n`);
       const { of = 0, failed = 0, replies = 0 } = checks[id] ?? {};
       say(
         of === 0
@@ -1520,9 +1527,9 @@ const COMMANDS: readonly Command[] = [
     does: "read a missing reply by someone you do not follow, which stands in a thread, and each missing one above it",
     args: ["ref"],
     usage: "<ref>",
-    print({ threads, ghosts }, { ref }) {
+    print({ threads, offers, events, ghosts }, { ref }) {
       const id = ref.split("/", 2).join("/");
-      const thread = threads.find((t) => holds(t, id));
+      const thread = [...threads, ...offers, ...events].map((t) => ({ reactions: [], ...t })).find((t) => holds(t, id));
       if (thread !== undefined) say(threadLines(thread, widthOf(), ghosts).join("\n"));
     },
   }),
@@ -1641,24 +1648,26 @@ const COMMANDS: readonly Command[] = [
     },
   }),
   command(eventCreate, {
-    does: "sign an event: something that happens at a time, and that people say they are coming to",
+    does: "sign an event: something that happens at a time, and that people say they are coming to; --offer attaches it to an offer of yours to teach",
     options: {
       title: { type: "string" },
+      offer: { type: "string" },
       when: { type: "string" },
       ends: { type: "string" },
       ...MESSAGE,
       image: { type: "string", multiple: true },
       alt: { type: "string", multiple: true },
     },
-    usage: "--title <t> --when <time> [--ends <time>] [-m <text>] [--image <file> --alt <description>]...",
-    async read({ title, when, ends, message, image = [], alt = [] }) {
+    usage:
+      "(--title <t> | --offer <content> [--title <t>]) --when <time> [--ends <time>] [-m <text>] [--image <file> --alt <description>]...",
+    async read({ title, offer, when, ends, message, image = [], alt = [] }) {
       if (image.length !== alt.length) {
         throw new UsageError("give --alt once for each --image, in the same order, to say what the image shows");
       }
       const images = await Promise.all(
         image.map(async (file, i) => ({ data: (await fs.readFile(file)).toString("base64"), alt: alt[i] })),
       );
-      return { title, when, ends, text: message ?? "", images };
+      return { title, offer, when, ends, text: message ?? "", images };
     },
     print: saySigned,
   }),
@@ -1931,11 +1940,23 @@ const COMMANDS: readonly Command[] = [
   command(itemRemove, {
     does: "delete your own content, or one version of it",
     args: ["ref"],
-    usage: "<content>[/<version>]",
-    print({ sent, notes = [] }) {
+    options: { yes: { type: "boolean" } },
+    usage: "<content>[/<version>] [--yes]",
+    read: ({ ref, yes }) => Promise.resolve({ ref, confirm: yes === true }),
+    async asks({ question }, { ref }) {
+      // With no terminal, `failed` gives the question.
+      if (question === undefined || !process.stdin.isTTY) return undefined;
+      if (await agrees(question, "remove it")) return { ref, confirm: true };
+      say("Nothing was removed.");
+      return false;
+    },
+    print({ sent, notes = [], question }) {
+      if (question !== undefined) return;
       sayRemoved(sent);
       for (const note of notes) say(note);
     },
+    failed: ({ question }) =>
+      question === undefined ? undefined : `nothing was removed. ${question} Pass --yes to remove it.`,
   }),
 
   command(itemFind, {
