@@ -4,7 +4,15 @@ import { test } from "node:test";
 import { buildFeed } from "../src/feed.ts";
 import { type Item, type NewItem, readItem, writeItem } from "../src/item.ts";
 import { type Bytes, concat, type Identity, newIdentity } from "../src/keys.ts";
-import { firstLocation, groupId, groupsOf, type Member, MESSAGE_TYPE, parseMember } from "../src/message.ts";
+import {
+  firstLocation,
+  groupId,
+  groupsOf,
+  MAX_GROUP_TITLE,
+  type Member,
+  MESSAGE_TYPE,
+  parseMember,
+} from "../src/message.ts";
 import { PRIVATE_TYPE, type Reader } from "../src/private.ts";
 import { encryptionOf, seal } from "../src/seal.ts";
 import { FORMAT, formatContent, InvalidFile } from "../src/signed.ts";
@@ -253,4 +261,94 @@ test("someone is first read where the user or a connection says, whatever time a
   assert.equal(firstLocation(stranger.publicKey, groups, close), "https://example.com/first.git");
   assert.equal(firstLocation("0".repeat(64), groups, close), undefined);
   assert.equal(firstLocation(stranger.publicKey, groups, new Set([tester.publicKey])), undefined);
+});
+
+/** A message from `from` that gives the group with `to` a title, as the tester reads it. */
+const titled = (from: Identity, to: readonly Identity[], groupTitle: string, more: Partial<NewItem> = {}) =>
+  message(from, to, groupTitle, { as: tester, groupTitle, ...more });
+const titleIn = async (...items: Item[]) => (await groupsOf(tester.publicKey, items))[0]?.title;
+
+test("of two changes of the title, the later holds, whoever wrote it and in whatever order", async () => {
+  const plain = await message(tester, [phil], "hi", { created: "2026-12-16T12:00:00Z" });
+  assert.equal(await titleIn(plain), undefined);
+  const first = await titled(tester, [phil], "Bike trip", { created: "2026-12-16T10:00:00+02:00" });
+  const second = await titled(phil, [tester], "Boat trip", { created: "2026-12-16T09:00:00Z" });
+  assert.equal(first.groupTitle, "Bike trip");
+  assert.equal(await titleIn(plain, first), "Bike trip");
+  // As text, the first is the later one.
+  assert.equal(await titleIn(plain, first, second), "Boat trip");
+  assert.equal(await titleIn(second, first, plain), "Boat trip");
+  assert.equal(await titleIn(plain, first), "Bike trip", "without the later one, the one before holds");
+  // Another set of people is another group.
+  const elsewhere = await titled(phil, [tester, brian], "Other", { created: "2026-12-16T10:00:00Z" });
+  assert.deepEqual(
+    (await groupsOf(tester.publicKey, [plain, first, elsewhere])).map((g) => g.title),
+    ["Bike trip", "Other"],
+  );
+});
+
+test("of two at the same time, the author with the greater key holds, and then the greater content id", async () => {
+  const created = "2026-12-16T09:00:00Z";
+  const [low, high] = [tester, phil].toSorted((a, b) => (a.publicKey < b.publicKey ? -1 : 1)) as [Identity, Identity];
+  const lows = await titled(low, [high], "low", { created, id: "f".repeat(32) });
+  // The same moment, written in another way.
+  const highs = await titled(high, [low], "high", { created: "2026-12-16T09:00:00.000Z", id: "0".repeat(32) });
+  for (const items of [
+    [lows, highs],
+    [highs, lows],
+  ])
+    assert.equal(await titleIn(...items), "high");
+  const other = await titled(low, [high], "other", { created, id: "e".repeat(32) });
+  for (const items of [
+    [lows, other],
+    [other, lows],
+  ])
+    assert.equal(await titleIn(...items), "low");
+});
+
+test("the newest version of a change says what it is, and when", async () => {
+  const id = "a".repeat(32);
+  const one = await titled(phil, [tester], "one", { id, created: "2026-12-16T09:00:00Z" });
+  const between = await titled(tester, [phil], "between", { created: "2026-12-16T10:00:00Z" });
+  const two = await titled(phil, [tester], "two", { id, version: 2, created: "2026-12-16T11:00:00Z" });
+  assert.equal(await titleIn(one, between, two), "two");
+  const plain = await message(phil, [tester], "words", { as: tester, id, version: 3, created: "2026-12-16T12:00:00Z" });
+  assert.equal(await titleIn(one, between, two, plain), "between");
+});
+
+test("a malformed title is ignored, and the message is an ordinary one", async () => {
+  const good = [
+    ["type", MESSAGE_TYPE],
+    ["member", `key=${brian.publicKey} location=${locationOf(brian)}`],
+    ["member", `key=${phil.publicKey} location=${locationOf(phil)}`],
+  ] as const;
+  const read = async (...titles: string[]) =>
+    readAs(phil, await crafted([...good, ...titles.map((title) => ["group-title", title] as const)]));
+  const longest = "🚲".repeat(MAX_GROUP_TITLE);
+  assert.equal((await read(longest)).groupTitle, longest, "a character is a code point");
+  assert.equal((await read("  Bike trip ")).groupTitle, "Bike trip");
+  for (const titles of [[], [""], ["   "], [`${longest}x`], ["a\tb"], ["a\u0007b"], ["a", "a"], ["a", ""]]) {
+    const item = await read(...titles);
+    assert.equal("groupTitle" in item, false, JSON.stringify(titles));
+    assert.equal(str(item.body), "hi");
+    assert.equal((await groupsOf(phil.publicKey, [item]))[0]!.title, undefined);
+  }
+  // On anything but a message it means nothing.
+  const post = await crafted([
+    ["type", "text/markdown"],
+    ["group-title", "Bike trip"],
+  ]);
+  assert.equal((await readAs(phil, post)).groupTitle, undefined);
+});
+
+test("writeItem refuses a title that readers would ignore", async () => {
+  const to = { readers: [await reader(phil)], members: [member(brian), member(phil)] };
+  const write = (groupTitle: string, more: Partial<NewItem> = {}) =>
+    writeItem(brian, { ...to, groupTitle, body: text(groupTitle), ...more });
+  await write("Bike trip");
+  await assert.rejects(write(" "), /is empty/);
+  await assert.rejects(write("a\nb"), /one line/);
+  await assert.rejects(write("x".repeat(MAX_GROUP_TITLE + 1)), /at most 80/);
+  await assert.rejects(write("Bike trip", { body: text("something else") }), /is that title/);
+  await assert.rejects(writeItem(brian, { groupTitle: "x", body: text("x") }), /only a message/);
 });

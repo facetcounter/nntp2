@@ -840,6 +840,19 @@ mark {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* The people in a group on one line. Their names are cut off, and how many more there are is not. */
+.few {
+  display: flex;
+  gap: var(--s1);
+}
+.few > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.few > :not(:first-child) {
+  flex: none;
+}
 /* A vote: the count is written out, so nothing depends on colour. */
 .motion:focus {
   outline: 2px solid var(--accent);

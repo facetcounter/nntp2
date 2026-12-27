@@ -211,6 +211,12 @@ export const VERBS: readonly Verb[] = [
     does: "Fetches the people in your groups whom you do not follow, so that you read everyone. They stay out of your feed.",
   },
   {
+    name: "group set",
+    changes: true,
+    context: "private",
+    does: "Gives a group a title, with a sealed and signed message to everyone in it. Anyone in the group can, and the latest title holds.",
+  },
+  {
     name: "group stop",
     changes: true,
     does: "Stops reading a group. Its messages are hidden, and the others are not told.",

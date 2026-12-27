@@ -145,6 +145,7 @@ export function groupViews(circle: Circle): GroupView[] {
     return {
       id: group.id,
       people,
+      ...(group.title === undefined ? {} : { title: group.title }),
       reading,
       messages: reading ? group.messages.map((m) => messageView(m, me, unpublished, sent)) : [],
       warnings: reading ? people.flatMap((person) => warningsOf(circle, person)) : [],
@@ -227,7 +228,9 @@ function messageView(
     mine,
     created: earliest.created,
     edited: latest.key.version !== 1,
-    text: new TextDecoder().decode(latest.body),
+    // Never the body of a change of title, which can say something else than its header.
+    text: latest.groupTitle ?? new TextDecoder().decode(latest.body),
+    ...(latest.groupTitle === undefined ? {} : { groupTitle: latest.groupTitle }),
     ...(mine && unpublished.has(`${key}.txt`) ? { unpublished: true } : {}),
     ...(mine && sent !== undefined ? { sent: sent(`${me}/${latest.key.id}/`) } : {}),
   };

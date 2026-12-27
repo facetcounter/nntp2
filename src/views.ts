@@ -900,6 +900,8 @@ export interface MessageView {
   readonly edited: boolean;
   /** Markdown. */
   readonly text: string;
+  /** Set on a message that changes the title of the group: the new title, which is its `text` too. */
+  readonly groupTitle?: string;
   /** Set on one of yours that you have not published, or whose last edit you have not. */
   readonly unpublished?: true;
   /** Whether any version of it was published. Only on your own. */
@@ -912,6 +914,8 @@ export interface GroupView {
   readonly id: string;
   /** Everyone in it but the user, in the order of their names. */
   readonly people: readonly PersonView[];
+  /** The title that its messages give it, by whoever wrote it. Absent when it has none. */
+  readonly title?: string;
   /** False when the user stopped reading it. There are then no messages here. */
   readonly reading: boolean;
   /** The oldest first. */
@@ -968,6 +972,16 @@ export interface SentMessage extends Groups {
   readonly group: string;
   /** Whether it is the first in its group that the user can see. */
   readonly started: boolean;
+  /** What to know about answers to it, one sentence each. */
+  readonly notes?: readonly string[];
+}
+
+/** What changing the title of a group gives. */
+export interface TitledGroup extends Groups {
+  /** `<public key>/<contentid>/<version>` of the message that says so. */
+  readonly key: string;
+  /** The id of the group. */
+  readonly group: string;
   /** What to know about answers to it, one sentence each. */
   readonly notes?: readonly string[];
 }

@@ -58,6 +58,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [45. Offer something, and answer an offer](#45-phil-offers-a-tin-and-a-lesson) | Phil, Brian | All three |
 | [46. Publish an event, answer it, and cancel it](#46-phil-plans-a-bake-sale) | Phil, Brian, facetcounter-test | All three |
 | [47. Attach events to an offer to teach](#47-phil-attaches-two-events-to-the-lesson) | Phil, Brian, facetcounter-test | All three |
+| [48. Give a group a title](#48-brian-gives-a-group-a-title) | Brian, Phil | Phil, Brian |
 
 Two actions come up in every scenario:
 
@@ -1018,6 +1019,28 @@ calls them dates.
 **facetcounter-test sees**, after "Fetch" and "Offers", the first event with
 Brian under "Yes", and the second with "Cancelled".
 
+## 48. Brian gives a group a title
+
+Brian and Phil follow each other and have a chat, as 45 leaves them.
+
+1. **Brian** presses "Messages" and opens the chat with Phil. Its heading is
+   "philLapsley". Brian presses the heading, and a box is in its place. Brian
+   presses Escape, and the heading is back.
+2. **Brian** presses the heading again, writes "Bike trip", and presses Return.
+   The heading is "Bike trip", with "philLapsley" on a line under it. The last
+   line of the messages is "You changed the group's title to: Bike trip", with
+   "Not published yet". Brian publishes.
+3. **Phil** presses "Fetch", then "Messages".
+
+**Phil sees** "Bike trip" in the list of groups, with "brianKantor" under it. In
+the group, "Bike trip" is the heading, and the last line of the messages is
+"brianKantor changed the group's title to: Bike trip".
+
+4. **Brian** presses "Remove" under the line, and "Remove" again, and publishes.
+
+**Phil sees**, after "Fetch", the group under "brianKantor" again, and no line
+about a title.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -1088,6 +1111,7 @@ says how to choose.
 | The connections | `connection list` |
 | The page of messages | `group list` |
 | "Send" | `message create --with <who> -m <text>`, with `--with` once for each person |
+| The heading of a group, and Return | `group set --with <who> --title <title>` |
 | "Stop reading" and "Read it again" | `group stop --with <who>`, `group resume --with <who>` |
 | The list of what is not published | `repository changes` |
 | "Check for updates" | `app check` |

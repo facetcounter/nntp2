@@ -302,7 +302,7 @@ test("a tree that version 1 wrote is upgraded whole", async () => {
   fs.writeFileSync(user.keyFile, identity.secret + "\n");
   fs.rmSync(path.join(user.me, user.identity.publicKey), { recursive: true });
   fs.cpSync(path.join(import.meta.dirname, "formats/1"), user.me, { recursive: true });
-  assert.equal((await upgradeOwn(user.me, identity)).files, 6);
+  assert.equal((await upgradeOwn(user.me, identity)).files, 8);
   const state = await publishState(user.me, user.keyFile);
   assert.deepEqual([state.older, state.problems], [0, []]);
   const { items, files } = await readTree(user.me, identity.publicKey, { checkFiles: true });

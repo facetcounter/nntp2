@@ -296,6 +296,23 @@ test("a private post being written, and one in the feed with its reply box open"
   await expectAccessible(container);
 });
 
+test("a group with a title, the list of groups, and the box to change the title", async () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const title = "Bike trip";
+  const people = [person(BRIAN, "brian"), person(PHIL, "phil"), person("d".repeat(64), "tester")];
+  const lines = [message(ME, "hello"), message(BRIAN, "change", { groupTitle: title, text: title })];
+  serve({ groups: [group("1", people, lines, { title }), group("2", people.slice(1))] });
+  history.replaceState(null, "", `/${PAGES.messages}/${"1".repeat(64)}`);
+  const { user, container } = show(<App />);
+  await user.click(await screen.findByRole("button", { name: title }));
+  await expectAccessible(container);
+  await user.type(screen.getByRole("textbox", { name: "Title of the group" }), "x".repeat(81));
+  expect(screen.getByRole("alert")).toBeDefined();
+  await expectAccessible(container);
+  await user.keyboard("{Escape}");
+  await expectAccessible(container);
+});
+
 test("the photos: a card with hearts, one of your own, the box with a picture chosen, and a tag", async () => {
   vi.mocked(openPicture).mockResolvedValue({ bitmap: {} as CanvasImageSource, width: 400, height: 200 });
   history.replaceState(null, "", `/${PAGES.photos}`);

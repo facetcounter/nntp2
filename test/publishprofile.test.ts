@@ -17,6 +17,7 @@ import { fileRemove } from "../src/verbs/file.ts";
 import { identitySet, identityShow } from "../src/verbs/identity.ts";
 import { VERBS } from "../src/verbs/index.ts";
 import { itemEdit, itemRemove } from "../src/verbs/item.ts";
+import { groupSet } from "../src/verbs/group.ts";
 import { messageCreate } from "../src/verbs/message.ts";
 import { motionCreate } from "../src/verbs/motion.ts";
 import { resultCreate } from "../src/verbs/result.ts";
@@ -181,6 +182,7 @@ test("nothing can be written before the profile is out, and all of it can after,
     [trustmarkCreate, { ref: SOMEONE }],
     [trustmarkRemove, { ref: SOMEONE }],
     [messageCreate, { with: ["philLapsley"], text: "x" }],
+    [groupSet, { with: ["philLapsley"], title: "x" }],
     [
       motionCreate,
       { title: "x", options: ["a", "b"], voters: ["philLapsley"], closes: "2099-01-01T00:00:00Z", text: "" },

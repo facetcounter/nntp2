@@ -926,6 +926,20 @@ export function useSend() {
     done: (sent) => sentResult(sent, isAtOnce(client)),
   });
 }
+/** Each call has the public key of everyone in the group but you, and the new title. */
+export function useChangeTitle() {
+  const client = useQueryClient();
+  return useContentChange(
+    GROUPS,
+    ({ to, title }: { to: readonly string[]; title: string }) => api.setTitle(to, title),
+    {
+      doing: "Saving the title…",
+      failed: "Could not save the title.",
+      done: () =>
+        isAtOnce(client) ? "Changed the group's title." : "Changed the group's title. It is not published yet.",
+    },
+  );
+}
 function sentResult({ started, group, groups }: SentMessage, atOnce: boolean): string {
   const saved = atOnce ? "Saved your message." : "Saved your message. It is not published yet.";
   const its = started ? groups.find((g) => g.id === group) : undefined;

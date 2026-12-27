@@ -224,7 +224,7 @@ What a message and a group are is under "Messages" in the
 
 1. Never send a message to a part of its group. Without one person it is in
    another group, where the others would not look for it. `envelopeOf` in
-   `src/verbs/message.ts` refuses and names the person, also for an edit.
+   `src/verbs/envelope.ts` refuses and names the person, also for an edit.
 2. Keep messages out of the feed, and out of anything else that shows posts:
    `buildThreads` in `src/feed.ts` leaves them out with `isMessage`. A message
    cannot be answered, so nothing may take one as a `ref`.
@@ -236,3 +236,8 @@ What a message and a group are is under "Messages" in the
    would go to everyone in the group, and nothing can take it back.
 5. Order messages with `src/message.ts` everywhere. Two readers that order them
    in two ways show two conversations.
+6. Take the title of a group from `title` of the `Group`, which `groupsOf` works
+   out, and show a group under `groupLabel` from `src/privacy.ts`. Anyone in the
+   group wrote the title, so show the people beside it. A message with a
+   `groupTitle` changes the title: show it with `titleChange`, never its body,
+   and offer no edit of it.

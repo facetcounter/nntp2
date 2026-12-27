@@ -19,7 +19,7 @@ import { writeProfile } from "../src/profile.ts";
 import { encryptionOf } from "../src/seal.ts";
 import { connectionCreate, connectionPull, connectionRemove } from "../src/verbs/connection.ts";
 import { feedSearch, feedShow } from "../src/verbs/feed.ts";
-import { circleOf, groupList, groupPull, groupResume, groupStop } from "../src/verbs/group.ts";
+import { circleOf, groupList, groupPull, groupResume, groupSet, groupStop } from "../src/verbs/group.ts";
 import { itemEdit, itemRemove } from "../src/verbs/item.ts";
 import { messageCreate } from "../src/verbs/message.ts";
 import { postCreate } from "../src/verbs/post.ts";
@@ -207,6 +207,60 @@ test("without everyone's encryption key, nothing is sent or edited", async () =>
   assert.match((await run(groupList, phil)).groups[0]!.warnings.join(), /brianKantor has no encryption key/);
 });
 
+test("anyone in a group gives it a title, and removing that brings back the one before", async () => {
+  const { phil, brian, tester } = await three();
+  const everyone = { with: ["brianKantor", "facetcounter-test"] };
+  await refused(run(groupSet, phil, { ...everyone, title: "Too early" }), /no messages with exactly brianKantor and/);
+  await run(messageCreate, phil, { ...everyone, text: "one" });
+  const first = await run(groupSet, phil, { ...everyone, title: "  Bike trip " });
+  const change = first.groups[0]!.messages[1]!;
+  assert.deepEqual(
+    [first.groups[0]!.title, change.groupTitle, change.text, change.unpublished, change.key, first.group],
+    ["Bike trip", "Bike trip", "Bike trip", true, first.key, first.groups[0]!.id],
+  );
+  assert.equal(first.groups[0]!.messages[0]!.groupTitle, undefined);
+  await publish(phil);
+  for (const who of [brian, tester]) await fetchAll(who);
+  assert.equal((await run(groupList, tester)).groups[0]!.title, "Bike trip");
+
+  // Brian is no connection of the tester's, and may give the group a title all the same.
+  const second = await run(groupSet, brian, { with: ["philLapsley", tester.key], title: "Boat trip" });
+  await publish(brian);
+  assert.equal((await fetchAll(tester)).groups[0]!.title, "Boat trip");
+  // Brian's copy is not read for a group that is stopped, so his title is not known there.
+  const stopped = await run(groupStop, tester, { with: [phil.key, brian.key] });
+  assert.deepEqual([stopped.groups[0]!.title, texts(stopped)], ["Bike trip", []]);
+
+  await refused(run(itemEdit, brian, { ref: second.key, text: "Ship" }), /cannot be edited.*group set/);
+  const contentOf = (key: string) => key.split("/").slice(0, 2).join("/");
+  const removed = await run(itemRemove, brian, { ref: contentOf(second.key) });
+  assert.equal(removed.groups![0]!.title, "Bike trip");
+  const none = await run(itemRemove, phil, { ref: contentOf(first.key) });
+  assert.deepEqual([none.groups![0]!.title, texts({ groups: none.groups! })], [undefined, ["one"]]);
+});
+
+test("group set refuses a title that a reader would ignore, and a group that is not read", async () => {
+  const { phil, brian, tester } = await three();
+  const everyone = { with: [brian.key, tester.key] };
+  for (const [title, why] of [
+    [undefined, /--title/],
+    ["  ", /is empty/],
+    ["a\nb", /one line/],
+    ["x".repeat(81), /at most 80 characters/],
+  ] as const) {
+    assert.throws(
+      () => groupSet.input({ ...everyone, title }),
+      (e) => e instanceof Refused && why.test(e.message),
+    );
+  }
+  assert.throws(() => groupSet.input({ title: "x" }), Refused, "nobody is named");
+  assert.throws(() => groupSet.input({ ...everyone, title: "x", text: "y" }), Refused);
+  await run(messageCreate, phil, { ...everyone, text: "one" });
+  await run(groupStop, phil, everyone);
+  await refused(run(groupSet, phil, { ...everyone, title: "x" }), /stopped reading/);
+  assert.equal(texts(await run(groupResume, phil, everyone))!.length, 1, "nothing was signed");
+});
+
 test("stopping hides a group and reads nobody for it, and resuming brings it back", async () => {
   const { phil, brian, tester } = await three();
   const withThem = { with: [brian.key, "philLapsley"] };
@@ -376,14 +430,21 @@ test("each verb is a command and a route that give the same", async () => {
     const sent = JSON.parse(await call("POST", "message/create", { with: people, text: "two" })) as object;
     const command = JSON.parse(printed("message", "create", ...options, "-m", "three")) as object;
     assert.deepEqual(Object.keys(command).sort(), Object.keys(sent).sort());
+    const set = JSON.parse(await call("POST", "group/set", { with: people, title: "Bike trip" })) as object;
+    const setBy = JSON.parse(printed("group", "set", ...options, "--title", "Boat trip")) as object;
+    assert.deepEqual(Object.keys(setBy).sort(), Object.keys(set).sort());
+    const long = nntp2(tester, "group", "set", ...options, "--title", "x".repeat(81));
+    assert.equal(long.status, 2, long.err);
+    assert.equal(nntp2(tester, "group", "set", ...options).status, 2, "no title is given");
   } finally {
     server.close();
   }
   const { out } = nntp2(tester, "group", "list");
-  assert.match(out, /^brianKantor \(as philLapsley follows them\) and philLapsley$/m);
+  assert.match(out, /^brianKantor \(as philLapsley follows them\) and philLapsley\n {2}title: Boat trip$/m);
+  assert.match(out, /changed the group's title to:\n {2}\| Boat trip$/m);
   assert.deepEqual(
     [...out.matchAll(/^ {2}\| (.*)$/gm)].map((m) => m[1]),
-    ["one", "two", "three"],
+    ["one", "two", "three", "Bike trip", "Boat trip"],
   );
-  assert.equal([...out.matchAll(/not published yet/g)].length, 2);
+  assert.equal([...out.matchAll(/not published yet/g)].length, 4);
 });

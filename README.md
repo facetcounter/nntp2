@@ -712,8 +712,10 @@ shows on the page of messages, and never in the feed. With one other person it
 is a chat, and with more it is a group.
 
 1. **A group is its list of people, and nothing more.** The first message to a
-   set of people starts it. Nobody owns it, it has no name, and nobody is added
-   or leaves. Another list is another group, with no history.
+   set of people starts it. Nobody owns it, and nobody is added or leaves.
+   Another list is another group, with no history. Anyone in it can give it a
+   title, with a message that everyone in it gets. The latest title holds, and
+   a group with none is named by its people.
 2. **A message goes to everyone in the group, or is not sent.** It is kept in
    your own repository, as everything you write is, and the others get it when
    you publish and they fetch. Messages show in the order of the times that
@@ -735,7 +737,7 @@ is a chat, and with more it is a group.
 
 What a private post does not do, a message does not do either. Anyone can see
 that a few people publish something private in turn, and how many can read each
-one. A message has no title, images, replies or reactions. "Messages" in the
+one. A message has no title of its own, images, replies or reactions. "Messages" in the
 [format](docs/format.md#messages) has the rules.
 
 ### Tags
@@ -1337,6 +1339,8 @@ nntp2 ghost check <ref>                        look for their replies to a conne
 nntp2 ghost find <ref>                         read a missing reply of theirs that stands in a thread
 nntp2 group list                               show your messages, by the people they are between
 nntp2 group pull                               read the people in your groups whom you do not follow
+nntp2 group set --with <who>... --title <title>
+                                               change the title of the group with exactly these people
 nntp2 group stop --with <who>...               stop reading the group with exactly these people
 nntp2 group resume --with <who>...             read it again
 nntp2 message create --with <who>... [-m <text>]
@@ -1763,8 +1767,13 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     that the others could read. `item edit` and `item remove` work on a
     message. `reply create` and `reaction create` refuse one.
 
-    `group list` prints each group with who is in it, any warning and its
-    messages, from what is on disk. `group pull` reads the people in your
+    `group set` gives a group a title of at most 80 characters, with a message
+    to everyone in it. It takes a group that has a message already, and
+    refuses what `message create` refuses in one. `item edit` refuses such a
+    message: set the title again, or take it back with `item remove`.
+
+    `group list` prints each group with who is in it, its title, any warning and
+    its messages, from what is on disk. `group pull` reads the people in your
     groups whom you do not follow, at most 100 in one go. Run
     `connection pull` first, because a new group comes to you through a
     connection. `group stop` hides a group and stops reading the people you
@@ -2296,7 +2305,8 @@ The page of events, which the tab "Events" opens:
 The page of messages:
 
 1. Your groups are at the left, the one with the latest message first, and
-   "New message" above them. Each is named by the people in it but you. Those
+   "New message" above them. Each is named by its title, with the people in it
+   but you on one line under that, or by the people when it has no title. Those
    you stopped reading are under "Not reading".
 2. "New message" has a box for each connection, and says why someone cannot be
    chosen. When you choose exactly the people of a group you have, it says so,
@@ -2316,7 +2326,12 @@ The page of messages:
    public key filled in.
 5. "Stop reading" asks first, and says that the others are not told. "Read it
    again" undoes it.
-6. "Fetch" reads your connections and then the others in your groups. The box
+6. The heading of a group is its title, or its people, and is a button. It opens
+   a box in its place. Return sends what is in it as the new title, and Escape
+   or leaving the box sends nothing. A change of the title is a line among the
+   messages, such as "brianKantor changed the group's title to: Bike trip".
+   Yours has "Remove" and no "Edit".
+7. "Fetch" reads your connections and then the others in your groups. The box
    at the foot of the left column says how many messages came, if you had opened
    the page of messages or searched before. A person who cannot be read is a warning on the
    group, and the messages of the others still show.

@@ -361,6 +361,9 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     if ((latest.to === undefined) !== (change.readers === undefined)) {
       throw new Error("an edit cannot make private content public, or public content private");
     }
+    if (latest.groupTitle !== undefined) {
+      throw new Error("a change of a group's title cannot be edited. Change the title again, or remove it.");
+    }
     if (isMessage(latest) !== (change.members !== undefined)) {
       throw new Error("a message stays a message, and nothing else becomes one");
     }

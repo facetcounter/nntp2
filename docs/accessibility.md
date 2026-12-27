@@ -107,6 +107,11 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     "Do nothing" under "When you pull the page down at its top" on the Settings
     page with the arrow keys, and scroll past the top again: nothing opens.
     "Fetch" does the same as a pull, so nothing needs the gesture.
+28. Press "Messages" and open a group. Go to its heading with Tab: it is read
+    out as a button that changes the title. Press it: the focus is in a box,
+    and what Return and Escape do is read out. Press Escape, and then change
+    the title with Return: each time the focus is on the heading again. In a
+    group with a title, all of its people are read out under it, and once.
 
 With the keyboard, look for these:
 

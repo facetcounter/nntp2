@@ -6,6 +6,7 @@
  */
 import type { Item } from "./item.ts";
 import { type Bytes, PUBLIC_KEY, toHex } from "./keys.ts";
+import { titleLength } from "./offers.ts";
 import { formatFields, parseFields } from "./profile.ts";
 import { formatRef } from "./ref.ts";
 import { InvalidFile } from "./signed.ts";
@@ -39,6 +40,29 @@ export function parseMember(value: string): Member | undefined {
   const location = fields?.get("location");
   if (publicKey === undefined || !PUBLIC_KEY.test(publicKey) || location === undefined) return undefined;
   return { publicKey, location };
+}
+
+/** The most characters a title of a group may have, once the white space at its ends is taken off. */
+export const MAX_GROUP_TITLE = 80;
+
+/** Why `title` cannot be the title of a group, or `undefined` when it can. A reader ignores one that cannot. */
+export function groupTitleProblem(title: string): string | undefined {
+  const text = title.trim();
+  if (text === "") return "the title is empty. Write one.";
+  if (/\p{Cc}/u.test(text)) return "the title of a group is one line, with no control characters";
+  if (titleLength(text) > MAX_GROUP_TITLE) return `the title of a group has at most ${MAX_GROUP_TITLE} characters`;
+  return undefined;
+}
+
+/**
+ * The title that a message gives its group, from the values of its
+ * `group-title` headers. Undefined when there is none, and when it is
+ * malformed or there twice: the message is then an ordinary one.
+ */
+export function groupTitleIn(values: readonly string[]): string | undefined {
+  const [title] = values;
+  if (values.length !== 1 || title === undefined || groupTitleProblem(title) !== undefined) return undefined;
+  return title.trim();
 }
 
 /**
@@ -96,6 +120,8 @@ export interface Group {
   readonly id: string;
   /** The public key of everyone in it, the user too, sorted. */
   readonly people: readonly string[];
+  /** What the latest change of its title says. Absent when no message here changes it. */
+  readonly title?: string;
   /** The oldest first. */
   readonly messages: readonly GroupMessage[];
 }
@@ -124,13 +150,32 @@ export async function groupsOf(me: string, close: readonly Item[], others: reado
   for (const message of messagesIn(others)) add(message, false);
 
   const found = await Promise.all(
-    [...groups.values()].map(async ({ people, messages }) => ({
-      id: await groupId(people),
-      people,
-      messages: messages.sort(inOrder),
-    })),
+    [...groups.values()].map(async ({ people, messages }) => {
+      const title = titleOf(messages);
+      return {
+        id: await groupId(people),
+        people,
+        ...(title === undefined ? {} : { title }),
+        messages: messages.sort(inOrder),
+      };
+    }),
   );
   return found.sort((a, b) => -inOrder(a.messages.at(-1)!, b.messages.at(-1)!));
+}
+
+/**
+ * The title that holds: of the messages whose highest version changes it, the
+ * one whose highest version says the latest time. Two at the same time are by
+ * item key, which starts with the public key of the author, so that every
+ * reader with the same messages has the same title.
+ */
+function titleOf(messages: readonly GroupMessage[]): string | undefined {
+  const changes = messages.flatMap(({ latest }) => (latest.groupTitle === undefined ? [] : [latest]));
+  const isAfter = (a: Item, b: Item) => {
+    const apart = Date.parse(a.created) - Date.parse(b.created);
+    return apart === 0 ? formatRef(a.key) > formatRef(b.key) : apart > 0;
+  };
+  return changes.reduce<Item | undefined>((a, b) => (a === undefined || isAfter(b, a) ? b : a), undefined)?.groupTitle;
 }
 
 /** Each message in `items`, once. What an item is, its highest version says. */

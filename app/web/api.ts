@@ -33,6 +33,7 @@ import type {
   SignedResult,
   SignIns,
   Status,
+  TitledGroup,
   Troubleshooting,
   Trust,
   Unacknowledged,
@@ -227,6 +228,7 @@ export const api = {
   /** `who` is the public key of everyone in the group but you, here and below. */
   stopGroup: (who: readonly string[]) => call<Groups>("POST", "group/stop", { with: who }),
   resumeGroup: (who: readonly string[]) => call<Groups>("POST", "group/resume", { with: who }),
+  setTitle: (who: readonly string[], title: string) => call<TitledGroup>("POST", "group/set", { with: who, title }),
   send: (who: readonly string[], text: string) => call<SentMessage>("POST", "message/create", { with: who, text }),
   /** With `private`, only you and the public keys in `to` can read it. */
   post: (request: {

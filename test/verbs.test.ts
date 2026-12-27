@@ -24,7 +24,7 @@ import {
 import { feedSearch, feedShow } from "../src/verbs/feed.ts";
 import { fileGet, fileRemove } from "../src/verbs/file.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "../src/verbs/ghost.ts";
-import { groupList, groupPull, groupResume, groupStop } from "../src/verbs/group.ts";
+import { groupList, groupPull, groupResume, groupSet, groupStop } from "../src/verbs/group.ts";
 import { messageCreate } from "../src/verbs/message.ts";
 import { motionCreate, motionList, motionPull } from "../src/verbs/motion.ts";
 import { resultCreate } from "../src/verbs/result.ts";
@@ -892,7 +892,7 @@ test("a command with --json prints what its route sends", async () => {
   // `repository create` needs GitHub, and has a test of its own. So have the ones that give no state, the one that needs
   // a post that was cut short, the ones for ghosts and for groups, and the ones that are about the code and not about what the user wrote.
   const ghosts = [ghostList, ghostPreview, ghostCheck, ghostFind];
-  const groups = [groupList, groupPull, groupStop, groupResume, messageCreate];
+  const groups = [groupList, groupPull, groupSet, groupStop, groupResume, messageCreate];
   // Votes need two people who follow each other, and have tests of their own.
   const votes = [motionCreate, motionList, motionPull, voteCreate, resultCreate];
   // The sign-ins are in `.env` of the code that runs. test/signin.test.ts runs them on a copy of it.
