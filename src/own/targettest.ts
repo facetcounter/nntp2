@@ -8,7 +8,7 @@ import { howToSignIn, signInOfSite } from "../destination.ts";
 import { fetchFile, NotServed } from "../fetchfile.ts";
 import { INDEX, indexedFiles, readIndex } from "../indexfile.ts";
 import { filesAt } from "../staticaddress.ts";
-import { MOST } from "../staticcopy.ts";
+import { MOST, mostOf } from "../staticcopy.ts";
 import { SftpProblem } from "../targets/sftp.ts";
 import { isSite, profileOf, type SiteSettings, type Target, type TargetSettings } from "../targets/target.ts";
 import type { Check } from "../views.ts";
@@ -123,7 +123,7 @@ async function checkSiteRead(location: string, publicKey: string | undefined): P
     const image = indexedFiles(readIndex(raw, publicKey)).find(([file]) => file.startsWith("files/"));
     if (image === undefined) return { name: READ, result: "ok", detail: `${url} can be read without a sign-in.` };
     url = `${base}${image[0]}`;
-    if (sha256(await fetchFile(url, MOST)) === image[1]) {
+    if (sha256(await fetchFile(url, mostOf(image[0]))) === image[1]) {
       return { name: READ, result: "ok", detail: `${url} can be read without a sign-in, and is as you published it.` };
     }
     return {

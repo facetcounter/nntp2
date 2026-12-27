@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { readItem } from "../src/item.ts";
+import { sealImage } from "../src/image.ts";
+import { readItem, writeItem } from "../src/item.ts";
 import { editOwnItem, removeOwnItem, removeOwnVersion, writeOwnItem, writeOwnPost } from "../src/own/items.ts";
 import { publish, publishState } from "../src/own/publish.ts";
+import { encryptionOf } from "../src/seal.ts";
 import { files, newUser, remoteFiles } from "./helpers.ts";
 import { IMAGES, SECRET, SVG, TAGGED } from "./images.ts";
 
@@ -27,8 +29,8 @@ test("an edit of a reply keeps its type and refs, and keeps version 1", async ()
 test("removing the last version removes the content's directory", async () => {
   const user = await newUser("brianKantor");
   const key = await writeOwnItem(user.me, user.identity, { body: text("only") });
-  assert.equal(await removeOwnVersion(user.me, user.identity.publicKey, key.id, 2), false, "no version 2");
-  assert.equal(await removeOwnVersion(user.me, user.identity.publicKey, key.id, 1), true);
+  assert.equal(await removeOwnVersion(user.me, user.identity, key.id, 2), false, "no version 2");
+  assert.equal(await removeOwnVersion(user.me, user.identity, key.id, 1), true);
   assert.equal(fs.existsSync(path.join(user.me, user.identity.publicKey, key.id)), false);
   await assert.rejects(editOwnItem(user.me, user.identity, key.id, { body: text("x") }), /no content/);
 });
@@ -78,25 +80,23 @@ test("a post with one bad image, or too many, writes nothing", async () => {
 
 test("removing one of two posts that share an image keeps it, and removing both deletes it", async () => {
   const user = await newUser("philLapsley");
-  const pk = user.identity.publicKey;
   const images = [{ bytes: IMAGES.gif, alt: "" }];
   const one = await writeOwnPost(user.me, user.identity, { text: "one", images });
   const two = await writeOwnPost(user.me, user.identity, { text: "two", images });
   assert.equal(files(user).length, 1);
-  await removeOwnItem(user.me, pk, one.id);
+  await removeOwnItem(user.me, user.identity, one.id);
   assert.equal(files(user).length, 1);
-  await removeOwnVersion(user.me, pk, two.id, 1);
+  await removeOwnVersion(user.me, user.identity, two.id, 1);
   assert.deepEqual(files(user), []);
 });
 
 test("an edit keeps the images its text still shows, and the file stays while any version names it", async () => {
   const user = await newUser("philLapsley");
-  const pk = user.identity.publicKey;
   const { id } = await writeOwnPost(user.me, user.identity, { text: "one", images: [{ bytes: IMAGES.jpg, alt: "" }] });
   const [name] = files(user);
   const read = async (version: number) =>
-    readItem(new Uint8Array(fs.readFileSync(path.join(user.me, pk, id, `${version}.txt`))), {
-      author: pk,
+    readItem(new Uint8Array(fs.readFileSync(path.join(user.me, user.identity.publicKey, id, `${version}.txt`))), {
+      author: user.identity.publicKey,
       id,
       version,
     });
@@ -105,11 +105,40 @@ test("an edit keeps the images its text still shows, and the file stays while an
   assert.deepEqual((await read(2)).files, [name], "and not a file this post never had");
   await editOwnItem(user.me, user.identity, id, { body: text("no picture") });
   assert.deepEqual((await read(3)).files, []);
-  await removeOwnVersion(user.me, pk, id, 1);
+  await removeOwnVersion(user.me, user.identity, id, 1);
   assert.deepEqual(files(user), [name]);
-  await removeOwnVersion(user.me, pk, id, 2);
+  await removeOwnVersion(user.me, user.identity, id, 2);
   assert.deepEqual(files(user), []);
   assert.deepEqual((await publishState(user.me, user.keyFile)).problems, []);
+});
+
+test("an edit takes no file from a version that another tool made public, or private, under the same id", async () => {
+  const user = await newUser("philLapsley");
+  const pk = user.identity.publicKey;
+  const open = await writeOwnPost(user.me, user.identity, { text: "", images: [{ bytes: IMAGES.png, alt: "" }] });
+  const [plain] = files(user) as [string];
+  const sealed = await sealImage(IMAGES.png);
+  fs.writeFileSync(path.join(user.me, pk, "files", sealed.name), sealed.bytes);
+  const body = text(`![](files/${plain}) ![](files/${sealed.name})`);
+  const save = async (id: string, version: number, secret: boolean) => {
+    const how = secret
+      ? { files: [sealed.name], fileKeys: new Map([[sealed.name, sealed.key]]), readers: [] }
+      : { files: [plain] };
+    const { raw } = await writeItem(user.identity, { id, version, body, ...how });
+    fs.mkdirSync(path.join(user.me, pk, id), { recursive: true });
+    fs.writeFileSync(path.join(user.me, pk, id, `${version}.txt`), raw);
+  };
+  const editOf = async (id: string, readers?: []) => {
+    const key = await editOwnItem(user.me, user.identity, id, { body, ...(readers === undefined ? {} : { readers }) });
+    const raw = new Uint8Array(fs.readFileSync(path.join(user.me, pk, id, `${key.version}.txt`)));
+    return (await readItem(raw, key, await encryptionOf(user.identity))).files;
+  };
+  await save(open.id, 2, true);
+  assert.deepEqual(await editOf(open.id, []), [sealed.name], "private last");
+  const other = "d".repeat(32);
+  await save(other, 1, true);
+  await save(other, 2, false);
+  assert.deepEqual(await editOf(other), [plain], "public last");
 });
 
 test("writing a version that is there already fails, and leaves its text", async () => {
@@ -133,14 +162,13 @@ test("a post that fails keeps an image that another post already has", async () 
 
 test("removing content by an id that is not one deletes nothing, and least of all the key", async () => {
   const user = await newUser("brianKantor");
-  const pk = user.identity.publicKey;
   await writeOwnItem(user.me, user.identity, { body: text("kept") });
   // A file where `..` as an id would find version 1.
   fs.writeFileSync(path.join(user.me, "1.txt"), "not content");
   const tree = () => fs.readdirSync(user.me, { recursive: true }).sort();
   const before = tree();
-  await assert.rejects(removeOwnItem(user.me, pk, ".."), /bad content id/);
-  await assert.rejects(removeOwnVersion(user.me, pk, "..", 1), /bad content id/);
+  await assert.rejects(removeOwnItem(user.me, user.identity, ".."), /bad content id/);
+  await assert.rejects(removeOwnVersion(user.me, user.identity, "..", 1), /bad content id/);
   assert.deepEqual(tree(), before);
   assert.ok(fs.existsSync(user.keyFile));
 });

@@ -25,7 +25,7 @@ import {
   unpushed,
   unpushedFiles,
 } from "../git.ts";
-import { FILE_NAME, sizeText } from "../image.ts";
+import { isFileName, SEALED_NAME, sizeText } from "../image.ts";
 import { buildIndex, INDEX } from "../indexfile.ts";
 import { isAcknowledgement } from "../acknowledgement.ts";
 import { isMotion, isResult, isVote } from "../ballot.ts";
@@ -64,6 +64,9 @@ import { replaceFile } from "./write.ts";
 export function publishPaths(publicKey: string): string[] {
   return [publicKey, ".gitignore"];
 }
+
+/** Whether `file`, a path relative to the content repository, is a sealed file. */
+const isSealedPath = (file: string): boolean => file.split("/")[1] === "files" && SEALED_NAME.test(path.basename(file));
 
 /** The path of an index, relative to the content repository. */
 const INDEX_PATH = /^[0-9a-f]{64}\/index\.json$/;
@@ -109,9 +112,11 @@ async function stateAndTree(
   for (const name of tree.files) {
     if (named.has(name)) continue;
     const file = `${publicKey}/files/${name}`;
+    // What is in a sealed one that nothing names cannot be known.
+    const what = SEALED_NAME.test(name) ? "file" : "image";
     const problem = spare.has(name)
-      ? `${file}: no post of yours uses this image. Delete the file.`
-      : `${file}: no post of yours that can be read uses this image. Put the posts that cannot be read right first.`;
+      ? `${file}: no post of yours uses this ${what}. Delete the file.`
+      : `${file}: no post of yours that can be read uses this ${what}. Put the posts that cannot be read right first.`;
     problems.push(problem);
     if (spare.has(name)) removable.push({ problem, kind: "image", ref: name, path: file, sent: sent(file) });
   }
@@ -140,10 +145,11 @@ async function stateAndTree(
     listed.map(async (c): Promise<Change> => {
       const item = items.get(c.path);
       const secret =
-        item === undefined
+        isSealedPath(c.path) ||
+        (item === undefined
           ? c.kind !== "new" && ITEM_PATH.test(c.path) && (await isPrivateFile(committedBytes(meDir, c.path)))
-          : item.to !== undefined || isSealed(item);
-      return { ...c, what: secret ? "a private item" : describe(c.path, items), private: secret };
+          : item.to !== undefined || isSealed(item));
+      return { ...c, what: secret ? describeSecret(c.path) : describe(c.path, items), private: secret };
     }),
   );
   const state: PublishState = {
@@ -194,7 +200,7 @@ async function discardsOf(
     ...(await Promise.all(
       committed.map(async ({ path: file, kind }) => {
         const item = items.get(file);
-        let secret = item !== undefined && (item.to !== undefined || isSealed(item));
+        let secret = isSealedPath(file) || (item !== undefined && (item.to !== undefined || isSealed(item)));
         // Gone from the disk. Git is asked only then: after an upgrade there can be thousands that are not.
         if (item === undefined && ITEM_PATH.test(file)) {
           const raw = fileAt(meDir, "HEAD", file) ?? fileAt(meDir, base, file);
@@ -203,7 +209,7 @@ async function discardsOf(
         const there = onDisk.get(file) ?? kind !== "removed";
         return {
           path: file,
-          what: secret ? "a private item" : describe(file, items),
+          what: secret ? describeSecret(file) : describe(file, items),
           private: secret,
           becomes: kind === "new" ? becomes.new : there ? becomes.changed : becomes.removed,
           unsure: true as const,
@@ -273,18 +279,22 @@ async function unpushedOf(
   // Every publish changes the index, so it says nothing about whether one was public.
   const commits = unpushedFiles(meDir).map((files) => files.filter((f) => !INDEX_PATH.test(f.path)));
   const itemBlobs = commits.flatMap((files) => files.filter((f) => ITEM_PATH.test(f.path)).map((f) => f.blob));
-  const secret = new Set<string>();
-  for (const [name, raw] of blobs(meDir, itemBlobs)) if (await isPrivateFile(raw)) secret.add(name);
+  const sealed = new Set<string>();
+  for (const [name, raw] of blobs(meDir, itemBlobs)) if (await isPrivateFile(raw)) sealed.add(name);
+  const isSecret = (f: { readonly path: string; readonly blob: string }) => sealed.has(f.blob) || isSealedPath(f.path);
   return {
     unpushed: commits.length,
-    unpushedPrivate: commits.filter((files) => files.some((f) => secret.has(f.blob))).length,
-    unpushedPublic: commits.filter((files) => files.length === 0 || files.some((f) => !secret.has(f.blob))).length,
+    unpushedPrivate: commits.filter((files) => files.some(isSecret)).length,
+    unpushedPublic: commits.filter((files) => files.length === 0 || files.some((f) => !isSecret(f))).length,
     unpushedProfile: commits.some((files) => files.some((f) => f.path === `${publicKey}/profile.txt`)),
   };
 }
 
 /** The size in bytes above which a publish warns. */
 const LARGE_TREE = 500_000_000;
+
+/** What a private file is, in a list that is copied and shown to others: nothing more than that it is private. */
+const describeSecret = (file: string): string => (isSealedPath(file) ? "a private file" : "a private item");
 
 /** What a file in the user's content repository is, in a few words. */
 function describe(file: string, items: ReadonlyMap<string, Item>): string {
@@ -535,6 +545,6 @@ async function committedItems(meDir: string, publicKey: string) {
   const files = [...committed.keys()]
     .filter((file) => file.startsWith(`${publicKey}/files/`))
     .map((file) => file.slice(`${publicKey}/files/`.length))
-    .filter((name) => FILE_NAME.test(name));
+    .filter(isFileName);
   return { items: [], sealed, files, hashes };
 }

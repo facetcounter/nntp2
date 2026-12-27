@@ -14,7 +14,7 @@ and no username.
 
 Each user publishes from one git repository of their own. It holds that
 user's tree and nothing else: one `<public key>/` directory, containing only
-files that user signed and the images those files name. A reader ignores any
+files that user signed and the images and sealed files those files name. A reader ignores any
 other file in a repository.
 
 ```
@@ -22,6 +22,7 @@ other file in a repository.
 <public key>/index.json                   what this user has published
 <public key>/<contentid>/<version>.txt    one file for each version of an item
 <public key>/files/<sha256>.<ext>         an image that an item shows
+<public key>/files/<sha256>.sealed        an encrypted image that a private item shows
 ```
 
 By convention the repository is named `<handle>-nntp2`, where the handle is
@@ -131,7 +132,7 @@ The body.
 | `title`   | 0–1   | Display title.                                           |
 | `ref`     | 0+    | An item this one responds to.                            |
 | `thread`  | 0–1   | The post that started the thread this response is in: `<public key>/<contentid>`. See "Threads". |
-| `file`    | 0–4   | An image this item may show: `<sha256>.<ext>`. See "Files". |
+| `file`    | 0–4   | An image this item may show: `<sha256>.<ext>`. See "Files". Inside a private item it has another form, as "Sealed files" says. |
 | `tag`     | 0–8   | A topic the author puts this item under. See "Tags". |
 | `feed`    | 0–1   | `photos` on a photo, `offers` on an offer, `events` on an event. See "Photos", "Offers" and "Events". |
 | `offer`   | 0–1   | The kind of an offer. See "Offers". |
@@ -438,6 +439,7 @@ same way, with no `sig` line:
 |---------|-------|---------|
 | `nntp2` | 1     | The format version of the inner item, the same as the outer one's. |
 | `type`, `title`, `ref`, `tag` | as for an item | As for an item. |
+| `file`  | 0–4   | An encrypted image this item may show: `<sha256>.sealed <file key>`. See "Sealed files". |
 | `to`    | 0–254 | The public key of each reader but the author. |
 | `member` | 0–255 | Only in a message. See "Messages". |
 
@@ -466,12 +468,16 @@ Rules for readers:
 4. Never write the opened text to a file. A content repository is published.
 5. A response to a private item is private, to the same readers. Its `ref`
    would otherwise show what it answers.
-6. A private item has no images yet. Ignore an inner `file` header.
+6. A private item shows only sealed files, as "Sealed files" says. Ignore an
+   inner `file` header of any other form: a plain image in `files/` is one that
+   everyone can open.
 7. A private item has no `thread`. Ignore one, inside or out.
 
 Anyone can still see that the author published something private, when, its
 size to the nearest power of two, and how many can read it. It stays public
-for good, and a reader's key that leaks opens everything ever sealed to it.
+for good, and a reader's key that leaks opens everything ever sealed to it,
+with the sealed files that it names. What anyone can see of those is under
+"Sealed files".
 
 ### Messages
 
@@ -796,7 +802,70 @@ Rules for readers:
    the rest of the item.
 3. Ignore a `file` value that does not match `<sha256>.<ext>` with one of
    these extensions, and any after the fourth. Another kind may be added
-   later.
+   later. One that ends in `.sealed` belongs in a private item, so ignore it
+   in a public one.
+
+#### Sealed files
+
+An image of a private item is encrypted, and only who can open the item can
+open it. It is at `<public key>/files/<sha256>.sealed`:
+
+1. The name is the SHA-256 of the file's bytes as they are stored, which are
+   the encrypted ones, as 64 lowercase hex characters. The extension is
+   `sealed` for every kind of image.
+2. The **file key** is 32 random bytes, new each time a tool encrypts a file.
+   The same picture encrypted twice is two files with two keys.
+3. The key that encrypts is HKDF-SHA-256 of the file key, with an empty salt
+   and the info `nntp2 private file 1`, in ASCII with nothing after it. It is a
+   32-byte key for AES-256-GCM with a 16-byte tag, a nonce of 12 zero bytes and
+   no additional data.
+4. The nonce is safe only because each key encrypts one thing. A tool must
+   never encrypt a second file with a file key.
+5. What is encrypted is a 4-byte length, big-endian, then that many bytes of the
+   image, then zeros up to the next power of two, and at least 262,144 bytes in
+   all. A reader does not check that the padding is zeros.
+6. So the file is a power of two from 262,144 to 8,388,608 bytes, plus 16 for
+   the tag. The image in it is one that "Files" allows: a JPEG, PNG, GIF or WebP
+   of at most 5,000,000 bytes. Nothing outside says which. An author's tool
+   removes from it what it removes from any image, before it encrypts it.
+
+A private item names each one in a `file` header of the inner item:
+
+```
+file: <sha256>.sealed <file key>
+```
+
+1. The file key is 64 lowercase hex characters, after one space. The outer item
+   has no `file` header, so neither the name nor the key shows.
+2. The body shows it as any image: `![a cat](files/<sha256>.sealed)`.
+3. A private item names no plain image, and a public one no sealed file.
+4. A later version of the item can name the same file with the same key. The
+   key still encrypts one thing.
+5. An author's tool writes one only for a private post. A reaction and a message
+   have none.
+
+Rules for readers:
+
+1. Anyone can check a sealed file's name, its size and its hash. Treat one that
+   fails as missing.
+2. To show one, open it with the key in the header of the item that names it.
+   Treat it as missing when it does not decrypt, when the length inside is more
+   than there is, when the image is over the limit, or when its first bytes are
+   not those of one of the four kinds.
+3. A missing one never makes the item missing. Show the description in its
+   place.
+4. Use the first four values of the right form. When two name the same file, use
+   the first.
+5. Never write the opened image to a file unless the user asks for one, and never
+   put the key in an address, a log or an error message.
+6. Do not call a sealed file unused while there is a private item by its author
+   that does not open: that item could name it.
+
+Anyone can still see that the author has a sealed file, when it was added, and
+with which private item, because both come in the same publish. They see its size
+to the nearest power of two, that an edit kept it, and that a removal took it
+out. They do not see what kind of image it is, its exact size, its description,
+who can open it, or whether two sealed files are the same picture.
 
 ### Photos
 
@@ -1212,7 +1281,8 @@ over HTTP, and fetches only what changed. It is JSON in UTF-8:
 2. Each `<sha256>` is the hash of the whole file, the `sig` line too, as 64
    lowercase hex characters. `profile` is that of `profile.txt`, and each
    member of `versions` is that of `<contentid>/<version>.txt`.
-3. `files` has the name of each image in `files/`. The name is its hash.
+3. `files` has the name of each image and each sealed file in `files/`. The name
+   is its hash. Nothing says which private item a sealed file belongs to.
 4. `created`, `type`, `title`, `refs` and `tags` are those of the latest
    version, where `refs` has each `ref` value in order, and `tags` each tag
    that a reader would use, in order. `title`, `refs` and `tags` are left out
@@ -1223,7 +1293,7 @@ over HTTP, and fetches only what changed. It is JSON in UTF-8:
    fetched and verified.
 6. A reader checks every public key, content id, version, file name and hash
    before it uses one in a path or an address. It ignores members it does not
-   know, and an image of another kind.
+   know, and a file of another kind.
 7. The same tree always gives the same bytes, so a tool can tell a stale index
    by comparing. Content ids and file names are in order, versions are in
    order by number, and the other members are in the order above. Each member
@@ -1278,7 +1348,8 @@ page or thread from showing:
 4. An index lists a file that is missing.
 5. A profile is missing, or lists a connection whose repository is gone.
 6. A file fails verification.
-7. An image that an item names is missing, or is not what its name says.
+7. An image or a sealed file that an item names is missing, or is not what its
+   name says, or a sealed one does not open.
 8. A private item has a slot for the reader and breaks a rule under "Private
    items", so it counts as missing.
 9. A motion is gone, though votes and results for it are there. A result still

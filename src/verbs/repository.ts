@@ -6,7 +6,13 @@ import { github } from "../hosts/github.ts";
 import { HostError } from "../hosts/host.ts";
 import { isMaker, type Maker, makerNamed, MAKERS } from "../hosts/hosts.ts";
 import { discard, DiscardError } from "../own/discard.ts";
-import { publishesWhen, setPublishesWhen } from "../own/choice.ts";
+import {
+  isPrivateImageLimit,
+  PRIVATE_IMAGE_LIMITS,
+  publishesWhen,
+  setPrivateImageBytes,
+  setPublishesWhen,
+} from "../own/choice.ts";
 import { changing } from "../own/lock.ts";
 import { finishQuestion } from "../moving.ts";
 import { isStatic } from "../staticaddress.ts";
@@ -399,13 +405,29 @@ export const repositoryUpgrade = defineVerb<void, Upgraded>({
   },
 });
 
-type Choice =
-  { readonly publish: "on-demand" } | { readonly publish: "at-once"; readonly confirm: true; readonly shown: string };
+/** At least one of the two. */
+interface Choice {
+  readonly when?:
+    { readonly publish: "on-demand" } | { readonly publish: "at-once"; readonly confirm: true; readonly shown: string };
+  /** The most bytes of an image in a private post. */
+  readonly privateImageBytes?: number;
+}
 
 const WHEN: readonly Publishes[] = ["on-demand", "at-once"];
 
+/** The `privateImageBytes`, or undefined if it is absent. */
+function imageLimitField(given: unknown): number | undefined {
+  const bytes = field(given, "privateImageBytes");
+  if (bytes === undefined) return undefined;
+  if (typeof bytes !== "number" || !isPrivateImageLimit(bytes)) {
+    throw new Refused(`"privateImageBytes" must be ${PRIVATE_IMAGE_LIMITS}`);
+  }
+  return bytes;
+}
+
 /**
- * Chooses when what the user writes is published. "At once" is a yes to every
+ * Chooses when what the user writes is published, or how large an image in a
+ * private post may be, or both. "At once" is a yes to every
  * publish after it, so it needs what a publish needs. It publishes nothing
  * itself: whoever calls it does, as after every verb that `publishes` content.
  */
@@ -415,32 +437,37 @@ export const repositorySet = defineVerb<Choice, Status>({
   changes: true,
   publishes: "content",
   input(given) {
-    onlyFields(given, "publish", "confirm", "shown");
-    const when = WHEN.find((one) => one === stringField(given, "publish"));
+    onlyFields(given, "publish", "confirm", "shown", "privateImageBytes");
+    const privateImageBytes = imageLimitField(given);
+    const limit = privateImageBytes === undefined ? {} : { privateImageBytes };
+    const publish = stringField(given, "publish");
+    if (publish === undefined && privateImageBytes !== undefined) return limit;
+    const when = WHEN.find((one) => one === publish);
     if (when === undefined) throw new Refused('"publish" must be "at-once" or "on-demand"');
-    if (when === "on-demand") return { publish: when };
+    if (when === "on-demand") return { when: { publish: when }, ...limit };
     if (field(given, "confirm") !== true) {
       throw new Refused('from then on everything is published without asking. It needs "confirm": true.');
     }
-    return { publish: when, confirm: true, shown: shownField(given) };
+    return { when: { publish: when, confirm: true, shown: shownField(given) }, ...limit };
   },
-  async run(paths, choice) {
+  async run(paths, { when, privateImageBytes }) {
     await publishedUser(paths);
     const { meDir, keyFile, branch } = paths;
     // In one change, so that nothing is written between the check and the choice.
     await changing(meDir, async () => {
-      if (choice.publish === "at-once") {
+      if (when?.publish === "at-once") {
         const { problems, hash } = await publishState(meDir, keyFile, branch);
         if (problems.length > 0) {
           throw new Refused(`nothing was changed, because this stops a publish:\n  ${problems.join("\n  ")}`);
         }
-        if (hash !== choice.shown) {
+        if (hash !== when.shown) {
           throw new Refused(
             "nothing was changed: what there is to publish changed after you were shown it. Look at it again, then choose.",
           );
         }
       }
-      await setPublishesWhen(meDir, choice.publish);
+      if (when !== undefined) await setPublishesWhen(meDir, when.publish);
+      if (privateImageBytes !== undefined) await setPrivateImageBytes(meDir, privateImageBytes);
     });
     return statusOf(paths);
   },

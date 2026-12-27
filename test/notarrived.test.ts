@@ -70,7 +70,7 @@ test("what was removed or replaced after a push failed is never sent", async () 
   await editOwnItem(me, identity, published.id, { body: bytes("bad edit") });
   const kept = await writeOwnItem(me, identity, { body: bytes("kept") });
   await failedPublish(user);
-  await removeOwnItem(me, identity.publicKey, gone.id);
+  await removeOwnItem(me, identity, gone.id);
   fs.rmSync(path.join(me, identity.publicKey, published.id, "2.txt"));
   await writeOwnItem(me, identity, { body: bytes("new") });
 
@@ -100,7 +100,7 @@ test("with everything in it removed, a commit that did not arrive is dropped, an
   const before = onHost(user);
   const key = await writeOwnItem(user.me, user.identity, { body: bytes("regretted") });
   await failedPublish(user);
-  await removeOwnItem(user.me, user.identity.publicKey, key.id);
+  await removeOwnItem(user.me, user.identity, key.id);
   const { pushed, state } = await publish(user.me, user.keyFile);
   assert.deepEqual([pushed, state.changes, state.unpushed], [false, [], 0]);
   assert.deepEqual([head(user.me), onHost(user)], [before, before]);
@@ -111,7 +111,7 @@ test("a commit that did arrive stays, and what was removed since is a commit aft
   const key = await writeOwnItem(user.me, user.identity, { body: bytes("x") });
   const sent = await failedPublish(user);
   arrives(user, sent);
-  await removeOwnItem(user.me, user.identity.publicKey, key.id);
+  await removeOwnItem(user.me, user.identity, key.id);
   await publish(user.me, user.keyFile);
   assert.equal(git(user.url, "rev-parse", "main^").trim(), sent);
   assert.ok(!remoteFiles(user.url, user.me).some((f) => f.includes(key.id)));
@@ -129,7 +129,7 @@ for (const only of [undefined, "profile"] as const) {
     const user = await setUpUser("philLapsley");
     const key = await writeOwnItem(user.me, user.identity, { body: bytes("x") });
     const left = await failedPublish(user);
-    await removeOwnItem(user.me, user.identity.publicKey, key.id);
+    await removeOwnItem(user.me, user.identity, key.id);
     await updateOwnProfile(user.me, user.identity, { bio: "new" });
     const host = cutOff(user, true);
     await assert.rejects(
@@ -167,7 +167,7 @@ test("a commit that arrives after it was replaced is kept, and what replaced it 
   const user = await setUpUser("philLapsley");
   const key = await writeOwnItem(user.me, user.identity, { body: bytes("late") });
   const late = await failedPublish(user);
-  await removeOwnItem(user.me, user.identity.publicKey, key.id);
+  await removeOwnItem(user.me, user.identity, key.id);
   await writeOwnItem(user.me, user.identity, { body: bytes("next") });
   await failedPublish(user);
   arrives(user, late);
@@ -197,7 +197,7 @@ test("the profile takes what an earlier publish had along, without what was remo
   const gone = await writeOwnItem(me, identity, { body: bytes("regretted") });
   const kept = await writeOwnItem(me, identity, { body: bytes("kept") });
   await failedPublish(user);
-  await removeOwnItem(me, identity.publicKey, gone.id);
+  await removeOwnItem(me, identity, gone.id);
   const waits = await writeOwnItem(me, identity, { body: bytes("waits") });
   // With no change to the profile, as "Try again" does.
   await publishProfile(me, keyFile);

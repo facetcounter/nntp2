@@ -5,6 +5,7 @@
 # A command prompt needs CRLF in a .cmd file.
 *.cmd text eol=crlf
 
-# Signed files, and the image one of them names. Git must never change a byte.
+# Signed files, the image one of them names, and a sealed file. Git must never change a byte.
 # This comes last, so that it wins over the lines above.
 test/formats/** -text
+test/sealed/** -text

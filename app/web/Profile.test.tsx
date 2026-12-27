@@ -398,21 +398,22 @@ describe("your profile", () => {
   });
 
   test("with no origin there is nothing to copy, and it says why", () => {
-    const { stage, publishes, meDir, keyFile, shell, profile } = status();
+    const { stage, publishes, privateImageBytes, meDir, keyFile, shell, profile } = status();
     serve();
-    show(<Profile status={{ stage, publishes, meDir, keyFile, shell, profile: profile! }} />);
+    show(<Profile status={{ stage, publishes, privateImageBytes, meDir, keyFile, shell, profile: profile! }} />);
     expect(screen.queryByRole("button", { name: "Copy my connection info" })).toBeNull();
     expect(screen.getByText(/so no one can add you as a connection yet/)).toBeDefined();
   });
 
   test("with only an SSH address there is nothing to copy, and the commands that give people one are shown", () => {
-    const { stage, publishes, meDir, keyFile, shell, profile } = status();
+    const { stage, publishes, privateImageBytes, meDir, keyFile, shell, profile } = status();
     serve();
     const { container } = show(
       <Profile
         status={{
           stage,
           publishes,
+          privateImageBytes,
           meDir,
           keyFile,
           shell,

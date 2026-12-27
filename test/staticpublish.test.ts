@@ -44,7 +44,7 @@ test("a post, an edit, an image and a removal are published to a directory, and 
   await pulled();
 
   await editOwnItem(me, identity, first.id, { body: new TextEncoder().encode("Hello again") });
-  await removeOwnItem(me, key, photo.id);
+  await removeOwnItem(me, identity, photo.id);
   const image = inFolder(key).find((f) => f.startsWith("files/"))!;
   host.steps = [];
   await publish(me, keyFile);

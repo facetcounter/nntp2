@@ -311,3 +311,36 @@ test("two publishes at the same moment, as of the app and a command, both work",
   assert.equal(items(user), 2);
   assert.equal((await publishState(me, keyFile)).changes.length, 0);
 });
+
+test("the limit for a private image is 500,000 until the user sets another, and anything else counts as that", async () => {
+  const user = await setUpUser("brianKantor");
+  const paths = pathsOf(user);
+  const limit = async () => (await run(identityShow, paths)).privateImageBytes;
+  assert.equal(await limit(), 500_000);
+  const setting = "nntp2.privateImageBytes";
+  for (const good of [262_144, 5_000_000]) {
+    assert.equal((await run(repositorySet, paths, { privateImageBytes: good })).privateImageBytes, good);
+    assert.equal(git(user.me, "config", "--local", setting).trim(), String(good));
+  }
+  for (const bad of ["262143", "5000001", "many", "", "1e6", "-500000", "300000.5", "0x50000"]) {
+    git(user.me, "config", setting, bad);
+    assert.equal(await limit(), 500_000, bad);
+  }
+  for (const bad of [262_143, 5_000_001, 300_000.5, "300000", null]) {
+    assert.throws(() => repositorySet.input({ privateImageBytes: bad }), /whole number from 262144 to 5000000/);
+  }
+
+  // It is no yes to anything else, and the two can be set together.
+  await choose(paths);
+  assert.equal((await run(repositorySet, paths, { privateImageBytes: 300_000 })).publishes, "at-once");
+  const both = await run(repositorySet, paths, { publish: "on-demand", privateImageBytes: 500_000 });
+  assert.deepEqual([both.publishes, both.privateImageBytes], ["on-demand", 500_000]);
+
+  const set = nntp2(paths, "repository", "set", "--private-image-bytes", "400000");
+  assert.deepEqual([set.status, set.err], [0, ""]);
+  assert.match(set.out, /up to 400000 bytes/);
+  assert.equal(await limit(), 400_000);
+  assert.equal(nntp2(paths, "repository", "set", "--private-image-bytes", "lots").status, 2);
+  assert.equal(nntp2(paths, "repository", "set").status, 2);
+  assert.deepEqual((await publishState(user.me, user.keyFile)).changes, [], "it is never published");
+});

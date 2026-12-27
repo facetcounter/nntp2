@@ -17,7 +17,7 @@ test("a discard after an upload that was cut short keeps what arrived", async ()
   const { me, keyFile, key } = user;
   const old = await post(user, "Old");
   await publish(me, keyFile);
-  await removeOwnItem(me, key, old.id);
+  await removeOwnItem(me, user.identity, old.id);
   const arrived = await post(user, "Arrived");
   host.before = (step) => {
     if (step.startsWith("delete")) throw new Error("the disk is full");

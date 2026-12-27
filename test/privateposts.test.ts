@@ -3,21 +3,25 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { readItem } from "../src/item.ts";
+import { imageKind } from "../src/image.ts";
+import { readItem, writeItem } from "../src/item.ts";
 import { PRIVATE_WARNING, sectionOf, whoCanRead } from "../src/privacy.ts";
 import { isSealed } from "../src/private.ts";
 import { writeProfile } from "../src/profile.ts";
+import { encryptionOf } from "../src/seal.ts";
 import { connectionCreate, connectionPull } from "../src/verbs/connection.ts";
 import { feedShow } from "../src/verbs/feed.ts";
+import { fileGet, fileRemove } from "../src/verbs/file.ts";
 import { itemEdit, itemRemove } from "../src/verbs/item.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
-import { repositoryChanges, repositoryPublish, repositoryVerify } from "../src/verbs/repository.ts";
-import { type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
+import { repositoryChanges, repositoryPublish, repositorySet, repositoryVerify } from "../src/verbs/repository.ts";
+import { NotFound, type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
 import type { ItemView, ThreadView } from "../src/views.ts";
 import { git, newUser, tempDir } from "./helpers.ts";
-import { IMAGES } from "./images.ts";
+import { IMAGES, SECRET, SVG, TAGGED } from "./images.ts";
+import { bytesOf, noise } from "./pictures.ts";
 
 const run = async <Input, Result>(verb: Verb<Input, Result>, { paths }: Person, given: unknown = {}): Promise<Result> =>
   verb.run(paths, verb.input(given));
@@ -222,8 +226,8 @@ test("choosing readers is refused when it cannot do what was asked", async () =>
   await refused({ to: "brianKantor" }, /must be a list/);
   await refused({ to: [""] }, /must be a list/);
   await refused({ private: "yes" }, /true or false/);
-  const images = [{ data: Buffer.from(IMAGES.png).toString("base64"), alt: "a square" }];
-  await refused({ private: true, images }, /cannot have images yet/);
+  const images = [{ data: Buffer.from(SVG).toString("base64"), alt: "a square" }];
+  await refused({ private: true, images }, /not a JPEG, PNG, GIF or WebP image/);
 
   // Brian's profile, as an nntp2 from before this would sign it, then with a key that nothing can be sealed to.
   const copy = path.join(phil.paths.connectionsDir, "brianKantor", brian.key, "profile.txt");
@@ -307,6 +311,15 @@ test("a commit that was not pushed counts where its files do", async () => {
   assert.deepEqual(await counts(), [0, 0, 0]);
 });
 
+test("a commit with only a private post and its picture counts as private alone", async () => {
+  const [phil] = await threePeople();
+  git(phil.paths.meDir, "remote", "set-url", "--push", "origin", "/nowhere");
+  await run(postCreate, phil, { text: "Look", images: [image(IMAGES.png)], private: true });
+  await assert.rejects(publish(phil), /push failed/);
+  const { unpushed, unpushedPublic, unpushedPrivate } = await run(repositoryChanges, phil);
+  assert.deepEqual([unpushed, unpushedPublic, unpushedPrivate], [1, 0, 1]);
+});
+
 test("a private file that is damaged stops neither the feed nor anyone else's posts", async () => {
   const [phil, brian] = await threePeople();
   const bad = await run(postCreate, phil, { text: "Damaged later", to: ["brianKantor"] });
@@ -328,4 +341,229 @@ test("every private item in a tree is one that anyone can check and nobody else 
   const item = await readItem(new Uint8Array(fs.readFileSync(path.join(phil.paths.meDir, `${key}.txt`))));
   assert.ok(isSealed(item));
   assert.match(PRIVATE_WARNING, /^Only the people you chose can open this\./);
+});
+
+// Images.
+
+const image = (bytes: Uint8Array, alt = "a cat") => ({ data: Buffer.from(bytes).toString("base64"), alt });
+/** The names in the user's own `files/`. */
+const filesOf = (who: Person): string[] => {
+  const dir = path.join(who.paths.meDir, who.key, "files");
+  return fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
+};
+/** The version `key`, opened by `who`, from the repository of `from`. */
+const opened = async (key: string, from: Person, who: Person) =>
+  readItem(
+    new Uint8Array(fs.readFileSync(path.join(from.paths.meDir, `${key}.txt`))),
+    undefined,
+    await encryptionOf(who.identity),
+  );
+/** What `file get` takes for the file `name` of the version `key`. */
+const wanted = (key: string, name: string) => {
+  const [author, ...item] = key.split("/");
+  return { author, name, item: item.join("/") };
+};
+const notFound = (run: Promise<unknown>) => assert.rejects(run, NotFound);
+
+test("Brian sees the picture in a private post, Phil sees nothing, and nothing in the open says what it is", async () => {
+  const [phil, brian, tester] = await threePeople();
+  const { raw, clean } = TAGGED.jpg;
+  const post = await run(postCreate, tester, { text: "Look", images: [image(raw)], to: ["brianKantor"] });
+  const [name, ...more] = filesOf(tester);
+  assert.match(name!, /^[0-9a-f]{64}\.sealed$/);
+  assert.deepEqual(more, []);
+  const changes = (await run(repositoryChanges, tester)).changes;
+  assert.deepEqual(changes.map((c) => [c.what, c.private]).sort(), [
+    ["a private file", true],
+    ["a private item", true],
+  ]);
+  await send(tester, phil, brian);
+  const { unpushed, changes: left } = await run(repositoryChanges, tester);
+  assert.deepEqual([unpushed, left], [0, []]);
+
+  const got = itemsIn(await threads(brian))[0]!;
+  assert.deepEqual([got.text, got.files], [`Look\n\n![a cat](files/${name})\n`, [name]]);
+  for (const who of [tester, brian]) {
+    assert.deepEqual(Buffer.from(await run(fileGet, who, wanted(post.key, name!))), Buffer.from(clean));
+  }
+  assert.deepEqual(await threads(phil), []);
+  await notFound(run(fileGet, phil, wanted(post.key, name!)));
+  // Phil can check it all the same.
+  for (const c of (await run(repositoryVerify, phil)).connections) assert.deepEqual(c.problems, []);
+
+  // Neither the key, nor the description, nor a byte of the picture is anywhere but in the sealed parts.
+  const key = (await opened(post.key, tester, brian)).fileKeys!.get(name!)!;
+  assert.match(key, /^[0-9a-f]{64}$/);
+  assert.equal(JSON.stringify(await run(feedShow, brian)).includes(key), false, "the page never gets the key");
+  const index = fs.readFileSync(path.join(tester.paths.meDir, tester.key, "index.json"), "utf8");
+  assert.ok(index.includes(name!));
+  const picture = Buffer.from(clean.slice(100, 140));
+  for (const who of [phil, brian, tester]) {
+    for (const dir of [who.paths.meDir, who.paths.connectionsDir]) {
+      for (const bytes of everything(dir)) {
+        for (const secret of [key, Buffer.from(key, "hex"), "a cat", SECRET, picture])
+          assert.ok(!bytes.includes(secret));
+      }
+    }
+  }
+  assert.doesNotMatch(git(tester.paths.meDir, "log", "--format=%B"), /[0-9a-f]{64}|cat|image/);
+});
+
+test("file get opens a picture only for the post that names it", async () => {
+  const [phil, brian] = await threePeople();
+  const both = { images: [image(IMAGES.png)], to: ["brianKantor"] };
+  const one = await run(postCreate, phil, { text: "One", ...both });
+  const two = await run(postCreate, phil, { text: "Two", ...both });
+  assert.equal(filesOf(phil).length, 2, "the same picture is two files, which nobody can tell");
+  await send(phil, brian);
+  const [name] = (await opened(one.key, phil, brian)).files;
+  await run(fileGet, brian, wanted(one.key, name!));
+  await notFound(run(fileGet, brian, wanted(two.key, name!)));
+  await notFound(run(fileGet, brian, wanted(one.key.replace(/1$/, "2"), name!)));
+  const { author } = wanted(one.key, name!);
+  assert.throws(() => fileGet.input({ author, name }), NotFound);
+  assert.throws(() => fileGet.input({ author, name, item: one.key.split("/")[1] }), NotFound, "it needs the version");
+  assert.throws(() => fileGet.input({ author, name, item: "../../identity.key/1" }), NotFound);
+  const plain = `${"a".repeat(64)}.png`;
+  assert.throws(() => fileGet.input({ author, name: plain, item: one.key.split("/").slice(1).join("/") }), Refused);
+});
+
+test("a sealed file that is missing, changed, or no image leaves the post as it is", async () => {
+  const [phil, brian] = await threePeople();
+  const post = await run(postCreate, phil, { text: "Look", images: [image(IMAGES.png)], to: ["brianKantor"] });
+  await send(phil, brian);
+  const [name] = filesOf(phil);
+  const file = path.join(brian.paths.connectionsDir, "philLapsley", phil.key, "files", name!);
+  const good = fs.readFileSync(file);
+  const missing = async () => {
+    await notFound(run(fileGet, brian, wanted(post.key, name!)));
+    const [shown] = itemsIn(await threads(brian));
+    assert.match(shown!.text!, /!\[a cat\]/);
+  };
+  const changed = Buffer.from(good);
+  changed[70]! ^= 1;
+  fs.writeFileSync(file, changed);
+  await missing();
+  const { connections } = await run(repositoryVerify, brian);
+  assert.match(connections.find((c) => c.problems.length > 0)!.problems[0]!.reason, /do not match its name/);
+  fs.rmSync(file);
+  await missing();
+
+  // Its author's tool named it with another key, so it is whole and does not open.
+  const wrong = await writeItem(phil.identity, {
+    body: new TextEncoder().encode("Mine"),
+    readers: [],
+    files: [name!],
+    fileKeys: new Map([[name!, "0".repeat(64)]]),
+  });
+  const { id } = wrong.key;
+  fs.mkdirSync(path.join(phil.paths.meDir, phil.key, id));
+  fs.writeFileSync(path.join(phil.paths.meDir, phil.key, id, "1.txt"), wrong.raw);
+  await notFound(run(fileGet, phil, wanted(`${phil.key}/${id}/1`, name!)));
+  await run(fileGet, phil, wanted(post.key, name!));
+});
+
+test("an edit keeps the file and its key, and a file goes only with the last version that names it", async () => {
+  const [phil, brian] = await threePeople();
+  const post = await run(postCreate, phil, { text: "Look", images: [image(IMAGES.png)], to: ["brianKantor"] });
+  const [name] = filesOf(phil);
+  const [first] = itemsIn(await threads(phil));
+  const edit = await run(itemEdit, phil, { ref: post.key, text: `Look again\n\n${first!.text!}` });
+  assert.deepEqual(filesOf(phil), [name]);
+  assert.deepEqual((await opened(edit.key, phil, phil)).fileKeys, (await opened(post.key, phil, phil)).fileKeys);
+  await send(phil, brian);
+  await run(fileGet, brian, wanted(edit.key, name!));
+
+  await run(itemRemove, phil, { ref: post.key });
+  assert.deepEqual(filesOf(phil), [name], "version 2 names it");
+  assert.deepEqual((await run(repositoryChanges, phil)).problems, []);
+  const bare = await run(itemEdit, phil, { ref: edit.key, text: "No picture now" });
+  assert.deepEqual((await opened(bare.key, phil, phil)).files, []);
+  assert.deepEqual(filesOf(phil), [name]);
+  await run(itemRemove, phil, { ref: post.key.slice(0, -2) });
+  assert.deepEqual(filesOf(phil), []);
+  const { changes, problems } = await run(repositoryChanges, phil);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(
+    new Set(changes.map((c) => `${c.kind}: ${c.what}, ${c.private}`)),
+    new Set(["removed: a private file, true", "removed: a private item, true"]),
+  );
+});
+
+test("removing another post leaves the picture of a private one", async () => {
+  const [phil] = await threePeople();
+  await run(postCreate, phil, { text: "Look", images: [image(IMAGES.png)], private: true });
+  const open = await run(postCreate, phil, { text: "Open", images: [image(IMAGES.gif)] });
+  const other = await run(postCreate, phil, { text: "Mine", images: [image(IMAGES.png)], private: true });
+  assert.equal(filesOf(phil).length, 3);
+  for (const { key } of [open, other]) await run(itemRemove, phil, { ref: key });
+  assert.equal(filesOf(phil).length, 1);
+  assert.deepEqual((await run(repositoryChanges, phil)).problems, []);
+});
+
+test("a sealed file that nothing names stops a publish, and is never called unused while a private item is closed", async () => {
+  const [phil, brian] = await threePeople();
+  const post = await run(postCreate, phil, { text: "Look", images: [image(IMAGES.png)], private: true });
+  const [name] = filesOf(phil);
+  await assert.rejects(run(fileRemove, phil, { name }), /a post of yours uses that file/);
+  // As if the save was cut short before the post was written.
+  fs.rmSync(path.join(phil.paths.meDir, post.key.slice(0, -2)), { recursive: true });
+  const { problems, removable } = await run(repositoryChanges, phil);
+  assert.deepEqual(problems, [`${phil.key}/files/${name}: no post of yours uses this file. Delete the file.`]);
+  assert.deepEqual(
+    removable.map((r) => r.ref),
+    [name],
+  );
+  await assert.rejects(publish(phil), /no post of yours uses this file/);
+
+  // One of the user's own that does not open for them: another tool sealed it without its author.
+  const { raw, key } = await writeItem(phil.identity, { body: new TextEncoder().encode("x"), readers: [] });
+  const theirs = await writeItem(brian.identity, { body: new TextEncoder().encode("x"), readers: [] });
+  const cut = (bytes: Uint8Array) => Buffer.from(bytes).indexOf("\n\n") + 2;
+  const signed = new Uint8Array(
+    Buffer.concat([raw.slice(raw.indexOf(10) + 1, cut(raw)), theirs.raw.slice(cut(theirs.raw))]),
+  );
+  const sig = new TextEncoder().encode(`sig: ${await phil.identity.sign(signed)}\n`);
+  const closed = path.join(phil.paths.meDir, phil.key, key.id);
+  fs.mkdirSync(closed);
+  fs.writeFileSync(path.join(closed, "1.txt"), Buffer.concat([sig, signed]));
+  const now = await run(repositoryChanges, phil);
+  assert.deepEqual(now.removable, []);
+  assert.match(now.problems.join(), /Put the posts that cannot be read right first/);
+  await assert.rejects(run(fileRemove, phil, { name }), /cannot be read could use it/);
+
+  fs.rmSync(closed, { recursive: true });
+  assert.deepEqual((await run(fileRemove, phil, { name })).problems, []);
+  assert.deepEqual(filesOf(phil), []);
+});
+
+test("a picture over the limit is made smaller in a private post, and in nothing else", async () => {
+  const [phil] = await threePeople();
+  const large = await bytesOf(noise(1600, 1200).jpeg({ quality: 95 }));
+  assert.ok(large.length > 1_000_000);
+  const stored = async (given: object) => {
+    const before = new Set(filesOf(phil));
+    const { key } = await run(postCreate, phil, { text: "Look", ...given });
+    const [name] = filesOf(phil).filter((f) => !before.has(f));
+    const size = fs.statSync(path.join(phil.paths.meDir, phil.key, "files", name!)).size;
+    const input = name!.endsWith(".sealed") ? wanted(key, name!) : { author: phil.key, name };
+    return { size, shown: await run(fileGet, phil, input) };
+  };
+  const secret = await stored({ images: [image(large)], private: true });
+  assert.equal(secret.size, 524_304);
+  assert.equal(imageKind(secret.shown), "jpg");
+  assert.ok(secret.shown.length <= 500_000);
+
+  const small = await stored({ images: [image(IMAGES.gif)], private: true });
+  assert.equal(small.size, 262_160);
+  assert.deepEqual(Buffer.from(small.shown), Buffer.from(IMAGES.gif), "one under the limit is as it was");
+
+  const open = await stored({ images: [image(large)] });
+  assert.equal(open.shown.length, open.size);
+  assert.ok(open.size > 1_000_000);
+
+  assert.equal((await run(repositorySet, phil, { privateImageBytes: 1_000_000 })).privateImageBytes, 1_000_000);
+  const raised = await stored({ images: [image(large)], private: true });
+  assert.equal(raised.size, 1_048_592);
+  assert.ok(raised.shown.length > 500_000);
 });

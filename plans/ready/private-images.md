@@ -130,7 +130,12 @@ file, and the scaler is for Node only.
 2. It aims just under the limit: it looks for the largest scale whose JPEG
    fits, in at most eight tries, and stops at one that pads to the same size
    as an image of exactly the limit would. Scaled pictures then share one
-   sealed size. It never makes a picture larger than it was.
+   sealed size. At the smallest limits, 262,144 and a little more, almost no
+   JPEG pads to that size and still fits. After the last try it then gives the
+   best one that fits, which is sealed as 262,160 bytes and not 524,304. The
+   same holds just over any other step of the padding. A picture that fits at
+   its full size is not scaled, and can be sealed smaller too. It never makes a
+   picture larger than it was.
 3. It throws `ImageError` for a file it cannot read, and for one that does
    not fit at any scale.
 
@@ -309,6 +314,18 @@ The stub private-offers, which is being added on another branch, would come
 after this plan: an offer has a picture.
 
 ## Steps
+
+The plan is built in two stages, each on its own branch and in its own pull
+request:
+
+1. Stage 1a, on `private-images`: steps 1 to 10 and 12, and item 1 of "Docs and
+   skills", which is the format. It is the code under the app and the commands.
+2. A later stage: step 11, and items 2 to 7 of "Docs and skills". Until it is
+   built, the page still refuses images in a private post, and shows the
+   description where another tool or the command put one.
+
+The plan stays in `ready/` until both are merged, and its "Result" is written
+then.
 
 1. In `src/seal.ts`, add `sealFile(image)`, which makes the file key itself,
    pads with the floor of 262,144 and returns the key with the sealed bytes, and `openFile(key, bytes)`, which

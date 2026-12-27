@@ -43,6 +43,8 @@ const { readTree, readTrees } = await import("../src/tree.ts");
 const { troubleshoot } = await import("../src/troubleshoot.ts");
 const { feedOf } = await import("../src/verbs/feed.ts");
 const { git, publishedUser, newUser, tempDir } = await import("./helpers.ts");
+const { sealImage } = await import("../src/image.ts");
+const { sealFile } = await import("../src/seal.ts");
 const { IMAGES } = await import("./images.ts");
 
 const sha256 = (raw: Uint8Array) => createHash("sha256").update(raw).digest("hex");
@@ -369,4 +371,33 @@ test("files with no history give no time and nothing new, and only a connection 
   const feed = await feedOf({ meDir: phil.me, keyFile: phil.keyFile, connectionsDir });
   assert.deepEqual(feed.ghosts, { [key]: { latest: 0 } }, someone);
   await assert.rejects(makeCopy(tempDir("ghosts"), key, [host.location]), /reads only connections there/);
+});
+
+test("a sealed file is in the index, and is fetched and checked by its hash, also one over 5 MB", async (t) => {
+  t.after(() => instead.clear());
+  const host = await brian();
+  const save = (name: string, bytes: Uint8Array) => fs.writeFileSync(path.join(host.tree, "files", name), bytes);
+  const small = await sealImage(IMAGES.png);
+  save(small.name, small.bytes);
+  const { bytes } = await sealFile(new Uint8Array(4_500_000));
+  const large = `${sha256(bytes)}.sealed`;
+  assert.ok(bytes.length > 8_000_000);
+  save(large, bytes);
+  await index(host);
+  const listed = JSON.parse(fs.readFileSync(path.join(host.tree, "index.json"), "utf8")) as { files: string[] };
+  assert.deepEqual(listed.files, [small.name, large].sort());
+
+  const dir = tempDir("connections");
+  const changed = small.bytes.slice();
+  changed[5]! ^= 1;
+  const at = `${host.identity.publicKey}/files/${small.name}`;
+  instead.set(at, () => changed);
+  const one = await pull(dir, line(host));
+  assert.ok(one.files.includes(`files/${large}`));
+  assert.equal(one.files.includes(`files/${small.name}`), false, "it is not the file that its name says");
+  instead.clear();
+  const two = await pull(dir, line(host));
+  assert.ok(two.files.includes(`files/${small.name}`));
+  const { connections } = await verifyConnections(dir, [line(host)]);
+  assert.deepEqual(connections[0]!.problems, []);
 });

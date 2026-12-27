@@ -35,7 +35,7 @@ import { isSite, type TargetSettings } from "../targets/target.ts";
 import { ownChanges } from "../tree.ts";
 import type { Status } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
-import { publishesWhen } from "./choice.ts";
+import { PRIVATE_IMAGE_BYTES, privateImageBytes, publishesWhen } from "./choice.ts";
 import { committedKeys, ignoreKeyFile, loadKeyFile } from "./keyfile.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
 import { refuseOtherSite } from "./site.ts";
@@ -251,7 +251,14 @@ export async function claimDir(meDir: string, url: string): Promise<"created" | 
  */
 export async function ownStatus(meDir: string, keyFile: string): Promise<Status> {
   if (!(await exists(meDir)) || !isRepository(meDir)) {
-    return { stage: "no-repo", publishes: "on-demand", meDir, keyFile, shell: shellHere() };
+    return {
+      stage: "no-repo",
+      publishes: "on-demand",
+      privateImageBytes: PRIVATE_IMAGE_BYTES,
+      meDir,
+      keyFile,
+      shell: shellHere(),
+    };
   }
   const origin = remoteUrl(meDir);
   const location = origin === undefined ? undefined : publicAddress(origin);
@@ -259,6 +266,7 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
   const target = origin !== undefined && isStatic(origin) ? settingsOf(meDir) : undefined;
   const base = {
     publishes: publishesWhen(meDir),
+    privateImageBytes: privateImageBytes(meDir),
     meDir,
     keyFile,
     shell: shellHere(),

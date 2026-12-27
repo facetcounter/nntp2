@@ -52,7 +52,7 @@ export function signed(request: Request, region: string, key: S3Key, at: Date, s
   };
 }
 
-/** How long one request may take, in milliseconds. A file is 5 MB at most, and several go at once. */
+/** How long one request may take, in milliseconds. A file is 8 MB at most, and several go at once. */
 const LONGEST = 10 * 60_000;
 /** How long to wait before each time that a request is tried again, in milliseconds. */
 const AGAIN = [500, 2000, 5000];
