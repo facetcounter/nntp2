@@ -145,9 +145,8 @@ fi
 run() {
   local name=$1 port=$2 server=(app/server.ts)
   shift 2
-  # The copy has no .env, so it is given this one's.
   case " ${newer[*]-} " in
-    *" $name "*) server=(--env-file-if-exists="$here/.env" "$trial/app/server.ts") ;;
+    *" $name "*) server=("$trial/app/server.ts") ;;
   esac
   ( cd "$here" && env "$@" PORT="$port" "${node[@]}" "${server[@]}" 2>&1 ) |
     while IFS= read -r line; do printf '[%s] %s\n' "$name" "$line"; done &

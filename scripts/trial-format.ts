@@ -15,11 +15,13 @@ if (dir === undefined || extra.length > 0 || fs.readdirSync(dir).length > 0) {
   process.exit(2);
 }
 
-// `.env` is not copied: a secret stays in one place.
 for (const name of ["app", "src", "config", "package.json"]) {
   fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true });
 }
 fs.symlinkSync(path.join(root, "node_modules"), path.join(dir, "node_modules"));
+// A link, also when there is no `.env` yet: a secret stays in one place, and a
+// sign-in that the trial keeps is still there when the copy is deleted.
+fs.symlinkSync(path.join(root, ".env"), path.join(dir, ".env"));
 
 const changesets = path.join(dir, "src/changesets");
 fs.renameSync(path.join(changesets, "index.ts"), path.join(changesets, "released.ts"));
