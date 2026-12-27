@@ -150,6 +150,27 @@ test("someone who moved twice is followed one place at a time", async () => {
   assert.equal((await run(connectionMove, paths, { name: "phil" })).connections[0]!.moved, undefined);
 });
 
+test("following someone leaves the copy alone when another connection has its name in other letters", async () => {
+  const { brian, phil, paths, copy, profile } = await brianReadsPhil();
+  const place = newPlace();
+  await sign(phil, { handle: "philLapsley", location: place }, phil.url, place);
+  await run(connectionPull, paths);
+  // On some disks both names are one folder, and the copy in it may be the other's.
+  const now = await profile();
+  const other = await publishedUser("philLapsley");
+  const line: Connection = {
+    publicKey: other.identity.publicKey,
+    type: "pull",
+    location: other.url,
+    alias: "PHIL",
+    others: [],
+  };
+  await writeOwnProfile(brian.me, brian.identity, { ...now, connections: [...now.connections, line] });
+  await run(connectionMove, paths, { name: phil.identity.publicKey });
+  assert.equal((await profile()).connections[0]!.location, place, "the line has the new address");
+  assert.equal(git(copy, "config", "remote.origin.url").trim(), phil.url);
+});
+
 test("the same address in another form is not a move", async () => {
   const { brian, phil, paths, profile } = await brianReadsPhil();
   await sign(phil, { location: "https://github.com/philLapsley/philLapsley-nntp2.git" }, phil.url);
