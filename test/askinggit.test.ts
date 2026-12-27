@@ -20,7 +20,7 @@ import {
 } from "../src/git.ts";
 import { emptyRepo, git, tempDir } from "./helpers.ts";
 
-const OWN_FILES = ["nntp2-lock", "nntp2-sending", "nntp2-stopped"];
+const OWN_FILES = ["nntp2-lock", "nntp2-repairing", "nntp2-sending", "nntp2-stopped"];
 
 /** A repository with a bare one as `origin`, and nothing committed. */
 function withOrigin(): string {

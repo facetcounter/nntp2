@@ -154,6 +154,51 @@ test("me/ is repaired, and work that is not published stays as it is", async () 
   assert.deepEqual(await failures(plainClone(user.url), publicKey), []);
 });
 
+/** What stops a repair of `me/`, by where it stops. Each returns what takes it away. */
+const STOPS = {
+  "before git reads the files again": (me: string) => {
+    const lock = path.join(me, ".git", "index.lock");
+    fs.writeFileSync(lock, "");
+    return () => fs.rmSync(lock);
+  },
+  "before a file is put back": (me: string) => {
+    // Git runs it once the index is written, so the next command of git's that writes one fails.
+    const hook = path.join(me, ".git", "hooks", "post-index-change");
+    fs.mkdirSync(path.dirname(hook), { recursive: true });
+    fs.writeFileSync(hook, "#!/bin/sh\n: > .git/index.lock\n", { mode: 0o755 });
+    return () => {
+      fs.rmSync(hook);
+      fs.rmSync(path.join(me, ".git", "index.lock"));
+    };
+  },
+};
+
+for (const [where, stop] of Object.entries(STOPS)) {
+  test(`a repair of me/ that is stopped ${where} is done by the next change`, async () => {
+    const user = await poster("brianKantor");
+    const { publicKey } = user.identity;
+    const { me, keyFile } = secondComputer(user);
+    const goOn = stop(me);
+    await assert.rejects(keepBytesOf(me, keyFile), /index\.lock/);
+    goOn();
+    assert.ok((await failures(me, publicKey)).includes(`${publicKey}/profile.txt`), "it was stopped before its end");
+
+    await keepBytesOf(me, keyFile);
+    assert.deepEqual(await failures(me, publicKey), []);
+    const other = secondComputer(user);
+    await keepBytesOf(other.me, other.keyFile);
+    const status = git(other.me, "status", "--porcelain");
+    assert.equal(git(me, "status", "--porcelain"), status, "as after a repair that nothing stopped");
+    assert.equal(fs.readFileSync(attributesOf(me), "utf8").split(LINE).length, 2, "the line is there once");
+
+    // It is done once. After that, what the user stages stays staged.
+    fs.writeFileSync(path.join(me, "notes.txt"), "mine\n");
+    git(me, "add", "notes.txt");
+    await keepBytesOf(me, keyFile);
+    assert.equal(git(me, "diff", "--cached", "--name-only"), "notes.txt\n");
+  });
+}
+
 test("files that verify are left alone, whether changed or new", async () => {
   const user = await poster("facetcounter");
   const { me, keyFile } = secondComputer(user);
