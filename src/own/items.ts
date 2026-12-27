@@ -321,6 +321,8 @@ export async function removeOwnFile(meDir: string, publicKey: string, name: stri
 }
 
 export interface ItemChange {
+  /** The version that was changed. It is refused when there is a newer one by now. Omit to change the latest. */
+  readonly from?: number | undefined;
   /** The new title. Omit to keep the title; `null` removes it. */
   readonly title?: string | null;
   readonly body: Uint8Array<ArrayBuffer>;
@@ -351,6 +353,12 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     const versions = tree.items.filter((item) => item.key.id === id);
     if (versions.length === 0) throw new Error(`you have no content ${id}`);
     const latest = versions.reduce((a, b) => (b.key.version > a.key.version ? b : a));
+    if (change.from !== undefined && change.from < latest.key.version) {
+      throw new Error(
+        `that is an edit of version ${change.from}, and there is a version ${latest.key.version} by now. Nothing was ` +
+          `saved. Keep a copy of your text, look at version ${latest.key.version}, and edit that one.`,
+      );
+    }
     if (isReaction(latest)) throw new Error("a reaction cannot be edited. Remove it and react again.");
     if (isAnswer(latest)) throw new Error("an answer cannot be edited. Answer again, or remove it.");
     if (isAcknowledgement(latest))

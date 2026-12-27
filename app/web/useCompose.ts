@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ChosenImage } from "./chosenImage.ts";
 import { useFeedBusy, usePost } from "./queries.ts";
 import { useReaders } from "./useReaders.ts";
@@ -18,6 +18,13 @@ export function useCompose(onPosted: () => void, draft?: Draft) {
   const [images, setImages] = useState<readonly ChosenImage[]>([]);
   const readers = useReaders(draft?.to);
   const post = usePost();
+  // `isPending` is as old as the last drawing of the page, and a second press can come before the next one.
+  const sending = useRef(false);
+  const [ended, setEnded] = useState(0);
+  // Only once the page is drawn without the post that was sent, or a press just before would send it again.
+  useLayoutEffect(() => {
+    sending.current = false;
+  }, [ended]);
   const busy = useFeedBusy();
   const empty = text.trim() === "" && images.length === 0;
   // Images are public files.
@@ -41,7 +48,8 @@ export function useCompose(onPosted: () => void, draft?: Draft) {
     canSend: !busy && !empty && !privateImages && images.every((i) => i.problem === undefined),
     /** Does nothing while the post is being saved: its button keeps the focus, and can be pressed. */
     send: () => {
-      if (post.isPending) return;
+      if (sending.current) return;
+      sending.current = true;
       post.mutate(
         {
           ...(title.trim() === "" ? {} : { title }),
@@ -58,6 +66,7 @@ export function useCompose(onPosted: () => void, draft?: Draft) {
             readers.reset();
             onPosted();
           },
+          onSettled: () => setEnded((n) => n + 1),
         },
       );
     },

@@ -66,6 +66,29 @@ test("nothing more is sent while it is saved, and then it is empty", async () =>
   await waitFor(() => expect(result.current.saving).toBe(false));
 });
 
+test("two presses before the page is drawn again send one post, and a refused one can be sent again", async () => {
+  vi.mocked(api.post).mockRejectedValueOnce(new Error("the disk is full")).mockResolvedValue(signed());
+  const { result, onPosted } = start();
+  act(() => result.current.setText("Hello"));
+  const twice = () =>
+    act(() => {
+      result.current.send();
+      result.current.send();
+    });
+  twice();
+  await waitFor(() => expect(result.current.error?.message).toBe("the disk is full"));
+  await waitFor(() => expect(result.current.saving).toBe(false));
+  expect(api.post).toHaveBeenCalledTimes(1);
+  twice();
+  await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(result.current.saving).toBe(false));
+  expect(api.post).toHaveBeenCalledTimes(2);
+  act(() => result.current.setText("Again"));
+  twice();
+  await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(2));
+  expect(api.post).toHaveBeenCalledTimes(3);
+});
+
 test("an image whose file was still being read when the post was sent stays", async () => {
   const answer = Promise.withResolvers<Awaited<ReturnType<typeof api.post>>>();
   vi.mocked(api.post).mockReturnValue(answer.promise);

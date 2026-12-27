@@ -76,7 +76,7 @@ export function Chosen(props: {
             loses detail, transparency and any animation.
           </Status>
         )}
-        {failed && <Status kind="failed">This browser could not make it smaller.</Status>}
+        <ErrorText error={failed ? new Error("This browser could not make it smaller.") : null} />
         <Actions>
           {image.problem === "too large" && <Act onClick={makeSmaller}>Make it smaller</Act>}
           <Act disabled={saving} onClick={onRemove}>

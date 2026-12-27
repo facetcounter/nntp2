@@ -122,12 +122,14 @@ export function App() {
         <main className="setup" tabIndex={-1}>
           <ErrorText error={error} />
           <UnusedBuckets />
-          {page === "preferences" ? (
-            <Preferences ready={false} />
-          ) : status !== undefined ? (
-            <Setup status={status} />
+          {page === "preferences" && <Preferences ready={false} />}
+          {status !== undefined ? (
+            // Hidden and not taken out, so that what was typed is still there after a look at the settings.
+            <div hidden={page === "preferences"}>
+              <Setup status={status} />
+            </div>
           ) : (
-            error === null && <Meta>Working out who you are…</Meta>
+            page !== "preferences" && error === null && <Meta>Working out who you are…</Meta>
           )}
           <Branch name={status?.branch} />
           {/* Also under an error: an update may be what puts it right. */}

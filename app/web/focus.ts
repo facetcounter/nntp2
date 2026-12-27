@@ -3,8 +3,9 @@ import { useLayoutEffect, useRef } from "react";
 
 /**
  * For a panel that opens in the page: `box` gets the focus when it opens, and
- * `opener`, the button that opened it, gets it back when it closes. The button
- * may be out of the page while the panel is open.
+ * `opener`, the button that opened it, gets it back when it closes, unless the
+ * user has gone on to something else. The button may be out of the page while
+ * the panel is open.
  */
 export function usePanelFocus<Box extends HTMLElement>(open: boolean) {
   const opener = useRef<HTMLButtonElement>(null);
@@ -13,7 +14,9 @@ export function usePanelFocus<Box extends HTMLElement>(open: boolean) {
   useLayoutEffect(() => {
     if (was.current === open) return;
     was.current = open;
-    (open ? box.current : opener.current)?.focus();
+    if (open) box.current?.focus();
+    // What had it is out of the page by now, or in a panel that is only hidden.
+    else moveFocus(document.activeElement?.closest("[hidden]") ?? null, opener.current);
   }, [open]);
   return { opener, box };
 }
