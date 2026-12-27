@@ -35,8 +35,11 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    `connect` replaces a stray that has the name it needs. Compare names
    without case before deleting, because on some disks `Phil` and `phil`
    are one folder. Only `POST` routes and commands that fetch delete
-   strays. `disconnect` is the one place that deletes a connection's copy,
-   and only the copy of the connection it removes, after the line is gone.
+   strays. A fetch holds no lock, so `connection pull` reads the profile again
+   when it ends, and lists from that: otherwise someone added meanwhile would
+   be shown as a stray. `disconnect` is the one place that deletes a
+   connection's copy, and only the copy of the connection it removes, after the
+   line is gone.
    It leaves a copy that a connection still in the profile uses.
    `src/config.ts` refuses a connections directory that is, contains or is
    inside `me/` or the code, or that contains the key file, because a fetch
