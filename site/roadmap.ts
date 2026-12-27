@@ -114,6 +114,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "imitated-app-text": "Writing and reading",
   events: "Groups and community",
   "private-events": "Groups and community",
+  "private-memory": "Privacy",
   calendar: "Groups and community",
   offers: "Groups and community",
   "scheduled-offers": "Groups and community",
