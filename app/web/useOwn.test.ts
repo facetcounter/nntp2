@@ -41,6 +41,21 @@ test("an edit of the version shown stays open until it is saved, and when it is 
   await waitFor(() => expect(result.current.mode).toBe("view"));
 });
 
+test("an edit is of the version it was opened on, also when a newer one arrives meanwhile", async () => {
+  const actions = feedActions();
+  let shown = mine;
+  const { result, rerender } = run(() => useOwn(shown, true, actions));
+  act(() => result.current.edit());
+  shown = { ...mine, key: `${ME}/mine/3`, text: "Newer" };
+  rerender();
+  await settle(() => result.current.save());
+  expect(actions.edit).toHaveBeenLastCalledWith(`${ME}/mine/2`, { title: "Hello", text: "All" });
+  act(() => result.current.cancel());
+  act(() => result.current.edit());
+  await settle(() => result.current.save());
+  expect(actions.edit).toHaveBeenLastCalledWith(`${ME}/mine/3`, { title: "Hello", text: "Newer" });
+});
+
 test("it is being saved while an edit of the same item is", () => {
   const { result, actions } = start();
   expect(result.current.saving).toBe(false);

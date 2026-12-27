@@ -10,7 +10,7 @@ import { isOffer } from "../offers.ts";
 import { MOTION_REMOVED } from "../privacy.ts";
 import type { Profile } from "../profile.ts";
 import { formatRef, type Ref } from "../ref.ts";
-import { editOwnItem, removeOwnItem, removeOwnVersion } from "../own/items.ts";
+import { editOwnItem, type ItemChange, removeOwnItem, removeOwnVersion } from "../own/items.ts";
 import { sentOf } from "../own/host.ts";
 import { encryptionOf } from "../seal.ts";
 import { readVersions } from "../tree.ts";
@@ -60,12 +60,17 @@ const castName = (item: Item | undefined) =>
   item === undefined ? undefined : isVote(item) ? "vote" : isResult(item) ? "signature under a result" : undefined;
 
 /** Signs the next version of a message, for the whole group or not at all, with where each person in it is now. */
-async function editMessage(paths: Paths, identity: Identity, message: Item, text: string): Promise<Signed> {
+async function editMessage(
+  paths: Paths,
+  identity: Identity,
+  message: Item,
+  change: Pick<ItemChange, "from" | "body">,
+): Promise<Signed> {
   const people = [identity.publicKey, ...(message.to ?? [])];
   const circle = await circleOf(paths);
   refuseStopped(circle, await groupWith(circle, people));
-  const change = { ...(await envelopeOf(paths, circle, people)), body: new TextEncoder().encode(text) };
-  const key = await refusing(editOwnItem(paths.meDir, identity, message.key.id, change));
+  const envelope = await envelopeOf(paths, circle, people);
+  const key = await refusing(editOwnItem(paths.meDir, identity, message.key.id, { ...envelope, ...change }));
   return { key: formatRef(key), feed: await feedOf(paths), ...(await groupsNow(paths)) };
 }
 
@@ -79,6 +84,8 @@ interface EditedItem {
 }
 
 /**
+ * With a version in `ref`, refuses when there is a newer one: whoever wrote
+ * the text has not seen that. Without one, it is an edit of the latest.
  * Without a title it stays as it was, and an empty one removes it. What is
  * private keeps its readers. If one of them cannot be reached now, this
  * refuses and names them, unless `leaveOut` says to sign it without them. A
@@ -141,7 +148,7 @@ export const itemEdit = defineVerb<EditedItem, Signed>({
       }
       if (title !== undefined) throw new Refused("a message has no title");
       await refuseLinks(paths, user, text, true);
-      return editMessage(paths, user.identity, message, text);
+      return editMessage(paths, user.identity, message, { from: ref.version, body: new TextEncoder().encode(text) });
     }
     const who = await sameReaders(paths, user, { author: user.identity.publicKey, id: ref.id });
     await refuseLinks(paths, user, text, who.readers !== undefined);
@@ -152,6 +159,7 @@ export const itemEdit = defineVerb<EditedItem, Signed>({
       );
     }
     const change = {
+      from: ref.version,
       ...(title === undefined ? {} : { title: title === "" ? null : title }),
       body: new TextEncoder().encode(text),
       ...(ends === undefined ? {} : { ends }),

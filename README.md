@@ -1628,7 +1628,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    versions, the `type` and every `ref`, each image that the new text still
    shows, and the title unless you give `--title`; `--title ""` removes it.
    The text comes from `-m` or standard input. A reaction cannot be edited. It says that anyone who fetched an
-   earlier version may keep it. An edit of a private post is for the same
+   earlier version may keep it. When the reference names a version and there is
+   a newer one, it refuses and saves nothing. An edit of a private post is for the same
    people. When you no longer have the encryption key of one, it names them and
    refuses, unless you give `--leave-out`. To change who can read a post,
    remove it and write another.

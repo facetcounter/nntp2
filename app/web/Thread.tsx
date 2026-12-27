@@ -49,6 +49,12 @@ export function Thread(props: {
   // Whether a link or a search led to this item.
   const { opened, spot } = useOpened<HTMLDivElement>(thread.item?.key);
   const isItem = thread.item !== undefined;
+  // "Hide ghosts" puts the stand-in back, and what was said of the reply is not so any more.
+  const [wasItem, setWasItem] = useState(isItem);
+  if (wasItem !== isItem) {
+    setWasItem(isItem);
+    if (!isItem) setLooked(undefined);
+  }
   const what = thread.motion !== undefined ? "motion" : depth === 0 ? "post" : "reply";
   // Here and not beside the item, so that editing it leaves a reply that is being written under it.
   const own = useOwn(thread.item, what === "post", actions);

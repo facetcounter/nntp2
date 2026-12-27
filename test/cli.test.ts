@@ -731,7 +731,12 @@ test("item edit signs the next version, keeps the earlier one, and keeps or remo
   assert.equal(new TextDecoder().decode(v2.body), "Fixed");
   assert.ok(fs.existsSync(path.join(user.me, `${key}.txt`)), "version 1 stays");
 
-  const untitled = nntp2(user.me, "item", "edit", `${user.identity.publicKey}/${id}/1`, "--title", "", "-m", "Again");
+  const old = nntp2(user.me, "item", "edit", key, "-m", "Over version 1");
+  assert.equal(old.status, 1);
+  assert.match(old.err, /version 2.*Nothing was saved/);
+  assert.equal(fs.existsSync(path.join(user.me, user.identity.publicKey, id, "3.txt")), false);
+
+  const untitled = nntp2(user.me, "item", "edit", `${user.identity.publicKey}/${id}/2`, "--title", "", "-m", "Again");
   assert.equal(untitled.status, 0, untitled.err);
   assert.equal((await posted(user.me, untitled.out)).title, undefined);
 });

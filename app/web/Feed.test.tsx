@@ -414,6 +414,20 @@ describe("your own", () => {
     expect(boxes.map((b) => b.value)).toEqual(["Hello", "All"]);
   });
 
+  test("an edit that is refused stays open, and what is there now is read again", async () => {
+    const mine = item(ME, "mine", { key: `${ME}/mine/1`, text: "All" });
+    const { user } = await draw([thread(mine)]);
+    await user.click(press("Edit"));
+    await user.type(screen.getByRole("textbox", { name: "Text" }), " of you");
+    vi.mocked(api.edit).mockRejectedValue(new Error("there is a version 2 by now"));
+    vi.mocked(api.feed).mockResolvedValue(feed(thread({ ...mine, key: `${ME}/mine/2`, text: "Newer" })));
+    await user.click(press("Save"));
+    expect((await screen.findByRole("alert")).textContent).toBe("there is a version 2 by now");
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Text" }).value).toBe("All of you");
+    await user.click(press("Cancel"));
+    expect(await screen.findByText("Newer")).toBeDefined();
+  });
+
   test("a reply has no title to edit", async () => {
     const { user } = await draw([thread(item(BRIAN, "post"), [thread(item(ME, "mine"))])]);
     vi.mocked(api.edit).mockResolvedValue(signed());
