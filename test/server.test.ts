@@ -8,11 +8,13 @@ import { after, before, test } from "node:test";
 import { handleApi, isOwnOrigin, type Paths, type Running } from "../app/api.ts";
 import { root } from "../src/config.ts";
 import { writeItem } from "../src/item.ts";
+import { memoryPath } from "../src/own/memory.ts";
 import { writeOwnPost } from "../src/own/items.ts";
 import { loadKeyFile } from "../src/own/keyfile.ts";
 import { writeOwnProfile } from "../src/own/profile.ts";
 import { publish } from "../src/own/publish.ts";
 import {
+  copiesIn,
   emptyRepo,
   git,
   newUser,
@@ -240,7 +242,12 @@ test("publish lists what is not published, needs confirm, then commits and pushe
       older: 0,
       upgrades: [],
     });
-    assert.deepEqual(remoteFiles(user.url, user.me).sort(), [".gitignore", `${pk}/index.json`, `${pk}/profile.txt`]);
+    assert.deepEqual(remoteFiles(user.url, user.me).sort(), [
+      ".gitignore",
+      `${pk}/index.json`,
+      `${pk}/private-memory.txt`,
+      `${pk}/profile.txt`,
+    ]);
   } finally {
     app.close();
   }
@@ -442,7 +449,7 @@ test("disconnecting removes the connection and its posts from the feed", async (
     assert.equal(done.code, 200, done.text);
     const removed = { name: "brianKantor", publicKey: brian.identity.publicKey, copyRemoved: true };
     assert.deepEqual(done.json, { connections: [], strays: [], removed });
-    assert.deepEqual(fs.readdirSync(connectionsDir), []);
+    assert.deepEqual(copiesIn(connectionsDir), []);
     assert.equal(((await call(app.url, "GET", "/api/feed/show")).json as unknown as FeedJson).threads.length, 0);
   } finally {
     app.close();
@@ -763,4 +770,13 @@ test("Markdown is served in a form that runs in a worker, where there is no docu
     assert.doesNotMatch(code, /document\.createElement\("i"\)/, next);
     for (const m of code.matchAll(/from "([^"]+)"/g)) imported.push(new URL(m[1]!, next).href);
   }
+});
+
+test("the app makes the private memory when it starts", async () => {
+  const user = await newUser("philLapsley");
+  const file = path.join(user.me, memoryPath(user.identity.publicKey));
+  assert.ok(!fs.existsSync(file));
+  const server = await start(root, anyPort(), { NNTP2_ME_DIR: user.me });
+  server.kill();
+  assert.ok(fs.existsSync(file));
 });

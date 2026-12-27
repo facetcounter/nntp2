@@ -172,11 +172,12 @@ describe("once you are", () => {
     expect(isShown("The text of other")).toBe(true);
   });
 
-  test("the header has the way home, the search, you and the settings, and nothing else", async () => {
+  test("the header has the way home, the search, the tags, you and the settings, and nothing else", async () => {
     await open();
     const header = within(screen.getByRole("banner"));
     expect(header.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
       "#/",
+      PAGES.tags,
       "#/profile",
       PAGES.preferences,
     ]);

@@ -87,7 +87,7 @@ test("a post, an edit, an image and a removal arrive, and only what changed is s
   const photo = await post(user, "A photo", [IMAGES.png]);
   google.asked = [];
   assert.deepEqual((await publish(meDir, keyFile)).state.warnings, []);
-  assert.equal(sentFiles().length, 4, "two posts, an image and the index");
+  assert.equal(sentFiles().length, 5, "two posts, an image, the memory and the index");
   await whole();
   const image = committed(meDir, key).find((file) => file.includes("/files/"))!;
   const hash = filesShown().get(`/${image}`);
@@ -96,7 +96,7 @@ test("a post, an edit, an image and a removal arrive, and only what changed is s
   await removeOwnItem(meDir, identity, photo.id);
   google.asked = [];
   assert.deepEqual((await publish(meDir, keyFile)).state.warnings, []);
-  assert.equal(sentFiles().length, 2, "the edit and the index");
+  assert.equal(sentFiles().length, 3, "the edit, the memory and the index");
   await whole();
   const { versions, shown } = google.site;
   assert.deepEqual([...versions.keys()], [shown], "no older version is left");
@@ -173,7 +173,7 @@ test("when an older version cannot be deleted, the publish works and says so", a
   const { state: after } = await publish(user.meDir, user.keyFile);
   assert.deepEqual([after.warnings, after.olderCopies], [[], undefined]);
   assert.equal(google.site.versions.size, 1, "the next one deletes them, with nothing new to publish");
-  assert.deepEqual(sentFiles(), []);
+  assert.equal(sentFiles().length, 1, "the memory alone");
 });
 
 test("a publish that ends before the older versions are deleted is done again, with the deletes", async () => {

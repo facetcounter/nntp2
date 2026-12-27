@@ -44,6 +44,8 @@ test.each([
   ["#/messages/phil", "feed"],
   [tagPage("bread"), "tag"],
   ["#/tag/", "feed"],
+  [PAGES.tags, "tags"],
+  ["#/tags/bread", "feed"],
   ["#/tag/Bread", "feed"],
   ["#/tag/bread/rye", "feed"],
   [PAGES.connections, "connections"],

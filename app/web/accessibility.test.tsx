@@ -194,13 +194,31 @@ test("the feed and the connections, with an image, a placeholder and a warning",
   await expectAccessible(container);
 });
 
+test("the list of tags, with some and with none, and its link in the header", async () => {
+  history.replaceState(null, "", `/${PAGES.tags}`);
+  serve({ feed: feed(thread(item(BRIAN, "loaf", { name: "brian", tags: ["bread", "rye"] }))) });
+  const { container, unmount } = show(<App />);
+  const list = within(await screen.findByRole("list", { name: "Tags" }));
+  expect(list.getAllByRole("listitem")).toHaveLength(2);
+  expect(list.getByRole("link", { name: "#bread" }).getAttribute("href")).toBe(tagPage("bread"));
+  const header = within(screen.getByRole("banner"));
+  expect(header.getByRole("link", { name: "Tags" }).getAttribute("aria-current")).toBe("page");
+  await expectAccessible(container);
+  unmount();
+  serve({ feed: feed() });
+  const empty = show(<App />);
+  await screen.findByText("Nothing you read has a tag.");
+  await expectAccessible(empty.container);
+});
+
 test("the page of a tag, with a thread and with none", async () => {
   history.replaceState(null, "", `/${tagPage("bread")}`);
   const posts = [
     thread(item(BRIAN, "loaf", { name: "brian", text: "Proving #bread", tags: ["bread"] })),
     thread(item(PHIL, "other", { name: "phil", tags: ["rye"] })),
   ];
-  serve({ connections: connections([connection(BRIAN, "brian")]), feed: feed(...posts) });
+  const loaves = photo(BRIAN, "loaves", { item: item(BRIAN, "loaves", { name: "brian", tags: ["bread"] }) });
+  serve({ connections: connections([connection(BRIAN, "brian")]), feed: { ...feed(...posts), photos: [loaves] } });
   const { container } = show(<App />);
   await screen.findByRole("heading", { name: "#bread" });
   expect((await screen.findAllByRole("link", { name: "#bread" })).length).toBeGreaterThan(0);

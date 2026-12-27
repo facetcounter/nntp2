@@ -24,6 +24,11 @@ import { uploadedCommit } from "./upload.ts";
 /** The host could not be asked, or has commits that this computer does not. Nothing was changed. */
 export class HostError extends Error {}
 
+/** What to do when the host has a commit that was never here. */
+export const BEHIND =
+  "your repository has commits that this computer does not have, so you published from another computer. " +
+  "Bring this one up to date with git first.";
+
 /**
  * Runs `work` in `changing`, given the newest commit that the host has, which
  * is what anything new goes after. It is undefined when the host has none.
@@ -67,10 +72,7 @@ async function ask(meDir: string, publicKey: string, head: string): Promise<stri
   }
   if (found === undefined || isAhead(meDir, found, head)) return undefined;
   if (wasHere(meDir, found)) return found;
-  throw new HostError(
-    "your repository has commits that this computer does not have, so you published from another computer. " +
-      "Bring this one up to date with git first.",
-  );
+  throw new HostError(BEHIND);
 }
 
 /**

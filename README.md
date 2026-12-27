@@ -361,7 +361,8 @@ costs grows with each publish.
    [Publishing to a web server with SFTP](#publishing-to-a-web-server-with-sftp)
    says.
 5. **A publish** puts there what is new, then the index, and then deletes what
-   the index does not name. Only `<your public key>/` is touched. One that is cut
+   the index does not name, except your `private-memory.txt`, which the index
+   never names. Only `<your public key>/` is touched. One that is cut
    short is finished by the next. At the end nntp2 reads the index at the public
    address, and warns you when people do not get the new one.
 6. **Removing a post deletes its file from the host.** People who fetched it, and
@@ -746,13 +747,14 @@ A tag is a topic that you put a post or a reply under, by writing `#bread` in
 it. The reader can show everything that you and your connections wrote under
 one tag. It gives the feed topics, as newsgroups gave Usenet.
 
-1. **Nobody owns a tag.** There is no list of them and nothing to join. A tag
-   is the same tag when its characters are the same.
+1. **Nobody owns a tag.** There is no list of all of them and nothing to join.
+   A tag is the same tag when its characters are the same.
 2. **A tag is on what its author put it on.** A reply does not take the tags
    of the post it answers. The page of a tag shows each thread that has the
-   tag anywhere in it.
+   tag anywhere in it, and leads to each photo, offer and event with it.
 3. **You see a tag as far as you read.** The page has what you and your
-   connections wrote, and nothing from anyone else.
+   connections wrote, and nothing from anyone else. The list of tags has those
+   in it, and no others.
 4. **A tag on a private post is private.** Only the people who can read the
    post see it.
 
@@ -1195,6 +1197,7 @@ src/events.ts    events: their rules, their answers, their order and whether one
 src/answer.ts    an answer to an item, such as "interested" or "yes", and which one of a person's counts
 src/message.ts   messages: their rules, which group each is in, and the order
 src/profile.ts   profiles and connections
+src/memory.ts    the private memory: its file, and what is in it
 src/connectionline.ts a connection line as text to copy, paste and edit
 src/contrast.ts  how well one colour stands out on another, for the themes and their tests
 src/image.ts     images: their names and limits, and removing what a camera wrote in them
@@ -1203,6 +1206,7 @@ src/links.ts     the links to items in a text, and the first words of an item fo
 src/indexfile.ts the index: the list of everything a user publishes, with the hash of each file
 src/githubaddress.ts the addresses of repositories on GitHub, your own two, and what someone types to find one
 src/staticaddress.ts the address of a static host: telling it apart from a git URL, and checking it
+src/brought.ts   whether a fetch of a connection brought something (Node only)
 src/fetchfile.ts fetching one file over HTTPS from an address that someone else chose (Node only)
 src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
 src/signins.ts   the key that a bucket is signed in to with, from .env or from Amazon's command-line tool (Node only)
@@ -1234,6 +1238,7 @@ src/own/publish.ts what is not published yet, writing the index, and publishing
 src/own/discard.ts putting your content back to what you last published
 src/own/choice.ts when the user chose to publish: on demand, or at once
 src/own/move.ts  moving your repository to another address
+src/own/memory.ts  what nntp2 remembers about you
 src/own/stopped.ts the groups you stopped reading
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
 src/copies.ts    making, updating, reading and deleting a copy of someone you do not follow (Node only)
@@ -1356,6 +1361,7 @@ nntp2 connection troubleshoot <name, public key or address>
 nntp2 feed show [--photos] [--tag <tag>]       show what you and your connections wrote, or their photos, or what is under one tag
 nntp2 feed search <words>... [--kind <kind>] [--by <name or public key>] [--tag <tag>] [--public] [--limit <n>]
                                                find what you and your connections wrote, the latest first
+nntp2 tag list                                 list the tags in what you and your connections wrote
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
 nntp2 ghost preview <public key>               copy the repository of one of those, and show their posts
 nntp2 ghost check <ref>                        look for their replies to a connection's post
@@ -1413,6 +1419,8 @@ nntp2 item find <public key>/<contentid>       read one item that a link names a
 nntp2 file get <public key> <name> [--out <path>]
                                                write an image from a post to stdout, or to a file
 nntp2 file remove <name>                       delete an image of yours that no post uses
+nntp2 memory show                              show what nntp2 remembers about you, which only you can open
+nntp2 memory set <part> <json> [--yes]         change one part of it: preferences, stopped or fetched
 nntp2 app show                                 show which version of nntp2 this is, and what is new
 nntp2 app check                                ask where nntp2 came from for a new version
 nntp2 app update [--yes]                       get the new version that app show lists
@@ -1539,7 +1547,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    the question, and `--json` needs it. It refuses before your profile is
    published, and when something stops a publish. After that, each command that
    changes what you wrote publishes everything that is saved, and then fetches
-   as `connection pull` does, with no question. It prints "Published." If
+   as `connection pull` does, with no question. It prints "Published.", and any
+   warning of that publish. If
    publishing fails, the change is saved, the command says why on standard
    error, and it still exits 0. The next thing you do tries again, and so does
    `repository publish`. A connection that cannot be reached is a warning, and
@@ -1994,8 +2003,8 @@ the Settings page can be opened before then:
 The page has three parts:
 
 1. **The top** is one row that stays in view while the page scrolls. It has the
-   search box, and at the right your name with the start of your public key,
-   which is a link to your profile page, and a gear, which opens "Settings".
+   search box, "Tags" beside it, which opens the list of tags, and at the right
+   your name with the start of your public key, which is a link to your profile page, and a gear, which opens "Settings".
 2. **The left column** has "Fetch" at its top, with when you last fetched, and
    under it your connections, with "Add" above them. "!" beside
    someone says that they moved, could not be reached or have not been fetched,
@@ -2210,7 +2219,24 @@ The page of a tag, which you open from a tag in an item, has every thread in
 which the post or any reply has that tag, as the feed shows them. It has them
 all, whichever connections you chose. With none it says "Nothing you read has
 this tag." The box for a post says that `#tags` work, and there is no other
-place to write one. `nntp2 feed show --tag <tag>` prints the same threads.
+place to write one. `nntp2 feed show --tag <tag>` prints the same threads, and says so when only a
+photo, an offer or an event has the tag.
+
+Under the threads is one line for each photo, offer and event that has the tag,
+also when only a reply to the offer or the event has it: what it is, who wrote
+it and when, and a link to it.
+
+"Tags" at the top, and "All tags" on the page of a tag, open the list of the
+tags that you and your connections use. A row has the tag, which leads to its
+page, then how many threads, photos, offers and events that page shows, and how
+many people wrote something there with the tag, such as "2 threads, 1 photo, 3
+people". A kind that has none is left out. You are one of the people when you
+wrote one. The tag that the most people use is first, then the one with the most
+threads, photos, offers and events together, then by the characters of the tag.
+It counts all that you read, whichever connections you chose, and a private item
+like any other. If you show the list to someone, they see the tags of what was
+sent only to you. With no tag it says "Nothing you read has a tag." `nntp2 tag
+list` prints the same list.
 
 The page of a search:
 

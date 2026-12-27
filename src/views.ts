@@ -210,6 +210,25 @@ export interface Connections {
    * accounts for. Nothing is read from them, and the next fetch deletes them.
    */
   readonly strays: readonly string[];
+  /**
+   * Only after a fetch, or when one was added or removed: what is wrong with the
+   * private memory, which keeps when each connection was fetched.
+   */
+  readonly memoryProblem?: string;
+}
+
+/** What the app remembers about the user, which only they can open. */
+export interface MemoryView {
+  /** Each part by its name. Absent parts were never set, or have a shape that this code does not know. */
+  readonly memory: Readonly<Record<string, unknown>>;
+  /** What is wrong with the file, with what to do. After a change: what was wrong with the one that was there. */
+  readonly problem?: string;
+}
+
+/** What changing the memory gives. */
+export interface ChangedMemory extends MemoryView {
+  /** Set when nothing was changed, because the file there cannot be used and would be lost. `confirm` is a yes. */
+  readonly question?: string;
 }
 
 /** What is known about one connection, from what is on disk. See "Trust" in the README. */
@@ -789,6 +808,21 @@ export interface Events {
   readonly events: readonly EventView[];
 }
 
+/** The lists of a feed whose items can have a tag. */
+export type TaggedKind = "threads" | "photos" | "offers" | "events";
+
+/** A tag that something in the feed has, with how many of each kind have it: those that its page shows. A reply counts for what it is under. */
+export interface TagView extends Readonly<Record<TaggedKind, number>> {
+  readonly tag: string;
+  /** How many people wrote something in those that has it. */
+  readonly people: number;
+}
+
+/** What `tag list` gives: the tag that the most people use first, and of those with as many, the one with the most of all kinds. */
+export interface Tags {
+  readonly tags: readonly TagView[];
+}
+
 export interface Feed {
   /**
    * Each post, or placeholder, with its replies under it, the latest activity first. No photo, no offer and no
@@ -935,6 +969,12 @@ export interface GroupView {
 export interface Groups {
   /** The one with the latest message first. */
   readonly groups: readonly GroupView[];
+}
+
+/** What stopping a group, or reading it again, gives. */
+export interface ChosenGroups extends Groups {
+  /** What was wrong with the private memory, which keeps the choice. */
+  readonly memoryProblem?: string;
 }
 
 /** What a search can be narrowed to. A type that this code does not know is a post. */

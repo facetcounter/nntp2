@@ -10,6 +10,7 @@ import { createServer as createVite } from "vite";
 import { appPort, config, root, startEnv } from "../src/config.ts";
 import { commitAt, isRepository } from "../src/git.ts";
 import { keepBytesOf } from "../src/own/bytes.ts";
+import { startOwnMemory } from "../src/own/memory.ts";
 import { applyUpdate } from "../src/update.ts";
 import { handleApi, isOwnOrigin, type Running } from "./api.ts";
 
@@ -25,6 +26,8 @@ const app: Running = {
 
 try {
   await keepBytesOf(config.meDir, config.keyFile);
+  const problem = await startOwnMemory(config.meDir, config.keyFile);
+  if (problem !== undefined) console.error(problem);
 } catch (e) {
   // The page still starts, and says what is wrong with the key or the repository.
   console.error(`could not check ${config.meDir}: ${e instanceof Error ? e.message : String(e)}`);

@@ -23,11 +23,11 @@ const pathsOf = (user: NewUser): Paths => ({
 });
 const head = (user: NewUser) => git(user.me, "rev-parse", "HEAD").trim();
 
-/** Everything in `me/` but git's own directory: each file with its bytes, and each directory. */
+/** Everything in `me/` but git's own directory and the private memory, which no discard takes back: each file with its bytes, and each directory. */
 function disk(user: NewUser): Record<string, string> {
   const names = fs
     .readdirSync(user.me, { recursive: true, encoding: "utf8" })
-    .filter((n) => !/^\.git([\\/]|$)/.test(n));
+    .filter((n) => !/^\.git([\\/]|$)/.test(n) && path.basename(n) !== "private-memory.txt");
   return Object.fromEntries(
     names.sort().map((name) => {
       const file = path.join(user.me, name);
@@ -63,6 +63,12 @@ async function withPosts() {
   fs.writeFileSync(path.join(me, "drafts/one"), "mine too");
   return { user, edited, removed };
 }
+
+/** The user's own files that no commit has. The memory is not one of them: a discard leaves it. */
+const ownFilesNew = (user: NewUser) =>
+  changes(user.me, [user.identity.publicKey]).filter(
+    (c) => c.kind === "new" && !c.path.endsWith("/private-memory.txt"),
+  );
 
 /** Makes a change of every kind. */
 async function changeAll({ user, edited, removed }: Awaited<ReturnType<typeof withPosts>>): Promise<void> {
@@ -184,7 +190,7 @@ test("cut short after any step and run again, it ends the same", async () => {
     (user, base) => git(user.me, "update-ref", "HEAD", base),
     (user) => git(user.me, "reset", "-q", "HEAD", "--", user.identity.publicKey, ".gitignore"),
     (user) => {
-      const fresh = changes(user.me, [user.identity.publicKey]).filter((c) => c.kind === "new");
+      const fresh = ownFilesNew(user);
       assert.ok(fresh.length > 1);
       fs.rmSync(path.join(user.me, fresh[0]!.path));
     },

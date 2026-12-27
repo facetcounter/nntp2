@@ -272,6 +272,7 @@ test("the user's other computer is told where they went, and works again after t
     const commands = [
       `cd ${shellWord(other, shellHere())}`,
       `git remote set-url origin ${addressWord(place, shellHere())}`,
+      `git checkout HEAD -- ${phil.publicKey}/private-memory.txt`,
       "git pull --rebase",
     ];
     assert.ok(e.message.includes(inTurnLines(commands, shellHere())), e.message);
@@ -289,7 +290,7 @@ test("the user's other computer is told where they went, and works again after t
   await run(repositoryMove, phil.paths, { finish: true, confirm: true });
   await refused(
     run(repositoryMove, phil.paths, { location: newPlace() }),
-    /the move would leave it behind.*\ncd .*( &&\n|; if \(\$\?\) { )git pull --rebase/,
+    /the move would leave it behind.*\ncd .*( &&\n|; if \(\$\?\) { )git checkout HEAD -- .*( &&\n|; if \(\$\?\) { )git pull --rebase/,
   );
 });
 

@@ -23,7 +23,7 @@ import {
 } from "../src/verbs/connection.ts";
 import { feedShow } from "../src/verbs/feed.ts";
 import { type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
-import { git, publishedUser, type RemoteUser, serveGit, setUpUser, signedAt, tempDir } from "./helpers.ts";
+import { copiesIn, git, publishedUser, type RemoteUser, serveGit, setUpUser, signedAt, tempDir } from "./helpers.ts";
 
 // An address from a profile is read only over HTTPS. This lets git read the bare repositories that stand in here.
 const allowPaths = path.join(tempDir("git"), "config");
@@ -92,7 +92,7 @@ async function brianReadsPhil() {
     state: () => ({
       line: fs.readFileSync(profilePath(brian.me, brian.identity.publicKey), "utf8"),
       copy: [git(copy, "rev-parse", "HEAD"), git(copy, "config", "remote.origin.url")],
-      names: fs.readdirSync(paths.connectionsDir).sort(),
+      names: copiesIn(paths.connectionsDir),
     }),
   };
 }

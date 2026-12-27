@@ -138,7 +138,7 @@ or "A web server, with SFTP" in the app, and signs in with their SSH key.
    `test/destination.test.ts` and in `app/web/Profile.test.tsx`.
 6. The README, the commands skill, the site's front page and the stub
    `plans/todo/ftps.md`. A fault found on the way, that the command line hides
-   the warnings of a publish, is in `issues/open/publishing-small-faults.md`.
+   the warnings of a publish, is in `issues/fixed/publishing-small-faults.md`.
 
 What differs from the plan:
 

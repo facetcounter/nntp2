@@ -20,6 +20,7 @@ other file in a repository.
 ```
 <public key>/profile.txt                  who this user is, and their connections
 <public key>/index.json                   what this user has published
+<public key>/private-memory.txt           what their own tools remember, for them alone
 <public key>/<contentid>/<version>.txt    one file for each version of an item
 <public key>/files/<sha256>.<ext>         an image that an item shows
 <public key>/files/<sha256>.sealed        an encrypted image that a private item shows
@@ -72,7 +73,7 @@ Every signed file has these two headers:
 
 ### Times
 
-`created` and `updated` are RFC 3339 times.
+`created`, `updated` and `saved` are RFC 3339 times.
 
 1. A tool writes them in UTC, ending in `Z`: `2026-12-09T03:57:46Z`.
    Fractions of a second are allowed.
@@ -99,7 +100,9 @@ Every version of an item has a key with three parts:
    the content is first created: 32 lowercase hex characters, random. It is
    unique only within that user, and it never changes across edits.
 3. `version` is a whole number with no leading zero. The first version is
-   `1`, and each edit adds 1.
+   `1`, and each edit adds 1. When the author removes a version that was
+   published, its number is not used again, because responses may name it. The
+   next edit takes a higher one, so numbers can be missing in a tree.
 
 The key is also the file's path, with `.txt` added. Writing a key is
 idempotent: publishing the same version twice writes the same bytes to the
@@ -1271,6 +1274,109 @@ hex characters: `encrypt: 1 <1,216 bytes>`.
 5. Nobody can write privately to a user whose profile has no such header. A
    tool adds it whenever it signs a profile.
 
+## Private memory
+
+`private-memory.txt` is what a user's own tools remember about them, such as
+their preferences. Only its author can open it. It is in their repository so
+that they have it again wherever they have the repository and their key. There
+is one, and each save replaces it.
+
+```
+sig: <signature>
+nntp2: 1
+author: <public key>
+saved: 2026-12-27T18:00:00.000Z
+type: application/x-nntp2-private-memory
+
+<bytes>
+```
+
+| Header   | Count | Meaning                                                      |
+|----------|-------|--------------------------------------------------------------|
+| `saved`  | 1     | When this was sealed. See "Times". Each save has a later one than the last. |
+| `type`   | 1     | `application/x-nntp2-private-memory`.                        |
+
+It has no `id` and no `version`, so it is no item, and no `updated`, which a
+profile must have, so it is no profile.
+
+The body has the parts of a private item's body, in the same order: `commit`,
+`count`, `slots`, `salt` and `sealed`. "Private items" says what each is, and
+rules 1 to 6 there for the keys hold here too, with these differences:
+
+1. `count` is 1. The one slot is the author's, sealed to the encryption key
+   that is made from their secret as "Encryption keys" says. A tool does not
+   take that key from the `encrypt` header of a profile.
+2. The texts are others, so that no key of a private item is ever a key of a
+   memory. Each is ASCII with nothing before, between or after it:
+
+   | For          | A private item           | The private memory              |
+   |--------------|--------------------------|---------------------------------|
+   | `commit`     | `nntp2 private commit 1` | `nntp2 private memory commit 1` |
+   | the slot key | `nntp2 private slot 1`   | `nntp2 private memory slot 1`   |
+   | the post key | `nntp2 private post 1`   | `nntp2 private memory post 1`   |
+
+3. Where a private item uses its item key, the memory uses
+   `<public key>/private-memory.txt`, then the value of the `saved` header byte
+   for byte as it is in the file, with nothing between them. The public key is
+   the author's.
+4. The content key and the `salt` are both new each time a memory is sealed.
+   Nothing keeps a content key from one time to the next.
+5. What `sealed` holds, once decrypted, is a 4-byte length, big-endian, then
+   that many bytes of JSON in UTF-8, then zeros up to the next multiple of
+   10,240 bytes: at least 10,240 in all, and at most 1,024,000. A reader does
+   not check that the padding is zeros.
+
+The author's tool opens a memory only when all of these hold, and checks them
+in this order:
+
+1. `sig` is a valid signature of the signed bytes under the user's own public
+   key. The `author` header is not what it is checked against.
+2. It is stored at `<public key>/private-memory.txt`, with that same key.
+3. `nntp2` is a version the tool knows, and `author` is that same key.
+4. `type` is the one above, and there is no `id`, `version` or `updated`
+   header.
+5. `saved` is there once and is an RFC 3339 time.
+6. `sealed` is a 16-byte tag and a whole number of steps of 10,240 bytes, from
+   1 to 100.
+7. `count` is 1.
+
+After that, `commit` must be that of the content key in the slot, as in a
+private item.
+
+The JSON is one object, with a member for each part of the memory. All parts
+are optional:
+
+| Part          | What it is                                                       |
+|---------------|------------------------------------------------------------------|
+| `preferences` | An object with a string for each preference. Their names are the tool's. |
+| `stopped`     | An array with the id of each group that the user stopped reading. |
+| `fetched`     | An object with a member for each connection, by public key. Its `last` is the time of the last fetch that brought something, and its `before`, if there is one, that of the fetch before it that did. The first copy of a connection counts as one. Someone the user no longer follows has no member. |
+
+Rules for the author's tools:
+
+1. Keep a part that you do not know, and write it back unchanged. So a new part
+   needs no change to the format.
+2. Treat a part of the wrong shape as absent, and read the others. A name in
+   the object can be anything, also `__proto__`, so never let one reach the
+   prototype of an object.
+3. Never go back to a memory whose `saved` is earlier than that of one you
+   opened. A tool that never opened one cannot tell, and gets what the host
+   gives it.
+4. Count one that the user did not sign as missing, and say so. Do not write
+   over one that they did sign and that you cannot use: when its `nntp2` is
+   newer than you know, leave it, and otherwise ask the user first.
+5. Seal it again for each publish, also when nothing in it changed, so that
+   nobody can tell from the file whether it did.
+6. Never write the opened text to a file. A content repository is published.
+
+`index.json` does not list it, and a reader other than its author ignores it.
+An nntp2 from before there was a private memory does not: it says that a file in
+the tree fails verification, and shows the rest. It publishes nothing from a
+repository that holds one until it is updated.
+Anyone can see that there is one, when it was sealed, and how much it holds in
+steps of 10,240 bytes. Every version that was published stays in the history of
+a git repository, and a key that leaks opens all of them.
+
 ## The index
 
 `index.json` lists every file in a user's tree with its hash. Static hosts
@@ -1349,6 +1455,9 @@ Reject a profile unless all of these hold:
 6. `updated` is an RFC 3339 time, and the handle and every `connection` header
    are well formed.
 
+The rules for a private memory are in "Private memory". Only its author checks
+them, and nobody else says anything about one that breaks them.
+
 A reader treats a rejected file as missing. When the only thing wrong is that
 `nntp2` is newer than it knows, it also says that its user has to update to
 read everything that author publishes. It checks the signature first, so that
@@ -1375,6 +1484,9 @@ page or thread from showing:
 9. A motion is gone, though votes and results for it are there. A result still
    holds its ballot text.
 10. A vote is gone, though someone else has it in `seen` or a result names it.
+11. Someone else's `private-memory.txt` is missing, or is not as "Private
+    memory" says. It is not for the reader, so this is the one case with no
+    placeholder and no message.
 
 In each case the reader shows a placeholder for what is missing and keeps
 everything it does have, including responses to a missing item.
@@ -1411,6 +1523,10 @@ everything it does have, including responses to a missing item.
    old bytes stay in the repository's history, so this protects nothing.
 8. What the sealed parts look like does not change with the `nntp2` version. A
    different way of sealing needs a new `type`.
+9. A private memory is not taken forward by changing its headers: `saved` is
+   in its keys. Its author's tool opens it, and seals and signs it anew in the
+   newest version. The `nntp2` header is also the version of what is inside. A
+   file in a newer version than the tool knows stays as it is.
 
 ## Open questions
 

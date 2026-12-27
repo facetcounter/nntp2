@@ -46,10 +46,11 @@ import { ITEM_PATH, ownChanges, readTree, spareFiles, type Tree } from "../tree.
 import { isTrustmark } from "../trustmark.ts";
 import type { Change, Discarded, PublishState, Removable } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
-import { afterSent, HostError, sentOf } from "./host.ts";
+import { afterSent, BEHIND, HostError, sentOf } from "./host.ts";
 import { keyInUnpushed, keyState, loadKeyFile } from "./keyfile.ts";
 import { sending } from "./lock.ts";
-import { movedAway, movingNow, publishOldPlace, wrongPlace } from "./place.ts";
+import { memoryPath, readOwnMemory, sealForPublish } from "./memory.ts";
+import { isBehind, movedAway, movingNow, publishOldPlace, wrongPlace } from "./place.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
 import { OLDER_COPIES } from "./site.ts";
 import { olderCopies } from "./target.ts";
@@ -68,14 +69,18 @@ export function publishPaths(publicKey: string): string[] {
 /** Whether `file`, a path relative to the content repository, is a sealed file. */
 const isSealedPath = (file: string): boolean => file.split("/")[1] === "files" && SEALED_NAME.test(path.basename(file));
 
-/** The path of an index, relative to the content repository. */
-const INDEX_PATH = /^[0-9a-f]{64}\/index\.json$/;
+/**
+ * The path of an index or of a private memory, relative to the content
+ * repository. A publish writes both itself, so neither is a change of the
+ * user's that waits to be published.
+ */
+const INDEX_PATH = /^[0-9a-f]{64}\/(?:index\.json|private-memory\.txt)$/;
 
 /**
  * What is saved and not published yet, and what would stop a publish. Reads
  * only from disk: the count of unpushed commits is as of the last push or
  * fetch. An index that is missing or stale is not a change: the next publish
- * of anything else writes it.
+ * of anything else writes it. Nor is the private memory: every publish has it.
  */
 export async function publishState(meDir: string, keyFile: string, branch?: string): Promise<PublishState> {
   return (await stateAndTree(meDir, keyFile, branch)).state;
@@ -93,7 +98,10 @@ async function stateAndTree(
   const { publicKey } = identity;
   const { problems, warnings } = await keyState(meDir, keyFile);
   problems.push(...wrongBranch(meDir, branch));
-  const tree = await readTree(meDir, publicKey, { checkFiles: true, encryption: await encryptionOf(identity) });
+  const encryption = await encryptionOf(identity);
+  const tree = await readTree(meDir, publicKey, { checkFiles: true, encryption });
+  const memory = await readOwnMemory(meDir, publicKey, encryption);
+  if (memory.problem !== undefined) warnings.push(memory.problem.text);
   const sent = sentOf(meDir, publicKey) ?? (() => "no" as const);
   const removable: Removable[] = [];
   for (const p of tree.problems) {
@@ -303,7 +311,10 @@ async function unpushedOf(
   publicKey: string,
 ): Promise<Pick<PublishState, "unpushed" | "unpushedPrivate" | "unpushedPublic" | "unpushedProfile">> {
   // Every publish changes the index, so it says nothing about whether one was public.
-  const commits = unpushedFiles(meDir).map((files) => files.filter((f) => !INDEX_PATH.test(f.path)));
+  // Every publish has the memory too, and a commit of nothing else has nothing that waits.
+  const commits = unpushedFiles(meDir)
+    .filter((files) => files.length === 0 || files.some((f) => f.path !== memoryPath(publicKey)))
+    .map((files) => files.filter((f) => !INDEX_PATH.test(f.path)));
   const itemBlobs = commits.flatMap((files) => files.filter((f) => ITEM_PATH.test(f.path)).map((f) => f.blob));
   const sealed = new Set<string>();
   for (const [name, raw] of blobs(meDir, itemBlobs)) if (await isPrivateFile(raw)) sealed.add(name);
@@ -361,8 +372,10 @@ export interface Published {
 }
 
 /**
- * Verifies the user's tree, writes its index, commits both and `.gitignore`
- * as the user's handle and public key, and pushes. Commits nothing if any file
+ * Verifies the user's tree, writes its index, seals their private memory
+ * anew, commits all of it and `.gitignore` as the user's handle and public
+ * key, and pushes. It does so also when nothing changed: the memory differs
+ * each time, so that nobody can tell when it changed. Commits nothing if any file
  * has a problem, or if a commit that it would push holds the key. A failed
  * push leaves the commit. The next publish asks the host whether it arrived,
  * and if not, replaces it with one of what there is now, so that nothing goes
@@ -399,9 +412,10 @@ async function publishNow(
   const key = await keyInUnpushed(meDir, keyFile);
   if (key !== undefined) throw new PublishError(`${not}\n  ${key}`);
   const { publicKey: own } = await loadKeyFile(keyFile);
+  const warnings: string[] = [];
   const { committed, tip } = await afterSent(meDir, own, async (base) => {
     if (only === "profile") {
-      return { committed: await commitProfile(meDir, keyFile, base, branch), tip: headCommit(meDir) };
+      return { committed: await commitProfile(meDir, keyFile, base, warnings, branch), tip: headCommit(meDir) };
     }
     await keepBytesOf(meDir, keyFile);
     const { state: before, tree } = await stateAndTree(meDir, keyFile, branch);
@@ -413,8 +427,11 @@ async function publishNow(
         "nothing was published: what there is to publish changed after you were shown it. Look at it again, then publish.",
       );
     }
-    const { publicKey } = await loadKeyFile(keyFile);
-    const committed = before.changes.map((c) => c.path);
+    const identity = await loadKeyFile(keyFile);
+    const { publicKey } = identity;
+    const memory = await sealForPublish(meDir, identity);
+    warnings.push(...memory.said);
+    const committed = [...before.changes.map((c) => c.path), ...memory.paths];
     // With commits that did not arrive, also when nothing changed: one that was stopped can have left an old index.
     const waiting = headCommit(meDir) !== base;
     if (committed.length > 0 || waiting) {
@@ -431,7 +448,6 @@ async function publishNow(
     throw new PublishError(`${not} ${e.message}`, { cause: e });
   });
   const uploads = isStatic(remoteUrl(meDir) ?? "");
-  const warnings: string[] = [];
   let pushed = false;
   if (tip !== undefined && unpushed(meDir, tip) > 0) {
     // Again, and for the very commit that is pushed: something else may have made one since the first check.
@@ -454,7 +470,9 @@ async function publishNow(
       throw new PublishError(
         `the push failed: ${message}${signInHint(message)}\n` +
           ((await movedAway(meDir, own, message)) ??
-            `Your changes are committed. Run "nntp2 repository publish" again to push them.`),
+            (isBehind(message)
+              ? `Your changes are committed. But ${BEHIND}`
+              : `Your changes are committed. Run "nntp2 repository publish" again to push them.`)),
       );
     }
     pushed = true;
@@ -484,9 +502,10 @@ export const publishProfile = (meDir: string, keyFile: string, branch?: string):
   publish(meDir, keyFile, branch, undefined, "profile");
 
 /**
- * Commits the user's profile, `.gitignore` and an index of what is committed,
- * and returns their paths: none when neither of the first two changed. Nothing
- * wrong with a post stops it, because no post is committed. Commits since
+ * Commits the user's profile, `.gitignore`, their private memory sealed anew
+ * and an index of what is committed, and returns their paths. Puts what to tell
+ * the user in `warnings`. Nothing wrong with a post stops it, because no post is
+ * committed. Commits since
  * `base` did not arrive. What they have goes along, except what the user has
  * removed or changed since.
  */
@@ -494,10 +513,12 @@ async function commitProfile(
   meDir: string,
   keyFile: string,
   base: string | undefined,
+  warnings: string[],
   branch?: string,
 ): Promise<string[]> {
   await keepBytesOf(meDir, keyFile);
-  const { publicKey } = await loadKeyFile(keyFile);
+  const identity = await loadKeyFile(keyFile);
+  const { publicKey } = identity;
   const { problems } = await keyState(meDir, keyFile);
   problems.push(...wrongBranch(meDir, branch));
   const own = `${publicKey}/profile.txt`;
@@ -515,7 +536,9 @@ async function commitProfile(
   const waiting = headCommit(meDir) !== base;
   // Before the index is made, which names what is committed.
   if (waiting) replaceCommits(meDir, base, changedSince(meDir, base, publicKey), `Publish ${now()}`, author);
-  const committed = ownChanges(meDir, [own, ".gitignore"]).map((c) => c.path);
+  const memory = await sealForPublish(meDir, identity);
+  warnings.push(...memory.said);
+  const committed = [...ownChanges(meDir, [own, ".gitignore"]).map((c) => c.path), ...memory.paths];
   if (committed.length === 0 && !waiting) return [];
   const index = `${publicKey}/${INDEX}`;
   const listed = await committedItems(meDir, publicKey);

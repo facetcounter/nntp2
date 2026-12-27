@@ -33,6 +33,8 @@ import type {
   ReaderView,
   Sent,
   StandInView,
+  TaggedKind,
+  TagView,
   ThreadView,
   TrustmarkView,
 } from "./views.ts";
@@ -1058,6 +1060,46 @@ export const isUnderTag = ({ item, replies }: OfferView | EventView, tag: string
 
 function hasTag(thread: Pick<ThreadView, "item" | "replies">, tag: string): boolean {
   return thread.item?.tags.includes(tag) === true || thread.replies.some((reply) => hasTag(reply, tag));
+}
+
+/**
+ * Every tag that `withTag` gives anything in `feed` for, with how many of each kind it gives and how many people wrote
+ * something in them that has the tag. The tag that the most people use comes first, since someone who writes a great
+ * deal counts once, and of those with as many people the one with the most of all kinds together.
+ */
+export function tagsOf({ threads, photos, offers, events }: Pick<Feed, TaggedKind>): TagView[] {
+  type Seen = Record<TaggedKind, number> & { readonly people: Set<string> };
+  const found = new Map<string, Seen>();
+  const count = (kind: TaggedKind, all: readonly Pick<ThreadView, "item" | "replies">[]) => {
+    for (const one of all) {
+      for (const [tag, authors] of taggersOf(one)) {
+        const seen: Seen = found.get(tag) ?? { threads: 0, photos: 0, offers: 0, events: 0, people: new Set() };
+        found.set(tag, seen);
+        seen[kind]++;
+        for (const author of authors) seen.people.add(author);
+      }
+    }
+  };
+  count("threads", threads);
+  count(
+    "photos",
+    photos.map(({ item }) => ({ item, replies: [] })),
+  );
+  count("offers", offers);
+  count("events", events);
+  const all = (tag: TagView) => tag.threads + tag.photos + tag.offers + tag.events;
+  return [...found]
+    .map(([tag, { people, ...counts }]) => ({ tag, ...counts, people: people.size }))
+    .sort((a, b) => b.people - a.people || all(b) - all(a) || compare(a.tag, b.tag));
+}
+
+/** Each tag in a thread, and who wrote something there that has it. */
+function taggersOf(thread: Pick<ThreadView, "item" | "replies">, found = new Map<string, Set<string>>()) {
+  for (const tag of thread.item?.tags ?? []) {
+    found.set(tag, (found.get(tag) ?? new Set()).add(thread.item!.author));
+  }
+  for (const reply of thread.replies) taggersOf(reply, found);
+  return found;
 }
 
 /** The types whose body the reader can show. The front end renders Markdown. */

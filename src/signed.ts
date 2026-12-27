@@ -68,12 +68,31 @@ const SIG_PREFIX = "sig: ";
 
 /** Splits a file into its parts. Checks syntax only; see `readSigned`. */
 function parseSigned(raw: Bytes): SignedFile {
+  const { sig, signed } = splitSigned(raw);
+  return { sig, signed, ...parseContent(signed) };
+}
+
+/** Splits a file into its signature and what that covers. Checks nothing else. */
+function splitSigned(raw: Bytes): Pick<SignedFile, "sig" | "signed"> {
   const firstEnd = raw.indexOf(NEWLINE);
   if (firstEnd < 0) throw new InvalidFile("no signature line");
   const first = decode(raw.subarray(0, firstEnd));
   if (!first.startsWith(SIG_PREFIX)) throw new InvalidFile('first line must start with "sig: "');
-  const signed = raw.subarray(firstEnd + 1);
-  return { sig: first.slice(SIG_PREFIX.length), signed, ...parseContent(signed) };
+  return { sig: first.slice(SIG_PREFIX.length), signed: raw.subarray(firstEnd + 1) };
+}
+
+/**
+ * What a file has after its first line, when `publicKey` signed it, and
+ * undefined when they did not. Goes by nothing that the file says of itself.
+ */
+export async function signedBy(raw: Bytes, publicKey: string): Promise<Bytes | undefined> {
+  try {
+    const { sig, signed } = splitSigned(raw);
+    return (await verify(publicKey, signed, sig)) ? signed : undefined;
+  } catch (e) {
+    if (e instanceof InvalidFile) return undefined;
+    throw e;
+  }
 }
 
 /** Splits headers, a blank line and a body: what a signed file has after its first line. */
@@ -131,6 +150,9 @@ export function optional(file: Pick<Content, "headers">, key: string): string | 
   return found[0];
 }
 
+/** The `type` of the file that holds a user's private memory. See `src/memory.ts`. */
+export const MEMORY_TYPE = "application/x-nntp2-private-memory";
+
 /** The headers that the code around a changeset reads and writes. */
 const ENVELOPE = new Set(["nntp2", "author"]);
 
@@ -179,8 +201,11 @@ export function checkFormat(version: string): number {
 
 /** Runs every changeset that a file at version `format` needs, in order. */
 export function forward(content: Content, format: number): Content {
-  // What tells an item from a profile, in every version.
-  const kind = values(content, "id").length > 0 ? "item" : "profile";
+  // What tells an item from a profile, in every version. A private memory is neither, and no changeset sees it: its
+  // headers are part of what opens it, so an app seals it anew in place of taking it forward.
+  const kind =
+    values(content, "id").length > 0 ? "item" : values(content, "type").includes(MEMORY_TYPE) ? "memory" : "profile";
+  if (kind === "memory") return content;
   const fixed = ({ headers }: Content) => JSON.stringify(headers.filter((h) => FIXED.has(h.key)));
   return CHANGESETS.slice(format - 1).reduce((before, changeset, i) => {
     const after = changeset[kind](before);

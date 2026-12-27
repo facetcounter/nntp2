@@ -96,8 +96,8 @@ export const inFolder = (key: string) =>
     .map((e) => path.relative(path.join(host.folder, key), path.join(e.parentPath, e.name)).split(path.sep).join("/"))
     .sort();
 
-/** Everything there is what the index says, and nothing else is. */
+/** Everything there is what the index says, with the private memory, which it does not name, and nothing else is. */
 export function assertWhole(key: string): void {
   const index = readIndex(new Uint8Array(fs.readFileSync(path.join(host.folder, key, INDEX))), key);
-  assert.deepEqual(inFolder(key), [INDEX, ...indexedFiles(index).map(([file]) => file)].sort());
+  assert.deepEqual(inFolder(key), [INDEX, "private-memory.txt", ...indexedFiles(index).map(([file]) => file)].sort());
 }

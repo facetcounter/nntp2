@@ -95,15 +95,20 @@ test("several publishes that failed go out as one commit, the first publish too"
   assert.equal(remoteFiles(user.url, user.me).filter((f) => f.endsWith("/1.txt")).length, 3);
 });
 
-test("with everything in it removed, a commit that did not arrive is dropped, and nothing is sent", async () => {
+test("with everything in it removed, a commit that did not arrive is dropped, and only the memory is sent", async () => {
   const user = await setUpUser("philLapsley");
   const before = onHost(user);
   const key = await writeOwnItem(user.me, user.identity, { body: bytes("regretted") });
   await failedPublish(user);
   await removeOwnItem(user.me, user.identity, key.id);
   const { pushed, state } = await publish(user.me, user.keyFile);
-  assert.deepEqual([pushed, state.changes, state.unpushed], [false, [], 0]);
-  assert.deepEqual([head(user.me), onHost(user)], [before, before]);
+  assert.deepEqual([pushed, state.changes, state.unpushed], [true, [], 0]);
+  assert.deepEqual([head(user.me), git(user.url, "rev-parse", "main^").trim()], [onHost(user), before]);
+  assert.equal(
+    git(user.url, "diff", "--name-only", before, "main").trim(),
+    `${user.identity.publicKey}/private-memory.txt`,
+  );
+  assert.ok(!wasSent(user, "regretted"));
 });
 
 test("a commit that did arrive stays, and what was removed since is a commit after it", async () => {
@@ -116,12 +121,17 @@ test("a commit that did arrive stays, and what was removed since is a commit aft
   assert.equal(git(user.url, "rev-parse", "main^").trim(), sent);
   assert.ok(!remoteFiles(user.url, user.me).some((f) => f.includes(key.id)));
 
-  // With nothing to add, there is nothing to push.
+  // With nothing to add, only the memory is sent, in a commit after it.
   await writeOwnItem(user.me, user.identity, { body: bytes("y") });
   const again = await failedPublish(user);
   arrives(user, again);
   const { pushed, state } = await publish(user.me, user.keyFile);
-  assert.deepEqual([pushed, state.unpushed, head(user.me), onHost(user)], [false, 0, again, again]);
+  assert.deepEqual([pushed, state.unpushed, head(user.me)], [true, 0, onHost(user)]);
+  assert.equal(git(user.url, "rev-parse", "main^").trim(), again);
+  assert.equal(
+    git(user.url, "diff", "--name-only", again, "main").trim(),
+    `${user.identity.publicKey}/private-memory.txt`,
+  );
 });
 
 for (const only of [undefined, "profile"] as const) {

@@ -59,6 +59,7 @@ import {
 import { methodOf, NotFound, type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
 import { repositoryConnect } from "../src/verbs/connect.ts";
 import { signInFind, signInList, signInSet } from "../src/verbs/signin.ts";
+import { tagList } from "../src/verbs/tag.ts";
 import { FORMAT } from "../src/signed.ts";
 import { profilePath, readOwnProfile, writeOwnProfile } from "../src/own/profile.ts";
 import type { Connection } from "../src/profile.ts";
@@ -77,6 +78,7 @@ import {
   setUpUser,
 } from "./helpers.ts";
 import { greyPng, IMAGES, SVG } from "./images.ts";
+import { memorySet, memoryShow } from "../src/verbs/memory.ts";
 import { bytesOf, noise } from "./pictures.ts";
 import type { Signed } from "../src/views.ts";
 
@@ -861,6 +863,14 @@ test("a command with --json prints what its route sends", async () => {
     { verb: acknowledgementCreate, args: () => [philPost], body: () => ({ ref: philPost }), reads: feedShow },
     { verb: trustmarkCreate, args: () => [philPost], body: () => ({ ref: philPost }), reads: feedShow },
     { verb: feedShow, reads: feedShow },
+    { verb: tagList, reads: tagList },
+    { verb: memoryShow, reads: memoryShow },
+    {
+      verb: memorySet,
+      args: () => ["preferences", '{"look":"dark"}'],
+      body: () => ({ part: "preferences", value: { look: "dark" } }),
+      reads: memoryShow,
+    },
     { verb: repositoryChanges, reads: repositoryChanges },
     { verb: repositoryVerify, reads: repositoryVerify },
     { verb: repositoryUpgrade, reads: repositoryChanges },
@@ -1293,6 +1303,34 @@ test("feed show --tag gives the threads with the tag, the same by command and by
     const sent = await call("GET", "feed/show?tag=bread");
     assert.equal(`${await sent.text()}\n`, nntp2(paths, "feed", "show", "--tag", "bread", "--json").out);
     assert.equal((await call("GET", "feed/show?tag=Bread!")).status, 400);
+  });
+});
+
+test("tag list gives each tag with how much it is used, the same by command and by route", async () => {
+  const { paths } = await ready("brianKantor");
+  assert.equal(nntp2(paths, "tag", "list").out, "Nothing you read has a tag.\n");
+  const { key } = await run(postCreate, paths, { text: "Proving overnight #bread" });
+  await run(replyCreate, paths, { ref: key, text: "Or #rye?" });
+  await run(postCreate, paths, { text: "More #bread" });
+  await run(offerCreate, paths, { kind: "lend", title: "A tin", text: "For #bread and #cake" });
+  const none = { threads: 0, photos: 0, offers: 0, events: 0, people: 1 };
+  assert.deepEqual(await run(tagList, paths), {
+    tags: [
+      { ...none, tag: "bread", threads: 2, offers: 1 },
+      { ...none, tag: "cake", offers: 1 },
+      { ...none, tag: "rye", threads: 1 },
+    ],
+  });
+  assert.equal(
+    nntp2(paths, "tag", "list").out,
+    "#bread  2 threads, 1 offer, 1 person\n#cake  1 offer, 1 person\n#rye  1 thread, 1 person\n",
+  );
+  assert.equal(
+    nntp2(paths, "feed", "show", "--tag", "cake").out,
+    "No post or reply you read has this tag, but a photo, an offer or an event does.\n",
+  );
+  await withApi(paths, async (call) => {
+    assert.equal(`${await (await call("GET", "tag/list")).text()}\n`, nntp2(paths, "tag", "list", "--json").out);
   });
 });
 

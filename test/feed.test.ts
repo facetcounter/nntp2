@@ -1,9 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildFeed, type Feed, feedNames, MAX_DEPTH, repliesUnder, type ThreadView, withTag } from "../src/feed.ts";
+import {
+  buildFeed,
+  type Feed,
+  feedNames,
+  MAX_DEPTH,
+  repliesUnder,
+  tagsOf,
+  type ThreadView,
+  withTag,
+} from "../src/feed.ts";
 import { type Item, REACTION_TYPE, readItem, writeItem } from "../src/item.ts";
 import { type Identity, newIdentity } from "../src/keys.ts";
 import type { Profile } from "../src/profile.ts";
+import { encryptionOf } from "../src/seal.ts";
 
 const text = (s: string) => new TextEncoder().encode(s);
 
@@ -380,6 +390,57 @@ test("the feed of a tag has each thread whole in which the post or any reply has
   assert.deepEqual(posts(withTag(buildFeed([tagged, edit], me.publicKey, new Map()), "bread")), []);
 });
 
+/** What `tagsOf` gives for a feed of threads alone, short, after a check that each number is that of the tag's page. */
+function tagsIn(feed: Feed): string[] {
+  const tags = tagsOf(feed);
+  for (const { tag, threads, photos, offers, events } of tags) {
+    const page = withTag(feed, tag);
+    const shown = [page.threads, page.photos, page.offers, page.events].map((all) => all.length);
+    assert.deepEqual([threads, photos, offers, events], shown, tag);
+  }
+  return tags.map(({ tag, threads, people }) => `${tag} ${threads} ${people}`);
+}
+
+test("a tag counts each thread that has it anywhere once, and each person who used it once", async () => {
+  const [me, brian, phil] = await Promise.all([newIdentity(), newIdentity(), newIdentity()]);
+  const names = new Map([brian, phil].map((who) => [who.publicKey, "a connection"]));
+  const under = (who: Identity, to: Item, ...tags: string[]) =>
+    item(who, { body: text("a reply"), refs: [to.key], tags });
+  const plain = await item(me, { body: text("no tag") });
+  const first = await under(brian, plain, "rye");
+  const deep = await under(brian, first, "rye");
+  assert.deepEqual(tagsIn(buildFeed([plain, first, deep], me.publicKey, names)), ["rye 1 1"], "only replies have it");
+
+  const post = await item(me, { body: text("a post"), tags: ["bread"] });
+  const answers = [await under(brian, post, "bread"), await under(phil, post, "bread")];
+  assert.deepEqual(tagsIn(buildFeed([post, ...answers], me.publicKey, names)), ["bread 1 3"]);
+  assert.deepEqual(tagsIn(buildFeed([plain], me.publicKey, names)), []);
+});
+
+test("the tags are in order of their people, then of their threads, then of their characters", async () => {
+  const [me, brian] = await Promise.all([newIdentity(), newIdentity()]);
+  const posts = (who: Identity, count: number, ...tags: string[]) =>
+    Promise.all(Array.from({ length: count }, () => item(who, { body: text("a post"), tags })));
+  const items = [
+    ...(await posts(me, 5, "mine")),
+    ...(await posts(me, 1, "shared", "b", "a-b", "a", "2")),
+    ...(await posts(brian, 1, "shared")),
+  ];
+  const feed = buildFeed(items, me.publicKey, new Map([[brian.publicKey, "brian"]]));
+  assert.deepEqual(tagsIn(feed), ["shared 2 2", "mine 5 1", "2 1 1", "a 1 1", "a-b 1 1", "b 1 1"]);
+});
+
+test("a private item that opens counts for its tag, and a placeholder and one that does not open do not", async () => {
+  const [me, brian] = await Promise.all([newIdentity(), newIdentity()]);
+  const names = new Map([[brian.publicKey, "brian"]]);
+  const readers = [{ publicKey: me.publicKey, encryptKey: (await encryptionOf(me)).encryptKey }];
+  const { raw } = await writeItem(brian, { body: text("At eight."), tags: ["sourdough"], readers });
+  const gone = await item(brian, { body: text("f"), refs: [{ author: me.publicKey, id: "9".repeat(32) }] });
+  const feedWith = (secret: Item) => buildFeed([secret, gone], me.publicKey, names);
+  assert.deepEqual(tagsIn(feedWith(await readItem(raw, undefined, await encryptionOf(me)))), ["sourdough 1 1"]);
+  assert.deepEqual(tagsIn(feedWith(await readItem(raw))), []);
+});
+
 const PICTURE = `${"ab".repeat(32)}.jpg`;
 
 /** A photo as `writeOwnPhoto` signs one, without its picture on disk. */
@@ -417,6 +478,41 @@ test("a photo is in the photos and in no thread, latest first by its first versi
   );
   assert.deepEqual(feed.photos[1]!.item.tags, []);
   assert.deepEqual(withTag(feed, "bread").photos, []);
+});
+
+test("a photo, an offer and an event each count for a tag as what they are, with their authors and who replied", async () => {
+  const [me, brian, phil] = await Promise.all([newIdentity(), newIdentity(), newIdentity()]);
+  const names = new Map([brian, phil].map((who) => [who.publicKey, "a connection"]));
+  const tags = ["bread"];
+  const picture = await photo(brian, "loaves #bread", "2026-02-01T00:00:00Z", { tags });
+  const offer = await item(brian, { feed: "offers", offer: "lend", title: "A tin", body: text("round"), tags });
+  const event = await item(me, {
+    feed: "events",
+    when: "2999-01-09T10:00:00Z",
+    title: "Bake sale",
+    body: text("at noon"),
+  });
+  const reply = await item(phil, { body: text("with #bread"), refs: [event.key], tags });
+  const posts = await Promise.all([1, 2].map(() => item(me, { body: text("a post"), tags: ["rye"] })));
+  const more = await item(brian, { body: text("a post"), tags: ["rye"] });
+  const last = await item(phil, { body: text("a post"), tags: ["rye", "oat"] });
+  const feed = buildFeed([picture, offer, event, reply, ...posts, more, last], me.publicKey, names);
+  tagsIn(feed);
+  assert.deepEqual(tagsOf(feed), [
+    { tag: "rye", threads: 4, photos: 0, offers: 0, events: 0, people: 3 },
+    { tag: "bread", threads: 0, photos: 1, offers: 1, events: 1, people: 2 },
+    { tag: "oat", threads: 1, photos: 0, offers: 0, events: 0, people: 1 },
+  ]);
+  // With as many people, all kinds together say which is first.
+  const alone = buildFeed(
+    [picture, offer, await item(brian, { body: text("a post"), tags: ["a"] })],
+    me.publicKey,
+    names,
+  );
+  assert.deepEqual(
+    tagsOf(alone).map(({ tag }) => tag),
+    ["bread", "a"],
+  );
 });
 
 test("an item for the photos that breaks a rule, or for another feed, is an ordinary post", async () => {

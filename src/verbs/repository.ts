@@ -370,12 +370,12 @@ export const repositoryTest = defineVerb<void, Troubleshooting>({
     const { changes, unpushed } = noKey
       ? { changes: [], unpushed: 0 }
       : await publishState(paths.meDir, paths.keyFile, paths.branch);
+    const publicKey = noKey ? undefined : (await loadKeyFile(paths.keyFile)).publicKey;
     if (isStatic(origin)) {
-      const publicKey = noKey ? undefined : (await loadKeyFile(paths.keyFile)).publicKey;
       const checks = await checkTarget(paths.meDir, origin, publicKey);
       return { location: origin, checks: withWaiting(checks, { changes: changes.length, unpushed }) };
     }
-    return testDestination(paths.meDir, origin, destination, { changes: changes.length, unpushed });
+    return testDestination(paths.meDir, origin, destination, { changes: changes.length, unpushed }, publicKey);
   },
 });
 

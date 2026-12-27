@@ -40,7 +40,7 @@ test("the test of a folder passes before the first publish and after it, and lea
     "Nothing there is newer: ok",
     "Not everything is published: note",
   ]);
-  assert.deepEqual(inFolder(key), ["index.json", "profile.txt"]);
+  assert.deepEqual(inFolder(key), ["index.json", "private-memory.txt", "profile.txt"]);
 
   // The index is read through the public address.
   host.served = path.join(host.folder, "nothing");
@@ -63,7 +63,11 @@ test("the test of a folder passes before the first publish and after it, and lea
   assert.match(tested.checks[1]!.fix!, /A publish deletes it too/);
   host.before = () => undefined;
   await publishProfile(me, keyFile);
-  assert.deepEqual(inFolder(key), ["index.json", "profile.txt"], "the publish deleted what the test left");
+  assert.deepEqual(
+    inFolder(key),
+    ["index.json", "private-memory.txt", "profile.txt"],
+    "the publish deleted what the test left",
+  );
 });
 
 test("the test names settings that are missing, and a computer that is behind", async () => {

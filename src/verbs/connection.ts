@@ -11,6 +11,7 @@ import {
   findConnections,
   listConnections,
   moveConnection,
+  noteFirstCopy,
   type MoveRequest,
   refreshConnections,
 } from "../connections.ts";
@@ -128,15 +129,18 @@ export const connectionCreate = defineVerb<ConnectRequest, Connections>({
   },
   async run(paths, request) {
     const { identity } = await publishedUser(paths);
+    const at = new Date().toISOString();
     const added = await refusing(
       connect(paths.meDir, identity, paths.connectionsDir, request, paths.branch),
       ConnectError,
     );
     if (paths.ghostsDir !== undefined) await deleteCopy(paths.ghostsDir, added.connection.publicKey);
+    const user = { meDir: paths.meDir, identity };
+    const memoryProblem = await noteFirstCopy(user, paths.connectionsDir, added.connection, at);
     const { connections, strays } = await list(paths);
     // Put last here: another one can have been added since, and the user checks the key of this one.
     const others = connections.filter((c) => c.connection.publicKey !== added.connection.publicKey);
-    return { connections: [...others, added], strays };
+    return { connections: [...others, added], strays, ...(memoryProblem === undefined ? {} : { memoryProblem }) };
   },
 });
 
@@ -173,12 +177,13 @@ export const connectionRemove = defineVerb<{ name: string }, Disconnected>({
   },
   async run(paths, { name }) {
     const { identity } = await publishedUser(paths);
-    const { connection, ...copy } = await refusing(
+    const { connection, memoryProblem, ...copy } = await refusing(
       disconnect(paths.meDir, identity, paths.connectionsDir, name),
       DisconnectError,
     );
     return {
       ...(await list(paths)),
+      ...(memoryProblem === undefined ? {} : { memoryProblem }),
       removed: { name: dirName(connection), publicKey: connection.publicKey, ...copy },
     };
   },
@@ -218,8 +223,10 @@ export const connectionPull = defineVerb<void, Connections>({
   publishes: "nothing",
   input: (given) => onlyFields(given),
   async run(paths) {
-    let lines = (await readyUser(paths)).profile.connections;
-    const fetched = await refreshConnections(paths.connectionsDir, lines, paths.branch);
+    const { identity, profile } = await readyUser(paths);
+    let lines = profile.connections;
+    const user = { meDir: paths.meDir, identity };
+    const fetched = await refreshConnections(paths.connectionsDir, lines, paths.branch, user);
     let listed = fetched;
     // A fetch and a list both take time and hold no lock, so the user can have changed the lines meanwhile.
     for (;;) {
@@ -241,7 +248,8 @@ function withUnreached(listed: Connections, fetched: Connections): Connections {
     );
     return then === undefined ? c : { ...then, connection: c.connection };
   });
-  return { ...listed, connections };
+  const { memoryProblem } = fetched;
+  return { ...listed, ...(memoryProblem === undefined ? {} : { memoryProblem }), connections };
 }
 
 export const connectionTroubleshoot = defineVerb<{ who: string }, Troubleshooting>({

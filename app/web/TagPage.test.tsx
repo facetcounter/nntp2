@@ -3,8 +3,22 @@ import { expect, test, vi } from "vitest";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
 import { TagPage } from "./TagPage.tsx";
-import { BRIAN, connection, connections, feed, item, PHIL, serve, show, signed, thread } from "./testing.tsx";
-import { tagPage } from "./usePage.ts";
+import {
+  BRIAN,
+  connection,
+  connections,
+  event,
+  feed,
+  item,
+  offer,
+  PHIL,
+  photo,
+  serve,
+  show,
+  signed,
+  thread,
+} from "./testing.tsx";
+import { itemPage, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
 
@@ -30,6 +44,42 @@ test("the page of a tag that nothing has says so, and not before the feed is rea
   show(<TagPage tag="bread" />);
   expect(screen.queryByText("Nothing you read has this tag.")).toBeNull();
   await screen.findByText("Nothing you read has this tag.");
+});
+
+test("under the threads is a link to each photo, offer and event with the tag, also with no thread", async () => {
+  const tags = ["bread"];
+  const apart = {
+    photos: [
+      photo(BRIAN, "loaves", { item: item(BRIAN, "loaves", { name: "brian", tags }), caption: "Two loaves #bread" }),
+      photo(BRIAN, "rack"),
+    ],
+    // Only a reply to it has the tag.
+    offers: [offer(PHIL, "tin", { replies: [thread(item(BRIAN, "asks", { tags }))] })],
+    events: [event(PHIL, "sale", { item: item(PHIL, "sale", { name: "phil", title: "Bake sale", tags }) })],
+  };
+  const links = async () => {
+    const list = within(await screen.findByRole("list", { name: "Photos, offers and events" }));
+    return list.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
+  };
+  const expected = [
+    ["Two loaves #bread", itemPage(`${BRIAN}/loaves`)],
+    ["The title of tin", itemPage(`${PHIL}/tin`)],
+    ["Bake sale", itemPage(`${PHIL}/sale`)],
+  ];
+  serve({ feed: { ...feed(bread), ...apart } });
+  const { unmount } = show(<TagPage tag="bread" />);
+  expect(await links()).toEqual(expected);
+  const lists = screen.getAllByRole("list");
+  expect(lists.indexOf(screen.getByTestId("threads"))).toBeLessThan(
+    lists.indexOf(screen.getByRole("list", { name: "Photos, offers and events" })),
+  );
+  expect(screen.getByText(/^Photo ·/).textContent).toMatch(/^Photo · brian · .+ · Two loaves #bread$/);
+  unmount();
+
+  serve({ feed: { ...feed(other), ...apart } });
+  show(<TagPage tag="bread" />);
+  expect(await links()).toEqual(expected);
+  expect(screen.queryByText("Nothing you read has this tag.")).toBeNull();
 });
 
 test("a reply being written stays when the thread loses the tag", async () => {

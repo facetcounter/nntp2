@@ -1,7 +1,7 @@
 # Small faults in publishing and versions
 
 Level: low
-Confirmed: no
+Confirmed: yes
 
 ## Where
 
@@ -26,3 +26,21 @@ Confirmed: no
    `.gitignore` that does not end with one (`keyfile.ts`), the refusal to
    publish with no profile, and the advice to sign in after a failed push
    (`publish.ts`).
+
+## Result
+
+Each fault had a test that failed before its fix. For each guard that no test
+covered, the guard was taken out and its new test failed.
+
+1. When the host has commits that are not here, the message of the failed push
+   says to bring this computer up to date with git first, as the next publish
+   says already (`src/own/publish.ts`, `src/own/host.ts`, `src/own/place.ts`).
+2. `nextVersion` in `src/own/items.ts` numbers every new version: an edit, a
+   changed offer, a cancelled event and a changed answer. It goes past each
+   version in git's history that was published or may have been. One that was
+   never published gives its number back. `docs/format.md` says so.
+3. `test/profile.test.ts` has an item with every header that a profile needs.
+4. `sayPublished` in `src/cli.ts` prints every warning, after
+   `repository publish` and after each command that publishes.
+5. `test/items.test.ts`, `test/keyfile.test.ts` and `test/publish.test.ts` have
+   the four guards.

@@ -146,7 +146,7 @@ test("a commit from another computer fails the last check alone, also when it wa
   git(user.me, "fetch", "-q");
   const fetched = await tested(pathsOf(user));
   assert.deepEqual(results(fetched), newer);
-  assert.match(fetched.checks[2]!.fix!, /^Get what is there first\. Run: cd .*git pull --rebase/);
+  assert.match(fetched.checks[2]!.fix!, /^Get what is there first\. .* Run: cd .*git pull --rebase/);
 });
 
 test("an SSH address alone cannot be read by anyone, and no address at all is refused", async () => {

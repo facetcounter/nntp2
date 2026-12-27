@@ -9,6 +9,8 @@ const { discard } = await import("../src/own/discard.ts");
 const { removeOwnItem } = await import("../src/own/items.ts");
 const { publish, publishState } = await import("../src/own/publish.ts");
 const { ownStatus } = await import("../src/own/repository.ts");
+const { changeOwnMemory, readOwnMemory } = await import("../src/own/memory.ts");
+const { encryptionOf } = await import("../src/seal.ts");
 const { git } = await import("./helpers.ts");
 const { IMAGES } = await import("./images.ts");
 
@@ -54,4 +56,21 @@ test("another computer carries on with the key, and one that is behind uploads n
   assert.deepEqual(host.steps, []);
   assert.deepEqual(inFolder(user.key), files);
   assertWhole(user.key);
+});
+
+test("someone who sets nntp2 up again from the host and their key has their private memory", async () => {
+  const user = await brian();
+  await changeOwnMemory(user.me, user.identity, (parts) => new Map([...parts, ["preferences", { look: "dark" }]]));
+  await publish(user.me, user.keyFile);
+  const remembered = async (me: string) => {
+    const { parts, problem } = await readOwnMemory(me, user.key, await encryptionOf(user.identity));
+    return [Object.fromEntries(parts), problem];
+  };
+  const again = await computer(user.keyFile);
+  assert.deepEqual(await remembered(again.me), [{ preferences: { look: "dark" } }, undefined]);
+  await publish(again.me, again.keyFile);
+  assert.deepEqual(await remembered(again.me), [{ preferences: { look: "dark" } }, undefined]);
+  assertWhole(user.key);
+  const third = await computer(user.keyFile);
+  assert.deepEqual(await remembered(third.me), [{ preferences: { look: "dark" } }, undefined], "it is on the host");
 });

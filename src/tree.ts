@@ -14,8 +14,8 @@ import type { Bytes } from "./keys.ts";
 import { isSealed } from "./private.ts";
 import { type Connection, dirName, type Profile, readProfile } from "./profile.ts";
 import { ID, type Ref, VERSION } from "./ref.ts";
-import type { Encryption } from "./seal.ts";
-import { NewerFormat } from "./signed.ts";
+import { type Encryption, MEMORY_FILE } from "./seal.ts";
+import { NewerFormat, signedBy } from "./signed.ts";
 import type { Problem } from "./views.ts";
 
 export interface Tree {
@@ -63,7 +63,8 @@ export async function readTree(
   for (const entry of top) {
     const rel = `${publicKey}/${entry.name}`;
     const file = path.join(repo, publicKey, entry.name);
-    if (entry.name === INDEX && entry.isFile()) continue;
+    // Neither is something that a reader shows. `src/own/memory.ts` reads the user's own memory.
+    if ((entry.name === INDEX || entry.name === MEMORY_FILE) && entry.isFile()) continue;
     if (entry.name === "profile.txt" && entry.isFile()) {
       try {
         const raw = await read(file);
@@ -127,7 +128,8 @@ function isOwnFile(file: string): boolean {
   if (file === ".gitignore" || ITEM_PATH.test(file)) return true;
   const [author = "", name = "", image, ...more] = file.split("/");
   if (!/^[0-9a-f]{64}$/.test(author) || more.length > 0) return false;
-  return image === undefined ? name === "profile.txt" || name === INDEX : name === FILES && isFileName(image);
+  const alone = ["profile.txt", INDEX, MEMORY_FILE];
+  return image === undefined ? alone.includes(name) : name === FILES && isFileName(image);
 }
 
 /**
@@ -184,6 +186,11 @@ export async function verifyBytes(publicKey: string, file: string, raw: Bytes): 
   if (author === publicKey && first !== undefined && rest.length === 0) {
     if (first === "profile.txt" && second === undefined) {
       await readProfile(raw, publicKey);
+      return;
+    }
+    if (first === MEMORY_FILE && second === undefined) {
+      // Only what git could have changed. One of the user's that breaks another rule is theirs to replace.
+      if ((await signedBy(raw, publicKey)) === undefined) throw new Error("it is not signed by its user");
       return;
     }
     if (first === FILES && second !== undefined && isFileName(second)) {

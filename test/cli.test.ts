@@ -8,8 +8,12 @@ import { root } from "../src/config.ts";
 import { readItem } from "../src/item.ts";
 import { shellHere } from "../src/files.ts";
 import { loadIdentity } from "../src/keys.ts";
+import { writeOwnItem } from "../src/own/items.ts";
+import { createKeyFile } from "../src/own/keyfile.ts";
+import { initRepository } from "../src/own/repository.ts";
 import { readProfile, writeProfile } from "../src/profile.ts";
 import { encryptionOf } from "../src/seal.ts";
+import { targetFrom } from "../src/targets/target.ts";
 import * as helpers from "./helpers.ts";
 import { greyPng, SECRET, SVG, TAGGED } from "./images.ts";
 
@@ -409,6 +413,7 @@ test("repository publish --yes commits the profile and .gitignore as the handle,
   assert.deepEqual(helpers.remoteFiles(user.url, user.me).sort(), [
     ".gitignore",
     `${pk}/index.json`,
+    `${pk}/private-memory.txt`,
     `${pk}/profile.txt`,
   ]);
   assert.equal(
@@ -418,13 +423,31 @@ test("repository publish --yes commits the profile and .gitignore as the handle,
   assert.match(git(user.me, "log", "-1", "--format=%s").stdout, /^Publish \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/m);
 });
 
-test("repository publish again says there is nothing to publish", async () => {
+test("repository publish again sends the private memory alone, and says so", async () => {
   const user = await helpers.newUser("brianKantor");
   assert.equal(nntp2(user.me, "repository", "publish", "--yes").status, 0);
   const again = nntp2(user.me, "repository", "publish", "--yes");
   assert.equal(again.status, 0, again.err);
-  assert.match(again.out, /Nothing to publish/);
-  assert.equal(commits(user.me), 1);
+  assert.match(again.out, /This sends only your private memory/);
+  assert.doesNotMatch(again.out, /Nothing to publish/);
+  assert.equal(commits(user.me), 2);
+});
+
+test("a publish says its warnings after it, whichever command publishes", async () => {
+  const me = newMe();
+  const [keyFile, folder] = [path.join(me, "identity.key"), helpers.tempDir("public")];
+  // It is refused before anything is asked, so this needs no network.
+  const location = "files+https://127.0.0.1/";
+  await initRepository(me, keyFile, { location }, undefined, targetFrom({ directory: folder }));
+  const identity = await createKeyFile(me, keyFile);
+  const warned = /warning: Your files were uploaded, and nobody can read them at https:\/\/127\.0\.0\.1\//;
+  const profile = nntp2(me, "identity", "set", "--handle", "philLapsley", "--yes");
+  assert.equal(profile.status, 0, profile.err);
+  assert.match(profile.out, new RegExp(`Published\\.\n${warned.source}`));
+  await writeOwnItem(me, identity, { body: new TextEncoder().encode("x") });
+  const all = nntp2(me, "repository", "publish", "--yes");
+  assert.equal(all.status, 0, all.err);
+  assert.match(all.out, new RegExp(`It is published\\.\n${warned.source}`));
 });
 
 test("repository publish leaves files outside the user's tree alone", async () => {
@@ -469,7 +492,7 @@ test("a failed push keeps the commit, and the next publish pushes it", async () 
   assert.match(again.out, /1 commit not pushed/);
   assert.doesNotMatch(again.out, /is updated too/, "the commit has the index already");
   assert.equal(commits(user.me), 1);
-  assert.equal(helpers.remoteFiles(user.url, user.me).length, 3);
+  assert.equal(helpers.remoteFiles(user.url, user.me).length, 4);
 });
 
 test("repository publish without --yes and with no terminal asks nothing and publishes nothing", async () => {
@@ -533,7 +556,7 @@ test("connection create prints the public key, makes the copy, and publishes the
   assert.match(run.out, /^Published\.$/m);
   const profile = helpers.git(user.url, "show", `main:${user.identity.publicKey}/profile.txt`);
   assert.ok(profile.includes(phil.identity.publicKey));
-  assert.deepEqual(fs.readdirSync(connections), ["phil"]);
+  assert.deepEqual(helpers.copiesIn(connections), ["phil"]);
   assert.match(nntp2With(user.me, connections, "connection", "list").out, /^phil: fetched /m);
 });
 
@@ -545,7 +568,7 @@ test("connection create with no profile exits 1 and names the command to run", a
   const run = nntp2With(me, connections, "connection", "create", phil.url);
   assert.equal(run.status, 1);
   assert.match(run.err, /nntp2 identity set --handle/);
-  assert.deepEqual(fs.readdirSync(connections), []);
+  assert.deepEqual(helpers.copiesIn(connections), []);
 });
 
 test("connection create needs exactly one location", async () => {
@@ -600,7 +623,7 @@ test("post create with no profile exits 1 and names the command to run", () => {
 
 /** The content ids in a user's tree. */
 function contentIds(me: string, publicKey: string): string[] {
-  return fs.readdirSync(path.join(me, publicKey)).filter((n) => !["profile.txt", "index.json"].includes(n));
+  return fs.readdirSync(path.join(me, publicKey)).filter((n) => /^[0-9a-f]{32}$/.test(n));
 }
 
 const someone = `${"a".repeat(64)}/${"b".repeat(32)}`;
@@ -688,7 +711,7 @@ test("connection remove removes the line and the copy, and says the line was pub
   assert.match(run.out, /Removed philLapsley from your profile and deleted its copy\./);
   assert.match(run.out, /listed this connection publicly/);
   assert.match(run.out, /^Published\.$/m);
-  assert.deepEqual(fs.readdirSync(connections), []);
+  assert.deepEqual(helpers.copiesIn(connections), []);
   assert.match(nntp2With(user.me, connections, "connection", "list").out, /You have no connections/);
 
   const again = nntp2With(user.me, connections, "connection", "remove", "philLapsley");

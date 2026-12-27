@@ -8,7 +8,7 @@ import { newIdentity } from "../src/keys.ts";
 import { editOwnItem, writeOwnItem, writeOwnPost } from "../src/own/items.ts";
 import { formatRef, parseRef } from "../src/ref.ts";
 import { encryptionOf } from "../src/seal.ts";
-import { isTag, tagsIn } from "../src/tags.ts";
+import { isTag, tagsIn, tagUse } from "../src/tags.ts";
 import { TRUSTMARK_TYPE } from "../src/trustmark.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
@@ -23,6 +23,16 @@ test("a tag is 1 to 64 lowercase letters, digits and hyphens", () => {
   for (const tag of ["", "Bread", "#bread", "café", "a_b", "a b", "bread\n", "a".repeat(65)]) {
     assert.ok(!isTag(tag), JSON.stringify(tag));
   }
+});
+
+test("how much a tag is used is said in words, with one in the singular and no kind that has none", () => {
+  const none = { threads: 0, photos: 0, offers: 0, events: 0 };
+  assert.equal(tagUse({ ...none, threads: 2, photos: 1, people: 3 }), "2 threads, 1 photo, 3 people");
+  assert.equal(tagUse({ ...none, offers: 1, events: 1, people: 1 }), "1 offer, 1 event, 1 person");
+  assert.equal(
+    tagUse({ threads: 1, photos: 2, offers: 3, events: 4, people: 5 }),
+    "1 thread, 2 photos, 3 offers, 4 events, 5 people",
+  );
 });
 
 test("the tags of a body are its #words, in the order they first occur", () => {
