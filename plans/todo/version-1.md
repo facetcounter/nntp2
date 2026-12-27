@@ -15,7 +15,7 @@ seldom, and what is being built next is on a branch of its own:
 3. [tag-list](tag-list.md).
 4. [ghost-post-placeholder](ghost-post-placeholder.md).
 5. [github-limit](github-limit.md), as a clear message and no more.
-6. [image-sizes](image-sizes.md) and [session-log](session-log.md).
+6. [session-log](session-log.md).
 7. [encryption-explainers](encryption-explainers.md).
 8. [release-channels](release-channels.md), without which there is no
    release.
@@ -41,7 +41,9 @@ seldom, and what is being built next is on a branch of its own:
 3. [two-way-connections](two-way-connections.md) and
    [share-connection](share-connection.md).
 4. [feed-index](feed-index.md), the measuring included.
-5. Every other plan in `plans/todo/` that is not named above.
+5. [image-sizes](image-sizes.md). The page may jump while images arrive until
+   then.
+6. Every other plan in `plans/todo/` that is not named above.
 
 ### The format
 
