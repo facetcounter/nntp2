@@ -36,7 +36,7 @@ reader picks the one that counts for each person, and the verbs
    author types a time in the app in their own zone, and each reader sees it
    in theirs.
 8. An event is public here. One for a list of people is
-   [private-events](../todo/private-events.md).
+   [private-events](../ready/private-events.md).
 9. A command refuses a time typed with no time zone, because the zone of the
    computer is not always that of the user, and nothing would show the
    mistake before the event is signed. The user decided this on 2026-12-25 for
@@ -126,7 +126,7 @@ The thing is `event`.
 
 1. Events of a `teach` offer: [scheduled-offers](scheduled-offers.md).
 2. An event for a list of people:
-   [private-events](../todo/private-events.md).
+   [private-events](../ready/private-events.md).
 3. A limit on how many can come, and a list of who is waiting.
 4. Moving a date, and an event that repeats.
 5. A calendar file to download, and a reminder.
@@ -258,4 +258,4 @@ The rules are in `src/events.ts`, the verbs in `src/verbs/event.ts`, and the
 tab in `app/web/Events.tsx` and `app/web/PostEvent.tsx`. Nothing was left that
 has no plan yet: events of an offer are in
 [scheduled-offers](scheduled-offers.md), and an event for a list of
-people is in [private-events](../todo/private-events.md).
+people is in [private-events](../ready/private-events.md).

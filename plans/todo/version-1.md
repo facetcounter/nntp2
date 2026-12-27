@@ -10,7 +10,7 @@ seldom, and what is being built next is on a branch of its own:
 ### In, to build
 
 1. `scheduled-offers` and `private-images`, which are ready.
-2. [private-events](private-events.md) and
+2. [private-events](../ready/private-events.md) and
    [private-offers](private-offers.md).
 3. [tag-list](../ready/tag-list.md).
 4. [ghost-post-placeholder](ghost-post-placeholder.md).
