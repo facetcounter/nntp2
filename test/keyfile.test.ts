@@ -76,3 +76,12 @@ test("on Windows, there is no key file when its permissions cannot be set", only
   await assert.rejects(createKeyFile(me, keyFile), /readable by you alone, so nothing was written/);
   assert.equal(fs.existsSync(keyFile), false);
 });
+
+test("the rule for the key is a line of its own after a .gitignore that does not end with a line break", async () => {
+  const me = emptyRepo();
+  fs.writeFileSync(path.join(me, ".gitignore"), "notes.txt");
+  await createKeyFile(me, path.join(me, "identity.key"));
+  const lines = fs.readFileSync(path.join(me, ".gitignore"), "utf8").split("\n");
+  assert.deepEqual([lines[0], lines.at(-2)], ["notes.txt", "/identity.key"]);
+  assert.equal(git(me, "check-ignore", "notes.txt"), "notes.txt\n");
+});

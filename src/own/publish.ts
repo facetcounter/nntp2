@@ -46,10 +46,10 @@ import { ITEM_PATH, ownChanges, readTree, spareFiles, type Tree } from "../tree.
 import { isTrustmark } from "../trustmark.ts";
 import type { Change, Discarded, PublishState, Removable } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
-import { afterSent, HostError, sentOf } from "./host.ts";
+import { afterSent, BEHIND, HostError, sentOf } from "./host.ts";
 import { keyInUnpushed, keyState, loadKeyFile } from "./keyfile.ts";
 import { sending } from "./lock.ts";
-import { movedAway, movingNow, publishOldPlace, wrongPlace } from "./place.ts";
+import { isBehind, movedAway, movingNow, publishOldPlace, wrongPlace } from "./place.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
 import { OLDER_COPIES } from "./site.ts";
 import { olderCopies } from "./target.ts";
@@ -454,7 +454,9 @@ async function publishNow(
       throw new PublishError(
         `the push failed: ${message}${signInHint(message)}\n` +
           ((await movedAway(meDir, own, message)) ??
-            `Your changes are committed. Run "nntp2 repository publish" again to push them.`),
+            (isBehind(message)
+              ? `Your changes are committed. But ${BEHIND}`
+              : `Your changes are committed. Run "nntp2 repository publish" again to push them.`)),
       );
     }
     pushed = true;

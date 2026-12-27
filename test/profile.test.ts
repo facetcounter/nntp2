@@ -95,3 +95,14 @@ test("a location that is malformed or there twice is ignored, and the rest of th
   }
   await assert.rejects(writeProfile(identity, { location: "two words" }), /bad location/);
 });
+
+test("an item does not pass as a profile, also with every header that a profile needs", async () => {
+  const { identity } = await newUser("philLapsley");
+  const headers: [string, string][] = [
+    ["handle", "philLapsley"],
+    ["updated", "2026-12-09T00:00:00Z"],
+  ];
+  await readProfile(await signedAt(identity, 1, headers), identity.publicKey);
+  const item = await signedAt(identity, 1, [["id", "b".repeat(32)], ...headers]);
+  await assert.rejects(readProfile(item, identity.publicKey), /this is an item, not a profile/);
+});

@@ -8,8 +8,12 @@ import { root } from "../src/config.ts";
 import { readItem } from "../src/item.ts";
 import { shellHere } from "../src/files.ts";
 import { loadIdentity } from "../src/keys.ts";
+import { writeOwnItem } from "../src/own/items.ts";
+import { createKeyFile } from "../src/own/keyfile.ts";
+import { initRepository } from "../src/own/repository.ts";
 import { readProfile, writeProfile } from "../src/profile.ts";
 import { encryptionOf } from "../src/seal.ts";
+import { targetFrom } from "../src/targets/target.ts";
 import * as helpers from "./helpers.ts";
 import { greyPng, SECRET, SVG, TAGGED } from "./images.ts";
 
@@ -425,6 +429,23 @@ test("repository publish again says there is nothing to publish", async () => {
   assert.equal(again.status, 0, again.err);
   assert.match(again.out, /Nothing to publish/);
   assert.equal(commits(user.me), 1);
+});
+
+test("a publish says its warnings after it, whichever command publishes", async () => {
+  const me = newMe();
+  const [keyFile, folder] = [path.join(me, "identity.key"), helpers.tempDir("public")];
+  // It is refused before anything is asked, so this needs no network.
+  const location = "files+https://127.0.0.1/";
+  await initRepository(me, keyFile, { location }, undefined, targetFrom({ directory: folder }));
+  const identity = await createKeyFile(me, keyFile);
+  const warned = /warning: Your files were uploaded, and nobody can read them at https:\/\/127\.0\.0\.1\//;
+  const profile = nntp2(me, "identity", "set", "--handle", "philLapsley", "--yes");
+  assert.equal(profile.status, 0, profile.err);
+  assert.match(profile.out, new RegExp(`Published\\.\n${warned.source}`));
+  await writeOwnItem(me, identity, { body: new TextEncoder().encode("x") });
+  const all = nntp2(me, "repository", "publish", "--yes");
+  assert.equal(all.status, 0, all.err);
+  assert.match(all.out, new RegExp(`It is published\\.\n${warned.source}`));
 });
 
 test("repository publish leaves files outside the user's tree alone", async () => {

@@ -236,10 +236,10 @@ async function publishProfile(json: boolean): Promise<void> {
   }
 }
 
-/** Says `done`, and what to know when the old place of a user who is moving did not get it, or older copies are left. */
-function sayPublished(done: string, { moving, olderCopies, warnings }: PublishState): void {
+/** Says `done`, and every warning, such as that people do not get what was uploaded. */
+function sayPublished(done: string, { warnings }: PublishState): void {
   say(done);
-  if (moving?.behind === true || olderCopies) for (const w of warnings) say(`warning: ${w}`);
+  for (const w of warnings) say(`warning: ${w}`);
 }
 
 /**
