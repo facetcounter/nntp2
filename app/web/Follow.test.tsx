@@ -5,7 +5,7 @@ import { api } from "./api.ts";
 import { ConnectionsBar } from "./Connections.tsx";
 import { ConnectionsPage } from "./ConnectionsPage.tsx";
 import { Moved } from "./Follow.tsx";
-import { SyncBar } from "./Publish.tsx";
+import { FetchBar } from "./Fetch.tsx";
 import { BRIAN, connection, connections, PHIL, serve, show, TUESDAY, filterOf } from "./testing.tsx";
 import { seeConnection } from "./usePage.ts";
 
@@ -79,7 +79,7 @@ test('"Try there" asks when they do not name the address, and publishes nothing 
   vi.mocked(api.refresh).mockResolvedValue(connections([brian, failed]));
   const { user } = show(
     <>
-      <SyncBar />
+      <FetchBar />
       <ConnectionsPage />
     </>,
   );

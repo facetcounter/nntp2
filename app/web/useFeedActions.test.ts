@@ -112,3 +112,17 @@ test("the heading gets the focus after a removal, and not when it fails", async 
   await finish(() => result.current.actions.remove(`${ME}/mine`, button));
   expect(document.activeElement).toBe(heading);
 });
+
+test("a removal that only asked did not work, and leaves the focus on its button", async () => {
+  vi.mocked(api.remove).mockResolvedValueOnce({ ...REMOVED, question: "Remove the offer?" });
+  const result = start();
+  const heading = document.createElement("h2");
+  heading.tabIndex = -1;
+  const button = document.createElement("button");
+  document.body.append(heading, button);
+  result.current.heading.current = heading;
+  button.focus();
+  expect(await finish(() => result.current.actions.remove(`${ME}/mine`, button))).toBe(false);
+  expect(document.activeElement).toBe(button);
+  expect(result.current.notice).toBe("Nothing was removed. Remove the offer?");
+});

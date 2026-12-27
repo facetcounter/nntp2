@@ -1,4 +1,4 @@
-/** The questions that have "Don't show this again", and the boxes under "Preferences" that turn them back on. */
+/** The questions that have "Don't show this again", and the boxes under "Settings" that turn them back on. */
 import { useState } from "react";
 import { QUESTIONS, useAsks, type Question, type useAskFirst } from "./useAskFirst.ts";
 import { Act } from "./ui/Act.tsx";
@@ -42,7 +42,7 @@ function Asking(props: {
       <Choice chosen={stop} onChange={setStop}>
         Don't show this again
       </Choice>
-      {stop && <Hint>From then on you are not asked. You can turn this back on under "Preferences".</Hint>}
+      {stop && <Hint>From then on you are not asked. You can turn this back on under "Settings".</Hint>}
       <Actions>
         <Act onClick={props.cancel}>Cancel</Act>
         <Button onClick={() => props.go(stop)}>{props.yes}</Button>
@@ -63,7 +63,7 @@ export function TellHost({ asked }: { asked: ReturnType<typeof useAskFirst> }) {
   );
 }
 
-/** Under "Preferences": a box for each question, which turns it on and off. */
+/** Under "Settings": a box for each question, which turns it on and off. */
 export function Questions() {
   return (
     <>

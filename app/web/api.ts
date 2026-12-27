@@ -109,9 +109,13 @@ export interface NewOffer {
   readonly until?: string;
 }
 
-/** A new event, as `event create` takes it. Both times are in UTC. */
+/**
+ * A new event, as `event create` takes it. Both times are in UTC. With `offer`,
+ * `<public key>/<contentid>`, it is attached to that, and needs no title.
+ */
 export interface NewEvent {
-  readonly title: string;
+  readonly title?: string;
+  readonly offer?: string;
   readonly when: string;
   readonly ends?: string;
   readonly text: string;
@@ -269,7 +273,8 @@ export const api = {
   /** Reads the voters you do not follow, of `ref`. A result with a `question` read nothing, and `confirm` is a yes. */
   pullVoters: (request: { ref: string; confirm?: boolean }) => call<PulledVoters>("POST", "motion/pull", request),
   /** Removes every version when `ref` names none, and otherwise only the one it names. */
-  remove: (ref: string) => call<RemovedItem>("POST", "item/remove", { ref }),
+  /** A result with a `question` removed nothing, and `confirm` is a yes to it. */
+  remove: (ref: string, confirm?: true) => call<RemovedItem>("POST", "item/remove", { ref, confirm }),
   /** Removes an image of yours that no post uses. */
   removeFile: (name: string) => call<RemovedFile>("POST", "file/remove", { name }),
   publishState: () => call<PublishState>("GET", "repository/changes"),

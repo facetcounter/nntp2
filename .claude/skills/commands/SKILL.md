@@ -213,7 +213,8 @@ What a command is called, what it takes and how it prints are in the
    other change waits, and gives up after 10 seconds. `publish` lets go before
    it pushes, and `connect` takes the lock only after its clone.
 3. Check again, inside `changing`, whatever was read before it and decides
-   what is written. It can have changed while this change waited.
+   what is written. It can have changed while this change waited. For a post,
+   give `writeOwnPost` that check as `again`, as `event create` does.
 4. A read takes no lock, and a `GET` must never wait for one. So put a file in
    place whole, with `replaceFile`: whoever reads meanwhile gets the old one or
    the new one, and a full disk leaves the old one. Never call `fs.writeFile`

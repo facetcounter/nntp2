@@ -11,6 +11,7 @@ import {
   useConnect,
   useConnections,
   useConnectionsBusy,
+  useFetching,
   useCreateRepository,
   useDisconnect,
   useEdit,
@@ -329,6 +330,17 @@ describe("publishing at once", () => {
     expect(order).toEqual(["save"]);
   });
 
+  test("a removal that only asked publishes nothing", async () => {
+    vi.mocked(api.remove).mockResolvedValue({ ...feed(), sent: "yes", question: "Remove the offer?" });
+    const { result } = run(() => ({ remove: useRemove(), atOnce: useAtOnce(), publishing: usePublishing() }));
+    await waitFor(() => expect(result.current.atOnce).toBe(true));
+    act(() => result.current.remove.mutate("x"));
+    await waitFor(() => expect(result.current.remove.isSuccess).toBe(true));
+    // A publish would start only after the change has ended.
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect([order, result.current.publishing]).toEqual([[], false]);
+  });
+
   test("five at the same time share a publish: one runs, and one more takes the rest along", async () => {
     const result = await ready();
     const saved: string[] = [];
@@ -509,13 +521,19 @@ test("a question gives its answer or its error, and nothing is read again for it
   expect(reads()).toEqual(once);
 });
 
-function useFetching() {
-  return { list: useConnections().data, fetchAll: useFetchAll(), disconnect: useDisconnect() };
+function useFetchAndList() {
+  return {
+    list: useConnections().data,
+    fetchAll: useFetchAll(),
+    disconnect: useDisconnect(),
+    fetching: useFetching(),
+    busy: useConnectionsBusy(),
+  };
 }
 
 test("what a fetch warned about stays through later reads, until that person is fetched", async () => {
   const warnings = (list: typeof before.connections | undefined) => list?.connections.map((c) => c.warnings);
-  const { result } = run(useFetching);
+  const { result } = run(useFetchAndList);
   await waitFor(() => expect(warnings(result.current.list)).toEqual([[]]));
 
   const missed = connection(BRIAN, "brian", { warnings: ["could not reach them"], unreachable: true });
@@ -532,6 +550,25 @@ test("what a fetch warned about stays through later reads, until that person is 
   vi.mocked(api.refresh).mockResolvedValue(connections([connection(BRIAN, "brian", { fetchedAt: TUESDAY })]));
   act(() => result.current.fetchAll.mutate());
   await waitFor(() => expect(warnings(result.current.list)).toEqual([[]]));
+});
+
+test("a fetch is running until it ends, and another change to the connections is none", async () => {
+  const { result } = run(useFetchAndList);
+  await waitFor(() => expect(result.current.list).toBeDefined());
+  const state = () => ({ fetching: result.current.fetching, busy: result.current.busy });
+  const removed = Promise.withResolvers<typeof before.connections>();
+  vi.mocked(api.disconnect).mockReturnValue(removed.promise);
+  act(() => result.current.disconnect.mutate(PHIL));
+  await waitFor(() => expect(state()).toEqual({ fetching: false, busy: true }));
+  removed.resolve(before.connections);
+  await waitFor(() => expect(state()).toEqual({ fetching: false, busy: false }));
+
+  const fetched = Promise.withResolvers<typeof before.connections>();
+  vi.mocked(api.refresh).mockReturnValue(fetched.promise);
+  act(() => result.current.fetchAll.mutate());
+  await waitFor(() => expect(state()).toEqual({ fetching: true, busy: true }));
+  fetched.resolve(before.connections);
+  await waitFor(() => expect(state()).toEqual({ fetching: false, busy: false }));
 });
 
 describe("a new version of nntp2", () => {

@@ -1,5 +1,5 @@
 /** Every screen, checked by axe. What only a person can check is in docs/accessibility.md. */
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { LinkView } from "../types.ts";
 import { api } from "./api.ts";
@@ -17,6 +17,7 @@ import {
   item,
   jpeg,
   ME,
+  offer,
   message,
   MONDAY,
   motion,
@@ -50,6 +51,7 @@ import { Table } from "./ui/Table.tsx";
 import { Tag } from "./ui/Tag.tsx";
 import { Time } from "./ui/Time.tsx";
 import { openPicture } from "./photoDraw.ts";
+import { SCROLL } from "./usePull.ts";
 import { PAGES, photosPage, searchPage, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
@@ -370,6 +372,21 @@ test("the events: one to come, one of your own with its edit open, one cancelled
   await expectAccessible(container);
 });
 
+test("the dates of an offer of your own: four of them, one cancelled, and the form for one more", async () => {
+  history.replaceState(null, "", `/${PAGES.offers}`);
+  const dates = [1, 2, 3, 4].map((n) =>
+    event(ME, String(n).repeat(32), { when: `2999-01-0${n}T10:00:00Z`, state: n === 2 ? "cancelled" : "coming" }),
+  );
+  serve({ feed: { ...feed(), offers: [offer(ME, "7".repeat(32), { kind: "teach", dates })] } });
+  const { user, container } = show(<App />);
+  await user.click(await screen.findByRole("button", { name: "1 more date" }));
+  await user.click(screen.getByRole("button", { name: "Add a date" }));
+  await user.type(screen.getByRole("textbox", { name: "About the date" }), "x");
+  await user.click(screen.getByRole("button", { name: "Publish date" }));
+  expect(screen.getByRole("alert").textContent).toBe("Say when it starts.");
+  await expectAccessible(container);
+});
+
 test("links to items: in a sentence, and a card in each of its states, with the question before a fetch", async () => {
   const id = (n: number) => `${BRIAN}/${String(n).repeat(32)}`;
   const link = (n: number) => ({ ref: id(n), author: BRIAN, name: "brian" });
@@ -567,6 +584,14 @@ test.each([
   const { user, container } = await open();
   await user.click(press(name));
   expect(screen.getByRole("dialog", { name: title })).toBeDefined();
+  await expectAccessible(container);
+});
+
+test("the question that a pull at the top of the page opens", async () => {
+  const { user, container } = await open();
+  fireEvent.wheel(document.body, { deltaY: -SCROLL });
+  expect(screen.getByRole("dialog", { name: "Fetch from your connections?" })).toBeDefined();
+  await user.click(screen.getByRole("checkbox", { name: "Don't show this again" }));
   await expectAccessible(container);
 });
 

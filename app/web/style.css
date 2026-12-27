@@ -38,10 +38,13 @@
 
   color: var(--ink);
   background: var(--bg);
-  /* How tall the header and the status line are, each on one line. `useHeight` keeps it to what they are. */
-  --header: 5.75rem;
+  /* How tall the top row is, and what sticks under it over the page. `useHeight` keeps each to what it is. */
+  --header: 2.25rem;
+  --bar: 0rem;
   /* So that what gets the focus is not scrolled to under them. */
-  scroll-padding-top: calc(var(--header) + var(--s2));
+  scroll-padding-top: calc(var(--header) + var(--bar) + var(--s2));
+  /* A pull down at the top would load the page again in a browser on a phone. It fetches instead: see usePull.ts. */
+  overscroll-behavior-y: contain;
 }
 /* The size of text is here and not on :root, so that 1rem stays the browser's own size, which is 16 pixels at first. */
 body {
@@ -83,7 +86,7 @@ a {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-/* The header and the status line stay at the top of the window. */
+/* The top row stays at the top of the window. */
 .top {
   position: sticky;
   top: 0;
@@ -93,12 +96,16 @@ a {
   border-bottom: 1px solid var(--line);
 }
 header,
-header nav,
 .yours {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--s4);
+}
+/* As wide as the two columns under it and in the middle as they are, so that the gear ends where the page does. */
+header {
+  max-width: calc(15rem + var(--s6) + 720px);
+  margin-inline: auto;
 }
 header a {
   display: inline-flex;
@@ -117,6 +124,20 @@ header a[aria-current="page"] {
   font-weight: 700;
   text-decoration: underline;
 }
+/* "Settings" is a gear with no words, as wide as it is tall. */
+header .settings {
+  justify-content: center;
+  min-width: 1.5rem;
+}
+header .settings svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+/* A picture cannot be underlined, so the line is drawn under it. */
+header .settings:hover,
+header .settings[aria-current="page"] {
+  box-shadow: 0 2px 0 currentColor;
+}
 header h1 {
   line-height: 1;
 }
@@ -127,10 +148,6 @@ header .wordmark {
 .yours {
   margin-left: auto;
 }
-/* The tabs are on a line of their own, under the search box. */
-header nav {
-  flex-basis: 100%;
-}
 .search {
   flex: 1 1 10rem;
 }
@@ -139,19 +156,22 @@ header nav {
 }
 .setup {
   max-width: 720px;
+  margin-inline: auto;
   padding: var(--s4);
 }
 .layout {
   display: grid;
   grid-template-columns: 15rem minmax(0, 720px);
+  /* In the middle of a window that is wider than the two columns. */
+  justify-content: center;
   align-items: start;
   gap: var(--s6);
   padding: 0 var(--s4);
 }
 /*
  * As tall as the window below the header, with the connections scrolling
- * above the foot. The room inside is for the ring around a button that has the
- * focus.
+ * between fetching and the foot. The room inside is for the ring around a
+ * button that has the focus.
  */
 .side {
   box-sizing: border-box;
@@ -163,6 +183,27 @@ header nav {
   overflow-wrap: anywhere;
 }
 .connections-bar {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.connections-bar > .sync-line {
+  flex: none;
+  padding: var(--s1);
+}
+/* The heading is a link to the page of connections, marked as the links of the top row are when it is open. */
+.connections-bar h2 > a {
+  text-decoration: none;
+}
+.connections-bar h2 > a:hover {
+  text-decoration: underline;
+}
+.connections-bar h2 > a[aria-current="page"] {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.connections {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -189,7 +230,67 @@ header nav {
 }
 /* The room at the end is here: under the layout, it would push the left column up at the end of the page. */
 .column {
-  padding: var(--s3) 0;
+  padding-bottom: var(--s3);
+}
+.column > main {
+  padding-top: var(--s3);
+}
+/* Publishing, and the tabs right above the page. */
+.bar {
+  position: sticky;
+  top: var(--header);
+  z-index: 2;
+  padding-top: var(--s1);
+  background: var(--bg);
+}
+/*
+ * The line under the tabs is drawn by each of them, and by what is left of the
+ * row. The open one leaves it out, which joins it to the page. With no room
+ * for all of them, the row scrolls by itself.
+ */
+.tabs {
+  /* The line and the corner of the theme, for the tab of the photos, which has colours and corners of its own inside. */
+  --tabs-line: var(--line);
+  /* A little rounder than a button. */
+  --tabs-radius: calc(var(--radius) + 2px);
+  position: relative;
+  display: flex;
+  /* Apart from the line about publishing, and larger than it: the tabs say where you are. */
+  margin-top: var(--s3);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.tabs::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid var(--line);
+}
+.tabs a {
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  /* As wide as the open one, which has an edge at each side. */
+  padding: 1px calc(var(--s3) + 1px) 0;
+  border-bottom: 1px solid var(--line);
+  /* A tiny round at the top corners, which shows on a tab that has an edge or a colour. */
+  border-radius: var(--tabs-radius) var(--tabs-radius) 0 0;
+  font-family: var(--mono);
+  font-size: var(--text);
+  text-decoration: none;
+  /* Inside, because the row cuts off what is outside it. */
+  outline-offset: -2px;
+}
+.tabs a:hover {
+  text-decoration: underline;
+}
+.tabs a[aria-current="page"] {
+  padding: 0 var(--s3) 1px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  color: var(--ink);
+  font-weight: 700;
 }
 .column > main > .ui-section:first-child,
 .messages > * > .ui-section:first-child,
@@ -203,8 +304,44 @@ header nav {
   max-height: 40vh;
   overflow-y: auto;
 }
-/* With no room at the side, the connections are above the feed. */
+/*
+ * With no room at the side, the connections are above the feed. Only the top
+ * row sticks, and it stays one line: a long handle is cut off at its end.
+ */
 @media (max-width: 47.5em) {
+  :root {
+    scroll-padding-top: calc(var(--header) + var(--s2));
+  }
+  header,
+  .yours {
+    flex-wrap: nowrap;
+    gap: 0 var(--s2);
+  }
+  .search {
+    flex: 1 1 5rem;
+    min-width: 5rem;
+  }
+  .yours {
+    min-width: 0;
+  }
+  .yours > a:not(.settings) {
+    display: block;
+    min-width: 0;
+    line-height: 1.85;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bar {
+    position: static;
+  }
+  /* Closer together, so that more of them fit. */
+  .tabs a {
+    padding-inline: calc(var(--s2) + 1px);
+  }
+  .tabs a[aria-current="page"] {
+    padding-inline: var(--s2);
+  }
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -359,7 +496,7 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
 }
-/* The status line. What is wrong with a publish is under it. */
+/* Fetching, and publishing. What is wrong with a publish is under its line. */
 .sync-line {
   display: flex;
   flex-wrap: wrap;
@@ -854,6 +991,14 @@ mark {
   content: "]";
   content: "]" / "";
 }
+/* An emoji, with or without its count, has no brackets, and a little room for what marks it as chosen. */
+.ui-act.ui-bare {
+  padding: 0 var(--s1);
+}
+.ui-act.ui-bare::before,
+.ui-act.ui-bare::after {
+  content: none;
+}
 .ui-act:hover:not(:disabled, [aria-disabled="true"]) {
   text-decoration: underline;
 }
@@ -1073,6 +1218,11 @@ mark {
 .event-cancelled > div > .item > h3 {
   text-decoration: line-through;
 }
+/* The same for an event under its offer, where the time is all that there is to strike through. */
+.date-cancelled .event-when {
+  color: var(--muted);
+  text-decoration: line-through;
+}
 
 /*
  * The page of photos. It has colours of its own, the same in every theme: flat
@@ -1080,6 +1230,55 @@ mark {
  * the rest of the page uses, with other values here, so nothing in the page
  * needs a rule of its own for a colour. test/contrast.test.ts measures them.
  */
+/*
+ * The tab has the class of its page, and so its colours, open or not: the open
+ * one is joined to the page in colour too. The rules for a tab outweigh the
+ * room that the page has around it.
+ */
+.tabs a.photos-page {
+  position: relative;
+  /*
+   * The name starts after the band of leather: the room at the left is more
+   * than a fifth of the tab, however long the name is in a translation of this
+   * length.
+   */
+  padding-left: var(--s6);
+  /* The edges of a tab are those of the theme, as on the tabs beside it, and not the line of the page of photos. */
+  border-color: var(--tabs-line);
+  /* So that the leather and the ribbon follow the round of the corners. */
+  overflow: hidden;
+  color: var(--accent);
+}
+/*
+ * A band as of old leather over the fifth of the tab at its left: decoration,
+ * with no meaning. From the top layer down: light along its top and shade
+ * along its bottom, which round it; shade at its right edge, which lifts it
+ * off the beige; a grain of pale specks, which is the dust; and the brown.
+ * The grain is a small SVG of noise, written here, so there is no image file.
+ */
+.tabs a.photos-page::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 20%;
+  background:
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, white 22%, transparent),
+      transparent 30% 60%,
+      color-mix(in srgb, black 28%, transparent)
+    ),
+    linear-gradient(to right, transparent 70%, color-mix(in srgb, black 30%, transparent)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.9 0 0 0 -0.32'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--leather);
+}
+/* The open tab is one pixel narrower inside, for its edge. */
+.tabs a.photos-page[aria-current="page"] {
+  padding-left: calc(var(--s6) - 1px);
+}
+.tabs a.photos-page[aria-current="page"] {
+  color: var(--ink);
+}
 .photos-page {
   color-scheme: light;
   --bg: #e8dcc6;
@@ -1095,11 +1294,13 @@ mark {
   --ghost: #2f5a5a;
   --warn: #6b4a00;
   --err: #8f2a1e;
+  /* The band at the left of the tab: decoration too. */
+  --leather: #5b3a29;
   /* The ribbon: decoration, with no meaning and no text on it. */
   --ribbon-1: #b5402e;
   --ribbon-2: #d9a520;
-  --ribbon-3: #4f7a3a;
-  --ribbon-4: #2f6690;
+  /* One colour between a green and a blue, in place of one of each. */
+  --ribbon-3: #3b7270;
   --radius: 0;
 
   padding: var(--s3) var(--s4);
@@ -1109,26 +1310,27 @@ mark {
 .photos-page * {
   box-shadow: none;
 }
-/* Four flat bands, each 4 pixels wide, down the left of the heading and of each card's top edge. */
-.photos-page .ui-label::before,
-.photo-card::before {
+/* Three flat bands, each 4 pixels wide, down the left of the heading, and smaller at the top right of the tab. Not on each photo. */
+.tabs a.photos-page::after,
+.photos-page .ui-label::before {
   content: "";
   flex: none;
-  width: 16px;
+  width: 12px;
   height: var(--s6);
   /* Each band is one flat colour: the stops meet, so nothing fades. */
   background: linear-gradient(
     to right,
-    var(--ribbon-1) 0 25%,
-    var(--ribbon-2) 25% 50%,
-    var(--ribbon-3) 50% 75%,
-    var(--ribbon-4) 75% 100%
+    var(--ribbon-1) 0 33.34%,
+    var(--ribbon-2) 33.34% 66.67%,
+    var(--ribbon-3) 66.67% 100%
   );
 }
-.photo-card::before {
+/* Small, in the top right corner, and hanging a little way into the tab beside the name. Each band is 2 pixels wide. */
+.tabs a.photos-page::after {
   position: absolute;
   top: 0;
-  left: var(--s3);
+  right: 0;
+  width: 6px;
   height: var(--s3);
 }
 .photo-frame {
@@ -1189,7 +1391,7 @@ mark {
   position: relative;
   max-width: 30rem;
   margin-top: var(--s4);
-  padding: var(--s4) var(--s3) var(--s3);
+  padding: var(--s3);
   border: 1px solid var(--line);
   background: var(--card);
 }

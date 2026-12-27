@@ -19,6 +19,10 @@ colours and none of these rules.
    the one main thing on its screen. A post has many controls, and a row of
    filled buttons under each would hide what the post says. It is still a
    `button` when it does something and an `a` when it goes somewhere.
+   An emoji is the exception: give `Act` `bare` for a reaction and for an emoji
+   to react with, which draws no brackets. Write a reaction with no space
+   before its count, as "👍2 🎉1": with a space, a row of them does not say
+   which count goes with which emoji.
 2. Put one filled button at most on a screen, for the thing that writes:
    "Post", "Send", "Publish", "Find", "Save and publish". With two, neither
    stands out. A dialog has one of its own, and so has a form that opens in the
@@ -49,8 +53,9 @@ colours and none of these rules.
    a label, a control, a key, an address. Use the body font for what a person
    wrote and for a sentence of help. The reader can then tell the two apart
    without reading them. Use no serif font.
-4. Show each kind of state in one place. What is fetched and what is published
-   is in the status line under the header. What the app is doing, and how the
+4. Show each kind of state in one place. When you last fetched is over the
+   connections, in `FetchBar`, and what is not published is over the tabs, in
+   `PublishBar`. What the app is doing, and how the
    last things came out, is at the foot of the left column. A warning about one
    thing is beside that thing.
 
@@ -126,18 +131,36 @@ with its test beside it.
 
 ## The top of the page
 
-1. Mark the open page in the header with `aria-current="page"`, which makes it
-   bold and underlined. The links there have no brackets: they are where you
-   are, and not something to do to a thing on the page. They are on a line of
-   their own, under the search box, which takes the room that is left beside the
-   name of the user.
-2. Put what sticks under the header at `var(--header)`. `useHeight` in
-   `app/web/useHeight.ts` keeps that at the height of the header and the status
-   line, which changes with the window, the size of text and what there is to
-   say.
-3. Show "Publish" and "Fetch and publish" only while something can be
+1. Keep the header one row: the wordmark, the search box, which takes the room
+   that is left, the user's name and "Settings". What acts on the connections
+   goes at the top of their column, and what acts on what the user wrote goes
+   over the tabs. In a narrow window the end of the user's name is cut off.
+2. Mark the open page with `aria-current="page"`. In the header that makes it
+   bold and underlined. The links there and the tabs have no brackets: they are
+   where you are, and not something to do to a thing on the page.
+   "Settings" is a gear with no words, named by its `aria-label` and `title`.
+   A picture cannot be underlined, so a line is drawn under it when it is the
+   open page.
+3. Draw the open tab with a line at its top and its sides, in bold `--ink`, and
+   leave out the line under it, which joins it to the page. The others have only
+   the line under them. A tab has a little more than `--radius` at its top corners. The tab of
+   the photos has the colours of its page, with the edges and the corners of
+   the theme, which `.tabs` hands it as `--tabs-line` and `--tabs-radius`.
+   Keep the tabs in one row, right above the page: a row
+   that wraps would leave the open one joined to other tabs. With no room for
+   all, the row scrolls by itself, and `Tabs` brings the open one into view.
+   Write the tabs in `--text` and the lines about fetching and publishing in
+   `--meta`: the tabs say where you are, and must not look smaller than a
+   control beside them.
+4. Put what sticks under the header at `var(--header)`, and what sticks under
+   the tabs as well at `calc(var(--header) + var(--bar))`. `useHeight` in
+   `app/web/useHeight.ts` keeps each at the height of what it is named for, which
+   changes with the window, the size of text and what there is to say.
+5. In a narrow window let only the header stick. Publishing and the tabs take
+   several lines there, and would cover what is read.
+6. Show "Publish" and "Fetch and publish" only while something can be
    published. When a press takes its own button away, give the focus to what
-   stays, as `SyncBar` does with the summary.
+   stays, as `PublishBar` does with the summary.
 
 ## What was found or opened
 

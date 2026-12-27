@@ -124,7 +124,7 @@ The thing is `event`.
 
 ### Left out
 
-1. Dates of a `teach` offer: [scheduled-offers](../ready/scheduled-offers.md).
+1. Events of a `teach` offer: [scheduled-offers](scheduled-offers.md).
 2. An event for a list of people:
    [private-events](../todo/private-events.md).
 3. A limit on how many can come, and a list of who is waiting.
@@ -236,7 +236,7 @@ Built as planned, with these differences.
    too. On a past one it changes only the title and the words: a later end would
    bring the event back, with its old answers. The user decided this.
 3. An event with a `ref` is an ordinary reply until
-   [scheduled-offers](../ready/scheduled-offers.md) is built. `item edit` refuses
+   [scheduled-offers](scheduled-offers.md) is built. `item edit` refuses
    one until then, because its next version would lose the headers of the
    event. The user decided this too.
 4. `event cancel` on an event that is cancelled or past exits with 1 and not
@@ -256,6 +256,6 @@ Built as planned, with these differences.
 
 The rules are in `src/events.ts`, the verbs in `src/verbs/event.ts`, and the
 tab in `app/web/Events.tsx` and `app/web/PostEvent.tsx`. Nothing was left that
-has no plan yet: dates of an offer are in
-[scheduled-offers](../ready/scheduled-offers.md), and an event for a list of
+has no plan yet: events of an offer are in
+[scheduled-offers](scheduled-offers.md), and an event for a list of
 people is in [private-events](../todo/private-events.md).

@@ -6,21 +6,30 @@ import { formatRef, type Ref } from "../ref.ts";
 import { writeOwnItem } from "../own/items.ts";
 import { tagsIn } from "../tags.ts";
 import type { Signed } from "../views.ts";
+import { isEventIn } from "./event.ts";
 import { feedOf, inFeed } from "./feed.ts";
 import { refField, textField } from "./input.ts";
 import { notesOf, readersOf, refuseLinks, sameReaders } from "./readers.ts";
-import { defineVerb, publishedUser } from "./verb.ts";
+import { defineVerb, type Paths, publishedUser } from "./verb.ts";
 
 /**
- * The thread that a public answer to `answered` is in: the post itself, or the
- * thread that a reply names. None when it is not here, or is not public.
+ * The thread that a public answer to what `ref` names is in: a post itself, or
+ * the thread that a reply names. An event of an offer starts a thread, as any
+ * event does, although it names the offer in a `thread` of its own. None when
+ * what `ref` names is not here, or is not public.
  * Nothing is worked out for a reply that names none. See "Threads" in docs/format.md.
  */
-function threadOf(answered: Item | undefined): Ref | undefined {
+async function threadUnder(paths: Paths, ref: Ref): Promise<Ref | undefined> {
+  const answered = await inFeed(paths, ref);
   if (answered === undefined || answered.to !== undefined || isSealed(answered) || isMessage(answered))
     return undefined;
   if (isReaction(answered)) return undefined;
-  return answered.refs.length === 0 ? { author: answered.key.author, id: answered.key.id } : answered.thread;
+  const versionsOf = async (named: Ref): Promise<Item[]> => {
+    const item = await inFeed(paths, named);
+    return item === undefined ? [] : [item];
+  };
+  const isTop = answered.refs.length === 0 || (await isEventIn(answered, versionsOf));
+  return isTop ? { author: answered.key.author, id: answered.key.id } : answered.thread;
 }
 
 /** A reply to something private is private, to the same people. */
@@ -35,7 +44,7 @@ export const replyCreate = defineVerb<{ ref: Ref; text: string }, Signed>({
     const who = await sameReaders(paths, user, ref);
     await refuseLinks(paths, user, text, who.readers !== undefined);
     const body = new TextEncoder().encode(text);
-    const thread = who.readers === undefined ? threadOf(await inFeed(paths, ref)) : undefined;
+    const thread = who.readers === undefined ? await threadUnder(paths, ref) : undefined;
     const key = await writeOwnItem(paths.meDir, user.identity, {
       refs: [ref],
       ...(thread === undefined ? {} : { thread }),

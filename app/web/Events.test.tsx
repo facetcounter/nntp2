@@ -127,6 +127,19 @@ describe("the list", () => {
   });
 });
 
+test("an event of an offer has a line over it that leads to the offer, or says that the offer is not here", async () => {
+  const ref = `${PHIL}/${id(7)}`;
+  const lost = { ...walk, offer: { ref: `${BRIAN}/${id(8)}` } };
+  serve({ feed: events({ ...sale, offer: { ref, title: "Shaping a loaf" } }, lost, mine) });
+  const { container } = show(<Events filter={filterOf()} tag={undefined} />);
+  const link = await screen.findByRole("link", { name: "Part of “Shaping a loaf”" });
+  expect(link.getAttribute("href")).toBe(itemPage(ref));
+  expect(link.closest("li")!.textContent).toContain("Bake sale");
+  expect(card("Mill walk").getByText("Part of an offer that is not here")).toBeDefined();
+  expect(card("Tasting").queryByText(/Part of/)).toBeNull();
+  await expectAccessible(container);
+});
+
 describe("answering", () => {
   test("the one you gave is pressed, another takes its place, and the same again takes it back", async () => {
     vi.mocked(api.answer).mockResolvedValue(signed());

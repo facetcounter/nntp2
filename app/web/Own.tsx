@@ -100,9 +100,18 @@ export function EditOwn(props: { item: OwnItem; what: What; own: Owning; childre
   );
 }
 
-/** "Edit" and "Remove", for a line of controls, and the question that "Remove" asks. */
-export function OwnControls(props: { item: OwnItem; what: What; own: Owning; actions: OwnActions }) {
-  const { item, what, own, actions } = props;
+/**
+ * "Edit" and "Remove", for a line of controls, and the question that "Remove"
+ * asks. `stays` is what else to say in it, about what removing leaves behind.
+ */
+export function OwnControls(props: {
+  item: OwnItem;
+  what: What;
+  own: Owning;
+  actions: OwnActions;
+  stays?: string | undefined;
+}) {
+  const { item, what, own, actions, stays } = props;
   const { opener, removeButton } = own;
   return (
     <>
@@ -119,9 +128,10 @@ export function OwnControls(props: { item: OwnItem; what: What; own: Owning; act
           <p>Remove this from your repository, every version of it?</p>
           <p>{SENT_NOTE[item.sent ?? "maybe"]}</p>
           {what === "motion" && <p>{MOTION_REMOVED}</p>}
+          {stays !== undefined && <p>{stays}</p>}
           <Actions>
             <Act onClick={own.cancel}>Cancel</Act>
-            <Button danger disabled={actions.busy} onClick={own.remove}>
+            <Button danger disabled={actions.busy} onClick={() => own.remove(stays !== undefined)}>
               Remove
             </Button>
           </Actions>

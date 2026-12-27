@@ -25,8 +25,8 @@ its own is added.
 
 "Answers" in the format has the item that says someone is interested. This
 plan builds it, and [events](events.md) uses it again for yes, no and maybe.
-The dates of a `teach` offer are events, and
-[scheduled-offers](../ready/scheduled-offers.md) puts them on the offer.
+What the card of a `teach` offer calls dates are events, and
+[scheduled-offers](scheduled-offers.md) puts them on the offer.
 
 ### What was decided
 
@@ -138,7 +138,7 @@ The thing is `offer`.
 
 ### Left out
 
-1. Dates for teaching: [scheduled-offers](../ready/scheduled-offers.md).
+1. Events of an offer to teach: [scheduled-offers](scheduled-offers.md).
 2. Asking for something you need, as the opposite of an offer. It gets a
    stub, `wants`, when this is done.
 3. Saying in the offer who has a thing, and a history of who had it.
@@ -273,6 +273,5 @@ Built as planned, with these differences.
 9. Scenario 45 is in `docs/walkthrough.md` and `scripts/walkthrough.ts`. It
    was not run, because `npm run walkthrough` publishes to GitHub.
 
-Left for later: [wants](../todo/wants.md), for asking for something you need,
-and [private-offers](../todo/private-offers.md), for an offer that only some
-people can read.
+Left for later: [private-offers](../todo/private-offers.md), for an offer
+that only some people can read.

@@ -100,7 +100,7 @@ and the photo feed stay exactly as they are, at the format's 5,000,000.
    published. It is a whole number from 262,144 to 5,000,000, and anything
    else counts as the default. A limit under 262,144 would make no smaller
    file.
-2. The user sets it under "Preferences" in the app, or with
+2. The user sets it under "Settings" in the app, or with
    `nntp2 repository set`, as they set when to publish.
 3. It is a rule of the author's tool and not of the format. A reader takes a
    sealed image of up to 5,000,000 bytes from anyone.

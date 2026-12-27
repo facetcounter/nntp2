@@ -167,9 +167,12 @@ it does not change what the response answers: the first `ref` says that.
 
 Rules for writers:
 
-1. A response to a post names that post.
-2. A response to a response copies the `thread` of what it answers, as the
-   writer has it. With none to copy, it has none.
+1. A response to a post names that post. An event is such a post, also one that
+   is attached to an offer, which starts a thread of its own although it has a
+   `ref` and a `thread`: a response to it names the event, and not the offer.
+   See "Events".
+2. A response to any other response copies the `thread` of what it answers, as
+   the writer has it. With none to copy, it has none.
 3. An edit keeps it, as it keeps each `ref`.
 4. A private item never has it, neither in its file nor sealed inside. It would
    show which thread a private response is in.
@@ -181,7 +184,8 @@ Rules for readers:
    message, a vote, a result and a private item. None of these makes the item
    invalid.
 2. Use it only while the chain of `ref` headers from the response to a post
-   has a gap. Where the chain is whole, the chain decides.
+   has a gap. Where the chain is whole, the chain decides. The chain ends at an
+   event of an offer, as it does at a post.
 3. It lets a reader place a response under a post when the item it answers is
    missing, such as a reply by someone the reader does not follow. Two
    responses to one missing item that name different posts place neither.
@@ -873,8 +877,9 @@ Rules for writers:
 5. Someone who would like the help or the teaching publishes an answer to the
    offer whose body is `interested`, as "Answers" has it. A question about an
    offer is an ordinary reply.
-6. The author of a `teach` gives it dates by publishing events that answer
-   it, as "Events" has it. No other kind has dates.
+6. The author of a `teach` can attach events to it, each a real opportunity
+   to learn, by publishing events that answer it, as "Events" has it. No
+   other kind has events.
 7. Who gets a thing, and when, is agreed somewhere else, such as in
    "Messages". Nothing in an offer records it.
 
@@ -930,9 +935,12 @@ Rules for writers:
 1. It has `feed: events`, `type: text/markdown`, a `title` and one `when`.
    It may have `file` and `tag` headers as any post does.
 2. An event on its own has no `ref` and no `thread`.
-3. A date of an offer is an event with exactly one `ref`, which names a
+3. An event can be attached to an offer to teach, which connects the offer
+   with a real opportunity to learn. This **event of an offer** is an event as
+   any other, and it has exactly one `ref`, which names a
    `teach` offer by the same author with no version, and a `thread` that
-   names it too. An offer can have any number of them.
+   names it too. An offer can have any number of them. A response to one
+   names the event in its `thread`, as one to any event does.
 4. To call an event off, the author writes a version with `cancelled: yes`,
    and leaves the item where it is, so that those who answered are told. A
    tool does not change the `when` of an event that is published: its author
@@ -948,21 +956,25 @@ Rules for readers:
 1. An item with `feed: events` that keeps rule 1, and rule 2 or rule 3, is an
    event. One that does not is an ordinary post or an ordinary reply. Neither
    is invalid. A `thread` on an item with no `ref` is ignored, as "Threads"
-   has it, so an event on its own that has one is still an event.
+   has it, so an event on its own that has one is still an event. A reader
+   that does not have what an event names cannot tell that it is an offer to
+   teach. It shows the event as one on its own, and says that it is part of an
+   offer that is not here.
 2. It ignores an `ends` that is not a time or is not later than `when`, and a
    `cancelled` that is not `yes`.
 3. An event is past when its `ends`, or its `when` if it has no `ends`, is
    before the reader's own clock.
 4. A reader with a list of events shows an event there and leaves it out of
    its other feeds. It orders them by `when`, soonest first.
-5. It shows the dates of an offer with the offer, soonest first, and only
+5. It shows the events of an offer with the offer, soonest first, and only
    those that are not past. It still shows a past one to someone who asks
    for those.
 6. It shows a cancelled event that is not past, and says that it is
    cancelled. It shows the answers to it as given before that.
 7. It shows who answered `yes`, `maybe` and `no`, of the people its user
    reads. It shows no reaction on an event. It shows the replies as a thread
-   under the event.
+   under the event. Those to an event of an offer are under the event and not under the offer,
+   also when the offer is not here.
 
 ### Answers
 

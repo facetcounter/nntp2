@@ -260,13 +260,13 @@ export const VERBS: readonly Verb[] = [
     name: "offer list",
     changes: false,
     context: "reading",
-    does: "Lists the offers of you and your connections, the latest first, with who is interested. You can ask for one kind or one tag, and for those that have ended.",
+    does: "Lists the offers of you and your connections, the latest first, with who is interested and the next event of each that has any. You can ask for one kind or one tag, and for those that have ended.",
   },
   {
     name: "event create",
     changes: true,
     context: "signing",
-    does: "Signs an event: a title, when it starts, and an end if you like. It asks who is coming. It shows among the events and not among the posts.",
+    does: "Signs an event: a title, when it starts, and an end if you like. It asks who is coming. It shows among the events and not among the posts. It can be attached to your own offer to teach, which then shows it too.",
   },
   {
     name: "event cancel",

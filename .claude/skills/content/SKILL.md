@@ -42,7 +42,10 @@ description: Read this when you add a kind of content, change what is stored in 
    in the [format](../../../docs/format.md) says. `reply create` takes it from
    the item answered as the feed has it, also one found in a ghost's
    repository, and `editOwnItem` keeps it. Work out none for an item that has
-   none: a guess would place a reply in the wrong thread for every reader.
+   none: a guess would place a reply in the wrong thread for every reader. An
+   event of an offer has a `thread` and starts one of its own all the same, so a
+   reply to it names the event. Ask `isAnyEvent`, and not whether there is a
+   `ref`, to know what starts a thread.
 9. A post or a reply has the tags that its author wrote in its body as
    `#words`, as "Tags" in the [format](../../../docs/format.md) says. Whatever
    writes one, or an edit of one, takes them from `tagsIn` in `src/tags.ts`,
@@ -85,7 +88,19 @@ description: Read this when you add a kind of content, change what is stored in 
    reply nor a reaction, and only the latest of each person counts. Keep it
    for any kind of content that asks a question, and let the kind decide
    which words it takes, as `takes` in `src/verbs/answer.ts` does.
-16. Do not let an author change what people have answered to. The `when` of an
+16. A response can be shown with what it answers, and not as a reply. An
+   event attached to an offer to teach connects it with a real opportunity to
+   learn. It is an event as any other, with a `ref`, and no second kind of
+   thing: write "an event of an offer", and not "a date". The offer has it in
+   `dates`, because its card calls them dates. Its
+   author has to be that of what it answers, or anyone could add to someone
+   else's offer. What it is then depends on something else, which may not be
+   here. Decide that in one function that is given a way to look it up, as
+   `isAnyEvent` in `src/events.ts` is, and call it wherever the kind matters:
+   `isEvent` alone leaves out every event of an offer. In the feed decide it before
+   anything is taken out, as `buildThreads` does, or what is only hidden would
+   count as missing.
+17. Do not let an author change what people have answered to. The `when` of an
    event stays through every edit: its author cancels it and writes another.
 
 ## The owner controls it

@@ -18,8 +18,12 @@ function timeProblems(when: string | undefined, ends: string | undefined): { sta
   };
 }
 
-/** The event being written, and sending it. `onPosted` is called once it is saved. */
-export function usePostEvent(onPosted: () => void) {
+/**
+ * The event being written, and sending it. `onPosted` is called once it is
+ * saved. With `offer`, `<public key>/<contentid>`, it is attached to that offer,
+ * and has its title.
+ */
+export function usePostEvent(onPosted: () => void, offer?: string) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [starts, setStarts] = useState("");
@@ -31,7 +35,7 @@ export function usePostEvent(onPosted: () => void) {
   const [problems, setProblems] = useState<ReturnType<typeof timeProblems>>({});
   const save = useSave();
   const busy = useFeedBusy();
-  const titleProblem = eventTitleProblem(title);
+  const titleProblem = offer === undefined ? eventTitleProblem(title) : undefined;
   const empty = [title, text, starts, ends].every((typed) => typed.trim() === "") && images.length === 0;
   return {
     title,
@@ -73,7 +77,13 @@ export function usePostEvent(onPosted: () => void) {
       if (unreadable(ends) !== undefined) return;
       if (titleProblem !== undefined || when === undefined || Object.keys(wrong).length > 0) return;
       save.mutate(
-        { title: title.trim(), when, ...(until === undefined ? {} : { ends: until }), text, images },
+        {
+          ...(offer === undefined ? { title: title.trim() } : { offer }),
+          when,
+          ...(until === undefined ? {} : { ends: until }),
+          text,
+          images,
+        },
         {
           onSuccess: () => {
             [setTitle, setText, setStarts, setEnds].forEach((set) => set(""));

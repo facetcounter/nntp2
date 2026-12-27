@@ -76,6 +76,6 @@ test("a removal asks first, then removes every version and stops asking at once"
   expect(result.current.mode).toBe("remove");
   expect(actions.remove).not.toHaveBeenCalled();
   act(() => result.current.remove());
-  expect(actions.remove).toHaveBeenCalledExactlyOnceWith(`${ME}/mine`, button);
+  expect(actions.remove).toHaveBeenCalledExactlyOnceWith(`${ME}/mine`, button, false);
   expect(result.current.mode).toBe("view");
 });

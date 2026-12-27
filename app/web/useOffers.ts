@@ -3,7 +3,7 @@ import { isUnderTag } from "../../src/feed.ts";
 import { removedNote } from "../../src/privacy.ts";
 import type { OfferView } from "../types.ts";
 import { holds } from "./itemsIn.ts";
-import { lastError } from "./lastError.ts";
+import { lastOutcome, outcomeOf } from "./lastError.ts";
 import { useFeed, useInterest, useSwitchOffer, useUninterest } from "./queries.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { useFeedActions } from "./useFeedActions.ts";
@@ -47,14 +47,14 @@ export function useOffers(filter: ConnectionFilter, only: OffersShown) {
  * is being saved: their controls are not disabled then, and keep the focus.
  */
 export function useOfferActions() {
-  const { actions, notice, error, heading } = useFeedActions();
+  const { actions, outcome: ofFeed, heading } = useFeedActions();
   const [said, setSaid] = useState<string>();
   const [change, interest, uninterest] = [useSwitchOffer(), useInterest(), useUninterest()];
+  const outcome = lastOutcome(ofFeed, outcomeOf([change, interest, uninterest], said));
   return {
     actions,
-    /** What the last change has to say, by whichever came last. */
-    notice: said ?? notice,
-    error: error ?? lastError([change, interest, uninterest]),
+    /** What the last change has to say, whichever it was. */
+    outcome,
     heading,
     /** Says whether an offer of yours can be had now. */
     setAvailable: ({ item }: OfferView, available: boolean) => {

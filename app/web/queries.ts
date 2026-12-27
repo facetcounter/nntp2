@@ -294,12 +294,15 @@ export const useFinishMove = () =>
   });
 /**
  * A change to what you wrote. Once it is saved, and you chose to publish at
- * once, it is published, and then what others wrote is fetched.
+ * once, it is published, and then what others wrote is fetched. One that came
+ * back with a question changed nothing.
  */
 function useContentChange<Result, Input>(key: QueryKey, call: (input: Input) => Promise<Result>, words: Words<Result>) {
   const client = useQueryClient();
   const publish = usePublishAtOnce();
-  return useChange(key, call, words, { then: () => isAtOnce(client) && publish() });
+  return useChange(key, call, words, {
+    then: (result) => asksOf(result) === undefined && isAtOnce(client) && publish(),
+  });
 }
 
 /** Whether everything is published as you do it. */
@@ -604,6 +607,9 @@ export function useUpdateApp() {
 /** Whether a change to the connections is running. */
 export const useConnectionsBusy = () => useIsMutating({ mutationKey: CONNECTIONS }) > 0;
 
+/** Whether your connections are being fetched, whatever started it. */
+export const useFetching = () => useIsMutating({ mutationKey: FETCH, exact: true }) > 0;
+
 interface NewPost {
   readonly title?: string;
   readonly text: string;
@@ -760,12 +766,22 @@ export const useEdit = () =>
     failed: "Could not save your edit.",
     done: "Saved your edit.",
   });
+/** An item to remove, by someone who saw what the verb would otherwise ask first. */
+interface Confirmed {
+  readonly ref: string;
+  readonly confirm: true;
+}
 export const useRemove = () =>
-  useContentChange(FEED, api.remove, {
-    doing: "Removing it…",
-    failed: "Could not remove it.",
-    done: "Removed it from your repository.",
-  });
+  useContentChange(
+    FEED,
+    (asked: string | Confirmed) => (typeof asked === "string" ? api.remove(asked) : api.remove(asked.ref, true)),
+    {
+      doing: "Removing it…",
+      failed: "Could not remove it.",
+      done: ({ question }) =>
+        question === undefined ? "Removed it from your repository." : "Nothing was removed yet.",
+    },
+  );
 /** Removes an image that no post uses. */
 export const useRemoveFile = () =>
   useContentChange(PUBLISH, api.removeFile, {
@@ -1001,3 +1017,33 @@ export function useDiscard() {
 
 /** Whether anything is being published or discarded. */
 export const usePublishing = () => useIsMutating({ mutationKey: PUBLISH }) > 0;
+/** Whether what you wrote is being published, whatever started it. */
+export const usePublishingContent = () => useIsMutating({ mutationKey: PUBLISH_CONTENT }) > 0;
+
+/**
+ * Reads what is not published, once no publish and no change to a group runs:
+ * until then it would have something that is on its way, or lack a message
+ * that is being saved. Undefined when it could not be read, which `usePublishState` says.
+ */
+export function useSettledPublishState(): () => Promise<PublishState | undefined> {
+  const client = useQueryClient();
+  const runs = () => [PUBLISH, GROUPS].some((mutationKey) => client.isMutating({ mutationKey }) > 0);
+  const ended = () =>
+    new Promise<void>((resolve) => {
+      const cache = client.getMutationCache();
+      const stop = cache.subscribe(() => {
+        if (runs()) return;
+        stop();
+        resolve();
+      });
+    });
+  return async () => {
+    for (;;) {
+      if (runs()) await ended();
+      const state = await client
+        .fetchQuery({ queryKey: PUBLISH, queryFn: api.publishState, staleTime: 0 })
+        .catch(() => undefined);
+      if (!runs()) return state;
+    }
+  };
+}

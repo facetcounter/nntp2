@@ -158,7 +158,7 @@ describe("checking a post", () => {
     await user.click(button("Check for ghosts"));
     expect(screen.getByRole("checkbox", { name: "Don't show this again" })).toHaveProperty("checked", false);
     await user.click(screen.getByRole("checkbox", { name: "Don't show this again" }));
-    expect(screen.getByRole("dialog").textContent).toMatch(/You can turn this back on under "Preferences"/);
+    expect(screen.getByRole("dialog").textContent).toMatch(/You can turn this back on under "Settings"/);
     await user.click(button("Read them"));
     await waitFor(() => expect(api.checkGhosts).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(button("Check for ghosts").getAttribute("aria-disabled")).toBe("false"));

@@ -5,7 +5,7 @@ import { removedNote } from "../../src/privacy.ts";
 import type { EventView } from "../types.ts";
 import { moveFocus } from "./focus.ts";
 import { holds } from "./itemsIn.ts";
-import { lastError } from "./lastError.ts";
+import { lastOutcome, outcomeOf } from "./lastError.ts";
 import { useAnswer, useCancelEvent, useFeed, useUnanswer } from "./queries.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { useFeedActions } from "./useFeedActions.ts";
@@ -50,14 +50,14 @@ export const ownAnswer = (event: EventView): EventAnswer | undefined => EVENT_AN
  * being saved: its buttons are not disabled then, and keep the focus.
  */
 export function useEventActions() {
-  const { actions, notice, error, heading } = useFeedActions();
+  const { actions, outcome: ofFeed, heading } = useFeedActions();
   const [said, setSaid] = useState<string>();
   const [answer, unanswer, cancel] = [useAnswer(), useUnanswer(), useCancelEvent()];
+  const outcome = lastOutcome(ofFeed, outcomeOf([answer, unanswer, cancel], said));
   return {
     actions,
-    /** What the last change has to say, by whichever came last. */
-    notice: said ?? notice,
-    error: error ?? lastError([answer, unanswer, cancel]),
+    /** What the last change has to say, whichever it was. */
+    outcome,
     heading,
     /** Gives the answer `word`, in place of any other, or takes it back when it is the one you gave. */
     toggleAnswer: (event: EventView, word: EventAnswer) => {
