@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import sharp from "sharp";
 import { cleanImage, ImageError, imageKind, imageSize } from "../src/image.ts";
 import { scaleImage } from "../src/own/scale.ts";
 import { paddedFileSize } from "../src/seal.ts";
+import { tempDir } from "./helpers.ts";
 import { IMAGES, SVG, TAGGED } from "./images.ts";
 import { bytesOf, colorAt, noise } from "./pictures.ts";
 
@@ -94,4 +98,32 @@ test("a file that is no image, or is cut off, is refused", async () => {
   for (const bytes of [new Uint8Array(), new TextEncoder().encode("hello"), SVG, raw.slice(0, 5000)]) {
     await assert.rejects(scaleImage(bytes, 500_000), ImageError);
   }
+});
+
+test("the pixels of a large WebP are never written to a temporary file", async () => {
+  // 109 MB of pixels. The library writes those of a WebP over 100 MB to a file, unless it is told not to.
+  const block = await noise(900, 900).png().toBuffer();
+  const plain = sharp({ create: { width: 7000, height: 5200, channels: 3, background: "#335577" } });
+  const picture = await bytesOf(plain.composite([{ input: block, left: 0, top: 0 }]).webp({ quality: 90 }));
+  assert.ok(picture.length > 500_000);
+  const dir = tempDir("pictures");
+  const file = path.join(dir, "large.webp");
+  fs.writeFileSync(file, picture);
+  // In a process of its own, because the library reads its settings once. With no such directory a file cannot be made.
+  const missing = path.join(dir, "missing");
+  const script = `
+    import fs from "node:fs";
+    const { scaleImage } = await import(${JSON.stringify(new URL("../src/own/scale.ts", import.meta.url).href)});
+    const scaled = await scaleImage(new Uint8Array(fs.readFileSync(${JSON.stringify(file)})), 500_000);
+    console.log(scaled.length <= 500_000);
+  `;
+  const scaled = (more: Record<string, string>) =>
+    spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+      // The test's own process has set the limit by now, so it is taken out here.
+      env: { ...process.env, VIPS_DISC_THRESHOLD: undefined, TMPDIR: missing, TMP: missing, TEMP: missing, ...more },
+      encoding: "utf8",
+    });
+  const { status, stdout, stderr } = scaled({});
+  assert.deepEqual([status, stdout.trim()], [0, "true"], stderr);
+  assert.match(scaled({ VIPS_DISC_THRESHOLD: "100m" }).stderr, /ImageError/, "with the library's own limit it fails");
 });

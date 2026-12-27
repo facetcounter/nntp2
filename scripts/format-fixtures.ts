@@ -6,7 +6,7 @@
  */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { cleanImage, imageMarkdown } from "../src/image.ts";
+import { cleanImage, imageMarkdown, sealImage } from "../src/image.ts";
 import { type NewItem, REACTION_TYPE, writeItem } from "../src/item.ts";
 import { loadIdentity } from "../src/keys.ts";
 import { writeProfile } from "../src/profile.ts";
@@ -55,6 +55,8 @@ await save(
 const text = (s: string) => new TextEncoder().encode(s);
 const { name, bytes } = await cleanImage(IMAGES.png);
 await save(`files/${name}`, bytes);
+const sealed = await sealImage(IMAGES.jpg);
+await save(`files/${sealed.name}`, sealed.bytes);
 
 const post = { author: identity.publicKey, id: "1".repeat(32) };
 /** A message is from its author to Phil. */
@@ -98,6 +100,15 @@ const items: (NewItem & { id: string })[] = [
     body: text("Bike trip"),
     groupTitle: "Bike trip",
     ...toPhil,
+  },
+  {
+    id: "7".repeat(32),
+    created: "2026-12-14T09:08:00Z",
+    title: "A picture between us",
+    files: [sealed.name],
+    fileKeys: new Map([[sealed.name, sealed.key]]),
+    body: text(`Look:\n\n${imageMarkdown(sealed.name, "a sealed square")}\n`),
+    readers: toPhil.readers,
   },
 ];
 for (const item of items) await save(`${item.id}/${item.version ?? 1}.txt`, (await writeItem(identity, item)).raw);

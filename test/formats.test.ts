@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { cleanImage, openImage } from "../src/image.ts";
 import { loadIdentity } from "../src/keys.ts";
 import { isReaction, reactionEmoji } from "../src/item.ts";
 import { groupsOf } from "../src/message.ts";
@@ -14,6 +15,7 @@ import { formatRef } from "../src/ref.ts";
 import { encryptionOf } from "../src/seal.ts";
 import { FORMAT } from "../src/signed.ts";
 import { readTree } from "../src/tree.ts";
+import { IMAGES } from "./images.ts";
 
 const dir = path.join(import.meta.dirname, "formats");
 /** The keys of tests 1 and 2 in RFC 8032, which are no secret: the author of every file, and who the private post is for. */
@@ -49,6 +51,8 @@ for (const version of versions) {
     assert.deepEqual(profile!.others, [{ key: "x-unknown", value: "a header that no reader knows" }]);
 
     const [post, edit, reply, reaction] = items;
+    const plain = files.filter((name) => !name.endsWith(".sealed"));
+    assert.deepEqual([plain.length, files.length], [1, 2]);
     assert.equal(items.length, 4);
     assert.ok(items.every((i) => i.format === version));
     const of = (id: string, n: number) => `${author}/${id.repeat(32)}/${n}`;
@@ -57,15 +61,15 @@ for (const version of versions) {
       [of("1", 1), of("1", 2), of("2", 1), of("3", 1)],
     );
     const text = (item: typeof post) => new TextDecoder().decode(item!.body);
-    assert.deepEqual([post!.title, post!.files, post!.created], ["A square", files, "2026-12-14T09:01:00Z"]);
-    assert.equal(text(post), `Look:\n\n![a square](files/${files[0]})\n`);
-    assert.equal(text(edit), `Look closer:\n\n![a square](files/${files[0]})\n`);
+    assert.deepEqual([post!.title, post!.files, post!.created], ["A square", plain, "2026-12-14T09:01:00Z"]);
+    assert.equal(text(post), `Look:\n\n![a square](files/${plain[0]})\n`);
+    assert.equal(text(edit), `Look closer:\n\n![a square](files/${plain[0]})\n`);
     assert.deepEqual([reply!.refs.map(formatRef), text(reply)], [[of("1", 2)], "Four sides.\n"]);
     assert.ok(isReaction(reaction!));
     assert.equal(reactionEmoji(reaction!), "👍");
     assert.deepEqual(
       sealed.map((i) => formatRef(i.key)),
-      [of("4", 1), of("5", 1), of("6", 1)],
+      [of("4", 1), of("5", 1), of("6", 1), of("7", 1)],
     );
   });
 
@@ -85,6 +89,20 @@ for (const version of versions) {
           [`${AUTHOR.publicKey}/${"1".repeat(32)}`],
         ],
       );
+    }
+  });
+
+  test(`the picture of a private post in version ${version} of the format opens for its author and its reader`, async () => {
+    const repo = path.join(dir, String(version));
+    for (const who of [AUTHOR, READER]) {
+      const tree = await readTree(repo, AUTHOR.publicKey, { checkFiles: true, encryption: await encryptionOf(who) });
+      const item = tree.items.find((i) => i.title === "A picture between us")!;
+      const [name, ...others] = item.files;
+      assert.deepEqual(others, []);
+      assert.equal(new TextDecoder().decode(item.body), `Look:\n\n![a sealed square](files/${name})\n`);
+      const bytes = new Uint8Array(fs.readFileSync(path.join(repo, AUTHOR.publicKey, "files", name!)));
+      const picture = await openImage(item.fileKeys!.get(name!)!, bytes);
+      assert.ok(Buffer.from(picture!).equals((await cleanImage(IMAGES.jpg)).bytes));
     }
   });
 

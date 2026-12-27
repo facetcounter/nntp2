@@ -604,12 +604,12 @@ test("a picture over the limit is made smaller in a private post, and in nothing
     return { size, shown: await run(fileGet, phil, input) };
   };
   const secret = await stored({ images: [image(large)], private: true });
-  assert.equal(secret.size, 524_304);
+  assert.equal(secret.size, 524_336);
   assert.equal(imageKind(secret.shown), "jpg");
   assert.ok(secret.shown.length <= 500_000);
 
   const small = await stored({ images: [image(IMAGES.gif)], private: true });
-  assert.equal(small.size, 262_160);
+  assert.equal(small.size, 262_192);
   assert.deepEqual(Buffer.from(small.shown), Buffer.from(IMAGES.gif), "one under the limit is as it was");
 
   const open = await stored({ images: [image(large)] });
@@ -618,7 +618,7 @@ test("a picture over the limit is made smaller in a private post, and in nothing
 
   assert.equal((await run(repositorySet, phil, { privateImageBytes: 1_000_000 })).privateImageBytes, 1_000_000);
   const raised = await stored({ images: [image(large)], private: true });
-  assert.equal(raised.size, 1_048_592);
+  assert.equal(raised.size, 1_048_624);
   assert.ok(raised.shown.length > 500_000);
 });
 

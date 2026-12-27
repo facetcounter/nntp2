@@ -91,63 +91,23 @@ test("the text hash is of the type, the title, each ref and the exact body", asy
   );
 });
 
-test("the text hash of a private item has the key of each sealed file, and no other hash changed", async () => {
+test("no item has a line for its files in the text hash, public or private", async () => {
   const encryption = await encryptionOf(phil);
   const expected = async (s: string) => Buffer.from(await crypto.subtle.digest("SHA-256", text(s))).toString("hex");
-  const head = "type: text/markdown\n";
   const hashOf = async (more: Partial<NewItem>) => {
     const { raw, key } = await post(phil, "Look", more);
     return textHash(await readItem(raw, key, encryption));
   };
-  const image = `${"a".repeat(64)}.png`;
-  const plain = await expected(`${head}\nLook`);
-  assert.equal(await hashOf({}), plain);
-  assert.equal(await hashOf({ files: [image] }), plain, "a public image has no line");
-  assert.equal(await hashOf({ readers: [] }), plain, "nor has a private item without files");
-
-  const [one, two] = [`${"b".repeat(64)}.sealed`, `${"a".repeat(64)}.sealed`];
-  const [first, second] = ["1".repeat(64), "2".repeat(64)];
-  const fileKeys = new Map([
-    [two, second],
-    [one, first],
-  ]);
+  const sealed = `${"b".repeat(64)}.sealed`;
+  const picture = { files: [sealed], fileKeys: new Map([[sealed, "1".repeat(64)]]), readers: [] };
+  const plain = await expected("type: text/markdown\n\nLook");
+  // A sealed file opens with one key only, so its name in the body says which picture it is, as for a public one.
+  for (const more of [{}, { files: [`${"a".repeat(64)}.png`] }, { readers: [] }, picture]) {
+    assert.equal(await hashOf(more), plain);
+  }
   const refs: Ref[] = [{ author: brian.publicKey, id: "c".repeat(32) }];
-  assert.equal(
-    await hashOf({ title: "Hi", refs, files: [one, two], fileKeys, readers: [] }),
-    await expected(
-      `${head}title: Hi\nref: ${formatRef(refs[0]!)}\nfile: ${one} ${first}\nfile: ${two} ${second}\n\nLook`,
-    ),
-    "in the order of the file",
-  );
-});
-
-test("a mark on a private post does not hold once its author changes the key of a picture", async () => {
-  const name = `${"b".repeat(64)}.sealed`;
-  const encryption = await encryptionOf(tester);
-  const readers = [await reader(tester)];
-  const id = "d".repeat(32);
-  const withKey = (key: string) =>
-    post(phil, `![](files/${name})`, { id, version: 1, files: [name], fileKeys: new Map([[name, key]]), readers });
-  const [before, again, after] = [
-    await withKey("1".repeat(64)),
-    await withKey("1".repeat(64)),
-    await withKey("2".repeat(64)),
-  ];
-  const marked = await readItem(before.raw, before.key, encryption);
-  const brians = await writeItem(brian, {
-    type: TRUSTMARK_TYPE,
-    refs: [before.key],
-    body: text(await textHash(marked)),
-  });
-  const shown = async (of: Signed) => {
-    const items = await Promise.all([of, brians].map((f) => readItem(f.raw, f.key, encryption)));
-    assert.deepEqual(items[0]!.body, marked.body);
-    const { threads } = buildFeed(items, tester.publicKey, names, { texts: await markedTexts(items) });
-    return trustmarkLines(threads[0]!.trustmarks);
-  };
-  assert.deepEqual(await shown(before), HOLDS);
-  assert.deepEqual(await shown(again), HOLDS, "sealed again with the same key, it says the same");
-  assert.deepEqual(await shown(after), OTHER);
+  const more = await expected(`type: text/markdown\ntitle: Hi\nref: ${formatRef(refs[0]!)}\n\nLook`);
+  for (const how of [{}, { readers: [] }, picture]) assert.equal(await hashOf({ title: "Hi", refs, ...how }), more);
 });
 
 test("a mark is read back, and shown with the name of who made it", async () => {

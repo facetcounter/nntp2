@@ -7,7 +7,6 @@ import { isSealed, PRIVATE_TYPE, type Reader } from "../src/private.ts";
 import { formatRef } from "../src/ref.ts";
 import { encryptionOf, isUsable, open, partsOf, seal } from "../src/seal.ts";
 import { FORMAT, formatContent, InvalidFile } from "../src/signed.ts";
-import { textHash } from "../src/trustmark.ts";
 import { signedAt } from "./helpers.ts";
 
 const text = (s: string) => new TextEncoder().encode(s);
@@ -419,6 +418,9 @@ test("a public item cannot name a sealed file, and a private one no plain file a
   for (const files of [[PLAIN], [SEALED, PLAIN], [OTHER]]) {
     await assert.rejects(writeItem(brian, { body, readers, files, fileKeys }), /only sealed files, each with its key/);
   }
+  // With a key, so that only its name is what is wrong.
+  const withKey = new Map([[PLAIN, FILE_KEY_1]]);
+  await assert.rejects(writeItem(brian, { body, readers, files: [PLAIN], fileKeys: withKey }), /only sealed files/);
   const bad = new Map([[SEALED, "not a key"]]);
   await assert.rejects(writeItem(brian, { body, readers, files: [SEALED], fileKeys: bad }), /each with its key/);
   const reaction = { type: REACTION_TYPE, refs: [REF], body: text("👍"), readers, files: [SEALED], fileKeys };
@@ -448,11 +450,16 @@ test("a reader ignores a file of the wrong shape, and shows the item", async () 
   assert.deepEqual([none.files, none.fileKeys], [[], undefined]);
   const twice = await read(`${SEALED} ${FILE_KEY_1}`, `${SEALED} ${FILE_KEY_2}`);
   assert.deepEqual([twice.files, twice.fileKeys!.get(SEALED)], [[SEALED], FILE_KEY_1], "the first one counts");
-  // The text hash is of what is used, and of nothing that is ignored.
-  assert.equal(await textHash(none), await textHash(await read()));
-  assert.equal(await textHash(twice), await textHash(await read(`${SEALED} ${FILE_KEY_1}`)));
   const many = await read(...[..."abcdef"].map((c) => `${c.repeat(64)}.sealed ${FILE_KEY_1}`));
   assert.equal(many.files.length, 4);
+  // A file that is named twice is one of the four, and not two.
+  const names = [..."abcde"].map((c) => `${c.repeat(64)}.sealed`);
+  const [a, ...others] = names.map((name) => `${name} ${FILE_KEY_1}`);
+  const repeated = await read(a!, a!, `${names[0]!} ${FILE_KEY_2}`, ...others);
+  assert.deepEqual(
+    [...repeated.fileKeys!],
+    names.slice(0, 4).map((name) => [name, FILE_KEY_1]),
+  );
 
   const open = [
     ["id", "a".repeat(32)],

@@ -24,6 +24,9 @@ const MAX_TRIES = 8;
 export async function scaleImage(bytes: Bytes, limit: number): Promise<Bytes> {
   // The library reads more kinds than the format has, such as SVG, and none of those may reach it.
   if (imageKind(bytes) === undefined) throw new ImageError("that is not a JPEG, PNG, GIF or WebP image");
+  // Else the library writes the pixels of a WebP that takes over 100 MB to a temporary file, in the clear. It reads
+  // this once, when it starts. It is in bytes, and more than any picture takes, so all of them stay in memory.
+  process.env["VIPS_DISC_THRESHOLD"] ??= "1000000000000";
   // Loaded only here: it is native code, and most of what nntp2 does needs no pixels.
   const { default: load } = await import("sharp");
   try {

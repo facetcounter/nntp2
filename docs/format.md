@@ -360,21 +360,15 @@ The **text hash** is the SHA-256 of these, in UTF-8 and in this order:
 1. The line `type: <value>`.
 2. The line `title: <value>`, if there is a title.
 3. The line `ref: <value>` for each `ref`, in the order of the file.
-4. For a private item, the line `file: <sha256>.sealed <file key>` for each
-   sealed file that a reader uses, in the order of the file. "Sealed files" says
-   which those are. A `file` header that a reader ignores has no line.
-5. An empty line.
-6. The exact bytes of the body.
+4. An empty line.
+5. The exact bytes of the body.
 
 Each line ends in one newline. For a private item, these are the inner headers
 and the inner body. It is not a hash of the file, because bringing a file
 forward to a newer version of the format changes its bytes and not what it says.
-
-An image of a public item needs no line: the body names it by the hash of its
-bytes, so it cannot change while the body stays the same. A sealed file needs one.
-The body names it by the hash of its encrypted bytes, and someone can make a file
-that opens to one picture with one key and to another with a second key. With the
-key in the text hash, a mark does not hold once the author changes the key.
+An image needs nothing more: the body names it by the hash of its bytes. Nor
+does a sealed file: its bytes open with one key only, so its name fixes the
+picture too.
 
 Rules for readers:
 
@@ -823,19 +817,35 @@ open it. It is at `<public key>/files/<sha256>.sealed`:
    `sealed` for every kind of image.
 2. The **file key** is 32 random bytes, new each time a tool encrypts a file.
    The same picture encrypted twice is two files with two keys.
-3. The key that encrypts is HKDF-SHA-256 of the file key, with an empty salt
-   and the info `nntp2 private file 1`, in ASCII with nothing after it. It is a
-   32-byte key for AES-256-GCM with a 16-byte tag, a nonce of 12 zero bytes and
-   no additional data.
-4. The nonce is safe only because each key encrypts one thing. A tool must
+3. The file is `commit`, which is 32 bytes, and then the encrypted bytes.
+   1. `commit` is HKDF-SHA-256 of the file key, with an empty salt and the info
+      `nntp2 private file commit 1`.
+   2. The key that encrypts is HKDF-SHA-256 of the file key, with an empty salt
+      and the info `nntp2 private file 1`. It is a 32-byte key for AES-256-GCM
+      with a 16-byte tag and a nonce of 12 zero bytes. The additional data is
+      `commit`.
+   3. Both infos are ASCII with nothing after them.
+4. `commit` ties the file to one key. AES-GCM does not: someone can make bytes
+   that decrypt to one picture with one key and to another with a second. With
+   `commit`, the name of a file fixes the picture, as the name of a plain image
+   does. This is the "Generic Solution" in section 5.4 of Albertini and others,
+   "How to Abuse and Fix Authenticated Encryption Without Key Commitment",
+   USENIX Security 2022: the commitment and the encryption key are made from one
+   secret by the same function, with a label for each. The paper's example uses
+   SHA-256 for both, and this uses HKDF-SHA-256 for both. The `commit` of a
+   private item is a plain SHA-256 beside keys made with HKDF. The paper's
+   argument is not about that mix, and these bytes stay for good, so a file does
+   not follow it.
+5. The nonce is safe only because each key encrypts one thing. A tool must
    never encrypt a second file with a file key.
-5. What is encrypted is a 4-byte length, big-endian, then that many bytes of the
+6. What is encrypted is a 4-byte length, big-endian, then that many bytes of the
    image, then zeros up to the next power of two, and at least 262,144 bytes in
    all. A reader does not check that the padding is zeros.
-6. So the file is a power of two from 262,144 to 8,388,608 bytes, plus 16 for
-   the tag. The image in it is one that "Files" allows: a JPEG, PNG, GIF or WebP
-   of at most 5,000,000 bytes. Nothing outside says which. An author's tool
-   removes from it what it removes from any image, before it encrypts it.
+7. So the file is a power of two from 262,144 to 8,388,608 bytes, plus 48: 32
+   for `commit` and 16 for the tag. The image in it is one that "Files" allows:
+   a JPEG, PNG, GIF or WebP of at most 5,000,000 bytes. Nothing outside says
+   which. An author's tool removes from it what it removes from any image,
+   before it encrypts it.
 
 A private item names each one in a `file` header of the inner item:
 
@@ -857,13 +867,15 @@ Rules for readers:
 1. Anyone can check a sealed file's name, its size and its hash. Treat one that
    fails as missing.
 2. To show one, open it with the key in the header of the item that names it.
-   Treat it as missing when it does not decrypt, when the length inside is more
-   than there is, when the image is over the limit, or when its first bytes are
-   not those of one of the four kinds.
+   First work out `commit` from that key. Treat the file as missing when it does
+   not begin with those 32 bytes, when it does not decrypt, when the length
+   inside is more than there is, when the image is over the limit, or when its
+   first bytes are not those of one of the four kinds.
 3. A missing one never makes the item missing. Show the description in its
    place.
-4. Use the first four values of the right form. When two name the same file, use
-   the first.
+4. Ignore a value of any other form. Of those left, use the first value for each
+   file, and the first four files. So a second value for one file does not count
+   as one of the four.
 5. Never write the opened image to a file unless the user asks for one, and never
    put the key in an address, a log or an error message.
 6. Do not call a sealed file unused while there is a private item by its author

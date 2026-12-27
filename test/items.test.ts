@@ -174,6 +174,29 @@ test("an edit takes no file from a version that another tool made public, or pri
   assert.deepEqual(await editOf(other), [plain], "public last");
 });
 
+test("an edit keeps the key that the latest version has for a file, and not an older one", async () => {
+  const user = await newUser("philLapsley");
+  const { name, bytes, key: right } = await sealImage(IMAGES.png);
+  const [pk, id, wrong] = [user.identity.publicKey, "d".repeat(32), "0".repeat(64)];
+  fs.mkdirSync(path.join(user.me, pk, "files"), { recursive: true });
+  fs.writeFileSync(path.join(user.me, pk, "files", name), bytes);
+  fs.mkdirSync(path.join(user.me, pk, id), { recursive: true });
+  const body = text(`![](files/${name})`);
+  // Another tool wrote a wrong key, and put it right in version 2.
+  for (const [version, fileKey] of [
+    [1, wrong],
+    [2, right],
+  ] as const) {
+    const fileKeys = new Map([[name, fileKey]]);
+    const { raw } = await writeItem(user.identity, { id, version, body, files: [name], fileKeys, readers: [] });
+    fs.writeFileSync(path.join(user.me, pk, id, `${version}.txt`), raw);
+  }
+  const key = await editOwnItem(user.me, user.identity, id, { body, readers: [] });
+  const raw = new Uint8Array(fs.readFileSync(path.join(user.me, pk, id, `${key.version}.txt`)));
+  const { fileKeys } = await readItem(raw, key, await encryptionOf(user.identity));
+  assert.deepEqual([...fileKeys!], [[name, right]]);
+});
+
 test("writing a version that is there already fails, and leaves its text", async () => {
   const user = await newUser("brianKantor");
   const key = await writeOwnItem(user.me, user.identity, { body: text("one") });

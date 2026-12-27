@@ -48,31 +48,37 @@ An encrypted file is a **sealed file**. It is at
 3. The **file key** is 32 random bytes, new each time a tool encrypts a file.
    The same picture in two posts is two files with two keys, so nobody can
    see that they are the same picture.
-4. The key for AES-256-GCM is HKDF-SHA-256 of the file key, with an empty
-   salt and the info `nntp2 private file 1`. The nonce is 12 zero bytes, the
-   tag is 16 bytes, and there is no additional data. This is `aesKey` in
-   `src/seal.ts`, with a label of its own.
+4. The file is `commit`, 32 bytes, and then the encrypted bytes. The key for
+   AES-256-GCM is HKDF-SHA-256 of the file key, with an empty salt and the info
+   `nntp2 private file 1`. The nonce is 12 zero bytes, the tag is 16 bytes, and
+   the additional data is `commit`. This is `aesKey` in `src/seal.ts`, with a
+   label of its own.
 5. What is encrypted is padded as `sealed` is in a private item, with a
    higher floor: a 4-byte length, big-endian, then the image, then zeros up to
    the next power of two, and at least 262,144 bytes. This is `pad` and
    `unpad` in `src/seal.ts`, with the floor given.
 6. So a sealed file is a power of two from 262,144 to 8,388,608 bytes, plus
-   16 for the tag. The image inside is at most 5,000,000 bytes and is a JPEG,
-   PNG, GIF or WebP, as "Files" says. Nothing states its kind: a reader takes
-   it from the first bytes once the file is open.
+   48: 32 for `commit` and 16 for the tag. The image inside is at most
+   5,000,000 bytes and is a JPEG, PNG, GIF or WebP, as "Files" says. Nothing
+   states its kind: a reader takes it from the first bytes once the file is
+   open.
 7. The tool cleans the image with `cleanImage` before it encrypts it. A
    reader of the post should not get the place and the camera either.
-8. The text hash of a trust mark takes in the name and the key of each sealed
-   file that a reader uses. AES-GCM does not tie a file to one key, so an
-   author could make one file that opens to two pictures, collect a mark on the
-   first, and then put the other key in the post. The body would stay the same.
-   With the key in the hash, the mark no longer holds. The hash of a public
-   item, and of a private one without files, is as it was.
+8. `commit` is HKDF-SHA-256 of the file key, with an empty salt and the info
+   `nntp2 private file commit 1`. It ties the file to one key. AES-GCM does
+   not, so an author could make one file that opens to two pictures, and change
+   the picture under a trust mark by putting the other key in the post. With
+   `commit`, the name of a sealed file fixes the picture, as that of a public
+   image does, and nothing that names one has to take in its key.
+9. The user decided 8 on 2026-12-27. The `commit` of a private item is a plain
+   SHA-256 beside keys made with HKDF. Here both values come from the file key
+   by HKDF with two labels, which follows a published argument that the format
+   names, and the bytes of a file stay for good.
 
 ### Two sizes
 
 With the limit below at its default of 500,000 bytes, a sealed file is one of
-two sizes, each plus the 16 bytes:
+two sizes, each plus the 48 bytes:
 
 1. 524,288 bytes, for an image over 262,140 bytes. Nearly every picture is
    this one, because a picture over the limit is scaled to just under it.
@@ -141,12 +147,16 @@ file, and the scaler is for Node only.
    as an image of exactly the limit would. Scaled pictures then share one
    sealed size. At the smallest limits, 262,144 and a little more, almost no
    JPEG pads to that size and still fits. After the last try it then gives the
-   best one that fits, which is sealed as 262,160 bytes and not 524,304. The
+   best one that fits, which is sealed as 262,192 bytes and not 524,336. The
    same holds just over any other step of the padding. A picture that fits at
    its full size is not scaled, and can be sealed smaller too. It never makes a
    picture larger than it was.
 3. It throws `ImageError` for a file it cannot read, and for one that does
    not fit at any scale.
+4. It writes no pixels to disk. The library would put those of a WebP that
+   takes over 100 MB in a temporary file, so `VIPS_DISC_THRESHOLD` is set far
+   above any picture before the library is loaded, unless the user set it. The
+   pixels then stay in memory.
 
 Node cannot read the pixels of an image, so this needs a library, the first
 one that nntp2 has for images. `cleanImage` needs none because it only cuts
@@ -302,7 +312,7 @@ private post, and it gets the opened image the same way.
 ### What an older reader does
 
 No new value for `nntp2` and no changeset: nothing that was valid changes,
-and an older reader misreads nothing but a trust mark, as item 4 says.
+and an older reader misreads nothing.
 
 1. It opens the post and shows its words. Reader rule 6 under "Private items"
    tells it to ignore the inner `file` header, and the name in the body is not
@@ -311,12 +321,6 @@ and an older reader misreads nothing but a trust mark, as item 4 says.
    never fetches the file.
 3. In a clone it has the file and does not use it. Its `repository verify`
    names the file as one the format does not have.
-4. It leaves the `file` lines out of the text hash. So a trust mark that a newer
-   nntp2 made on a private post with an image is shown as one on another text,
-   as if the author had changed the post, until that reader updates. The newer
-   one shows a mark that the older one made in the same way, and that is right:
-   whoever made it never saw the picture. Neither shows a mark as holding when
-   it does not.
 
 ### Review
 
@@ -329,13 +333,18 @@ files already out. The review should look at these first:
 
 1. A nonce of zeros with a key that encrypts one file, and whether any path
    can encrypt twice with one file key.
-2. No additional data: the file is tied to the post only by its name in the
-   sealed, signed item.
+2. The additional data is `commit` and says nothing of the post: the file is
+   tied to the post only by its name in the sealed, signed item.
 3. The same file and key in a later version, sealed to other readers.
 4. Padding to a power of two from 262,144, and what the two sizes still say.
 5. That the key reaches no address, view, log, error or file.
-6. That one file can open with two keys, and that the text hash of a trust mark
-   is all that has to take in the key because of it.
+6. That a file opens with one key only. The review of 2026-12-27 made a file
+   that opened as two real pictures, when it did not begin with `commit` yet. A
+   first answer was to put the key in the text hash of a trust mark, but
+   everything else that names a file by its hash, such as the text of a private
+   motion, would have had to take in the key too. The user decided on the same
+   day that the file commits to its key, and that the key comes out of the text
+   hash again.
 
 The stub private-offers, which is being added on another branch, would come
 after this plan: an offer has a picture.
@@ -397,10 +406,12 @@ then.
 ## Tests
 
 1. A sealed file opens with its key and gives the same image. It does not
-   open with another key, with one byte changed, or cut short.
+   open with another key, with one byte changed, or cut short. A file made to
+   decrypt with two keys opens with one of them only.
 2. `sealFile` twice on one image gives two keys and two different files.
 3. A sealed file and its key, made once and committed with the tests, still
-   open. It has to open in every later version.
+   open. It has to open in every later version. So does a signed private post
+   with a picture, in `test/formats/1/`.
 4. A private post with an image writes a `.sealed` file and no other file in
    `files/`. The outer item has no `file` header, and nothing in the
    repository, the index or the commit message holds the key, the
@@ -422,8 +433,8 @@ then.
     and checks its hash.
 11. In the page, a private post can have images, and the picture is asked for
     with its item.
-12. A sealed image of 262,140 bytes is 262,160 bytes, one of 262,141 is
-    524,304, and one of 10 bytes is 262,160.
+12. A sealed image of 262,140 bytes is 262,192 bytes, one of 262,141 is
+    524,336, and one of 10 bytes is 262,192.
 13. With no setting the limit is 500,000. A setting that is not a number, or
     is under 262,144 or over 5,000,000, counts as 500,000.
 14. `scaleImage` gives a JPEG that fits the limit and pads to the size that
@@ -432,7 +443,7 @@ then.
     rotation turns comes out upright. A file that is not an image throws
     `ImageError`.
 15. A private post with an image over the limit stores a sealed file of
-    524,304 bytes, the same from `post create` and from the API. One under
+    524,336 bytes, the same from `post create` and from the API. One under
     the limit is sealed as it was, and so is one that is over it only by its
     metadata: a moving GIF like that still moves. A public post and a photo store the same
     file untouched.
@@ -471,7 +482,7 @@ then.
    it in the app. Phil, who follows facetcounter-test and is not a reader,
    sees no post and cannot open the file.
 2. A picture of several megabytes, added to a private post in the app or
-   with the command, is stored as a file of 524,304 bytes, and the two files
+   with the command, is stored as a file of 524,336 bytes, and the two files
    hold the same image.
 3. `/crypto-review` has been run on the pull request and what it found is
    fixed or written in `issues/`.

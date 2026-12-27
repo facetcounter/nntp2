@@ -82,7 +82,7 @@ the format changes.
 4. For a sealed file, which [private-images](../ready/private-images.md)
    adds, it opens the file with the reader function that plan puts in
    `src/tree.ts` and takes the size from the opened bytes. The whole file has
-   to be read and decrypted, which is 524,304 bytes for nearly all of them.
+   to be read and decrypted, which is 524,336 bytes for nearly all of them.
    Only the size is kept, in memory. It is never written to a file or a log.
 5. It remembers the answer for the life of the process, under the item's key
    with its version and the file's name, also when there is no size. A file

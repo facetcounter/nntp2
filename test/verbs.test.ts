@@ -1155,7 +1155,7 @@ test("a large picture in a private post is stored the same by the command and th
     for (const { item } of made.feed.threads) {
       const [name] = item!.files;
       const at = path.join(paths.meDir, identity.publicKey, "files", name!);
-      assert.equal(fs.statSync(at).size, 524_304);
+      assert.equal(fs.statSync(at).size, 524_336);
       const [author, id, version] = item!.key.split("/");
       const res = await call("GET", `file/get/${author}/${name}/${id}/${version}`);
       assert.deepEqual([res.status, res.headers.get("content-type")], [200, "image/jpeg"]);

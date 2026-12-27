@@ -177,8 +177,7 @@ description: Read this when you add a kind of content, change what is stored in 
    change the text under them. Leave out marks by anyone the user does not
    follow, and never count, sort or filter by marks: anyone can make keys.
    A new header that changes what a post says has to go in the text hash, or the
-   type that has it has to be left out of `canBeMarked`. The key of a sealed file
-   is in it for that reason: with another key, the file can show another picture. An offer is the
+   type that has it has to be left out of `canBeMarked`. An offer is the
    exception: a mark on one is for its title and text, and does not cover its
    kind, whether it can be had, or its last day. The same holds for an event:
    a mark does not cover its times or that it is cancelled.
