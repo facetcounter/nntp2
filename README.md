@@ -2213,8 +2213,9 @@ The page of photos, which the tab "Photos" opens:
    connection at the side shows only their photos, and with a tag too a photo
    has to pass both.
 7. The page has colours of its own, the same in every theme: beige and brown,
-   with a small ribbon of four colours beside its heading. Its tab has the
-   same beige and the ribbon, whichever page is open.
+   with a small ribbon of three colours beside its heading. Its tab has the
+   same beige, whichever page is open, with a band of flat brown over its left
+   fifth and the ribbon, smaller, at its top right.
 8. No photo is among the posts, and no reply or other reaction to one shows
    anywhere.
 

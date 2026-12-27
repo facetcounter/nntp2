@@ -143,7 +143,10 @@ with its test beside it.
    open page.
 3. Draw the open tab with a line at its top and its sides, in bold `--ink`, and
    leave out the line under it, which joins it to the page. The others have only
-   the line under them. Keep the tabs in one row, right above the page: a row
+   the line under them. A tab has a little more than `--radius` at its top corners. The tab of
+   the photos has the colours of its page, with the edges and the corners of
+   the theme, which `.tabs` hands it as `--tabs-line` and `--tabs-radius`.
+   Keep the tabs in one row, right above the page: a row
    that wraps would leave the open one joined to other tabs. With no room for
    all, the row scrolls by itself, and `Tabs` brings the open one into view.
    Write the tabs in `--text` and the lines about fetching and publishing in
