@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { api } from "./api.ts";
 import { Profile } from "./Profile.tsx";
+import { usePublishState } from "./queries.ts";
 import { serve, show, status, unpublished } from "./testing.tsx";
 
 vi.mock("./api.ts");
@@ -9,11 +10,20 @@ vi.mock("./api.ts");
 const OLDER = unpublished({ older: 3, upgrades: ["Titles can be longer.", "A post can have a language."] });
 const section = () => screen.queryByRole("status", { name: "A newer format" });
 
+/** Says when the page has drawn what is not published, which is when an upgrade would be there. */
+function Drawn() {
+  return usePublishState().data && <p>drawn</p>;
+}
+
 test("with nothing in an older format, the profile page offers no upgrade", async () => {
   serve();
-  show(<Profile status={status()} />);
-  await waitFor(() => expect(api.publishState).toHaveBeenCalled());
-  await vi.mocked(api.publishState).mock.results[0]!.value;
+  show(
+    <>
+      <Profile status={status()} />
+      <Drawn />
+    </>,
+  );
+  await screen.findByText("drawn");
   expect(section()).toBeNull();
 });
 

@@ -86,7 +86,7 @@ function secondComputer(user: NewUser): { me: string; keyFile: string } {
 }
 
 test("connecting and fetching give copies in which every file verifies", async () => {
-  const [me, brian] = [await newUser("facetcounter"), await poster("brianKantor")];
+  const [me, brian] = [await newUser("facetcounter-test"), await poster("brianKantor")];
   const dir = tempDir("connections");
   const { publicKey } = brian.identity;
   const view = await connect(me.me, me.identity, dir, { location: brian.url });
@@ -103,7 +103,7 @@ test("connecting and fetching give copies in which every file verifies", async (
 });
 
 test("a post with Windows line endings verifies for a reader", async () => {
-  const user = await newUser("facetcounter");
+  const user = await newUser("facetcounter-test");
   await writeOwnPost(user.me, user.identity, { text: "one\r\ntwo\r\n" });
   await publish(user.me, user.keyFile);
   const { items, problems } = await readTree(plainClone(user.url), user.identity.publicKey);
@@ -130,7 +130,7 @@ test("a fetch repairs a copy that git changed", async () => {
 });
 
 test("me/ is repaired, and work that is not published stays as it is", async () => {
-  const user = await poster("facetcounter");
+  const user = await poster("facetcounter-test");
   const { publicKey } = user.identity;
   const { me, keyFile } = secondComputer(user);
   assert.ok((await failures(me, publicKey)).includes(`${publicKey}/profile.txt`), "the fault is there");
@@ -200,7 +200,7 @@ for (const [where, stop] of Object.entries(STOPS)) {
 }
 
 test("files that verify are left alone, whether changed or new", async () => {
-  const user = await poster("facetcounter");
+  const user = await poster("facetcounter-test");
   const { me, keyFile } = secondComputer(user);
   const profile = path.join(user.identity.publicKey, "profile.txt");
   // A newer profile and a new post, signed on the first computer and copied over by hand.
@@ -229,7 +229,7 @@ test("a file that a newer nntp2 wrote is not put back to the one that is committ
 });
 
 test("commands repair me/ before they read the profile", async () => {
-  const user = await poster("facetcounter");
+  const user = await poster("facetcounter-test");
   for (const args of [
     ["connection", "pull"],
     ["identity", "set", "--bio", "hi"],
@@ -249,7 +249,7 @@ test("commands repair me/ before they read the profile", async () => {
 });
 
 test("the app repairs me/ on a POST, and a GET only reads", async () => {
-  const user = await poster("facetcounter");
+  const user = await poster("facetcounter-test");
   const { me, keyFile } = secondComputer(user);
   const paths = { meDir: me, keyFile, connectionsDir: tempDir("connections") };
   const server = http.createServer((req, res) => void handleApi(req, res, paths, running()));
@@ -267,7 +267,7 @@ test("the app repairs me/ on a POST, and a GET only reads", async () => {
 });
 
 test("any change to me/ repairs it first", async () => {
-  const user = await poster("facetcounter");
+  const user = await poster("facetcounter-test");
   const { me } = secondComputer(user);
   await assert.rejects(readOwnProfile(me, user.identity.publicKey), "the fault is there");
   await writeOwnPost(me, user.identity, { text: "hello" });
@@ -275,7 +275,7 @@ test("any change to me/ repairs it first", async () => {
 });
 
 test("a post published with the wrong bytes shows as one change, and a publish repairs it", async () => {
-  const user = await newUser("facetcounter");
+  const user = await newUser("facetcounter-test");
   const { publicKey } = user.identity;
   await publish(user.me, user.keyFile);
   const key = await writeOwnPost(user.me, user.identity, { text: "one\r\ntwo\r\n" });
@@ -303,7 +303,7 @@ test("a post published with the wrong bytes shows as one change, and a publish r
 });
 
 test("a .gitattributes in a connection's repository changes nothing", async () => {
-  const [me, brian] = [await newUser("facetcounter"), await publishedUser("brianKantor")];
+  const [me, brian] = [await newUser("facetcounter-test"), await publishedUser("brianKantor")];
   // Committed first, so that git is not changing the profile on its way in.
   fs.writeFileSync(path.join(brian.work, ".gitattributes"), "*.txt text eol=crlf ident working-tree-encoding=UTF-16\n");
   git(brian.work, "add", ".gitattributes");
@@ -317,7 +317,7 @@ test("a .gitattributes in a connection's repository changes nothing", async () =
 });
 
 test("what the user had in .git/info/attributes is kept, and the line is added once", async () => {
-  const user = await poster("facetcounter");
+  const user = await poster("facetcounter-test");
   const { me, keyFile } = secondComputer(user);
   fs.mkdirSync(path.dirname(attributesOf(me)), { recursive: true });
   fs.writeFileSync(attributesOf(me), "*.txt diff=words");
@@ -327,7 +327,7 @@ test("what the user had in .git/info/attributes is kept, and the line is added o
 });
 
 test("init repairs a repository the user cloned by hand, once there is a key", async () => {
-  const user = await poster("facetcounter");
+  const user = await poster("facetcounter-test");
   const { me, keyFile } = secondComputer(user);
   const status = await initRepository(me, path.join(tempDir("none"), "identity.key"), { location: user.url });
   assert.equal(status.stage, "no-key");

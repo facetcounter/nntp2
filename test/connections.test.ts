@@ -166,6 +166,20 @@ test("a repository with a profile for a different public key is a warning", asyn
   assert.match(view?.warnings.join(" ") ?? "", /no profile for this public key, but the repository has one for/);
 });
 
+test("a repository that also has a profile for someone else is a warning that names them", async () => {
+  const phil = await publishedUser("philLapsley");
+  const brian = await newIdentity();
+  fs.mkdirSync(path.join(phil.work, brian.publicKey));
+  fs.writeFileSync(profilePath(phil.work, brian.publicKey), await writeProfile(brian, { handle: "brianKantor" }));
+  git(phil.work, "add", "-A");
+  git(phil.work, "commit", "-qm", "another profile");
+  git(phil.work, "push", "-q", "origin", "main");
+
+  const { connections } = await refreshConnections(tempDir("connections"), [pull(phil, { alias: "phil" })]);
+  assert.equal(connections[0]?.profile?.handle, "philLapsley", "theirs still shows");
+  assert.deepEqual(connections[0].warnings, [`the repository also has profiles for ${brian.publicKey}`]);
+});
+
 test("a tampered profile is treated as missing", async () => {
   const phil = await publishedUser("philLapsley");
   const dir = tempDir("connections");
@@ -264,12 +278,12 @@ test("connect replaces a stray that has the name it needs", async () => {
 });
 
 test("two connections that would share a folder get a warning, and only the first is read", async () => {
-  const a = await publishedUser("sam");
-  const b = await publishedUser("sam");
+  const a = await publishedUser("facetcounter-test");
+  const b = await publishedUser("facetcounter-test");
   const dir = tempDir("connections");
   const { connections: views } = await refreshConnections(dir, [
-    pull(a, { handle: "sam" }),
-    pull(b, { handle: "sam" }),
+    pull(a, { handle: "facetcounter-test" }),
+    pull(b, { handle: "facetcounter-test" }),
   ]);
 
   assert.equal(views[0]?.profile?.publicKey, a.identity.publicKey);
@@ -401,10 +415,10 @@ test("connect with an alias names the copy and the line by it", async () => {
 
 test("connect keeps unknown headers and the connections already there", async () => {
   const me = await newUser("brianKantor");
-  const sam = await publishedUser("sam");
+  const tester = await publishedUser("facetcounter-test");
   const phil = await publishedUser("philLapsley");
   const dir = tempDir("connections");
-  await connectTo(me, dir, sam.url);
+  await connectTo(me, dir, tester.url);
   const before = (await readOwnProfile(me.me, me.identity.publicKey))!;
   await writeOwnProfile(me.me, me.identity, {
     handle: "brianKantor",
@@ -417,7 +431,7 @@ test("connect keeps unknown headers and the connections already there", async ()
   const after = (await readOwnProfile(me.me, me.identity.publicKey))!;
   assert.deepEqual(
     after.connections.map((c) => c.handle),
-    ["sam", "philLapsley"],
+    ["facetcounter-test", "philLapsley"],
   );
   assert.equal(after.bio, "Hello.");
   assert.deepEqual(after.others, [{ key: "from-the-future", value: "x" }]);
@@ -445,10 +459,10 @@ async function repositoryWith(handles: string[]): Promise<string> {
 test("connect refuses, and changes nothing, in every case it must", async (t) => {
   const me = await newUser("brianKantor");
   const phil = await publishedUser("philLapsley");
-  const sam = await publishedUser("sam");
-  const otherSam = await publishedUser("sam");
+  const tester = await publishedUser("facetcounter-test");
+  const sameName = await publishedUser("facetcounter-test");
   const dir = tempDir("connections");
-  await connectTo(me, dir, sam.url);
+  await connectTo(me, dir, tester.url);
   const ownUrl = tempDir("own-remote");
   git(ownUrl, "init", "-q", "--bare", "-b", "main");
   git(me.me, "add", "-A");
@@ -458,10 +472,21 @@ test("connect refuses, and changes nothing, in every case it must", async (t) =>
   const cases: [string, string, { alias?: string; key?: string }, RegExp][] = [
     ["no profile", await repositoryWith([]), {}, /no profile yet/],
     ["two profiles", await repositoryWith(["a", "b"]), {}, /one user/],
-    ["a key that does not match", phil.url, { key: sam.identity.publicKey }, /not the public key you gave/],
+    ["a key that does not match", phil.url, { key: tester.identity.publicKey }, /not the public key you gave/],
     ["the user's own repository", ownUrl, {}, /your own repository/],
-    ["a key already connected", sam.url, { alias: "sam2" }, /already have a connection .* called sam/],
-    ["a name taken by a connection", otherSam.url, {}, /another connection is already called sam.*alias/],
+    [
+      "a key already connected",
+      tester.url,
+      { alias: "tester" },
+      /already have a connection .* called facetcounter-test/,
+    ],
+    ["a name taken by a connection", sameName.url, {}, /another connection is already called facetcounter-test.*alias/],
+    [
+      "a name taken by a connection, in other letters",
+      phil.url,
+      { alias: "FacetCounter-Test" },
+      /another connection is already called FacetCounter-Test.*alias/,
+    ],
     ["a bad alias", phil.url, { alias: ".hidden" }, /an alias is/],
     ["a bad key", phil.url, { key: "nope" }, /a public key is/],
     ["an address with a space in it", `${phil.url} x`, {}, /an address with no spaces: a git URL, or .*files\+https/],
@@ -491,10 +516,10 @@ test("connect needs a profile", async () => {
 
 test("disconnect by name or public key removes only that line, keeps the rest, and deletes the copy", async () => {
   const me = await newUser("brianKantor");
-  const sam = await publishedUser("sam");
+  const tester = await publishedUser("facetcounter-test");
   const phil = await publishedUser("philLapsley");
   const dir = tempDir("connections");
-  await connectTo(me, dir, sam.url);
+  await connectTo(me, dir, tester.url);
   await connectTo(me, dir, phil.url);
   const before = (await readOwnProfile(me.me, me.identity.publicKey))!;
   await writeOwnProfile(me.me, me.identity, {
@@ -510,16 +535,16 @@ test("disconnect by name or public key removes only that line, keeps the rest, a
   const done = await disconnect(me.me, me.identity, dir, "PHILLAPSLEY");
   assert.equal(done.connection.publicKey, phil.identity.publicKey);
   assert.equal(done.copyRemoved, true);
-  assert.deepEqual(fs.readdirSync(dir), ["sam"]);
+  assert.deepEqual(fs.readdirSync(dir), ["facetcounter-test"]);
   const after = (await readOwnProfile(me.me, me.identity.publicKey))!;
   assert.deepEqual(
     after.connections.map((c) => c.handle),
-    ["sam"],
+    ["facetcounter-test"],
   );
   assert.equal(after.bio, "Hello.");
   assert.deepEqual(after.others, [{ key: "from-the-future", value: "x" }]);
 
-  await disconnect(me.me, me.identity, dir, sam.identity.publicKey);
+  await disconnect(me.me, me.identity, dir, tester.identity.publicKey);
   assert.deepEqual(fs.readdirSync(dir), []);
 });
 
@@ -537,6 +562,23 @@ test("disconnect leaves a copy that a remaining connection still uses", async ()
   });
   await assert.rejects(disconnect(me.me, me.identity, dir, "philLapsley"), /Give the public key/);
   const done = await disconnect(me.me, me.identity, dir, other.identity.publicKey);
+  assert.equal(done.copyRemoved, false);
+  assert.deepEqual(fs.readdirSync(dir), ["philLapsley"]);
+});
+
+test("disconnect leaves a copy that a remaining connection uses under the same name in other letters", async () => {
+  const me = await newUser("brianKantor");
+  const phil = await publishedUser("philLapsley");
+  const other = await publishedUser("philLapsley");
+  const dir = tempDir("connections");
+  await connectTo(me, dir, phil.url);
+  // On some disks both names are one folder. Such a line is written by hand: connect refuses it.
+  const own = (await readOwnProfile(me.me, me.identity.publicKey))!;
+  await writeOwnProfile(me.me, me.identity, {
+    handle: "brianKantor",
+    connections: [...own.connections, pull(other, { alias: "PHILLAPSLEY" })],
+  });
+  const done = await disconnect(me.me, me.identity, dir, phil.identity.publicKey);
   assert.equal(done.copyRemoved, false);
   assert.deepEqual(fs.readdirSync(dir), ["philLapsley"]);
 });

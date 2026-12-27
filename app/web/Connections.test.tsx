@@ -211,6 +211,7 @@ describe("adding one", () => {
   const LINE = `connection: key=${PHIL} type=pull location=${LOCATION} alias=phil`;
   const box = (label: string | RegExp) => screen.getByLabelText<HTMLInputElement>(label);
   const CONNECTION = "Connection";
+  const CHECK = "Check that this is the public key they gave you:";
 
   function open() {
     const done = vi.fn();
@@ -280,6 +281,7 @@ describe("adding one", () => {
     const row = within(await screen.findByTestId("found"));
     expect(row.getByText("philLapsley")).toBeDefined();
     expect(row.getByText("I wrote NNTP.")).toBeDefined();
+    expect(row.getByText(CHECK)).toBeDefined();
     expect(row.getByTestId("found-key").textContent).toBe(PHIL);
     expect(
       box(/^Location/)
@@ -450,7 +452,9 @@ describe("adding one", () => {
     const answer = Promise.withResolvers<Connections>();
     vi.mocked(api.connect).mockReturnValue(answer.promise);
     await user.click(box(CONNECTION));
+    expect(screen.queryByText(CHECK), "there is no key yet").toBeNull();
     await user.paste(LINE);
+    expect(screen.getByText(CHECK).closest('[role="status"]')).not.toBeNull();
     expect(screen.getByTestId("key-to-check").textContent).toBe(PHIL);
     expect(screen.getByText(CONNECTION_PUBLIC)).toBeDefined();
     await submit();
@@ -486,6 +490,32 @@ describe("adding one", () => {
     const more = within(box(/^Location/).closest("form")!);
     await user.click(await more.findByRole("button", { name: "Add and publish" }));
     expect(api.connect).toHaveBeenCalledExactlyOnceWith({ location: found.location, alias: "philLapsley", key: PHIL });
+  });
+
+  test("the address of a page on GitHub is sent as the address of its repository", async () => {
+    const { user } = open();
+    vi.mocked(api.find).mockResolvedValue({ found: [{ ...found, location: `${HOME}/tree/main` }] });
+    vi.mocked(api.connect).mockRejectedValue(new Error("refused"));
+    await user.type(box(WHO), `${HOME}{Enter}`);
+    const row = within(await screen.findByTestId("found"));
+    await user.click(row.getByRole("button", { name: "Add and publish" }));
+    expect(api.connect, "from the profile that was found").toHaveBeenLastCalledWith({
+      location: found.location,
+      key: PHIL,
+    });
+    await row.findByRole("button", { name: "Add and publish" });
+
+    await user.clear(box(/^Location/));
+    await user.type(box(/^Location/), `${HOME}/tree/main`);
+    await user.click(button("Show their public key"));
+    expect(api.find).toHaveBeenLastCalledWith(found.location);
+    const more = within(box(/^Location/).closest("form")!);
+    await user.click(await more.findByRole("button", { name: "Add and publish" }));
+    expect(api.connect, "from the boxes").toHaveBeenLastCalledWith({
+      location: found.location,
+      alias: "philLapsley",
+      key: PHIL,
+    });
   });
 
   test("with only an address, the first press reads the key, and the second adds them", async () => {

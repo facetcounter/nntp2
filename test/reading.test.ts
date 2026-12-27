@@ -351,6 +351,18 @@ test("an account is read page after page", async (t) => {
   assert.deepEqual([pages, found.length], [2, 1]);
 });
 
+test("of an account with many content repositories, only the first twelve are read", async (t) => {
+  const { own } = await me();
+  const { list } = computer(t);
+  const names = Array.from({ length: 13 }, (_, i) => `r${i}-nntp2`);
+  list(...names);
+  const { found } = await findConnections(await own(), "philLapsley");
+  assert.deepEqual(
+    found.map((f) => f.location),
+    names.slice(0, 12).map((name) => `https://github.com/philLapsley/${name}.git`),
+  );
+});
+
 test("when GitHub refuses a lookup, it says why, when to try again and that an address works, and gh is not asked", async (t) => {
   const phil = await publishedUser("philLapsley");
   const { me: meDir, keyFile, dir } = await me();

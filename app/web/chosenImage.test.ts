@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { MAX_IMAGE_BYTES } from "../../src/image.ts";
-import { choose, toBase64 } from "./chosenImage.ts";
+import { choose, shrink, toBase64 } from "./chosenImage.ts";
 import { jpeg } from "./testing.tsx";
 
 vi.mock("./api.ts");
@@ -23,6 +23,24 @@ describe("choosing", () => {
     expect((await choose(jpeg(MAX_IMAGE_BYTES))).problem).toBeUndefined();
     expect((await choose(jpeg(MAX_IMAGE_BYTES + 1))).problem).toBe("too large");
   });
+});
+
+test("a smaller image has a white ground under what is clear in it", async () => {
+  // jsdom cannot draw. This keeps what is drawn, in order, and with which colour.
+  const drawn: unknown[][] = [];
+  const context = {
+    fillStyle: "#000",
+    fillRect: (...at: number[]) => drawn.push([context.fillStyle, ...at]),
+    drawImage: (_: unknown, ...at: number[]) => drawn.push(["picture", ...at]),
+  };
+  vi.stubGlobal("createImageBitmap", () => Promise.resolve({ width: 5120, height: 2560 }));
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as unknown as RenderingContext);
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(jpeg()));
+  await shrink(jpeg());
+  expect(drawn).toEqual([
+    ["#fff", 0, 0, 2560, 1280],
+    ["picture", 0, 0, 2560, 1280],
+  ]);
 });
 
 test("the bytes of a file in base64", async () => {

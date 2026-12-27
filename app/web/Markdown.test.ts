@@ -1,14 +1,16 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { render as draw, waitFor } from "@testing-library/react";
+import { fireEvent, render as draw, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { imageMarkdown } from "../../src/image.ts";
 import { Markdown, safeUrl } from "./Markdown.ts";
 import type { LinkView } from "../types.ts";
+import { parse } from "./parse.ts";
 import { isQuick, SHORT } from "./quick.ts";
 import { BRIAN, MONDAY, PHIL, show } from "./testing.tsx";
 
 vi.mock("./quick.ts", { spy: true });
+vi.mock("./parse.ts", { spy: true });
 vi.mock("./api.ts");
 
 const render = (text: string, item: { author?: string; files?: string[]; tags?: string[] } = {}) =>
@@ -169,6 +171,42 @@ test("an image is loaded only from this app, and only when the item names its fi
   }
   expect(render(`![a cat](files/${name})`), "an item that names no file").not.toMatch(/<img/);
   expect(render(`[a cat](files/${name})`, item), "a link is not an image").not.toMatch(/<img|<a\b/);
+});
+
+test("an image that cannot be loaded is its description", () => {
+  const name = `${"b".repeat(64)}.png`;
+  const drawImage = (alt: string) =>
+    draw(createElement(Markdown, { text: `![${alt}](files/${name})`, author: BRIAN, files: [name] })).container;
+  for (const [alt, shown] of [
+    ["a cat", "[image: a cat]"],
+    ["", "[image: no description]"],
+  ] as const) {
+    const page = drawImage(alt);
+    expect(page.textContent).toBe("");
+    fireEvent.error(page.querySelector("img")!);
+    expect(page.querySelector("img")).toBeNull();
+    expect(page.textContent).toBe(shown);
+  }
+});
+
+test("a text that cannot be drawn is shown as it is written, with its tags, until it is edited", () => {
+  // React reports each error that it catches.
+  const report = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.mocked(parse).mockImplementation(() => {
+    throw new Error("cannot be drawn");
+  });
+  try {
+    const { container, rerender } = draw(createElement(Markdown, { text: "*a* #bread", tags: ["bread"] }));
+    expect(container.querySelector("p.text")!.textContent).toBe("*a* #bread");
+    expect(container.querySelector('[data-testid="tags"]')!.textContent).toBe("Tags: #bread");
+    // A spy that is reset does what the real one does.
+    vi.mocked(parse).mockReset();
+    rerender(createElement(Markdown, { text: "*b*" }));
+    expect(container.querySelector("em")!.textContent).toBe("b");
+  } finally {
+    vi.mocked(parse).mockReset();
+    report.mockRestore();
+  }
 });
 
 test("a description shows as it was typed", () => {
