@@ -78,9 +78,8 @@ export function PublishBar() {
 
   const start = (kind: Kind) => {
     if (state === undefined) return;
-    // The button goes while it publishes.
-    if (atOnce) opener.current?.focus();
-    starting.start(kind, state);
+    // With no question it publishes now, and the button is disabled or goes. A question gives the focus back itself.
+    if (!starting.start(kind, state)) opener.current?.focus();
   };
   return (
     <div>
@@ -118,7 +117,7 @@ export function PublishBar() {
         <ConfirmAtOnce state={chooseWhen.asking} onYes={chooseWhen.confirm} onClose={chooseWhen.cancel} />
       )}
       {atOnce && state !== undefined && <ContentWaits state={state} />}
-      {state !== undefined && <ProfileWaits state={state} />}
+      {state !== undefined && <ProfileWaits state={state} stays={opener} />}
       {state !== undefined && (
         <div id="unpublished" popover="auto" data-testid="unpublished">
           {!pending && !stopped && <Meta>There is nothing to publish.</Meta>}
@@ -233,8 +232,8 @@ function ContentWaits({ state }: { state: PublishState }) {
   );
 }
 
-/** Says that the profile, which publishes itself, did not get through, and why, with a button to try again. */
-function ProfileWaits({ state }: { state: PublishState }) {
+/** Says that the profile, which publishes itself, did not get through, and why, with a button to try again. That goes while it runs, and `stays` gets the focus. */
+function ProfileWaits({ state, stays }: { state: PublishState; stays: React.RefObject<HTMLElement | null> }) {
   const publish = usePublishProfile();
   const { running, error } = useProfilePublish();
   // One that was refused is not committed. One with no error was not published for another reason, such as an upgrade.
@@ -246,7 +245,14 @@ function ProfileWaits({ state }: { state: PublishState }) {
       {waits && (
         <>
           <ErrorText error={error} />
-          <Act onClick={() => publish.mutate()}>Try again</Act>
+          <Act
+            onClick={() => {
+              publish.mutate();
+              stays.current?.focus();
+            }}
+          >
+            Try again
+          </Act>
         </>
       )}
     </>

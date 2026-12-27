@@ -1,5 +1,6 @@
 import { useId, useRef } from "react";
 import { MAX_IMAGES } from "../../src/image.ts";
+import { moveFocus } from "./focus.ts";
 import { AddImage, Chosen } from "./Images.tsx";
 import { LinkFinder, LinkHint } from "./LinkFinder.tsx";
 import { ChooseReaders, PrivateReaders } from "./Readers.tsx";
@@ -27,12 +28,18 @@ export function WhatItDoes() {
 
 /** The box that writes a post, which can start as `draft`. `onPosted` is called once it is saved. */
 export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Draft }) {
-  const { title, setTitle, text, setText, images, readers, ...post } = useCompose(onPosted, draft);
+  const { title, setTitle, text, setText, images, readers, ...post } = useCompose(() => {
+    // There is nothing to send any more, so the button that had the focus is disabled.
+    moveFocus(button.current, heading.current);
+    onPosted();
+  }, draft);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const finder = useLinkFinder({ box, text, setText, offered: !readers.isPrivate });
   const hint = useId();
   return (
-    <Section label="New post">
+    <Section label="New post" heading={heading}>
       <form
         className="compose"
         data-testid="compose"
@@ -74,7 +81,7 @@ export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Dra
         </Notice>
         <ErrorText error={post.error} />
         <Actions>
-          <Button type="submit" disabled={!post.canSend}>
+          <Button ref={button} type="submit" disabled={!post.canSend && !post.saving} aria-disabled={post.saving}>
             {post.saving ? "Saving…" : "Post"}
           </Button>
           <ChooseReaders readers={readers} disabled={post.saving} />

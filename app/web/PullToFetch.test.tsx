@@ -45,7 +45,7 @@ test("a pull asks, and yes fetches as the button does, with no pull and no quest
   expect(fetches(), "not before the answer").toBe(0);
   await user.click(press("Yes, fetch"));
   expect(question()).toBeNull();
-  expect((await fetchIs("Fetching…")).hasAttribute("disabled")).toBe(true);
+  expect((await fetchIs("Fetching…")).getAttribute("aria-disabled")).toBe("true");
   expect(fetches()).toBe(1);
   pull();
   expect(question()).toBeNull();
