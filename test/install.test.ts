@@ -114,15 +114,24 @@ function run(
              esac
              exit 0`,
     };
-    // Installing with the stand-in for Homebrew makes the tools it was not told to skip.
-    if (brew)
-      stub(
-        "brew",
-        `echo "brew $* skip=$HOMEBREW_BUNDLE_BREW_SKIP" >> "$LOG"
-       for t in git gh mise; do case " $HOMEBREW_BUNDLE_BREW_SKIP " in *" $t "*) ;; *) cp "$SPARE/$t" "$BIN/$t" ;; esac; done`,
-      );
     const spare = path.join(dir, "spare");
     fs.mkdirSync(spare);
+    // Installing with the stand-in for Homebrew makes the tools it was not told to skip.
+    stub(
+      "brew",
+      `echo "brew $* skip=$HOMEBREW_BUNDLE_BREW_SKIP" >> "$LOG"
+       for t in git gh mise; do case " $HOMEBREW_BUNDLE_BREW_SKIP " in *" $t "*) ;; *) cp "$SPARE/$t" "$BIN/$t" ;; esac; done`,
+    );
+    fs.copyFileSync(path.join(bin, "brew"), path.join(spare, "brew"));
+    if (!brew) fs.rmSync(path.join(bin, "brew"));
+    // Always here, so that no test can download the real installer of Homebrew and run it.
+    // With CUT_SHORT it fails after it wrote a part, which is a script that runs.
+    stub(
+      "curl",
+      `echo "curl $*" >> "$LOG"
+       echo 'echo "Homebrew installer" >> "$LOG"; cp "$SPARE/brew" "$BIN/brew"'
+       [ -z "$CUT_SHORT" ]`,
+    );
     for (const [name, text] of Object.entries(body)) {
       stub(name, text);
       fs.copyFileSync(path.join(bin, name), path.join(spare, name));
@@ -329,6 +338,30 @@ test("it does not ask for Homebrew when every tool is here", () => {
   const without = run(["git", "gh"], {}, undefined, "", undefined, { brew: false });
   assert.equal(without.status, 1, "and it does when one is missing");
   assert.match(without.stderr, /Install Homebrew from/);
+  assert.equal(without.calls, "", "and with nobody to ask, it downloads nothing");
+});
+
+test("Homebrew is downloaded and installed only after a yes", () => {
+  const answer = (typed: string) => run(["git"], { MISE_SHELL: "zsh" }, typed, "", undefined, { brew: false });
+  const no = answer("n\n");
+  assert.equal(no.status, 1, no.stdout);
+  assert.match(no.stdout, /Install Homebrew from https:\/\/brew\.sh now\?/);
+  assert.equal(no.calls, "");
+
+  const yes = answer("y\nn\n");
+  assert.equal(yes.status, 0, yes.stdout);
+  assert.match(
+    yes.calls,
+    /^curl -fsSL https:\/\/raw\.githubusercontent\.com\/Homebrew\/install\/HEAD\/install\.sh\nHomebrew installer\nbrew bundle install /,
+  );
+});
+
+test("a download of Homebrew that fails part of the way is not run", () => {
+  const env = { MISE_SHELL: "zsh", CUT_SHORT: "yes" };
+  const { status, stdout, calls } = run(["git"], env, "y\nn\n", "", undefined, { brew: false });
+  assert.equal(status, 1, stdout);
+  assert.match(stdout, /Homebrew was not installed\./);
+  assert.match(calls, /^curl .*\n$/, "and nothing else ran");
 });
 
 test("setting up git is left to do when it fails, and offered again the next time", () => {
