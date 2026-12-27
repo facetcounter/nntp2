@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import fs from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import {
@@ -11,9 +12,11 @@ import {
   connectionPull,
   connectionRemove,
 } from "../src/verbs/connection.ts";
+import { loadKeyFile } from "../src/own/keyfile.ts";
+import { memoryPath } from "../src/own/memory.ts";
 import type { Connections } from "../src/views.ts";
 import { follow, line, run } from "./ghosthelpers.ts";
-import { publishedUser, serveGit, setUpUser, tempDir } from "./helpers.ts";
+import { publishedUser, publishProfile, serveGit, setUpUser, tempDir } from "./helpers.ts";
 
 /** A user who follows Phil, at a host that answers nothing from `hold` until `release`. */
 async function slowFetch(t: TestContext) {
@@ -72,6 +75,7 @@ test("a connection that is added during a fetch is in what the fetch lists, and 
     ],
   );
   assert.deepEqual(listed.strays, []);
+  assert.equal(listed.memoryProblem, undefined);
   assert.deepEqual(listed, await run(connectionList, paths));
 });
 
@@ -107,4 +111,18 @@ test("a connection that is changed or removed during a fetch is listed as it is 
   );
   const removed = await pullWhile(() => run(connectionRemove, paths, { name: "phil" }));
   assert.deepEqual(removed.connections, []);
+});
+
+test("what is wrong with the private memory is still said when a connection changes during a fetch", async (t) => {
+  const { phil, brian, paths, pullWhile } = await slowFetch(t);
+  const { publicKey } = await loadKeyFile(paths.keyFile);
+  // So that the fetch has something to note.
+  await publishProfile(phil, "philLapsley", "new");
+  const listed = await pullWhile(async () => {
+    await run(connectionCreate, paths, { location: brian.url, alias: "brian" });
+    // After that, which writes the memory too.
+    fs.writeFileSync(path.join(paths.meDir, memoryPath(publicKey)), "x");
+  });
+  assert.equal(listed.connections.length, 2);
+  assert.match(listed.memoryProblem!, /not signed by you/);
 });

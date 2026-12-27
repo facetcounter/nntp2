@@ -10,6 +10,7 @@ import { keepBytesOf } from "./bytes.ts";
 import { afterSent, HostError } from "./host.ts";
 import { ignoreKeyFile, keyPathIn, loadKeyFile } from "./keyfile.ts";
 import { sending } from "./lock.ts";
+import { memoryPath } from "./memory.ts";
 import { publishPaths, publishState } from "./publish.ts";
 import { replaceFile } from "./write.ts";
 
@@ -27,7 +28,7 @@ export class DiscardError extends Error {}
  *
  * Changes nothing but `.gitignore` and the files in `<public key>/` that
  * differ from what is published. One that `ownChanges` leaves out stays, and so
- * does the key file. One that is cut short can be run again, and ends the same.
+ * does the key file, and the private memory, which is no work that waits. One that is cut short can be run again, and ends the same.
  */
 export async function discard(meDir: string, keyFile: string, shown: string, branch?: string): Promise<void> {
   try {
@@ -72,7 +73,7 @@ async function discardTo(
   // Wherever it is, also with no line in `.gitignore`. When it is a link, both the link and the key stay.
   const key = keyPathIn(meDir, keyFile);
   const isKey = (file: string) => path.normalize(file) === key || path.resolve(meDir, file) === path.resolve(keyFile);
-  const differs = ownChanges(meDir, paths).filter((c) => !isKey(c.path));
+  const differs = ownChanges(meDir, paths).filter((c) => !isKey(c.path) && c.path !== memoryPath(publicKey));
   for (const { path: file } of differs.filter((c) => c.kind === "new")) {
     await fs.rm(path.join(meDir, file), { force: true });
   }

@@ -19,6 +19,7 @@ import { tagUse } from "./tags.ts";
 import { isStatic } from "./staticaddress.ts";
 import { hasMoved, MOVE_NOTE, oldPlaceNote, OTHERS_NOTE } from "./moving.ts";
 import { keepBytesOf } from "./own/bytes.ts";
+import { isSentByPublish } from "./own/memory.ts";
 import { publishesWhen } from "./own/choice.ts";
 import { edited } from "./own/items.ts";
 import {
@@ -68,6 +69,7 @@ import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./verbs/ghost.ts
 import { groupList, groupPull, groupResume, groupSet, groupStop } from "./verbs/group.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./verbs/item.ts";
+import { memorySet, memoryShow } from "./verbs/memory.ts";
 import { messageCreate } from "./verbs/message.ts";
 import { motionCreate, motionList, motionPull } from "./verbs/motion.ts";
 import { HEART } from "./photos.ts";
@@ -112,6 +114,7 @@ import type {
   GhostView,
   Groups,
   GroupView,
+  MemoryView,
   ItemView,
   Motions,
   MotionView,
@@ -527,9 +530,10 @@ const WARNINGS: Readonly<Record<Section, string>> = { public: WARNING, private: 
 /**
  * Prints what is not published, the public and the private apart, and what to
  * know before publishing it. With `warn`, each has its warning after it.
+ * `nothing` is what to say when nothing waits.
  */
-function sayChanges(state: PublishState, warn = false): void {
-  if (isPublished(state)) say("Nothing to publish.");
+function sayChanges(state: PublishState, warn = false, nothing = "Nothing to publish."): void {
+  if (isPublished(state)) say(nothing);
   else say(`To publish, from ${config.meDir}:`);
   for (const section of ["public", "private"] as const) {
     const { changes, unpushed, empty } = sectionOf(state, section);
@@ -700,6 +704,28 @@ function sayFound({ results, found }: SearchResults): void {
     say(`  ${key}`);
   }
   if (found > results.length) say(`Showing the latest ${results.length} of ${found}. Add a word to see fewer.`);
+}
+
+/** Prints what is wrong with the private memory, if anything is. */
+function sayMemoryProblem({ memoryProblem }: { readonly memoryProblem?: string }): void {
+  if (memoryProblem !== undefined) say(`warning: ${memoryProblem}`);
+}
+
+/** Prints what is in the private memory, each part as JSON. */
+function sayMemory({ memory, problem }: MemoryView): void {
+  if (problem !== undefined) say(`warning: ${problem}`);
+  const parts = Object.entries(memory);
+  if (parts.length === 0) say("nntp2 remembers nothing about you yet.");
+  for (const [name, value] of parts) say(`${name}: ${JSON.stringify(value, undefined, 2)}`);
+}
+
+/** What the JSON in an argument says. The error has none of it: it is private. */
+function jsonOf(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new UsageError("the value is not JSON");
+  }
 }
 
 /** Prints every group, the one with the latest message first. */
@@ -879,9 +905,14 @@ function waitingLines(threads: readonly ThreadView[]): string[] {
   );
 }
 
+/** What a publish sends when nothing waits. */
+const ONLY_MEMORY =
+  "Nothing waits to be published. This sends only your private memory, sealed again. Nobody else can open it.";
+
 /**
- * Shows what a publish would publish, and asks. Returns the input of the
- * verb, or undefined when there is nothing to publish or the answer is no.
+ * Shows what a publish would publish, and asks. With nothing that waits, that
+ * is the private memory. Returns the input of the verb, or undefined when there
+ * is nothing at all to send or the answer is no.
  */
 async function confirmPublish(yes: boolean, json: boolean): Promise<{ confirm: true; shown: string } | undefined> {
   if (json && !yes) throw new UsageError("--json does not ask. Pass --yes to publish.");
@@ -891,8 +922,9 @@ async function confirmPublish(yes: boolean, json: boolean): Promise<{ confirm: t
   const agreed = { confirm: true, shown: state.hash } as const;
   if (json) return agreed;
   if (state.problems.length > 0) throw new Error(`nothing was published:\n  ${state.problems.join("\n  ")}`);
-  sayChanges(state, true);
-  if (isPublished(state)) return undefined;
+  const onlyMemory = isPublished(state) && (await isSentByPublish(config.meDir, config.keyFile));
+  sayChanges(state, true, onlyMemory ? ONLY_MEMORY : undefined);
+  if (isPublished(state) && !onlyMemory) return undefined;
   if (state.changes.length > 0) say(INDEX_NOTE);
   if (yes || (await agrees("Publish?", "publish"))) return agreed;
   say("Nothing was published.");
@@ -1388,14 +1420,15 @@ const COMMANDS: readonly Command[] = [
     usage: "<location> [--alias <a>] [--key <public key>] [--trust <1-5>]",
     read: ({ trust, ...request }) =>
       Promise.resolve({ ...request, ...(trust === undefined ? {} : { trust: trustArg(trust) }) }),
-    print({ connections }) {
-      const { connection: c, dir } = connections.at(-1)!;
+    print(listed) {
+      const { connection: c, dir } = listed.connections.at(-1)!;
       say(`Connected to ${c.alias ?? c.handle ?? c.publicKey.slice(0, 16)}.`);
       say(`public key: ${c.publicKey}`);
       say(`handle:     ${c.handle ?? "(none)"}`);
       say(`copy:       ${config.connectionsDir}/${dir}`);
       const trust = trustOf(c);
       if (trust !== undefined) say(`trust:      ${trust}, ${TO_CHOOSE[trust]}`);
+      sayMemoryProblem(listed);
       say(`\n${CONNECT_NOTES}`);
     },
   }),
@@ -1418,8 +1451,8 @@ const COMMANDS: readonly Command[] = [
     does: "remove a connection and its copy, and publish your profile",
     args: ["name"],
     usage: "<name or public key>",
-    print({ removed }) {
-      const { name, copyRemoved, copyProblem } = removed;
+    print(left) {
+      const { name, copyRemoved, copyProblem } = left.removed;
       if (copyRemoved) say(`Removed ${name} from your profile and deleted its copy.`);
       else if (copyProblem === undefined) say(`Removed ${name} from your profile.`);
       else {
@@ -1427,6 +1460,7 @@ const COMMANDS: readonly Command[] = [
           `Removed ${name} from your profile. Its copy could not be deleted, and now shows as a stray: ${copyProblem}`,
         );
       }
+      sayMemoryProblem(left);
       say(DISCONNECTED);
     },
   }),
@@ -1434,6 +1468,7 @@ const COMMANDS: readonly Command[] = [
     does: "fetch every connection, resetting each copy to theirs",
     print(listed) {
       sayYourConnections(listed);
+      sayMemoryProblem(listed);
       sayMoved(listed.connections.filter((v) => v.moved !== undefined).map((v) => v.dir));
     },
   }),
@@ -1584,13 +1619,42 @@ const COMMANDS: readonly Command[] = [
     does: "stop reading the group with exactly these people",
     options: WITH,
     usage: "--with <who>...",
-    print: () => say(STOP_NOTE),
+    print(result) {
+      sayMemoryProblem(result);
+      say(STOP_NOTE);
+    },
   }),
   command(groupResume, {
     does: "read a group again that you stopped reading",
     options: WITH,
     usage: "--with <who>...",
-    print: () => say(`You read it again. "nntp2 group pull" brings what you missed.`),
+    print(result) {
+      sayMemoryProblem(result);
+      say(`You read it again. "nntp2 group pull" brings what you missed.`);
+    },
+  }),
+  command(memoryShow, {
+    does: "show what nntp2 remembers about you, which only you can open",
+    print: sayMemory,
+  }),
+  command(memorySet, {
+    does: "change one part of what nntp2 remembers about you",
+    args: ["part", "value"],
+    options: { yes: { type: "boolean" } },
+    usage: "<part> <json> [--yes]",
+    read: ({ part, value, yes }) => Promise.resolve({ part, value: jsonOf(value), confirm: yes === true }),
+    async asks({ question }, { part, value }) {
+      // With no terminal, `failed` gives the question.
+      if (question === undefined || !process.stdin.isTTY) return undefined;
+      if (await agrees(question, "replace it")) return { part, value: jsonOf(value), confirm: true };
+      say("Nothing was changed.");
+      return false;
+    },
+    print(result) {
+      if (result.question === undefined) sayMemory(result);
+    },
+    failed: ({ question }) =>
+      question === undefined ? undefined : `nothing was changed. ${question} Pass --yes to do that.`,
   }),
   command(messageCreate, {
     does: "sign a message to exactly these people; the text is read from stdin without -m",

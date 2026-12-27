@@ -79,7 +79,9 @@ test("a post that was staged by a stopped publish and then removed is nothing to
   await removeOwnItem(user.me, user.identity, key.id);
 
   assert.deepEqual((await publishState(user.me, user.keyFile)).changes, []);
-  assert.equal((await publish(user.me, user.keyFile)).pushed, false);
+  await publish(user.me, user.keyFile);
+  const sent = git(user.url, "show", "--format=", "--name-only", "main").trim();
+  assert.equal(sent, `${user.identity.publicKey}/private-memory.txt`, "nothing but the memory");
 });
 
 test("a change that was staged by a stopped publish and then undone is nothing to commit", () => {

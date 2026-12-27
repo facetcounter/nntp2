@@ -177,7 +177,11 @@ test("an empty experiment starts with the handle alone, published on the branch"
   const profile = await readOwnProfile(philMe, key);
   assert.deepEqual([profile?.handle, profile?.bio, profile?.connections], ["philLapsley", "", []]);
   const onTry = git(phil.url, "ls-tree", "-r", "--name-only", "try").trim().split("\n");
-  assert.deepEqual(onTry.filter((f) => f.startsWith(key)).sort(), [`${key}/index.json`, `${key}/profile.txt`]);
+  assert.deepEqual(onTry.filter((f) => f.startsWith(key)).sort(), [
+    `${key}/index.json`,
+    `${key}/private-memory.txt`,
+    `${key}/profile.txt`,
+  ]);
   const state = await publishState(philMe, philKey, "try");
   assert.deepEqual([state.changes.length, state.unpushed], [0, 0], "everything is published");
   assert.equal(git(phil.url, "rev-parse", "main"), main, "the default branch is as it was");

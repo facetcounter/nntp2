@@ -29,6 +29,7 @@ import { INDEX } from "../indexfile.ts";
 import { PUBLIC_KEY } from "../keys.ts";
 import { readProfile } from "../profile.ts";
 import { NewerFormat, now } from "../signed.ts";
+import { MEMORY_FILE } from "../seal.ts";
 import { filesAt, isStatic } from "../staticaddress.ts";
 import { fillFrom, isBehind } from "../staticcopy.ts";
 import { isSite, type TargetSettings } from "../targets/target.ts";
@@ -169,6 +170,9 @@ async function makeFrom(meDir: string, location: string, settings: TargetSetting
       "some of your files there are missing, or are not what your index says. Publish again from the computer that has them.",
     );
   }
+  // The index does not name it. Without it here, the next publish would delete it there.
+  const memory = await target.get(`${publicKey}/${MEMORY_FILE}`);
+  if (memory !== undefined) await fs.writeFile(path.join(copy, publicKey, MEMORY_FILE), memory);
   const profile = await readOwnProfile(copy, publicKey);
   commit(
     copy,

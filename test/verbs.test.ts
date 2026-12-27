@@ -78,6 +78,7 @@ import {
   setUpUser,
 } from "./helpers.ts";
 import { greyPng, IMAGES, SVG } from "./images.ts";
+import { memorySet, memoryShow } from "../src/verbs/memory.ts";
 import { bytesOf, noise } from "./pictures.ts";
 import type { Signed } from "../src/views.ts";
 
@@ -863,6 +864,13 @@ test("a command with --json prints what its route sends", async () => {
     { verb: trustmarkCreate, args: () => [philPost], body: () => ({ ref: philPost }), reads: feedShow },
     { verb: feedShow, reads: feedShow },
     { verb: tagList, reads: tagList },
+    { verb: memoryShow, reads: memoryShow },
+    {
+      verb: memorySet,
+      args: () => ["preferences", '{"look":"dark"}'],
+      body: () => ({ part: "preferences", value: { look: "dark" } }),
+      reads: memoryShow,
+    },
     { verb: repositoryChanges, reads: repositoryChanges },
     { verb: repositoryVerify, reads: repositoryVerify },
     { verb: repositoryUpgrade, reads: repositoryChanges },

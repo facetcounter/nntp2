@@ -6,13 +6,16 @@
  * writes in them any other way. Every problem with one connection becomes a warning on
  * that connection, so one bad repository never stops the rest from showing.
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { type Content, forgetNoted, forgetOthers, isNew, lastNoted, noteContent, startNoting } from "./brought.ts";
 import { moveDirectory, notForWindows } from "./files.ts";
 import { clone, isRepository, peek, remoteUrl, update } from "./git.ts";
 import { readingAddress, readWho, sameAddress } from "./githubaddress.ts";
 import { contentRepositories } from "./hosts/github.ts";
 import { type Bytes, type Identity, PUBLIC_KEY } from "./keys.ts";
+import { withFetched, withoutFetched } from "./memory.ts";
 import {
   type Connection,
   connectionsCalled,
@@ -23,8 +26,11 @@ import {
   type Trust,
   TRUST,
 } from "./profile.ts";
+import { encryptionOf } from "./seal.ts";
 import { NewerFormat } from "./signed.ts";
 import { keepOwnBytes } from "./own/bytes.ts";
+import { Busy, changing } from "./own/lock.ts";
+import { changeOwnMemory, readOwnMemory } from "./own/memory.ts";
 import {
   addOwnConnection,
   CannotAdd,
@@ -37,7 +43,7 @@ import {
 } from "./own/profile.ts";
 import { BadAddress, filesAt, isStatic, NEEDS_KEY } from "./staticaddress.ts";
 import { fillFrom, hasTree, isBehind, staticProfile, THEY_ARE_AHEAD } from "./staticcopy.ts";
-import { readTree } from "./tree.ts";
+import { readTree, signedPaths } from "./tree.ts";
 import type {
   ConnectionView,
   Connections,
@@ -90,13 +96,19 @@ export async function listConnections(dir: string, connections: readonly Connect
  * then lists them. A connection that cannot be reached keeps its last copy
  * and gets a warning. A copy that was made from another address than the one
  * in the line is made again. Deletes every stray. With `branch`, reads that branch
- * of each repository that has it.
+ * of each repository that has it. With `user`, notes in their private memory
+ * when each connection was fetched whose fetch brought something. One that
+ * could not be noted is noted by the next fetch.
  */
 export async function refreshConnections(
   dir: string,
   connections: readonly Connection[],
   branch?: string,
+  user?: { readonly meDir: string; readonly identity: Identity },
 ): Promise<Connections> {
+  // Before anything is fetched: what someone writes meanwhile may not come with it, and is still new next time.
+  const at = new Date().toISOString();
+  const fetched: Held[] = [];
   await fs.mkdir(dir, { recursive: true });
   // Without case, because on some disks `Phil` and `phil` are one folder.
   const names = new Set(connections.map((c) => dirName(c).toLowerCase()));
@@ -105,6 +117,10 @@ export async function refreshConnections(
     // One that cannot be deleted is still listed as a stray.
     await fs.rm(path.join(dir, stray), { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
   }
+  await forgetOthers(
+    dir,
+    connections.map((c) => c.publicKey),
+  );
   const problems = new Map<string, string>();
   const seen = new Set<string>();
   await Promise.all(
@@ -114,6 +130,7 @@ export async function refreshConnections(
       seen.add(name);
       const copy = path.join(dir, name);
       const before = await lastFetch(copy);
+      const had = user === undefined ? undefined : await notedBefore(dir, copy, c.publicKey);
       try {
         if (isStatic(c.location)) await pullFiles(dir, c, copy);
         else if (!isRepository(copy) && !(await hasTree(copy, c.publicKey))) {
@@ -126,6 +143,9 @@ export async function refreshConnections(
             await putInPlace(incoming, copy);
           });
         }
+        if (had !== undefined) {
+          fetched.push({ publicKey: c.publicKey, had, has: await contentOf(copy, c.publicKey) });
+        }
       } catch (e) {
         problems.set(c.publicKey, `could not fetch: ${e instanceof Error ? e.message : String(e)}`);
         // Git empties the file when a fetch fails too, and the copy is as old as it was.
@@ -136,12 +156,14 @@ export async function refreshConnections(
       }
     }),
   );
+  const memoryProblem = user && (await noteFetched(user, dir, fetched, at));
   const listed = await listConnections(dir, connections);
   const read = listed.connections.flatMap((v) =>
     v.profile === undefined ? [] : [{ name: v.dir, profile: v.profile }],
   );
   return {
     ...listed,
+    ...(memoryProblem === undefined ? {} : { memoryProblem }),
     connections: listed.connections.map((v) => {
       const problem = problems.get(v.connection.publicKey);
       if (problem === undefined) return v;
@@ -154,6 +176,107 @@ export async function refreshConnections(
       };
     }),
   };
+}
+
+/**
+ * The SHA-256 of the profile and of each item in the tree of `publicKey` in
+ * `copy`, and the name of each image, by path. Neither the index nor their
+ * private memory is in it: every publish has a new memory, and it is nothing
+ * that a fetch brings the user. Verifies nothing.
+ */
+async function contentOf(copy: string, publicKey: string): Promise<Content> {
+  const found = new Map<string, string>();
+  for (const { path: file } of await signedPaths(copy, publicKey).catch(() => [])) {
+    const raw = await fs.readFile(path.join(copy, file)).catch(() => undefined);
+    if (raw !== undefined) found.set(file, createHash("sha256").update(raw).digest("hex"));
+  }
+  const files = path.join(copy, publicKey, "files");
+  for (const name of await fs.readdir(files).catch((): string[] => [])) found.set(`files/${name}`, name);
+  return found;
+}
+
+/** A copy that was fetched: what was noted of it before, and what it holds now. */
+interface Held {
+  readonly publicKey: string;
+  readonly had: Content;
+  readonly has: Content;
+}
+
+/** What was noted last of `copy`. The first time, that is what it holds now, which is kept for the next. */
+async function notedBefore(dir: string, copy: string, publicKey: string): Promise<Content> {
+  const noted = await lastNoted(dir, publicKey);
+  if (noted !== undefined) return noted;
+  const had = await contentOf(copy, publicKey);
+  // Without it, this fetch is compared with what is here, as before there was anything to keep.
+  await startNoting(dir, publicKey, had).catch(() => undefined);
+  return had;
+}
+
+/**
+ * Notes a fetch at `at` of each of `fetched` that brought something, all in one
+ * change. Leaves out whoever the user no longer follows by now. Returns what to
+ * tell the user when their memory is not as it should be. It is never why a
+ * fetch fails.
+ */
+async function noteFetched(
+  { meDir, identity }: { readonly meDir: string; readonly identity: Identity },
+  dir: string,
+  fetched: readonly Held[],
+  at: string,
+): Promise<string | undefined> {
+  const maybe = fetched.filter(({ had, has }) => isNew(had, has));
+  if (maybe.length === 0) return undefined;
+  try {
+    // Looked at again under the lock: another fetch can have noted the same since.
+    return await changing(meDir, async () => {
+      const lines = (await readOwnProfile(meDir, identity.publicKey))?.connections ?? [];
+      const followed = maybe.filter((each) => lines.some((c) => c.publicKey === each.publicKey));
+      const now = await Promise.all(
+        followed.map(async (each) => ({ ...each, had: (await lastNoted(dir, each.publicKey)) ?? each.had })),
+      );
+      const brought = now.filter(({ had, has }) => isNew(had, has));
+      if (brought.length === 0) return undefined;
+      const keys = brought.map((each) => each.publicKey);
+      const { written, problem } = await changeOwnMemory(meDir, identity, (parts) => withFetched(parts, keys, at));
+      if (written) await Promise.all(brought.map((each) => noteContent(dir, each.publicKey, each.had, each.has)));
+      return problem?.text;
+    });
+  } catch (e) {
+    return `When your connections were fetched could not be noted: ${whyNotKept(e)}. The next fetch tries again.`;
+  }
+}
+
+/** Why the memory could not be changed, with no full stop. */
+function whyNotKept(e: unknown): string {
+  if (e instanceof Busy) return "another change to your content is still being saved";
+  return e instanceof Error ? e.message.replace(/\.$/, "") : String(e);
+}
+
+/**
+ * Notes the copy that `connect` made of `c` as a fetch at `at` that brought
+ * something. Returns what to tell the user, as a fetch does.
+ */
+export async function noteFirstCopy(
+  user: { readonly meDir: string; readonly identity: Identity },
+  dir: string,
+  c: Connection,
+  at: string,
+): Promise<string | undefined> {
+  const has = await contentOf(path.join(dir, dirName(c)), c.publicKey);
+  return noteFetched(user, dir, [{ publicKey: c.publicKey, had: new Map(), has }], at);
+}
+
+/** Takes the times of `publicKey` out of the memory. Returns what to tell the user when it cannot be done. */
+async function forgetFetched(meDir: string, identity: Identity, publicKey: string): Promise<string | undefined> {
+  try {
+    return await changing(meDir, async () => {
+      const { parts, problem } = await readOwnMemory(meDir, identity.publicKey, await encryptionOf(identity));
+      if (withoutFetched(parts, publicKey) === parts) return problem?.text;
+      return (await changeOwnMemory(meDir, identity, (now) => withoutFetched(now, publicKey))).problem?.text;
+    });
+  } catch (e) {
+    return `When this connection was fetched is still in your private memory: ${whyNotKept(e)}.`;
+  }
 }
 
 /** The start of the name of a copy that is being made. */
@@ -466,6 +589,8 @@ export async function connect(
     } catch (e) {
       throw e instanceof CannotAdd ? new ConnectError(e.message, { cause: e }) : e;
     }
+    // All of the copy is new. Before it is there, so that a fetch at this moment does not take it for known.
+    await startNoting(dir, publicKey, new Map()).catch(() => undefined);
     try {
       await putInPlace(incoming, path.join(dir, name));
     } catch {
@@ -594,14 +719,14 @@ export const DISCONNECTED =
   "Your profile listed this connection publicly while the line was there, and copies of that profile may remain.";
 
 /** What `disconnect` did: the line it took out, and what became of the copy. */
-export type Removal = { readonly connection: Connection } & Pick<
+export type Removal = { readonly connection: Connection; readonly memoryProblem?: string } & Pick<
   Disconnected["removed"],
   "copyRemoved" | "copyProblem"
 >;
 
 /**
- * Removes a connection: takes its line out of the user's profile, then
- * deletes its copy, unless a connection still in the profile uses the same
+ * Removes a connection: takes its line out of the user's profile and its times
+ * out of their private memory, then deletes its copy, unless a connection still in the profile uses the same
  * folder. `name` is the connection's public key, or its folder's name,
  * compared without case.
  */
@@ -619,15 +744,18 @@ export async function disconnect(meDir: string, identity: Identity, dir: string,
   }
   const connection = matches[0]!;
   const updated = await removeOwnConnection(meDir, identity, connection.publicKey);
+  await forgetNoted(dir, connection.publicKey);
+  const said = await forgetFetched(meDir, identity, connection.publicKey);
+  const memory = said === undefined ? {} : { memoryProblem: said };
   const folder = dirName(connection);
   const shared = updated.connections.some((c) => dirName(c).toLowerCase() === folder.toLowerCase());
   const copy = path.join(dir, folder);
-  if (shared || unusable(folder) || !(await exists(copy))) return { connection, copyRemoved: false };
+  if (shared || unusable(folder) || !(await exists(copy))) return { connection, ...memory, copyRemoved: false };
   try {
     await fs.rm(copy, { recursive: true, force: true, maxRetries: 5 });
-    return { connection, copyRemoved: true };
+    return { connection, ...memory, copyRemoved: true };
   } catch (e) {
-    return { connection, copyRemoved: false, copyProblem: e instanceof Error ? e.message : String(e) };
+    return { connection, ...memory, copyRemoved: false, copyProblem: e instanceof Error ? e.message : String(e) };
   }
 }
 

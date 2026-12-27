@@ -1,0 +1,257 @@
+/**
+ * The user's own private memory: the one place that opens, changes and seals
+ * it. See `src/memory.ts` for what it holds. Nothing here writes what it holds
+ * to a log, an error or any other file.
+ * Takes every path as an argument. See `src/config.ts` for where they are.
+ */
+import { existsSync } from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { exists, isMissing, shellHere } from "../files.ts";
+import { fileAt, isRepository, ownGitFile } from "../git.ts";
+import type { Bytes, Identity } from "../keys.ts";
+import {
+  GROUP_ID,
+  type Memory,
+  NotTheirs,
+  type Parts,
+  readMemory,
+  stoppedIn,
+  withPart,
+  writeMemory,
+} from "../memory.ts";
+import { type Encryption, encryptionOf, MEMORY_FILE } from "../seal.ts";
+import { shellWord } from "../shell.ts";
+import { InvalidFile, NewerFormat } from "../signed.ts";
+import { keepOwnBytes } from "./bytes.ts";
+import { loadKeyFile } from "./keyfile.ts";
+import { changing } from "./lock.ts";
+import { profilePath } from "./profile.ts";
+import { replaceFile } from "./write.ts";
+
+/** Why the file in `me/` is not what the app goes by. */
+export interface MemoryProblem {
+  /**
+   * - `newer`: the user's, in a newer version of the format. Never written over.
+   * - `broken`: the user's, and it cannot be used. Written over only once they agree.
+   * - `foreign`: not signed by the user. It counts as missing.
+   * - `directory`: a directory where the file belongs. No file can be put there.
+   * - `earlier`: older than one that this process has opened, which it keeps.
+   */
+  readonly kind: "newer" | "broken" | "foreign" | "directory" | "earlier";
+  /** What to tell the user, with what to do. */
+  readonly text: string;
+}
+
+export interface OwnMemory {
+  /** Empty when there is no memory that can be used. */
+  readonly parts: Parts;
+  readonly problem?: MemoryProblem;
+}
+
+const NEWER =
+  "Your private memory was written by a newer version of nntp2, so this one runs without it and changes nothing in it. Update nntp2.";
+const FOREIGN =
+  "The file of your private memory is not signed by you, so it counts as missing. The next change or publish puts a new one in its place.";
+const DIRECTORY =
+  `There is a directory at ${MEMORY_FILE}, where the file of your private memory belongs, so nothing can be kept in it. ` +
+  "Remove the directory from your content repository.";
+const EARLIER =
+  "The file of your private memory went back to an earlier one. The later one is kept, and the next change or publish writes it again.";
+const broken = (why: string, kept: boolean): string =>
+  `Your private memory cannot be used: ${why}. nntp2 ${kept ? "goes by what it read before" : "runs without it"}, and leaves the file as it is until you agree to ` +
+  'replace it: "nntp2 memory set" asks.';
+
+/** Whether the file stays as it is whatever nntp2 does by itself. */
+const staysAsItIs = (problem: MemoryProblem | undefined): boolean =>
+  problem?.kind === "newer" || problem?.kind === "directory" || problem?.kind === "broken";
+
+/** The path of the memory, relative to the content repository. */
+export const memoryPath = (publicKey: string): string => `${publicKey}/${MEMORY_FILE}`;
+
+/** Where the groups that the user stopped reading were before there was a memory. */
+const oldStopped = (meDir: string): string => ownGitFile(meDir, "nntp2-stopped");
+
+/**
+ * The latest memory that this process has opened or written, by the directory
+ * and the user. It is only here: opened text is never written to disk, so
+ * another process has nothing to compare with.
+ */
+const opened = new Map<string, Memory>();
+const keyOf = (meDir: string, publicKey: string): string => `${path.resolve(meDir)}\n${publicKey}`;
+
+const isEarlier = (one: Memory, other: Memory): boolean => Date.parse(one.saved) < Date.parse(other.saved);
+
+function remember(key: string, memory: Memory): void {
+  const known = opened.get(key);
+  if (known === undefined || !isEarlier(memory, known)) opened.set(key, memory);
+}
+
+/** Thrown for a directory where the file belongs. */
+class IsDirectory extends Error {}
+
+/** The bytes of the file, undefined when there is none, and `NotTheirs` for what is no file: a link could lead anywhere. */
+async function bytesOf(file: string): Promise<Bytes | undefined> {
+  try {
+    const there = await fs.lstat(file);
+    if (there.isDirectory()) throw new IsDirectory();
+    if (!there.isFile()) throw new NotTheirs("it is not a file");
+    return new Uint8Array(await fs.readFile(file));
+  } catch (e) {
+    if (isMissing(e)) return undefined;
+    throw e;
+  }
+}
+
+/**
+ * The memory on disk, or why there is none. `memory` is absent when nothing can
+ * be used. Except for a newer one, it is what this process opened before when
+ * the file is no longer that.
+ */
+async function find(
+  meDir: string,
+  publicKey: string,
+  encryption: Encryption,
+): Promise<{ memory?: Memory; problem?: MemoryProblem }> {
+  const key = keyOf(meDir, publicKey);
+  // Before the file is read: a change that ends meanwhile makes the file that was read an earlier one, and nothing is wrong.
+  const known = opened.get(key);
+  const kept = known === undefined ? {} : { memory: known };
+  try {
+    const raw = await bytesOf(path.join(meDir, memoryPath(publicKey)));
+    if (raw === undefined) return kept;
+    const memory = await readMemory(raw, memoryPath(publicKey), publicKey, encryption);
+    if (known !== undefined && isEarlier(memory, known)) {
+      return { memory: known, problem: { kind: "earlier", text: EARLIER } };
+    }
+    remember(key, memory);
+    return { memory };
+  } catch (e) {
+    if (e instanceof NewerFormat) return { problem: { kind: "newer", text: NEWER } };
+    if (e instanceof NotTheirs) return { ...kept, problem: { kind: "foreign", text: FOREIGN } };
+    if (e instanceof IsDirectory) return { ...kept, problem: { kind: "directory", text: DIRECTORY } };
+    if (e instanceof InvalidFile) {
+      return { ...kept, problem: { kind: "broken", text: broken(e.message, known !== undefined) } };
+    }
+    throw e;
+  }
+}
+
+/** `parts` with the groups in the file that held them before there was a memory. */
+async function withOldStopped(meDir: string, parts: Parts): Promise<Parts> {
+  const old = await fs.readFile(oldStopped(meDir), "utf8").catch((e: unknown) => {
+    if (isMissing(e)) return undefined;
+    throw e;
+  });
+  if (old === undefined) return parts;
+  const ids = old.split(/\r?\n/).filter((line) => GROUP_ID.test(line));
+  return ids.length === 0 ? parts : withPart(parts, "stopped", [...new Set([...stoppedIn(parts), ...ids])]);
+}
+
+/** What the memory of `publicKey` holds, for the holder of `encryption`. Writes nothing. No network. */
+export async function readOwnMemory(meDir: string, publicKey: string, encryption: Encryption): Promise<OwnMemory> {
+  if (!isRepository(meDir)) return { parts: new Map() };
+  const { memory, problem } = await find(meDir, publicKey, encryption);
+  const parts = await withOldStopped(meDir, memory?.parts ?? new Map<string, unknown>());
+  return { parts, ...(problem === undefined ? {} : { problem }) };
+}
+
+/** Now, or a moment after `last` when the clock says that it was earlier: a later memory never has an earlier time. */
+function savedAfter(last: string | undefined): string {
+  const after = last === undefined ? 0 : Date.parse(last) + 1;
+  return new Date(Math.max(Date.now(), after)).toISOString();
+}
+
+/**
+ * Changes what the memory holds to what `change` gives, and seals and signs it
+ * anew, also when that is the same. Makes the file when there is none. Commits
+ * nothing.
+ *
+ * With `written` false nothing was changed, and `problem` says why: the file is
+ * in a newer version, or cannot be used and `replace` is not set, or a directory
+ * is in its place. `parts` is then what nntp2 goes by. When it was
+ * changed, `problem` is what was wrong with the file that was there.
+ */
+export async function changeOwnMemory(
+  meDir: string,
+  identity: Identity,
+  change: (parts: Parts) => Parts,
+  { replace = false }: { readonly replace?: boolean } = {},
+): Promise<OwnMemory & { readonly written: boolean }> {
+  const { publicKey } = identity;
+  // Without a repository the path of git's own file is that of another one.
+  if (!isRepository(meDir)) throw new Error(`there is no content repository at ${meDir}`);
+  return changing(meDir, async () => {
+    await keepOwnBytes(meDir, publicKey);
+    const { memory, problem } = await find(meDir, publicKey, await encryptionOf(identity));
+    // What was agreed to needs no saying again.
+    const said = problem === undefined || (problem.kind === "broken" && replace) ? {} : { problem };
+    if (staysAsItIs(problem) && !(problem?.kind === "broken" && replace)) {
+      return { parts: memory?.parts ?? new Map<string, unknown>(), ...said, written: false };
+    }
+    const parts = change(await withOldStopped(meDir, memory?.parts ?? new Map<string, unknown>()));
+    const next: Memory = { saved: savedAfter((memory ?? opened.get(keyOf(meDir, publicKey)))?.saved), parts };
+    const file = path.join(meDir, memoryPath(publicKey));
+    const raw = await writeMemory(identity, next);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await replaceFile(meDir, file, raw);
+    remember(keyOf(meDir, publicKey), next);
+    // Its ids are in the memory by now.
+    await fs.rm(oldStopped(meDir), { force: true });
+    return { parts, ...said, written: true };
+  });
+}
+
+/**
+ * Makes the memory from what is there, when the app starts and there is no
+ * file. Does nothing before the user has a profile. Returns what to tell the
+ * user about a file that is there and is not what the app goes by.
+ */
+export async function startOwnMemory(meDir: string, keyFile: string): Promise<string | undefined> {
+  if (!isRepository(meDir) || !(await exists(keyFile))) return undefined;
+  const identity = await loadKeyFile(keyFile);
+  if (!(await exists(profilePath(meDir, identity.publicKey)))) return undefined;
+  if (await exists(path.join(meDir, memoryPath(identity.publicKey)))) {
+    return (await readOwnMemory(meDir, identity.publicKey, await encryptionOf(identity))).problem?.text;
+  }
+  return (await changeOwnMemory(meDir, identity, (parts) => parts)).problem?.text;
+}
+
+/** Whether a publish sends the memory: not when its file has to stay as it is. */
+export async function isSentByPublish(meDir: string, keyFile: string): Promise<boolean> {
+  const identity = await loadKeyFile(keyFile);
+  return !staysAsItIs((await readOwnMemory(meDir, identity.publicKey, await encryptionOf(identity))).problem);
+}
+
+/**
+ * Seals the memory anew for a publish, whether or not anything in it changed,
+ * so that nobody can tell. Gives the paths to commit with it, and what to tell
+ * the user. No path when the file has to stay as it is.
+ */
+export async function sealForPublish(
+  meDir: string,
+  identity: Identity,
+): Promise<{ readonly paths: readonly string[]; readonly said: readonly string[] }> {
+  const { written, problem } = await changeOwnMemory(meDir, identity, (parts) => parts);
+  // One that was not written is still wrong, and the state says so.
+  if (!written) return { paths: [], said: [] };
+  return { paths: [memoryPath(identity.publicKey)], said: problem === undefined ? [] : [problem.text] };
+}
+
+/** What to tell the user beside `pullCommands`. */
+export const PULL_LOSES = "What nntp2 remembered about you since your last publish is lost.";
+
+/**
+ * The commands that get what the user published on another computer. A pull is
+ * refused while a file differs from what is committed, as the memory does after
+ * a fetch, so the first puts the committed one back. One that was never
+ * committed here is deleted, since a pull does not write over it either.
+ */
+export function pullCommands(meDir: string, publicKey: string): string[] {
+  const file = shellWord(memoryPath(publicKey), shellHere());
+  const committed = fileAt(meDir, "HEAD", memoryPath(publicKey)) !== undefined;
+  const back = committed ? [`git checkout HEAD -- ${file}`] : isThere(meDir, publicKey) ? [`rm ${file}`] : [];
+  return [...back, "git pull --rebase"];
+}
+
+const isThere = (meDir: string, publicKey: string): boolean => existsSync(path.join(meDir, memoryPath(publicKey)));

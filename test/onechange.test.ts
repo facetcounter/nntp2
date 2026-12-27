@@ -19,6 +19,7 @@ import { identitySet } from "../src/verbs/identity.ts";
 import { type Paths, Refused } from "../src/verbs/verb.ts";
 import type { Connections } from "../src/views.ts";
 import {
+  copiesIn,
   git,
   importable,
   newUser,
@@ -143,7 +144,7 @@ test("two connections added at once are both kept, and each answer ends with the
     const paths = pathsOf(user);
     await Promise.all(ways(paths));
     assert.deepEqual(await connected(user), keysOf(brian, phil));
-    assert.deepEqual(fs.readdirSync(paths.connectionsDir).sort(), ["brianKantor", "philLapsley"]);
+    assert.deepEqual(copiesIn(paths.connectionsDir), ["brianKantor", "philLapsley"]);
   };
   const byCommand = async (paths: Paths, who: RemoteUser) => {
     const { status, out, err } = await nntp2(paths, "connection", "create", who.url);
@@ -190,7 +191,7 @@ test("of two people added at once who would have one folder name, one is refused
 
   const added = both[results.findIndex((r) => r.status === "fulfilled")]!;
   assert.deepEqual(await connected(user), keysOf(added));
-  const copies = fs.readdirSync(paths.connectionsDir);
+  const copies = copiesIn(paths.connectionsDir);
   assert.equal(copies.length, 1, copies.join(", "));
   assert.ok(fs.existsSync(profilePath(path.join(paths.connectionsDir, copies[0]!), added.identity.publicKey)));
 });
@@ -207,7 +208,7 @@ test("one person added twice at once is added once, and the other is refused", a
   assert.ok(refused[0]!.reason instanceof Refused);
   assert.match(refused[0]!.reason.message, /already have a connection/);
   assert.deepEqual(await connected(user), keysOf(phil));
-  assert.equal(fs.readdirSync(paths.connectionsDir).length, 1);
+  assert.equal(copiesIn(paths.connectionsDir).length, 1);
 });
 
 test("two edits of one post at once give versions 2 and 3", async () => {
@@ -332,7 +333,11 @@ test(
     const { status, err } = onFullDisk(pathsOf(user), "post", "create", "-m", "long ".repeat(4000));
     assert.equal(status, 1, err);
     assert.match(err, /EFBIG/);
-    assert.deepEqual(fs.readdirSync(path.join(me, identity.publicKey)).sort(), ["index.json", "profile.txt"]);
+    assert.deepEqual(fs.readdirSync(path.join(me, identity.publicKey)).sort(), [
+      "index.json",
+      "private-memory.txt",
+      "profile.txt",
+    ]);
     await publish(me, keyFile);
 
     const key = await writeOwnItem(me, identity, { body: bytes("one") });
@@ -372,6 +377,11 @@ test("a publish has neither the lock nor a file that was left half saved", async
   assert.deepEqual((await publishState(user.me, user.keyFile)).problems, []);
   await publish(user.me, user.keyFile);
   const pk = user.identity.publicKey;
-  assert.deepEqual(remoteFiles(user.url, user.me).sort(), [".gitignore", `${pk}/index.json`, `${pk}/profile.txt`]);
+  assert.deepEqual(remoteFiles(user.url, user.me).sort(), [
+    ".gitignore",
+    `${pk}/index.json`,
+    `${pk}/private-memory.txt`,
+    `${pk}/profile.txt`,
+  ]);
   assert.match(git(user.me, "status", "--porcelain"), /^\?\? \.saving-left$/m);
 });

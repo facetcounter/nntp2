@@ -182,6 +182,13 @@ export function files(user: NewUser): string[] {
   return fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
 }
 
+/** The names of the copies in a connections directory, without what nntp2 keeps beside them. */
+export const copiesIn = (dir: string): string[] =>
+  fs
+    .readdirSync(dir)
+    .filter((name) => !name.startsWith("."))
+    .sort();
+
 /** A copy of some code, and the repository it is updated from. */
 export interface Code {
   /** The clone that is updated. */

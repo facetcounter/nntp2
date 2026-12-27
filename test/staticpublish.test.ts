@@ -21,7 +21,7 @@ const { IMAGES } = await import("./images.ts");
 test("a post, an edit, an image and a removal are published to a directory, and pulled from it", async () => {
   const user = await brian();
   const { me, keyFile, identity, key } = user;
-  assert.deepEqual(host.steps, ["put profile.txt", "put index.json"]);
+  assert.deepEqual(host.steps, ["put profile.txt", "put private-memory.txt", "put index.json"]);
   assertWhole(key);
   const dir = tempDir("connections");
   const line = { publicKey: key, type: "pull", location: LOCATION, handle: "brianKantor", others: [] };
@@ -29,7 +29,7 @@ test("a post, an edit, an image and a removal are published to a directory, and 
     const [view] = (await refreshConnections(dir, [line])).connections;
     assert.deepEqual(view?.warnings, []);
     const files = fs.readdirSync(path.join(dir, "brianKantor", key), { recursive: true, withFileTypes: true });
-    assert.equal(files.filter((e) => e.isFile()).length, inFolder(key).length);
+    assert.equal(files.filter((e) => e.isFile()).length, inFolder(key).length - 1, "all but the memory");
   };
 
   const first = await post(user, "Hello");
@@ -38,7 +38,7 @@ test("a post, an edit, an image and a removal are published to a directory, and 
   const { state } = await publish(me, keyFile);
   assert.equal(state.unpushed, 0);
   assert.deepEqual(state.warnings, []);
-  assert.equal(host.steps.length, 4);
+  assert.equal(host.steps.length, 5);
   assert.equal(host.steps.at(-1), "put index.json", "it is put after what it names");
   assertWhole(key);
   await pulled();
@@ -48,14 +48,15 @@ test("a post, an edit, an image and a removal are published to a directory, and 
   const image = inFolder(key).find((f) => f.startsWith("files/"))!;
   host.steps = [];
   await publish(me, keyFile);
-  assert.deepEqual(host.steps.slice(0, 2), [`put ${first.id}/2.txt`, "put index.json"]);
-  assert.deepEqual(host.steps.slice(2).sort(), [`delete ${photo.id}/1.txt`, `delete ${image}`].sort());
+  assert.deepEqual(host.steps.slice(0, 3), [`put ${first.id}/2.txt`, "put private-memory.txt", "put index.json"]);
+  assert.deepEqual(host.steps.slice(3).sort(), [`delete ${photo.id}/1.txt`, `delete ${image}`].sort());
   assertWhole(key);
   await pulled();
 
   host.steps = [];
-  assert.equal((await publish(me, keyFile)).pushed, false);
-  assert.deepEqual(host.steps, [], "nothing changed");
+  assert.equal((await publish(me, keyFile)).pushed, true);
+  assert.deepEqual(host.steps, ["put private-memory.txt"], "nothing else changed");
+  assertWhole(key);
 });
 
 test("only what the index names is uploaded, and what others have in the folder stays", async () => {
@@ -69,7 +70,7 @@ test("only what the index names is uploaded, and what others have in the folder 
   fs.writeFileSync(path.join(host.folder, key, "left-over.txt"), "old");
   await updateOwnProfile(me, user.identity, { bio: "New" });
   await publishProfile(me, keyFile);
-  assert.deepEqual(inFolder(key), [INDEX, "profile.txt"]);
+  assert.deepEqual(inFolder(key), [INDEX, "private-memory.txt", "profile.txt"]);
   assert.deepEqual(fs.readdirSync(host.folder).sort(), [key, "index.html"].sort());
   assert.equal((await publishState(me, keyFile)).changes.length, 1);
 });

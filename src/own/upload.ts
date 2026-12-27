@@ -18,6 +18,7 @@ import {
 } from "../git.ts";
 import { INDEX, type Index, indexedFiles, readIndex } from "../indexfile.ts";
 import type { Bytes } from "../keys.ts";
+import { MEMORY_FILE } from "../seal.ts";
 import { filesAt } from "../staticaddress.ts";
 import { MOST } from "../staticcopy.ts";
 import { isSite, type Target, type TargetSettings } from "../targets/target.ts";
@@ -89,7 +90,8 @@ export interface UploadTo {
 
 /**
  * Puts the tree of `publicKey` in `commit` on the target: what is new or has
- * other bytes, then the index, and then deletes what the index does not name.
+ * other bytes, with the private memory each time, then the index, and then
+ * deletes what the index does not name.
  * In this order the index never names a file that is not there. Nothing is
  * read from disk, and nothing outside `<public key>/` is touched. When it is
  * cut short, the next one does the rest. A site is replaced whole, by
@@ -124,6 +126,11 @@ export async function upload(
   }
 
   const wanted = pathsOf(readIndex(next, publicKey));
+  // The index does not name it, because nobody else reads it. It is the user's to get back on another computer.
+  const memory = fileAt(meDir, commit, `${publicKey}/${MEMORY_FILE}`);
+  if (memory !== undefined) {
+    wanted.set(`${publicKey}/${MEMORY_FILE}`, createHash("sha256").update(memory).digest("hex"));
+  }
   let warning: string | undefined;
   if (site === undefined) warning = await putEach(target!, meDir, publicKey, commit, { before, next, wanted });
   else {

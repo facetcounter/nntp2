@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { root } from "../src/config.ts";
 import { readIndex } from "../src/indexfile.ts";
 import { editOwnItem, writeOwnItem, writeOwnPost } from "../src/own/items.ts";
+import { memoryPath } from "../src/own/memory.ts";
 import { updateOwnProfile } from "../src/own/profile.ts";
 import { publish, publishProfile, publishState } from "../src/own/publish.ts";
 import { initRepository } from "../src/own/repository.ts";
@@ -74,7 +75,10 @@ test("the profile goes out alone, and what waits is on the host in no way until 
   await updateOwnProfile(me, identity, { bio: "new" });
   const { committed, pushed, state } = await publishProfile(me, keyFile);
   const own = `${identity.publicKey}/`;
-  assert.deepEqual([[...committed].sort(), pushed], [[`${own}index.json`, `${own}profile.txt`], true]);
+  assert.deepEqual(
+    [[...committed].sort(), pushed],
+    [[`${own}index.json`, `${own}private-memory.txt`, `${own}profile.txt`], true],
+  );
   assert.match(onHost(user, "profile.txt"), /new/);
   assert.deepEqual(remoteFiles(user.url, me), before);
   const index = indexOnHost(user);
@@ -118,11 +122,10 @@ test("the index of a profile published alone is the one that a publish of everyt
   assert.deepEqual({ ...after, profile: 0 }, { ...before, profile: 0 });
 });
 
-test("with the same profile there is nothing to commit or to push", async () => {
+test("with the same profile only the private memory is committed and pushed, so that nobody can tell", async () => {
   const user = await setUpUser("brianKantor");
-  const before = commits(user);
   const { committed, pushed } = await publishProfile(user.me, user.keyFile);
-  assert.deepEqual([committed, pushed, commits(user)], [[], false, before]);
+  assert.deepEqual([committed, pushed, commits(user)], [[memoryPath(user.identity.publicKey)], true, "2"]);
 });
 
 test("a post that is broken stops a publish of everything, and not the profile", async () => {
@@ -222,6 +225,7 @@ test("nothing can be written before the profile is out, and all of it can after,
       "ghost preview",
       "ghost check",
       "ghost find",
+      "memory set",
       "sign-in set",
       "app check",
       "app update",
@@ -256,7 +260,9 @@ test("a profile that cannot be pushed is saved, and the next try sends it and no
 
   pushTo(user, user.url);
   const { committed, pushed, state: after } = await publishProfile(me, keyFile);
-  assert.deepEqual([committed, pushed, after.unpushedProfile], [[], true, false]);
+  const memory = memoryPath(user.identity.publicKey);
+  assert.deepEqual([committed, pushed, after.unpushedProfile], [[memory], true, false]);
+  assert.equal(commits(user), "1", "one version of the memory for the two tries");
   assert.equal((await run(identityShow, paths)).stage, "ready");
   assert.match(onHost(user, "profile.txt"), /Hi/);
 });

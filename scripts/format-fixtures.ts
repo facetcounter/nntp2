@@ -9,10 +9,12 @@ import path from "node:path";
 import { cleanImage, imageMarkdown, sealImage } from "../src/image.ts";
 import { type NewItem, REACTION_TYPE, writeItem } from "../src/item.ts";
 import { loadIdentity } from "../src/keys.ts";
+import { writeMemory } from "../src/memory.ts";
 import { writeProfile } from "../src/profile.ts";
-import { encryptionOf } from "../src/seal.ts";
+import { encryptionOf, MEMORY_FILE } from "../src/seal.ts";
 import { FORMAT } from "../src/signed.ts";
 import { IMAGES } from "../test/images.ts";
+import { MEMORY } from "../test/memories.ts";
 
 /** Not a secret: the key of test 1 in RFC 8032, which is in `test/signing.test.ts` too. */
 const identity = await loadIdentity("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60");
@@ -50,6 +52,11 @@ await save(
     ],
     others: [{ key: "x-unknown", value: "a header that no reader knows" }],
   }),
+);
+
+await save(
+  MEMORY_FILE,
+  await writeMemory(identity, { saved: "2026-12-14T09:09:00.000Z", parts: new Map(Object.entries(MEMORY)) }),
 );
 
 const text = (s: string) => new TextEncoder().encode(s);

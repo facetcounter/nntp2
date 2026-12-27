@@ -45,7 +45,9 @@ could not settle.
    2. The groups the person stopped reading, which `src/own/stopped.ts` keeps
       in `nntp2-stopped`.
    3. For each connection, by public key, the time of the last fetch that
-      brought something and of the one before it.
+      brought something and of the one before it. The first copy, which
+      `connection create` makes, counts as one that brought something.
+      `connection remove` takes that connection's times out.
       [tab-update-marks](tab-update-marks.md) reads them, and says what they
       mean.
 6. `nntp2.publish` stays in git's settings for `me/`. The
@@ -105,7 +107,14 @@ could not settle.
    5. `count` is 1.
 8. `index.json` does not list it. A reader other than its author ignores it,
    as "Content repositories" in the format says of any file it does not know,
-   so no app that is in use breaks, and the `nntp2` version does not change.
+   and the `nntp2` version does not change. An nntp2 from before this does not
+   ignore it. It calls the file one that the format has no name for:
+   1. For each connection who has published a memory it says "1 file in their
+      tree fails verification", and shows their posts as before.
+   2. It publishes nothing from a repository that has a memory in it, such as
+      on the person's other computer, until it is updated.
+   The user accepted that on 2026-12-27, and no version that only ignores the
+   file goes out first.
    The outer `nntp2` header is also the version of what is inside. When the
    format moves on, the app opens the memory and seals it anew: it is not
    taken forward by rewriting headers, since `saved` is in both keys.
@@ -129,7 +138,9 @@ could not settle.
    would give, and says nothing of what changed.
 5. A change to it never starts a publish, also when "at once" is chosen, and
    does not count as work that waits to be published. It goes with the next
-   publish that something else starts.
+   publish, whatever starts that. `repository publish` with nothing that waits
+   commits and sends the memory alone, with `--json` and without, and says so.
+   It says "Nothing to publish." only when the memory cannot go either.
 6. There is no merging, because nntp2 has no notion of two computers
    changing one repository at once. Once the app has opened a memory, it does
    not go back to one that was saved earlier: when the file in `me/` then has
@@ -142,8 +153,9 @@ could not settle.
       knows: the app runs with an empty memory, writes nothing over the file,
       and says that nntp2 has to be updated.
    3. The file is signed by the person and does not open, or breaks a rule
-      of "The file", or holds what is not a JSON object: the app runs with an
-      empty memory and says so. It replaces the file only after the person
+      of "The file", or holds what is not a JSON object: the app says so and
+      runs with what it opened before, or with an empty memory when it opened
+      none. It replaces the file only after the person
       has agreed.
    4. The file is not signed by the person: it counts as missing, and the
       app says so before it makes another.
@@ -183,8 +195,8 @@ could not settle.
    sends what the browser holds under the keys listed above, once.
 3. `nntp2-stopped` is deleted after its ids are in the memory. The other
    keys in the browser are removed after they are sent.
-4. A connection with no times yet gets them at its next fetch that brings
-   something. `fetchedAt` in `ConnectionView` stays as it is in this plan.
+4. A connection from before the memory has no times until its next fetch that
+   brings something. `fetchedAt` in `ConnectionView` stays as it is in this plan.
 
 ## Steps
 
@@ -215,7 +227,17 @@ could not settle.
 10. Scenario 54 in `docs/walkthrough.md` and `scripts/walkthrough.ts`.
 11. The format, the README and the skills, as "Docs and skills" lists.
 
-Steps 1 to 8 can merge before step 9, as a pull request of their own.
+Steps 1 to 8 can merge before step 9, as a pull request of their own. They
+are built that way, on two branches:
+
+1. `private-memory` has steps 1 to 8, and item 1 of "Docs and skills", since
+   the code and the format that describes it go together. The user has
+   `memory show` and `memory set` with it, and the groups they stopped and the
+   times of their fetches are in the memory.
+2. `private-memory-app` has steps 9 to 11, the other items of "Docs and
+   skills" and tests 17 and 20. Until it merges, the page keeps its
+   preferences in the browser, the README has only the two commands, the
+   skills do not describe the memory, and this plan stays in `ready/`.
 
 ## Tests
 
@@ -294,7 +316,8 @@ Steps 1 to 8 can merge before step 9, as a pull request of their own.
 1. Scenario 54 passes: a theme and a stopped group come back from the
    repository and the key alone.
 2. A publish with nothing changed sends a `private-memory.txt` that differs
-   from the last one, and a fetch alone makes no commit.
+   from the last one, by `nntp2 repository publish` with and without `--json`,
+   and a fetch alone makes no commit.
 3. `/crypto-review` has been run on the pull request, and what it found is
    fixed or written down as an issue.
 4. `npm run check` passes.

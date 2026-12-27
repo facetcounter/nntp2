@@ -4,17 +4,17 @@ import { PUBLIC_KEY } from "../keys.ts";
 import { groupId, groupTitleProblem, type Group } from "../message.ts";
 import { votersToRead } from "../motions.ts";
 import { writeOwnItem } from "../own/items.ts";
-import { setStopped } from "../own/stopped.ts";
+import { NotKept, setStopped } from "../own/stopped.ts";
 import { groupName } from "../privacy.ts";
 import { connectionsCalled } from "../profile.ts";
 import { formatRef } from "../ref.ts";
-import { MAX_READERS } from "../seal.ts";
-import type { Groups, TitledGroup } from "../views.ts";
+import { MAX_READERS, MemoryFull } from "../seal.ts";
+import type { ChosenGroups, Groups, TitledGroup } from "../views.ts";
 import { envelopeOf } from "./envelope.ts";
 import { circleWith, readLibrary } from "./feed.ts";
 import { field, nothing, onlyFields, stringField } from "./input.ts";
 import { ownKeyNotes } from "./readers.ts";
-import { defineVerb, NotFound, type Paths, publishedUser, Refused } from "./verb.ts";
+import { defineVerb, identityOf, NotFound, type Paths, publishedUser, Refused, refusing } from "./verb.ts";
 
 /** The user's groups, from what is on disk. No network. */
 export async function circleOf(paths: Paths): Promise<Circle> {
@@ -135,7 +135,7 @@ export const groupSet = defineVerb<{ with: string[]; title: string }, TitledGrou
 });
 
 const choose = (stopped: boolean) =>
-  defineVerb<{ with: string[] }, Groups>({
+  defineVerb<{ with: string[] }, ChosenGroups>({
     thing: "group",
     action: stopped ? "stop" : "resume",
     changes: true,
@@ -148,8 +148,9 @@ const choose = (stopped: boolean) =>
       const circle = await circleOf(paths);
       const people = peopleCalled(circle, who);
       const group = await knownGroup(circle, people);
-      await setStopped(paths.meDir, group.id, stopped);
-      return groupsNow(paths);
+      const identity = await identityOf(paths);
+      const said = await refusing(setStopped(paths.meDir, identity, group.id, stopped), NotKept, MemoryFull);
+      return { ...(await groupsNow(paths)), ...(said === undefined ? {} : { memoryProblem: said }) };
     },
   });
 

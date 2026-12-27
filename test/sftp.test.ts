@@ -256,7 +256,7 @@ test("Brian publishes a post, an image, an edit and a removal, and the test says
   const whole = () => {
     const index = readIndex(new Uint8Array(fs.readFileSync(path.join(host.folder, key, INDEX))), key);
     const there = files(`${folder}/${key}`).filter((file) => file !== "index.html");
-    assert.deepEqual(there, [INDEX, ...indexedFiles(index).map(([file]) => file)].sort());
+    assert.deepEqual(there, [INDEX, "private-memory.txt", ...indexedFiles(index).map(([file]) => file)].sort());
     return index;
   };
   const { id } = await writeOwnPost(me, identity, {

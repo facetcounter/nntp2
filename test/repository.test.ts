@@ -106,7 +106,7 @@ test("repository init reads from one address and publishes to the other", async 
   const { hash: shown } = await repositoryChanges.run(paths, undefined);
   assert.equal((await repositoryPublish.run(paths, { confirm: true, shown })).unpushed, 0);
   assert.equal((await repositoryChanges.run(paths, undefined)).unpushed, 0);
-  assert.equal(remoteFiles(push, paths.meDir).length, 3);
+  assert.equal(remoteFiles(push, paths.meDir).length, 4);
   assert.deepEqual(remoteFiles(read, paths.meDir), []);
 });
 
