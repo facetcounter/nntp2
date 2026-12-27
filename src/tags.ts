@@ -16,6 +16,21 @@ export const isTag = (value: string): boolean => TAG.test(value);
 export const usableTags = (values: readonly string[]): string[] =>
   [...new Set(values.filter(isTag))].slice(0, MAX_TAGS);
 
+/** What to call one of each kind of thing that has a tag, and several. */
+const USES = [
+  ["threads", "thread", "threads"],
+  ["photos", "photo", "photos"],
+  ["offers", "offer", "offers"],
+  ["events", "event", "events"],
+  ["people", "person", "people"],
+] as const;
+
+/** How much a tag is used, in words, without the kinds that nothing has it in. The command and the page both say it so. */
+export const tagUse = (used: Readonly<Record<(typeof USES)[number][0], number>>): string =>
+  USES.filter(([kind]) => used[kind] > 0)
+    .map(([kind, one, several]) => `${used[kind]} ${used[kind] === 1 ? one : several}`)
+    .join(", ");
+
 /** A tag that stands in a text, and where: from its `#` to its end, without the punctuation after it. */
 export interface WrittenTag {
   readonly tag: string;

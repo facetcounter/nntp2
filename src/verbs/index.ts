@@ -43,6 +43,7 @@ import {
   repositoryVerify,
 } from "./repository.ts";
 import { signInFind, signInList, signInSet } from "./signin.ts";
+import { tagList } from "./tag.ts";
 import type { Verb } from "./verb.ts";
 import { voteCreate } from "./vote.ts";
 
@@ -75,6 +76,7 @@ export const VERBS: readonly Verb[] = [
   connectionTroubleshoot,
   feedShow,
   feedSearch,
+  tagList,
   ghostList,
   ghostPreview,
   ghostCheck,

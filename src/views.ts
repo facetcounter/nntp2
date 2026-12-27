@@ -789,6 +789,21 @@ export interface Events {
   readonly events: readonly EventView[];
 }
 
+/** The lists of a feed whose items can have a tag. */
+export type TaggedKind = "threads" | "photos" | "offers" | "events";
+
+/** A tag that something in the feed has, with how many of each kind have it: those that its page shows. A reply counts for what it is under. */
+export interface TagView extends Readonly<Record<TaggedKind, number>> {
+  readonly tag: string;
+  /** How many people wrote something in those that has it. */
+  readonly people: number;
+}
+
+/** What `tag list` gives: the tag that the most people use first, and of those with as many, the one with the most of all kinds. */
+export interface Tags {
+  readonly tags: readonly TagView[];
+}
+
 export interface Feed {
   /**
    * Each post, or placeholder, with its replies under it, the latest activity first. No photo, no offer and no

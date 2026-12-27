@@ -23,6 +23,7 @@ export type Page =
   | "connections"
   | "ghosts"
   | "tag"
+  | "tags"
   | "search"
   | "item";
 
@@ -37,6 +38,7 @@ export const PAGES: Readonly<Record<Exclude<Page, "ghosts" | "tag" | "search" | 
   offers: "#/offers",
   events: "#/events",
   connections: "#/connections",
+  tags: "#/tags",
 };
 
 /** The address that opens the page of connections at the form that adds one. */

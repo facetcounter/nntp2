@@ -746,13 +746,14 @@ A tag is a topic that you put a post or a reply under, by writing `#bread` in
 it. The reader can show everything that you and your connections wrote under
 one tag. It gives the feed topics, as newsgroups gave Usenet.
 
-1. **Nobody owns a tag.** There is no list of them and nothing to join. A tag
-   is the same tag when its characters are the same.
+1. **Nobody owns a tag.** There is no list of all of them and nothing to join.
+   A tag is the same tag when its characters are the same.
 2. **A tag is on what its author put it on.** A reply does not take the tags
    of the post it answers. The page of a tag shows each thread that has the
-   tag anywhere in it.
+   tag anywhere in it, and leads to each photo, offer and event with it.
 3. **You see a tag as far as you read.** The page has what you and your
-   connections wrote, and nothing from anyone else.
+   connections wrote, and nothing from anyone else. The list of tags has those
+   in it, and no others.
 4. **A tag on a private post is private.** Only the people who can read the
    post see it.
 
@@ -1356,6 +1357,7 @@ nntp2 connection troubleshoot <name, public key or address>
 nntp2 feed show [--photos] [--tag <tag>]       show what you and your connections wrote, or their photos, or what is under one tag
 nntp2 feed search <words>... [--kind <kind>] [--by <name or public key>] [--tag <tag>] [--public] [--limit <n>]
                                                find what you and your connections wrote, the latest first
+nntp2 tag list                                 list the tags in what you and your connections wrote
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
 nntp2 ghost preview <public key>               copy the repository of one of those, and show their posts
 nntp2 ghost check <ref>                        look for their replies to a connection's post
@@ -1994,8 +1996,8 @@ the Settings page can be opened before then:
 The page has three parts:
 
 1. **The top** is one row that stays in view while the page scrolls. It has the
-   search box, and at the right your name with the start of your public key,
-   which is a link to your profile page, and a gear, which opens "Settings".
+   search box, "Tags" beside it, which opens the list of tags, and at the right
+   your name with the start of your public key, which is a link to your profile page, and a gear, which opens "Settings".
 2. **The left column** has "Fetch" at its top, with when you last fetched, and
    under it your connections, with "Add" above them. "!" beside
    someone says that they moved, could not be reached or have not been fetched,
@@ -2210,7 +2212,24 @@ The page of a tag, which you open from a tag in an item, has every thread in
 which the post or any reply has that tag, as the feed shows them. It has them
 all, whichever connections you chose. With none it says "Nothing you read has
 this tag." The box for a post says that `#tags` work, and there is no other
-place to write one. `nntp2 feed show --tag <tag>` prints the same threads.
+place to write one. `nntp2 feed show --tag <tag>` prints the same threads, and says so when only a
+photo, an offer or an event has the tag.
+
+Under the threads is one line for each photo, offer and event that has the tag,
+also when only a reply to the offer or the event has it: what it is, who wrote
+it and when, and a link to it.
+
+"Tags" at the top, and "All tags" on the page of a tag, open the list of the
+tags that you and your connections use. A row has the tag, which leads to its
+page, then how many threads, photos, offers and events that page shows, and how
+many people wrote something there with the tag, such as "2 threads, 1 photo, 3
+people". A kind that has none is left out. You are one of the people when you
+wrote one. The tag that the most people use is first, then the one with the most
+threads, photos, offers and events together, then by the characters of the tag.
+It counts all that you read, whichever connections you chose, and a private item
+like any other. If you show the list to someone, they see the tags of what was
+sent only to you. With no tag it says "Nothing you read has a tag." `nntp2 tag
+list` prints the same list.
 
 The page of a search:
 

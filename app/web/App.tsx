@@ -25,6 +25,7 @@ import { useFeed, useGroups, useServer, useStatus } from "./queries.ts";
 import { SearchBox, SearchPage } from "./Search.tsx";
 import { Tabs } from "./Tabs.tsx";
 import { TagPage } from "./TagPage.tsx";
+import { TagsPage } from "./TagsPage.tsx";
 import { Update } from "./Update.tsx";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
 import {
@@ -97,6 +98,11 @@ export function App() {
             </a>
           </h1>
           {ready && <SearchBox />}
+          {ready && (
+            <a href={PAGES.tags} aria-current={page === "tags" ? "page" : undefined}>
+              Tags
+            </a>
+          )}
           <div className="yours">
             {ready && (
               <a href={PAGES.profile} aria-current={page === "profile" ? "page" : undefined}>
@@ -268,6 +274,12 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
             <TagPage tag={opened} />
           </main>
         ))}
+        {page === "tags" && (
+          <main tabIndex={-1}>
+            <ErrorText error={error} />
+            <TagsPage />
+          </main>
+        )}
         {words !== undefined && (
           <main tabIndex={-1}>
             <ErrorText error={error} />

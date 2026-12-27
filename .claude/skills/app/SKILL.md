@@ -299,9 +299,13 @@ does is in "The local app" in the [README](../../../README.md).
    the text, so that every tag can be pressed. An address in the text that leads
    into this app stays no link: `safeUrl` refuses it.
 34. Fill the page of a tag, `app/web/TagPage.tsx`, with `withTag` from the feed
-   that the page already has, and ask the server for nothing. A user can write a
+   that the page already has, and ask the server for nothing. Threads show whole,
+   and photos, offers and events, which are in no thread, as one link each. A user can write a
    reply there, so a page that was open is hidden and not taken out, and so is a
-   thread that lost the tag.
+   thread that lost the tag. Fill the list of tags, `app/web/TagsPage.tsx`, from
+   the same feed with `tagsOf`, which `tag list` uses too. Its numbers must be
+   those of the pages that it leads to, so a new kind of content with tags goes in
+   `withTag`, in `tagsOf` and on both pages.
 35. Make a new kind of place to publish one more answer to "Where should your
    posts be kept?", in `PLACES` in `app/web/Profile.tsx`, and let it fill in the
    same card, `app/web/Place.tsx`, from `destination` in `Status`. Never add a

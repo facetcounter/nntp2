@@ -175,6 +175,12 @@ export const VERBS: readonly Verb[] = [
     does: "Finds what you and your connections wrote by its words, also in the private posts and messages that you can open, the latest first. It keeps no index.",
   },
   {
+    name: "tag list",
+    changes: false,
+    context: "reading",
+    does: "Lists the tags in your feed, each with how many threads, photos, offers and events have it and how many people used it, those that the most people use first.",
+  },
+  {
     name: "ghost list",
     changes: false,
     context: "connecting",

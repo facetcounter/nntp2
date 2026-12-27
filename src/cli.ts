@@ -15,6 +15,7 @@ import { shellHere } from "./files.ts";
 import { separateAddresses } from "./githubaddress.ts";
 import { withReferences } from "./links.ts";
 import { addressWord, copyKey, inTurnLines } from "./shell.ts";
+import { tagUse } from "./tags.ts";
 import { isStatic } from "./staticaddress.ts";
 import { hasMoved, MOVE_NOTE, oldPlaceNote, OTHERS_NOTE } from "./moving.ts";
 import { keepBytesOf } from "./own/bytes.ts";
@@ -78,6 +79,7 @@ import { resultCreate } from "./verbs/result.ts";
 import { ABOUT_HOST, CONNECT_HOSTS, isConnectHost, unusedNote } from "./connect/hosts.ts";
 import { repositoryConnect } from "./verbs/connect.ts";
 import { signInFind, signInList, signInSet } from "./verbs/signin.ts";
+import { tagList } from "./verbs/tag.ts";
 import { voteCreate } from "./verbs/vote.ts";
 import { reactionCreate, reactionRemove } from "./verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "./verbs/acknowledgement.ts";
@@ -1471,7 +1473,7 @@ const COMMANDS: readonly Command[] = [
     usage: "[--photos] [--tag <tag>]",
     // The photos are in the feed either way: the option chooses what is printed.
     read: ({ tag }) => Promise.resolve(tag === undefined ? {} : { tag }),
-    print({ threads, photos, ghosts, moved = [] }, { tag, photos: onlyPhotos }) {
+    print({ threads, photos, offers, events, ghosts, moved = [] }, { tag, photos: onlyPhotos }) {
       if (onlyPhotos === true) {
         if (photos.length === 0 && tag !== undefined) say("No photo you read has this tag.");
         else if (photos.length === 0) say(`No photos here yet. Post one with "nntp2 photo create".`);
@@ -1479,8 +1481,15 @@ const COMMANDS: readonly Command[] = [
         sayMoved(moved);
         return;
       }
-      if (threads.length === 0 && tag !== undefined) say("Nothing you read has this tag.");
-      else if (threads.length === 0) say(`Nothing here yet. Write something with "nntp2 post create".`);
+      if (threads.length === 0 && tag !== undefined) {
+        // They have commands of their own, which print them.
+        const apart = [photos, offers, events].some((all) => all.length > 0);
+        say(
+          apart
+            ? "No post or reply you read has this tag, but a photo, an offer or an event does."
+            : "Nothing you read has this tag.",
+        );
+      } else if (threads.length === 0) say(`Nothing here yet. Write something with "nntp2 post create".`);
       else {
         const waiting = waitingLines(threads);
         if (waiting.length > 0) say(`${waiting.join("\n")}\n`);
@@ -1504,6 +1513,13 @@ const COMMANDS: readonly Command[] = [
     print: sayFound,
   }),
 
+  command(tagList, {
+    does: "list the tags in what you and your connections wrote, those that the most people use first",
+    print({ tags }) {
+      if (tags.length === 0) say("Nothing you read has a tag.");
+      else say(tags.map((used) => `#${used.tag}  ${tagUse(used)}`).join("\n"));
+    },
+  }),
   command(ghostList, {
     does: "list the people a connection answers or follows, and you do not",
     args: ["connection"],
