@@ -14,7 +14,7 @@ seldom, and what is being built next is on a branch of its own:
    [private-offers](private-offers.md).
 3. [tag-list](../ready/tag-list.md).
 4. [ghost-post-placeholder](ghost-post-placeholder.md).
-5. [github-limit](github-limit.md), as a clear message and no more.
+5. [github-limit](../done/github-limit.md), as a clear message and no more.
 6. [image-sizes](image-sizes.md).
 7. [encryption-explainers](encryption-explainers.md).
 8. [release-channels](release-channels.md), without which there is no

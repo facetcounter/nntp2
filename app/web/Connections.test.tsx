@@ -281,6 +281,20 @@ describe("adding one", () => {
     expect(row.queryByRole("button", { name: "Add and publish" })).toBeNull();
   });
 
+  test("a lookup that GitHub refuses says why under the box, and the address can be given instead", async () => {
+    const { user } = open();
+    const why = "GitHub has answered as many lookups as it will. Try again in 12 minutes.";
+    vi.mocked(api.find).mockRejectedValueOnce(new Error(why));
+    await user.type(box(WHO), "philLapsley{Enter}");
+    expect((await screen.findByRole("alert")).textContent).toContain(why);
+
+    vi.mocked(api.find).mockResolvedValue({ found: [found] });
+    await user.clear(box(WHO));
+    await user.type(box(WHO), `${found.location}{Enter}`);
+    expect(await screen.findByTestId("found")).toBeDefined();
+    expect(screen.queryByText(why)).toBeNull();
+  });
+
   test("a username with none, and one that cannot be read, say so", async () => {
     const { user } = open();
     vi.mocked(api.find).mockResolvedValue({ account: "philLapsley", found: [] });

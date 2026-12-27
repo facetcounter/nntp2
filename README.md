@@ -1723,8 +1723,9 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     checks each profile's signature, says why one cannot be added, and keeps
     and changes nothing. GitHub sees which account you ask about, and answers
     only so many questions an hour from one network. When it stops, the command
-    says when to try again, and an address still works. A repository with another
-    name is found only by its address.
+    says so, and how long until it answers again when GitHub gives that. An
+    address still works at once. A repository with another name is found only by
+    its address.
 16. `connection move` reads a connection at another address from now on: the one
     that their profile says they moved to, or the one you give. It copies what
     is there, and checks that it has one profile, for the public key you have,
