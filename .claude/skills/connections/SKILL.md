@@ -102,7 +102,9 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    The key it gives comes from the repository itself, so `FindConnection` and
    `AddConnection` in `app/web/` still ask the user to check it with the person.
 15. `troubleshoot` changes nothing, and tests each thing by itself, also when
-   an earlier one failed. A failure is a `problem` only if it stops a fetch,
+   an earlier one failed. It does not make the connections directory either:
+   it tests whether one could be made. For a profile in a newer format, which is
+   a `NewerProfile`, it says to update nntp2 and not to ask the owner. A failure is a `problem` only if it stops a fetch,
    and otherwise a `note`. Add a failure that people meet to `FIXES` with
    what to do, in words for someone who does not know git. Do not test or
    advise a sign-in: reading never uses one. The page of connections puts the
