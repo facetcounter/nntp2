@@ -27,3 +27,14 @@ again.
 ## What should happen
 
 The test passes every time.
+
+## Result
+
+The cause was the test, and nothing in moving. A post has its time to the
+second, and `buildFeed` orders two of one second by their keys, which are
+random. "to both" and "only new" are written a second or so apart, so on a fast
+computer they sometimes shared a second, and then "to both" came first half the
+time. Nobody made the test fail again to prove this.
+
+The test in `test/moveplaces.test.ts` now checks that Brian's feed has both
+posts, in any order.
