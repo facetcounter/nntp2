@@ -34,3 +34,10 @@ The builder of `untested-guards` saw this in a scratch script. No test has it.
 
 `readFile` refuses when any part of the path below the repository is a link,
 and a test fails without that.
+
+## Result
+
+`readFile` in `src/tree.ts` now refuses with "not a directory" unless the tree
+of the key and its `files/` are both real directories. Two tests in
+`test/tree.test.ts` put a link in place of each, to the same directory under
+another name, and fail without the check.

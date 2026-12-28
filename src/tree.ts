@@ -209,11 +209,16 @@ export async function verifyBytes(publicKey: string, file: string, raw: Bytes): 
 /**
  * Reads one image, or one sealed file as it is stored, from the tree of
  * `publicKey` inside `repo`. Throws unless it is there and is what its name
- * says. Never follows a symbolic link, which could lead out of the repository.
+ * says. Never follows a symbolic link, which could lead out of the repository:
+ * not as the file, and not as a directory above it.
  */
 export async function readFile(repo: string, publicKey: string, name: string): Promise<Bytes> {
   if (!isFileName(name)) throw new Error("the format has no file by this name");
-  const file = path.join(repo, publicKey, FILES, name);
+  const dir = path.join(repo, publicKey, FILES);
+  for (const above of [path.dirname(dir), dir]) {
+    if (!(await fs.lstat(above)).isDirectory()) throw new Error("not a directory");
+  }
+  const file = path.join(dir, name);
   const stat = await fs.lstat(file);
   if (!stat.isFile()) throw new Error("not a file");
   checkFileSize(name, stat.size);
