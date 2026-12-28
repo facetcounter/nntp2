@@ -121,8 +121,8 @@ Every review leaves a record, also a quick one and one that finds nothing. A
 review that lives only in a session cannot be found again, and nobody can
 tell later which code no review has read.
 
-1. Write the report to `reviews/crypto/<date>-<subject>.md`, such as
-   `reviews/crypto/2026-12-27-private-memory-plan.md`, in a worktree of its
+1. Write the report to `docs/reviews/crypto/<date>-<subject>.md`, such as
+   `docs/reviews/crypto/2026-12-27-private-memory-plan.md`, in a worktree of its
    own, and give the user the commands for it.
 2. Start the record with "Scope", before any answer. A gap is found by
    comparing scopes, so write each of these, and "none" where there is none:
@@ -144,7 +144,7 @@ tell later which code no review has read.
    write only its level and "withheld until its fix is ready". Write the
    finding in when the fix merges. The count must still be right, or the
    record says less was found than was.
-5. Add a line to `reviews/crypto/README.md`: the date, the subject, the
+5. Add a line to `docs/reviews/crypto/README.md`: the date, the subject, the
    commit, the files read, and the findings counted by level. To find what
    no review has covered, run `git log <commit>.. -- <file>` for each file
    of the newest record that read it.

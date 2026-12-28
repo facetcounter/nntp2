@@ -12,11 +12,11 @@ reader that runs in a browser with nothing installed is not written yet.
 | This README                              | What nntp2 is, how it is arranged, how to work on it |
 | [docs/walkthrough.md](docs/walkthrough.md) | What people can do in the app, as scenarios between several users |
 | [docs/format.md](docs/format.md)         | The file format: what is in a content repository |
+| [docs/reviews/](docs/reviews/crypto/README.md) | Records of the reviews that were run: what each one read, and what it found |
 | [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the roadmap, the cryptography, the verbs, what hosting costs, groups, contributing, and a lost or stolen key |
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
 | [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
 | [issues/](issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
-| [reviews/](reviews/crypto/README.md)     | Records of the reviews that were run: what each one read, and what it found |
 | [LICENSE](LICENSE), [LICENSE-docs](LICENSE-docs) | What you may do with the code and with the documents: see [Licence](#licence) |
 
 ## Getting started
