@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Connections } from "../types.ts";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
@@ -9,7 +9,6 @@ import { DRAG } from "./usePull.ts";
 vi.mock("./api.ts");
 
 const LIST = connections([connection(BRIAN, "brian")]);
-beforeEach(() => localStorage.clear());
 
 /** Pulls the page down with a finger. */
 function pull() {

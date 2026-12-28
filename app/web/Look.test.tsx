@@ -1,7 +1,7 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { Look } from "./Look.tsx";
-import { setSystem, show } from "./testing.tsx";
+import { remembered, serve, setSystem, show } from "./testing.tsx";
 
 vi.mock("./api.ts");
 
@@ -25,15 +25,17 @@ test("it matches the system until a look is chosen, which applies at once", asyn
   expect(on()).toBe("github-light-default");
 });
 
-test("the slash key goes to the search until it is switched off, which this browser keeps", async () => {
+test("the slash key goes to the search until it is switched off, and still is when the page opens again", async () => {
+  serve();
   const { user, unmount } = show(<Look />);
+  await remembered();
   const box = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Press / to search" });
   expect(box().checked).toBe(true);
   await user.click(box());
   expect(box().checked).toBe(false);
   unmount();
   show(<Look />);
-  expect(box().checked).toBe(false);
+  await waitFor(() => expect(box().checked).toBe(false));
 });
 
 test("there are twelve themes for each look, and picking one for the other look changes nothing yet", async () => {

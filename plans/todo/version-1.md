@@ -17,7 +17,7 @@ seldom, and what is being built next is on a branch of its own:
 6. [encryption-explainers](encryption-explainers.md).
 7. [release-channels](release-channels.md), without which there is no
    release.
-8. [private-memory](../ready/private-memory.md), then
+8. [private-memory](../done/private-memory.md), then
    [tab-update-marks](../ready/tab-update-marks.md), which keeps its times in it.
 
 ### In, to check and to decide
@@ -73,3 +73,9 @@ seldom, and what is being built next is on a branch of its own:
    day.
 5. Whether the announcement is the same day as the release or later.
 6. The date, if there is one.
+7. Whether [signed-index](signed-index.md) is in. Until it is built, someone who
+   can write at a user's host can put single older files back beside newer ones.
+   A change to the format is cheapest before the first release, and for that
+   reason it was recommended for version 1. But that was said of a small signed
+   record alone. The plan now has the list of changes too, and the user has not
+   decided it for that larger plan.

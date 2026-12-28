@@ -15,6 +15,7 @@ import {
   message,
   person,
   PHIL,
+  prefer,
   profileOf,
   serve,
   show,
@@ -29,8 +30,7 @@ const CHAT = group("1", [person(PHIL, "phil")], [message(PHIL, "hello"), message
 const POST: Change = { path: `${ME}/post/1.txt`, kind: "new", what: "your post", private: false };
 
 beforeEach(() => {
-  localStorage.clear();
-  localStorage.setItem("return-sends", "on");
+  prefer("return-sends", "on");
   Element.prototype.scrollIntoView = vi.fn();
 });
 
@@ -80,8 +80,7 @@ const sent = (times: number) =>
   });
 /** Long enough for a publish or a question that should not come. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
-const stopAsking = (about: "publish" | "publish-private") =>
-  localStorage.setItem(`${about}-without-asking ${ME} `, "yes");
+const stopAsking = (about: "publish" | "publish-private") => prefer(`${about}-without-asking ${ME} `, "yes");
 
 test("Return asks as a press on Publish does, with the message in the question, and publishes it on yes", async () => {
   const { user, baseElement } = await open();

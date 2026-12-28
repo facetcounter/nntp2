@@ -242,7 +242,7 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
   const asked = useAskFirst("messaging", sendIt);
   const busy = useGroupsBusy();
   const atOnce = useAtOnce();
-  // Kept in this browser. Off at first: a message is Markdown, and Return starts a new line in it.
+  // Off at first: a message is Markdown, and Return starts a new line in it.
   const [kept, keep] = useStored("return-sends");
   const returnSends = kept === "on";
   const form = useRef<HTMLFormElement>(null);

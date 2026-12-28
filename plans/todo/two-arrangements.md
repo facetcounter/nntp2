@@ -25,7 +25,7 @@ as it is for a wide window.
 4. **A choice, and not only a width.** Someone with a large screen can have
    one at a time, in one column in the middle. "Look" under "Settings"
    gets "Arrangement", with "Match the window", which is the choice at
-   first, and "One at a time". It is kept in this browser, as the theme is.
+   first, and "One at a time". It is kept in the private memory, as the theme is.
 5. **A theme may change how the app is used, and not only its colours.** The
    arrangement is the first such thing. The user still sees it all under
    "Look".

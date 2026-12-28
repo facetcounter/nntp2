@@ -1,7 +1,7 @@
 import { type RefObject, useEffect } from "react";
 import { useStored } from "./useStored.ts";
 
-/** Whether the slash key goes to the search box, and a function that changes it. Kept in this browser. */
+/** Whether the slash key goes to the search box, and a function that changes it. */
 export function useSlash(): readonly [boolean, (on: boolean) => void] {
   const [kept, keep] = useStored("slash-key");
   return [kept !== "off", (on) => keep(on ? null : "off")];

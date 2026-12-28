@@ -99,7 +99,8 @@ the local app's API are two ways to call them, and a script is a third.
    result with a question: nothing was changed. When the yes is for something
    that can be another by the next call, take what the user saw as `shown`, and
    ask again when it differs, as `repository create` does with the public key of
-   the identity that a repository holds.
+   the identity that a repository holds. `memory set` asks when the file there
+   does not open, or is not signed by the user, and would be lost.
 9. `atOnce: true` in place of `confirm` and `shown` publishes everything that is
    saved. It is refused unless the user chose "at once", which is in `me/`, so a
    stray request cannot publish for someone who did not. That choice was their yes
@@ -164,7 +165,11 @@ the local app's API are two ways to call them, and a script is a third.
 5. `answer` is one thing for every kind of content that people answer in a
    word of `ANSWER_WORDS`, in `src/answer.ts`. Add the words that a new kind
    takes to `answer create`, and no second thing.
-6. Wrap a call in `refusing` to turn an error of the code in `src/` into a
+6. `memory set` replaces one whole part of the private memory, so whoever calls
+   it reads `memory show` first and sends everything that stays. Neither verb,
+   nor any other, puts a value from the memory in a message: a message can end in
+   a log. A change to the memory `publishes` nothing.
+7. Wrap a call in `refusing` to turn an error of the code in `src/` into a
    `Refused`. Name the kinds of error, unless every one that the call throws
    tells the user what to do.
 

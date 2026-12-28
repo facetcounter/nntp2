@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
-import { serve, show, unpublished, unready } from "./testing.tsx";
+import { prefer, saved, serve, show, unpublished, unready } from "./testing.tsx";
 import { QUESTIONS } from "./useAskFirst.ts";
 
 vi.mock("./api.ts");
@@ -35,7 +35,7 @@ test("the question that was turned off when publishing is turned on again here",
 });
 
 test("each other question that was turned off is turned on again here", async () => {
-  localStorage.setItem(QUESTIONS.ghosts.key, "told");
+  prefer(QUESTIONS.ghosts.key, "told");
   serve();
   const { user } = show(<App />);
   await user.click(await screen.findByRole("link", { name: "Settings" }));
@@ -44,12 +44,30 @@ test("each other question that was turned off is turned on again here", async ()
   expect(Object.values(QUESTIONS).map((q) => box(q.label).checked)).toEqual([false, true, true, true]);
   await user.click(box(QUESTIONS.ghosts.label));
   await user.click(box(QUESTIONS.acknowledging.label));
-  expect(Object.values(QUESTIONS).map((q) => [box(q.label).checked, localStorage.getItem(q.key)])).toEqual([
-    [true, null],
-    [true, null],
+  expect(Object.values(QUESTIONS).map((q) => [box(q.label).checked, saved()[q.key]])).toEqual([
+    [true, undefined],
+    [true, undefined],
     [false, "told"],
-    [true, null],
+    [true, undefined],
   ]);
+});
+
+test("it says what is wrong with the private memory, and a change asks before the file is replaced", async () => {
+  const problem = "Your private memory cannot be used: it does not open with your key.";
+  serve({ memory: { memory: {}, problem } });
+  vi.mocked(api.setMemory).mockResolvedValueOnce({ memory: {}, problem, question: "Replace it with a new one?" });
+  location.hash = "#/preferences";
+  const { user } = show(<App />);
+  expect(await screen.findByText(problem)).toBeDefined();
+  await user.click(screen.getByRole("radio", { name: "Light" }));
+  const dialog = await screen.findByRole("dialog", { name: "Replace your private memory?" });
+  expect(await screen.findByText("Your settings are not saved yet.")).toBeDefined();
+  expect(within(dialog).getByText("Replace it with a new one?")).toBeDefined();
+  await user.click(within(dialog).getByRole("button", { name: "Replace it" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() => expect(saved()).toEqual({ look: "light" }));
+  await waitFor(() => expect(screen.queryByText(problem)).toBeNull());
+  expect(vi.mocked(api.setMemory).mock.lastCall![0].confirm).toBe(true);
 });
 
 test("a post being written is still there after a look at the page, and the feed opens again from the header", async () => {

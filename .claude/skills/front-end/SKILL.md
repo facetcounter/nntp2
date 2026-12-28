@@ -66,11 +66,18 @@ There are three places for state. Choose by where the state comes from.
    far apart share. Add Jotai when the first such state appears, not
    before. With none, an atom would only hold what a query or `useState`
    should.
-8. Keep a choice for this browser with `useStored`, which shows a change in
-   every component and every tab. Give each choice a hook of its own, such as
-   `useTheme`. Do not use `localStorage` directly: it throws when the browser
-   blocks site storage, and `useStored` then keeps the choice until the page
-   closes.
+8. Keep a choice about how the app behaves with `useStored`, which reads and
+   changes the preferences in the user's private memory. A change shows in every
+   component before it is saved, and goes back when saving fails. Another
+   window shows it when the user comes back to it. Give each choice a hook of
+   its own, such as `useTheme`, and have it ask, or do the harmless thing, for
+   null: that is what `useStored` gives until the memory is read.
+   The browser keeps only what `app/web/useKept.ts` says: a copy of the look,
+   what is chosen before the user is set up, and through `useKept` a note that is
+   about this computer alone, as in `useMoved`. A choice that can be made before
+   the user is set up has its name in `useKept.ts` too, or it is never sent
+   to the memory. Do not use `localStorage` directly: it throws when the
+   browser blocks site storage.
 9. Keep the open page in the address, after the `#`, with `usePage` and
    `PAGES` in `app/web/usePage.ts`. A page is then a plain link, and the
    back button and reload work. Hide a page that the user can type in, and do

@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { FoundItem, LinkView } from "../types.ts";
 import { api } from "./api.ts";
 import { ItemCard, LinkedItems } from "./ItemCard.tsx";
-import { BRIAN, feed, ghosts, item, MONDAY, PHIL, serve, show } from "./testing.tsx";
+import { BRIAN, feed, ghosts, item, MONDAY, PHIL, prefer, remembered, saved, serve, show } from "./testing.tsx";
 import { QUESTIONS } from "./useAskFirst.ts";
 
 vi.mock("./api.ts");
@@ -102,7 +102,7 @@ test("the first press explains what fetching tells a host, and what it found sho
   expect(screen.getByText("The item was found.").closest('[role="status"]')).not.toBeNull();
   expect(within(card()).queryByRole("link", { name: "Prove it." }), "it is in no thread to open").toBeNull();
   expect(document.activeElement).toBe(card());
-  expect(localStorage.getItem(QUESTIONS.fetching.key), "nothing was ticked").toBeNull();
+  expect(saved()[QUESTIONS.fetching.key], "nothing was ticked").toBeUndefined();
 });
 
 test('after "Don\'t show this again" a press fetches at once', async () => {
@@ -116,7 +116,7 @@ test('after "Don\'t show this again" a press fetches at once', async () => {
   await user.click(screen.getByRole("checkbox", { name: "Don't show this again" }));
   await user.click(screen.getByRole("button", { name: "Fetch" }));
   await waitFor(() => expect(screen.getByRole("status").textContent).toContain("It is not there now."));
-  expect(localStorage.getItem("links.explainFetch")).toBe("told");
+  expect(saved()["links.explainFetch"]).toBe("told");
   await user.click(button()!);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(api.findItem).toHaveBeenCalledTimes(2);
@@ -124,11 +124,12 @@ test('after "Don\'t show this again" a press fetches at once', async () => {
 });
 
 test("while it is fetched the button says so and does nothing, and a private one shows as private", async () => {
-  localStorage.setItem(QUESTIONS.fetching.key, "told");
+  prefer(QUESTIONS.fetching.key, "told");
   const answer = Promise.withResolvers<FoundItem>();
   vi.mocked(api.findItem).mockReturnValue(answer.promise);
   vi.mocked(api.ghosts).mockResolvedValue(ghosts());
   const { user } = open(MISSING);
+  await remembered();
   await user.click(button()!);
   const busy = await screen.findByRole("button", { name: "Fetching…" });
   expect(busy.getAttribute("aria-disabled")).toBe("true");

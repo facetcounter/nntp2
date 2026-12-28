@@ -3,7 +3,7 @@
 Saving a post, a reply or anything else commits it in `me/` at once, and a
 publish pushes those commits. The history on a git host then shows when each
 thing was saved, as well as when it was published. The
-[private memory](../ready/private-memory.md) is committed only by a publish,
+[private memory](../done/private-memory.md) is committed only by a publish,
 so that its history says nothing more than when the person published.
 Whether everything should be done that way is open.
 

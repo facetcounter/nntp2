@@ -9,6 +9,7 @@ import { Events } from "./Events.tsx";
 import { Feed } from "./Feed.tsx";
 import { GhostPage } from "./GhostPage.tsx";
 import { content, moveFocus } from "./focus.ts";
+import { MemoryQuestion } from "./MemoryQuestion.tsx";
 import { Messages } from "./Messages.tsx";
 import { Offers } from "./Offers.tsx";
 import { Operations } from "./Operations.tsx";
@@ -39,6 +40,7 @@ import {
 } from "./usePage.ts";
 import { type Place, usePlace } from "./usePlace.ts";
 import { useHeight } from "./useHeight.ts";
+import { useKeepInStep } from "./useStored.ts";
 import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
 import { ErrorText } from "./ui/ErrorText.tsx";
@@ -67,6 +69,7 @@ export function App() {
   const offered = useOffersShown();
   const eventTag = useEventTag();
   useTheme();
+  useKeepInStep();
   // Nothing but the setup steps and the preferences works before the steps are done.
   useEffect(() => {
     if (status !== undefined && !ready && page === "feed") location.replace(PAGES.profile);
@@ -122,6 +125,7 @@ export function App() {
         </header>
         <Stale />
       </div>
+      <MemoryQuestion />
       {ready ? (
         <Ready status={status} error={error} place={place} />
       ) : (
