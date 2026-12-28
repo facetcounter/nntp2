@@ -82,8 +82,8 @@ There are three places for state. Choose by where the state comes from.
    form that empties or closes after its save is being saved, freeze that form
    alone, as `Compose`, `Respond` and `Own` do with `saving`. Make its text
    boxes `readOnly` and not `disabled`, which would take the focus away, and
-   disable its other controls, except the button that was pressed: see rule 5
-   under "What everyone needs" in the accessibility skill. For a change that can run while the user types,
+   disable its other controls. Give the button that was pressed `busy` and not
+   `disabled`: see rule 5 under "What everyone needs" in the accessibility skill. For a change that can run while the user types,
    read the text when it ends with `useLatest` in `app/web/useLatest.ts`: the
    function that started it still has the old values.
 11. Compute what follows from data that the page holds, such as the results of

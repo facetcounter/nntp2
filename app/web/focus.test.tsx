@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { useState } from "react";
-import { expect, test, vi } from "vitest";
-import { content, moveFocus, usePanelFocus } from "./focus.ts";
+import { describe, expect, test, vi } from "vitest";
+import { content, moveFocus, moveFocusToTop, usePanelFocus } from "./focus.ts";
 import { show } from "./testing.tsx";
 
 vi.mock("./api.ts");
@@ -78,4 +78,64 @@ test("the content is the page that shows", () => {
     </>,
   );
   expect(content()?.textContent).toBe("Profile");
+});
+
+describe("a button that goes away", () => {
+  /** Two pages, of which the second shows. Its button takes itself away, and its heading is `heading`. */
+  function Pages({ heading }: { heading: React.ReactNode }) {
+    const [there, setThere] = useState(true);
+    return (
+      <>
+        <main hidden tabIndex={-1}>
+          <h2>Feed</h2>
+        </main>
+        <main tabIndex={-1}>
+          <div hidden>
+            <h2>Left out</h2>
+          </div>
+          {heading}
+          <input />
+          {there && (
+            <button
+              onClick={(e) => {
+                setThere(false);
+                moveFocusToTop(e.currentTarget);
+              }}
+            >
+              Hide
+            </button>
+          )}
+        </main>
+      </>
+    );
+  }
+
+  test("gives the focus to the first heading that shows on the page", async () => {
+    const { user } = show(
+      <Pages
+        heading={
+          <>
+            <h3>Ghosts</h3>
+            <h2>More</h2>
+          </>
+        }
+      />,
+    );
+    await user.click(screen.getByRole("button"));
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Ghosts" }));
+  });
+
+  test("gives it to the page when that has no heading", async () => {
+    const { user } = show(<Pages heading={null} />);
+    await user.click(screen.getByRole("button"));
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  test("leaves alone someone who has gone on to something else", () => {
+    show(<Pages heading={<h2>Ghosts</h2>} />);
+    screen.getByRole("textbox").focus();
+    moveFocusToTop(screen.getByRole("button"));
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  });
 });
