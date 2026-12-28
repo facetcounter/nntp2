@@ -426,8 +426,8 @@ All of it was on Node 26.15.1.
 
 ## Steps
 
-Step 1 is done. Steps 3, 4 and 5 are done for the first pass. Steps 2 and 6 to
-10 are not done.
+Step 1 is done. Steps 3, 4, 5 and 7 are done for the first pass. Steps 2, 6
+and 8 to 10 are not done.
 
 1. Say in the README, where private posts are described, that their
    cryptography has not been reviewed yet, and that a fault found later cannot
@@ -444,7 +444,7 @@ Step 1 is done. Steps 3, 4 and 5 are done for the first pass. Steps 2 and 6 to
    under "Questions". The tests are not in this repository.
 4. A fourth session tries to prove each finding wrong, and drops those that
    fall. **Done on 2026-12-28.** 18 findings stand, 14 of them low and 4 notes.
-   One of the low ones is turned down, and the rest are open. They are in the
+   The state of each, fixed or open, is in the
    [record](../../reviews/crypto/2026-12-28-private-posts-first-pass.md).
 5. Break the checks on purpose, one at a time, and run the tests: drop the
    `commit` check, the additional data of `sealed`, `itemKey` from either
@@ -455,8 +455,13 @@ Step 1 is done. Steps 3, 4 and 5 are done for the first pass. Steps 2 and 6 to
    key only by chance (finding 16). The record lists them with the others that
    were tried.
 6. Write the second implementation of `open`, and open the fixture with it.
+   **Left for later**, by the user on 2026-12-28: whoever makes the packet of
+   step 8 writes it then, from the format as it is at that time.
 7. Give the user the findings, the worst first, and agree on what to fix.
    Fix each on a branch of its own with a test that fails without it.
+   **Done on 2026-12-28** for the first pass. The
+   [record](../../reviews/crypto/2026-12-28-private-posts-first-pass.md) has
+   the state of each finding.
 8. Send the packet to the reviewer the user chose. Record their answers.
 9. Fix what they find, as in step 7.
 10. Write the result here, and mark steps 1 and 10 of the private-posts plan
