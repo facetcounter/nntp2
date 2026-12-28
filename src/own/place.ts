@@ -21,7 +21,6 @@ import { publicAddress, readingAddress, sameAddress } from "../githubaddress.ts"
 import { type Profile, readProfile } from "../profile.ts";
 import { addressWord, inTurnLines, shellWord } from "../shell.ts";
 import type { PublishState } from "../views.ts";
-import { PULL_LOSES, pullCommands } from "./memory.ts";
 import { placeOf } from "./places/kind.ts";
 
 /** An address of the user's own, to show. With no sign-in in it, whatever was typed into git's settings. */
@@ -73,22 +72,17 @@ export function wrongPlace(meDir: string, profile: Profile | undefined): string[
   if (sameAddress(profile.location, origin)) return [];
   return [
     `Your profile says that you publish at ${profile.location}, and this computer publishes to ${here}. ` +
-      `If the first is right, as after a move on another computer, run these. ${PULL_LOSES}\n${pointAt(meDir, profile.publicKey, profile.location)}\n` +
+      `If the first is right, as after a move on another computer, run these, then publish.\n${pointAt(meDir, profile.location)}\n` +
       `If the second is right, run "${move}".`,
   ];
 }
 
-/** The commands that make the clone at `meDir` read and publish at `location`, and get what is there. */
-function pointAt(meDir: string, publicKey: string, location: string): string {
+/** The commands that make the clone at `meDir` read and publish at `location`. The next publish gets what is there. */
+function pointAt(meDir: string, location: string): string {
   const shell = shellHere();
   const push = pushUrl(meDir) === undefined ? [] : ["git remote set-url --push origin <the address you push to there>"];
   return inTurnLines(
-    [
-      `cd ${shellWord(meDir, shell)}`,
-      `git remote set-url origin ${addressWord(location, shell)}`,
-      ...push,
-      ...pullCommands(meDir, publicKey),
-    ],
+    [`cd ${shellWord(meDir, shell)}`, `git remote set-url origin ${addressWord(location, shell)}`, ...push],
     shell,
   );
 }
@@ -110,7 +104,7 @@ export async function movedAway(meDir: string, publicKey: string, message: strin
     const raw = found.get(publicKey);
     const location = raw && (await readProfile(raw, publicKey)).location;
     if (location === undefined || sameAddress(location, origin)) return undefined;
-    return `You moved to ${location} on another computer. Point this one there too, then publish again. ${PULL_LOSES}\n${pointAt(meDir, publicKey, location)}`;
+    return `You moved to ${location} on another computer. Point this one there too, then publish again.\n${pointAt(meDir, location)}`;
   } catch {
     // What the push said is all that is known.
     return undefined;

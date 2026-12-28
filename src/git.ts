@@ -1402,6 +1402,12 @@ export function isAhead(dir: string, from: string, to: string): boolean {
   return git(dir, ["merge-base", "--is-ancestor", from, to]).status === 0;
 }
 
+/** The newest commit that both `one` and `other` come from, or undefined when they share none. */
+export function commonBase(dir: string, one: string, other: string): string | undefined {
+  const { status, stdout } = git(dir, ["merge-base", one, other]);
+  return status === 0 && stdout.trim() !== "" ? stdout.trim() : undefined;
+}
+
 /** The files that differ between two commits. A file that moved is one removed and one added. */
 export function changedBetween(dir: string, from: string, to: string): Pick<Change, "path" | "kind">[] {
   const { status, stdout } = git(dir, ["diff-tree", "-r", "--no-renames", "--name-status", "-z", from, to]);

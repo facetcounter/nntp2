@@ -141,7 +141,7 @@ test("something removed after a publish that failed comes back only if that publ
   }
 });
 
-test("when the host cannot say what it has, or has more, nothing is discarded", async () => {
+test("when the host cannot say what it has, nothing is discarded, and what it has more is kept", async () => {
   const made = await withPosts();
   const { user } = made;
   await changeAll(made);
@@ -160,7 +160,9 @@ test("when the host cannot say what it has, or has more, nothing is discarded", 
   git(user.url, "clone", "-q", user.url, other);
   git(other, "commit", "-q", "--allow-empty", "-m", "theirs");
   git(other, "push", "-q");
-  await refused(/^nothing was discarded: your repository has commits that this computer does not have/);
+  // From another computer: what is here goes back to that, and not to what was published before it.
+  await discard(user);
+  assert.equal(head(user), git(user.url, "rev-parse", "main").trim());
 });
 
 test("something written since the list was shown is kept, and so is the rest", async () => {

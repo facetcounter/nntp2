@@ -158,8 +158,8 @@ test("the command does not undo what another computer published", async () => {
   commitFile(user);
   runCommand(await refused(user, NOT_PUBLISHED));
   await post(user, "Mine.");
-  // Behind, as before: the push is refused, and nothing of theirs is removed.
-  await assert.rejects(publish(user.me, user.keyFile), /the push failed/);
+  // Behind, as before: the publish gets what is there, and nothing of theirs is removed.
+  assert.equal((await publish(user.me, user.keyFile)).pushed, true);
   assert.match(git(user.url, "ls-tree", "--name-only", "main"), /^theirs$/m);
 });
 

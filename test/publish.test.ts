@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { writeOwnPost } from "../src/own/items.ts";
+import { updateOwnProfile } from "../src/own/profile.ts";
 import { createKeyFile } from "../src/own/keyfile.ts";
 import { publish, publishProfile, publishState } from "../src/own/publish.ts";
 import { emptyRepo, files, git, newUser, notOnWindows, setUpUser, tempDir } from "./helpers.ts";
@@ -31,26 +32,37 @@ test("publish refuses a changed image and one no post uses, and warns about a ve
   await publish(user.me, user.keyFile);
 });
 
-test("when another computer published first, the message does not say that publishing again is enough", async () => {
+test("when another computer published first, a publish gets that and then sends its own", async () => {
   const user = await setUpUser("philLapsley");
   const other = path.join(tempDir("other"), "me");
   git(user.url, "clone", "-q", user.url, other);
-  await writeOwnPost(other, user.identity, { text: "from the other one", images: [] });
+  const theirs = await writeOwnPost(other, user.identity, { text: "from the other one", images: [] });
   await publish(other, user.keyFile);
 
-  await writeOwnPost(user.me, user.identity, { text: "from this one", images: [] });
-  await assert.rejects(publish(user.me, user.keyFile), (e: Error) => {
-    assert.match(e.message, /the push failed: .*\nYour changes are committed\. But your repository has commits/s);
-    assert.match(e.message, /Bring this one up to date with git first\./);
-    assert.doesNotMatch(e.message, /again to push them/);
-    return true;
-  });
-  await assert.rejects(publish(user.me, user.keyFile), /Bring this one up to date with git first\./);
+  const mine = await writeOwnPost(user.me, user.identity, { text: "from this one", images: [] });
+  // Both wrote an index, and the publish makes a new one that names both posts.
+  const { pushed, state } = await publish(user.me, user.keyFile);
+  assert.deepEqual([pushed, state.problems, state.unpushed, state.warnings], [true, [], 0, []]);
+  const there = git(user.url, "ls-tree", "-r", "--name-only", "main");
+  const index = git(user.url, "show", `main:${user.identity.publicKey}/index.json`);
+  for (const { id } of [theirs, mine]) {
+    assert.ok(fs.existsSync(path.join(user.me, user.identity.publicKey, id)), id);
+    assert.ok(there.includes(`${user.identity.publicKey}/${id}/`) && index.includes(id), id);
+  }
+});
 
-  // What it says to do works. Both wrote an index, and the next publish makes a new one.
-  git(user.me, "pull", "-q", "--rebase", "-X", "theirs");
+test("a file that both computers changed stays as it is here, and the publish says so", async () => {
+  const user = await setUpUser("philLapsley");
+  const other = path.join(tempDir("other"), "me");
+  git(user.url, "clone", "-q", user.url, other);
+  await updateOwnProfile(other, user.identity, { bio: "from the other one" });
+  await publish(other, user.keyFile);
+
+  await updateOwnProfile(user.me, user.identity, { bio: "from this one" });
   const { pushed, state } = await publish(user.me, user.keyFile);
   assert.deepEqual([pushed, state.problems, state.unpushed], [true, [], 0]);
+  assert.match(state.warnings.join(), /You changed a file on this computer and on another one: \S+\/profile\.txt\./);
+  assert.match(git(user.url, "show", `main:${user.identity.publicKey}/profile.txt`), /from this one/);
 });
 
 test("a push that failed because git is not signed in says how to sign in", hooks, async () => {

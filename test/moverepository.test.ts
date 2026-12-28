@@ -272,26 +272,21 @@ test("the user's other computer is told where they went, and works again after t
     const commands = [
       `cd ${shellWord(other, shellHere())}`,
       `git remote set-url origin ${addressWord(place, shellHere())}`,
-      `git checkout HEAD -- ${phil.publicKey}/private-memory.txt`,
-      "git pull --rebase",
     ];
     assert.ok(e.message.includes(inTurnLines(commands, shellHere())), e.message);
     return true;
   });
-  // Fetched from the old place, the profile says that this one publishes to the wrong address.
-  git(other, "pull", "-q", "--rebase", "-X", "theirs");
-  await assert.rejects(publish(other, key), /Your profile says that you publish at/);
+  // The next publish gets what is at the new place, and then sends its own.
   git(other, "remote", "set-url", "origin", place);
-  git(other, "pull", "-q", "--rebase");
   const { state } = await publish(other, key);
   assert.deepEqual([state.problems, state.unpushed], [[], 0]);
 
-  // The first computer does not have that, so a move from it would leave the post behind.
+  // The first computer does not have that. A move from it gets the post first, and leaves nothing behind.
   await run(repositoryMove, phil.paths, { finish: true, confirm: true });
-  await refused(
-    run(repositoryMove, phil.paths, { location: newPlace() }),
-    /the move would leave it behind.*\ncd .*( &&\n|; if \(\$\?\) { )git checkout HEAD -- .*( &&\n|; if \(\$\?\) { )git pull --rebase/,
-  );
+  const [next, theirs] = [newPlace(), tip(place)];
+  await run(repositoryMove, phil.paths, { location: next });
+  assert.equal(git(phil.me, "merge-base", "HEAD", theirs).trim(), theirs);
+  assert.equal(git(next, "merge-base", "main", theirs).trim(), theirs);
 });
 
 test("an origin that was changed by hand stops a publish, until the move is made properly", async () => {

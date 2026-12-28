@@ -11,7 +11,7 @@ import { afterSent, HostError } from "./host.ts";
 import { ignoreKeyFile, keyPathIn, loadKeyFile } from "./keyfile.ts";
 import { sending } from "./lock.ts";
 import { memoryPath } from "./memory.ts";
-import { publishPaths, publishState } from "./publish.ts";
+import { hashOf, publishPaths, publishState } from "./publish.ts";
 import { replaceFile } from "./write.ts";
 
 /** Nothing was discarded. The message says why, and what to do. */
@@ -32,8 +32,10 @@ export class DiscardError extends Error {}
  */
 export async function discard(meDir: string, keyFile: string, shown: string, branch?: string): Promise<void> {
   try {
-    const { publicKey } = await loadKeyFile(keyFile);
-    await sending(meDir, () => afterSent(meDir, publicKey, (base) => discardTo(base, meDir, keyFile, shown, branch)));
+    const identity = await loadKeyFile(keyFile);
+    await sending(meDir, () =>
+      afterSent(meDir, identity, (base, got) => discardTo(base, meDir, keyFile, shown, branch, got?.was)),
+    );
   } catch (e) {
     if (e instanceof HostError) throw new DiscardError(`nothing was discarded: ${e.message}`, { cause: e });
     throw e;
@@ -46,6 +48,7 @@ async function discardTo(
   keyFile: string,
   shown: string,
   branch?: string,
+  was?: string,
 ): Promise<void> {
   await keepBytesOf(meDir, keyFile);
   const { publicKey } = await loadKeyFile(keyFile);
@@ -59,7 +62,10 @@ async function discardTo(
   if (base === undefined || fileAt(meDir, base, `${publicKey}/profile.txt`) === undefined) {
     throw new DiscardError("nothing was discarded: you have published nothing yet, so there is nothing to go back to.");
   }
-  if ((await publishState(meDir, keyFile, branch)).hash !== shown) {
+  const state = await publishState(meDir, keyFile, branch);
+  // What was taken from another computer moved the newest commit, and nothing that the user was shown.
+  const seen = was === undefined ? state.hash : await hashOf(meDir, was, state.changes);
+  if (state.hash !== shown && seen !== shown) {
     throw new DiscardError(
       "nothing was discarded: what is not published changed after you were shown it. Look at it again, then discard.",
     );
