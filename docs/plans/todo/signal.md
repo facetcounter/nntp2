@@ -52,7 +52,7 @@ exact. On demand blurs them without trying to.
 There are four kinds of answer, and each signal can have a different one.
 
 1. **Accept it and say so.** Tell the user plainly what shows:
-   [encryption-explainers](encryption-explainers.md).
+   [encryption-explainers](../done/encryption-explainers.md).
 2. **Blur it.** Make the signal coarser: round the time, publish in
    batches, pad the size and the number of slots to a few fixed steps,
    make every kind of private item look alike.
