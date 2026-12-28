@@ -361,7 +361,8 @@ costs grows with each publish.
    [Publishing to a web server with SFTP](#publishing-to-a-web-server-with-sftp)
    says.
 5. **A publish** puts there what is new, then the index, and then deletes what
-   the index does not name. Only `<your public key>/` is touched. One that is cut
+   the index does not name, except your `private-memory.txt`, which the index
+   never names. Only `<your public key>/` is touched. One that is cut
    short is finished by the next. At the end nntp2 reads the index at the public
    address, and warns you when people do not get the new one.
 6. **Removing a post deletes its file from the host.** People who fetched it, and
@@ -1211,6 +1212,7 @@ src/events.ts    events: their rules, their answers, their order and whether one
 src/answer.ts    an answer to an item, such as "interested" or "yes", and which one of a person's counts
 src/message.ts   messages: their rules, which group each is in, and the order
 src/profile.ts   profiles and connections
+src/memory.ts    the private memory: its file, and what is in it
 src/connectionline.ts a connection line as text to copy, paste and edit
 src/contrast.ts  how well one colour stands out on another, for the themes and their tests
 src/image.ts     images: their names and limits, removing what a camera wrote in them, and encrypting one
@@ -1219,6 +1221,7 @@ src/links.ts     the links to items in a text, and the first words of an item fo
 src/indexfile.ts the index: the list of everything a user publishes, with the hash of each file
 src/githubaddress.ts the addresses of repositories on GitHub, your own two, and what someone types to find one
 src/staticaddress.ts the address of a static host: telling it apart from a git URL, and checking it
+src/brought.ts   whether a fetch of a connection brought something (Node only)
 src/fetchfile.ts fetching one file over HTTPS from an address that someone else chose (Node only)
 src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
 src/signins.ts   the key that a bucket is signed in to with, from .env or from Amazon's command-line tool (Node only)
@@ -1251,6 +1254,7 @@ src/own/discard.ts putting your content back to what you last published
 src/own/choice.ts what the user chose: when to publish, and how large an image in a private post may be
 src/own/scale.ts making a picture smaller, for a private post
 src/own/move.ts  moving your repository to another address
+src/own/memory.ts  what nntp2 remembers about you
 src/own/stopped.ts the groups you stopped reading
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
 src/copies.ts    making, updating, reading and deleting a copy of someone you do not follow (Node only)
@@ -1432,6 +1436,8 @@ nntp2 item find <public key>/<contentid>       read one item that a link names a
 nntp2 file get <public key> <name> [--item <contentid>/<version>] [--out <path>]
                                                write an image from a post to stdout, or to a file
 nntp2 file remove <name>                       delete an image or a private file of yours that no post uses
+nntp2 memory show                              show what nntp2 remembers about you, which only you can open
+nntp2 memory set <part> <json> [--yes]         change one part of it: preferences, stopped or fetched
 nntp2 app show                                 show which version of nntp2 this is, and what is new
 nntp2 app check                                ask where nntp2 came from for a new version
 nntp2 app update [--yes]                       get the new version that app show lists

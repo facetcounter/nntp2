@@ -58,7 +58,7 @@ const strangersIn = (source: GroupSource, groups: readonly Group[], stopped: Rea
 /** Every group that the user can see, from what is on disk. No network. */
 export async function readCircle(source: GroupSource): Promise<Circle> {
   const { meDir, membersDir, encryption, profile, items } = source;
-  const stopped = await stoppedGroups(meDir);
+  const stopped = await stoppedGroups(meDir, source.profile.publicKey, encryption);
   const known = await groupsOf(profile.publicKey, items);
   const copies = new Map<string, Copy>();
   if (membersDir !== undefined) {

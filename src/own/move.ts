@@ -23,6 +23,7 @@ import type { Identity } from "../keys.ts";
 import { inTurnLines, shellWord } from "../shell.ts";
 import type { Left } from "../views.ts";
 import { changing } from "./lock.ts";
+import { PULL_LOSES, pullCommands } from "./memory.ts";
 import { oldPlace } from "./place.ts";
 import { type Place, placeAt, placeOf, type Where } from "./places/kind.ts";
 import { moveOwnProfile, readOwnProfile } from "./profile.ts";
@@ -53,7 +54,7 @@ export async function moveRepository(meDir: string, identity: Identity, to: Wher
   if (branch === undefined) throw new MoveError(`${meDir} is on no branch. Check one out first.`);
   const commit = publishedBase(meDir);
   if (commit === undefined) throw new MoveError("you have published nothing yet, so there is nothing to move.");
-  if (!sameAddress(from, location)) await refuseMissing(meDir, placeOf(meDir, publicKey, "origin"));
+  if (!sameAddress(from, location)) await refuseMissing(meDir, placeOf(meDir, publicKey, "origin"), publicKey);
 
   const next = placeAt(meDir, publicKey, to);
   const there = await readNew(next);
@@ -113,19 +114,21 @@ async function refuseSecondMove(meDir: string, identity: Identity, location: str
  * user published on another computer: the move would leave it behind. One that
  * cannot be read stops nothing, because it may be gone.
  */
-async function refuseMissing(meDir: string, old: Place): Promise<void> {
+async function refuseMissing(meDir: string, old: Place, publicKey: string): Promise<void> {
   // Only what people read there: another branch can be of another checkout.
   const there = await old.holds(false).catch(() => "nothing" as const);
-  if (there === "other") throw behind(meDir);
+  if (there === "other") throw behind(meDir, publicKey);
   for (const commit of [upstreamCommit(meDir), there === "nothing" ? undefined : there.commit]) {
-    if (commit !== undefined && !(hasCommit(meDir, commit) && isAhead(meDir, commit, "HEAD"))) throw behind(meDir);
+    if (commit !== undefined && !(hasCommit(meDir, commit) && isAhead(meDir, commit, "HEAD")))
+      throw behind(meDir, publicKey);
   }
 }
 
-const behind = (meDir: string): MoveError =>
+const behind = (meDir: string, publicKey: string): MoveError =>
   new MoveError(
     "you published something that is not on this computer, and the move would leave it behind. " +
-      `Get it first, then move:\n${inTurnLines([`cd ${shellWord(meDir, shellHere())}`, "git pull --rebase"], shellHere())}`,
+      `Get it first, then move. ${PULL_LOSES}\n` +
+      inTurnLines([`cd ${shellWord(meDir, shellHere())}`, ...pullCommands(meDir, publicKey)], shellHere()),
   );
 
 /** What anyone finds at the new place. */

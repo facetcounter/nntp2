@@ -36,9 +36,8 @@ export function useRespond(ref: string, actions: FeedActions) {
     /** Whether the reply is being saved. Nothing can be typed then, or it would be lost. */
     saving: actions.isReplying(ref),
     canSend: !actions.busy && text.trim() !== "",
-    /** Does nothing while the reply is being saved: its button keeps the focus, and can be pressed. */
+    /** Sends it each time it is called. The button, given `saving` as `busy`, drops a press meanwhile. */
     send: () => {
-      if (actions.isReplying(ref)) return;
       void actions.reply(ref, text).then((ok) => {
         if (!ok) return;
         setText("");
@@ -46,16 +45,15 @@ export function useRespond(ref: string, actions: FeedActions) {
       });
     },
     /**
-     * How the button of `emoji` waits while a change runs. The one that was
-     * pressed is not `disabled`, which would take the focus away.
+     * How the button of `emoji` waits while a change runs: the one that was
+     * pressed for its own, and the others for that one.
      */
     waits: (emoji: string) => ({
-      disabled: actions.busy && emoji !== pressed,
-      "aria-disabled": actions.busy && emoji === pressed,
+      busy: actions.busy && emoji === pressed,
+      disabled: actions.busy,
     }),
     /** Adds the user's own to a reaction that is there, or takes it back. `button` goes with the last one. */
     press: ({ emoji, mine, count }: ReactionView, button: Element) => {
-      if (actions.busy) return;
       setPressed(emoji);
       void actions.react(ref, emoji, mine).then((ok) => {
         if (ok && mine && count === 1) moveFocus(button, add.current);

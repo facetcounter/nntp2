@@ -21,6 +21,7 @@ import {
 } from "./git.ts";
 import { unreachable } from "./hosts/github.ts";
 import { githubRepository, readingAddress, sameAddress, separateAddresses } from "./githubaddress.ts";
+import { PULL_LOSES, pullCommands } from "./own/memory.ts";
 import { isStatic } from "./staticaddress.ts";
 import { hasTree } from "./staticcopy.ts";
 import { type Connection, dirName, type Profile } from "./profile.ts";
@@ -291,18 +292,20 @@ export interface Waiting {
 /**
  * Tests the place that the content repository at `meDir` publishes to: whether
  * anyone can read it, whether this computer may write to it, and whether it has
- * something newer. Leaves nothing there. `origin` is its address, to show.
+ * something newer. Leaves nothing there. `origin` is its address, to show, and
+ * `publicKey` is the user's, once they have one.
  */
 export async function testDestination(
   meDir: string,
   origin: string,
   destination: Destination,
   waiting: Waiting,
+  publicKey: string | undefined,
 ): Promise<Troubleshooting> {
   const [there, refused] = await Promise.all([refsThere(destination.readAt), pushProblem(meDir)]);
   const checks = [checkPublic(meDir, origin, there), checkPush(meDir, destination, refused)];
   // When it cannot be read, this would only fail again.
-  if ("refs" in there) checks.push(checkNewer(meDir, there.refs));
+  if ("refs" in there) checks.push(checkNewer(meDir, there.refs, publicKey));
   return { location: destination.readAt ?? origin, checks: adviseOnce([...checks, ...noteWaiting(waiting)]) };
 }
 
@@ -377,7 +380,7 @@ function pushFix(meDir: string, { name, signIn, signInOf }: Destination, refused
 }
 
 /** Whether the host has a commit that did not come from here, by the rule that a publish goes by. */
-function checkNewer(meDir: string, refs: ReadonlyMap<string, string>): Check {
+function checkNewer(meDir: string, refs: ReadonlyMap<string, string>, publicKey: string | undefined): Check {
   const name = "Nothing there is newer";
   const branch = currentBranch(meDir);
   const there = branch === undefined ? undefined : refs.get(`refs/heads/${branch}`);
@@ -387,11 +390,12 @@ function checkNewer(meDir: string, refs: ReadonlyMap<string, string>): Check {
   const known =
     hasCommit(meDir, there) && ((head !== undefined && isAhead(meDir, there, head)) || wasHere(meDir, there));
   if (known) return { name, result: "ok", detail: "All that is published there is on this computer." };
+  const pull = publicKey === undefined ? ["git pull --rebase"] : pullCommands(meDir, publicKey);
   return {
     name,
     result: "problem",
     detail: "You published from another computer since, and a publish from this one would be refused.",
-    fix: `Get what is there first. Run: ${inTurn([`cd ${shellWord(meDir, shellHere())}`, "git pull --rebase"], shellHere())}`,
+    fix: `Get what is there first. ${PULL_LOSES} Run: ${inTurn([`cd ${shellWord(meDir, shellHere())}`, ...pull], shellHere())}`,
   };
 }
 

@@ -33,9 +33,13 @@ person can check.
    that opened it: `usePanelFocus` in `app/web/focus.ts`. When that button is
    gone, use `moveFocus` to give the focus to the heading above. It leaves
    alone someone who has gone on to something else. A button that was pressed
-   keeps the focus while its change runs: give it `aria-disabled` and ignore a
-   press, as "Fetch" does, because `disabled` takes the focus away. One that
-   waits for another change can be `disabled`.
+   keeps the focus while its change runs: pass `busy` to `Button` or `Act`, as
+   "Fetch" does, with the words to show meanwhile as `waiting`. It then drops a
+   second press too. Never set `disabled` from the button's own change, because
+   that takes the focus away. One that waits for another change, or for a form
+   to be filled in, can be `disabled`. When a button goes away as it is pressed
+   and nothing near it stays, give the focus to the first heading of the page
+   with `moveFocusToTop`.
 6. Always have an option that works well for people. Where the user can choose,
    such as between themes, not every choice has to meet every guideline, but
    at least one must, and it must be easy to find. For themes those are the

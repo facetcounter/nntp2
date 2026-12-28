@@ -413,6 +413,7 @@ test("repository publish --yes commits the profile and .gitignore as the handle,
   assert.deepEqual(helpers.remoteFiles(user.url, user.me).sort(), [
     ".gitignore",
     `${pk}/index.json`,
+    `${pk}/private-memory.txt`,
     `${pk}/profile.txt`,
   ]);
   assert.equal(
@@ -422,13 +423,14 @@ test("repository publish --yes commits the profile and .gitignore as the handle,
   assert.match(git(user.me, "log", "-1", "--format=%s").stdout, /^Publish \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/m);
 });
 
-test("repository publish again says there is nothing to publish", async () => {
+test("repository publish again sends the private memory alone, and says so", async () => {
   const user = await helpers.newUser("brianKantor");
   assert.equal(nntp2(user.me, "repository", "publish", "--yes").status, 0);
   const again = nntp2(user.me, "repository", "publish", "--yes");
   assert.equal(again.status, 0, again.err);
-  assert.match(again.out, /Nothing to publish/);
-  assert.equal(commits(user.me), 1);
+  assert.match(again.out, /This sends only your private memory/);
+  assert.doesNotMatch(again.out, /Nothing to publish/);
+  assert.equal(commits(user.me), 2);
 });
 
 test("a publish says its warnings after it, whichever command publishes", async () => {
@@ -490,7 +492,7 @@ test("a failed push keeps the commit, and the next publish pushes it", async () 
   assert.match(again.out, /1 commit not pushed/);
   assert.doesNotMatch(again.out, /is updated too/, "the commit has the index already");
   assert.equal(commits(user.me), 1);
-  assert.equal(helpers.remoteFiles(user.url, user.me).length, 3);
+  assert.equal(helpers.remoteFiles(user.url, user.me).length, 4);
 });
 
 test("repository publish without --yes and with no terminal asks nothing and publishes nothing", async () => {
@@ -554,7 +556,7 @@ test("connection create prints the public key, makes the copy, and publishes the
   assert.match(run.out, /^Published\.$/m);
   const profile = helpers.git(user.url, "show", `main:${user.identity.publicKey}/profile.txt`);
   assert.ok(profile.includes(phil.identity.publicKey));
-  assert.deepEqual(fs.readdirSync(connections), ["phil"]);
+  assert.deepEqual(helpers.copiesIn(connections), ["phil"]);
   assert.match(nntp2With(user.me, connections, "connection", "list").out, /^phil: fetched /m);
 });
 
@@ -566,7 +568,7 @@ test("connection create with no profile exits 1 and names the command to run", a
   const run = nntp2With(me, connections, "connection", "create", phil.url);
   assert.equal(run.status, 1);
   assert.match(run.err, /nntp2 identity set --handle/);
-  assert.deepEqual(fs.readdirSync(connections), []);
+  assert.deepEqual(helpers.copiesIn(connections), []);
 });
 
 test("connection create needs exactly one location", async () => {
@@ -621,7 +623,7 @@ test("post create with no profile exits 1 and names the command to run", () => {
 
 /** The content ids in a user's tree. */
 function contentIds(me: string, publicKey: string): string[] {
-  return fs.readdirSync(path.join(me, publicKey)).filter((n) => !["profile.txt", "index.json"].includes(n));
+  return fs.readdirSync(path.join(me, publicKey)).filter((n) => /^[0-9a-f]{32}$/.test(n));
 }
 
 const someone = `${"a".repeat(64)}/${"b".repeat(32)}`;
@@ -709,7 +711,7 @@ test("connection remove removes the line and the copy, and says the line was pub
   assert.match(run.out, /Removed philLapsley from your profile and deleted its copy\./);
   assert.match(run.out, /listed this connection publicly/);
   assert.match(run.out, /^Published\.$/m);
-  assert.deepEqual(fs.readdirSync(connections), []);
+  assert.deepEqual(helpers.copiesIn(connections), []);
   assert.match(nntp2With(user.me, connections, "connection", "list").out, /You have no connections/);
 
   const again = nntp2With(user.me, connections, "connection", "remove", "philLapsley");

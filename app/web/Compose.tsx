@@ -91,8 +91,8 @@ export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Dra
         {readers.isPrivate && images.length > 0 && <PrivateImages />}
         <ErrorText error={post.error} />
         <Actions>
-          <Button ref={button} type="submit" disabled={!post.canSend && !post.saving} aria-disabled={post.saving}>
-            {post.saving ? "Saving…" : "Post"}
+          <Button ref={button} type="submit" busy={post.saving} waiting="Saving…" disabled={!post.canSend}>
+            Post
           </Button>
           <ChooseReaders readers={readers} disabled={post.saving} />
           {images.length < MAX_IMAGES && <AddImage onAdd={post.addImage} disabled={post.saving} />}

@@ -2172,7 +2172,7 @@ async function privateImageScenario(facet: Page, brian: Page, phil: Page, pictur
   check(
     "49 the box to write in says what becomes of a large image, and what anyone can see of it",
     await phil.eval<boolean>(
-      `["an image over 500 KB is made smaller", "Anyone can see that it is there"].every((t) => ${COMPOSE}.innerText.includes(t))`,
+      `["an image over 500 KB is made smaller", "Anyone can see that the image is there"].every((t) => ${COMPOSE}.innerText.includes(t))`,
     ),
   );
   await phil.press("Post", COMPOSE);

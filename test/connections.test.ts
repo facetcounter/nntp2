@@ -21,6 +21,7 @@ import { type Connection, writeProfile } from "../src/profile.ts";
 import { profilePath, readOwnProfile, writeOwnProfile } from "../src/own/profile.ts";
 import { FORMAT } from "../src/signed.ts";
 import {
+  copiesIn,
   git,
   needsLinks,
   newUser,
@@ -329,7 +330,7 @@ test("connect adds one connection line and makes the copy, named by their handle
   assert.deepEqual(profile?.connections, [
     { publicKey: phil.identity.publicKey, type: "pull", location: phil.url, handle: "philLapsley", others: [] },
   ]);
-  assert.deepEqual(fs.readdirSync(dir), ["philLapsley"]);
+  assert.deepEqual(copiesIn(dir), ["philLapsley"]);
   const list = await listConnections(dir, profile.connections);
   assert.deepEqual(list.strays, []);
   assert.deepEqual(list.connections[0]?.warnings, []);
@@ -369,7 +370,7 @@ test("on Windows, a connection whose name cannot be a folder is a warning, and t
   );
   assert.deepEqual(listed.connections[0]!.warnings, []);
   assert.match(listed.connections[1]!.warnings.join(), /Windows cannot make a folder called phil\./);
-  assert.deepEqual(fs.readdirSync(dir), ["phil"]);
+  assert.deepEqual(copiesIn(dir), ["phil"]);
 });
 
 test("a folder that is in use for a moment is moved, and one that stays in use gives the error", async (t) => {
@@ -410,7 +411,7 @@ test("connect with an alias names the copy and the line by it", async () => {
   assert.equal(view.dir, "phil");
   assert.equal(view.connection.alias, "phil");
   assert.equal(view.connection.handle, "philLapsley");
-  assert.deepEqual(fs.readdirSync(dir), ["phil"]);
+  assert.deepEqual(copiesIn(dir), ["phil"]);
 });
 
 test("connect keeps unknown headers and the connections already there", async () => {
@@ -535,7 +536,7 @@ test("disconnect by name or public key removes only that line, keeps the rest, a
   const done = await disconnect(me.me, me.identity, dir, "PHILLAPSLEY");
   assert.equal(done.connection.publicKey, phil.identity.publicKey);
   assert.equal(done.copyRemoved, true);
-  assert.deepEqual(fs.readdirSync(dir), ["facetcounter-test"]);
+  assert.deepEqual(copiesIn(dir), ["facetcounter-test"]);
   const after = (await readOwnProfile(me.me, me.identity.publicKey))!;
   assert.deepEqual(
     after.connections.map((c) => c.handle),
@@ -545,7 +546,7 @@ test("disconnect by name or public key removes only that line, keeps the rest, a
   assert.deepEqual(after.others, [{ key: "from-the-future", value: "x" }]);
 
   await disconnect(me.me, me.identity, dir, tester.identity.publicKey);
-  assert.deepEqual(fs.readdirSync(dir), []);
+  assert.deepEqual(copiesIn(dir), []);
 });
 
 test("disconnect leaves a copy that a remaining connection still uses", async () => {
@@ -563,7 +564,7 @@ test("disconnect leaves a copy that a remaining connection still uses", async ()
   await assert.rejects(disconnect(me.me, me.identity, dir, "philLapsley"), /Give the public key/);
   const done = await disconnect(me.me, me.identity, dir, other.identity.publicKey);
   assert.equal(done.copyRemoved, false);
-  assert.deepEqual(fs.readdirSync(dir), ["philLapsley"]);
+  assert.deepEqual(copiesIn(dir), ["philLapsley"]);
 });
 
 test("disconnect leaves a copy that a remaining connection uses under the same name in other letters", async () => {
@@ -580,7 +581,7 @@ test("disconnect leaves a copy that a remaining connection uses under the same n
   });
   const done = await disconnect(me.me, me.identity, dir, phil.identity.publicKey);
   assert.equal(done.copyRemoved, false);
-  assert.deepEqual(fs.readdirSync(dir), ["philLapsley"]);
+  assert.deepEqual(copiesIn(dir), ["philLapsley"]);
 });
 
 test("verify counts the items that verify and names a tampered one, and the list warns", async () => {

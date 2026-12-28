@@ -9,13 +9,16 @@ import path from "node:path";
 import { test } from "node:test";
 import { cleanImage, openImage } from "../src/image.ts";
 import { loadIdentity } from "../src/keys.ts";
-import { isReaction, reactionEmoji } from "../src/item.ts";
+import { isReaction, reactionEmoji, readItem } from "../src/item.ts";
+import { fetchedIn, memoryObject, readMemory, stoppedIn } from "../src/memory.ts";
 import { groupsOf } from "../src/message.ts";
+import { readProfile } from "../src/profile.ts";
 import { formatRef } from "../src/ref.ts";
-import { encryptionOf } from "../src/seal.ts";
-import { FORMAT } from "../src/signed.ts";
+import { encryptionOf, MEMORY_FILE } from "../src/seal.ts";
+import { FORMAT, InvalidFile } from "../src/signed.ts";
 import { readTree } from "../src/tree.ts";
 import { IMAGES } from "./images.ts";
+import { MEMORY } from "./memories.ts";
 
 const dir = path.join(import.meta.dirname, "formats");
 /** The keys of tests 1 and 2 in RFC 8032, which are no secret: the author of every file, and who the private post is for. */
@@ -104,6 +107,19 @@ for (const version of versions) {
       const picture = await openImage(item.fileKeys!.get(name!)!, bytes);
       assert.ok(Buffer.from(picture!).equals((await cleanImage(IMAGES.jpg)).bytes));
     }
+  });
+
+  test(`the private memory in version ${version} of the format opens for its author, and is no profile and no item`, async () => {
+    const at = `${AUTHOR.publicKey}/${MEMORY_FILE}`;
+    const raw = new Uint8Array(fs.readFileSync(path.join(dir, String(version), at)));
+    const { saved, parts } = await readMemory(raw, at, AUTHOR.publicKey, await encryptionOf(AUTHOR));
+    assert.equal(saved, "2026-12-14T09:09:00.000Z");
+    assert.deepEqual(memoryObject(parts), MEMORY);
+    assert.deepEqual([...stoppedIn(parts)], MEMORY.stopped);
+    assert.deepEqual(Object.fromEntries(fetchedIn(parts)), MEMORY.fetched);
+    await assert.rejects(readProfile(raw, AUTHOR.publicKey), InvalidFile);
+    await assert.rejects(readItem(raw), InvalidFile);
+    await assert.rejects(readMemory(raw, at, AUTHOR.publicKey, await encryptionOf(READER)), InvalidFile);
   });
 
   test(`a message in version ${version} of the format, and one that gives its group a title`, async () => {

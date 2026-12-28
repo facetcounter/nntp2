@@ -215,7 +215,9 @@ function pushedIndex(user: NewUser) {
   }
   for (const [file, hash] of listed) assert.equal(sha256(show(file)), hash, file);
   const all = [...listed.keys(), ...index.files.map((name) => `${pk}/files/${name}`)];
-  const pushed = remoteFiles(user.url, user.me).filter((f) => f !== ".gitignore" && f !== `${pk}/index.json`);
+  // The index names neither itself nor the private memory.
+  const unlisted = [".gitignore", `${pk}/index.json`, `${pk}/private-memory.txt`];
+  const pushed = remoteFiles(user.url, user.me).filter((f) => !unlisted.includes(f));
   assert.deepEqual(all.sort(), pushed.sort());
   return index;
 }
@@ -249,18 +251,19 @@ test("a missing or stale index is nothing to publish, and the next publish of an
   const user = await newUser("brianKantor");
   await publish(user.me, user.keyFile);
   const good = fs.readFileSync(indexFile(user), "utf8");
-  const head = git(user.me, "rev-parse", "HEAD");
-  const { hash } = await publishState(user.me, user.keyFile);
+  const memory = `${user.identity.publicKey}/private-memory.txt`;
   for (const spoil of [() => fs.rmSync(indexFile(user)), () => fs.writeFileSync(indexFile(user), "{}")]) {
+    // Again for each: a publish makes a commit, which the hash covers.
+    const { hash } = await publishState(user.me, user.keyFile);
     spoil();
     const state = await publishState(user.me, user.keyFile);
     assert.deepEqual([state.changes, state.problems, state.hash], [[], [], hash]);
-    assert.deepEqual((await publish(user.me, user.keyFile)).committed, []);
-    assert.equal(git(user.me, "rev-parse", "HEAD"), head);
+    assert.deepEqual((await publish(user.me, user.keyFile)).committed, [memory], "only what every publish has");
+    assert.equal(fs.readFileSync(indexFile(user), "utf8"), good);
   }
   // One change that leaves the index as it was committed: it is put right, and is not in the commit.
   fs.appendFileSync(path.join(user.me, ".gitignore"), "notes.txt\n");
-  assert.deepEqual((await publish(user.me, user.keyFile)).committed, [".gitignore"]);
+  assert.deepEqual((await publish(user.me, user.keyFile)).committed, [".gitignore", memory]);
   assert.equal(fs.readFileSync(indexFile(user), "utf8"), good);
 
   fs.writeFileSync(indexFile(user), "{}");

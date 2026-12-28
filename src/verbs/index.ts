@@ -20,6 +20,7 @@ import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./ghost.ts";
 import { groupList, groupPull, groupResume, groupSet, groupStop } from "./group.ts";
 import { identityCreate, identitySet, identityShow } from "./identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./item.ts";
+import { memorySet, memoryShow } from "./memory.ts";
 import { messageCreate } from "./message.ts";
 import { motionCreate, motionList, motionPull } from "./motion.ts";
 import { offerCreate, offerEdit, offerList } from "./offer.ts";
@@ -114,6 +115,8 @@ export const VERBS: readonly Verb[] = [
   itemFind,
   fileGet,
   fileRemove,
+  memoryShow,
+  memorySet,
   appShow,
   appCheck,
   appUpdate,

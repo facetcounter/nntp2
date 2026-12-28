@@ -401,6 +401,18 @@ export const VERBS: readonly Verb[] = [
     does: "Deletes an image, or an encrypted file, from your tree that no post of yours uses, such as one left by a save that was cut short.",
   },
   {
+    name: "memory show",
+    changes: false,
+    context: "private",
+    does: "Shows what nntp2 remembers about you, such as your preferences and the groups you stopped reading. It is in your content repository, sealed so that only you can open it.",
+  },
+  {
+    name: "memory set",
+    changes: true,
+    context: "private",
+    does: "Changes one part of what nntp2 remembers about you, and seals it anew. It goes with your next publish, and starts none.",
+  },
+  {
     name: "app show",
     changes: false,
     does: "Shows which version of nntp2 you run, and what is new in the one you could have, as far as the last check knows.",
