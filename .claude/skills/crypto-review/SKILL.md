@@ -34,9 +34,9 @@ this skill says otherwise.
 ## Before you look
 
 1. Read the [keys-and-encryption skill](../keys-and-encryption/SKILL.md)
-   whole, and "Signed files", "Private items", "Encryption keys" and
-   "Verifying" in the [format](../../../docs/format.md). Their rules are what
-   the code promises.
+   whole, and "Signed files", "Private items", "Sealed files", "Encryption
+   keys", "Private memory" and "Verifying" in the
+   [format](../../../docs/format.md). Their rules are what the code promises.
 2. Write down who could attack, what each of them has, and what is promised
    against each. Start from "The threat model" in
    [private-posts-review](../../../docs/plans/reviews/private-posts-review.md), and
@@ -50,58 +50,81 @@ Answer every one: yes or no, why, and the test or the line that shows it.
 "Does not apply" needs a reason too. A question without an answer is a gap in
 the review, and the report says so.
 
-1. **Signatures.** Are the exact bytes signed and verified, and is the
-   signature checked before anything else in the file is used? Can something
-   signed for one purpose pass for another? Are the author, the id and the
+1. **Signatures.** Are the exact bytes signed and verified, under the key the
+   reader expects and not the one the file names, before anything else in the
+   file is used? Can something signed for one purpose pass for another, and does
+   what stops it do so on purpose, or by luck? Are the author, the id and the
    version all covered by the signature?
 2. **Keys.** Where does each key come from, and is it used for one thing
    only? Does each derivation have its own label? Can two different inputs to
    a derivation join into the same bytes, such as a label and a value with no
    length or separator between them?
 3. **Encryption.** Does each key encrypt exactly one text, also on a retry, an
-   edit and an upgrade? Do all readers see the same text, and what stops an
-   author from giving them different ones?
+   edit and an upgrade? Can one file open under two keys, as AES-GCM allows?
+   Do all readers see the same text, and does each hash that vouches for it,
+   such as a trust mark's, fix the key too?
 4. **Randomness.** Does all of it come from WebCrypto, and can no caller
-   choose it, pass it in or reuse it?
+   choose it or reuse it, or pass in a key, a salt, a label or a size?
 5. **Other people's keys.** What does a malformed, weak, copied or someone
    else's key do, in a profile and in a slot?
-6. **Bad input.** Cut short, too long, given twice, out of order: is it
-   refused with `InvalidFile`, without a crash, and without stopping the rest
-   of the feed?
+6. **Bad input.** Cut short, too long, given twice, out of order, at the end
+   of its range: is it refused with `InvalidFile` by everyone who can check
+   it, also without a key, before anything is decrypted, without a crash and
+   without stopping the rest of the feed? Is opened text checked too?
 7. **The secret.** Follow the secret, every key made from it, and opened text,
-   to every log, error, response, file, cache and commit.
-8. **What shows.** What does an onlooker learn from the bytes, their size and
-   their timing, and does the app or the site promise more than that?
+   to every log, error, response, file, cache and commit, also the temporary
+   files of a library.
+8. **What shows.** What does an onlooker learn from the bytes, their order,
+   size and timing, and from comparing two versions in the history, also when
+   a clock is wrong? Does the app, the site, the README, the format or a skill
+   promise more than that, or leave it out?
 9. **For good.** What can never change once it is published, and does a file
-   in `test/formats/` pin it?
+   in `test/formats/` pin it? Does the format give every label, input and rule
+   so exactly that a reader written from it alone agrees with the code?
+10. **Put back or taken away.** What happens when whoever serves the
+    repository gives an older file that verifies, or none, also after a
+    restart? When a file is missing, refused or from a newer version, is
+    anything written over it, and is the user told why and asked first?
 
 The numbered questions in private-posts-review are about one design, and stay
 there. Answer them too when the change touches private posts.
 
 ## Break each check
 
-This is for a full review only. It is the slow part, and a quick review
-leaves it out.
+This is for a full review only. It is the slow part.
 
 1. For each check that a question rests on, break it on purpose, one at a
-   time: drop it, invert it, move it after the use, reuse a key, take a label
-   out. Run the tests that should notice: `test/signing.test.ts`,
-   `test/private.test.ts`, `test/privateposts.test.ts` and
-   `test/formats.test.ts`, and the test file for what changed.
-2. A break that no test notices is a finding, even when the code is right. The
-   check could go in the next change and nobody would know.
+   time: drop it, invert it, compare only a part, move it after the use, reuse
+   a key, take a label out, put opened text in an error.
+2. Run each break against the one test file that should notice, such as
+   `test/private.test.ts` for `src/seal.ts`, and not against several. One that
+   it does not notice is a finding, even when the code is right: the check
+   could go in the next change and nobody would know.
 3. Undo each break before the next, and end with `git status` clean.
+4. Run one review at a time, with no other session running tests. Each slows
+   the other down.
+5. When the brief gives a limit on time, stop when it is up, and report what
+   there is and what was not reached.
 
 ## Never invent
 
 1. Compare each construction with a published one, and name the document and
    its version, such as RFC 5869 for HKDF or NIST SP 800-38D for AES-GCM. Say
-   where this code differs from it.
+   where this code differs from it, and whether the format names it too.
 2. Never write that something "is secure". Say what holds against whom, and
    what the answer rests on.
 3. Where the review cannot settle a question, or there is no published match,
    write "needs a person who knows cryptography", and why. A review that
    names none has probably not looked hard enough.
+4. These kinds of question go to that person:
+   1. Whether a construction fits a use it was not published for, such as
+      sealing to oneself through a KEM.
+   2. Whether a label alone is enough to keep two uses of one key apart, or
+      two values made from one key in different ways.
+   3. How often one key may be used, when every use is kept for ever.
+   4. What the definition of a primitive leaves open, or a later version of
+      it could change, such as `MLKEM768-X25519` in WebCrypto.
+   5. Whether padding hides enough for what is inside.
 
 ## The report
 
@@ -117,34 +140,8 @@ leaves it out.
 
 ## The record
 
-Every review leaves a record, also a quick one and one that finds nothing. A
-review that lives only in a session cannot be found again, and nobody can
-tell later which code no review has read.
-
-1. Write the report to `docs/reviews/crypto/<date>-<subject>.md`, such as
-   `docs/reviews/crypto/2026-12-27-private-memory-plan.md`, in a worktree of its
-   own, and give the user the commands for it.
-2. Start the record with "Scope", before any answer. A gap is found by
-   comparing scopes, so write each of these, and "none" where there is none:
-   1. What was reviewed: a plan by path, or a change as
-      `git diff <from>...<to>` with both full commit hashes and the number
-      of its pull request, or files as they are at a commit.
-   2. Each file that was read, with the functions that were read in it.
-   3. What was left out: the files of rule 2 of "When" that were not read,
-      and whatever else the change touches that was not looked at, with the
-      reason.
-   4. Full or quick, the questions answered, and the questions skipped.
-   5. Each check that was broken, with the test file that was run and
-      whether it noticed.
-   6. The date, the model, and the limit on time if there was one.
-3. Give each finding a state: open, fixed with the number of the pull
-   request, or turned down with the reason. Change the state in the record
-   when it changes, so the record says what is still true.
-4. For a finding that rule 3 of "The report" keeps out of the repository,
-   write only its level and "withheld until its fix is ready". Write the
-   finding in when the fix merges. The count must still be right, or the
-   record says less was found than was.
-5. Add a line to `docs/reviews/crypto/README.md`: the date, the subject, the
-   commit, the files read, and the findings counted by level. To find what
-   no review has covered, run `git log <commit>.. -- <file>` for each file
-   of the newest record that read it.
+Every review leaves a record in `docs/reviews/crypto/`, also a quick one and
+one that finds nothing. Write it as the
+[crypto-review-record skill](../crypto-review-record/SKILL.md) says, with what
+this skill lacked at its end. Leave this skill as it is: the user reads those
+lists and decides what changes in it.

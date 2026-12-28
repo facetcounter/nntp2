@@ -19,6 +19,7 @@ task matches its `description`. People can read them here.
 | [connections](connections/SKILL.md)                | `src/connections.ts`, `src/since.ts`: copies of connections, fetching, verifying, disconnecting, since when |
 | [content](content/SKILL.md)                        | Kinds of content, what a content repository holds, reading other people's content |
 | [crypto-review](crypto-review/SKILL.md)          | Nothing: the user asks for it with `/crypto-review`, to check keys, signing and encryption in code or a plan |
+| [crypto-review-record](crypto-review-record/SKILL.md) | `docs/reviews/crypto/`: the record of a cryptography review, and the state of its findings |
 | [front-end](front-end/SKILL.md)                    | React components and hooks in `app/web/`: state, tests, text, colours and themes |
 | [keys-and-encryption](keys-and-encryption/SKILL.md) | Keys, signing, verifying, encryption, key files    |
 | [moving](moving/SKILL.md)                         | Moving to another place of any kind, `src/own/places/`, following someone who moved, and the `location` header |
