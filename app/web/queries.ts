@@ -29,6 +29,7 @@ import type {
   Troubleshooting,
 } from "../types.ts";
 import { api, type Choice, type ConnectRequest, type Edit, type NewSignIn, type NewVote } from "./api.ts";
+import { sizeText } from "../../src/image.ts";
 import { startsGroup } from "../../src/privacy.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
@@ -504,6 +505,20 @@ export function useChoosePublish() {
     },
   );
 }
+
+/** Chooses how large an image in a private post may be. It changes nothing that you wrote, so nothing is published after it. */
+export const useLimitPrivateImages = () =>
+  useChange(
+    STATUS,
+    api.limitPrivateImages,
+    {
+      doing: "Saving your choice…",
+      failed: "Could not change the size of private images.",
+      done: ({ privateImageBytes }) => `An image in a private post can be up to ${sizeText(privateImageBytes)} now.`,
+    },
+    // The last one chosen has to be the one that is kept.
+    { scope: { id: "private-images" } },
+  );
 
 /** Publishes your profile and nothing else that waits. */
 export function usePublishProfile() {

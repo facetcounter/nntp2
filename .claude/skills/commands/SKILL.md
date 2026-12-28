@@ -277,10 +277,17 @@ What a command is called, what it takes and how it prints are in the
    header and throws only `ImageError`. `writeOwnPhoto` refuses a picture
    that is not square or is too large with it, and changes no picture: the
    command line has nothing that draws one.
-5. `readTree` checks what is inside images only with `checkFiles`, because
+5. An image of a private post goes through `writeOwnPost` too, which cleans it,
+   makes it smaller with `scaleImage` in `src/own/scale.ts` when it is still over
+   the user's limit, and seals it. Do that here and not in the page or in
+   `src/cli.ts`, so that the app and the command store the same image. Only
+   `src/own/scale.ts` may load the library that reads pixels: it is C code in the
+   process that can read the key file.
+6. `readTree` checks what is inside images only with `checkFiles`, because
    that reads all of each one. Use it to publish, to verify and to list
    connections, and not to build the feed: the image is checked again when it
-   is served.
+   is served. Of a sealed file it checks the size and the hash, which is all that
+   anyone can check without its key.
 
 ## Removing items
 

@@ -20,6 +20,16 @@ export const IMAGE_TYPES: Readonly<Record<ImageKind, string>> = {
 /** The most bytes an image may take. */
 export const MAX_IMAGE_BYTES = 5_000_000;
 
+/** The most bytes of an image in a private post, when the user chose nothing. A larger one is scaled down. */
+export const PRIVATE_IMAGE_BYTES = 500_000;
+
+/** The least that they can choose. A smaller image makes no smaller sealed file. */
+export const LEAST_PRIVATE_IMAGE_BYTES = 262_144;
+
+/** Whether `bytes` can be the limit for an image in a private post. */
+export const isPrivateImageLimit = (bytes: number): boolean =>
+  Number.isInteger(bytes) && bytes >= LEAST_PRIVATE_IMAGE_BYTES && bytes <= MAX_IMAGE_BYTES;
+
 /** The most images one item may name. */
 export const MAX_IMAGES = 4;
 

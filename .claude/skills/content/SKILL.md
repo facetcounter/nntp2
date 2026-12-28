@@ -35,7 +35,8 @@ description: Read this when you add a kind of content, change what is stored in 
    the profile. Do not add a second file format or a second place to keep
    things.
 7. An image is part of the item that names it, not content of its own. It is
-   in `files/`, as "Files" in the [format](../../../docs/format.md) says. Any
+   in `files/`, as "Files" in the [format](../../../docs/format.md) says. That of
+   a private post is encrypted there, as "Sealed files" says. Any
    other kind of file needs a change to the format first.
 
 8. A public response says which thread it is in, with `thread`, as "Threads"
@@ -190,7 +191,10 @@ description: Read this when you add a kind of content, change what is stored in 
    is not supported.
 3. An image has no signature. The signed item names it by the hash of its
    bytes. Read one only through `readFile` or `readFileOf` in `src/tree.ts`,
-   which check the hash, the size and the kind.
+   which check the hash, the size and the kind. Read
+   one of a private item through `readSealedFileOf`, which opens it with the key in
+   that item. The hash in its name is that of the encrypted bytes, and the file
+   opens with one key only, so the name fixes the picture all the same.
 4. A file belongs to the user whose key signed it and whose tree it sits in.
    Both must agree. Pass the expected key or user to `readItem` and
    `readProfile` whenever the file came from a path.
@@ -211,10 +215,17 @@ description: Read this when you add a kind of content, change what is stored in 
    published, with no title, reader or kind. Those lists are copied and shown
    to others.
 5. Nothing that is public may depend on what is inside a private item: not an
-   index, a file's name, a commit message or an image in `files/`. So a private
-   post has no images yet.
+   index, a file's name, a commit message or an image in `files/`. So an image of a
+   private post is a sealed file, named by the hash of its encrypted bytes, and
+   only the sealed post says that it uses it. To decide whether a file of the
+   user's is in use, read their tree with their encryption key, and ask
+   `spareFiles` in `src/tree.ts`. It calls no sealed file spare while a private item
+   does not open, because that one could use it. Call one that nothing uses a
+   "file" and not an "image": nobody can tell what it holds.
 6. "Published is permanent" holds for private content too. Give the warning in
-   `PRIVATE_WARNING` before it is signed, and again before it is published.
+   `PRIVATE_WARNING` before it is signed, and again before it is published. Add
+   `PRIVATE_IMAGES_NOTE` where what is written can have images, and always before
+   a publish. Leave it out for a message, the title of a group and a vote.
 
 ## Messages
 

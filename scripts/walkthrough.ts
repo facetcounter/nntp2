@@ -28,6 +28,7 @@ import { parseArgs } from "node:util";
 import { chromeSetting, root, walkthroughLogDir, walkthroughPort } from "../src/config.ts";
 import { githubRepository } from "../src/githubaddress.ts";
 import { IMAGES, SECRET, SVG, TAGGED } from "../test/images.ts";
+import { bytesOf, noise } from "../test/pictures.ts";
 import {
   type Call,
   headings,
@@ -348,7 +349,7 @@ class Page {
   async choose(file: string): Promise<void> {
     const before = await this.eval<number>(`${CHOSEN}.length`);
     const found = (await this.send("Runtime.evaluate", {
-      expression: `document.querySelector("input[type=file]")`,
+      expression: `${COMPOSE}.querySelector("input[type=file]")`,
     })) as {
       result: { objectId: string };
     };
@@ -508,6 +509,8 @@ interface Files {
   readonly photo: string;
   /** The same, in a file over the limit. */
   readonly large: string;
+  /** Several megabytes of picture, under the limit of a public post and over that of a private one. */
+  readonly detailed: string;
   /** 24 by 16. */
   readonly small: string;
   readonly moving: string;
@@ -515,7 +518,7 @@ interface Files {
   readonly fake: string;
 }
 
-function writeFiles(dir: string): Files {
+async function writeFiles(dir: string): Promise<Files> {
   const write = (name: string, bytes: Uint8Array): string => {
     const file = path.join(dir, name);
     fs.writeFileSync(file, bytes);
@@ -524,6 +527,7 @@ function writeFiles(dir: string): Files {
   return {
     photo: write("photo.jpg", TAGGED.jpg.raw),
     large: write("large.jpg", Buffer.concat([TAGGED.jpg.raw, Buffer.alloc(5_000_000)])),
+    detailed: write("detailed.jpg", await bytesOf(noise(2400, 1800).jpeg({ quality: 95 }))),
     small: write("small.png", IMAGES.png),
     moving: write("moving.gif", IMAGES.gif),
     fake: write("fake.png", SVG),
@@ -1446,6 +1450,7 @@ async function laterScenarios(
   await eventScenario(facet, brian, phil);
   await dateScenario(facet, brian, phil);
   await titleScenario(brian, phil);
+  await privateImageScenario(facet, brian, phil, files.detailed);
   await memoryScenario(facet, setUpAgain);
 }
 
@@ -2155,6 +2160,67 @@ async function titleScenario(brian: Page, phil: Page): Promise<void> {
   check("48 without the change, Phil sees no title", !(await phil.text()).includes(TITLE));
 }
 
+/** Scenario 49. Brian and Phil follow each other, and facetcounter-test follows both. `picture` is a file of several megabytes. */
+async function privateImageScenario(facet: Page, brian: Page, phil: Page, picture: string): Promise<void> {
+  await scenario(49, "Phil sends Brian a picture");
+  const [WORDS, CHANGED, SHOWS] = ["the one from the workshop", "the one from the workshop, on Friday", "a bench"];
+  for (const page of [facet, brian, phil]) await page.press("Posts");
+  const image = (words: string) => `${item(words)}?.querySelector("img")`;
+  const drawn = (words: string) => `${image(words)}?.naturalWidth > 0 && ${image(words)}.alt === ${js(SHOWS)}`;
+
+  await phil.look();
+  await phil.choose(picture);
+  await phil.type(description(0), SHOWS);
+  await phil.type(POST, WORDS);
+  await phil.click(option("Private", COMPOSE), "the choice of a private post");
+  await phil.click(option("brianKantor", COMPOSE), "the box for Brian");
+  check(
+    "49 the box to write in says what becomes of a large image, and what anyone can see of it",
+    await phil.eval<boolean>(
+      `["an image over 500 KB is made smaller", "Anyone can see that the image is there"].every((t) => ${COMPOSE}.innerText.includes(t))`,
+    ),
+  );
+  await phil.press("Post", COMPOSE);
+  await phil.until(drawn(WORDS), "the picture in the post");
+  await phil.until(
+    `${SUMMARY}.includes("2 changes") && ${UNPUBLISHED}.includes("new a private item") && ${UNPUBLISHED}.includes("new a private file")`,
+    "the post and its picture to publish",
+  );
+  const listed = await phil.eval<string>(UNPUBLISHED);
+  check("49 the list says nothing of what they hold", !listed.includes(WORDS) && !listed.includes(SHOWS));
+  await phil.publish();
+
+  await brian.fetchAll();
+  await brian.look();
+  await brian.until(drawn(WORDS), "Phil's picture");
+  const address = await brian.eval<string>(`new URL(${image(WORDS)}.src).pathname`);
+  const size = await brian.eval<number>(`fetch(${js(address)}).then((r) => r.blob()).then((b) => b.size)`);
+  check("49 Brian sees the picture, made smaller", size <= 500_000 && size < fs.statSync(picture).size);
+
+  await facet.fetchAll();
+  check("49 facetcounter-test does not see the post", !(await facet.feed()).includes(WORDS));
+  check(
+    "49 facetcounter-test cannot open the picture, also with its whole address",
+    (await facet.eval<number>(`fetch(${js(address)}).then((r) => r.status)`)) === 404,
+  );
+
+  await phil.look();
+  await phil.press("Edit", item(WORDS));
+  const text = await phil.value(EDIT);
+  await phil.type(EDIT, text.replace(WORDS, CHANGED));
+  await phil.press("Save");
+  await phil.until(drawn(CHANGED), "the picture in the edited post");
+  await phil.until(
+    `${SUMMARY}.includes("1 change ") && !${UNPUBLISHED}.includes("a private file")`,
+    "the new version to publish, and no new file",
+  );
+  await phil.publish();
+  await brian.fetchAll();
+  await brian.look();
+  await brian.until(drawn(CHANGED), "the picture in the edited post");
+  check("49 Brian still sees the picture after an edit", true);
+}
+
 /** Scenario 54. facetcounter-test is in at least one group. `setUpAgain` starts nntp2 with their key and nothing else. */
 async function memoryScenario(facet: Page, setUpAgain: () => Promise<Page>): Promise<void> {
   await scenario(54, "facetcounter-test sets nntp2 up again");
@@ -2613,7 +2679,7 @@ try {
   for (const page of pages) await page.sees(`branch ${branch}`);
   const [phil, brian, facet] = pages.toReversed() as [Page, Page, Page?];
   const lines = await firstScenarios(pages, brian, phil);
-  if (facet !== undefined) await laterScenarios(facet, brian, phil, lines, writeFiles(temp), restart, setUpAgain);
+  if (facet !== undefined) await laterScenarios(facet, brian, phil, lines, await writeFiles(temp), restart, setUpAgain);
   // The last scenario ends here. The errors in the pages are of the whole run.
   log.end(await everyonesCalls());
   for (const page of pages)

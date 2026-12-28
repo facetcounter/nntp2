@@ -34,7 +34,8 @@ const THREE = group(
   { warnings: ["Someone could not be read."] },
 );
 const THREE_NAME = "brianKantor (as phil follows them) and phil";
-const WARNING = /^Only the people you chose can open this\./;
+/** The whole of it: a message has no images, so nothing is said of them. */
+const WARNING = /^Only the people you chose can open this\..*They can also copy it\.$/;
 
 const scrolled = vi.fn();
 beforeEach(() => {

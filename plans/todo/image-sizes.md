@@ -79,9 +79,9 @@ the format changes.
    5,000,000 bytes each, before the first feed shows. A size from a file
    that fails its check is harmless: `file get` still refuses the file, and
    the page shows the description.
-4. For a sealed file, which [private-images](../ready/private-images.md)
-   adds, it opens the file with the reader function that plan puts in
-   `src/tree.ts` and takes the size from the opened bytes. The whole file has
+4. For a sealed file, which [private-images](../done/private-images.md)
+   added, it opens the file with `readSealedFileOf` in `src/tree.ts` and takes
+   the size from the opened bytes. The whole file has
    to be read and decrypted, which is 524,336 bytes for nearly all of them.
    Only the size is kept, in memory. It is never written to a file or a log.
 5. It remembers the answer for the life of the process, under the item's key
@@ -136,12 +136,11 @@ the format changes.
 
 ### Beside private-images
 
-`private-images` is built in two parts: first the core and the format, then
-the app. This plan needs the core, for sealed files. It does not need the app
-part, and the two can be built side by side. Both change
-`app/web/Markdown.ts`, where that part gives the address of a sealed file its
-item. This plan looks a size up by whatever address `imageUrl` gives, so it
-works with either.
+[private-images](../done/private-images.md) is built, also in the app. `imageUrl`
+in `app/web/Markdown.ts` takes everything that `Markdown` was given but the text,
+and the address it gives for a sealed file ends in the version of the item,
+`/<contentid>/<version>`. Look a size up by the whole address that `imageUrl`
+gives, so that a plain file and a sealed one work alike.
 
 ## Steps
 

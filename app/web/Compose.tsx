@@ -1,17 +1,17 @@
 import { useId, useRef } from "react";
-import { MAX_IMAGES } from "../../src/image.ts";
+import { MAX_IMAGES, sizeText } from "../../src/image.ts";
 import { moveFocus } from "./focus.ts";
 import { AddImage, Chosen } from "./Images.tsx";
 import { LinkFinder, LinkHint } from "./LinkFinder.tsx";
 import { ChooseReaders, PrivateReaders } from "./Readers.tsx";
-import { useAtOnce } from "./queries.ts";
+import { useAtOnce, useStatus } from "./queries.ts";
 import { type Draft, useCompose } from "./useCompose.ts";
 import { useLinkFinder } from "./useLinkFinder.ts";
+import { PAGES } from "./usePage.ts";
 import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Hint } from "./ui/Hint.tsx";
-import { Notice } from "./ui/Notice.tsx";
 import { Section } from "./ui/Section.tsx";
 
 /** What pressing the button that saves does, which depends on whether what is written is published at once. */
@@ -22,6 +22,18 @@ export function WhatItDoes() {
       {atOnce
         ? "Signed, saved and published at once."
         : 'Signed and saved. Nothing is published until you press "Publish".'}
+    </Hint>
+  );
+}
+
+/** Beside the images of a private post: a large one is not kept as it was chosen. */
+function PrivateImages() {
+  const { data: status } = useStatus();
+  if (status === undefined) return null;
+  return (
+    <Hint>
+      In a private post, an image over {sizeText(status.privateImageBytes)} is made smaller, and loses detail,
+      transparency and any animation. You can change the size under <a href={PAGES.preferences}>Settings</a>.
     </Hint>
   );
 }
@@ -76,18 +88,14 @@ export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Dra
             onRemove={() => post.dropImage(image.id)}
           />
         ))}
-        <Notice kind="waits">
-          {post.privateImages && "A private post cannot have images yet. Remove them, or make it public."}
-        </Notice>
+        {readers.isPrivate && images.length > 0 && <PrivateImages />}
         <ErrorText error={post.error} />
         <Actions>
           <Button ref={button} type="submit" busy={post.saving} waiting="Saving…" disabled={!post.canSend}>
             Post
           </Button>
           <ChooseReaders readers={readers} disabled={post.saving} />
-          {images.length < MAX_IMAGES && !readers.isPrivate && (
-            <AddImage onAdd={post.addImage} disabled={post.saving} />
-          )}
+          {images.length < MAX_IMAGES && <AddImage onAdd={post.addImage} disabled={post.saving} />}
           <LinkFinder finder={finder} disabled={post.saving} />
           <WhatItDoes />
         </Actions>

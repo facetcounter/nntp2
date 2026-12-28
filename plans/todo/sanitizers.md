@@ -221,7 +221,7 @@ None of these amounts is tested against real use.
    meets one runs the gate again, and shows its result in place of words of its
    own: a removal that keeps a file because of such an item, and a publish that
    finds a sealed file that only such an item could use. The user decided this
-   on 2026-12-27, about [private-images](../ready/private-images.md). Until the
+   on 2026-12-27, about [private-images](../done/private-images.md). Until the
    gate is built, `unusedProblem` in `src/own/publish.ts` stands in for it with
    words of its own, and the gate replaces those.
 

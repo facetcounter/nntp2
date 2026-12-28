@@ -6,7 +6,7 @@
  * Takes every path as an argument. See `src/config.ts` for where they are.
  */
 import { localSetting, setLocalSetting } from "../git.ts";
-import { MAX_IMAGE_BYTES } from "../image.ts";
+import { isPrivateImageLimit, LEAST_PRIVATE_IMAGE_BYTES, MAX_IMAGE_BYTES, PRIVATE_IMAGE_BYTES } from "../image.ts";
 import type { Publishes } from "../views.ts";
 import { changing } from "./lock.ts";
 
@@ -22,14 +22,6 @@ export const setPublishesWhen = (meDir: string, when: Publishes): Promise<void> 
   changing(meDir, () => setLocalSetting(meDir, SETTING, when === AT_ONCE ? when : undefined));
 
 const IMAGE_SETTING = "nntp2.privateImageBytes";
-/** The most bytes of an image in a private post, when the user chose nothing. */
-export const PRIVATE_IMAGE_BYTES = 500_000;
-/** The least that they can choose. A smaller image makes no smaller sealed file. */
-const LEAST_PRIVATE_IMAGE_BYTES = 262_144;
-
-/** Whether `bytes` can be the limit for an image in a private post. */
-export const isPrivateImageLimit = (bytes: number): boolean =>
-  Number.isInteger(bytes) && bytes >= LEAST_PRIVATE_IMAGE_BYTES && bytes <= MAX_IMAGE_BYTES;
 
 /** What the limits of that limit are, for a message. */
 export const PRIVATE_IMAGE_LIMITS = `a whole number from ${LEAST_PRIVATE_IMAGE_BYTES} to ${MAX_IMAGE_BYTES}`;

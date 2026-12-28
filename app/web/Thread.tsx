@@ -167,6 +167,7 @@ export function Item(props: {
           <Markdown
             text={item.text}
             files={item.files}
+            version={item.key.slice(item.author.length + 1)}
             tags={item.tags}
             {...(item.links === undefined ? {} : { links: item.links })}
             {...(item.ghost ? {} : { author: item.author })}

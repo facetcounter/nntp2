@@ -1,6 +1,6 @@
 # One image scaler
 
-Make an image smaller in one place. [private-images](../ready/private-images.md)
+Make an image smaller in one place. [private-images](../done/private-images.md)
 adds a scaler to the tool, for an image over the user's limit in a private
 post. "Make it smaller" in the app, for an image over 5,000,000 bytes, still
 draws on a canvas in the page, which no test can run and which gives other

@@ -1,6 +1,7 @@
-/** The preferences page: how the app behaves, and when it publishes. */
+/** The preferences page: how the app behaves, when it publishes, and how large a private image is. */
 import { Questions } from "./AskFirst.tsx";
 import { Look } from "./Look.tsx";
+import { PrivateImageSize } from "./PrivateImageSize.tsx";
 import { useMemory } from "./queries.ts";
 import { WhenPulled } from "./PullToFetch.tsx";
 import { PAGES } from "./usePage.ts";
@@ -20,7 +21,7 @@ export function Preferences({ ready }: { ready: boolean }) {
       <Section label="Settings">
         <Hint>
           {ready
-            ? "A change takes effect at once. Your choices are in your private memory, a file in your repository that only you can open, and go out with your next publish. When to publish is kept on this computer."
+            ? "A change takes effect at once. Your choices are in your private memory, a file in your repository that only you can open, and go out with your next publish. When to publish, and the largest image in a private post, are kept on this computer."
             : "A change takes effect at once. This browser keeps your choices until you are set up."}
         </Hint>
         <ErrorText error={error} />
@@ -30,6 +31,9 @@ export function Preferences({ ready }: { ready: boolean }) {
           <>
             <Section label="Publishing" level={3}>
               <WhenToPublish />
+            </Section>
+            <Section label="Private posts" level={3}>
+              <PrivateImageSize />
             </Section>
             <Section label="Questions" level={3}>
               <Questions />

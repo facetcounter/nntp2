@@ -117,6 +117,8 @@ test("the form opens from its button, says why someone cannot vote, and is acces
   expect(screen.getByRole("radio", { name: "Everyone" })).toHaveProperty("checked", true);
   await user.click(screen.getByRole("radio", { name: "Only the voters" }));
   expect(screen.getByRole("checkbox", { name: "phil" }).matches(":disabled")).toBe(true);
+  const warning = screen.getByText(/^Only the people you chose can open this/);
+  expect(warning.textContent, "a vote has no images").not.toMatch(/image/);
   await expectAccessible(container);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Start a vote" }));

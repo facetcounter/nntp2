@@ -52,6 +52,15 @@ test("each other question that was turned off is turned on again here", async ()
   ]);
 });
 
+test("how large an image in a private post may be is chosen here, once the user is set up", async () => {
+  location.hash = "#/preferences";
+  serve();
+  show(<App />);
+  const heading = await screen.findByRole("heading", { name: "Private posts" });
+  const list = await screen.findByRole("combobox", { name: "Largest image in a private post" });
+  expect(heading.closest("section")!.contains(list)).toBe(true);
+});
+
 test("it says what is wrong with the private memory, and a change asks before the file is replaced", async () => {
   const problem = "Your private memory cannot be used: it does not open with your key.";
   serve({ memory: { memory: {}, problem } });
