@@ -25,7 +25,7 @@ real. It changes no code: fixing comes after the user has seen the list.
    [format](../../../docs/format.md), and every skill that the table in
    [.claude/skills/README.md](../README.md) gives for a file in the review.
    Read each `SKILL.md` whole. A description does not hold the rules.
-3. Read the plan in `plans/done/` for the work. Its "Design" says what was
+3. Read the plan in `docs/plans/done/` for the work. Its "Design" says what was
    promised, and its "Result" is a claim to test. So is a comment, and so is
    the name of a test.
 4. Review in a session that did not write the code. The one that wrote it
@@ -160,6 +160,6 @@ it, and the app has to match both.
    [plans skill](../plans/SKILL.md) says how to mark its issue.
 4. Fix nothing until the user has chosen what to fix. Each fix then has a test
    that fails without it. One that is not fixed yet gets a file in
-   `issues/open/`, as the [plans skill](../plans/SKILL.md) says.
+   `docs/issues/open/`, as the [plans skill](../plans/SKILL.md) says.
 5. When the same fault could be made again, propose the rule that would have
    prevented it, and the skill it belongs in.

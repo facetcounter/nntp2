@@ -1,15 +1,15 @@
 ---
 name: plans
-description: Read this when you add, plan, start or finish a piece of work, write down something that is wrong, or touch anything in `plans/` or `issues/`.
+description: Read this when you add, plan, start or finish a piece of work, write down something that is wrong, or touch anything in `docs/plans/` or `docs/issues/`.
 ---
 
 # Plans
 
-Work that is not done yet lives in `plans/`, one file per piece of work. The
+Work that is not done yet lives in `docs/plans/`, one file per piece of work. The
 folder a file is in says how far along it is.
 
 ```
-plans/
+docs/plans/
   todo/     stubs: work we know we want, not yet thought through
   ready/    implementable plans: someone could build it from the file alone
   reviews/  reviews needed: work that only checks what is built or designed
@@ -33,7 +33,7 @@ plans/
 
 1. When a plan cannot be built until another is, put a line straight under
    its title: `After: front-end-state, verbs`. Then
-   `grep -r '^After:' plans/` shows the order, and nobody has to read every
+   `grep -r '^After:' docs/plans/` shows the order, and nobody has to read every
    plan to find it.
 2. Name each plan by its file name, with no link and no `.md`. The name
    stays when the file moves between folders, and a link would break.
@@ -41,7 +41,7 @@ plans/
    order would make this plan wrong or impossible. Do not name a plan this
    one only mentions, or one that is merely better done first.
 4. Say why in the plan's own text, as
-   [themes](../../../plans/done/themes.md) does. The line says what, and the
+   [themes](../../../docs/plans/done/themes.md) does. The line says what, and the
    reader still needs the reason.
 5. Leave the line out when a plan waits on nothing. A stub and a ready plan
    both take the line, and either can name a plan in either folder.
@@ -88,7 +88,7 @@ in `todo/`.
    a format that cannot change after it is published. That is what decides
    which review to do first.
 
-## An issue, in `issues/open/`
+## An issue, in `docs/issues/open/`
 
 An issue says that something which is built does the wrong thing. New work is
 a stub or a plan, and never an issue. The roadmap does not show issues.
@@ -108,9 +108,9 @@ a stub or a plan, and never an issue. The roadmap does not show issues.
    user, whatever its level. Leave the file, and the plan it names, out of
    every commit until the fix is in the same pull request. This repository is
    public. An accident that nobody else can cause is not held, so that users
-   are warned. `grep -rl '^Hold:' issues/` lists those that are.
+   are warned. `grep -rl '^Hold:' docs/issues/` lists those that are.
 6. Fix it on a branch with a test that fails without the fix. In the same
-   commit, move the file to `issues/fixed/` with `git mv`, take out the
+   commit, move the file to `docs/issues/fixed/` with `git mv`, take out the
    `Hold:` line, and add a "Result" that says what was changed. One that turns
    out to be wrong is deleted.
 

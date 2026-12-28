@@ -217,4 +217,4 @@ about themes and words.
 ## Not built yet
 
 1. All text is English, written in the markup:
-   [localization](../../../plans/todo/localization.md).
+   [localization](../../../docs/plans/todo/localization.md).
