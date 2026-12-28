@@ -1,7 +1,5 @@
 # Private events
 
-After: private-images
-
 ## Goal
 
 An event can be for a list of people that its author chooses. Only they can
@@ -40,7 +38,8 @@ The user decided these. 4 to 12 are from 2026-12-27.
 8. Everyone invited learns who else is, and where each of them publishes. The
    app says so before the event is signed. Decision 3 needs it: an answer is in
    the repository of whoever gave it.
-9. A private event can have images, so this plan waits for `private-images`.
+9. A private event can have images, which [private-images](../done/private-images.md)
+   built for posts.
 10. An event of an offer is always public, as now. `private-offers` decides
     what an offer for a list of people does with its events.
 11. When the app lacks the encryption key of someone invited, an answer goes to
@@ -124,8 +123,8 @@ counts no answer.
 4. The text is refused when it has a link to an item, as in anything private.
 5. Its images are sealed as those of a private post are, with the same limit
    and the same scaling, in `writeOwnPost`.
-6. The command prints `PRIVATE_WARNING` and a new `EVENT_PEOPLE_NOTE` before
-   it signs: "Everyone you invite sees who else is invited, who is coming, and
+6. The command prints `PRIVATE_WARNING`, `PRIVATE_IMAGES_NOTE`, because an event
+   can have images, and a new `EVENT_PEOPLE_NOTE` before it signs: "Everyone you invite sees who else is invited, who is coming, and
    where each of you publishes. Their computers read the repositories of the
    others, and that tells their hosts."
 
@@ -211,7 +210,8 @@ an event with no second version of any.
 1. "New event" has the choice "Public" or "Private" that a post has. With
    "Private" it lists the connections, each with a box. One who cannot be
    invited cannot be ticked, and the reason is beside the name, as in "New
-   message". Under the list are `PRIVATE_WARNING` and `EVENT_PEOPLE_NOTE`.
+   message". Under the list are `PRIVATE_WARNING`, `PRIVATE_IMAGES_NOTE` and
+   `EVENT_PEOPLE_NOTE`.
 2. "Publish event" cannot be pressed while "Private" is chosen and nobody is
    ticked.
 3. The box for a date of an offer has no such choice.

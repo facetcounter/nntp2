@@ -56,7 +56,9 @@ test("choosing at once asks, with what waits and what it means, and only yes cho
   const { user, container } = await draw();
   await user.click(radio("At once"));
   expect(dialog().getByRole("region", { name: "Public" }).textContent).toMatch(/items\/1.*Publishing is permanent/);
-  expect(dialog().getByRole("region", { name: "Private" }).textContent).toMatch(/items\/2.*Only the people you chose/);
+  expect(dialog().getByRole("region", { name: "Private" }).textContent).toMatch(
+    /items\/2.*Only the people you chose.*An image in it is encrypted/,
+  );
   expect(dialog().getByText(/^From now on, everything you do here is published at once/)).toBeDefined();
   expect(dialog().getByText(/^The time of each thing you do can be seen by anyone/)).toBeDefined();
   expect(dialog().getAllByRole("button")[0]!.textContent, "the first button gets the focus").toBe("Cancel");

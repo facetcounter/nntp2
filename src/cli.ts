@@ -30,6 +30,7 @@ import {
   groupName,
   INDEX_NOTE,
   personName,
+  PRIVATE_IMAGES_NOTE,
   PRIVATE_WARNING,
   VOTE_WARNING,
   PROFILE_PUBLIC,
@@ -522,7 +523,10 @@ const isPublished = (state: PublishState) =>
   state.changes.length === 0 && state.unpushed === 0 && state.moving?.behind !== true && !state.olderCopies;
 
 /** The warning of each section of what is not published. */
-const WARNINGS: Readonly<Record<Section, string>> = { public: WARNING, private: PRIVATE_WARNING };
+const WARNINGS: Readonly<Record<Section, string>> = {
+  public: WARNING,
+  private: `${PRIVATE_WARNING} ${PRIVATE_IMAGES_NOTE}`,
+};
 
 /**
  * Prints what is not published, the public and the private apart, and what to
@@ -1628,7 +1632,7 @@ const COMMANDS: readonly Command[] = [
       );
       const isPrivate = onlyMe === true || to.length > 0;
       // Before anything is typed or signed. With --json, what is printed is for a program.
-      if (isPrivate && !json) say(`${PRIVATE_WARNING}\n`);
+      if (isPrivate && !json) say(`${PRIVATE_WARNING} ${PRIVATE_IMAGES_NOTE}\n`);
       return withText(postCreate, { title, images, to, private: isPrivate }, message);
     },
     print: saySigned,

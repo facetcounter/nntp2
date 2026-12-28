@@ -84,7 +84,7 @@ export const VERBS: readonly Verb[] = [
     name: "repository set",
     changes: true,
     context: "publishing",
-    does: "Chooses when what you write is published: when you say so, or at once, as you write it. At once asks one time, because it is a yes to every publish after it, and because anyone can then see when you do each thing.",
+    does: "Chooses when what you write is published: when you say so, or at once, as you write it. At once asks one time, because it is a yes to every publish after it, and because anyone can then see when you do each thing. It also chooses how large an image in a private post may be: a larger one is made smaller.",
   },
   {
     name: "repository move",
@@ -242,7 +242,7 @@ export const VERBS: readonly Verb[] = [
     name: "post create",
     changes: true,
     context: "signing",
-    does: "Signs a new post, with a title if you like and up to four images. Nothing is published until you publish, unless you chose to publish at once.",
+    does: "Signs a new post, with a title if you like and up to four images. For one connection or a few, or for you alone, the post and its images are encrypted, and anyone can still see that they are there and roughly how large. Nothing is published until you publish, unless you chose to publish at once.",
   },
   {
     name: "photo create",
@@ -392,13 +392,13 @@ export const VERBS: readonly Verb[] = [
     name: "file get",
     changes: false,
     context: "reading",
-    does: "Reads an image from someone's tree, after checking that it is the file its author's post names.",
+    does: "Reads an image from someone's tree, after checking that it is the file its author's post names. An image in a private post opens only if you can open that post, so it needs to know which post shows it.",
   },
   {
     name: "file remove",
     changes: true,
     context: "removing",
-    does: "Deletes an image from your tree that no post of yours uses, such as one left by a save that was cut short.",
+    does: "Deletes an image, or an encrypted file, from your tree that no post of yours uses, such as one left by a save that was cut short.",
   },
   {
     name: "app show",

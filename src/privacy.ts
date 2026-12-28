@@ -15,11 +15,14 @@ import type {
   TrustmarkView,
 } from "./views.ts";
 
-/** Shown before a private post is signed, and before one is published. */
+/** Shown before anything private is signed, and before it is published. */
 export const PRIVATE_WARNING =
   "Only the people you chose can open this. It stays encrypted in public for good. " +
-  "If one of their keys ever leaks, it can be read. They can also copy it. " +
-  "An image in a post is encrypted too. Anyone can see that it is there, and roughly how large it is.";
+  "If one of their keys ever leaks, it can be read. They can also copy it.";
+
+/** Shown after `PRIVATE_WARNING` where what is private can have images, and before any of it is published. */
+export const PRIVATE_IMAGES_NOTE =
+  "An image in it is encrypted too. Anyone can see that the image is there, and roughly how large it is.";
 
 /** Shown before a vote is signed. Others keep proof of a vote on purpose: see the content skill. */
 /** Said when a motion is removed, and before. */

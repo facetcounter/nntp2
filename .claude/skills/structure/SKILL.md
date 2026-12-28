@@ -65,7 +65,8 @@ nntp2 is in alpha.
    it.
 10. A choice that the app and the commands both follow, and that may differ on
    another computer, is in git's own settings for `me/`, under `nntp2.`.
-   `nntp2.publish`, which `src/own/choice.ts` reads and writes, is the only one.
+   There are two, which `src/own/choice.ts` reads and writes: `nntp2.publish`,
+   and `nntp2.privateImageBytes`, the most bytes of an image in a private post.
    Where the files go on a static host is there too, on the remote `origin`.
    It is never published, and a change needs no restart. Not in
    `config/local.json`, which the tools only read. One that only the page

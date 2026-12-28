@@ -489,3 +489,43 @@ then.
 4. sharp has installed with `npm ci`, and scaled a picture, on Windows, on
    macOS and on Linux.
 5. `npm run check` passes.
+
+## Result
+
+Built in the two stages that "Steps" gives: stage 1a, merged as #202, and stage
+1b, on `private-images-app`. There is no new value for `nntp2`.
+
+| Part | Files |
+|------|-------|
+| Sealing | `src/seal.ts`, `src/image.ts` |
+| Reading | `src/item.ts`, `src/tree.ts`, `src/indexfile.ts`, `src/staticcopy.ts`, `src/verbs/file.ts`, `app/api.ts` |
+| Writing and scaling | `src/own/items.ts`, `src/own/scale.ts`, `src/verbs/post.ts` |
+| The limit | `src/own/choice.ts`, `src/verbs/repository.ts`, `src/cli.ts`, `app/web/PrivateImageSize.tsx` |
+| Publishing | `src/own/publish.ts`, `src/privacy.ts`, `app/web/Publish.tsx` |
+| The page | `app/web/Markdown.ts`, `app/web/Thread.tsx`, `app/web/Compose.tsx`, `app/web/useCompose.ts`, `app/web/Preferences.tsx` |
+| Tests | `test/sealedfile.test.ts`, `test/scale.test.ts`, `test/formats/1/`, cases in `test/privateposts.test.ts` and `test/verbs.test.ts`, the tests beside the files of the page, and scenario 49 of the walkthrough |
+
+What differs from the plan, or that it left open:
+
+1. The address of an image in a private post has the item in the path, as
+   `/api/file/get/<author>/<name>/<contentid>/<version>`, like the rest of the
+   input of `file get`.
+2. "Settings" offers five sizes, from 262,144 bytes to 5,000,000, and the one
+   that is set now when it is another. The command takes any whole number
+   between them. A list needs no "Save" and cannot hold a wrong number.
+3. A new limit is not followed by a publish in the app, also with "at once"
+   chosen, because it changes nothing that the user wrote.
+4. The question before an unused private file is removed says that a copy of it
+   cannot be opened, in place of advising to copy it: only the post had its key.
+5. What is said about images is a constant of its own, `PRIVATE_IMAGES_NOTE`, and
+   not in `PRIVATE_WARNING`. It shows where a private post is written and before a
+   publish, and not before a message, the title of a group or a vote, which have
+   no images.
+6. The tests of `scaleImage` ran on Windows, macOS and Linux in run 52165053749
+   of the Check workflow, on commit b804bde of `private-images`. They passed on
+   all three. The run failed on Windows for other tests, which
+   [windows-test-failures](../../issues/open/windows-test-failures.md) lists.
+7. Scenario 49 was written and not run with this stage.
+
+The plan [sanitizers](../todo/sanitizers.md) has what is left for later: a
+"Remove" for a private item that does not open.

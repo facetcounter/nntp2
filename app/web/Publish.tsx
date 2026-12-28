@@ -1,11 +1,13 @@
 import { useId, useState } from "react";
 import { flushSync } from "react-dom";
+import { SEALED_NAME } from "../../src/image.ts";
 import {
   AT_ONCE_NOTES,
   BECOMES,
   DISCARD_NOTE,
   DISCARD_UNSURE,
   INDEX_NOTE,
+  PRIVATE_IMAGES_NOTE,
   PRIVATE_WARNING,
   type Section,
   sectionOf,
@@ -268,7 +270,7 @@ export const WARNINGS: Readonly<Record<Section, string>> = {
   public:
     "Publishing is permanent. Anyone can copy what you publish, and you cannot take those copies back. Removing " +
     "something later only changes what your own repository serves from then on.",
-  private: PRIVATE_WARNING,
+  private: `${PRIVATE_WARNING} ${PRIVATE_IMAGES_NOTE}`,
 };
 
 /**
@@ -440,6 +442,25 @@ function alsoPublishes(section: Section, { changes, unpushed }: SectionState): s
   return `Also publishes ${n} ${section} change${n === 1 ? "" : "s"}.`;
 }
 
+const UNREADABLE = {
+  title: "Remove this file?",
+  why: "This post, reply or reaction of yours cannot be read. That happens when it is cut short while it is saved, or when its file is changed by hand.",
+  keep: "If you want to keep any of the text, copy it from the file first. It is in your content repository:",
+};
+/** What a file in `files/` that no post uses is called, and what to know before it goes. */
+const UNUSED = {
+  image: {
+    title: "Remove this image?",
+    why: "No post of yours uses this image. That happens when a post is cut short while it is saved.",
+    keep: "If you want to keep the image, copy the file first. It is in your content repository:",
+  },
+  sealed: {
+    title: "Remove this file?",
+    why: "No post of yours uses this file. That happens when a private post is cut short while it is saved.",
+    keep: "It is encrypted, and only the post that used it has the key, so a copy of it cannot be opened. It is in your content repository:",
+  },
+};
+
 /**
  * Asks before a file that stops a publish is removed. It may hold something
  * the user wants, which only they can see, so it says where the file is.
@@ -448,18 +469,12 @@ function ConfirmRemove({ what, onClose }: { what: Removable; onClose: () => void
   const removeItem = useRemove();
   const removeFile = useRemoveFile();
   const image = what.kind === "image";
+  // What is in a sealed file cannot be known, so nothing here calls it an image.
+  const { title, why, keep } = image ? (SEALED_NAME.test(what.ref) ? UNUSED.sealed : UNUSED.image) : UNREADABLE;
   return (
-    <Dialog title={image ? "Remove this image?" : "Remove this file?"} onClose={onClose}>
-      <p>
-        {image
-          ? "No post of yours uses this image. That happens when a post is cut short while it is saved."
-          : "This post, reply or reaction of yours cannot be read. That happens when it is cut short while it is saved, or when its file is changed by hand."}
-      </p>
-      <p>
-        {image
-          ? "If you want to keep the image, copy the file first. It is in your content repository:"
-          : "If you want to keep any of the text, copy it from the file first. It is in your content repository:"}
-      </p>
+    <Dialog title={title} onClose={onClose}>
+      <p>{why}</p>
+      <p>{keep}</p>
       <p>
         <code>{what.path}</code>
       </p>

@@ -1,6 +1,7 @@
-/** The preferences page: how the app behaves, and when it publishes. Nothing here is content, and none of it is published. */
+/** The preferences page: how the app behaves, when it publishes, and how large a private image is. Nothing here is content, and none of it is published. */
 import { Questions } from "./AskFirst.tsx";
 import { Look } from "./Look.tsx";
+import { PrivateImageSize } from "./PrivateImageSize.tsx";
 import { WhenPulled } from "./PullToFetch.tsx";
 import { PAGES } from "./usePage.ts";
 import { Act } from "./ui/Act.tsx";
@@ -20,6 +21,9 @@ export function Preferences({ ready }: { ready: boolean }) {
           <>
             <Section label="Publishing" level={3}>
               <WhenToPublish />
+            </Section>
+            <Section label="Private posts" level={3}>
+              <PrivateImageSize />
             </Section>
             <Section label="Questions" level={3}>
               <Questions />

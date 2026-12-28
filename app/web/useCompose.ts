@@ -27,8 +27,6 @@ export function useCompose(onPosted: () => void, draft?: Draft) {
   }, [ended]);
   const busy = useFeedBusy();
   const empty = text.trim() === "" && images.length === 0;
-  // Images are public files.
-  const privateImages = readers.isPrivate && images.length > 0;
   return {
     title,
     setTitle,
@@ -36,8 +34,6 @@ export function useCompose(onPosted: () => void, draft?: Draft) {
     setText,
     images,
     readers,
-    /** Whether there are images that a private post cannot have. */
-    privateImages,
     addImage: (image: ChosenImage) => setImages((all) => [...all, image]),
     /** Puts `next` in the place of the image with its id. */
     changeImage: (next: ChosenImage) => setImages((all) => all.map((i) => (i.id === next.id ? next : i))),
@@ -45,7 +41,7 @@ export function useCompose(onPosted: () => void, draft?: Draft) {
     error: post.error,
     /** Whether the post is being saved. Nothing can be typed or chosen then, or it would be lost. */
     saving: post.isPending,
-    canSend: !busy && !empty && !privateImages && images.every((i) => i.problem === undefined),
+    canSend: !busy && !empty && images.every((i) => i.problem === undefined),
     /** Does nothing while the post is being saved: its button keeps the focus, and can be pressed. */
     send: () => {
       if (sending.current) return;

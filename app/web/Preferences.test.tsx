@@ -52,6 +52,15 @@ test("each other question that was turned off is turned on again here", async ()
   ]);
 });
 
+test("how large an image in a private post may be is chosen here, once the user is set up", async () => {
+  location.hash = "#/preferences";
+  serve();
+  show(<App />);
+  const heading = await screen.findByRole("heading", { name: "Private posts" });
+  const list = await screen.findByRole("combobox", { name: "Largest image in a private post" });
+  expect(heading.closest("section")!.contains(list)).toBe(true);
+});
+
 test("a post being written is still there after a look at the page, and the feed opens again from the header", async () => {
   serve();
   const { user } = show(<App />);

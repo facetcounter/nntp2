@@ -286,6 +286,8 @@ export const api = {
   publishAtOnce: () => call<PublishState>("POST", "repository/publish", { atOnce: true }),
   /** Chooses when to publish. Publishes nothing by itself. */
   choosePublish: (choice: Choice) => call<Status>("POST", "repository/set", choice),
+  /** Chooses the most bytes of an image in a private post. A larger one is made smaller. */
+  limitPrivateImages: (privateImageBytes: number) => call<Status>("POST", "repository/set", { privateImageBytes }),
   /** Publishes your profile, and leaves everything else that waits. */
   publishProfile: () => call<PublishState>("POST", "repository/publish", { confirm: true, only: "profile" }),
   /** Puts everything back to what is published. `shown` is as for `publish`. */

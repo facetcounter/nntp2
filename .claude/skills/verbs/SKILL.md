@@ -84,7 +84,7 @@ the local app's API are two ways to call them, and a script is a third.
    `input` of such a verb also takes a number or a yes as text, as `feed search`
    does. `file get` has its input
    in the path, `/api/file/get/<public key>/<name>`, so that an `img` can name
-   it.
+   it. For an image of a private post, `/<contentid>/<version>` follows.
 7. `repository publish` must have `confirm: true` in its input, and refuses
    without, except with `atOnce: true`, as under the next rule. The route takes it from the body. The command sets it after
    `--yes` or after the user answers at the terminal. Publishing is
@@ -130,7 +130,8 @@ the local app's API are two ways to call them, and a script is a third.
       `connection pull`. The order is always that one, so that a connection that
       does not answer never holds up the user's post. `repository upgrade` is one
       of these, although it signs the profile, because it signs the posts too.
-      So is `repository set`, so that choosing "at once" sends what waits.
+      So is `repository set`, so that choosing "at once" sends what waits. In the
+      app, `useLimitPrivateImages` publishes nothing after it: a size is not content.
    3. `"nothing"` is for the rest, such as setting up and fetching.
 
    In the app, make the change with `useProfileChange` or `useContentChange` to match.

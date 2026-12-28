@@ -309,6 +309,8 @@ test("a private post being written, and one in the feed with its reply box open"
     ),
   });
   await user.click(screen.getByRole("radio", { name: "Private" }));
+  await user.upload(container.querySelector<HTMLInputElement>("[data-testid=compose] input[type=file]")!, jpeg());
+  await screen.findByText(/^In a private post, an image over 500 KB is made smaller/);
   await user.click(press("Reply"));
   expect(screen.getByRole("checkbox", { name: "brian" }).matches(":disabled")).toBe(true);
   await expectAccessible(container);

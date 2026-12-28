@@ -513,7 +513,7 @@ test("post create --to and --private warn first, and publish shows public and pr
   const run = (...args: string[]) => nntp2With(user.me, connections, ...args);
   assert.equal(run("connection", "create", phil.url).status, 0);
 
-  const WARNING = /Only the people you chose can open this/;
+  const WARNING = /Only the people you chose can open this.*An image in it is encrypted too/;
   const post = run("post", "create", "--to", "philLapsley", "--title", "Dinner", "-m", "At eight");
   assert.equal(post.status, 0, post.err);
   assert.match(post.out, WARNING);

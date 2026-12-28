@@ -102,7 +102,7 @@ test("the first message of yours in a group asks, also when it is a title", asyn
   await user.click(heading("philLapsley"));
   await user.keyboard(`${TITLE}{Enter}`);
   const dialog = () => within(screen.getByRole("dialog", { name: "Send your first message here?" }));
-  expect(dialog().getByText(/^Only the people you chose can open this/)).toBeDefined();
+  expect(dialog().getByText(/^Only the people you chose can open this.*They can also copy it\.$/)).toBeDefined();
   expect(dialog().getByText(/^Everyone in a group learns/)).toBeDefined();
   await user.click(dialog().getByRole("button", { name: "Cancel" }));
   expect(api.setTitle).not.toHaveBeenCalled();

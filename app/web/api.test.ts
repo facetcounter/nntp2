@@ -26,6 +26,7 @@ test.each([
   ["publish", () => api.publish("seen"), "repository/publish", { confirm: true, shown: "seen" }],
   ["publishProfile", () => api.publishProfile(), "repository/publish", { confirm: true, only: "profile" }],
   ["discard", () => api.discard("seen"), "repository/discard", { confirm: true, shown: "seen" }],
+  ["limitPrivateImages", () => api.limitPrivateImages(1_000_000), "repository/set", { privateImageBytes: 1_000_000 }],
   ["disconnect", () => api.disconnect("brian"), "connection/remove", { name: "brian" }],
 ])("%s sends all that the server needs", async (_, send, route, body) => {
   fetched.mockResolvedValue(Response.json({}));

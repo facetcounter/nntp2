@@ -151,8 +151,8 @@ not supported.
    `--with` needs at least one other person.
 3. The text is refused when it has a link to an item. Its images are sealed as
    those of a private post are.
-4. The command prints `PRIVATE_WARNING` and a new `OFFER_PEOPLE_NOTE` before it
-   signs: "Everyone you choose sees who else can read this offer, who is
+4. The command prints `PRIVATE_WARNING`, `PRIVATE_IMAGES_NOTE` and a new
+   `OFFER_PEOPLE_NOTE` before it signs: "Everyone you choose sees who else can read this offer, who is
    interested, and where each of you publishes. Their computers read the
    repositories of the others, and that tells their hosts."
 
@@ -179,7 +179,8 @@ not supported.
 2. The people come from the offer, so `--with` and `--offer` together stay
    refused. It does not ask whether each person still follows the user. It is
    refused, with a name, when the key of one is not at hand.
-3. It prints `PRIVATE_WARNING` and `EVENT_PEOPLE_NOTE` first.
+3. It prints `PRIVATE_WARNING`, `PRIVATE_IMAGES_NOTE` and `EVENT_PEOPLE_NOTE`
+   first.
 4. After that it is a private event as any other: answers, replies, cancelling,
    and whom to read are as private-events has them. Its strangers are read
    until 30 days after it is over, also when the offer has ended.
@@ -245,8 +246,8 @@ not supported.
 
 1. "New offer" has the choice "Public" or "Private", and with "Private" the list
    of people that "New event" has, with the reason beside each who cannot be
-   chosen. Under it are `PRIVATE_WARNING` and `OFFER_PEOPLE_NOTE`. "Offer"
-   cannot be pressed while nobody is ticked. The link finder is off.
+   chosen. Under it are `PRIVATE_WARNING`, `PRIVATE_IMAGES_NOTE` and
+   `OFFER_PEOPLE_NOTE`. "Offer" cannot be pressed while nobody is ticked. The link finder is off.
 2. The page of a group that is read has "New offer" beside "New event". It opens
    `#/offers/with/<group id>` with "Private" chosen and the people ticked who
    can be, and names the others. The rest is as for "New event": the page takes

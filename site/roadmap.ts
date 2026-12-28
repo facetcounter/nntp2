@@ -90,6 +90,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "place-missing-connection-replies": "Writing and reading",
 
   "private-posts": "Privacy",
+  "private-images": "Privacy",
   "private-posts-review": "Privacy",
   signal: "Privacy",
   "encryption-explainers": "Privacy",

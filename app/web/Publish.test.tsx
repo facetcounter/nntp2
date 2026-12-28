@@ -309,8 +309,19 @@ describe("a file that stops a publish", () => {
     path: "files/b.png",
     sent: "yes",
   } as const;
+  const SEALED = `${"c".repeat(64)}.sealed`;
+  const secret = {
+    problem: `files/${SEALED}: not used`,
+    kind: "image",
+    ref: SEALED,
+    path: `files/${SEALED}`,
+    sent: "yes",
+  } as const;
   const other = "A secret is in the folder.";
-  const stopped = unpublished({ problems: [item.problem, other, image.problem], removable: [item, image] });
+  const stopped = unpublished({
+    problems: [item.problem, other, image.problem, secret.problem],
+    removable: [item, image, secret],
+  });
   const list = () => within(screen.getByTestId("unpublished"));
   const removeButtons = () => list().getAllByRole("button", { name: "Remove" });
 
@@ -318,12 +329,13 @@ describe("a file that stops a publish", () => {
     await (await draw(stopped)).click(screen.getByTestId("publish-summary"));
     expect(
       removeButtons().map((b) => document.getElementById(b.getAttribute("aria-describedby")!)!.textContent),
-    ).toEqual([item.problem, image.problem]);
+    ).toEqual([item.problem, image.problem, secret.problem]);
   });
 
   test.each([
     ["Remove this file?", 0, item, () => vi.mocked(api.remove)],
     ["Remove this image?", 1, image, () => vi.mocked(api.removeFile)],
+    ["Remove this file?", 2, secret, () => vi.mocked(api.removeFile)],
   ] as const)("%s is asked first, and only yes removes it", async (title, at, what, call) => {
     vi.mocked(api.remove).mockResolvedValue({
       threads: [],
@@ -340,6 +352,9 @@ describe("a file that stops a publish", () => {
     const dialog = () => within(screen.getByRole("dialog", { name: title }));
     expect(dialog().getByText(what.path)).toBeDefined();
     expect(dialog().getByText(/^Copies may remain\./)).toBeDefined();
+    const words = screen.getByRole("dialog", { name: title }).textContent;
+    expect(/image/.test(words), "only of an image is it known that it is one").toBe(what === image);
+    expect(/cannot be opened/.test(words), "a copy is no use without the key").toBe(what === secret);
     expect(dialog().getAllByRole("button")[0]!.textContent, "the first button gets the focus").toBe("Cancel");
     expect(screen.getByTestId("unpublished").contains(screen.getByRole("dialog")), "the list is hidden").toBe(false);
     await user.click(dialog().getByRole("button", { name: "Cancel" }));
@@ -576,7 +591,7 @@ describe("the two questions", () => {
   const PUBLIC = `publish-without-asking ${ME} `;
   const PRIVATE = `publish-private-without-asking ${ME} `;
   const PERMANENT = /^Publishing is permanent\./;
-  const ENCRYPTED = /^Only the people you chose can open this\./;
+  const ENCRYPTED = /^Only the people you chose can open this\..*An image in it is encrypted too\./;
   const dialog = () => within(screen.getByRole("dialog", { name: "Publish" }));
   const section = (name: string) => within(dialog().getByRole("region", { name }));
 

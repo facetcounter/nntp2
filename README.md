@@ -613,7 +613,21 @@ What "private" does not do:
 4. **It does not prove who else can read it.** What the app says about who a
    post is for is its author's word.
 
-It cannot have images yet. Each reader adds about 1 KB to every post, reply and
+It can have images, and each is encrypted too, with a key that is only inside the
+post. About an image:
+
+1. **Anyone can see that it is there**: when you added it, and with which
+   private post, so also how many images that post has.
+2. **They see roughly how large it is.** An image over 500 KB is made smaller
+   first, so an encrypted one has one of two sizes: about 262 KB, or about
+   524 KB, which is what nearly every photo takes. You can choose another limit.
+   With a higher one there are more sizes, which say more.
+3. **They do not see** what it shows, what kind of image it is, its description,
+   or whether two of them are the same picture.
+4. **It stays for good**, as the post does. Everyone who reads you copies the
+   encrypted file, whether they can open it or not.
+
+A private reply, a reaction and a message have no images. Each reader adds about 1 KB to every post, reply and
 reaction, so it suits a few people and not a large group. Someone whose profile
 was signed before there were private posts cannot be chosen until they sign it
 again, which the app offers them. "Private items" in the
@@ -818,7 +832,8 @@ pictures and not to start a discussion.
    order they were posted, latest first, and a tag shows only the photos
    that have it. Someone whose
    app does not know photos yet sees one as a post with a picture.
-4. **A photo is public.** A private item cannot have an image yet.
+4. **A photo is public.** For a picture that only some people can see, write a
+   private post.
 
 "Photos" in the [format](docs/format.md#photos) has the rules.
 
@@ -851,8 +866,8 @@ post cannot say whether the thing is still there.
    The card of the offer calls them dates.
 7. **An offer can end.** You give it a last day when you write it, or switch
    it to "Not available" when you like.
-8. **An offer is public**, with who is interested in it. A private item
-   cannot have an image yet, and there are no private offers.
+8. **An offer is public**, with who is interested in it. There are no private
+   offers.
 9. **No money.** An offer is never a sale.
 
 "Offers" in the [format](docs/format.md#offers) has the rules.
@@ -1198,7 +1213,7 @@ src/message.ts   messages: their rules, which group each is in, and the order
 src/profile.ts   profiles and connections
 src/connectionline.ts a connection line as text to copy, paste and edit
 src/contrast.ts  how well one colour stands out on another, for the themes and their tests
-src/image.ts     images: their names and limits, and removing what a camera wrote in them
+src/image.ts     images: their names and limits, removing what a camera wrote in them, and encrypting one
 src/ref.ts       references
 src/links.ts     the links to items in a text, and the first words of an item for a card
 src/indexfile.ts the index: the list of everything a user publishes, with the hash of each file
@@ -1233,7 +1248,8 @@ src/own/site.ts  replacing the whole of a site with a commit, and deleting its o
 src/own/newsite.ts finding the site to publish to
 src/own/publish.ts what is not published yet, writing the index, and publishing
 src/own/discard.ts putting your content back to what you last published
-src/own/choice.ts when the user chose to publish: on demand, or at once
+src/own/choice.ts what the user chose: when to publish, and how large an image in a private post may be
+src/own/scale.ts making a picture smaller, for a private post
 src/own/move.ts  moving your repository to another address
 src/own/stopped.ts the groups you stopped reading
 src/tree.ts      reads and verifies one user's tree, or yours and your connections' (Node only)
@@ -1320,8 +1336,9 @@ nntp2 repository upgrade                       sign your older files again in th
 nntp2 repository publish [--only profile] [--yes]
                                                verify, commit and push me/
 nntp2 repository discard [--yes]               put your content back to what you last published
-nntp2 repository set --publish <at-once | on-demand> [--yes]
-                                               choose when what you write is published
+nntp2 repository set [--publish <at-once | on-demand>] [--private-image-bytes <n>] [--yes]
+                                               choose when what you write is published, or how large
+                                               an image in a private post may be
 nntp2 repository move <git-url> [--push <git-url>] [--yes]
 nntp2 repository move <files+https-url> --directory <path> [--yes]
 nntp2 repository move <files+https-url> --endpoint <url> --region <r> --bucket <b> [--prefix <p>]
@@ -1372,7 +1389,7 @@ nntp2 message create --with <who>... [-m <text>]
                                                sign a message to exactly these people
 nntp2 post create [--title <t>] [-m <text>] [--image <file> --alt <description>]...
                                                prints <public key>/<contentid>/1
-nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>]
+nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>] [--image <file> --alt <description>]...
                                                the same, for only those people, or only you
 nntp2 photo create --image <file> [--alt <description>] [-m <caption>]
                                                sign a photo: one square picture, with a caption
@@ -1412,9 +1429,9 @@ nntp2 item edit <content> [--title <t>] [-m <text>] [--ends <time, or none>] [--
 nntp2 item remove <content>[/<version>] [--yes]
                                                delete your own content, or one version of it
 nntp2 item find <public key>/<contentid>       read one item that a link names and you do not have
-nntp2 file get <public key> <name> [--out <path>]
+nntp2 file get <public key> <name> [--item <contentid>/<version>] [--out <path>]
                                                write an image from a post to stdout, or to a file
-nntp2 file remove <name>                       delete an image of yours that no post uses
+nntp2 file remove <name>                       delete an image or a private file of yours that no post uses
 nntp2 app show                                 show which version of nntp2 this is, and what is new
 nntp2 app check                                ask where nntp2 came from for a new version
 nntp2 app update [--yes]                       get the new version that app show lists
@@ -1551,6 +1568,10 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    git's own settings for `me/`. The app uses the same one, it is never
    published, and another computer has its own. Your profile publishes itself
    with either.
+   **`repository set --private-image-bytes`** is the most bytes of an image in a
+   private post: a whole number from 262144 to 5000000, and 500000 until you
+   choose. It is kept in the same way, as `nntp2.privateImageBytes`, and holds
+   for the images you add from then on.
 
    `repository upgrade` signs those again in the newest version, at the same
    paths and with the same ids, versions and times, so replies to them still
@@ -1610,8 +1631,12 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    alone is for only you. It prints what a private post does not protect before
    it signs, and afterwards names anyone who does not have you as a connection,
    because they see nothing until they add you. It refuses someone whose
-   profile has no encryption key, and images. `repository changes` and
-   `repository publish` call everything private "a private item", with no title.
+   profile has no encryption key. Each image is encrypted. One over the limit of
+   `repository set --private-image-bytes` is made smaller first, also one over
+   5 MB. It becomes a still JPEG, and so loses transparency and any animation.
+   `repository changes` and
+   `repository publish` call everything private "a private item", with no title,
+   and an encrypted image "a private file".
 7. `reply create` works as `post create` does, with one `ref` header for
    `<ref>` and no title. `<ref>` is `<public key>/<contentid>`, or with
    `/<version>` for one version. The item it names does not have to be on
@@ -1773,7 +1798,10 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     has moved. For a connection that cannot be read, it gives the ways to their
     new address. It exits 1 if something stops a fetch, and changes nothing.
 18. `file get` gives one image from your tree or a connection's, after
-    checking that it is what its name says. `file remove` deletes one of
+    checking that it is what its name says. For an image of a private post,
+    whose name ends in `.sealed`, `--item` says which post shows it, as
+    `<contentid>/<version>`. It opens the image if you can open that post.
+    `file remove` deletes one of
     yours that no post uses. It refuses while a post that cannot be read could
     be the one that uses it: remove that post first.
 19. `app show` says which commit of nntp2 is checked out and which are new at
@@ -2039,7 +2067,7 @@ The page has three parts:
    profile does not wait for "Publish": it is published by itself when you
    change it, or add or remove a connection. If that fails, the line says so
    and why, with "Try again". A post, reply or reaction of yours that cannot
-   be read, and an image that no post uses, have "Remove" beside them there. A
+   be read, and an image or a private file that no post uses, have "Remove" beside them there. A
    program that is killed while it saves a post can leave either.
 
    "Publish what you write at once", a box at the end of the line, is the same
@@ -2102,14 +2130,18 @@ computer, takes effect at once and is never published:
    first is whether "Publish" asks, with one choice for what is public and one
    for what is private. That one is for this browser alone. All of it shows once
    you are set up.
-3. **Questions.** Whether the app asks before it reads people you do not
+3. **Private posts.** "Largest image in a private post", in five sizes from
+   263 KB to 5 MB. It is 500 KB until you choose. A larger image is made smaller
+   before it is encrypted. It runs the same code as `nntp2 repository set`, which
+   takes any size in between.
+4. **Questions.** Whether the app asks before it reads people you do not
    follow, before it fetches an item that a link names, before it acknowledges
    something public, and before your first message in a group. Each of those
    questions has "Don't show this again", and the box here turns it back on.
    "When you pull the page down at its top" is "Ask each time", which is the
    choice at first, "Fetch" or "Do nothing". They are for
    this browser alone, and show once you are set up.
-4. **Profile.** A link to your profile page, where "Edit" changes your handle
+5. **Profile.** A link to your profile page, where "Edit" changes your handle
    and bio. They are published, so they are not kept here.
 
 Pressing a connection shows only the threads they are part of: those where
@@ -2126,7 +2158,8 @@ The feed:
    description. An image stays in the page until you post, so one you drop
    is never in `me/`. For an image over 5 MB, the app offers to make it
    smaller. "Private" lists your connections with a box for each, and says what
-   a private post does not protect. With nobody ticked, only you can read it.
+   a private post does not protect. Beside the images of a private post it says over
+   which size they are made smaller. With nobody ticked, only you can read it.
    "Link to an item" opens a finder under it, and so does typing `[[` in the box.
    It lists the latest eight public posts and replies that match what you type
    there, from what the page has already, and asks the server for nothing. The
@@ -2187,7 +2220,8 @@ The feed:
    render, or is over 50,000 characters, is shown as it was typed. HTML in it
    is shown as text. An image
    in the post is shown from the copy on your machine, after checking that it
-   is what the author signed. An image on another site is a link and is not
+   is what the author signed. One in a private post is opened by the app's server,
+   which keeps its key and writes the opened image nowhere. An image on another site is a link and is not
    loaded, because loading it would tell that site who is reading. Only web and mail addresses become links.
    A tag that the author wrote, such as `#bread`, is a link to the page of that
    tag. A tag of the item that nothing in its text links to is in a line under
@@ -2780,7 +2814,9 @@ the format is free for anyone to build.
    authors, as their [NOTICE](.claude/skills/web-platform/guides/NOTICE.md)
    says. The colours of the themes are from the projects that
    [app/web/themes/NOTICE.md](app/web/themes/NOTICE.md) names. Each package
-   that `npm ci` installs has its licence in its own folder.
+   that `npm ci` installs has its licence in its own folder. The library that
+   makes a picture smaller, [sharp](https://sharp.pixelplumbing.com/), is under
+   Apache-2.0, and comes with libvips, which is under LGPL-3.0-or-later.
 5. **Content is not covered.** What a person publishes in their own content
    repository is theirs, and nothing here says what others may do with it.
 
