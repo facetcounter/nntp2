@@ -434,6 +434,34 @@ test("a changeset that alters who a private post is for stops the whole upgrade"
   assert.deepEqual(bytesIn(user.me), before);
 });
 
+test("an old private post whose body was replaced is never opened by an upgrade, nor signed again", async () => {
+  const user = await oldUser();
+  const lines = async (title: string) => {
+    const { file, read } = await putPrivate(user, [], [brian], true, [
+      ["type", "text/markdown"],
+      ["subject", title],
+    ]);
+    assert.equal((await read(user.identity)).title, title);
+    const raw = fs.readFileSync(file);
+    const end = raw.indexOf("\n") + 1;
+    return { file, sig: raw.subarray(0, end), signed: raw.subarray(end) };
+  };
+  const { sig } = await lines("Dinner");
+  const { file, signed } = await lines("Not by the user");
+  // Sealed to the same readers for the same item, which anyone can do, under the signature of the real one.
+  const forged = Buffer.concat([sig, signed]);
+  fs.writeFileSync(file, forged);
+
+  const tries = mock.method(crypto.subtle, "decapsulateBits");
+  try {
+    assert.equal((await upgradeOwn(user.me, user.identity)).files, 3);
+    assert.equal(tries.mock.callCount(), 0);
+  } finally {
+    tries.mock.restore();
+  }
+  assert.ok(fs.readFileSync(file).equals(forged));
+});
+
 test("a private post of the user's own that does not open is left alone, and is not counted as older", async () => {
   const user = await oldUser();
   const { file } = await putPrivate(user, [], [brian], false);

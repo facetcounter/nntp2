@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { type Item, type NewItem, REACTION_TYPE, readItem, writeItem } from "../src/item.ts";
-import { type Bytes, concat, type Identity, newIdentity, toHex } from "../src/keys.ts";
+import { type Bytes, concat, fromHex, type Identity, newIdentity, toHex } from "../src/keys.ts";
 import { isSealed, PRIVATE_TYPE, type Reader } from "../src/private.ts";
 import { formatRef } from "../src/ref.ts";
 import { encryptionOf, isUsable, open, partsOf, seal } from "../src/seal.ts";
@@ -292,14 +292,20 @@ async function sealKeeping(keys: readonly string[], inner: Bytes): Promise<{ byt
 /**
  * The commitment and salt of `bytes`, with `slots` and with `padded` sealed under
  * their content key. It encrypts a second text with the key that `bytes` used,
- * which only a test may do.
+ * which only a test may do. The post key is for `itemKey`.
  */
-async function rebuilt(bytes: Bytes, contentKey: Bytes, slots: readonly Bytes[], padded: Bytes): Promise<Bytes> {
+async function rebuilt(
+  bytes: Bytes,
+  contentKey: Bytes,
+  slots: readonly Bytes[],
+  padded: Bytes,
+  itemKey = KEY,
+): Promise<Bytes> {
   const { commit, salt } = partsOf(bytes);
   const before = concat(commit, new Uint8Array([slots.length]), ...slots, salt);
   const secret = await crypto.subtle.importKey("raw", contentKey, "HKDF", false, ["deriveKey"]);
   const postKey = await crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt, info: text(`nntp2 private post 1${KEY}`) },
+    { name: "HKDF", hash: "SHA-256", salt, info: text(`nntp2 private post 1${itemKey}`) },
     secret,
     { name: "AES-GCM", length: 256 },
     false,
@@ -332,6 +338,105 @@ test("a slot whose X25519 half is weak is someone else's, and every reader still
   assert.ok(isSealed(await readAs(stranger, await signedWith(brian, PRIVATE_HEADERS, body))));
 });
 
+/** A slot for `encryptKey` that holds `contentKey`, made as the format says, but for what `about` gives to hash. */
+async function slotFor(
+  encryptKey: string,
+  contentKey: Bytes,
+  about: (sent: Bytes, reader: Bytes) => readonly Bytes[],
+): Promise<Bytes> {
+  const reader = fromHex(encryptKey)!;
+  const kem = await crypto.subtle.importKey("raw-public", reader, "MLKEM768-X25519", false, ["encapsulateBits"]);
+  const { sharedKey, ciphertext } = await crypto.subtle.encapsulateBits("MLKEM768-X25519", kem);
+  const sent = new Uint8Array(ciphertext);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", concat(...about(sent, reader))));
+  const slotKey = await crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: concat(text("nntp2 private slot 1"), hash) },
+    await crypto.subtle.importKey("raw", sharedKey, "HKDF", false, ["deriveKey"]),
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt"],
+  );
+  const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv: new Uint8Array(12) }, slotKey, contentKey);
+  return concat(sent, new Uint8Array(sealed));
+}
+
+test("a slot's key is tied to the item, to the 1,120 bytes and to the reader's key", async () => {
+  const { bytes, contentKey } = await sealKeeping(await keysOf(phil), text("hello"));
+  const [philKey] = await keysOf(phil);
+  const opened = async (about: (sent: Bytes, reader: Bytes) => readonly Bytes[]) =>
+    opens(
+      phil,
+      await rebuilt(bytes, contentKey, [await slotFor(philKey!, contentKey, about)], padded(5, text("hello"))),
+    );
+  // The wrong ones first, so that what is missing from the key is what a failure names.
+  assert.equal(await opened((sent) => [text(KEY), sent]), undefined, "without the reader's key");
+  assert.equal(await opened((_, reader) => [text(KEY), reader]), undefined, "without the 1,120 bytes");
+  assert.equal(await opened((sent, reader) => [sent, reader]), undefined, "without the item key");
+  assert.equal(str((await opened((sent, reader) => [text(KEY), sent, reader]))!.text), "hello");
+});
+
+test("the key of the sealed text is tied to the item", async () => {
+  const { bytes, contentKey } = await sealKeeping(await keysOf(phil), text("hello"));
+  const { slots } = partsOf(bytes);
+  // The slot is right for this item in each, so only the key of the text is wrong.
+  const sealedFor = async (itemKey: string) =>
+    opens(phil, await rebuilt(bytes, contentKey, slots, padded(5, text("hello")), itemKey));
+  await invalid(sealedFor(""), /changed after/);
+  for (const other of [
+    `${phil.publicKey}/${"a".repeat(32)}/1`,
+    `${brian.publicKey}/${"b".repeat(32)}/1`,
+    `${brian.publicKey}/${"a".repeat(32)}/2`,
+  ]) {
+    await invalid(sealedFor(other), /changed after/);
+  }
+  assert.equal(str((await sealedFor(KEY))!.text), "hello");
+});
+
+test("a private item is sealed to 1 to 255 keys, and only to whole ones", async () => {
+  const [good] = await keysOf(phil);
+  // The count is one byte: 256 would be written as 0.
+  for (const count of [0, 256]) {
+    await assert.rejects(seal(KEY, Array<string>(count).fill(good!), text("hello")), /1 to 255 readers/);
+  }
+  for (const bad of ["", good!.slice(2), `${good!}00`, good!.toUpperCase()]) {
+    await assert.rejects(seal(KEY, [good!, bad], text("hello")), /^Error: not an encryption key$/);
+  }
+});
+
+test("a private item with less than the least sealed text is cut short, and anyone can see that without a key", async () => {
+  const bytes = await seal(KEY, await keysOf(brian, phil), text("hello"));
+  const { before } = partsOf(bytes);
+  for (const length of [33, before.length, before.length + 16, before.length + 512 + 16, bytes.length - 1]) {
+    const cut = bytes.slice(0, length);
+    await invalid(opens(phil, cut), /cut short/);
+    await invalid(readItem(await signedWith(brian, PRIVATE_HEADERS, cut)), /cut short/);
+  }
+});
+
+test("a body put in place of the one that was signed is refused before any slot is tried", async () => {
+  // Anyone can seal a text to the readers of a post, for that same item. Only the signature says who wrote it.
+  const inner = [
+    ["nntp2", String(FORMAT)],
+    ["type", "text/plain"],
+    ["to", phil.publicKey],
+  ] as const;
+  const [real, other] = [await crafted(inner), await crafted(inner, { body: "not by Brian" })];
+  const afterSig = (raw: Bytes) => find(raw, "\n") + 1;
+  const forged = concat(real.slice(0, afterSig(real)), other.slice(afterSig(other)));
+  const body = forged.slice(find(forged, "\n\n") + 2);
+  assert.match(str((await opens(phil, body))!.text), /not by Brian$/, "the body alone opens");
+
+  const tries = mock.method(crypto.subtle, "decapsulateBits");
+  try {
+    for (const who of [brian, phil]) await invalid(readAs(who, forged), /signature/);
+    assert.equal(tries.mock.callCount(), 0);
+    assert.equal(str((await readAs(phil, real)).body), "hi");
+    assert.ok(tries.mock.callCount() > 0, "the count sees a slot that is tried");
+  } finally {
+    tries.mock.restore();
+  }
+});
+
 test("a private item with no slots is wrong, and anyone can see that without a key", async () => {
   const { commit, salt, sealed } = partsOf(await seal(KEY, await keysOf(phil), text("hello")));
   const none = concat(commit, new Uint8Array([0]), salt, sealed);
@@ -355,22 +460,25 @@ test("a header inside a private item that holds a carriage return is wrong", asy
   await invalid(readAs(phil, raw), /bad header line/);
 });
 
-test("the slots are in an order that does not say which is the author's", async () => {
-  const at: number[] = [];
-  for (let i = 0; i < 24; i++) {
-    const { commit, slots, salt, sealed } = partsOf(await seal(KEY, await keysOf(brian, phil), text("hello")));
-    // A file with only Brian's slot is one that he can tell was changed. With another, it is not his.
-    const mine = await Promise.all(
-      slots.map((slot) =>
-        opens(brian, concat(commit, new Uint8Array([1]), slot, salt, sealed)).then(
-          () => false,
-          () => true,
-        ),
-      ),
+test("three slots come in all six orders, so a place does not say whose a slot is", async () => {
+  const people = [brian, phil, tester];
+  const keys = await keysOf(...people);
+  const orders = new Set<string>();
+  // Of 120 fair shuffles, one of the six orders is missing less than once in a hundred million runs.
+  for (let i = 0; i < 120; i++) {
+    const { commit, slots, salt, sealed } = partsOf(await seal(KEY, keys, text("hello")));
+    // A file with one slot alone is one that its reader can tell was changed. To anyone else, it is not theirs.
+    const isOf = async (who: Identity, slot: Bytes) =>
+      opens(who, concat(commit, new Uint8Array([1]), slot, salt, sealed)).then(
+        () => false,
+        () => true,
+      );
+    const order = await Promise.all(
+      slots.map(async (slot) => (await Promise.all(people.map((who) => isOf(who, slot)))).indexOf(true)),
     );
-    at.push(mine.indexOf(true));
+    orders.add(order.join(""));
   }
-  assert.deepEqual(new Set(at), new Set([0, 1]));
+  assert.deepEqual([...orders].sort(), ["012", "021", "102", "120", "201", "210"]);
 });
 
 test("anyone can see, without a key, a private item whose sealed text is not padded to a power of two", async () => {
