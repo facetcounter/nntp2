@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <script>
       // Before anything is drawn, so that the empty page is not white for someone who chose dark, or the reverse.
-      // `look` is kept by useTheme.ts, which puts the theme itself on.
+      // `look` is a copy of what the private memory has. useStored.ts keeps it, and useTheme.ts puts the theme itself on.
       try {
         const look = localStorage.getItem("look");
         if (look === "light" || look === "dark") document.querySelector("meta[name=color-scheme]").content = look;

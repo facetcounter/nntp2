@@ -911,7 +911,7 @@ function waitingLines(threads: readonly ThreadView[]): string[] {
 
 /** What a publish sends when nothing waits. */
 const ONLY_MEMORY =
-  "Nothing waits to be published. This sends only your private memory, sealed again. Nobody else can open it.";
+  "Nothing waits to be published. This sends only your private memory, sealed again. Nobody can open it without your key.";
 
 /**
  * Shows what a publish would publish, and asks. With nothing that waits, that

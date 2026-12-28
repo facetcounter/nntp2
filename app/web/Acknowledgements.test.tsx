@@ -3,13 +3,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { AcknowledgementView, ItemView } from "../types.ts";
 import { Acknowledgements } from "./Acknowledgements.tsx";
 import { api } from "./api.ts";
-import { BRIAN, expectAccessible, feed, item, ME, PHIL, serve, show } from "./testing.tsx";
+import { BRIAN, expectAccessible, feed, item, ME, PHIL, saved, serve, show } from "./testing.tsx";
 import { QUESTIONS } from "./useAskFirst.ts";
 
 vi.mock("./api.ts");
 beforeEach(() => {
   serve();
-  localStorage.clear();
 });
 afterEach(() => document.body.replaceChildren());
 
@@ -56,12 +55,12 @@ describe("on someone else's item", () => {
     await user.click(button("Acknowledge"));
     await user.click(screen.getAllByRole("button", { name: "Acknowledge" }).at(-1)!);
     await waitFor(() => expect(api.acknowledge).toHaveBeenCalledExactlyOnceWith(phils.key));
-    expect(localStorage.getItem(QUESTIONS.acknowledging.key), "a yes alone does not stop the question").toBeNull();
+    expect(saved()[QUESTIONS.acknowledging.key], "a yes alone does not stop the question").toBeUndefined();
     await user.click(button("Acknowledge"));
     await user.click(screen.getByRole("checkbox", { name: "Don't show this again" }));
     await user.click(screen.getAllByRole("button", { name: "Acknowledge" }).at(-1)!);
     await waitFor(() => expect(api.acknowledge).toHaveBeenCalledTimes(2));
-    expect(localStorage.getItem(QUESTIONS.acknowledging.key)).not.toBeNull();
+    await waitFor(() => expect(saved()[QUESTIONS.acknowledging.key]).toBe("told"));
   });
 
   test("a private item asks nothing: the warning is about what is public", async () => {

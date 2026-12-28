@@ -20,8 +20,8 @@ does is in "The local app" in the [README](../../../README.md).
 3. `app/web/` is the React front end. It talks to the server only through
    `app/web/api.ts`, and keeps no state besides what the server last
    returned. Reload must always show the truth on disk. What the user
-   chose for this browser alone, such as whether "Publish" asks, is in
-   `localStorage`: it is not content, and the server does not need it.
+   chose, such as whether "Publish" asks, is in their private memory, which the
+   page reads with `memory show`.
    How its components and state are built is in the
    [front-end skill](../front-end/SKILL.md).
 4. The front end takes the API's types from `app/types.ts`, which takes them
@@ -237,7 +237,9 @@ does is in "The local app" in the [README](../../../README.md).
    one way, with no sign-in, and publishing is signed in however git is.
 20. Put a choice about how the app behaves on the
    Settings page, `app/web/Preferences.tsx`, in a section of its own. It
-   is kept in the browser, unless the commands need it too, and takes effect at once, with no "Save". What is content or is published, such
+   is kept in the private memory, with `useStored`, or in git's settings for
+   `me/` when it may differ on another computer, and takes effect at once, with
+   no "Save". What is content or is published, such
    as the handle, goes on the profile page. Leave a section out before the user
    is set up when what it keeps belongs to an identity.
 21. Say beside any box that writes something private who can read it, and who

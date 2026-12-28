@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ConnectionView } from "../types.ts";
 import { useConnections, useConnectionsBusy, useMoveConnection } from "./queries.ts";
-import { useStored } from "./useStored.ts";
+import { keep, useKept } from "./useKept.ts";
 
 /**
  * Reading `c` at another address. One that they do not name themselves comes
@@ -33,7 +33,10 @@ export function useFollow(c: ConnectionView, onDone?: () => void) {
   };
 }
 
-/** This browser's note of which moves "Not now" was pressed for, and at which fetch. */
+/**
+ * This browser's note of which moves "Not now" was pressed for, and at which
+ * fetch. Not in the memory: when a copy was fetched is about this computer.
+ */
 const NOT_NOW = "nntp2-moved-not-now";
 
 const seen = (c: ConnectionView) => `${c.connection.publicKey} ${c.fetchedAt ?? ""}`;
@@ -41,11 +44,11 @@ const seen = (c: ConnectionView) => `${c.connection.publicKey} ${c.fetchedAt ?? 
 /** The connections who moved, until the user presses "Not now". The next fetch brings them back. */
 export function useMoved() {
   const { data: list } = useConnections();
-  const [hidden, hide] = useStored(NOT_NOW);
+  const hidden = useKept(NOT_NOW);
   const moved = (list?.connections ?? []).filter((c) => c.moved !== undefined);
   const gone = new Set(hidden?.split("\n"));
   return {
     moved: moved.every((c) => gone.has(seen(c))) ? [] : moved,
-    notNow: () => hide(moved.map(seen).join("\n")),
+    notNow: () => keep(NOT_NOW, moved.map(seen).join("\n")),
   };
 }

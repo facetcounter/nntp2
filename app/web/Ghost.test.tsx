@@ -21,6 +21,7 @@ import {
   ME,
   MONDAY,
   PHIL,
+  prefer,
   serve,
   show,
   thread,
@@ -52,7 +53,7 @@ async function open(change: Parameters<typeof serve>[0] = {}) {
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 
 beforeEach(() => {
-  localStorage.setItem(QUESTIONS.ghosts.key, "told");
+  prefer(QUESTIONS.ghosts.key, "told");
   vi.mocked(api.ghostProgress).mockResolvedValue({ checked: 0, of: 0 });
   vi.mocked(api.checkGhosts).mockReset();
   vi.mocked(api.findGhost).mockReset();
@@ -144,7 +145,7 @@ describe("checking a post", () => {
   });
 
   test("says who learns of it until it is told not to, and no reads nothing", async () => {
-    localStorage.clear();
+    prefer(QUESTIONS.ghosts.key, null);
     vi.mocked(api.checkGhosts).mockResolvedValue(checked);
     const { user } = await open();
     await user.click(button("Check for ghosts"));
@@ -250,7 +251,7 @@ describe("a stand-in for a missing reply of a ghost's", () => {
   });
 
   test("says first who learns of it", async () => {
-    localStorage.clear();
+    prefer(QUESTIONS.ghosts.key, null);
     const { user } = await open({ feed: standing() });
     await user.click(screen.getByRole("button", { name: /^Look for it/ }));
     expect(screen.getByRole("dialog", { name: "Read people you do not follow?" })).toBeDefined();

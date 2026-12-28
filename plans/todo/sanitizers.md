@@ -196,6 +196,7 @@ means for a file that is validated or fetched.
 | 9 | `when`, `ends` and `until` are not absurdly far | An event in the year 9999 | at most 10 years after the reader's clock |
 | 10 | A link's words do not name another address than its target | "bank.example" leads elsewhere | open question 7 |
 | 11 | An image is small in pixels too | The browser unpacks far more than the file's bytes | at most 8192 a side, read with `imageSize` |
+| 12 | A time has few digits of a second, in every field that holds one | `time` in `src/signed.ts` takes any number, for `created`, `updated` and `saved`. The crypto review of #224 found that no key can be made with a long `saved` | at most 3 digits, as the format says of `saved` now |
 
 How 1 MiB was reached: a text of 64 × 1024 characters is at most 262,144
 bytes, a private item pads that to the next power of two, and 255 slots and

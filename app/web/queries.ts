@@ -13,13 +13,16 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useMemo } from "react";
 import type {
   AppState,
+  ChangedMemory,
   ConnectedRepository,
   Connections,
   Feed,
   FoundItem,
   Groups,
+  MemoryView,
   PublishState,
   SentMessage,
   Status,
@@ -35,6 +38,7 @@ import type { NewEvent, NewOffer } from "./api.ts";
 import { type Picture, renderPhoto } from "./photoDraw.ts";
 import type { Look } from "./photoEffects.ts";
 import type { Words } from "./operations.ts";
+import { forgetKept, keptFor } from "./useKept.ts";
 import { TEST_PLACE } from "./usePage.ts";
 
 const STATUS = ["status"];
@@ -58,6 +62,9 @@ const TEST = ["place", "test"];
 /** The key of what is known about one connection, before its public key. */
 const CONNECTION = ["connection"];
 const GROUPS = ["groups"];
+const MEMORY = ["memory"];
+/** The key of the question whether to replace a memory that does not open, with what it is asked for. */
+const MEMORY_QUESTION = ["memory-question"];
 
 export const useStatus = () => useQuery({ queryKey: STATUS, queryFn: api.status });
 /** With `enabled` false it asks for nothing, and gives what is there already. */
@@ -66,6 +73,113 @@ export const useGroups = (enabled = true) => useQuery({ queryKey: GROUPS, queryF
 export const usePublishState = () => useQuery({ queryKey: PUBLISH, queryFn: api.publishState });
 export const useSignIns = () => useQuery({ queryKey: SIGN_INS, queryFn: api.signIns });
 export const useAppState = () => useQuery({ queryKey: APP, queryFn: api.app });
+
+/** What the app remembers about the user. There is none to read before they are set up. */
+export const useMemory = () =>
+  useQuery({ queryKey: MEMORY, queryFn: api.memory, enabled: useStatus().data?.stage === "ready" });
+
+/** The preferences in `memory`, or undefined when it has none. */
+export const preferencesIn = ({ memory }: MemoryView) =>
+  memory["preferences"] as Readonly<Record<string, string>> | undefined;
+
+/** New values by name. Null takes one out. */
+type Preferences = Readonly<Record<string, string | null>>;
+interface PreferencesChange {
+  readonly changes: Preferences;
+  /** A yes to replacing a memory that does not open. */
+  readonly confirm?: true;
+}
+
+/** `before` with `changes`. An entry can have any name, so no object is changed by one. */
+const withChanges = (before: Readonly<Record<string, string>>, changes: Preferences): Map<string, string> =>
+  new Map(Object.entries({ ...before, ...changes }).filter((entry): entry is [string, string] => entry[1] !== null));
+
+/**
+ * The preferences in the memory, with those that are being saved. Undefined
+ * while the memory is not read, and while it has none.
+ */
+export function usePreferences(): ReadonlyMap<string, string> | undefined {
+  const { data } = useMemory();
+  const saving = useMutationState({
+    filters: { mutationKey: MEMORY, status: "pending" },
+    select: ({ state }) => (state.variables as PreferencesChange).changes,
+  });
+  const publicKey = useStatus().data?.publicKey;
+  return useMemo(() => {
+    if (data === undefined) return undefined;
+    const known = preferencesIn(data);
+    if (known === undefined && saving.length === 0) return undefined;
+    return withChanges(known ?? keptFor(data.problem, publicKey ?? ""), Object.assign({}, ...saving) as Preferences);
+  }, [data, saving, publicKey]);
+}
+
+/**
+ * Changes preferences. `memory set` takes all of them, so they are read again
+ * first, for what another window changed, and one change waits for the other.
+ * What the browser held from before there was a memory goes with the first.
+ */
+export function useChangePreferences() {
+  const client = useQueryClient();
+  const words: Words<ChangedMemory> = {
+    doing: "Saving your settings…",
+    failed: "Could not save your settings.",
+    done: ({ question, problem }) =>
+      question !== undefined ? "Your settings are not saved yet." : (problem ?? "Saved your settings."),
+    partly: ({ question, problem }) => question !== undefined || problem !== undefined,
+  };
+  const { mutate } = useMutation({
+    mutationKey: MEMORY,
+    scope: { id: "memory" },
+    meta: { ...words },
+    mutationFn: async ({ changes, confirm }: PreferencesChange): Promise<ChangedMemory> => {
+      const now = await api.memory();
+      const known = preferencesIn(now);
+      // Another window sent what the browser held.
+      if (known !== undefined && Object.keys(changes).length === 0) return now;
+      const held =
+        known === undefined ? keptFor(now.problem, client.getQueryData<Status>(STATUS)?.publicKey ?? "") : {};
+      const value = Object.fromEntries(withChanges({ ...held, ...known }, changes));
+      const changed = await api.setMemory({ part: "preferences", value, ...(confirm && { confirm }) });
+      if (changed.question === undefined) forgetKept(Object.keys(held));
+      return changed;
+    },
+    onSuccess: async ({ question, memory, problem }, { changes, confirm }) => {
+      // After a change, the problem is that of the file that was there.
+      await replace(client, MEMORY, { memory, ...(question !== undefined && problem !== undefined && { problem }) });
+      if (question !== undefined) {
+        client.setQueryData<AskedMemory>(MEMORY_QUESTION, (asked) => ({
+          question,
+          changes: { ...asked?.changes, ...changes },
+        }));
+      }
+      // The groups and the times of the fetches are in the new file too.
+      if (confirm) void client.invalidateQueries();
+    },
+    onError: () => void client.invalidateQueries({ queryKey: MEMORY }),
+  });
+  return mutate;
+}
+
+interface AskedMemory {
+  readonly question: string;
+  readonly changes: Preferences;
+}
+
+/** Whether to replace a memory that does not open, once a change was refused for that. */
+export function useMemoryQuestion() {
+  const client = useQueryClient();
+  const change = useChangePreferences();
+  const asked = useQuery<AskedMemory | null>({ queryKey: MEMORY_QUESTION, queryFn: skipToken, gcTime: Infinity }).data;
+  const close = () => void client.setQueryData(MEMORY_QUESTION, null);
+  return {
+    question: asked?.question,
+    yes: () => {
+      close();
+      change({ changes: asked?.changes ?? {}, confirm: true });
+    },
+    no: close,
+  };
+}
 
 /** The server that answers. With `poll`, it is asked again and again, also while the user looks at something else. */
 export const useServer = (poll = false) =>

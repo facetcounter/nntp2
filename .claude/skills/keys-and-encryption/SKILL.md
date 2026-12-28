@@ -121,7 +121,12 @@ promise below holds. The user can ask for it with `/crypto-review`.
    breaks a rule.
 9. Never write opened text to a file, a log or an error message. `openContent`
    remembers it in memory, by the hash of the file, and nothing else may keep
-   it. A cache on disk would outlive the post, and `me/` is published.
+   it but `src/own/memory.ts`, which keeps the last private memory that the
+   process opened. A cache on disk would outlive the post, and `me/` is
+   published. The one exception is the copy of the look and the two themes in
+   the browser, `LOOK` in `app/web/useKept.ts`: the page needs its colours
+   before the server answers, and a theme tells nobody anything. Add nothing to
+   it.
 10. Encrypt a file only with `sealImage` in `src/image.ts`, which cleans the image
     and calls `sealFile`. `sealFile` makes the file key itself. Never add a way to
     give it one: the nonce is zeros here too. An edit names the same file with the
@@ -135,6 +140,11 @@ promise below holds. The user can ask for it with `/crypto-review`.
 13. Show who can read an item with `whoCanRead` in `src/privacy.ts`. A slot
     does not say whose it is, so the list is the author's word, and the text
     has to say so.
+
+The private memory is sealed too. The [private-memory skill](../private-memory/SKILL.md)
+has its rules.
+
+### What to tell a user
 
 Never tell a user that encryption does more than this.
 

@@ -634,6 +634,45 @@ was signed before there were private posts cannot be chosen until they sign it
 again, which the app offers them. "Private items" in the
 [format](docs/format.md) has the encryption.
 
+### Private memory
+
+nntp2 remembers some things about you, and keeps them in one encrypted file in
+your repository, `private-memory.txt`. Only you can open it. It holds:
+
+1. Your choices under "Settings", but for when to publish and the largest image
+   in a private post, which are for one computer.
+2. The groups you stopped reading.
+3. When each connection was last fetched and something came with it.
+
+When you set nntp2 up again from your repository and your key, on this computer
+or another, the app is as you left it. A change is saved at once and goes out
+with your next publish. It never starts one, and never counts as something that
+waits. `nntp2 memory show` prints what is in it.
+
+What others can find out, and what to expect:
+
+1. **Anyone can see that there is one**, when each publish was, and roughly how
+   much is remembered, in steps of 10 KB. Every publish encrypts it again, so
+   that does not show whether something in it changed. A wrong clock on your
+   computer can: the file has the time it was saved, and that is then later than
+   the publish.
+2. **Every version that was published stays** in the history of your
+   repository. If your key ever leaks, whoever has it can open all of them.
+3. **nntp2 cannot always tell an older one from the newest.** While the app runs,
+   it does not go back to an earlier one than it has read. A command, an app that
+   was started again, and a new set-up have nothing to compare with, and take
+   what is there. So whoever can write to your repository can put back an older
+   one that you published. They can also take it away, and nntp2 then starts an
+   empty one and says nothing. They cannot read it or make one up, because it is
+   encrypted and you sign it.
+4. **Two computers do not merge.** Each publish sends the memory of the computer
+   that publishes.
+
+When the file does not open, or is not signed by you, the app says so under
+"Settings", and asks before it puts another in its place. Until you agree, a
+publish leaves it out. "Private memory" in the
+[format](docs/format.md#private-memory) has the encryption.
+
 ### A lost key, and a stolen one
 
 Nothing can undo either. There is no reset, no new key for the same identity
@@ -651,14 +690,14 @@ person could read and sign.
    your friends have to add. Signing your old posts again with a new key is
    [planned](plans/todo/new-key.md).
 2. You cannot open anything private that was sent to you, or your own private
-   posts. The friends you sent those to still can.
+   posts or private memory. The friends you sent those to still can.
 3. What you published in public stays in your repository, and its signatures
    are still valid.
 
 **If someone else has your key:**
 
 1. They can open everything private that was ever sent to you, your own
-   private posts, and what is sent to that key from then on. They can sign as
+   private posts, every version of your private memory, and what is sent to that key from then on. They can sign as
    you, for good.
 2. They cannot open what your friends sent to other people only, or sign as
    your friends. Those need other keys.
@@ -1840,7 +1879,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     `connection pull` first, because a new group comes to you through a
     connection. `group stop` hides a group and stops reading the people you
     know only through it, and `group resume` undoes that. Which groups you
-    stopped is kept on this computer alone, in git's own directory for `me/`.
+    stopped is in your [private memory](#private-memory).
 21. `motion create` signs a vote: the question after `--title`, an option after
     each `--option`, from 2 to 20, and the time after `--closes`, with its zone,
     such as `2027-01-03T23:59:59Z` in UTC. One with no zone is refused. The
@@ -2064,8 +2103,8 @@ The page has three parts:
    you write after that waits for the next publish. If something else changed
    what there is to publish since you were shown it, such as a command in a
    terminal, nothing is published and you are shown it again. "Don't show this
-   again" makes both publish at once from then on. It is kept in the browser,
-   for one identity on one branch, and "Ask before publishing" under
+   again" makes both publish at once from then on. It is kept in your
+   [private memory](#private-memory), for one branch, and "Ask before publishing" under
    "Settings" turns the question back on. Return in a message still asks when more
    than the message waits. "Discard all", in the list and in the
    question before a publish, asks and then runs the same code as
@@ -2117,8 +2156,11 @@ The page has three parts:
    results are in no thread: they show as "your vote" and "your signature under
    a result" in the list of what is not published.
 
-**Settings** holds how the app behaves. A choice there is kept on this
-computer, takes effect at once and is never published:
+**Settings** holds how the app behaves. A choice there takes effect at once. All
+but "When to publish" and "Largest image in a private post" are in your
+[private memory](#private-memory), so they come back when you set nntp2 up again.
+The browser has a copy of the look, so that the page starts in the right colours,
+and keeps what you choose before you are set up:
 
 1. **Look.** "Match the system", which is the choice at first, "Light" or
    "Dark". "More themes" has twelve light and twelve dark themes, one of each
@@ -2131,24 +2173,22 @@ computer, takes effect at once and is never published:
    "Press / to search", which is on at first, is whether the slash key puts the
    cursor in the search box when you are not typing in a field.
 2. **Publishing.** "When to publish" is "When I press Publish", which is the
-   choice at first, or "At once". "At once" asks one time, with what waits now
+   choice at first, or "At once". It is kept on this computer. "At once" asks one time, with what waits now
    and what it means, and runs the same code as `nntp2 repository set`. Under the
    first is whether "Publish" asks, with one choice for what is public and one
-   for what is private. That one is for this browser alone. All of it shows once
-   you are set up.
+   for what is private. All of it shows once you are set up.
 3. **Private posts.** "Largest image in a private post", in five sizes from
-   263 KB to 5 MB. It is 500 KB until you choose. A larger image is made smaller
-   before it is encrypted. It runs the same code as `nntp2 repository set`, which
-   takes any size in between.
+   263 KB to 5 MB. It is 500 KB until you choose, and is kept on this computer. A
+   larger image is made smaller before it is encrypted. It runs the same code as
+   `nntp2 repository set`, which takes any size in between.
 4. **Questions.** Whether the app asks before it reads people you do not
    follow, before it fetches an item that a link names, before it acknowledges
    something public, and before your first message in a group. Each of those
    questions has "Don't show this again", and the box here turns it back on.
    "When you pull the page down at its top" is "Ask each time", which is the
-   choice at first, "Fetch" or "Do nothing". They are for
-   this browser alone, and show once you are set up.
+   choice at first, "Fetch" or "Do nothing". They show once you are set up.
 5. **Profile.** A link to your profile page, where "Edit" changes your handle
-   and bio. They are published, so they are not kept here.
+   and bio. Everyone can read those, so they are not kept here.
 
 Pressing a connection shows only the threads they are part of: those where
 they posted, replied, reacted or marked something as trustworthy. "Only mine", beside the heading of the feed

@@ -18,6 +18,8 @@ import {
   status,
   TUESDAY,
   unpublished,
+  prefer,
+  saved,
 } from "./testing.tsx";
 import { AT_ONCE_MEANS } from "./useWhenToPublish.ts";
 
@@ -629,7 +631,7 @@ describe("the two questions", () => {
   });
 
   test("a section with nothing in it does not show, and does not ask", async () => {
-    localStorage.setItem(PUBLIC, "yes");
+    prefer(PUBLIC, "yes");
     const user = await draw(PENDING);
     await user.click(button("Publish"));
     expect(screen.queryByRole("dialog"), "only the private question is on").toBeNull();
@@ -642,12 +644,12 @@ describe("the two questions", () => {
     expect(dialog().queryByRole("region", { name: "Public" })).toBeNull();
     await user.click(dialog().getByRole("checkbox"));
     await user.click(dialog().getByRole("button", { name: "Cancel" }));
-    expect(localStorage.getItem(PRIVATE)).toBeNull();
+    expect(saved()[PRIVATE]).toBeUndefined();
     expect(calls().publish).toBe(0);
   });
 
   test("a private commit that was not pushed asks, with the public one in a line", async () => {
-    localStorage.setItem(PUBLIC, "yes");
+    prefer(PUBLIC, "yes");
     const user = await draw(unpublished({ unpushed: 2, unpushedPublic: 1, unpushedPrivate: 2 }));
     await user.click(button("Publish"));
     expect(dialog().queryByText(/is updated too/), "the commits have the index already").toBeNull();
