@@ -464,7 +464,7 @@ reading uses. Free has 300 a month, so at most 20 publishes, and Pro, for $20,
 has 3,000, which is 200
 ([Netlify's page](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/credit-based-pricing-plans/),
 read on 2026-12-24). "Left out" in
-[deploy-hosts](../../../plans/done/deploy-hosts.md) has the rest. Before adding any
+[deploy-hosts](../../../docs/plans/done/deploy-hosts.md) has the rest. Before adding any
 host, look for what it charges for each deploy.
 
 1. `upload` checks the index that is there and notes what was sent, for both

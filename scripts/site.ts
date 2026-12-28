@@ -4,7 +4,7 @@
  *     npm run site                serve it with live reload
  *     npm run site -- --build     write site/dist/
  *
- * The roadmap is read from `plans/` here and handed to the pages as the
+ * The roadmap is read from `docs/plans/` here and handed to the pages as the
  * module `virtual:plans`. See .claude/skills/site/SKILL.md.
  */
 import fs from "node:fs";
@@ -16,7 +16,7 @@ import { parsePlan, type Plan, STATES } from "../site/roadmap.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const siteDir = path.join(root, "site");
-const plansDir = path.join(root, "plans");
+const plansDir = path.join(root, "docs", "plans");
 
 /** The pages. Each is an HTML file in `site/`. */
 export const PAGES: readonly string[] = [
@@ -30,7 +30,7 @@ export const PAGES: readonly string[] = [
   "what-happened.html",
 ];
 
-/** Every plan in `plans/`, in the order of its folder and then its name. */
+/** Every plan in `docs/plans/`, in the order of its folder and then its name. */
 export function readPlans(dir: string = plansDir): Plan[] {
   return STATES.flatMap((state) =>
     fs

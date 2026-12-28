@@ -14,8 +14,8 @@ reader that runs in a browser with nothing installed is not written yet.
 | [docs/format.md](docs/format.md)         | The file format: what is in a content repository |
 | [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the roadmap, the cryptography, the verbs, what hosting costs, groups, contributing, and a lost or stolen key |
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
-| [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
-| [issues/](issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
+| [docs/plans/](docs/plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
+| [docs/issues/](docs/issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
 | [LICENSE](LICENSE), [LICENSE-docs](LICENSE-docs) | What you may do with the code and with the documents: see [Licence](#licence) |
 
 ## Getting started
@@ -320,7 +320,7 @@ there, beside your connections who use git. To publish that way yourself, see
    also pay for it.
 7. **Only connections are read there.** A ghost, or someone in a group whom you
    do not follow, is not read from a static host yet:
-   [static-ghosts](plans/todo/static-ghosts.md).
+   [static-ghosts](docs/plans/todo/static-ghosts.md).
 
 ### Publishing to a static host
 
@@ -688,7 +688,7 @@ person could read and sign.
 
 1. You cannot publish as that identity again. A new key is a new user, whom
    your friends have to add. Signing your old posts again with a new key is
-   [planned](plans/todo/new-key.md).
+   [planned](docs/plans/todo/new-key.md).
 2. You cannot open anything private that was sent to you, or your own private
    posts or private memory. The friends you sent those to still can.
 3. What you published in public stays in your repository, and its signatures
@@ -835,7 +835,7 @@ read you.
    not to explain again.
 6. **Public to public only, for now.** A private post and a message cannot
    have a link, and a link to a private item shows nothing of it. A
-   [stub](plans/todo/links-in-private-items.md) has what comes after.
+   [stub](docs/plans/todo/links-in-private-items.md) has what comes after.
 
 "Links to items" in the [format](docs/format.md#links-to-items) has the rules.
 
@@ -932,7 +932,7 @@ An event says that something happens at a time, and asks who is coming.
    the words.
 7. **A private event will be for a list of people**, as a group of messages
    is: only they see it, and only they see who is coming. That is a
-   [plan](plans/ready/private-events.md) so far, and an event is public until
+   [plan](docs/plans/ready/private-events.md) so far, and an event is public until
    it is built.
 
 "Events" and "Answers" in the [format](docs/format.md#events) have the rules.
@@ -2544,9 +2544,9 @@ waits for it and loads itself again. If the code changed in some other way,
 such as a `git pull` in a terminal, every page says to stop the app and run
 `npm start`.
 
-What to build next is in [plans/](plans/): stubs in `plans/todo/`,
-implementable plans in `plans/ready/`, finished work in `plans/done/`. Reviews
-of what is built are in `plans/reviews/`.
+What to build next is in [docs/plans/](docs/plans/): stubs in `docs/plans/todo/`,
+implementable plans in `docs/plans/ready/`, finished work in `docs/plans/done/`. Reviews
+of what is built are in `docs/plans/reviews/`.
 
 ## Development
 
@@ -2596,15 +2596,15 @@ npm run site -- --build     write site/dist/
 
 The picture and the key pair on the overview, and the guide on the verbs
 page, run the format code in `src/` in the visitor's browser. The roadmap is read from
-`plans/` when the site is built. The [site](.claude/skills/site/SKILL.md)
+`docs/plans/` when the site is built. The [site](.claude/skills/site/SKILL.md)
 skill has the rules.
 
 ### Contributing
 
 Anyone may [open an issue](https://github.com/facetcounter/nntp2/issues) or
 [a pull request](https://github.com/facetcounter/nntp2/pulls), with no need to
-ask first. [plans/](plans/) has the work that is wanted, and
-[issues/open/](issues/open/) what is known to be wrong.
+ask first. [docs/plans/](docs/plans/) has the work that is wanted, and
+[docs/issues/open/](docs/issues/open/) what is known to be wrong.
 
 ### Branches and worktrees
 
@@ -2848,7 +2848,7 @@ the format is free for anyone to build.
    with no warranty.
 2. **The documents** are under Creative Commons Attribution 4.0 International
    (`CC-BY-4.0`). The text is in [LICENSE-docs](LICENSE-docs). They are this
-   README, everything in `docs/`, `plans/` and `issues/`, the words of the
+   README, everything in `docs/`, `docs/plans/` and `docs/issues/`, the words of the
    site, and the skills in `.claude/skills/` that were written here. You may
    copy and change them for any purpose, if you say where they come from.
 3. **The format** is for anyone to implement. You may write software that

@@ -116,5 +116,5 @@ Go through every heading, and say at the end which had nothing.
    Nits have no levels.
 3. End with what was reviewed, and which headings had nothing.
 4. Change nothing until the user has chosen. Take the nits they choose, in one
-   commit. Write no file in `issues/` for a nit, and drop those the user does
+   commit. Write no file in `docs/issues/` for a nit, and drop those the user does
    not take.

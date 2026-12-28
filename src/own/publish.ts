@@ -178,7 +178,7 @@ async function stateAndTree(
  * is named here: nothing else would tell the user what stops the publish.
  *
  * What it says of those items stands in until the gate of
- * plans/todo/sanitizers.md is built. The gate then finds them itself, and its
+ * docs/plans/todo/sanitizers.md is built. The gate then finds them itself, and its
  * result replaces these words.
  */
 function unusedProblem(tree: Tree, name: string, spare: boolean): string {
