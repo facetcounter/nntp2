@@ -159,17 +159,17 @@ skill:
 ## Findings
 
 18 findings stand: none high, none medium, 14 low and 4 notes. A note is not a
-fault: it is something to know or to do. One low finding is turned down, and the
-other 17 are open.
+fault: it is something to know or to do. Each has its state: 12 are fixed, 1
+is fixed in part, and 5 are open.
 
 ### Low
 
-1. **The format names no document for `MLKEM768-X25519`.** Open. Rule 1 of
-   "Encryption keys" in `docs/format.md` gives only the name that WebCrypto
+1. **The format names no document for `MLKEM768-X25519`.** Fixed in #236. Rule 1
+   of "Encryption keys" in `docs/format.md` gives only the name that WebCrypto
    uses, so someone who writes a second reader has nothing else to go by. What
    Node does is what X-Wing does.
 2. **The format does not say what a slot is that makes decapsulation fail.**
-   Open. Node refuses an X25519 half of low order. Rule 1 of "Rules for
+   Fixed in #236. Node refuses an X25519 half of low order. Rule 1 of "Rules for
    readers" says that someone else's slot gives a key that decrypts nothing,
    and this is not that. Another implementation could open a slot that this
    one skips, so one program would show an item and another leave it out. The
@@ -187,46 +187,50 @@ other 17 are open.
       owner of the real key cannot open what is sealed to it, and the author is
       told that they can.
 4. **A reader who publishes someone else's encryption key sends their posts to
-   that person.** Open. If Brian publishes Phil's key as his own, a post for
-   Brian opens for Phil, who is not named in `to`, and not for Brian. Rule 3 of
-   "Rules for readers" in the format, and the keys-and-encryption skill, say
-   only that an author can do this.
-5. **Two inputs of a slot's key have no test but the fixture.** Open. Without
-   the 1,120 bytes or the reader's key in the hash, only
+   that person.** Fixed in #236. If Brian publishes Phil's key as his own, a
+   post for Brian opens for Phil, who is not named in `to`, and not for Brian.
+   Rule 3 of "Rules for readers" in the format, and the keys-and-encryption
+   skill, say only that an author can do this.
+5. **Two inputs of a slot's key have no test but the fixture.** Fixed in #238.
+   Without the 1,120 bytes or the reader's key in the hash, only
    `test/formats.test.ts` fails, and it does not say which promise went.
 6. **The post key's info joins a label and the item key with nothing between.**
-   Open. The grammar of the item key keeps it apart from a later label, and
-   nothing written says so. Proposed for the keys-and-encryption skill: a new
-   label is never an older one with more after it, and what follows a label in
-   an info has a fixed length or a separator.
+   Fixed in #236. The grammar of the item key keeps it apart from a later label,
+   and nothing written says so. Proposed for the keys-and-encryption skill: a
+   new label is never an older one with more after it, and what follows a label
+   in an info has a fixed length or a separator.
 7. **The `ENCRYPT_KEY` pattern in `encapsulate` and the length of `PUBLIC_KEY`
-   have no test.** Open. Something else refuses the same inputs today:
-   `importKey` for the first, and `fromHex` for the second.
-8. **No document says that there is no deniability.** Open. A reader who
-   publishes the content key proves what the author wrote. The format and
+   have no test.** Fixed in #238. Something else refuses the same inputs
+   today: `importKey` for the first, and `fromHex` for the second.
+8. **No document says that there is no deniability.** Fixed in #236. A reader
+   who publishes the content key proves what the author wrote. The format and
    "What private does not do" in the README should say so.
-9. **No test has a private item whose `sealed` opens under two keys.** Open.
-   The test of the `commit` check has a second reader who fails with or
-   without it, and only the words of the error differ. A sealed file has such a
-   fixture. This is the nearest of the low findings to medium.
-10. **Four guards can be dropped and no test notices.** Open. The code is right
-    in each: "is cut short" in `partsOf`, `padded.byteOffset` and the guard for
+9. **No test has a private item whose `sealed` opens under two keys.** Open, in
+   the stub
+   [sealed-text-two-keys-test](../../plans/todo/sealed-text-two-keys-test.md).
+   The test of the `commit` check has a second reader who fails with or without
+   it, and only the words of the error differ. A sealed file has such a fixture.
+   This is the nearest of the low findings to medium.
+10. **Four guards can be dropped and no test notices.** Two fixed in #238. The
+    two in `unpad` have no test: nothing reaches them. The code is right in
+    each: "is cut short" in `partsOf`, `padded.byteOffset` and the guard for
     fewer than 4 bytes in `unpad`, and the check for 1 to 255 keys in `seal`.
     Another check or the callers cover each today.
-11. **A reader takes more padding than the format says.** Open. The format says
-    zeros up to the next power of two, and `partsOf` takes any power of two
-    from 1,024. Either the format should say what a reader takes, or the reader
-    should refuse more.
-12. **The test for `shuffled` uses two slots.** Open. A shuffle that only ever
-    swaps the first two would pass it.
-13. **Opened text is quoted in an error message.** Turned down: the user decided
-    on 2026-12-28 not to change the messages. When the inner item is malformed,
-    `parseContent` in `src/signed.ts` throws `bad header line` with the line,
-    and `src/item.ts` throws `bad ref` with the value. A test sealed such items
-    and saw both. `readTree` puts the message in the tree's problems, and `nntp2
-    verify` prints them. That breaks rule 9 of "Encryption" in the
-    keys-and-encryption skill. The third session gave it high, by the rule that
-    a promise that does not hold is high. The fourth gave it low:
+11. **A reader takes more padding than the format says.** Fixed in #236. The
+    format says zeros up to the next power of two, and `partsOf` takes any power
+    of two from 1,024. Either the format should say what a reader takes, or the
+    reader should refuse more.
+12. **The test for `shuffled` uses two slots.** Fixed in #238. A shuffle that
+    only ever swaps the first two would pass it.
+13. **Opened text is quoted in an error message.** Open, in
+    [opened-text-in-errors](../../issues/open/opened-text-in-errors.md). When
+    the inner item is malformed, `parseContent` in `src/signed.ts` throws `bad
+    header line` with the line, and `src/item.ts` throws `bad ref` with the
+    value. A test sealed such items and saw both. `readTree` puts the message in
+    the tree's problems, and `nntp2 verify` prints them. That breaks rule 9 of
+    "Encryption" in the keys-and-encryption skill. The third session gave it
+    high, by the rule that a promise that does not hold is high. The fourth gave
+    it low:
     1. What shows is one malformed header line or one bad `ref`, which the
        author put where no text belongs. It is never the body, and never a line
        of a post that is well formed.
@@ -249,17 +253,19 @@ other 17 are open.
 
 ### Notes
 
-15. **Only the outer signature stops a reader from changing the text.** Open. A
-    reader holds the content key, and can make a body for the same item that
-    opens for everyone. `open` and `openContent` check no signature, and their
-    callers check it first. `src/own/upgrade.ts` calls `openContent` itself,
-    after `readItem` on the same bytes. A test could pin that order.
-16. **`itemKey` in the post key has no test that is about it.** Open. Without it
-    three tests about other things fail in `test/private.test.ts`, because they
-    build the key by hand. The test named for a copy under another author, id
-    or version passes.
-17. **The README does not say that private posts are not reviewed yet.** Open.
-    Step 1 of the review asks for it.
+15. **Only the outer signature stops a reader from changing the text.** Fixed in
+    #238. A reader holds the content key, and can make a body for the same
+    item that opens for everyone. So can anyone who knows the readers'
+    encryption keys, with a content key of their own. `open` and `openContent`
+    check no signature, and their callers check it first. `src/own/upgrade.ts`
+    calls `openContent` itself, after `readItem` on the same bytes. A test could
+    pin that order.
+16. **`itemKey` in the post key has no test that is about it.** Fixed in #238.
+    Without it three tests about other things fail in `test/private.test.ts`,
+    because they build the key by hand. The test named for a copy under another
+    author, id or version passes.
+17. **The README does not say that private posts are not reviewed yet.** Fixed
+    in #236. Step 1 of the review asks for it.
 18. **The review names Node 26.14, and 26.15.1 is what ran.** Open.
     `mise.toml` pins only the major version.
 
