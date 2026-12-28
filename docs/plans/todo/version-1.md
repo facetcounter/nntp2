@@ -27,9 +27,7 @@ seldom, and what is being built next is on a branch of its own:
 2. The reviews in `docs/plans/reviews/`, and
    [crypto-review-trials](crypto-review-trials.md).
 3. Every issue in `docs/issues/open/`.
-4. [getting-users](getting-users.md): the front page, the write-up, and the
-   test with someone who was not helped.
-5. [ethics](ethics.md), as far as saying on the day what nntp2 is for.
+4. [ethics](ethics.md), as far as saying on the day what nntp2 is for.
 
 ### After version 1
 
@@ -46,7 +44,16 @@ seldom, and what is being built next is on a branch of its own:
    the last three things that ended.
 7. [private-offers](../ready/private-offers.md). Its plan is complete. An offer
    is public until then.
-8. Every other plan in `docs/plans/todo/` that is not named above.
+8. [signed-index](signed-index.md). Until it is built, someone who can write
+   at a user's host can put single older files back beside newer ones. It
+   changes the format, so it comes as a changeset with a release.
+9. [sanitizers](sanitizers.md), [violations](violations.md),
+   [imitated-app-text](imitated-app-text.md) and
+   [post-floods](post-floods.md).
+10. [getting-users](getting-users.md): the front page, the write-up, and the
+    test with someone who was not helped. It is pursued once there is a
+    release.
+11. Every other plan in `docs/plans/todo/` that is not named above.
 
 ### The format
 
@@ -57,25 +64,16 @@ seldom, and what is being built next is on a branch of its own:
    [format-upgrades](../done/format-upgrades.md) built them, and it reaches
    people with a release.
 
+### The release
+
+1. The user decides, each time, whether something new merges while the polish
+   goes on.
+2. The user decides when it is ready.
+3. The licences are chosen, and "Licence" in the
+   [README](../../../README.md#licence) has them. Nothing about
+   [funding](funding.md) has to be true on the day.
+4. There is no announcement to plan and no date.
+
 ## Open questions
 
-1. Whether a plan that was added to `docs/plans/todo/` after this list was made
-   is in: [sanitizers](sanitizers.md), [violations](violations.md),
-   [imitated-app-text](imitated-app-text.md) and
-   [post-floods](post-floods.md). Until someone says so each is after
-   version 1.
-2. Whether anything new merges while the polish goes on, and where new
-   ideas go meanwhile.
-3. How it is known to be ready. [getting-users](getting-users.md) has a
-   test: someone who was not helped gets from the front page to reading a
-   friend's post in a few minutes.
-4. What has to be true of the licence and of [funding](funding.md) on the
-   day.
-5. Whether the announcement is the same day as the release or later.
-6. The date, if there is one.
-7. Whether [signed-index](signed-index.md) is in. Until it is built, someone who
-   can write at a user's host can put single older files back beside newer ones.
-   A change to the format is cheapest before the first release, and for that
-   reason it was recommended for version 1. But that was said of a small signed
-   record alone. The plan now has the list of changes too, and the user has not
-   decided it for that larger plan.
+None.

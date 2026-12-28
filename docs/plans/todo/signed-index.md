@@ -47,6 +47,11 @@ The user decided these on 2026-12-27:
    confusing, and can wreck what the user has.
 3. The swap stays possible in the code until this plan is built.
 
+The user decided this on 2026-12-28:
+
+1. It is after [version 1](version-1.md). It reaches people as a changeset
+   with a later release.
+
 ## The idea
 
 This is a proposal and not a decision. It answers open questions 1 and 2 in
@@ -105,4 +110,3 @@ writes it. It is not signed and has no date.
     first: see [feed-index](feed-index.md).
 14. What an older nntp2 does with a new kind of signed file. It changes the
     format, so the `changing-the-format` and `crypto-review` skills apply.
-15. Whether it is in [version 1](version-1.md).
