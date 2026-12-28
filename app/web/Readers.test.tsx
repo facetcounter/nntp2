@@ -115,7 +115,11 @@ test("a private post can have images, and says over which size they are made sma
 
 test("a private post with no image says nothing of their size", async () => {
   serve({ connections: LIST });
-  const { user, container } = show(<Compose onPosted={() => undefined} />);
+  const { user, container } = show(
+    <main tabIndex={-1}>
+      <Compose onPosted={() => undefined} />
+    </main>,
+  );
   const hint = () => screen.queryByText(/^In a private post, an image over/);
   await user.click(radio("Private"));
   await user.upload(container.querySelector<HTMLInputElement>("input[type=file]")!, jpeg());
@@ -166,7 +170,7 @@ describe("in the feed", () => {
   test("a reply and an edit say who they leave out before they are sent, and the edit sends that yes", async () => {
     const secret = item(ME, "x", { private: { to: [brian, phil], leftOut: [phil] } });
     serve({ feed: feed(thread(secret)) });
-    vi.mocked(api.edit).mockResolvedValue(signed());
+    vi.mocked(api.edit).mockResolvedValue(signed(thread(secret)));
     const { user } = show(<Feed filter={filterOf()} kind="posts" />);
     await user.click(await screen.findByRole("button", { name: "Reply" }));
     expect(screen.getByText("Your reply is private, for the same people.")).toBeDefined();

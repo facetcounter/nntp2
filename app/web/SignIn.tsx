@@ -197,7 +197,7 @@ function OneSignIn({ of, change = "Change it" }: { of: SignInOf; change?: string
           </Hint>
           <ErrorText error={error} />
           <Actions>
-            <Act type="submit" disabled={isPending || isEmpty}>
+            <Act type="submit" busy={isPending} disabled={isEmpty}>
               {said.keep}
             </Act>
             {there !== undefined && (

@@ -152,8 +152,8 @@ export function StartVote() {
         </Hint>
         <ErrorText error={v.error} />
         <Actions>
-          <Button type="submit" disabled={!v.canSend}>
-            {v.saving ? "Saving…" : "Start the vote"}
+          <Button type="submit" busy={v.saving} waiting="Saving…" disabled={!v.canSend}>
+            Start the vote
           </Button>
           <Act disabled={v.saving} onClick={() => setOpen(false)}>
             Cancel

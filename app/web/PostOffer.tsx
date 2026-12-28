@@ -2,6 +2,7 @@ import { useId, useRef } from "react";
 import { MAX_IMAGES } from "../../src/image.ts";
 import { OFFER_KINDS } from "../../src/offers.ts";
 import { WhatItDoes } from "./Compose.tsx";
+import { moveFocus } from "./focus.ts";
 import { AddImage, Chosen } from "./Images.tsx";
 import { LinkFinder, LinkHint } from "./LinkFinder.tsx";
 import { KIND_NAMES } from "./Offers.tsx";
@@ -18,16 +19,20 @@ import { Section } from "./ui/Section.tsx";
 /** The box that writes an offer. `onPosted` is called once it is saved. */
 export function PostOffer({ onPosted }: { onPosted: () => void }) {
   const offer = usePostOffer(() => {
+    // There is nothing to send any more, so the button that had the focus is disabled.
+    moveFocus(button.current, heading.current);
     onPosted();
     // It shows at once, also when the page had only another kind or a tag. Not when the user went elsewhere.
     if (location.hash.startsWith(`${PAGES.offers}/`)) location.hash = PAGES.offers;
   });
   const { text, setText, images, saving } = offer;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const finder = useLinkFinder({ box, text, setText, offered: true });
   const hint = useId();
   return (
-    <Section label="New offer">
+    <Section label="New offer" heading={heading}>
       <form
         className="compose"
         data-testid="post-offer"
@@ -87,8 +92,8 @@ export function PostOffer({ onPosted }: { onPosted: () => void }) {
         </Field>
         <ErrorText error={offer.error} />
         <Actions>
-          <Button type="submit" disabled={!offer.canSend}>
-            {saving ? "Saving…" : "Offer"}
+          <Button ref={button} type="submit" busy={saving} waiting="Saving…" disabled={!offer.canSend}>
+            Offer
           </Button>
           {images.length < MAX_IMAGES && <AddImage onAdd={offer.addImage} disabled={saving} />}
           <LinkFinder finder={finder} disabled={saving} />

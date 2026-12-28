@@ -3,6 +3,7 @@ import { EVENT_ANSWERS, type EventAnswer, eventTitleProblem } from "../../src/ev
 import { personName, readerNames } from "../../src/privacy.ts";
 import type { AnsweredView, EventView } from "../types.ts";
 import { during, when as moment } from "./common.tsx";
+import { thenToTop } from "./focus.ts";
 import { everyVersion, versionOf } from "./itemKey.ts";
 import { LATEST, localOf, unreadable, utcOf, zoneNote } from "./localTime.ts";
 import { TagAddress } from "./Markdown.ts";
@@ -59,7 +60,7 @@ export function Events({ filter, tag }: { filter: ConnectionFilter; tag: string 
       <Notice>
         {people.size > 0 && (
           <>
-            Only events by {names}. <Act onClick={filter.clear}>Show everyone's</Act>
+            Only events by {names}. <Act onClick={thenToTop(filter.clear)}>Show everyone's</Act>
           </>
         )}
       </Notice>
@@ -259,7 +260,7 @@ export function AnswerButtons(props: {
           <Act
             key={word}
             aria-pressed={mine === word}
-            aria-disabled={doing.actions.busy}
+            busy={doing.actions.busy && event.state === "coming"}
             disabled={event.state !== "coming"}
             onClick={() => doing.toggleAnswer(event, word)}
           >

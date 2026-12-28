@@ -31,7 +31,7 @@ export function Trustmark(props: {
   return (
     <>
       {/* One button, so that the focus stays on it when it changes. */}
-      <Act aria-disabled={busy} onClick={press}>
+      <Act busy={busy} onClick={press}>
         {label}
       </Act>
       <Notice>{notice}</Notice>

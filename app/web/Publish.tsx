@@ -80,7 +80,7 @@ export function PublishBar() {
 
   const start = (kind: Kind) => {
     if (state === undefined) return;
-    // With no question it publishes now, and the button is disabled or goes. A question gives the focus back itself.
+    // With no question it publishes now, and the button goes once that is done. A question gives the focus back itself.
     if (!starting.start(kind, state)) opener.current?.focus();
   };
   return (
@@ -101,10 +101,15 @@ export function PublishBar() {
         )}
         {canPublish && (
           <>
-            <Button onClick={() => start("publish")} disabled={publishing}>
-              {publishingContent ? "Publishing…" : "Publish"}
+            <Button
+              onClick={() => start("publish")}
+              busy={publishingContent}
+              waiting="Publishing…"
+              disabled={publishing}
+            >
+              Publish
             </Button>
-            <Act onClick={() => start("both")} disabled={connectionsBusy || publishing}>
+            <Act onClick={() => start("both")} busy={connectionsBusy || publishing}>
               Fetch and publish
             </Act>
           </>

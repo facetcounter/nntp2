@@ -86,7 +86,11 @@ export function ConnectPlace(props: {
     try {
       const { question, signIn: used } = await connect(request);
       setTyped(EMPTY);
-      if (question === undefined) return;
+      if (question === undefined) {
+        // The button is off, now that there is nothing to send. The form can stay for a moment.
+        moveFocus(form.current, box.current);
+        return;
+      }
       // By its name from now on. What was pasted is not here any more.
       setChosen(used);
       const { host: of, region: where, handle: called } = request;
@@ -120,7 +124,7 @@ export function ConnectPlace(props: {
       {about.finds && (
         <>
           <Actions>
-            <Act onClick={() => find.mutate()} disabled={find.isPending}>
+            <Act onClick={() => find.mutate()} busy={find.isPending}>
               Look on this computer
             </Act>
             <Hint>For a sign-in of Amazon&rsquo;s command-line tool. It lists their names, and keeps no key.</Hint>
@@ -208,8 +212,8 @@ export function ConnectPlace(props: {
         </Hint>
         <ErrorText error={error} />
         <Actions>
-          <Button type="submit" disabled={isPending || isEmpty}>
-            {isPending ? "Connecting…" : moves ? "Connect, move and publish" : "Connect"}
+          <Button type="submit" busy={isPending} waiting="Connecting…" disabled={isEmpty}>
+            {moves ? "Connect, move and publish" : "Connect"}
           </Button>
         </Actions>
       </form>

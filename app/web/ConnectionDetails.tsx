@@ -1,4 +1,5 @@
 /** What is known about one connection, in its dialog: who follows whom since when, how well, and how often each answered. */
+import { useLayoutEffect, useRef } from "react";
 import { followedYouSince, followsYou, knowsYou, youFollowedSince } from "../../src/trust.ts";
 import type { ConnectionView } from "../types.ts";
 import { day } from "./common.tsx";
@@ -34,8 +35,16 @@ export function Known({ c }: { c: ConnectionView }) {
 /** The step for how well the user knows them, which is saved and published together. */
 export function TrustForm({ c }: { c: ConnectionView }) {
   const { choice, choose, changed, saving, error, save } = useTrustChoice(c);
+  const form = useRef<HTMLFormElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const isSaved = !changed && !saving;
+  // The button is off once there is nothing more to save.
+  useLayoutEffect(() => {
+    if (isSaved && document.activeElement === button.current) form.current?.querySelector("select")?.focus();
+  }, [isSaved]);
   return (
     <form
+      ref={form}
       onSubmit={(e) => {
         e.preventDefault();
         save();
@@ -44,8 +53,8 @@ export function TrustForm({ c }: { c: ConnectionView }) {
       <ChooseTrust value={choice} onChange={choose} disabled={saving} />
       <ErrorText error={error} />
       <Actions>
-        <Button type="submit" disabled={!changed || saving}>
-          {saving ? "Saving…" : "Save and publish"}
+        <Button ref={button} type="submit" busy={saving} waiting="Saving…" disabled={!changed}>
+          Save and publish
         </Button>
       </Actions>
     </form>

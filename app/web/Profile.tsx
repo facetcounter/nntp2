@@ -223,8 +223,8 @@ function NotPublished({ status }: { status: You }) {
       <ErrorText error={error} />
       <Hint>{PROFILE_PUBLIC}</Hint>
       <Actions>
-        <Button disabled={running} onClick={() => publish.mutate()}>
-          {running ? "Publishing…" : "Publish your profile"}
+        <Button busy={running} waiting="Publishing…" onClick={() => publish.mutate()}>
+          Publish your profile
         </Button>
       </Actions>
     </Section>
@@ -368,7 +368,7 @@ function ExistingIdentity(props: {
           copy it.
         </p>
         <Actions>
-          <Button onClick={onContinue} disabled={busy}>
+          <Button onClick={onContinue} busy={busy}>
             Continue
           </Button>
         </Actions>
@@ -397,7 +397,7 @@ function ExistingIdentity(props: {
         >
           <HandleField value={other} onChange={setOther} />
           <Actions>
-            <Act type="submit" disabled={busy || other.trim() === ""}>
+            <Act type="submit" busy={busy} disabled={other.trim() === ""}>
               Make my repository
             </Act>
           </Actions>
@@ -449,8 +449,8 @@ function OnHost(
         {/* Not what the other host said. */}
         <ErrorText error={create.variables?.host === host ? create.error : null} />
         <Actions>
-          <Button type="submit" disabled={create.isPending}>
-            {create.isPending ? "Making it…" : "Make my repository"}
+          <Button type="submit" busy={create.isPending} waiting="Making it…">
+            Make my repository
           </Button>
         </Actions>
       </form>
@@ -507,8 +507,8 @@ function OwnRepository({ id, hidden, status }: PlaceForm & { status: You }) {
         </Hint>
         <ErrorText error={init.error} />
         <Actions>
-          <Button type="submit" disabled={init.isPending}>
-            {init.isPending ? "Cloning…" : "Clone"}
+          <Button type="submit" busy={init.isPending} waiting="Cloning…">
+            Clone
           </Button>
         </Actions>
       </form>
@@ -562,8 +562,8 @@ function StaticPlace({ id, hidden }: PlaceForm) {
       {value.kind === "bucket" && <SignIn of={BUCKET_KEY} />}
       <ErrorText error={init.error} />
       <Actions>
-        <Button type="submit" form={id} disabled={init.isPending}>
-          {init.isPending ? "Setting up…" : "Set up"}
+        <Button type="submit" form={id} busy={init.isPending} waiting="Setting up…">
+          Set up
         </Button>
       </Actions>
     </div>
@@ -608,7 +608,7 @@ function HandleField(props: {
 function CheckAgain() {
   const { refetch, isFetching } = useStatus();
   return (
-    <Act onClick={() => void refetch()} disabled={isFetching}>
+    <Act onClick={() => void refetch()} busy={isFetching}>
       Check again
     </Act>
   );
@@ -674,8 +674,8 @@ function NoKey({ status }: { status: You }) {
         <Section label="Create a new identity" level={3}>
           <p>Makes a new key in your content repository. Git is set to ignore it, so it is never published.</p>
           <ErrorText error={keygen.error} />
-          <Button onClick={() => keygen.mutate()} disabled={keygen.isPending}>
-            {keygen.isPending ? "Making it…" : "Create a new identity"}
+          <Button onClick={() => keygen.mutate()} busy={keygen.isPending} waiting="Making it…">
+            Create a new identity
           </Button>
         </Section>
         <Section label="I already have a key" level={3}>
@@ -720,7 +720,7 @@ function ProfileForm(props: {
       <Hint>{PROFILE_PUBLIC}</Hint>
       <ErrorText error={save.error} />
       <Actions>
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" busy={save.isPending}>
           Save and publish
         </Button>
         {onClose && <Act onClick={onClose}>Cancel</Act>}

@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { VOTE_WARNING } from "../../src/privacy.ts";
 import type { ThreadView } from "../types.ts";
 import { api } from "./api.ts";
@@ -22,7 +22,6 @@ import {
 
 vi.mock("./api.ts");
 beforeEach(() => serve());
-afterEach(() => document.body.replaceChildren());
 
 const draw = (change: MotionChange = {}) => show(<Motion motion={motion(change)} />);
 const button = (name: string) => screen.getByRole("button", { name });
@@ -168,7 +167,11 @@ describe("in the feed", () => {
   });
   const drawFeed = async (...threads: ThreadView[]) => {
     serve({ feed: feed(...threads) });
-    const shown = show(<Feed filter={filterOf()} kind="votes" />);
+    const shown = show(
+      <main tabIndex={-1}>
+        <Feed filter={filterOf()} kind="votes" />
+      </main>,
+    );
     await screen.findAllByTestId("thread");
     return shown;
   };
@@ -183,6 +186,16 @@ describe("in the feed", () => {
     expect(document.activeElement).toBe(screen.getByTestId("motion"));
     await user.click(within(waiting).getByRole("button", { name: "Not now" }));
     expect(screen.queryByTestId("waiting")).toBeNull();
+  });
+
+  test('"Vote" goes once it is saved, and leaves the focus on the vote', async () => {
+    const { user } = await drawFeed(motionThread());
+    const voted = feed(motionThread({ todo: undefined, mine: 1 }));
+    vi.mocked(api.vote).mockResolvedValue({ key: `${ME}/v/1`, feed: voted });
+    await user.click(screen.getByRole("radio", { name: "1. Tea" }));
+    await user.click(button("Vote"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Vote" })).toBeNull());
+    expect(document.activeElement).toBe(screen.getByTestId("motion"));
   });
 
   test("nothing waits when the user has voted", async () => {

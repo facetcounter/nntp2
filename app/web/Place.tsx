@@ -130,12 +130,7 @@ function TestPlace() {
       {test.data !== undefined && <Checks tested={test.data} note="not yet" />}
       <Actions>
         <Act onClick={() => setOpen(false)}>Close</Act>
-        <Act
-          aria-disabled={test.isPending}
-          onClick={() => {
-            if (!test.isPending) start();
-          }}
-        >
+        <Act busy={test.isPending} onClick={start}>
           Test again
         </Act>
       </Actions>
@@ -259,8 +254,8 @@ function MoveForm({ status }: { status: You }) {
         <>
           <ErrorText error={move.error} />
           <Actions>
-            <Button type="submit" form={form} disabled={move.isPending}>
-              {move.isPending ? "Moving…" : "Move and publish"}
+            <Button type="submit" form={form} busy={move.isPending} waiting="Moving…">
+              Move and publish
             </Button>
           </Actions>
         </>
@@ -351,7 +346,7 @@ function Moving(props: { status: You; moving: MovingView; to: string; onEnded: (
       )}
       <ErrorText error={finish.error} />
       <Actions>
-        <Button disabled={finish.isPending} onClick={() => end(false)}>
+        <Button busy={finish.isPending} onClick={() => end(false)}>
           Stop publishing to the old place
         </Button>
       </Actions>

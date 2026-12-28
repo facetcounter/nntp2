@@ -30,7 +30,7 @@ export function Encryption({ status }: { status: Status }) {
               () => undefined,
             )
           }
-          disabled={save.isPending}
+          busy={save.isPending}
         >
           Sign and publish my profile
         </Button>

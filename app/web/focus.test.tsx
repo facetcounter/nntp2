@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { describe, expect, test, vi } from "vitest";
-import { content, moveFocus, moveFocusToTop, usePanelFocus } from "./focus.ts";
+import { content, moveFocus, moveFocusToTop, useFocusAfter, usePanelFocus } from "./focus.ts";
 import { show } from "./testing.tsx";
 
 vi.mock("./api.ts");
@@ -137,5 +137,43 @@ describe("a button that goes away", () => {
     screen.getByRole("textbox").focus();
     moveFocusToTop(screen.getByRole("button"));
     expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  });
+});
+
+describe("a part that is drawn again once a change is saved", () => {
+  function Vote({ open }: { open: boolean | undefined }) {
+    const card = useRef<HTMLDivElement>(null);
+    useFocusAfter(open, () => moveFocus(null, card.current));
+    return (
+      <div ref={card} tabIndex={-1} data-testid="card">
+        {open !== false && <button>Vote</button>}
+        <input />
+      </div>
+    );
+  }
+
+  test("gets the focus when what had it has gone", () => {
+    const { rerender } = show(<Vote open />);
+    screen.getByRole("button").focus();
+    rerender(<Vote open={false} />);
+    expect(document.activeElement).toBe(screen.getByTestId("card"));
+  });
+
+  test("leaves alone someone who had it nowhere, or on something that stays", () => {
+    const { rerender } = show(<Vote open />);
+    screen.getByRole("textbox").focus();
+    rerender(<Vote open={false} />);
+    expect(document.activeElement).toBe(screen.getByRole("textbox"));
+    screen.getByRole("textbox").blur();
+    rerender(<Vote open />);
+    rerender(<Vote open={false} />);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  test("does nothing when the value is known for the first time", () => {
+    const { rerender } = show(<Vote open={undefined} />);
+    screen.getByRole("button").focus();
+    rerender(<Vote open={false} />);
+    expect(document.activeElement).toBe(document.body);
   });
 });

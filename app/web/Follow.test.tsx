@@ -128,21 +128,28 @@ test("an address that they sent goes in the details, where an error and the ques
   expect(box.value).toBe("");
 });
 
+/** The line where the app draws it, in a page that can have the focus. */
+const Page = () => (
+  <main tabIndex={-1}>
+    <Moved />
+  </main>
+);
+
 test('the line over the feed goes with "Not now", and is back after the next fetch', async () => {
   serve({ connections: connections([brian, moved]) });
-  const first = show(<Moved />);
+  const first = show(<Page />);
   expect(within(await screen.findByTestId("moved")).getByText(/^phil has moved, and will stop/)).toBeDefined();
   await first.user.click(button("Not now"));
   expect(screen.queryByTestId("moved")).toBeNull();
   first.unmount();
 
-  const again = show(<Moved />);
+  const again = show(<Page />);
   await waitFor(() => expect(api.connections).toHaveBeenCalledTimes(2));
   expect(screen.queryByTestId("moved"), "a reload does not bring it back").toBeNull();
   again.unmount();
 
   serve({ connections: connections([brian, { ...moved, fetchedAt: TUESDAY }]) });
-  const { user } = show(<Moved />);
+  const { user } = show(<Page />);
   await screen.findByTestId("moved");
   answer();
   await user.click(button("Read them there"));
@@ -151,7 +158,7 @@ test('the line over the feed goes with "Not now", and is back after the next fet
 
 test("several people who moved share one line, which leads to the page of connections", async () => {
   serve({ connections: connections([{ ...brian, moved: "https://example.com/b" }, moved]) });
-  show(<Moved />);
+  show(<Page />);
   expect(await screen.findByText(/^brian and phil have moved/)).toBeDefined();
   expect(screen.getByRole("link", { name: "See where" }).getAttribute("href")).toBe("#/connections");
   expect(screen.queryByRole("button", { name: "Read them there" })).toBeNull();

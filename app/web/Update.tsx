@@ -1,7 +1,8 @@
 /** Which version of nntp2 runs, and the way to a new one. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { type Shell, inTurnLines } from "../../src/shell.ts";
 import type { AppState } from "../types.ts";
+import { useFocusAfter } from "./focus.ts";
 import { useAppState, useCheckForUpdate, useUpdateApp } from "./queries.ts";
 import { useRestart } from "./useRestart.ts";
 import { Act } from "./ui/Act.tsx";
@@ -19,13 +20,16 @@ export function Update() {
   const update = useUpdateApp();
   const restart = useRestart(update.data);
   const [open, setOpen] = useState(false);
+  const said = useRef<HTMLDivElement>(null);
+  // While it restarts there is no button here, and what it says stays.
+  useFocusAfter(`${restart} ${open}`, () => said.current?.focus());
   if (state === undefined) return null;
   const { version, branch, date, blocked, apart } = state;
   // Whoever works on nntp2 in this copy gets new code in their own way, so nothing is offered.
   const target = apart ? undefined : state.target;
   return (
     <section className="update" aria-label="Version" data-testid="update">
-      <div role="status">
+      <div role="status" ref={said} tabIndex={-1}>
         {restart === "waiting" ? (
           <Meta>Restarting…</Meta>
         ) : restart === "late" ? (
@@ -45,8 +49,8 @@ export function Update() {
         (target !== undefined ? (
           <Act onClick={() => setOpen(true)}>{blocked === undefined ? "Update" : "How to update"}</Act>
         ) : (
-          <Act onClick={() => check.mutate()} disabled={check.isPending}>
-            {check.isPending ? "Checking…" : "Check for updates"}
+          <Act onClick={() => check.mutate()} busy={check.isPending} waiting="Checking…">
+            Check for updates
           </Act>
         ))}
       <ErrorText error={check.error} />
@@ -71,9 +75,10 @@ export function Update() {
             {blocked === undefined && (
               <Button
                 onClick={() => update.mutate(target, { onSuccess: () => setOpen(false) })}
-                disabled={update.isPending}
+                busy={update.isPending}
+                waiting="Updating…"
               >
-                {update.isPending ? "Updating…" : "Update now"}
+                Update now
               </Button>
             )}
           </Actions>

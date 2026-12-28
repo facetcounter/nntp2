@@ -40,8 +40,8 @@ export function SitePlace({ id, hidden }: { id: string; hidden: boolean }) {
       >
         <ErrorText error={init.error} />
         <Actions>
-          <Button type="submit" disabled={init.isPending}>
-            {init.isPending ? "Setting up…" : "Set up"}
+          <Button type="submit" busy={init.isPending} waiting="Setting up…">
+            Set up
           </Button>
         </Actions>
       </form>

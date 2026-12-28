@@ -1,4 +1,5 @@
 import type { GhostCheck, ItemView, MissingView } from "../types.ts";
+import { moveFocusToTop } from "./focus.ts";
 import { everyVersion } from "./itemKey.ts";
 import { shortKey } from "./names.ts";
 import { useCheckGhosts, useFeed, useGhostProgress, useHideGhosts } from "./queries.ts";
@@ -33,32 +34,38 @@ export function CheckGhosts({ top, ghosts }: { top: ItemView | MissingView; ghos
   return <Check post={top} ghosts={ghosts} />;
 }
 
-/** `post` is `<public key>/<contentid>` of what starts the thread. */
+/** `post` is `<public key>/<contentid>` of what starts the thread. The button goes with what it hides. */
 function Hide({ post }: { post: string }) {
   const hide = useHideGhosts();
-  return <Act onClick={() => hide.mutate(post)}>Hide ghosts</Act>;
+  return (
+    <Act
+      busy={hide.isPending}
+      // Not a callback of `mutate`, which is dropped when this is out of the page by then. `Operations` shows an error.
+      onClick={({ currentTarget: button }) =>
+        void hide.mutateAsync(post).then(
+          () => moveFocusToTop(button),
+          () => undefined,
+        )
+      }
+    >
+      Hide ghosts
+    </Act>
+  );
 }
 
 function Check({ post, ghosts }: { post: ItemView; ghosts: boolean }) {
   const ref = everyVersion(post);
   const check = useCheckGhosts();
-  const hide = useHideGhosts();
   const found = useFeed().data?.checks?.[ref];
   const progress = useGhostProgress(ref, check.submittedAt, check.isPending);
   const told = useAskFirst("ghosts", () => check.mutate(ref));
   const doing = progress && progress.of > 0 ? `Checked ${progress.checked} of ${progress.of}` : "Checking…";
   return (
     <>
-      {/* Not `disabled`, which would take the focus away from whoever pressed it. */}
-      <Act
-        aria-disabled={check.isPending}
-        onClick={() => {
-          if (!check.isPending) told.start();
-        }}
-      >
-        {check.isPending ? doing : "Check for ghosts"}
+      <Act busy={check.isPending} waiting={doing} onClick={told.start}>
+        Check for ghosts
       </Act>
-      {(found !== undefined || ghosts) && !check.isPending && <Act onClick={() => hide.mutate(ref)}>Hide ghosts</Act>}
+      {(found !== undefined || ghosts) && !check.isPending && <Hide post={ref} />}
       {found !== undefined && found.failed > 0 && (
         <Act href={ghostsPage(post.author)}>See why they could not be read</Act>
       )}

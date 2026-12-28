@@ -1,6 +1,7 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { VOTE_WARNING } from "../../src/privacy.ts";
 import type { MotionView, VoterView } from "../types.ts";
+import { moveFocus, useFocusAfter } from "./focus.ts";
 import { shortKey } from "./names.ts";
 import { useMotion } from "./useMotion.ts";
 import { Act } from "./ui/Act.tsx";
@@ -26,10 +27,13 @@ const names = (voters: readonly VoterView[]) => new Intl.ListFormat(undefined).f
 export function Motion({ motion }: { motion: MotionView }) {
   const m = useMotion(motion);
   const warning = useId();
+  const card = useRef<HTMLDivElement>(null);
+  // Each button goes once there is nothing more for it to do.
+  useFocusAfter(`${m.canVote} ${m.canSign} ${motion.final}`, () => moveFocus(null, card.current));
   const voted = motion.voters - motion.notVoted.length;
   const option = (n: number | "abstain") => (n === "abstain" ? "Abstain" : `${n}. ${motion.options[n - 1]!.text}`);
   return (
-    <div className="motion" data-testid="motion" id={`motion-${motion.key}`} tabIndex={-1}>
+    <div className="motion" data-testid="motion" ref={card} id={`motion-${motion.key}`} tabIndex={-1}>
       {motion.text !== "" && <p className="text">{motion.text}</p>}
       <Meta>
         {voted} of {motion.voters} have voted.{" "}
@@ -93,7 +97,7 @@ export function Motion({ motion }: { motion: MotionView }) {
           </Choices>
           <Hint id={warning}>{VOTE_WARNING}</Hint>
           <Actions>
-            <Button type="submit" disabled={m.busy || m.choice === undefined}>
+            <Button type="submit" busy={m.busy} disabled={m.choice === undefined}>
               Vote
             </Button>
           </Actions>
@@ -102,12 +106,12 @@ export function Motion({ motion }: { motion: MotionView }) {
       <ErrorText error={m.error} />
       <Actions>
         {m.canSign && (
-          <Button disabled={m.busy} onClick={m.startSigning}>
+          <Button busy={m.busy} onClick={m.startSigning}>
             Sign this result
           </Button>
         )}
         {!motion.final && (
-          <Act disabled={m.busy} onClick={m.fetchVotes}>
+          <Act busy={m.busy} onClick={m.fetchVotes}>
             Fetch the votes
           </Act>
         )}

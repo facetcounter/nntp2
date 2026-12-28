@@ -3,6 +3,7 @@ import { gathersInterest, knownKind, OFFER_KINDS, type OfferKind, offerTitleProb
 import type { OfferView } from "../types.ts";
 import { day } from "./common.tsx";
 import { Dates } from "./Dates.tsx";
+import { thenToTop } from "./focus.ts";
 import { everyVersion, versionOf } from "./itemKey.ts";
 import { TagAddress } from "./Markdown.ts";
 import { authorOf, MessageAuthor } from "./MessageAuthor.tsx";
@@ -83,7 +84,7 @@ export function Offers({ filter, only }: { filter: ConnectionFilter; only: Offer
       <Notice>
         {people.size > 0 && (
           <>
-            Only offers by {names}. <Act onClick={filter.clear}>Show everyone's</Act>
+            Only offers by {names}. <Act onClick={thenToTop(filter.clear)}>Show everyone's</Act>
           </>
         )}
       </Notice>
@@ -195,7 +196,7 @@ function Interest({ offer, doing }: { offer: OfferView; doing: OfferActions }) {
     <>
       <Actions>
         {!item.mine && (
-          <Act aria-pressed={mine} aria-disabled={doing.actions.busy} onClick={() => doing.toggleInterest(offer)}>
+          <Act aria-pressed={mine} busy={doing.actions.busy} onClick={() => doing.toggleInterest(offer)}>
             Interested
           </Act>
         )}

@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { hasMoved } from "../../src/moving.ts";
 import { CONNECTION_PUBLIC } from "../../src/privacy.ts";
 import type { ConnectionView } from "../types.ts";
-import { content, moveFocus } from "./focus.ts";
+import { content, moveFocus, usePanelFocus } from "./focus.ts";
 import { connectionName } from "./names.ts";
 import { useFollow, useMoved } from "./useFollow.ts";
 import { PAGES } from "./usePage.ts";
@@ -36,7 +36,7 @@ export function Follow({ c }: { c: ConnectionView }) {
             <Status
               kind="waits"
               action={
-                <Act aria-label={`Read them there: ${name}`} disabled={follow.busy} onClick={() => follow.go()}>
+                <Act aria-label={`Read them there: ${name}`} busy={follow.busy} onClick={() => follow.go()}>
                   Read them there
                 </Act>
               }
@@ -53,7 +53,7 @@ export function Follow({ c }: { c: ConnectionView }) {
               action={
                 <Act
                   aria-label={`Try there: ${name} at ${e.location}`}
-                  disabled={follow.busy}
+                  busy={follow.busy}
                   onClick={() => follow.go(e.location)}
                 >
                   Try there
@@ -99,6 +99,8 @@ export function ChangeAddress({ c }: { c: ConnectionView }) {
     setAddress("");
     setDone(true);
   });
+  // The question takes the place of the button, and the button that of the question.
+  const { opener, box } = usePanelFocus<HTMLDivElement>(follow.question !== undefined);
   return (
     <details>
       <summary>Their address changed</summary>
@@ -129,13 +131,13 @@ export function ChangeAddress({ c }: { c: ConnectionView }) {
         <Notice>{done && "You read them at the new address now."}</Notice>
         {follow.question === undefined ? (
           <Actions>
-            <Button type="submit" disabled={follow.busy}>
-              {follow.running ? "Working…" : "Read them there and publish"}
+            <Button ref={opener} type="submit" busy={follow.running} waiting="Working…" disabled={follow.busy}>
+              Read them there and publish
             </Button>
           </Actions>
         ) : (
           // In the form and not in a dialog of its own: this is in a dialog already.
-          <div role="alert">
+          <div ref={box} role="alert" tabIndex={-1}>
             <Status kind="waits">{follow.question}</Status>
             <Actions>
               <Act onClick={follow.no}>No</Act>
@@ -162,9 +164,9 @@ export function Moved() {
             <Actions>
               {others.length === 0 ? <ReadThere c={only} /> : <Act href={PAGES.connections}>See where</Act>}
               <Act
-                onClick={() => {
+                onClick={({ currentTarget: button }) => {
                   notNow();
-                  moveFocus(null, content());
+                  moveFocus(button, content());
                 }}
               >
                 Not now
@@ -184,7 +186,7 @@ function ReadThere({ c }: { c: ConnectionView }) {
   const follow = useFollow(c, () => moveFocus(button.current, content()));
   return (
     <>
-      <Act ref={button} disabled={follow.busy} onClick={() => follow.go()}>
+      <Act ref={button} busy={follow.busy} onClick={() => follow.go()}>
         Read them there
       </Act>
       <ErrorText error={follow.error} />

@@ -1,5 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { ItemView, ThreadView, TrustmarkView } from "../types.ts";
 import { api } from "./api.ts";
 import { BRIAN, expectAccessible, feed, feedActions, item, ME, motion, PHIL, serve, show, thread } from "./testing.tsx";
@@ -7,7 +7,6 @@ import { Thread } from "./Thread.tsx";
 
 vi.mock("./api.ts");
 beforeEach(() => serve());
-afterEach(() => document.body.replaceChildren());
 
 const phils = item(PHIL, "post", { name: "philLapsley" });
 const by = (publicKey: string, name?: string, change: Partial<TrustmarkView> = {}): TrustmarkView => ({

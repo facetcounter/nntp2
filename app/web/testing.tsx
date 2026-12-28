@@ -6,7 +6,7 @@
  * test reaches a real server.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { StrictMode } from "react";
@@ -48,19 +48,30 @@ import type { FeedActions } from "./useFeedActions.ts";
 
 if (!vi.isMockFunction(api.status)) throw new Error('a test of the front end needs vi.mock("./api.ts")');
 
-// jsdom has no modal dialogs. These open and close one, and leave out what only a browser can show: the focus.
+/** What had the focus before each dialog and popover opened, which gets it back when that closes, as in a browser. */
+const hadFocus = new WeakMap<HTMLElement, Element | null>();
+
+// jsdom has no modal dialogs. These open and close one, and move the focus as a browser does: to what says
+// `autofocus`, or to the first thing that can have it.
 HTMLDialogElement.prototype.showModal = function () {
+  hadFocus.set(this, document.activeElement);
+  // It closes what floats over the page, and leaves the focus alone then.
+  for (const popover of document.querySelectorAll<HTMLElement>("[popover]")) shut(popover);
   this.open = true;
+  const first = this.querySelector<HTMLElement>("[autofocus]") ?? this.querySelector<HTMLElement>(FOCUSABLE);
+  first?.focus();
 };
 HTMLDialogElement.prototype.close = function () {
   if (!this.open) return;
   this.open = false;
+  const back = hadFocus.get(this) as HTMLElement | null | undefined;
+  // What does not show any more, as in a list that floats, cannot get it.
+  if (back && !isHidden(back)) back.focus();
   setTimeout(() => this.dispatchEvent(new Event("close")));
 };
+const FOCUSABLE = "a[href], button:enabled, input:enabled, select:enabled, textarea:enabled, summary";
 
 // Nor can it open a popover, which it hides. A button opens and closes its own here, and Escape closes any that is open.
-// The focus goes back to what had it, as in a browser.
-const hadFocus = new WeakMap<HTMLElement, Element | null>();
 HTMLElement.prototype.showPopover = function () {
   hadFocus.set(this, document.activeElement);
   this.style.display = "block";
@@ -68,8 +79,12 @@ HTMLElement.prototype.showPopover = function () {
 };
 HTMLElement.prototype.hidePopover = function () {
   if (this.contains(document.activeElement)) (hadFocus.get(this) as HTMLElement | null | undefined)?.focus();
-  this.style.display = "";
-  this.dispatchEvent(Object.assign(new Event("toggle"), { newState: "closed" }));
+  shut(this);
+};
+const shut = (popover: HTMLElement) => {
+  if (popover.style.display !== "block") return;
+  popover.style.display = "";
+  popover.dispatchEvent(Object.assign(new Event("toggle"), { newState: "closed" }));
 };
 document.addEventListener("keydown", ({ key }) => {
   if (key !== "Escape") return;
@@ -126,6 +141,67 @@ afterEach(() => {
   const count = reloads;
   reloads = 0;
   expect(count, "forms sent that would load the page again").toBe(0);
+});
+
+// Nor does it take the focus from a button that is disabled, or say that the focus is nowhere once what had it is gone.
+// Both leave someone who uses the keyboard at the top of the page, so a test in which a press does either fails.
+interface Press {
+  readonly button: HTMLButtonElement;
+  /** What the test drew. One that takes it away itself says nothing about the app. */
+  readonly drawn: Element | null;
+}
+let pressed: Press | undefined;
+let faults: string[] = [];
+let looking: Promise<void> | undefined;
+// Not one that a test has replaced.
+const later = globalThis.setTimeout;
+document.addEventListener(
+  "click",
+  ({ target }) => {
+    const button = (target as Element).closest("button");
+    // Return in a field presses the button of the form, and leaves the focus in the field.
+    const had = button !== null && document.activeElement === button;
+    pressed = had ? { button, drawn: document.body.firstElementChild } : undefined;
+  },
+  true,
+);
+const isHidden = (element: Element) => {
+  const popover = element.closest<HTMLElement>("[popover]");
+  return element.closest("[hidden]") !== null || (popover !== null && popover.style.display === "");
+};
+const isGone = (element: Element | null) =>
+  element === null || element === document.body || !element.isConnected || isHidden(element);
+/** Counts it against the last press, which is then done with. */
+const fault = (what: string) => {
+  faults.push(`"${pressed?.button.textContent}" ${what}`);
+  pressed = undefined;
+};
+new MutationObserver(() => {
+  const press = pressed;
+  if (press === undefined) return;
+  if (press.button.matches(":disabled") && document.activeElement === press.button) {
+    fault("was pressed, and became disabled with the focus on it");
+  } else if (isGone(press.button)) {
+    // The page may give the focus to something else a moment later.
+    looking ??= new Promise((resolve) => {
+      later(() => {
+        looking = undefined;
+        if (pressed === press && press.drawn?.isConnected && isGone(document.activeElement)) {
+          fault("was pressed and went away, and nothing got the focus");
+        }
+        resolve();
+      }, 5);
+    });
+  }
+}).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
+afterEach(async () => {
+  await looking;
+  const found = faults.join("\n");
+  faults = [];
+  pressed = undefined;
+  // A hook that fails stops the others, and the next test would find this page.
+  cleanup();
+  expect(found, "presses that lost the focus").toBe("");
 });
 
 afterEach(() => {
@@ -452,6 +528,10 @@ export const jpeg = (size = 10) => {
   return new File([bytes], "photo.jpg", { type: "image/jpeg" });
 };
 
+/** Whether a button waits for the change that it started, and so keeps the focus and drops a press. */
+export const isBusy = (button: HTMLElement): boolean =>
+  button.getAttribute("aria-disabled") === "true" && !button.matches(":disabled");
+
 /** What the server has on disk, and returns to each `GET`. */
 export interface Disk {
   readonly status: Status;
@@ -493,6 +573,8 @@ export function serve(
 ): void {
   vi.mocked(api.status).mockResolvedValue(disk.status ?? status());
   memory = disk.memory ?? memory;
+  // `remembered` waits for this page to read it, and not for one before it.
+  vi.mocked(api.memory).mockClear();
   vi.mocked(api.memory).mockImplementation(() => Promise.resolve(memory));
   vi.mocked(api.setMemory).mockImplementation(({ part, value }) => {
     memory = { memory: { ...memory.memory, [part]: value } };
@@ -538,7 +620,13 @@ function page() {
 /** Draws `ui` in a page of its own, with a user to press and type in it. */
 export function show(ui: React.ReactNode) {
   const user = userEvent.setup();
-  return { user, ...render(ui, { wrapper: page() }) };
+  const drawn = render(ui, { wrapper: page() });
+  const unmount = () => {
+    // It is the test that takes away what was pressed.
+    pressed = undefined;
+    drawn.unmount();
+  };
+  return { user, ...drawn, unmount };
 }
 
 /** Runs a hook in a page of its own. */

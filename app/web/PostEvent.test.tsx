@@ -63,6 +63,7 @@ test("an event is sent with its times in UTC and its images, and the box is empt
   });
   await waitFor(() => expect(posted).toHaveBeenCalledOnce());
   expect([title().value, starts().value, ends().value]).toEqual(["", "", ""]);
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "New event" }));
   expect(screen.queryByTestId("chosen-image")).toBeNull();
   expect(location.hash, "it shows, whatever tag was open").toBe(PAGES.events);
 });

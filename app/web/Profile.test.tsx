@@ -3,9 +3,9 @@ import { describe, expect, test, vi } from "vitest";
 import { PROFILE_PUBLIC } from "../../src/privacy.ts";
 import type { CreatedRepository, PublishState, Status } from "../types.ts";
 import { api } from "./api.ts";
+import { App } from "./App.tsx";
 import { handleIn, Profile, repositoryName, Setup } from "./Profile.tsx";
-import { useStatus } from "./queries.ts";
-import { BRIAN, ME, PHIL, serve, show, status, unready } from "./testing.tsx";
+import { BRIAN, ME, PHIL, serve, show, status, unready, isBusy } from "./testing.tsx";
 
 vi.mock("./api.ts");
 
@@ -191,7 +191,7 @@ describe("setting up", () => {
     const answer = Promise.withResolvers<Status>();
     vi.mocked(api.keygen).mockReturnValue(answer.promise);
     await user.click(screen.getByRole("button", { name: "Create a new identity" }));
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Making it…" }).disabled).toBe(true);
+    expect(isBusy(screen.getByRole("button", { name: "Making it…" }))).toBe(true);
     expect(api.keygen).toHaveBeenCalledTimes(1);
     answer.resolve(unready("no-profile"));
     expect(await screen.findByRole("button", { name: "Create a new identity" })).toBeDefined();
@@ -204,9 +204,9 @@ describe("setting up", () => {
     vi.mocked(api.createRepository).mockReturnValue(answer.promise);
     await user.type(screen.getByLabelText("Handle"), "brianKantor");
     await user.click(screen.getByRole("button", { name: "Make my repository" }));
-    expect(button("Making it…").disabled).toBe(true);
+    expect(isBusy(button("Making it…"))).toBe(true);
     answer.reject(new Error("no network"));
-    await waitFor(() => expect(button("Make my repository").disabled).toBe(false));
+    await waitFor(() => expect(isBusy(button("Make my repository"))).toBe(false));
   });
 
   test.each([
@@ -226,9 +226,9 @@ describe("setting up", () => {
     if ("Folder" in boxes) await user.click(screen.getByRole("radio", { name: "A folder on this computer" }));
     for (const [name, text] of Object.entries(boxes)) await user.type(screen.getByRole("textbox", { name }), text);
     await user.click(button(start));
-    expect(button(running).disabled).toBe(true);
+    expect(isBusy(button(running))).toBe(true);
     answer.reject(new Error("no network"));
-    await waitFor(() => expect(button(start).disabled).toBe(false));
+    await waitFor(() => expect(isBusy(button(start))).toBe(false));
   });
 
   /** What `repository create` gives when the repository holds an identity. */
@@ -275,7 +275,7 @@ describe("setting up", () => {
   test("while one of the two answers is sent, neither can be", async () => {
     const { user } = await askedFor(HELD);
     await user.type(screen.getByRole("textbox", { name: "Handle" }), "philLapsley");
-    const waiting = () => ["Continue", "Make my repository"].map((name) => button(name).disabled);
+    const waiting = () => ["Continue", "Make my repository"].map((name) => isBusy(button(name)));
     expect(waiting()).toEqual([false, false]);
     const answer = Promise.withResolvers<CreatedRepository>();
     vi.mocked(api.createRepository).mockReturnValue(answer.promise);
@@ -300,6 +300,8 @@ describe("setting up", () => {
     expect(screen.queryByText(BRIAN)).toBeNull();
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Handle" }).value).toBe("");
 
+    // `App` moves the focus from one step to the next, and it is not drawn here.
+    await user.click(screen.getByRole("textbox", { name: "Handle" }));
     rerender(<Setup status={unready("no-profile")} />);
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Handle" }).value).toBe("philLapsley");
   });
@@ -382,24 +384,20 @@ describe("setting up", () => {
     const sent = Promise.withResolvers<PublishState>();
     vi.mocked(api.publishProfile).mockReturnValue(sent.promise);
     await user.click(screen.getByRole("button", { name: "Publish your profile" }));
-    expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Publishing…" })).disabled).toBe(true);
+    expect(isBusy(await screen.findByRole("button", { name: "Publishing…" }))).toBe(true);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(api.publish, "nothing but the profile").not.toHaveBeenCalled();
   });
 
   test('"Check again" reads the disk again', async () => {
     serve({ status: unready("no-repo") });
-    function Page() {
-      const { data } = useStatus();
-      return data === undefined ? null : <Setup status={data} />;
-    }
-    const { user } = show(<Page />);
+    const { user } = show(<App />);
     await screen.findByRole("heading", { name: "Choose a handle" });
     await user.click(screen.getByRole("radio", { name: "A git repository you made yourself" }));
     const answer = Promise.withResolvers<Status>();
     vi.mocked(api.status).mockReturnValue(answer.promise);
     await user.click(button("Check again"));
-    expect(button("Check again").disabled).toBe(true);
+    expect(isBusy(button("Check again"))).toBe(true);
     answer.resolve(unready("no-key"));
     expect(await screen.findByRole("heading", { name: "Set up your key" })).toBeDefined();
   });
@@ -446,9 +444,9 @@ describe("your profile", () => {
     vi.mocked(api.profile).mockReturnValue(answer.promise);
     await user.click(screen.getByRole("button", { name: "Edit" }));
     await user.click(save());
-    expect(save().disabled).toBe(true);
+    expect(isBusy(save())).toBe(true);
     answer.reject(new Error("the disk is full"));
-    await waitFor(() => expect(save().disabled).toBe(false));
+    await waitFor(() => expect(isBusy(save())).toBe(false));
   });
 
   const LINE = `connection: key=${ME} type=pull location=https://github.com/facetcounter-test/facetcounter-test-nntp2.git handle=facetcounter-test`;

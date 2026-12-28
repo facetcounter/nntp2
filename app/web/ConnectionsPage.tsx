@@ -56,12 +56,7 @@ function YourConnections() {
       heading={heading}
       actions={
         list.length > 0 && (
-          <Act
-            aria-disabled={tests.busy}
-            onClick={() => {
-              if (!tests.busy) void tests.testAll();
-            }}
-          >
+          <Act busy={tests.busy} onClick={() => void tests.testAll()}>
             Test all
           </Act>
         )
@@ -136,13 +131,7 @@ function Entry(props: {
         </td>
         <td>
           <Actions>
-            <Act
-              aria-label={`Test ${name}`}
-              aria-disabled={tests.busy}
-              onClick={() => {
-                if (!tests.busy) void tests.test(publicKey);
-              }}
-            >
+            <Act aria-label={`Test ${name}`} busy={tests.busy} onClick={() => void tests.test(publicKey)}>
               Test
             </Act>
             <Act aria-label={`Remove ${name}`} onClick={(e) => onOpen(c, "remove", e.currentTarget)}>

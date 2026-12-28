@@ -135,7 +135,7 @@ describe("the list", () => {
   test("the replies are under it, and a reply can be written", async () => {
     const asked = thread(item(BRIAN, id(6), { name: "brian", text: "Does it fit a small oven?" }));
     serve({ feed: offers({ ...tin, replies: [asked] }) });
-    vi.mocked(api.reply).mockResolvedValue(signed());
+    vi.mocked(api.reply).mockResolvedValue({ ...signed(), feed: offers(tin) });
     const { user } = show(<Offers filter={filterOf()} only={all} />);
     expect(await screen.findByText("Does it fit a small oven?")).toBeDefined();
     await user.click(screen.getAllByRole("button", { name: "Reply" })[0]!);
@@ -180,7 +180,7 @@ describe("your own", () => {
   });
 
   test("an edit has the title, needs one, and does without a text", async () => {
-    vi.mocked(api.edit).mockResolvedValue(signed());
+    vi.mocked(api.edit).mockResolvedValue({ ...signed(), feed: offers(mine) });
     const { user } = show(<Offers filter={filterOf()} only={all} />);
     await user.click(await screen.findByRole("button", { name: /^Edit/ }));
     const title = screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
@@ -197,7 +197,7 @@ describe("your own", () => {
 
 describe("interest", () => {
   test("only help and teaching can have it, with who is interested", async () => {
-    vi.mocked(api.interest).mockResolvedValue(signed());
+    vi.mocked(api.interest).mockResolvedValue({ ...signed(), feed: offers(lesson) });
     const { user } = show(<Offers filter={filterOf()} only={all} />);
     const button = await screen.findByRole("button", { name: "Interested" });
     expect(button.closest("li")).toBe(screen.getByText("Shaping a loaf").closest("li"));
@@ -210,7 +210,7 @@ describe("interest", () => {
 
   test("yours is pressed, and pressing it takes it back", async () => {
     serve({ feed: offers({ ...lesson, interested: { count: 1, mine: true, names: ["you"], people: [ME] } }) });
-    vi.mocked(api.unanswer).mockResolvedValue({ ...feed(), removed: 1, sent: "yes" });
+    vi.mocked(api.unanswer).mockResolvedValue({ ...offers(lesson), removed: 1, sent: "yes" });
     const { user } = show(<Offers filter={filterOf()} only={all} />);
     const button = await screen.findByRole("button", { name: "Interested" });
     expect(button.getAttribute("aria-pressed")).toBe("true");
@@ -348,7 +348,7 @@ describe("the dates of an offer to teach", () => {
     const brian = { name: "brian", publicKey: BRIAN };
     const off = dateBy(PHIL, 2, { state: "cancelled", item: item(PHIL, id(8), { title: "With rye" }) });
     const lessons = teach(PHIL, { dates: [dateBy(PHIL, 1, { yes: answered(brian) }), off] });
-    vi.mocked(api.answer).mockResolvedValue(signed());
+    vi.mocked(api.answer).mockResolvedValue({ ...signed(), feed: offers(lessons) });
     const { user, container } = await open(lessons);
     expect(rows()).toHaveLength(2);
     expect(rows()[0]!.querySelector("time")!.textContent).toBe(during(at(1)));
@@ -415,9 +415,11 @@ describe("the dates of an offer to teach", () => {
   });
 
   test("your own that is not available takes no new date, and each date to come has a Cancel that asks", async () => {
-    vi.mocked(api.cancelEvent).mockResolvedValue(signed());
     const dates = [dateBy(ME, 1), dateBy(ME, 2, { state: "cancelled" })];
-    const { user } = await open(teach(ME, { state: "unavailable", dates }));
+    const lessons = teach(ME, { state: "unavailable", dates });
+    const calledOff = { ...lessons, dates: [dateBy(ME, 1, { state: "cancelled" }), dates[1]!] };
+    vi.mocked(api.cancelEvent).mockResolvedValue({ ...signed(), feed: offers(calledOff) });
+    const { user } = await open(lessons);
     expect(screen.queryByRole("button", { name: "Add a date" })).toBeNull();
     expect(row(1).queryByRole("button", { name: /^Cancel/ })).toBeNull();
     await user.click(row(0).getByRole("button", { name: `Cancel ${during(at(1))}` }));

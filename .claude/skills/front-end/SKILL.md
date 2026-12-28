@@ -219,11 +219,15 @@ about themes and words.
    and `feedActions` stands in for what a thread can do.
    Every `QueryClient` reports to one list in `app/web/operations.ts`, which
    is not emptied between tests, so test what that list says in one test.
-5. The stand-in page, jsdom, has no layout, focus in a `dialog`, `popover`,
+5. The stand-in page, jsdom, has no layout, `dialog`, `popover`,
    `matchMedia` or canvas. `app/web/testing.tsx` stands in for what the tests
-   need of them. It also fails a test that sends a form with no `preventDefault`,
-   which would load the page again in a browser. `npm run walkthrough` and a
-   look in a browser show the rest.
+   need of them. A dialog there takes the focus and gives it back, and closes
+   an open popover, as in a browser. It also fails a test that sends a form
+   with no `preventDefault`, which would load the page again in a browser, and
+   a test in which a pressed button becomes `disabled` while it has the focus,
+   or goes away and leaves the focus nowhere. Draw what is tested in a `main`
+   with `tabIndex={-1}` when the focus goes to the top of the page.
+   `npm run walkthrough` and a look in a browser show the rest.
 6. After writing a test, break the code it is for and see it fail. A test that
    looks before an answer arrives passes whatever the answer does.
 7. Code passes `npm run lint` and is formatted by `npm run format` before

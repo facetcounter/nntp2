@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { ReactionView } from "../types.ts";
-import { moveFocus, usePanelFocus } from "./focus.ts";
+import { moveFocus, moveFocusToTop, usePanelFocus } from "./focus.ts";
 import type { FeedActions } from "./useFeedActions.ts";
 
 /** Replying to the item `ref` names, and adding a reaction to it from what "React" opens. */
@@ -56,7 +56,10 @@ export function useRespond(ref: string, actions: FeedActions) {
     press: ({ emoji, mine, count }: ReactionView, button: Element) => {
       setPressed(emoji);
       void actions.react(ref, emoji, mine).then((ok) => {
-        if (ok && mine && count === 1) moveFocus(button, add.current);
+        if (!ok || !mine || count > 1) return;
+        // There is no "React" beside something that is not here.
+        if (add.current === null) moveFocusToTop(button);
+        else moveFocus(button, add.current);
       });
     },
     /** Adds a reaction, then closes the popover. One chosen while another change runs is dropped. */

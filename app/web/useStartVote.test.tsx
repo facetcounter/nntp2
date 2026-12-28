@@ -1,5 +1,5 @@
 import { act, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { api } from "./api.ts";
 import { StartVote } from "./StartVote.tsx";
 import {
@@ -19,7 +19,6 @@ import { utcOf } from "./localTime.ts";
 import { useStartVote, whyNot } from "./useStartVote.ts";
 
 vi.mock("./api.ts");
-afterEach(() => document.body.replaceChildren());
 
 const SOMEONE = "d".repeat(64);
 /** Brian follows you, Phil follows you and has no encryption key, and the other follows nobody. */

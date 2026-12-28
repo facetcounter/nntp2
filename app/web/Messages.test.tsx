@@ -245,6 +245,12 @@ describe("a group", () => {
 });
 
 describe("a new message", () => {
+  test("does not take the focus when the page opens", async () => {
+    await open([THREE], "#/messages", [phil]);
+    await screen.findByRole("group", { name: /^Who it is for/ });
+    expect(document.activeElement).toBe(document.body);
+  });
+
   test("says why each person who cannot be chosen cannot be", async () => {
     await open([THREE], "#/messages", [
       phil,

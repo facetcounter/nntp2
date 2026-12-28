@@ -1,5 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { AcknowledgementView, ItemView } from "../types.ts";
 import { Acknowledgements } from "./Acknowledgements.tsx";
 import { api } from "./api.ts";
@@ -10,7 +10,6 @@ vi.mock("./api.ts");
 beforeEach(() => {
   serve();
 });
-afterEach(() => document.body.replaceChildren());
 
 const phils = item(PHIL, "post", { name: "philLapsley" });
 const mine = item(ME, "mine");

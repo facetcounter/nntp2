@@ -6,7 +6,7 @@ import { api } from "./api.ts";
 import { AddConnection, ConnectionsBar } from "./Connections.tsx";
 import { day } from "./common.tsx";
 import { answersInWords } from "./GhostPage.tsx";
-import { BRIAN, connection, connections, filterOf, ME, PHIL, serve, show } from "./testing.tsx";
+import { BRIAN, connection, connections, filterOf, ME, PHIL, serve, show, isBusy } from "./testing.tsx";
 import { ADD_CONNECTION, testConnection } from "./usePage.ts";
 
 vi.mock("./api.ts");
@@ -152,8 +152,10 @@ describe("the details", () => {
     expect(screen.getByRole("dialog", { name: "brian" }), "it stays open").toBeDefined();
     await user.selectOptions(list, "Not said");
     vi.mocked(api.editConnection).mockResolvedValue(connections([brian]));
+    vi.mocked(api.connections).mockResolvedValue(connections([brian]));
     await user.click(dialog.getByRole("button", { name: "Save and publish" }));
     expect(api.editConnection).toHaveBeenLastCalledWith({ name: BRIAN, trust: null });
+    await waitFor(() => expect(document.activeElement, "there is nothing more to save").toBe(list));
   });
 
   test('"Remove" asks first, then says what may remain', async () => {
@@ -231,7 +233,7 @@ describe("adding one", () => {
     await user.type(box(WHO), `${HOME}/tree/main{Enter}`);
     expect(api.find).toHaveBeenCalledExactlyOnceWith(`${HOME}/tree/main`);
     expect(values()).toEqual([found.location, "philLapsley", ""]);
-    expect(button("Looking…").disabled).toBe(true);
+    expect(isBusy(button("Looking…"))).toBe(true);
     answer.resolve({ found: [{ ...found, handle: "phil" }] });
     await waitFor(() => expect(values()).toEqual([found.location, "phil", PHIL]));
     expect(box(CONNECTION).value).toBe(`connection: key=${PHIL} type=pull location=${found.location} handle=phil`);
@@ -303,10 +305,10 @@ describe("adding one", () => {
     await user.type(box(WHO), `${HOME}{Enter}`);
     const row = within(await screen.findByTestId("found"));
     await user.click(row.getByRole("button", { name: "Add and publish" }));
-    expect(row.getByRole<HTMLButtonElement>("button", { name: "Working…" }).disabled).toBe(true);
+    expect(isBusy(row.getByRole("button", { name: "Working…" }))).toBe(true);
     expect(button("Find").disabled).toBe(true);
     answer.reject(new Error("refused"));
-    expect((await row.findByRole<HTMLButtonElement>("button", { name: "Add and publish" })).disabled).toBe(false);
+    expect(isBusy(await row.findByRole("button", { name: "Add and publish" }))).toBe(false);
     expect(button("Find").disabled).toBe(false);
   });
 
@@ -463,7 +465,7 @@ describe("adding one", () => {
       boxes.map((b) => b.readOnly),
       "the form empties after this, so nothing can be typed",
     ).toEqual(boxes.map(() => true));
-    expect([button("Working…").disabled, button("Clear").disabled]).toEqual([true, true]);
+    expect([isBusy(button("Working…")), button("Clear").disabled]).toEqual([true, true]);
     answer.resolve(connections([phil]));
     expect(api.connect).toHaveBeenCalledExactlyOnceWith({
       location: LOCATION,
@@ -526,7 +528,7 @@ describe("adding one", () => {
     await user.type(box(/^Location/), LOCATION);
     await user.click(button("Show their public key"));
     expect(api.find).toHaveBeenCalledExactlyOnceWith(LOCATION);
-    expect(button("Working…").disabled).toBe(true);
+    expect(isBusy(button("Working…"))).toBe(true);
     answer.resolve({ found: [{ location: LOCATION, publicKey: PHIL, handle: "philLapsley" }] });
     expect((await screen.findByTestId("key-to-check")).textContent).toBe(PHIL);
     expect(api.connect, "nothing is published before the key was shown").not.toHaveBeenCalled();

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { readWho } from "../../src/githubaddress.ts";
 import type { Found } from "../types.ts";
 import { useFind } from "./queries.ts";
@@ -20,6 +20,7 @@ export function useFindConnection({ onLocation, onFound, onLine }: FindTarget, s
   const [text, setText] = useState(start);
   // An address that is there from the start is an address.
   const [by, setBy] = useState<FindBy>(start === "" ? "handle" : "url");
+  const box = useRef<HTMLInputElement>(null);
   const find = useFind();
   const choose = (found: Found) => {
     onLocation(found.location);
@@ -29,6 +30,8 @@ export function useFindConnection({ onLocation, onFound, onLine }: FindTarget, s
     if (/(^|\s)location=/.test(text)) {
       onLine(text);
       setText("");
+      // There is nothing to find any more, so the button that had the focus is disabled.
+      box.current?.focus();
       return;
     }
     const read = readWho(text);
@@ -46,6 +49,8 @@ export function useFindConnection({ onLocation, onFound, onLine }: FindTarget, s
     setText,
     by,
     setBy,
+    /** For the box with the text. */
+    box,
     start: begin,
     choose,
     looking: find.isPending,

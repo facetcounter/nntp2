@@ -4,7 +4,7 @@ import type { ConnectionView, ReactionView, ThreadView } from "../types.ts";
 import { api } from "./api.ts";
 import { Compose } from "./Compose.tsx";
 import { Feed } from "./Feed.tsx";
-import { BRIAN, connection, feed, filterOf, item, ME, PHIL, serve, show, signed, thread } from "./testing.tsx";
+import { BRIAN, connection, feed, filterOf, item, ME, PHIL, serve, show, signed, thread, isBusy } from "./testing.tsx";
 
 vi.mock("./api.ts");
 // The picker is a custom element that keeps its list in IndexedDB, which the stand-in page has not got.
@@ -221,8 +221,13 @@ describe("responding", () => {
 
   test("something missing cannot be answered, and a reaction of yours on it can be taken back", async () => {
     const missing = { ref: `${PHIL}/gone`, author: PHIL };
-    const { user } = await draw([{ missing, replies: [], reactions: [reaction("👍", [ME]), reaction("🎉", [BRIAN])] }]);
-    expect(screen.getByText(/cannot be answered while it is not here/)).toBeDefined();
+    serve({ feed: feed({ missing, replies: [], reactions: [reaction("👍", [ME]), reaction("🎉", [BRIAN])] }) });
+    const { user } = show(
+      <main tabIndex={-1}>
+        <Feed filter={filterOf([])} kind="posts" />
+      </main>,
+    );
+    expect(await screen.findByText(/cannot be answered while it is not here/)).toBeDefined();
     for (const name of ["Reply", "React"]) expect(screen.queryByRole("button", { name })).toBeNull();
     const isShut = (name: RegExp) => screen.getByRole("button", { name }).getAttribute("aria-disabled");
     expect([isShut(/^👍/), isShut(/^🎉/)]).toEqual([null, "true"]);
@@ -231,13 +236,17 @@ describe("responding", () => {
     vi.mocked(api.unreact).mockResolvedValue({ ...feed(), removed: 1, sent: "no" });
     await user.click(screen.getByRole("button", { name: /^👍/ }));
     expect(api.unreact).toHaveBeenCalledExactlyOnceWith({ ref: missing.ref, emoji: "👍" });
+    // There is no "React" here to give it to, as there is beside something that can be answered.
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Feed" }));
   });
 
   test("pressing a reaction adds yours, or takes it back and says what may remain", async () => {
     const { user } = await draw([
       thread(item(BRIAN, "post"), [], [reaction("🎉", [PHIL], { names: ["phil"] }), reaction("👍", [ME, PHIL])]),
     ]);
-    vi.mocked(api.react).mockResolvedValue(signed(thread(item(BRIAN, "post"), [], [reaction("👍", [ME])])));
+    vi.mocked(api.react).mockResolvedValue(
+      signed(thread(item(BRIAN, "post"), [], [reaction("🎉", [ME, PHIL]), reaction("👍", [ME])])),
+    );
     vi.mocked(api.unreact).mockResolvedValue({ ...feed(thread(item(BRIAN, "post"))), removed: 1, sent: "yes" });
     expect(press("🎉 1, phil").title).toBe("phil");
     await user.click(press("🎉 1, phil"));
@@ -432,7 +441,7 @@ describe("your own", () => {
     vi.mocked(api.edit).mockReturnValue(new Promise(() => undefined));
     await user.click(press("Edit"));
     await user.click(press("Save"));
-    expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Saving…" })).disabled).toBe(true);
+    expect(isBusy(await screen.findByRole("button", { name: "Saving…" }))).toBe(true);
     expect(press("Cancel").disabled).toBe(true);
     const boxes = ["Title", "Text"].map((name) => screen.getByRole<HTMLInputElement>("textbox", { name }));
     for (const box of boxes) await user.type(box, "!");
@@ -454,8 +463,9 @@ describe("your own", () => {
   });
 
   test("a reply has no title to edit", async () => {
-    const { user } = await draw([thread(item(BRIAN, "post"), [thread(item(ME, "mine"))])]);
-    vi.mocked(api.edit).mockResolvedValue(signed());
+    const threads = [thread(item(BRIAN, "post"), [thread(item(ME, "mine"))])];
+    const { user } = await draw(threads);
+    vi.mocked(api.edit).mockResolvedValue(signed(...threads));
     await user.click(press("Edit"));
     expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
     await user.click(press("Save"));
@@ -525,7 +535,11 @@ describe("your own", () => {
 describe("writing a post", () => {
   const draft = () => {
     const onPosted = vi.fn();
-    const shown = show(<Compose onPosted={onPosted} />);
+    const shown = show(
+      <main tabIndex={-1}>
+        <Compose onPosted={onPosted} />
+      </main>,
+    );
     const file = (bytes: number[], name: string) => new File([new Uint8Array(bytes)], name, { type: "image/jpeg" });
     return {
       ...shown,
@@ -644,6 +658,7 @@ describe("writing a post", () => {
     expect(post.disabled).toBe(true);
     await user.click(press("Remove image"));
     expect(post.disabled).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "New post" }));
   });
 
   test("a fifth image cannot be added", async () => {

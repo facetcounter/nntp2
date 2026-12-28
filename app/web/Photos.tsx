@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { removedNote, SENT_NOTE } from "../../src/privacy.ts";
 import { writtenTags } from "../../src/tags.ts";
 import type { PhotoView } from "../types.ts";
-import { moveFocus } from "./focus.ts";
+import { moveFocus, thenToTop } from "./focus.ts";
 import { everyVersion, sameItem } from "./itemKey.ts";
 import { lastError } from "./lastError.ts";
 import { connectionName } from "./names.ts";
@@ -87,7 +87,7 @@ export function Photos({ filter, tag }: { filter: ConnectionFilter; tag: string 
       <Notice>
         {people.size > 0 && (
           <>
-            Only photos by {names}. <Act onClick={filter.clear}>Show everyone's</Act>
+            Only photos by {names}. <Act onClick={thenToTop(filter.clear)}>Show everyone's</Act>
           </>
         )}
       </Notice>
@@ -149,7 +149,7 @@ function Card({ photo, actions }: { photo: PhotoView; actions: PhotoActions }) {
           aria-pressed={hearts.mine}
           aria-label={heartLabel(hearts)}
           title={hearts.names.length > 0 ? hearts.names.join(", ") : undefined}
-          disabled={actions.busy}
+          busy={actions.busy}
           onClick={() => actions.heart(photo)}
         >
           {hearts.count === 0 ? "♡ Heart" : `${hearts.emoji}${hearts.count}`}
