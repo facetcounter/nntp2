@@ -7,7 +7,6 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { isMissing } from "../files.ts";
 import {
-  type Author,
   blobs,
   BEFORE_MOVE,
   changedBetween,
@@ -37,7 +36,6 @@ import { isOffer } from "../offers.ts";
 import { isPhoto } from "../photos.ts";
 import type { Bytes } from "../keys.ts";
 import { isSealed } from "../private.ts";
-import type { Profile } from "../profile.ts";
 import { encryptionOf } from "../seal.ts";
 import { formatRef } from "../ref.ts";
 import { changesSince, FORMAT, NewerFormat, now } from "../signed.ts";
@@ -46,10 +44,10 @@ import { ITEM_PATH, ownChanges, readTree, spareFiles, type Tree } from "../tree.
 import { isTrustmark } from "../trustmark.ts";
 import type { Change, Discarded, PublishState, Removable } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
-import { afterSent, BEHIND, HostError, sentOf } from "./host.ts";
+import { afterSent, authorOf, type Got, HostError, sentOf } from "./host.ts";
 import { keyInUnpushed, keyState, loadKeyFile } from "./keyfile.ts";
 import { sending } from "./lock.ts";
-import { memoryPath, readOwnMemory, sealForPublish } from "./memory.ts";
+import { memoryArrived, memoryPath, readOwnMemory, sealForPublish } from "./memory.ts";
 import { isBehind, movedAway, movingNow, publishOldPlace, wrongPlace } from "./place.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
 import { OLDER_COPIES } from "./site.ts";
@@ -272,7 +270,7 @@ function wrongBranch(meDir: string, branch: string | undefined): string[] {
  * not pushed are covered by the newest, which names those before it. The index
  * is not in it, because it follows from the rest.
  */
-async function hashOf(meDir: string, head: string | undefined, changed: readonly Change[]): Promise<string> {
+export async function hashOf(meDir: string, head: string | undefined, changed: readonly Change[]): Promise<string> {
   const files: (readonly string[])[] = [];
   for (const { path: file, kind } of changed) {
     // The name of an image is the hash of its bytes, and one that does not match stops a publish.
@@ -406,14 +404,17 @@ async function publishNow(
   branch?: string,
   shown?: string,
   only?: "profile",
+  again = false,
 ): Promise<Published> {
   const not = `${only === "profile" ? "your profile was not" : "nothing was"} published:`;
   // Before the host is asked: a key in a commit matters more than a host that cannot be read.
   const key = await keyInUnpushed(meDir, keyFile);
   if (key !== undefined) throw new PublishError(`${not}\n  ${key}`);
-  const { publicKey: own } = await loadKeyFile(keyFile);
+  const owner = await loadKeyFile(keyFile);
+  const own = owner.publicKey;
   const warnings: string[] = [];
-  const { committed, tip } = await afterSent(meDir, own, async (base) => {
+  const { committed, tip } = await afterSent(meDir, owner, async (base, got) => {
+    if (got !== undefined && got.kept.length > 0) warnings.push(keptHere(got));
     if (only === "profile") {
       return { committed: await commitProfile(meDir, keyFile, base, warnings, branch), tip: headCommit(meDir) };
     }
@@ -422,7 +423,9 @@ async function publishNow(
     if (before.problems.length > 0) {
       throw new PublishError(`nothing was published:\n  ${before.problems.join("\n  ")}`);
     }
-    if (shown !== undefined && shown !== before.hash) {
+    // What was taken from another computer moved the newest commit, and nothing that the user was shown.
+    const seen = got === undefined ? before.hash : await hashOf(meDir, got.was, before.changes);
+    if (shown !== undefined && shown !== before.hash && shown !== seen) {
       throw new PublishError(
         "nothing was published: what there is to publish changed after you were shown it. Look at it again, then publish.",
       );
@@ -467,15 +470,20 @@ async function publishNow(
           { cause: e },
         );
       }
+      const moved = await movedAway(meDir, own, message);
+      // Another computer published since the host was last asked. The commit that was just made waits, so the host is
+      // asked now, and what it has is taken first. Once: something else is wrong when that is refused too.
+      if (moved === undefined && isBehind(message) && !again) {
+        const next = await publishNow(meDir, keyFile, branch, undefined, only, true);
+        return { ...next, committed: [...new Set([...committed, ...next.committed])] };
+      }
       throw new PublishError(
         `the push failed: ${message}${signInHint(message)}\n` +
-          ((await movedAway(meDir, own, message)) ??
-            (isBehind(message)
-              ? `Your changes are committed. But ${BEHIND}`
-              : `Your changes are committed. Run "nntp2 repository publish" again to push them.`)),
+          (moved ?? `Your changes are committed. Run "nntp2 repository publish" again to push them.`),
       );
     }
     pushed = true;
+    memoryArrived(meDir, own);
   } else if (uploads) {
     const warning = await dropLeft(meDir, "origin");
     if (warning !== undefined) warnings.push(warning);
@@ -491,11 +499,10 @@ async function publishNow(
   return { committed, pushed, state: { ...state, warnings: [...state.warnings.filter(noted), ...warnings] } };
 }
 
-/** Who a publish is by: never the user's own git name and email, which may be private. */
-const authorOf = (publicKey: string, profile: Profile | undefined): Author => ({
-  name: profile?.handle ?? publicKey.slice(0, 16),
-  email: `${publicKey}@nntp2.invalid`,
-});
+/** What to tell the user of the files that this computer and another one both changed. */
+const keptHere = ({ kept }: Got): string =>
+  `You changed ${kept.length === 1 ? "a file" : `${kept.length} files`} on this computer and on another one: ${kept.join(", ")}. ` +
+  "What this computer has is published. What the other one published before is in the history of your repository.";
 
 /** As `publish`, for the profile alone, with what an earlier publish could not push and the user still has. */
 export const publishProfile = (meDir: string, keyFile: string, branch?: string): Promise<Published> =>

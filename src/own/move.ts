@@ -17,13 +17,11 @@ import {
   setOrigin,
   upstreamCommit,
 } from "../git.ts";
-import { shellHere } from "../files.ts";
 import { sameAddress } from "../githubaddress.ts";
 import type { Identity } from "../keys.ts";
-import { inTurnLines, shellWord } from "../shell.ts";
 import type { Left } from "../views.ts";
-import { changing } from "./lock.ts";
-import { PULL_LOSES, pullCommands } from "./memory.ts";
+import { getPublished, HostError } from "./host.ts";
+import { Busy, changing } from "./lock.ts";
 import { oldPlace } from "./place.ts";
 import { type Place, placeAt, placeOf, type Where } from "./places/kind.ts";
 import { moveOwnProfile, readOwnProfile } from "./profile.ts";
@@ -52,9 +50,16 @@ export async function moveRepository(meDir: string, identity: Identity, to: Wher
   await refuseSecondMove(meDir, identity, location);
   const branch = currentBranch(meDir);
   if (branch === undefined) throw new MoveError(`${meDir} is on no branch. Check one out first.`);
-  const commit = publishedBase(meDir);
-  if (commit === undefined) throw new MoveError("you have published nothing yet, so there is nothing to move.");
-  if (!sameAddress(from, location)) await refuseMissing(meDir, placeOf(meDir, publicKey, "origin"), publicKey);
+  if (publishedBase(meDir) === undefined) {
+    throw new MoveError("you have published nothing yet, so there is nothing to move.");
+  }
+  const old = placeOf(meDir, publicKey, "origin");
+  if (!sameAddress(from, location) && (await isMissing(meDir, old))) {
+    await getMissing(meDir, identity);
+    if (await isMissing(meDir, old)) throw behind();
+  }
+  // After that: what was got is published too, and goes to the new place.
+  const commit = publishedBase(meDir)!;
 
   const next = placeAt(meDir, publicKey, to);
   const there = await readNew(next);
@@ -110,25 +115,36 @@ async function refuseSecondMove(meDir: string, identity: Identity, location: str
 }
 
 /**
- * Refuses when the old place has something that is not here, such as what the
- * user published on another computer: the move would leave it behind. One that
- * cannot be read stops nothing, because it may be gone.
+ * Gets what the user published at the old place on another computer, so that
+ * the move does not leave it behind. One that cannot be read stops nothing,
+ * because it may be gone.
  */
-async function refuseMissing(meDir: string, old: Place, publicKey: string): Promise<void> {
-  // Only what people read there: another branch can be of another checkout.
-  const there = await old.holds(false).catch(() => "nothing" as const);
-  if (there === "other") throw behind(meDir, publicKey);
-  for (const commit of [upstreamCommit(meDir), there === "nothing" ? undefined : there.commit]) {
-    if (commit !== undefined && !(hasCommit(meDir, commit) && isAhead(meDir, commit, "HEAD")))
-      throw behind(meDir, publicKey);
+async function getMissing(meDir: string, identity: Identity): Promise<void> {
+  try {
+    await getPublished(meDir, identity);
+  } catch (e) {
+    if (e instanceof HostError) throw new MoveError(e.message, { cause: e });
+    if (e instanceof Busy) throw e;
   }
 }
 
-const behind = (meDir: string, publicKey: string): MoveError =>
+/**
+ * Whether the old place has something that is not here: the move would leave
+ * it behind. One that cannot be read has nothing, because it may be gone.
+ */
+async function isMissing(meDir: string, old: Place): Promise<boolean> {
+  // Only what people read there: another branch can be of another checkout.
+  const there = await old.holds(false).catch(() => "nothing" as const);
+  if (there === "other") return true;
+  return [upstreamCommit(meDir), there === "nothing" ? undefined : there.commit].some(
+    (commit) => commit !== undefined && !(hasCommit(meDir, commit) && isAhead(meDir, commit, "HEAD")),
+  );
+}
+
+const behind = (): MoveError =>
   new MoveError(
     "you published something that is not on this computer, and the move would leave it behind. " +
-      `Get it first, then move. ${PULL_LOSES}\n` +
-      inTurnLines([`cd ${shellWord(meDir, shellHere())}`, ...pullCommands(meDir, publicKey)], shellHere()),
+      'Run "nntp2 repository publish", which gets it or says what to do, then move.',
   );
 
 /** What anyone finds at the new place. */

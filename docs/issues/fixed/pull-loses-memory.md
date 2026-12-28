@@ -2,6 +2,7 @@
 
 Level: medium
 Confirmed: yes
+Plan: pull-loses-memory
 
 ## Where
 
@@ -52,3 +53,11 @@ telling that.
 
 Both have to work when both computers published. nntp2 then makes the index and
 the memory anew after the rebase, in place of stopping on them.
+
+## Result
+
+A publish and a move now get what another computer published, and no message
+gives git commands for it. Of the two ways, the first was chosen: the memory
+with the later `saved` is kept whole. [The plan](../../plans/done/pull-loses-memory.md)
+has what was built. A host that takes files one by one is left as it was, in
+[get-published-static](../../plans/todo/get-published-static.md).

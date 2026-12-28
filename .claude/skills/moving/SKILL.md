@@ -83,6 +83,9 @@ How a profile says that its owner moved, and what a reader must do, is under
    the words for a bucket come from the place and not from a test of its kind.
 8. After a move ends, name the lines of `.env` that only the old place used,
    and never delete them: the user may keep them for another place.
+9. When the old place has something that is not here, get it before anything
+   else, with `getPublished` in `src/own/host.ts`. The move sends only what
+   is here, and would leave the rest behind.
 
 ## In the app
 

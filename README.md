@@ -673,8 +673,10 @@ What others can find out, and what to expect:
    one that you published. They can also take it away, and nntp2 then starts an
    empty one and says nothing. They cannot read it or make one up, because it is
    encrypted and you sign it.
-4. **Two computers do not merge.** Each publish sends the memory of the computer
-   that publishes.
+4. **Two computers do not merge.** When a publish gets what you published from
+   another computer, it keeps the memory that was saved later, whole, and
+   nothing of the other one. A fetch that brought something saves the memory,
+   so the later one is most often that of the computer you are at.
 
 When the file does not open, or is not signed by you, the app says so under
 "Settings", and asks before it puts another in its place. Until you agree, a
@@ -1577,7 +1579,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    changed or removed, in two lists, "Public" and "Private". Each has a
    warning of its own: that publishing is permanent, and what a private post
    does not protect. It asks once, before it does anything; `--yes` skips the question,
-   and `--json` needs it. It never pulls, merges or forces. It
+   and `--json` needs it. It never forces a push. It
    writes `index.json`, the list of what you publish, and commits it with the
    rest. A list that is missing or out of date is not a change by itself: the
    next publish of anything brings it up to date. It refuses an image that is
@@ -1590,9 +1592,19 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    arrived all the same, so the next publish first reads your repository. What
    arrived is published, and stays. What did not is replaced by one commit of
    what you have now, so something you removed or changed in the meantime is
-   never sent. If your repository cannot be read, or has commits that this
-   computer does not, nothing is published, and the command says why. One
-   publish waits up to 10 seconds for another that is still being sent.
+   never sent. If your repository cannot be read, nothing is published, and
+   the command says why. One publish waits up to 10 seconds for another that
+   is still being sent.
+
+   **When you published from another computer**, a publish gets that first,
+   and you run no git command. What only the other computer changed is
+   written here, and what you have here goes after it. A file that both
+   changed stays as it is here: the publish names it, and what the other
+   computer published is in the history of your repository. Of the two
+   [private memories](#private-memory), the one that was saved later is kept
+   whole. `repository move` gets it in the same way before it moves. A host
+   that takes files one by one has no history to get it from, and such a
+   publish is refused with what to do.
 
    `repository discard` puts everything back to what you last published. What
    is new is deleted, every edit is undone, and what you removed is back. It
