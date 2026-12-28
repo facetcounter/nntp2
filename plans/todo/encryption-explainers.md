@@ -47,15 +47,19 @@ The one about votes has to say what can be cheated, and whether it shows:
    would close the gap.
 
 The site has a first form of these, as pages: `site/contexts.ts` holds one
-explanation for each thing a user does, and the cryptography page shows
-them. The overview has three more, as steps to work through, in
-`site/Keys.tsx`. Nothing is in the app yet.
+explanation for each thing a user does, and `site/cryptography-more.html`
+shows them. The overview has three more, as steps to work through, in
+`site/Keys.tsx`. `site/flows.html` has six as diagrams, with a step for
+each thing an author or a reader does:
+[encryption-diagrams](../done/encryption-diagrams.md). Nothing is in the app
+yet.
 
 ## Open questions
 
 1. Whether they are also shown beside the feature in the app, such as
    behind a "How does this work?" link, from the same source as the site's.
-2. How long each is, and whether it has a picture.
+2. How long each is, and whether it has a picture. The site has pictures
+   for four of them.
 3. Who checks them against the code when the code changes. A wrong
    explainer is worse than none, because the user decides what to trust
    from it.

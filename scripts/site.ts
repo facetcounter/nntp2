@@ -24,6 +24,8 @@ export const PAGES: readonly string[] = [
   "verbs.html",
   "hosting.html",
   "cryptography.html",
+  "flows.html",
+  "cryptography-more.html",
   "groups.html",
   "roadmap.html",
   "contributing.html",
