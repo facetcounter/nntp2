@@ -99,7 +99,9 @@ promise below holds. The user can ask for it with `/crypto-review`.
    that cannot be extracted, and never send it to the browser.
 2. Take a reader's encryption key only from the `encrypt` header of their
    verified profile, through `encryptKey` in `src/profile.ts`. The profile's
-   signature is what ties it to their public key.
+   signature is what ties it to their public key. It does not show that they
+   hold the private half: a reader can publish someone else's encryption key as
+   their own, and what is sealed to them then opens for that person.
 3. The bytes are defined under "Private items" in the
    [format](../../../docs/format.md). Never change what `src/seal.ts` writes or
    accepts. What is published stays, and a file in `test/formats/` has to open
@@ -139,7 +141,15 @@ promise below holds. The user can ask for it with `/crypto-review`.
     opens as two pictures, and change what a trust mark is on.
 13. Show who can read an item with `whoCanRead` in `src/privacy.ts`. A slot
     does not say whose it is, so the list is the author's word, and the text
-    has to say so.
+    has to say so. The author can be wrong as well, as rule 2 says.
+14. Never make a new label that is an older one with more after it, such as
+    `nntp2 private post 10` beside `nntp2 private post 1`. Give what follows a
+    new label a fixed length, or put a separator before it. Otherwise two
+    different inputs can give the same bytes, and so the same key. The post
+    keys of an item and of the private memory have nothing between the label
+    and what follows. Only the public key there, always 64 characters before
+    the first `/`, keeps them apart from a longer label, so never loosen
+    `PUBLIC_KEY` in `src/keys.ts`.
 
 The private memory is sealed too. The [private-memory skill](../private-memory/SKILL.md)
 has its rules.
@@ -157,7 +167,9 @@ Never tell a user that encryption does more than this.
 2. Content repositories keep their history. If a user's secret or encryption
    key leaks, everything ever encrypted to it can be read, including content
    the author has since removed.
-3. A reader can copy what they read.
+3. A reader can copy what they read, and can prove to anyone what the author
+   wrote. The signature covers the sealed bytes, and `commit` ties them to one
+   content key, so publishing that key is the proof.
 
 ## Not built yet: replacing an encryption key
 

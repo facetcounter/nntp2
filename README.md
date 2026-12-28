@@ -614,6 +614,11 @@ What "private" does not do:
    you leave out later keeps what they could read before.
 4. **It does not prove who else can read it.** What the app says about who a
    post is for is its author's word.
+5. **It does not let you deny what you wrote.** Anyone who can read a private
+   post can prove to everyone else that you wrote it, and what it says.
+
+Nobody who knows cryptography has reviewed the encryption yet. A fault found
+later cannot be fixed in a post that was already published.
 
 It can have images, and each is encrypted too, with a key that is only inside the
 post. About an image:

@@ -426,13 +426,14 @@ All of it was on Node 26.15.1.
 
 ## Steps
 
-Steps 3, 4 and 5 are done for the first pass. Steps 1, 2 and 6 to 10 are not
-done.
+Step 1 is done. Steps 3, 4 and 5 are done for the first pass. Steps 2 and 6 to
+10 are not done.
 
 1. Say in the README, where private posts are described, that their
    cryptography has not been reviewed yet, and that a fault found later cannot
    be fixed in a post that was already published. Take it out in the last
-   step.
+   step. **Done on 2026-12-28**, at the end of the list of what "private" does
+   not do, under "Private posts" in the README.
 2. Write the threat model into the packet, and settle the questions with the
    user: which to add or drop.
 3. First pass, in fresh sessions with no part in writing private posts: one for
