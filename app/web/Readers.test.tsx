@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import type { Status } from "../types.ts";
 import { api } from "./api.ts";
@@ -15,7 +15,6 @@ import {
   ME,
   PHIL,
   profileOf,
-  run,
   serve,
   show,
   signed,
@@ -23,7 +22,6 @@ import {
   thread,
   filterOf,
 } from "./testing.tsx";
-import { useCompose } from "./useCompose.ts";
 
 vi.mock("./api.ts");
 
@@ -33,7 +31,7 @@ const LIST = connections([
   connection(PHIL, "phil", { profile: profileOf(PHIL, []) }),
   connection(STRANGER, "old", { profile: profileOf(STRANGER, [ME], false) }),
 ]);
-const WARNING = /^Only the people you chose can open this\./;
+const WARNING = /^Only the people you chose can open this\..*An image in it is encrypted too\./;
 const radio = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name });
 const box = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
 
@@ -93,23 +91,56 @@ describe("writing a post", () => {
   });
 });
 
-test("a private post cannot have images, and keeps the ones chosen until the user decides", () => {
+test("a private post can have images, and says over which size they are made smaller", async () => {
+  serve({ connections: LIST, status: status({ privateImageBytes: 2_000_000 }) });
+  vi.mocked(api.post).mockResolvedValue(signed());
+  const { user, container } = show(<Compose onPosted={() => undefined} />);
+  const hint = () => screen.queryByText(/^In a private post, an image over 2 MB is made smaller/);
+  const upload = () => user.upload(container.querySelector<HTMLInputElement>("input[type=file]")!, jpeg());
+  await upload();
+  expect(await screen.findAllByTestId("chosen-image")).toHaveLength(1);
+  expect(hint(), "a public one is kept as it is").toBeNull();
+  await user.click(radio("Private"));
+  await waitFor(() => expect(hint()).not.toBeNull());
+  expect(screen.getByRole("button", { name: "Add image" })).toBeDefined();
+  await upload();
+  await waitFor(() => expect(screen.getAllByTestId("chosen-image")).toHaveLength(2));
+  await user.click(await screen.findByRole("checkbox", { name: "brian" }));
+  await user.click(screen.getByRole("button", { name: "Post" }));
+  const image = { data: expect.any(String) as string, alt: "" };
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledExactlyOnceWith({ text: "", images: [image, image], private: true, to: [BRIAN] }),
+  );
+});
+
+test("a private post with no image says nothing of their size", async () => {
   serve({ connections: LIST });
-  const { result } = run(() => useCompose(() => undefined));
-  act(() => result.current.setText("Hello"));
-  act(() => result.current.addImage({ id: 1, file: jpeg(), alt: "" }));
-  expect(result.current).toMatchObject({ canSend: true, privateImages: false });
-  act(() => result.current.readers.setPrivate(true));
-  expect(result.current).toMatchObject({ canSend: false, privateImages: true });
-  expect(result.current.images).toHaveLength(1);
-  act(() => result.current.dropImage(1));
-  expect(result.current).toMatchObject({ canSend: true, privateImages: false });
+  const { user, container } = show(<Compose onPosted={() => undefined} />);
+  const hint = () => screen.queryByText(/^In a private post, an image over/);
+  await user.click(radio("Private"));
+  await user.upload(container.querySelector<HTMLInputElement>("input[type=file]")!, jpeg());
+  await waitFor(() => expect(hint()).not.toBeNull());
+  // The size is known by now, so only the image that is gone can take the words away.
+  await user.click(screen.getByRole("button", { name: "Remove image" }));
+  expect(radio("Private").checked).toBe(true);
+  expect(hint()).toBeNull();
 });
 
 describe("in the feed", () => {
   const me = { publicKey: ME, name: "facetcounter-test", me: true };
   const brian = { publicKey: BRIAN, name: "brian", me: false };
   const phil = { publicKey: PHIL, name: "phil", me: false };
+
+  test("an image of a private post is asked for with the version that is shown", async () => {
+    const name = `${"0".repeat(64)}.sealed`;
+    const change = { text: `![A cat](files/${name})`, files: [name], private: { to: [me], leftOut: [] } };
+    const shown = item(BRIAN, "x", change);
+    serve({ feed: feed(thread(shown)) });
+    show(<Feed filter={filterOf()} kind="posts" />);
+    const image = await screen.findByRole("img", { name: "A cat" });
+    const version = shown.key.slice(`${BRIAN}/`.length);
+    expect(image.getAttribute("src")).toBe(`/api/file/get/${BRIAN}/${name}/${version}`);
+  });
 
   test.each([
     [item(BRIAN, "x", { name: "brian", private: { to: [me], leftOut: [] } }), "brian says this is for you."],

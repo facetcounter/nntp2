@@ -21,6 +21,7 @@ import {
   message,
   MONDAY,
   motion,
+  newest,
   outdated,
   person,
   PHIL,
@@ -42,6 +43,7 @@ import { ErrorText } from "./ui/ErrorText.tsx";
 import { Field } from "./ui/Field.tsx";
 import { KeyValue, Pair } from "./ui/KeyValue.tsx";
 import { Meta } from "./ui/Meta.tsx";
+import { NewMark } from "./ui/NewMark.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PublicKey } from "./ui/PublicKey.tsx";
 import { Row, Rows } from "./ui/Rows.tsx";
@@ -309,6 +311,8 @@ test("a private post being written, and one in the feed with its reply box open"
     ),
   });
   await user.click(screen.getByRole("radio", { name: "Private" }));
+  await user.upload(container.querySelector<HTMLInputElement>("[data-testid=compose] input[type=file]")!, jpeg());
+  await screen.findByText(/^In a private post, an image over 500 KB is made smaller/);
   await user.click(press("Reply"));
   expect(screen.getByRole("checkbox", { name: "brian" }).matches(":disabled")).toBe(true);
   await expectAccessible(container);
@@ -499,6 +503,7 @@ test("ghosts: beside a name, in a thread, standing in for a reply, and the page 
       photos: [],
       offers: [],
       events: [],
+      newest: newest(),
       threads: [
         thread(post, [
           thread(item(BRIAN, "found", { ghost: true, followed })),
@@ -711,7 +716,10 @@ test("every piece that the pages are built from", async () => {
         <Actions>
           <Button>Post</Button>
           <Button danger>Remove</Button>
-          <Act href="#/votes">Votes</Act>
+          <Act href="#/votes">
+            Votes
+            <NewMark />
+          </Act>
         </Actions>
       </Section>
       <Status kind="waits" action={<Act>Publish</Act>}>
@@ -754,4 +762,16 @@ test("every piece that the pages are built from", async () => {
     </main>,
   );
   await expectAccessible(container);
+});
+
+test("the question before a private memory that does not open is replaced", async () => {
+  const problem = "Your private memory cannot be used: it does not open with your key.";
+  serve({ memory: { memory: {}, problem } });
+  vi.mocked(api.setMemory).mockResolvedValue({ memory: {}, problem, question: "Replace it with a new one?" });
+  location.hash = PAGES.preferences;
+  const { user, baseElement } = show(<App />);
+  await screen.findByText(problem);
+  await user.click(screen.getByRole("radio", { name: "Light" }));
+  await screen.findByRole("dialog", { name: "Replace your private memory?" });
+  await expectAccessible(baseElement);
 });

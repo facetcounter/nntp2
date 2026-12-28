@@ -20,8 +20,8 @@ does is in "The local app" in the [README](../../../README.md).
 3. `app/web/` is the React front end. It talks to the server only through
    `app/web/api.ts`, and keeps no state besides what the server last
    returned. Reload must always show the truth on disk. What the user
-   chose for this browser alone, such as whether "Publish" asks, is in
-   `localStorage`: it is not content, and the server does not need it.
+   chose, such as whether "Publish" asks, is in their private memory, which the
+   page reads with `memory show`.
    How its components and state are built is in the
    [front-end skill](../front-end/SKILL.md).
 4. The front end takes the API's types from `app/types.ts`, which takes them
@@ -80,7 +80,8 @@ does is in "The local app" in the [README](../../../README.md).
    `GET /api/repository/connecting` and
    `POST /api/ghost/hide`: only this process knows what they are about.
 2. Every route returns JSON, except `GET /api/file/get/<public key>/<name>`,
-   which returns an image. An error is `{ "error": "<message>" }`, with 400
+   which returns an image. For one of a private post, `/<contentid>/<version>`
+   of the post follows. An error is `{ "error": "<message>" }`, with 400
    for `Refused`, 404 for `NotFound` and 500 for anything else.
 3. `GET` routes read only from disk and never use the network. Fetching
    from connections happens only on an explicit `POST`, such as
@@ -102,7 +103,8 @@ does is in "The local app" in the [README](../../../README.md).
 5. Serve an image only through `file get`, which gives one only for the user
    or someone in their profile, and keep every header `sendFile` sets. A stranger made the file,
    and the headers stop a browser from running it or another site from
-   loading it.
+   loading it. The key of an image in a private post stays on the server: never put
+   it in a view or an address. Never write the opened image to a file.
 6. Only `post create`, `photo create`, `offer create` and `event create` take a large body,
    for their images: `WITH_IMAGES` in `app/api.ts` lists them. Keep the small limit on every other route.
 7. `POST /api/app/update` prepares the update, answers, and only then calls
@@ -213,7 +215,8 @@ does is in "The local app" in the [README](../../../README.md).
 14. Never load anything from another site when showing a post, such as an
    image. It tells that site who is reading. `safeUrl` decides what can be
    a link, and `imageUrl` what can be loaded: only a file that the item names
-   in a header, from this app's own server.
+   in a header, from this app's own server. An image of a private post is asked for
+   with the version that names it, so give `Markdown` the `version`.
 15. Filter the feed in the page, with `involves` in `app/web/involves.ts`,
    by public key and never by name: two people can have the same name. Show
    a thread whole or not at all, so that a reply keeps what it answers, and
@@ -221,7 +224,8 @@ does is in "The local app" in the [README](../../../README.md).
    do not take it out, or a reply or an edit being written in it is lost.
 16. Keep a chosen image in the page until the post is sent. A publish commits
    everything in `me/`, so an image saved there and then dropped could be
-   published.
+   published. Do not make one smaller in the page for the limit of a private post:
+   the server does, and `PrivateImages` in `app/web/Compose.tsx` says so.
 17. Do not take the handle to match the name of the repository or of the
    GitHub account, and say so wherever the page shows two of them together.
    `handleIn` reads a handle out of a repository's name only to fill in a box
@@ -233,7 +237,9 @@ does is in "The local app" in the [README](../../../README.md).
    one way, with no sign-in, and publishing is signed in however git is.
 20. Put a choice about how the app behaves on the
    Settings page, `app/web/Preferences.tsx`, in a section of its own. It
-   is kept in the browser, unless the commands need it too, and takes effect at once, with no "Save". What is content or is published, such
+   is kept in the private memory, with `useStored`, or in git's settings for
+   `me/` when it may differ on another computer, and takes effect at once, with
+   no "Save". What is content or is published, such
    as the handle, goes on the profile page. Leave a section out before the user
    is set up when what it keeps belongs to an identity.
 21. Say beside any box that writes something private who can read it, and who

@@ -1,5 +1,5 @@
 /**
- * The roadmap on the site, made from the files in `plans/`. This file turns
+ * The roadmap on the site, made from the files in `docs/plans/`. This file turns
  * one plan into one entry and says which heading it goes under. It reads no
  * files itself: `scripts/site.ts` does that when the site is built.
  */
@@ -90,6 +90,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "place-missing-connection-replies": "Writing and reading",
 
   "private-posts": "Privacy",
+  "private-images": "Privacy",
   "private-posts-review": "Privacy",
   signal: "Privacy",
   "encryption-explainers": "Privacy",
@@ -212,5 +213,5 @@ export function parsePlan(name: string, state: State, text: string): Plan {
 
 /** The address of a plan's file on GitHub. */
 export function planUrl(repo: string, plan: Pick<Plan, "name" | "state">): string {
-  return `${repo}/blob/main/plans/${plan.state}/${plan.name}.md`;
+  return `${repo}/blob/main/docs/plans/${plan.state}/${plan.name}.md`;
 }

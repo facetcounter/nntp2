@@ -296,6 +296,21 @@ function nntp2({ paths, membersDir }: Person, ...args: string[]) {
   return { status, out: stdout, err: stderr };
 }
 
+test("motion create --private gives the warning about what is private first, and says nothing of images", async () => {
+  const { phil } = await three();
+  const start = (...more: string[]) =>
+    nntp2(
+      phil,
+      ...["motion", "create", "--title", "Tea or coffee?", "--option", "Tea", "--option", "Coffee"],
+      ...["--voter", "brianKantor", "--closes", LATER, "-m", "", ...more],
+    );
+  const made = start("--private");
+  assert.equal(made.status, 0, made.err);
+  assert.match(made.out, /^Only the people you chose can open this/);
+  assert.doesNotMatch(made.out, /image/);
+  assert.doesNotMatch(start().out, /Only the people/, "a public one has no such warning");
+});
+
 test("the commands start a vote, vote with the warning first, and sign the result with --yes", async () => {
   const people = await three();
   const { phil, brian, tester } = people;

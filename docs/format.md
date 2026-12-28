@@ -1293,7 +1293,7 @@ type: application/x-nntp2-private-memory
 
 | Header   | Count | Meaning                                                      |
 |----------|-------|--------------------------------------------------------------|
-| `saved`  | 1     | When this was sealed. See "Times". Each save has a later one than the last. |
+| `saved`  | 1     | When this was sealed. See "Times": in UTC, ending in `Z`, with at most three digits of a second. It is later than that of the memory it was made from, but for `9999-12-31T23:59:59.999Z`, which stays. |
 | `type`   | 1     | `application/x-nntp2-private-memory`.                        |
 
 It has no `id` and no `version`, so it is no item, and no `updated`, which a
@@ -1335,7 +1335,9 @@ in this order:
 3. `nntp2` is a version the tool knows, and `author` is that same key.
 4. `type` is the one above, and there is no `id`, `version` or `updated`
    header.
-5. `saved` is there once and is an RFC 3339 time.
+5. `saved` is there once and is an RFC 3339 time in UTC that ends in `Z`, with at
+   most three digits of a second, and is not after `9999-12-31T23:59:59.999Z`. It is part of what the keys are made of, and
+   not every platform can make a key of a longer one.
 6. `sealed` is a 16-byte tag and a whole number of steps of 10,240 bytes, from
    1 to 100.
 7. `count` is 1.
@@ -1351,6 +1353,7 @@ are optional:
 | `preferences` | An object with a string for each preference. Their names are the tool's. |
 | `stopped`     | An array with the id of each group that the user stopped reading. |
 | `fetched`     | An object with a member for each connection, by public key. Its `last` is the time of the last fetch that brought something, and its `before`, if there is one, that of the fetch before it that did. The first copy of a connection counts as one. Someone the user no longer follows has no member. |
+| `opened`      | An object with a time for each page of the tool that had something new when the user opened it. The time is that of the last fetch, from anyone, that had brought something by then. The names of the pages are the tool's. |
 
 Rules for the author's tools:
 
@@ -1359,15 +1362,32 @@ Rules for the author's tools:
 2. Treat a part of the wrong shape as absent, and read the others. A name in
    the object can be anything, also `__proto__`, so never let one reach the
    prototype of an object.
-3. Never go back to a memory whose `saved` is earlier than that of one you
-   opened. A tool that never opened one cannot tell, and gets what the host
-   gives it.
-4. Count one that the user did not sign as missing, and say so. Do not write
-   over one that they did sign and that you cannot use: when its `nntp2` is
-   newer than you know, leave it, and otherwise ask the user first.
+3. While you run, do not go back to a memory whose `saved` is earlier than that
+   of one you opened. A new process has nothing to compare with, so it cannot
+   notice, and takes the one that is there. Whoever can write to the repository
+   can put back an earlier memory in this way, and can neither read nor make
+   one. They can also take the memory away: a new process that finds none starts
+   an empty one, and says nothing. [signed-index](docs/plans/todo/signed-index.md) is about
+   closing that.
+4. Never open one that the user did not sign. Do not write over a file that you
+   cannot use, whether or not they signed it: when they did and its `nntp2` is
+   newer than you know, leave it, and otherwise say so and ask the user first.
 5. Seal it again for each publish, also when nothing in it changed, so that
-   nobody can tell from the file whether it did.
-6. Never write the opened text to a file. A content repository is published.
+   the file does not show whether it did, while the clock is right. Give the
+   published one the first whole second that is not before the clock's time and
+   is after the last `saved`. Give any other save the clock's time, or one
+   millisecond after the last `saved` when that is not before it. Two publishes
+   while the clock is behind then differ by one second, after any number of
+   changes up to 999. That does not hold for the first of them after a
+   memory that was published with a part of a second, as early versions of nntp2
+   did: a change can then show, once.
+   A clock that is wrong can still show that something changed: after a change
+   while it was ahead, the next `saved` is more than a second later than its
+   publish.
+6. Never write the opened text to a content repository, which is published, or to
+   a log or an error. The one part that a tool may keep a copy of elsewhere is
+   which look and themes the user chose, for a page that has to be drawn before
+   the memory is read.
 
 `index.json` does not list it, and a reader other than its author ignores it.
 An nntp2 from before there was a private memory does not: it says that a file in
@@ -1534,8 +1554,8 @@ everything it does have, including responses to a missing item.
    Publishing without one is not supported.
 2. **What private items give away.** That one exists, when, its size and how
    many can read it. Hiding more of that is the subject of
-   [signal](../plans/todo/signal.md), and sending to a large group without a
-   slot for each person is [group keys](../plans/todo/group-keys.md). Images
+   [signal](docs/plans/todo/signal.md), and sending to a large group without a
+   slot for each person is [group keys](docs/plans/todo/group-keys.md). Images
    in private items are not defined either.
 3. **Pinning exact content.** A version number does not prove the content is
    unchanged. A reference could also carry a hash of the version it was

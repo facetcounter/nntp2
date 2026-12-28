@@ -1,5 +1,5 @@
 /** Choosing who can read a post, and saying who can read what is private. */
-import { ONLY_YOU, PRIVATE_WARNING, readerNames } from "../../src/privacy.ts";
+import { ONLY_YOU, PRIVATE_IMAGES_NOTE, PRIVATE_WARNING, readerNames } from "../../src/privacy.ts";
 import type { PrivateView } from "../types.ts";
 import { PAGES } from "./usePage.ts";
 import type { Choice as Reader, useReaders } from "./useReaders.ts";
@@ -52,7 +52,9 @@ export function PrivateReaders({ readers, disabled = false }: Props) {
         </Choices>
       )}
       {!choices.some((c) => c.chosen) && <Hint>{ONLY_YOU}</Hint>}
-      <Status kind="waits">{PRIVATE_WARNING}</Status>
+      <Status kind="waits">
+        {PRIVATE_WARNING} {PRIVATE_IMAGES_NOTE}
+      </Status>
       {!canAnswer && (
         <Status kind="waits">
           No one can answer you privately until you <a href={PAGES.profile}>sign your profile again</a>.

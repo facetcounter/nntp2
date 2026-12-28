@@ -7,7 +7,7 @@ export type Scheme = Theme["scheme"];
 /** A light or a dark theme, or whichever of the two the system has. */
 export type Look = Scheme | "system";
 
-/** What this browser keeps, each null when nothing is chosen. A later version may not know a theme that is kept. */
+/** What the user chose, each null when nothing is chosen. A later version may not know a theme that is kept. */
 export interface Kept {
   readonly look: string | null;
   readonly light: string | null;
@@ -40,7 +40,7 @@ function useSystemIsDark(): boolean {
 
 /**
  * Puts the theme on the page, and gives what is chosen with functions that
- * change it. It is the same for every identity: it is how this browser looks.
+ * change it. The browser has a copy, so that the page starts with it.
  */
 export function useTheme() {
   const [look, keepLook] = useStored("look");

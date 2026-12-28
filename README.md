@@ -12,10 +12,11 @@ reader that runs in a browser with nothing installed is not written yet.
 | This README                              | What nntp2 is, how it is arranged, how to work on it |
 | [docs/walkthrough.md](docs/walkthrough.md) | What people can do in the app, as scenarios between several users |
 | [docs/format.md](docs/format.md)         | The file format: what is in a content repository |
+| [docs/reviews/](docs/reviews/crypto/README.md) | Records of the reviews that were run: what each one read, and what it found |
 | [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the roadmap, the cryptography, with a page of interactive diagrams and one with the details, the verbs, what hosting costs, groups, contributing, and a lost or stolen key |
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
-| [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
-| [issues/](issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
+| [docs/plans/](docs/plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
+| [docs/issues/](docs/issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
 | [LICENSE](LICENSE), [LICENSE-docs](LICENSE-docs) | What you may do with the code and with the documents: see [Licence](#licence) |
 
 ## Getting started
@@ -320,7 +321,7 @@ there, beside your connections who use git. To publish that way yourself, see
    also pay for it.
 7. **Only connections are read there.** A ghost, or someone in a group whom you
    do not follow, is not read from a static host yet:
-   [static-ghosts](plans/todo/static-ghosts.md).
+   [static-ghosts](docs/plans/todo/static-ghosts.md).
 
 ### Publishing to a static host
 
@@ -614,11 +615,66 @@ What "private" does not do:
 4. **It does not prove who else can read it.** What the app says about who a
    post is for is its author's word.
 
-It cannot have images yet. Each reader adds about 1 KB to every post, reply and
+It can have images, and each is encrypted too, with a key that is only inside the
+post. About an image:
+
+1. **Anyone can see that it is there**: when you added it, and with which
+   private post, so also how many images that post has.
+2. **They see roughly how large it is.** An image over 500 KB is made smaller
+   first, so an encrypted one has one of two sizes: about 262 KB, or about
+   524 KB, which is what nearly every photo takes. You can choose another limit.
+   With a higher one there are more sizes, which say more.
+3. **They do not see** what it shows, what kind of image it is, its description,
+   or whether two of them are the same picture.
+4. **It stays for good**, as the post does. Everyone who reads you copies the
+   encrypted file, whether they can open it or not.
+
+A private reply, a reaction and a message have no images. Each reader adds about 1 KB to every post, reply and
 reaction, so it suits a few people and not a large group. Someone whose profile
 was signed before there were private posts cannot be chosen until they sign it
 again, which the app offers them. "Private items" in the
 [format](docs/format.md) has the encryption.
+
+### Private memory
+
+nntp2 remembers some things about you, and keeps them in one encrypted file in
+your repository, `private-memory.txt`. Only you can open it. It holds:
+
+1. Your choices under "Settings", but for when to publish and the largest image
+   in a private post, which are for one computer.
+2. The groups you stopped reading.
+3. When each connection was last fetched and something came with it, and the
+   time before that.
+4. For each tab of the app, the last fetch whose news you have seen there.
+
+When you set nntp2 up again from your repository and your key, on this computer
+or another, the app is as you left it. A change is saved at once and goes out
+with your next publish. It never starts one, and never counts as something that
+waits. `nntp2 memory show` prints what is in it.
+
+What others can find out, and what to expect:
+
+1. **Anyone can see that there is one**, when each publish was, and roughly how
+   much is remembered, in steps of 10 KB. Every publish encrypts it again, so
+   that does not show whether something in it changed. A wrong clock on your
+   computer can: the file has the time it was saved, and that is then more
+   than a second later than the publish.
+2. **Every version that was published stays** in the history of your
+   repository. If your key ever leaks, whoever has it can open all of them.
+3. **nntp2 cannot always tell an older one from the newest.** While the app runs,
+   it does not go back to an earlier one than it has read. A command, an app that
+   was started again, and a new set-up have nothing to compare with, and take
+   what is there. So whoever can write to your repository can put back an older
+   one that you published. They can also take it away, and nntp2 then starts an
+   empty one and says nothing. They cannot read it or make one up, because it is
+   encrypted and you sign it.
+4. **Two computers do not merge.** Each publish sends the memory of the computer
+   that publishes.
+
+When the file does not open, or is not signed by you, the app says so under
+"Settings", and asks before it puts another in its place. Until you agree, a
+publish leaves it out. "Private memory" in the
+[format](docs/format.md#private-memory) has the encryption.
 
 ### A lost key, and a stolen one
 
@@ -635,16 +691,16 @@ person could read and sign.
 
 1. You cannot publish as that identity again. A new key is a new user, whom
    your friends have to add. Signing your old posts again with a new key is
-   [planned](plans/todo/new-key.md).
+   [planned](docs/plans/todo/new-key.md).
 2. You cannot open anything private that was sent to you, or your own private
-   posts. The friends you sent those to still can.
+   posts or private memory. The friends you sent those to still can.
 3. What you published in public stays in your repository, and its signatures
    are still valid.
 
 **If someone else has your key:**
 
 1. They can open everything private that was ever sent to you, your own
-   private posts, and what is sent to that key from then on. They can sign as
+   private posts, every version of your private memory, and what is sent to that key from then on. They can sign as
    you, for good.
 2. They cannot open what your friends sent to other people only, or sign as
    your friends. Those need other keys.
@@ -782,7 +838,7 @@ read you.
    not to explain again.
 6. **Public to public only, for now.** A private post and a message cannot
    have a link, and a link to a private item shows nothing of it. A
-   [stub](plans/todo/links-in-private-items.md) has what comes after.
+   [stub](docs/plans/todo/links-in-private-items.md) has what comes after.
 
 "Links to items" in the [format](docs/format.md#links-to-items) has the rules.
 
@@ -819,7 +875,8 @@ pictures and not to start a discussion.
    order they were posted, latest first, and a tag shows only the photos
    that have it. Someone whose
    app does not know photos yet sees one as a post with a picture.
-4. **A photo is public.** A private item cannot have an image yet.
+4. **A photo is public.** For a picture that only some people can see, write a
+   private post.
 
 "Photos" in the [format](docs/format.md#photos) has the rules.
 
@@ -852,8 +909,8 @@ post cannot say whether the thing is still there.
    The card of the offer calls them dates.
 7. **An offer can end.** You give it a last day when you write it, or switch
    it to "Not available" when you like.
-8. **An offer is public**, with who is interested in it. A private item
-   cannot have an image yet, and there are no private offers.
+8. **An offer is public**, with who is interested in it. There are no private
+   offers.
 9. **No money.** An offer is never a sale.
 
 "Offers" in the [format](docs/format.md#offers) has the rules.
@@ -878,7 +935,7 @@ An event says that something happens at a time, and asks who is coming.
    the words.
 7. **A private event will be for a list of people**, as a group of messages
    is: only they see it, and only they see who is coming. That is a
-   [plan](plans/ready/private-events.md) so far, and an event is public until
+   [plan](docs/plans/ready/private-events.md) so far, and an event is public until
    it is built.
 
 "Events" and "Answers" in the [format](docs/format.md#events) have the rules.
@@ -1200,7 +1257,7 @@ src/profile.ts   profiles and connections
 src/memory.ts    the private memory: its file, and what is in it
 src/connectionline.ts a connection line as text to copy, paste and edit
 src/contrast.ts  how well one colour stands out on another, for the themes and their tests
-src/image.ts     images: their names and limits, and removing what a camera wrote in them
+src/image.ts     images: their names and limits, removing what a camera wrote in them, and encrypting one
 src/ref.ts       references
 src/links.ts     the links to items in a text, and the first words of an item for a card
 src/indexfile.ts the index: the list of everything a user publishes, with the hash of each file
@@ -1236,7 +1293,8 @@ src/own/site.ts  replacing the whole of a site with a commit, and deleting its o
 src/own/newsite.ts finding the site to publish to
 src/own/publish.ts what is not published yet, writing the index, and publishing
 src/own/discard.ts putting your content back to what you last published
-src/own/choice.ts when the user chose to publish: on demand, or at once
+src/own/choice.ts what the user chose: when to publish, and how large an image in a private post may be
+src/own/scale.ts making a picture smaller, for a private post
 src/own/move.ts  moving your repository to another address
 src/own/memory.ts  what nntp2 remembers about you
 src/own/stopped.ts the groups you stopped reading
@@ -1324,8 +1382,9 @@ nntp2 repository upgrade                       sign your older files again in th
 nntp2 repository publish [--only profile] [--yes]
                                                verify, commit and push me/
 nntp2 repository discard [--yes]               put your content back to what you last published
-nntp2 repository set --publish <at-once | on-demand> [--yes]
-                                               choose when what you write is published
+nntp2 repository set [--publish <at-once | on-demand>] [--private-image-bytes <n>] [--yes]
+                                               choose when what you write is published, or how large
+                                               an image in a private post may be
 nntp2 repository move <git-url> [--push <git-url>] [--yes]
 nntp2 repository move <files+https-url> --directory <path> [--yes]
 nntp2 repository move <files+https-url> --endpoint <url> --region <r> --bucket <b> [--prefix <p>]
@@ -1376,7 +1435,7 @@ nntp2 message create --with <who>... [-m <text>]
                                                sign a message to exactly these people
 nntp2 post create [--title <t>] [-m <text>] [--image <file> --alt <description>]...
                                                prints <public key>/<contentid>/1
-nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>]
+nntp2 post create (--to <connection>... | --private) [--title <t>] [-m <text>] [--image <file> --alt <description>]...
                                                the same, for only those people, or only you
 nntp2 photo create --image <file> [--alt <description>] [-m <caption>]
                                                sign a photo: one square picture, with a caption
@@ -1416,11 +1475,11 @@ nntp2 item edit <content> [--title <t>] [-m <text>] [--ends <time, or none>] [--
 nntp2 item remove <content>[/<version>] [--yes]
                                                delete your own content, or one version of it
 nntp2 item find <public key>/<contentid>       read one item that a link names and you do not have
-nntp2 file get <public key> <name> [--out <path>]
+nntp2 file get <public key> <name> [--item <contentid>/<version>] [--out <path>]
                                                write an image from a post to stdout, or to a file
-nntp2 file remove <name>                       delete an image of yours that no post uses
+nntp2 file remove <name>                       delete an image or a private file of yours that no post uses
 nntp2 memory show                              show what nntp2 remembers about you, which only you can open
-nntp2 memory set <part> <json> [--yes]         change one part of it: preferences, stopped or fetched
+nntp2 memory set <part> <json> [--yes]         change one part of it: preferences, stopped, fetched or opened
 nntp2 app show                                 show which version of nntp2 this is, and what is new
 nntp2 app check                                ask where nntp2 came from for a new version
 nntp2 app update [--yes]                       get the new version that app show lists
@@ -1557,6 +1616,10 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    git's own settings for `me/`. The app uses the same one, it is never
    published, and another computer has its own. Your profile publishes itself
    with either.
+   **`repository set --private-image-bytes`** is the most bytes of an image in a
+   private post: a whole number from 262144 to 5000000, and 500000 until you
+   choose. It is kept in the same way, as `nntp2.privateImageBytes`, and holds
+   for the images you add from then on.
 
    `repository upgrade` signs those again in the newest version, at the same
    paths and with the same ids, versions and times, so replies to them still
@@ -1616,8 +1679,12 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    alone is for only you. It prints what a private post does not protect before
    it signs, and afterwards names anyone who does not have you as a connection,
    because they see nothing until they add you. It refuses someone whose
-   profile has no encryption key, and images. `repository changes` and
-   `repository publish` call everything private "a private item", with no title.
+   profile has no encryption key. Each image is encrypted. One over the limit of
+   `repository set --private-image-bytes` is made smaller first, also one over
+   5 MB. It becomes a still JPEG, and so loses transparency and any animation.
+   `repository changes` and
+   `repository publish` call everything private "a private item", with no title,
+   and an encrypted image "a private file".
 7. `reply create` works as `post create` does, with one `ref` header for
    `<ref>` and no title. `<ref>` is `<public key>/<contentid>`, or with
    `/<version>` for one version. The item it names does not have to be on
@@ -1695,7 +1762,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     in `connections/` that is not a copy of a connection. A connection it
     cannot reach is a warning, and `connection pull` still succeeds. It gives up
     on one after two minutes in which nothing came, or after 30 minutes in all.
-    `connection list` gives the same list without fetching.
+    `connection list` gives the same list without fetching. Both say when each
+    was last fetched, and when a fetch last brought something from them.
 
     It names each connection whose profile says that they publish somewhere
     else now, and does not read that address. For one it cannot reach, it also
@@ -1779,7 +1847,10 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     has moved. For a connection that cannot be read, it gives the ways to their
     new address. It exits 1 if something stops a fetch, and changes nothing.
 18. `file get` gives one image from your tree or a connection's, after
-    checking that it is what its name says. `file remove` deletes one of
+    checking that it is what its name says. For an image of a private post,
+    whose name ends in `.sealed`, `--item` says which post shows it, as
+    `<contentid>/<version>`. It opens the image if you can open that post.
+    `file remove` deletes one of
     yours that no post uses. It refuses while a post that cannot be read could
     be the one that uses it: remove that post first.
 19. `app show` says which commit of nntp2 is checked out and which are new at
@@ -1812,7 +1883,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     `connection pull` first, because a new group comes to you through a
     connection. `group stop` hides a group and stops reading the people you
     know only through it, and `group resume` undoes that. Which groups you
-    stopped is kept on this computer alone, in git's own directory for `me/`.
+    stopped is in your [private memory](#private-memory).
 21. `motion create` signs a vote: the question after `--title`, an option after
     each `--option`, from 2 to 20, and the time after `--closes`, with its zone,
     such as `2027-01-03T23:59:59Z` in UTC. One with no zone is refused. The
@@ -2036,8 +2107,8 @@ The page has three parts:
    you write after that waits for the next publish. If something else changed
    what there is to publish since you were shown it, such as a command in a
    terminal, nothing is published and you are shown it again. "Don't show this
-   again" makes both publish at once from then on. It is kept in the browser,
-   for one identity on one branch, and "Ask before publishing" under
+   again" makes both publish at once from then on. It is kept in your
+   [private memory](#private-memory), for one branch, and "Ask before publishing" under
    "Settings" turns the question back on. Return in a message still asks when more
    than the message waits. "Discard all", in the list and in the
    question before a publish, asks and then runs the same code as
@@ -2045,7 +2116,7 @@ The page has three parts:
    profile does not wait for "Publish": it is published by itself when you
    change it, or add or remove a connection. If that fails, the line says so
    and why, with "Try again". A post, reply or reaction of yours that cannot
-   be read, and an image that no post uses, have "Remove" beside them there. A
+   be read, and an image or a private file that no post uses, have "Remove" beside them there. A
    program that is killed while it saves a post can leave either.
 
    "Publish what you write at once", a box at the end of the line, is the same
@@ -2064,6 +2135,22 @@ The page has three parts:
    list of them, and has a tab at the end of the row only while it is open.
    The open one is bold, and joined to the page under it. In a
    narrow window the row of them scrolls sideways.
+
+   A dot after the name of a tab says that a fetch brought something there that
+   you have not looked at: a post, a reply, a reaction, a vote, a message, a
+   changed event or anything else by a connection. On "Connections" it is a
+   changed profile, or someone who moved. Opening the tab takes the dot away,
+   and a later fetch that brings something there puts it back. Pressing "Fetch"
+   again when there is nothing new changes no dot.
+
+   The dot goes by the time that each thing says it was made: it is new when
+   that is after the fetch before the last one that brought something from that
+   person. So there is no dot for what someone wrote before that fetch and
+   published after it, for anything from someone you have just added, or for
+   people in a group whom you do not follow. A dot also goes, before you open
+   the tab, when the next fetch brings something else from the same person: see
+   [the issue](docs/issues/open/unopened-dot-goes.md). A clock that is wrong can
+   leave a dot out or show one too many.
 
    "Posts" has the box for a new
    post and the feed. "Votes" has "Start a
@@ -2089,8 +2176,11 @@ The page has three parts:
    results are in no thread: they show as "your vote" and "your signature under
    a result" in the list of what is not published.
 
-**Settings** holds how the app behaves. A choice there is kept on this
-computer, takes effect at once and is never published:
+**Settings** holds how the app behaves. A choice there takes effect at once. All
+but "When to publish" and "Largest image in a private post" are in your
+[private memory](#private-memory), so they come back when you set nntp2 up again.
+The browser has a copy of the look, so that the page starts in the right colours,
+and keeps what you choose before you are set up:
 
 1. **Look.** "Match the system", which is the choice at first, "Light" or
    "Dark". "More themes" has twelve light and twelve dark themes, one of each
@@ -2103,20 +2193,22 @@ computer, takes effect at once and is never published:
    "Press / to search", which is on at first, is whether the slash key puts the
    cursor in the search box when you are not typing in a field.
 2. **Publishing.** "When to publish" is "When I press Publish", which is the
-   choice at first, or "At once". "At once" asks one time, with what waits now
+   choice at first, or "At once". It is kept on this computer. "At once" asks one time, with what waits now
    and what it means, and runs the same code as `nntp2 repository set`. Under the
    first is whether "Publish" asks, with one choice for what is public and one
-   for what is private. That one is for this browser alone. All of it shows once
-   you are set up.
-3. **Questions.** Whether the app asks before it reads people you do not
+   for what is private. All of it shows once you are set up.
+3. **Private posts.** "Largest image in a private post", in five sizes from
+   263 KB to 5 MB. It is 500 KB until you choose, and is kept on this computer. A
+   larger image is made smaller before it is encrypted. It runs the same code as
+   `nntp2 repository set`, which takes any size in between.
+4. **Questions.** Whether the app asks before it reads people you do not
    follow, before it fetches an item that a link names, before it acknowledges
    something public, and before your first message in a group. Each of those
    questions has "Don't show this again", and the box here turns it back on.
    "When you pull the page down at its top" is "Ask each time", which is the
-   choice at first, "Fetch" or "Do nothing". They are for
-   this browser alone, and show once you are set up.
-4. **Profile.** A link to your profile page, where "Edit" changes your handle
-   and bio. They are published, so they are not kept here.
+   choice at first, "Fetch" or "Do nothing". They show once you are set up.
+5. **Profile.** A link to your profile page, where "Edit" changes your handle
+   and bio. Everyone can read those, so they are not kept here.
 
 Pressing a connection shows only the threads they are part of: those where
 they posted, replied, reacted or marked something as trustworthy. "Only mine", beside the heading of the feed
@@ -2132,7 +2224,8 @@ The feed:
    description. An image stays in the page until you post, so one you drop
    is never in `me/`. For an image over 5 MB, the app offers to make it
    smaller. "Private" lists your connections with a box for each, and says what
-   a private post does not protect. With nobody ticked, only you can read it.
+   a private post does not protect. Beside the images of a private post it says over
+   which size they are made smaller. With nobody ticked, only you can read it.
    "Link to an item" opens a finder under it, and so does typing `[[` in the box.
    It lists the latest eight public posts and replies that match what you type
    there, from what the page has already, and asks the server for nothing. The
@@ -2193,7 +2286,8 @@ The feed:
    render, or is over 50,000 characters, is shown as it was typed. HTML in it
    is shown as text. An image
    in the post is shown from the copy on your machine, after checking that it
-   is what the author signed. An image on another site is a link and is not
+   is what the author signed. One in a private post is opened by the app's server,
+   which keeps its key and writes the opened image nowhere. An image on another site is a link and is not
    loaded, because loading it would tell that site who is reading. Only web and mail addresses become links.
    A tag that the author wrote, such as `#bread`, is a link to the page of that
    tag. A tag of the item that nothing in its text links to is in a line under
@@ -2470,9 +2564,9 @@ waits for it and loads itself again. If the code changed in some other way,
 such as a `git pull` in a terminal, every page says to stop the app and run
 `npm start`.
 
-What to build next is in [plans/](plans/): stubs in `plans/todo/`,
-implementable plans in `plans/ready/`, finished work in `plans/done/`. Reviews
-of what is built are in `plans/reviews/`.
+What to build next is in [docs/plans/](docs/plans/): stubs in `docs/plans/todo/`,
+implementable plans in `docs/plans/ready/`, finished work in `docs/plans/done/`. Reviews
+of what is built are in `docs/plans/reviews/`.
 
 ## Development
 
@@ -2522,15 +2616,15 @@ npm run site -- --build     write site/dist/
 
 The picture and the key pair on the overview, and the guide on the verbs
 page, run the format code in `src/` in the visitor's browser. The roadmap is read from
-`plans/` when the site is built. The [site](.claude/skills/site/SKILL.md)
+`docs/plans/` when the site is built. The [site](.claude/skills/site/SKILL.md)
 skill has the rules.
 
 ### Contributing
 
 Anyone may [open an issue](https://github.com/facetcounter/nntp2/issues) or
 [a pull request](https://github.com/facetcounter/nntp2/pulls), with no need to
-ask first. [plans/](plans/) has the work that is wanted, and
-[issues/open/](issues/open/) what is known to be wrong.
+ask first. [docs/plans/](docs/plans/) has the work that is wanted, and
+[docs/issues/open/](docs/issues/open/) what is known to be wrong.
 
 ### Branches and worktrees
 
@@ -2774,7 +2868,7 @@ the format is free for anyone to build.
    with no warranty.
 2. **The documents** are under Creative Commons Attribution 4.0 International
    (`CC-BY-4.0`). The text is in [LICENSE-docs](LICENSE-docs). They are this
-   README, everything in `docs/`, `plans/` and `issues/`, the words of the
+   README, everything in `docs/`, `docs/plans/` and `docs/issues/`, the words of the
    site, and the skills in `.claude/skills/` that were written here. You may
    copy and change them for any purpose, if you say where they come from.
 3. **The format** is for anyone to implement. You may write software that
@@ -2786,7 +2880,9 @@ the format is free for anyone to build.
    authors, as their [NOTICE](.claude/skills/web-platform/guides/NOTICE.md)
    says. The colours of the themes are from the projects that
    [app/web/themes/NOTICE.md](app/web/themes/NOTICE.md) names. Each package
-   that `npm ci` installs has its licence in its own folder.
+   that `npm ci` installs has its licence in its own folder. The library that
+   makes a picture smaller, [sharp](https://sharp.pixelplumbing.com/), is under
+   Apache-2.0, and comes with libvips, which is under LGPL-3.0-or-later.
 5. **Content is not covered.** What a person publishes in their own content
    repository is theirs, and nothing here says what others may do with it.
 

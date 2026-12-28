@@ -117,6 +117,7 @@ with its test beside it.
 | `Tag`                | A word in a thin edge                                    |
 | `Time`               | A moment, shown short, with the whole of it on hover     |
 | `Dialog`             | A question that must be answered before going on         |
+| `NewMark`            | A dot after the name of a page where a fetch brought something, in the colour of the name. It is a dot and never a count, and only a link to a page has one |
 | `PublicKey`          | The start and end of a public key                        |
 
 1. A piece takes no `className`. When a page needs one to look different,

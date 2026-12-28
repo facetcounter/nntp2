@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import type { Components } from "react-markdown";
-import { FILE_NAME } from "../../src/image.ts";
+import { FILE_NAME, SEALED_NAME } from "../../src/image.ts";
 import type { LinkView } from "../types.ts";
 import { ItemCard, ItemLink, LinkedItems } from "./ItemCard.tsx";
 import { parse } from "./parse.ts";
@@ -51,12 +51,16 @@ const FILES = "/api/file/get/";
 
 /**
  * Where to load an image from: this app's own server, and only when the item
- * names the file in a header. Any other image is an address to link to, as
- * `safeUrl` allows.
+ * names the file in a header. An image of a private item is asked for with the
+ * version that names it, which the server opens for its key. Any other image is
+ * an address to link to, as `safeUrl` allows.
  */
-function imageUrl(url: string, author: string | undefined, files: readonly string[]): string {
+function imageUrl(url: string, { author, files = [], version }: Omit<Shown, "text">): string {
   const name = url.startsWith("files/") ? url.slice("files/".length) : "";
-  if (author !== undefined && FILE_NAME.test(name) && files.includes(name)) return `${FILES}${author}/${name}`;
+  if (author !== undefined && files.includes(name)) {
+    if (FILE_NAME.test(name)) return `${FILES}${author}/${name}`;
+    if (SEALED_NAME.test(name) && version !== undefined) return `${FILES}${author}/${name}/${version}`;
+  }
   return safeUrl(url);
 }
 
@@ -131,6 +135,8 @@ interface Shown {
   /** The item's author and files, for the images it may show. */
   readonly author?: string;
   readonly files?: readonly string[];
+  /** The version of the item that this is the text of, as `<contentid>/<version>`. Only an image of a private item needs it. */
+  readonly version?: string;
   /** The tags it has. The rest of the `#words` in it are text. */
   readonly tags?: readonly string[];
   /** What its links to other items name. The rest of those links are their words. */
@@ -138,11 +144,12 @@ interface Shown {
 }
 
 /** The formatted text. Parsed again only when the item changes, and not each time the page around it does. */
-const Formatted = memo(function Formatted({ text, author, files = [], tags = [], links = [] }: Shown): ReactNode {
+const Formatted = memo(function Formatted(shown: Shown): ReactNode {
+  const { text, tags = [], links = [] } = shown;
   const linked = new Set<string>();
   const options = {
     components,
-    urlTransform: (url: string, key: string) => (key === "src" ? imageUrl(url, author, files) : safeUrl(url)),
+    urlTransform: (url: string, key: string) => (key === "src" ? imageUrl(url, shown) : safeUrl(url)),
   };
   const items = new Map(links.map((link) => [link.ref, link]));
   const words = h("div", { className: "markdown" }, parse(text, options, tags, linked, new Set(items.keys())));

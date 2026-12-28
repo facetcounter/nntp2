@@ -23,7 +23,8 @@ task matches its `description`. People can read them here.
 | [keys-and-encryption](keys-and-encryption/SKILL.md) | Keys, signing, verifying, encryption, key files    |
 | [moving](moving/SKILL.md)                         | Moving to another place of any kind, `src/own/places/`, following someone who moved, and the `location` header |
 | [nit-review](nit-review/SKILL.md)                 | Nothing: the user asks for it with `/nit-review`, to find small things to tidy in code that is already written |
-| [plans](plans/SKILL.md)                            | Anything in `plans/` or `issues/`: adding work or a fault, planning it, finishing it |
+| [plans](plans/SKILL.md)                            | Anything in `docs/plans/` or `docs/issues/`: adding work or a fault, planning it, finishing it |
+| [private-memory](private-memory/SKILL.md)          | `src/memory.ts`, `src/own/memory.ts`, `useStored`: what nntp2 remembers about its user, and the file it is in |
 | [site](site/SKILL.md)                              | The pages on GitHub Pages in `site/`, and what they may say |
 | [structure](structure/SKILL.md)                    | Where a file, setting or piece of state belongs; backward compatibility in alpha |
 | [timestamps](timestamps/SKILL.md)                  | Any date or time: writing, comparing, sending or showing one |

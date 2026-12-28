@@ -110,4 +110,4 @@ first: a guide that says to sanitize HTML does not make it safe to accept.
 1. No browser target is written in any setting. `app/web/tsconfig.json`
    has `esnext`.
 2. Images in a post have no size, so the feed jumps as they arrive:
-   [image-sizes](../../../plans/todo/image-sizes.md).
+   [image-sizes](../../../docs/plans/todo/image-sizes.md).

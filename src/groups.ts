@@ -228,6 +228,7 @@ function messageView(
     mine,
     created: earliest.created,
     edited: latest.key.version !== 1,
+    ...(latest === earliest ? {} : { updated: latest.created }),
     // Never the body of a change of title, which can say something else than its header.
     text: latest.groupTitle ?? new TextDecoder().decode(latest.body),
     ...(latest.groupTitle === undefined ? {} : { groupTitle: latest.groupTitle }),

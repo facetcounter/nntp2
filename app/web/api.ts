@@ -5,6 +5,7 @@ import type {
   Acknowledged,
   ApiError,
   AppState,
+  ChangedMemory,
   ConnectedRepository,
   ConnectionDetails,
   Connections,
@@ -19,6 +20,7 @@ import type {
   Ghosts,
   Groups,
   Marked,
+  MemoryView,
   MovedConnection,
   MovedRepository,
   PulledVoters,
@@ -186,6 +188,11 @@ export const api = {
   finishMove: (confirm: boolean) => call<MovedRepository>("POST", "repository/move", { finish: true, confirm }),
   keygen: () => call<Status>("POST", "identity/create"),
   profile: (change: { handle?: string; bio?: string }) => call<Status>("POST", "identity/set", change),
+  /** What the app remembers about the user, which only they can open. */
+  memory: () => call<MemoryView>("GET", "memory/show"),
+  /** Puts `value` in the place of the whole part. A result with a `question` changed nothing, and `confirm` is a yes. */
+  setMemory: (request: { part: "preferences" | "opened"; value: Readonly<Record<string, string>>; confirm?: true }) =>
+    call<ChangedMemory>("POST", "memory/set", request),
   connections: () => call<Connections>("GET", "connection/list"),
   /** `who` is a username on GitHub or an address. */
   find: (who: string) => call<FoundConnections>("POST", "connection/find", { who }),
@@ -286,6 +293,8 @@ export const api = {
   publishAtOnce: () => call<PublishState>("POST", "repository/publish", { atOnce: true }),
   /** Chooses when to publish. Publishes nothing by itself. */
   choosePublish: (choice: Choice) => call<Status>("POST", "repository/set", choice),
+  /** Chooses the most bytes of an image in a private post. A larger one is made smaller. */
+  limitPrivateImages: (privateImageBytes: number) => call<Status>("POST", "repository/set", { privateImageBytes }),
   /** Publishes your profile, and leaves everything else that waits. */
   publishProfile: () => call<PublishState>("POST", "repository/publish", { confirm: true, only: "profile" }),
   /** Puts everything back to what is published. `shown` is as for `publish`. */

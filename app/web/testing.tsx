@@ -6,7 +6,7 @@
  * test reaches a real server.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, renderHook } from "@testing-library/react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { StrictMode } from "react";
@@ -24,8 +24,10 @@ import type {
   Groups,
   GroupView,
   ItemView,
+  MemoryView,
   MessageView,
   MotionView,
+  Newest,
   OfferView,
   PersonView,
   PublishState,
@@ -229,7 +231,24 @@ export const thread = (
   reactions: readonly ReactionView[] = [],
 ): ThreadView => ({ item: shown, replies, reactions });
 
-export const feed = (...threads: ThreadView[]): Feed => ({ threads, photos: [], offers: [], events: [], ghosts: {} });
+/** When the newest thing of each connection on each page was made: nothing, unless `change` says. */
+export const newest = (change: Partial<Newest> = {}): Newest => ({
+  posts: {},
+  votes: {},
+  photos: {},
+  offers: {},
+  events: {},
+  ...change,
+});
+
+export const feed = (...threads: ThreadView[]): Feed => ({
+  threads,
+  photos: [],
+  offers: [],
+  events: [],
+  ghosts: {},
+  newest: newest(),
+});
 
 /** A `lend` by `author`, who reads you, with nothing under it. `id` is its contentid. */
 export const offer = (author: string, id: string, change: Partial<OfferView> = {}): OfferView => ({
@@ -447,11 +466,37 @@ interface Code {
   readonly signIns: SignIns;
 }
 
+/** The memory of the server, from one page of a test to the next. `memory set` changes it. */
+let memory: MemoryView = { memory: {} };
+afterEach(() => {
+  memory = { memory: {} };
+});
+/** The preferences that the server has, by name. */
+export const saved = () => (memory.memory["preferences"] ?? {}) as Readonly<Record<string, string>>;
+/** Has the server keep `value` as the preference `name`, or nothing with null, before the page opens. */
+export const prefer = (name: string, value: string | null): void => {
+  const others = Object.fromEntries(Object.entries(saved()).filter(([key]) => key !== name));
+  memory = { memory: { ...memory.memory, preferences: value === null ? others : { ...others, [name]: value } } };
+};
+
 /** Makes the server answer each `GET` with what is in `disk`: by default someone set up, with nothing else. */
 export function serve(
-  disk: Partial<Disk & Code & { readonly ghosts: Ghosts; readonly known: Partial<ConnectionDetails> } & Groups> = {},
+  disk: Partial<
+    Disk &
+      Code & {
+        readonly memory: MemoryView;
+        readonly ghosts: Ghosts;
+        readonly known: Partial<ConnectionDetails>;
+      } & Groups
+  > = {},
 ): void {
   vi.mocked(api.status).mockResolvedValue(disk.status ?? status());
+  memory = disk.memory ?? memory;
+  vi.mocked(api.memory).mockImplementation(() => Promise.resolve(memory));
+  vi.mocked(api.setMemory).mockImplementation(({ part, value }) => {
+    memory = { memory: { ...memory.memory, [part]: value } };
+    return Promise.resolve(memory);
+  });
   vi.mocked(api.signIns).mockResolvedValue(disk.signIns ?? { signIns: [] });
   vi.mocked(api.connections).mockResolvedValue(disk.connections ?? connections());
   // What is known about each connection: by default, nothing but its line.
@@ -506,6 +551,15 @@ export const settle = (change: () => void) =>
     change();
     await Promise.resolve();
   });
+
+/** Waits until the page has read the memory, and shows what follows from it. */
+export async function remembered(): Promise<void> {
+  await waitFor(() => expect(api.memory).toHaveResolved());
+  await tick();
+}
+
+/** Lets what was started end, when its answers are there already. */
+export const tick = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));
 
 /**
  * Fails with each rule of WCAG 2.2, level AA, that `container` breaks, and the

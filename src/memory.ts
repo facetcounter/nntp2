@@ -18,7 +18,7 @@ import {
   writeSigned,
 } from "./signed.ts";
 
-/** Thrown for a memory that its user did not sign. It counts as missing. */
+/** Thrown for a memory that its user did not sign. It is never opened. */
 export class NotTheirs extends InvalidFile {}
 
 /**
@@ -50,6 +50,7 @@ export const PART_SHAPES = {
   preferences: "an object with a string for each name",
   stopped: "a list of group ids",
   fetched: "an object with, for each public key, the time `last` and perhaps the time `before`",
+  opened: "an object with a time for each name",
 } as const;
 
 /** The name of a part that this code knows. */
@@ -79,6 +80,7 @@ export function isPart(name: PartName, value: unknown): boolean {
   if (name === "stopped")
     return Array.isArray(value) && value.every((id) => typeof id === "string" && GROUP_ID.test(id));
   if (!isObject(value)) return false;
+  if (name === "opened") return Object.values(value).every(isTime);
   return name === "fetched" || Object.values(value).every((each) => typeof each === "string");
 }
 
@@ -145,6 +147,22 @@ export const memoryObject = (parts: Parts): Readonly<Record<string, unknown>> =>
   // `fromEntries` gives the object a member of its own for every name, also for `__proto__`.
   Object.fromEntries([...parts].filter(([name, value]) => !isPartName(name) || isPart(name, value)));
 
+/** A time in UTC with at most three digits of a second: `saved` goes into a key, and one of any length cannot. */
+const SAVED = /T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+
+/** The last time that a header can hold. No memory has a later one, because no save could then be later than it. */
+export const LAST_TIME = Date.parse("9999-12-31T23:59:59.999Z");
+
+/** Checks the `saved` header of a memory, and returns it unchanged. */
+function savedTime(value: string): string {
+  if (!SAVED.test(time(value, "saved"))) {
+    throw new InvalidFile('"saved" is not a time in UTC with at most three digits of a second');
+  }
+  // `24:00:00` on the last day is one.
+  if (Date.parse(value) > LAST_TIME) throw new InvalidFile('"saved" is after the last time there is');
+  return value;
+}
+
 /**
  * Checks the memory in `raw`, stored at `file`, as far as anyone can without
  * the key that opens it. In this order: the signature, under `publicKey` and
@@ -168,7 +186,7 @@ export async function checkMemory(
   for (const header of ["id", "version", "updated"]) {
     if (values(content, header).length > 0) throw new InvalidFile(`a private memory has no "${header}" header`);
   }
-  const saved = time(one(content, "saved"), "saved");
+  const saved = savedTime(one(content, "saved"));
   memoryParts(content.body);
   return { saved, body: content.body };
 }
@@ -176,10 +194,7 @@ export async function checkMemory(
 /** Checks and opens the memory of `publicKey`, the holder of `encryption`. Throws as `checkMemory` does. */
 export async function readMemory(raw: Bytes, file: string, publicKey: string, encryption: Encryption): Promise<Memory> {
   const { saved, body } = await checkMemory(raw, file, publicKey);
-  const text = await openMemory(publicKey, saved, body, encryption).catch((e: unknown) => {
-    // Such as for a time with more digits than a key can be made with.
-    throw e instanceof InvalidFile ? e : new InvalidFile("it does not open", { cause: e });
-  });
+  const text = await openMemory(publicKey, saved, body, encryption);
   if (text === undefined) throw new InvalidFile("it does not open with your key");
   return { saved, parts: parse(text) };
 }
@@ -198,7 +213,7 @@ function parse(text: Bytes): Parts {
 
 /** Seals and signs `memory`, with a new content key each time. Throws `MemoryFull` when it holds too much. */
 export async function writeMemory(identity: Identity, { saved, parts }: Memory): Promise<Bytes> {
-  time(saved, "saved");
+  savedTime(saved);
   const text = new TextEncoder().encode(JSON.stringify(Object.fromEntries(parts)));
   const headers = [
     { key: "saved", value: saved },

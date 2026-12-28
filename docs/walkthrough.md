@@ -60,6 +60,9 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [46. Publish an event, answer it, and cancel it](#46-phil-plans-a-bake-sale) | Phil, Brian, facetcounter-test | All three |
 | [47. Attach events to an offer to teach](#47-phil-attaches-two-events-to-the-lesson) | Phil, Brian, facetcounter-test | All three |
 | [48. Give a group a title](#48-brian-gives-a-group-a-title) | Brian, Phil | Phil, Brian |
+| [49. Put a picture in a private post](#49-phil-sends-brian-a-picture) | Phil, Brian, facetcounter-test | Brian, not facetcounter-test |
+| [52. See where something is new](#52-facetcounter-test-sees-where-something-is-new) | Brian, facetcounter-test | facetcounter-test |
+| [54. Set nntp2 up again](#54-facetcounter-test-sets-nntp2-up-again) | facetcounter-test | facetcounter-test |
 
 Two actions come up in every scenario:
 
@@ -458,8 +461,7 @@ is public and is read with no sign-in, so there is nothing to sign in to here.
    published".
 5. **Phil** publishes, and **Brian** presses "Fetch".
 
-**Brian sees** all three posts. The choice is for this browser, and for Phil on
-this branch: it does not turn the question off for Phil's real repository.
+**Brian sees** all three posts. The choice is for Phil on this branch: it does not turn the question off for Phil's real repository.
 
 ## 23. Brian changes how the app looks
 
@@ -471,8 +473,8 @@ this branch: it does not turn the question off for Phil's real repository.
 4. **Brian** chooses "Match the system", then presses "Posts". The
    page is light or dark as the computer is, and uses the theme chosen for that.
 
-**Brian sees** "Everything is published". How the app looks is kept in the
-browser and is not content. Phil and facetcounter-test see no change.
+**Brian sees** "Everything is published". How the app looks is in Brian's private
+memory, which waits for no publish of its own and goes with the next. Phil and facetcounter-test see no change.
 
 ## 24. Phil writes to Brian alone
 
@@ -1058,6 +1060,77 @@ the group, "Bike trip" is the heading, and the last line of the messages is
 **Phil sees**, after "Fetch", the group under "brianKantor" again, and no line
 about a title.
 
+## 49. Phil sends Brian a picture
+
+Brian and Phil follow each other, and facetcounter-test follows both.
+
+1. **Phil** presses "Posts", then "Add image", and chooses a picture of several
+   megabytes. Phil describes it, chooses "Private" and ticks "brianKantor".
+   Beside the picture it says that an image over 500 KB is made smaller in a
+   private post, and the warning says that anyone can see that an image is there.
+2. **Phil** writes a few words and presses "Post". The picture shows in the post.
+   The list of what is not published has "a private item" and "a private file",
+   and neither the words nor the description. Phil publishes.
+3. **Brian** and **facetcounter-test** press "Fetch".
+4. **Phil** presses "Edit" on the post, changes the words and leaves the line of the picture,
+   and presses "Save". The list has one more private item, and no file. Phil publishes, and **Brian**
+   presses "Fetch".
+
+**Brian sees** the post with its picture, before the edit and after it. The
+picture is at most 500 KB, and is smaller than the one that Phil chose.
+
+**facetcounter-test sees** no post and no picture. The encrypted file is in their
+copy of Phil's repository, and the app does not open it for them, even when they
+know its name and the post it is in.
+
+## 52. facetcounter-test sees where something is new
+
+facetcounter-test follows Brian, and has fetched from them before, as 47 leaves
+them.
+
+1. **facetcounter-test** presses "Connections" above the connections, and then
+   each tab, with "Photos" last. No tab has a dot now.
+2. **Brian** presses "Posts", posts "The oven is free on Friday." and publishes.
+3. **facetcounter-test** presses "Fetch". A dot is after "Posts", and on no other
+   tab.
+4. **facetcounter-test** presses "Posts", reads Brian's post, and presses
+   "Photos". The dot is gone.
+5. **facetcounter-test** loads the page again, and presses "Fetch". There is still
+   no dot: the fetch brought nothing.
+
+**facetcounter-test sees** which tab has something new without opening each.
+
+## 54. facetcounter-test sets nntp2 up again
+
+What nntp2 remembers about someone is in their repository, in a file that only
+they can open. facetcounter-test needs a group, as 32 leaves them one.
+
+1. **facetcounter-test** presses "Settings", chooses "Light" under "Look", opens
+   "More themes", and chooses "Zenbones" under "Light theme". The line over the
+   tabs still says "Everything is published".
+2. **facetcounter-test** presses "Messages", opens the group, and presses "Stop
+   reading", twice.
+3. **facetcounter-test** posts something and publishes it.
+4. **facetcounter-test** starts nntp2 a second time, with their key and nothing
+   else, in a terminal. Take the path of the key from `identity.keyFile` in
+   `nntp2-experiments/try-1/me/local.json`, and a directory that is not there yet:
+
+   ```
+   cd ~/nntp2
+   AGAIN=$(mktemp -d)
+   NNTP2_BRANCH=try-1 NNTP2_KEY_FILE=<key file> NNTP2_ME_DIR=$AGAIN/me \
+     NNTP2_CONNECTIONS_DIR=$AGAIN/connections NNTP2_GHOSTS_DIR=$AGAIN/ghosts \
+     NNTP2_MEMBERS_DIR=$AGAIN/members PORT=4020 npm start
+   ```
+
+5. **facetcounter-test** opens http://localhost:4020, chooses "A git repository
+   you made yourself", pastes the address of their repository into "Git URL",
+   and presses "Clone". Then they press "Fetch", and "Messages".
+
+**facetcounter-test sees** the post, in the theme they chose, and the group under
+"Not reading". Nothing was in this page's browser before: it all came from the
+repository and the key.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -1077,7 +1150,7 @@ says how to choose.
 | "Save and publish" | `identity set --handle <h> --bio <text>` |
 | "Publish your profile", and "Try again" over the feed | `repository publish --only profile` |
 | "Post", with "Add image" | `post create --title <t> -m <text> --image <file> --alt <description>` |
-| "Post", with "Private" | `post create --to <connection> -m <text>`, or `--private` for only you |
+| "Post", with "Private" | `post create --to <connection> -m <text>`, or `--private` for only you, with `--image <file> --alt <description>` for each image |
 | "Reply" | `reply create <ref> -m <text>` |
 | A reaction, and taking it back | `reaction create <ref> <emoji>`, `reaction remove <ref> <emoji>` |
 | "Acknowledge", "Confirm", and "Take back" | `acknowledgement create <ref>`, the same with the acknowledgement's key, `acknowledgement remove <ref>` |
@@ -1089,7 +1162,7 @@ says how to choose.
 | "Sign this result" | `result create <motion>` |
 | "Edit" | `item edit <content> --title <t> -m <text>` |
 | "Remove" | `item remove <content>` |
-| "Remove", in the list of what stops a publish | `item remove <content>/<version>`, or `file remove <name>` for an image |
+| "Remove", in the list of what stops a publish | `item remove <content>/<version>`, or `file remove <name>` for an image or a private file |
 | "Find", in "Add connection" | `connection find <GitHub username or address>` |
 | "Add and publish" | `connection create <location> --alias <display name> --key <public key> --trust <1-5>` |
 | "Save and publish", under "How well you know them" | `connection edit <name> --trust <1-5, or none>` |
@@ -1100,6 +1173,7 @@ says how to choose.
 | "Publish" | `repository publish` |
 | "Discard all" | `repository discard` |
 | "When to publish", on the Settings page | `repository set --publish at-once`, or `on-demand` |
+| "Largest image in a private post", on the Settings page | `repository set --private-image-bytes <n>` |
 | "Move and publish", on your profile page | `repository move <git-url>`, with `--push <git-url>` if you push to another address, or `<files+https-url>` with the options of `repository init`, or `--name <repository>` for GitHub |
 | "Stop publishing to the old place" | `repository move --finish` |
 | "Read them there" | `connection move <name>` |
@@ -1132,6 +1206,7 @@ says how to choose.
 | "Send" | `message create --with <who> -m <text>`, with `--with` once for each person |
 | The heading of a group, and Return | `group set --with <who> --title <title>` |
 | "Stop reading" and "Read it again" | `group stop --with <who>`, `group resume --with <who>` |
+| The other choices on the Settings page | `memory show`, and `memory set preferences <json>` |
 | The list of what is not published | `repository changes` |
 | "Check for updates" | `app check` |
 | "Update" | `app update` |
@@ -1144,7 +1219,8 @@ Three things are only there:
 2. `item remove <content>/<version>` removes one version and keeps the others. The app
    does this only for one that cannot be read.
 3. `file get <public key> <name> --out <path>` writes an image from a post to a
-   file.
+   file. One in a private post needs `--item <contentid>/<version>` too, the post
+   that shows it.
 
 ## If something looks wrong
 
@@ -1176,7 +1252,7 @@ Three things are only there:
 | "!" beside a connection | They moved, could not be reached or have not been fetched. Press it: it leads to their row, which says what to do |
 | "Your old place is behind" over the tabs | You are moving, and the last publish did not reach the old place. Press "Publish" to try again. If that host is gone, press "Stop publishing to the old place" on your profile page |
 | "No one can add you as a connection" on your profile page | Your repository also holds someone else's profile. Run the commands shown there, then press "Check again" |
-| "no post of yours uses this image" in the list of what is not published | Press "Remove" beside it |
+| "no post of yours uses this image", or "this file", in the list of what is not published | Press "Remove" beside it |
 | "no post of yours that can be read uses this image" in the list of what is not published | Remove the post in the list that cannot be read, or update nntp2 if it is in a newer format |
 | "The code of nntp2 has changed since this app started" | Stop the app in its terminal with Ctrl-C, and run `npm start` there |
 | "How to update" in place of "Update" | Press it. It says why the app cannot update itself, and what to do |

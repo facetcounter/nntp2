@@ -11,7 +11,7 @@
  * 1,000, about 66 publishes, and Pro, for $20, has 3,000, which is 200. Read on
  * 2026-12-24 at
  * https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/credit-based-pricing-plans/
- * See "Left out" in plans/done/deploy-hosts.md.
+ * See "Left out" in docs/plans/done/deploy-hosts.md.
  */
 
 /** A file as the host wants it: what it is sent, and the hash that names it. */

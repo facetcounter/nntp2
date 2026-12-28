@@ -66,11 +66,18 @@ There are three places for state. Choose by where the state comes from.
    far apart share. Add Jotai when the first such state appears, not
    before. With none, an atom would only hold what a query or `useState`
    should.
-8. Keep a choice for this browser with `useStored`, which shows a change in
-   every component and every tab. Give each choice a hook of its own, such as
-   `useTheme`. Do not use `localStorage` directly: it throws when the browser
-   blocks site storage, and `useStored` then keeps the choice until the page
-   closes.
+8. Keep a choice about how the app behaves with `useStored`, which reads and
+   changes the preferences in the user's private memory. A change shows in every
+   component before it is saved, and goes back when saving fails. Another
+   window shows it when the user comes back to it. Give each choice a hook of
+   its own, such as `useTheme`, and have it ask, or do the harmless thing, for
+   null: that is what `useStored` gives until the memory is read.
+   The browser keeps only what `app/web/useKept.ts` says: a copy of the look,
+   what is chosen before the user is set up, and through `useKept` a note that is
+   about this computer alone, as in `useMoved`. A choice that can be made before
+   the user is set up has its name in `useKept.ts` too, or it is never sent
+   to the memory. Do not use `localStorage` directly: it throws when the
+   browser blocks site storage.
 9. Keep the open page in the address, after the `#`, with `usePage` and
    `PAGES` in `app/web/usePage.ts`. A page is then a plain link, and the
    back button and reload work. Hide a page that the user can type in, and do
@@ -96,6 +103,26 @@ There are three places for state. Choose by where the state comes from.
 13. Do not fetch in `useEffect`, except for what the address asks for, as in
    rule 9. Use it for things outside React, such as
    the object URL of a chosen image in `app/web/Images.tsx`.
+
+## Marks on the tabs
+
+What a dot on a tab means is under "The local app" in the
+[README](../../../README.md#the-local-app).
+
+1. `markedPages` in `app/web/marks.ts` is the one place that decides which pages
+   are marked, from what the page has read. Draw a mark with `NewMark`, from
+   `useMarks`.
+2. The time of what shows on each page of the feed is in `newest` of the `Feed`,
+   which `buildThreads` in `src/feed.ts` fills in as it builds each page. Note
+   a new kind of content there, or it marks nothing. A page of its own goes in
+   `FeedPage` and in `IN_FEED` in `marks.ts` too.
+3. `useSeen` keeps that a marked page was opened, as the time of the last fetch
+   that brought something, and not the time of day: what a fetch that runs at
+   that moment brings has to be marked, and so does what another computer with
+   another clock fetched.
+4. That change is `Quiet` in `app/web/operations.ts`: it says nothing unless it
+   fails, because the user did not ask for it. Do not use it for a change that
+   they did ask for.
 
 ## Questions
 
@@ -206,4 +233,4 @@ about themes and words.
 ## Not built yet
 
 1. All text is English, written in the markup:
-   [localization](../../../plans/todo/localization.md).
+   [localization](../../../docs/plans/todo/localization.md).

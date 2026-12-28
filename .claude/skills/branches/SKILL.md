@@ -13,7 +13,7 @@ worktree.
 
 1. Never commit to `main`. Make a branch first. `main` is what people clone
    and run, so every change on it has been through a pull request.
-2. Name the branch after the plan it builds: the plan `plans/ready/connect.md`
+2. Name the branch after the plan it builds: the plan `docs/plans/ready/connect.md`
    is built on the branch `connect`. Then the branch, the plan and the pull
    request are easy to match up. Use lowercase and hyphens.
 3. Build one plan on each branch, or a few small plans together when each is

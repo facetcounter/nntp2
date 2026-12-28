@@ -25,6 +25,7 @@ import {
 } from "../git.ts";
 import { type OwnAddresses, publicAddress } from "../githubaddress.ts";
 import { NotServed } from "../fetchfile.ts";
+import { PRIVATE_IMAGE_BYTES } from "../image.ts";
 import { INDEX } from "../indexfile.ts";
 import { PUBLIC_KEY } from "../keys.ts";
 import { readProfile } from "../profile.ts";
@@ -36,7 +37,7 @@ import { isSite, type TargetSettings } from "../targets/target.ts";
 import { ownChanges } from "../tree.ts";
 import type { Status } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
-import { PRIVATE_IMAGE_BYTES, privateImageBytes, publishesWhen } from "./choice.ts";
+import { privateImageBytes, publishesWhen } from "./choice.ts";
 import { committedKeys, ignoreKeyFile, loadKeyFile } from "./keyfile.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
 import { refuseOtherSite } from "./site.ts";

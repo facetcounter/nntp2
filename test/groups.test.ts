@@ -189,6 +189,9 @@ test("a group starts only with people who follow each other, and is then known",
       ["again", false],
     ],
   );
+  const [first, second] = edited.groups![0]!.messages;
+  assert.ok(Date.parse(first!.updated!) > Date.parse(first!.created), "when the edit was made");
+  assert.equal(second!.updated, undefined);
   await refused(run(itemEdit, phil, { ref: key, text: "hi, over version 1" }), /version 2.*Nothing was saved/);
   const removed = await run(itemRemove, phil, { ref: key.split("/").slice(0, 2).join("/") });
   assert.deepEqual(texts({ groups: removed.groups! }), ["again"]);
@@ -392,11 +395,21 @@ function nntp2({ paths, membersDir }: Person, ...args: string[]) {
   return { status, out: stdout, err: stderr };
 }
 
+test("group set gives the warning about what is private first, and says nothing of images", async () => {
+  const { phil } = await three();
+  await run(messageCreate, phil, { with: ["brianKantor"], text: "one" });
+  const set = nntp2(phil, "group", "set", "--with", "brianKantor", "--title", "Boat trip");
+  assert.equal(set.status, 0, set.err);
+  assert.match(set.out, /^Only the people you chose can open this/);
+  assert.doesNotMatch(set.out, /image/);
+});
+
 test("each verb is a command and a route that give the same", async () => {
   const { phil, brian, tester } = await three();
   const told = nntp2(phil, "message", "create", "--with", "brianKantor", "--with", tester.key, "-m", "one");
   assert.equal(told.status, 0, told.err);
   assert.match(told.out, /^Only the people you chose can open this/);
+  assert.doesNotMatch(told.out, /image/, "a message has none");
   assert.match(told.out, /This starts a group with brianKantor and facetcounter-test\./);
   assert.equal(nntp2(phil, "message", "create", "-m", "x").status, 2, "nobody is named");
   await publish(phil);

@@ -87,7 +87,9 @@
         <div class="prose-wide">
           <p>
             A post for a group starts with a post that only some people can read.
-            <a data-plan="private-posts" href="https://github.com/facetcounter/nntp2/tree/main/plans">Private posts</a>
+            <a data-plan="private-posts" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans"
+              >Private posts</a
+            >
             let you choose who can open a post: one person, several, or only yourself. The post is still a file in your
             public repository, encrypted. Everyone else sees that you published something private, when, about how large
             it is and how many can read it, and not what it says or who can read it. A reply to a private post is
@@ -95,7 +97,9 @@
           </p>
           <p>
             A
-            <a data-plan="group-messages" href="https://github.com/facetcounter/nntp2/tree/main/plans">group message</a>
+            <a data-plan="group-messages" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans"
+              >group message</a
+            >
             is a private item sent to a fixed list of people. With one other person it is a chat, and with more it is a
             group. The reader shows the messages among exactly those people in one list, in the order of their times,
             apart from the feed. You start a group only with people you follow and who follow you.
@@ -126,7 +130,7 @@
               </li>
               <li>
                 How much of who talks to whom should be hidden, and at what cost:
-                <a data-plan="signal" href="https://github.com/facetcounter/nntp2/tree/main/plans">signal</a>.
+                <a data-plan="signal" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans">signal</a>.
               </li>
             </ul>
           </div>
@@ -138,9 +142,9 @@
         <div class="prose-wide">
           <p>
             A group can decide something by
-            <a data-plan="group-votes" href="https://github.com/facetcounter/nntp2/tree/main/plans">vote</a>. A motion
-            offers several options and names the members who may vote, which of them must, how many votes make a quorum,
-            and what share an option needs to pass. Each vote is a signed item in the voter's own repository.
+            <a data-plan="group-votes" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans">vote</a>. A
+            motion offers several options and names the members who may vote, which of them must, how many votes make a
+            quorum, and what share an option needs to pass. Each vote is a signed item in the voter's own repository.
           </p>
           <p>
             Every reader counts the votes for themselves, from the files they have, and the same files give the same
@@ -175,12 +179,12 @@
             <h3>Still open</h3>
             <ul class="open">
               <li>
-                <a data-plan="ranked-choice" href="https://github.com/facetcounter/nntp2/tree/main/plans"
+                <a data-plan="ranked-choice" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans"
                   >Ranked choice</a
                 >: ranking the options, counted in rounds.
               </li>
               <li>
-                <a data-plan="secret-ballots" href="https://github.com/facetcounter/nntp2/tree/main/plans"
+                <a data-plan="secret-ballots" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans"
                   >Secret ballots</a
                 >: ballots added up while sealed, so that only the totals are ever opened and no member is trusted to
                 count. It needs cryptography beyond what the tools use today, and a review by someone who did not write
@@ -195,7 +199,7 @@
         <h2 id="reputation">Reputation</h2>
         <div class="prose-wide">
           <p>
-            <a data-plan="reputation" href="https://github.com/facetcounter/nntp2/tree/main/plans">Reputation</a>
+            <a data-plan="reputation" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans">Reputation</a>
             is how a reader could judge a key it has never dealt with, from what people it already trusts say about that
             key. The raw material exists already: a connection is a public, signed statement that says “I pull from this
             key”. The first step is built: a connection can also say how well its owner knows and trusts the person, in
@@ -222,7 +226,7 @@
           <p>
             Four things that communities expect each need someone whose word many readers accept, and the model has no
             such party. They are kept together as one question,
-            <a data-plan="shared-authority" href="https://github.com/facetcounter/nntp2/tree/main/plans"
+            <a data-plan="shared-authority" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans"
               >shared authority</a
             >, until it is decided how, or whether, to bring one in on purpose.
           </p>
@@ -256,23 +260,27 @@
         <h2 id="around">Around the edges of a community</h2>
         <div class="grid">
           <div class="card">
-            <h3><a data-plan="tags" href="https://github.com/facetcounter/nntp2/tree/main/plans">Tags</a></h3>
+            <h3><a data-plan="tags" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans">Tags</a></h3>
             <p>Topics for the feed, as newsgroups gave Usenet, without anyone owning the topic.</p>
           </div>
           <div class="card">
-            <h3><a data-plan="events" href="https://github.com/facetcounter/nntp2/tree/main/plans">Events</a></h3>
+            <h3><a data-plan="events" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans">Events</a></h3>
             <p>
               An event with a time and a place. Each answer is in the answerer's own repository, and the reader lists
               who is coming.
             </p>
           </div>
           <div class="card">
-            <h3><a data-plan="mentions" href="https://github.com/facetcounter/nntp2/tree/main/plans">Mentions</a></h3>
+            <h3>
+              <a data-plan="mentions" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans">Mentions</a>
+            </h3>
             <p>Naming someone in a post, so that their reader can show them what mentions them.</p>
           </div>
           <div class="card">
             <h3>
-              <a data-plan="item-links" href="https://github.com/facetcounter/nntp2/tree/main/plans">Links to items</a>
+              <a data-plan="item-links" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans"
+                >Links to items</a
+              >
             </h3>
             <p>
               Pointing at a public post or reply from the words of your own. It is how someone passes a post on to the
@@ -281,7 +289,7 @@
           </div>
           <div class="card">
             <h3>
-              <a data-plan="web-annotations" href="https://github.com/facetcounter/nntp2/tree/main/plans"
+              <a data-plan="web-annotations" href="https://github.com/facetcounter/nntp2/tree/main/docs/plans"
                 >Web annotations</a
               >
             </h3>

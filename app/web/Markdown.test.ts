@@ -13,7 +13,7 @@ vi.mock("./quick.ts", { spy: true });
 vi.mock("./parse.ts", { spy: true });
 vi.mock("./api.ts");
 
-const render = (text: string, item: { author?: string; files?: string[]; tags?: string[] } = {}) =>
+const render = (text: string, item: { author?: string; files?: string[]; tags?: string[]; version?: string } = {}) =>
   renderToStaticMarkup(createElement(Markdown, { text, ...item }));
 
 test("Markdown is rendered, and a single line break is kept", () => {
@@ -207,6 +207,24 @@ test("a text that cannot be drawn is shown as it is written, with its tags, unti
     vi.mocked(parse).mockReset();
     report.mockRestore();
   }
+});
+
+test("an image of a private item is asked for with the version that names it, and with nothing else of it", () => {
+  const author = "a".repeat(64);
+  const name = `${"b".repeat(64)}.sealed`;
+  const item = { author, files: [name], version: `${"1".repeat(32)}/2` };
+  const text = `![a cat](files/${name})`;
+  expect(render(text, item)).toContain(`<img src="/api/file/get/${author}/${name}/${"1".repeat(32)}/2" alt="a cat"`);
+  // One that the item does not name, one of no known version, and one of a ghost, whose files the server has not got.
+  const ghost = { files: item.files, version: item.version };
+  for (const other of [{ ...item, files: [] }, { author, files: [name] }, ghost]) {
+    const out = render(text, other);
+    expect(out).not.toMatch(/<img/);
+    expect(out).toContain("[image: a cat]");
+  }
+  // A plain image is asked for as before: the server refuses an item for it.
+  const plain = `${"b".repeat(64)}.png`;
+  expect(render(`![a cat](files/${plain})`, { ...item, files: [plain] })).toContain(`/${plain}" alt="a cat"`);
 });
 
 test("a description shows as it was typed", () => {

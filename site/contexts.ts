@@ -198,11 +198,12 @@ export const CONTEXTS: readonly Context[] = [
     ],
     gives: [
       "Only you and the people you chose can open the post.",
+      "Images in the post are encrypted too, each with a random key of its own that is only inside the post.",
       "A message to a person or a group is sealed in the same way, to everyone in the group.",
       "An encryption key separate from the key that is your identity. A leaked encryption key exposes private posts, and does not let anyone sign as you.",
     ],
     not: [
-      "It does not hide that you wrote something, when, roughly how large it is, or how many people can read it.",
+      "It does not hide that you wrote something, when, roughly how large it is, or how many people can read it. Nor does it hide how many images came with it, and roughly how large each is.",
       "It does not expire. The encrypted post stays public for good. If a reader's private key ever leaks it can be opened, and a reader can copy what they read.",
       "It does not protect a leaked private key. ~One leaked private key opens every private post its owner could ever read.~",
       "Nobody who knows cryptography has reviewed it yet. A fault found later cannot be fixed in a post that is already public.",

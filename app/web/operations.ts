@@ -22,6 +22,12 @@ export interface Words<Result> {
   readonly partly?: (result: Result) => boolean;
 }
 
+/** What to say about a change that the user did not ask for: nothing, unless it fails. */
+export interface Quiet {
+  readonly quiet: true;
+  readonly failed: string;
+}
+
 export interface Operation {
   readonly id: number;
   readonly state: "running" | "done" | "partly" | "failed";
@@ -53,11 +59,16 @@ function report(next: Operation): void {
 
 const wordsOf = (mutation: { meta: Record<string, unknown> | undefined }) => mutation.meta as unknown as Words<unknown>;
 
+const isQuiet = (mutation: { meta: Record<string, unknown> | undefined }) => mutation.meta?.["quiet"] === true;
+
 /** The cache to make the `QueryClient` with. */
 export const mutationCache = new MutationCache({
-  onMutate: (_input, mutation) =>
-    report({ id: mutation.mutationId, state: "running", text: wordsOf(mutation).doing, at: Date.now() }),
+  onMutate: (_input, mutation) => {
+    if (isQuiet(mutation)) return;
+    report({ id: mutation.mutationId, state: "running", text: wordsOf(mutation).doing, at: Date.now() });
+  },
   onSuccess: (result, _input, _context, mutation) => {
+    if (isQuiet(mutation)) return;
     const { done, partly } = wordsOf(mutation);
     report({
       id: mutation.mutationId,

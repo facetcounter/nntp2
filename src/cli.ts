@@ -31,6 +31,7 @@ import {
   groupName,
   INDEX_NOTE,
   personName,
+  PRIVATE_IMAGES_NOTE,
   PRIVATE_WARNING,
   VOTE_WARNING,
   PROFILE_PUBLIC,
@@ -485,11 +486,16 @@ function sayMoved(names: readonly string[]): void {
   say(`\n${hasMoved(names)} ${next}`);
 }
 
+/** When someone was last fetched, and when a fetch last brought something from them. */
+function fetchedText({ fetchedAt, brought }: ConnectionView): string {
+  if (fetchedAt === undefined) return "not fetched";
+  return `fetched ${fetchedAt}${brought === undefined ? "" : `, last brought something ${brought.last}`}`;
+}
+
 /** Prints each connection with a summary, its problems and its warnings, then the strays. */
 function sayConnections(
   listed: Connections,
-  summary: (v: ConnectionView) => string = (v) =>
-    v.fetchedAt === undefined ? "not fetched" : `fetched ${v.fetchedAt}`,
+  summary: (v: ConnectionView) => string = fetchedText,
   problems: (v: ConnectionView) => string[] = () => [],
 ): void {
   for (const v of listed.connections) {
@@ -525,7 +531,10 @@ const isPublished = (state: PublishState) =>
   state.changes.length === 0 && state.unpushed === 0 && state.moving?.behind !== true && !state.olderCopies;
 
 /** The warning of each section of what is not published. */
-const WARNINGS: Readonly<Record<Section, string>> = { public: WARNING, private: PRIVATE_WARNING };
+const WARNINGS: Readonly<Record<Section, string>> = {
+  public: WARNING,
+  private: `${PRIVATE_WARNING} ${PRIVATE_IMAGES_NOTE}`,
+};
 
 /**
  * Prints what is not published, the public and the private apart, and what to
@@ -907,7 +916,7 @@ function waitingLines(threads: readonly ThreadView[]): string[] {
 
 /** What a publish sends when nothing waits. */
 const ONLY_MEMORY =
-  "Nothing waits to be published. This sends only your private memory, sealed again. Nobody else can open it.";
+  "Nothing waits to be published. This sends only your private memory, sealed again. Nobody can open it without your key.";
 
 /**
  * Shows what a publish would publish, and asks. With nothing that waits, that
@@ -1692,7 +1701,7 @@ const COMMANDS: readonly Command[] = [
       );
       const isPrivate = onlyMe === true || to.length > 0;
       // Before anything is typed or signed. With --json, what is printed is for a program.
-      if (isPrivate && !json) say(`${PRIVATE_WARNING}\n`);
+      if (isPrivate && !json) say(`${PRIVATE_WARNING} ${PRIVATE_IMAGES_NOTE}\n`);
       return withText(postCreate, { title, images, to, private: isPrivate }, message);
     },
     print: saySigned,

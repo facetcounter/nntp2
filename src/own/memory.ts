@@ -12,6 +12,7 @@ import { fileAt, isRepository, ownGitFile } from "../git.ts";
 import type { Bytes, Identity } from "../keys.ts";
 import {
   GROUP_ID,
+  LAST_TIME,
   type Memory,
   NotTheirs,
   type Parts,
@@ -34,13 +35,15 @@ export interface MemoryProblem {
   /**
    * - `newer`: the user's, in a newer version of the format. Never written over.
    * - `broken`: the user's, and it cannot be used. Written over only once they agree.
-   * - `foreign`: not signed by the user. It counts as missing.
+   * - `foreign`: not signed by the user. Never opened, and written over only once they agree.
    * - `directory`: a directory where the file belongs. No file can be put there.
    * - `earlier`: older than one that this process has opened, which it keeps.
    */
   readonly kind: "newer" | "broken" | "foreign" | "directory" | "earlier";
   /** What to tell the user, with what to do. */
   readonly text: string;
+  /** What is wrong with a file that is written over once they agree, for the question. */
+  readonly why?: string;
 }
 
 export interface OwnMemory {
@@ -51,20 +54,23 @@ export interface OwnMemory {
 
 const NEWER =
   "Your private memory was written by a newer version of nntp2, so this one runs without it and changes nothing in it. Update nntp2.";
-const FOREIGN =
-  "The file of your private memory is not signed by you, so it counts as missing. The next change or publish puts a new one in its place.";
 const DIRECTORY =
   `There is a directory at ${MEMORY_FILE}, where the file of your private memory belongs, so nothing can be kept in it. ` +
   "Remove the directory from your content repository.";
 const EARLIER =
   "The file of your private memory went back to an earlier one. The later one is kept, and the next change or publish writes it again.";
-const broken = (why: string, kept: boolean): string =>
+/** What to say of a file that is written over only once the user agrees. `kept` is whether this process opened one before. */
+const waits = (why: string, kept: boolean): string =>
   `Your private memory cannot be used: ${why}. nntp2 ${kept ? "goes by what it read before" : "runs without it"}, and leaves the file as it is until you agree to ` +
-  'replace it: "nntp2 memory set" asks.';
+  'replace it: a change under "Settings" asks, and so does "nntp2 memory set".';
+
+/** Whether the file is written over once the user agrees, and not before. */
+const isAskedAbout = (problem: MemoryProblem | undefined): boolean =>
+  problem?.kind === "broken" || problem?.kind === "foreign";
 
 /** Whether the file stays as it is whatever nntp2 does by itself. */
 const staysAsItIs = (problem: MemoryProblem | undefined): boolean =>
-  problem?.kind === "newer" || problem?.kind === "directory" || problem?.kind === "broken";
+  problem?.kind === "newer" || problem?.kind === "directory" || isAskedAbout(problem);
 
 /** The path of the memory, relative to the content repository. */
 export const memoryPath = (publicKey: string): string => `${publicKey}/${MEMORY_FILE}`;
@@ -128,10 +134,12 @@ async function find(
     return { memory };
   } catch (e) {
     if (e instanceof NewerFormat) return { problem: { kind: "newer", text: NEWER } };
-    if (e instanceof NotTheirs) return { ...kept, problem: { kind: "foreign", text: FOREIGN } };
+    if (e instanceof NotTheirs) {
+      return { ...kept, problem: { kind: "foreign", text: waits(e.message, known !== undefined), why: e.message } };
+    }
     if (e instanceof IsDirectory) return { ...kept, problem: { kind: "directory", text: DIRECTORY } };
     if (e instanceof InvalidFile) {
-      return { ...kept, problem: { kind: "broken", text: broken(e.message, known !== undefined) } };
+      return { ...kept, problem: { kind: "broken", text: waits(e.message, known !== undefined), why: e.message } };
     }
     throw e;
   }
@@ -156,10 +164,20 @@ export async function readOwnMemory(meDir: string, publicKey: string, encryption
   return { parts, ...(problem === undefined ? {} : { problem }) };
 }
 
-/** Now, or a moment after `last` when the clock says that it was earlier: a later memory never has an earlier time. */
-function savedAfter(last: string | undefined): string {
-  const after = last === undefined ? 0 : Date.parse(last) + 1;
-  return new Date(Math.max(Date.now(), after)).toISOString();
+/**
+ * Now, or a millisecond after `last` when that is not before now, so that a
+ * memory never has an earlier time than the one it was made from. For a publish
+ * it is the first whole second that is not before now and is after `last`.
+ * Anyone can read that one, and with milliseconds it would tell of the changes
+ * since the last publish when the clock is behind. At the last time there is, it stays that.
+ */
+function savedAfter(last: string | undefined, forPublish: boolean): string {
+  const now = Date.now();
+  const before = last === undefined ? -Infinity : Date.parse(last);
+  const next = forPublish
+    ? Math.max(Math.ceil(now / 1000), Math.floor(before / 1000) + 1) * 1000
+    : Math.max(now, before + 1);
+  return new Date(Math.min(next, LAST_TIME)).toISOString();
 }
 
 /**
@@ -168,15 +186,15 @@ function savedAfter(last: string | undefined): string {
  * nothing.
  *
  * With `written` false nothing was changed, and `problem` says why: the file is
- * in a newer version, or cannot be used and `replace` is not set, or a directory
- * is in its place. `parts` is then what nntp2 goes by. When it was
+ * in a newer version, or cannot be used or is not signed by the user and
+ * `replace` is not set, or a directory is in its place. `parts` is then what nntp2 goes by. When it was
  * changed, `problem` is what was wrong with the file that was there.
  */
 export async function changeOwnMemory(
   meDir: string,
   identity: Identity,
   change: (parts: Parts) => Parts,
-  { replace = false }: { readonly replace?: boolean } = {},
+  { replace = false, forPublish = false }: { readonly replace?: boolean; readonly forPublish?: boolean } = {},
 ): Promise<OwnMemory & { readonly written: boolean }> {
   const { publicKey } = identity;
   // Without a repository the path of git's own file is that of another one.
@@ -184,13 +202,15 @@ export async function changeOwnMemory(
   return changing(meDir, async () => {
     await keepOwnBytes(meDir, publicKey);
     const { memory, problem } = await find(meDir, publicKey, await encryptionOf(identity));
+    const agreed = replace && isAskedAbout(problem);
     // What was agreed to needs no saying again.
-    const said = problem === undefined || (problem.kind === "broken" && replace) ? {} : { problem };
-    if (staysAsItIs(problem) && !(problem?.kind === "broken" && replace)) {
+    const said = problem === undefined || agreed ? {} : { problem };
+    if (staysAsItIs(problem) && !agreed) {
       return { parts: memory?.parts ?? new Map<string, unknown>(), ...said, written: false };
     }
     const parts = change(await withOldStopped(meDir, memory?.parts ?? new Map<string, unknown>()));
-    const next: Memory = { saved: savedAfter((memory ?? opened.get(keyOf(meDir, publicKey)))?.saved), parts };
+    const last = (memory ?? opened.get(keyOf(meDir, publicKey)))?.saved;
+    const next: Memory = { saved: savedAfter(last, forPublish), parts };
     const file = path.join(meDir, memoryPath(publicKey));
     const raw = await writeMemory(identity, next);
     await fs.mkdir(path.dirname(file), { recursive: true });
@@ -232,7 +252,7 @@ export async function sealForPublish(
   meDir: string,
   identity: Identity,
 ): Promise<{ readonly paths: readonly string[]; readonly said: readonly string[] }> {
-  const { written, problem } = await changeOwnMemory(meDir, identity, (parts) => parts);
+  const { written, problem } = await changeOwnMemory(meDir, identity, (parts) => parts, { forPublish: true });
   // One that was not written is still wrong, and the state says so.
   if (!written) return { paths: [], said: [] };
   return { paths: [memoryPath(identity.publicKey)], said: problem === undefined ? [] : [problem.text] };

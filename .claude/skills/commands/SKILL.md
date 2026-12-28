@@ -137,8 +137,7 @@ What a command is called, what it takes and how it prints are in the
 19. Each run of git costs about 30 ms to start, and most block the whole
    process, so look at the disk where it says the same thing. `isRepository`
    looks for `.git` in the directory itself. `ownGitFile` gives where nntp2's
-   own files, `nntp2-lock`, `nntp2-repairing`, `nntp2-sending` and
-   `nntp2-stopped`, go, and
+   own files, `nntp2-lock`, `nntp2-repairing` and `nntp2-sending`, go, and
    `keepBytes` finds `info/attributes` through `commondir`, as git does. Ask
    git, with `gitPath` or a command, for anything else in its directory: git
    decides what a worktree shares, and settings can move its files.
@@ -186,7 +185,8 @@ What a command is called, what it takes and how it prints are in the
 | `discard.ts`       | `discard` |
 | `move.ts`          | `moveRepository`, `finishMove` |
 | `places/`          | A place of each kind, `git.ts` and `files.ts`, and `placeOf` in `kind.ts`, as the [moving skill](../moving/SKILL.md) says |
-| `stopped.ts`       | `stoppedGroups` and `setStopped`, the groups the user does not read |
+| `memory.ts`        | The user's private memory: `readOwnMemory`, `changeOwnMemory`, `sealForPublish`, and `pullCommands` |
+| `stopped.ts`       | `stoppedGroups` and `setStopped`, the groups the user does not read, which are in the memory |
 
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
    file may import them. `choice.ts`, `keyfile.ts`, `bytes.ts` and `profile.ts` each import
@@ -277,10 +277,17 @@ What a command is called, what it takes and how it prints are in the
    header and throws only `ImageError`. `writeOwnPhoto` refuses a picture
    that is not square or is too large with it, and changes no picture: the
    command line has nothing that draws one.
-5. `readTree` checks what is inside images only with `checkFiles`, because
+5. An image of a private post goes through `writeOwnPost` too, which cleans it,
+   makes it smaller with `scaleImage` in `src/own/scale.ts` when it is still over
+   the user's limit, and seals it. Do that here and not in the page or in
+   `src/cli.ts`, so that the app and the command store the same image. Only
+   `src/own/scale.ts` may load the library that reads pixels: it is C code in the
+   process that can read the key file.
+6. `readTree` checks what is inside images only with `checkFiles`, because
    that reads all of each one. Use it to publish, to verify and to list
    connections, and not to build the feed: the image is checked again when it
-   is served.
+   is served. Of a sealed file it checks the size and the hash, which is all that
+   anyone can check without its key.
 
 ## Removing items
 
@@ -377,6 +384,19 @@ What a command is called, what it takes and how it prints are in the
    after it is taken out.
 10. While the user moves, a publish also goes to the old place. The
    [moving skill](../moving/SKILL.md) has the rules.
+11. Every publish seals the private memory anew with `sealForPublish`, also
+   when nothing in it changed and with `only: "profile"`, and commits it with
+   the rest. While the clock is right, nobody can then tell which publish
+   changed it. No other commit
+   holds the file, and the message of the commit says nothing about it.
+12. Leave the memory out of `changes`, of what waits, and of a discard, as the
+   index is. A change to it starts no publish. `repository publish` with
+   nothing that waits sends the memory alone. A memory that has to stay as it
+   is, because it is newer, does not open or is not signed by the user, stops no publish and is left out
+   of it.
+13. Give the commands that bring this computer up to date with `pullCommands`
+   in `src/own/memory.ts`, and `PULL_LOSES` beside them. The memory differs from
+   what is committed after any fetch, and git refuses to pull over it.
 
 ## Publishing to a static host
 
@@ -445,7 +465,7 @@ reading uses. Free has 300 a month, so at most 20 publishes, and Pro, for $20,
 has 3,000, which is 200
 ([Netlify's page](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/credit-based-pricing-plans/),
 read on 2026-12-24). "Left out" in
-[deploy-hosts](../../../plans/done/deploy-hosts.md) has the rest. Before adding any
+[deploy-hosts](../../../docs/plans/done/deploy-hosts.md) has the rest. Before adding any
 host, look for what it charges for each deploy.
 
 1. `upload` checks the index that is there and notes what was sent, for both

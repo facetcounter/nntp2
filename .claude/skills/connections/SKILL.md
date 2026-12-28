@@ -1,6 +1,6 @@
 ---
 name: connections
-description: Read this when you change `src/connections.ts`, `src/staticcopy.ts`, `src/fetchfile.ts`, `src/copies.ts`, `src/ghosts.ts`, `src/groups.ts`, `src/since.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
+description: Read this when you change `src/connections.ts`, `src/brought.ts`, `src/staticcopy.ts`, `src/fetchfile.ts`, `src/copies.ts`, `src/ghosts.ts`, `src/groups.ts`, `src/since.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
 ---
 
 # Connections
@@ -82,9 +82,9 @@ and exit, is in the [commands skill](../commands/SKILL.md).
 11. `repository verify` and every `GET` read copies from disk and never fetch.
 12. Take the time of the last fetch from git's own files, `.git/FETCH_HEAD`
    or `.git`. Git changes the first when a fetch fails too, so
-   `refreshConnections` puts its time back. Do not keep a record of
-   fetches anywhere else. See "Content repositories outlive the tools" in
-   the [structure skill](../structure/SKILL.md).
+   `refreshConnections` puts its time back. It says when a copy was fetched
+   here, and not when a fetch last brought something. That is in the user's
+   private memory: see "What a fetch brought" below.
 13. Read every repository with no sign-in: `clone`, `update`, `peek` and
    `readProblem` in `src/git.ts` do, through `anonymousEnv`. Do not add a
    token, a helper, an SSH key or a second way to try when reading fails.
@@ -115,6 +115,29 @@ and exit, is in the [commands skill](../commands/SKILL.md).
 16. Never read an address from anyone's profile unasked, and never change one in
    a line but through `moveConnection`. The [moving skill](../moving/SKILL.md)
    has the rules for someone who publishes somewhere else now.
+
+## What a fetch brought
+
+1. `refreshConnections` notes in the private memory, for each connection, the
+   time of the last fetch that brought something and of the one before it. It
+   does so in one change, under the lock of `me/`, once every fetch has ended.
+   A fetch brought something when a file is new or changed, other than the index
+   and their private memory, which every publish changes. One that only took
+   files away did not. The first copy, which `connection create` makes, did.
+2. The time is when the fetch began: what someone writes meanwhile may not
+   have come with it, and has to be new the next time.
+3. `src/brought.ts` keeps what was noted of each copy already, as paths and
+   hashes, in `.brought/` in the connections directory. Two fetches at once
+   then do not both count the same post, and one that could not be noted is
+   noted by the next. The name starts with a dot, so it is no stray. It is a
+   cache, and goes with the connection.
+4. A memory that cannot be written is `memoryProblem` in the result, and never
+   why a fetch fails.
+5. The verbs of `connection` give both times as `brought`, through `withBrought`.
+   Never take `fetchedAt` for it: that is the time of the last fetch, also of one
+   that brought nothing.
+6. `disconnect` takes the connection's times out of the memory, and a fetch
+   that ends after that does not put them back.
 
 ## Static hosts
 

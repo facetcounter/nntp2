@@ -121,16 +121,39 @@ promise below holds. The user can ask for it with `/crypto-review`.
    breaks a rule.
 9. Never write opened text to a file, a log or an error message. `openContent`
    remembers it in memory, by the hash of the file, and nothing else may keep
-   it. A cache on disk would outlive the post, and `me/` is published.
-10. Show who can read an item with `whoCanRead` in `src/privacy.ts`. A slot
+   it but `src/own/memory.ts`, which keeps the last private memory that the
+   process opened. A cache on disk would outlive the post, and `me/` is
+   published. The one exception is the copy of the look and the two themes in
+   the browser, `LOOK` in `app/web/useKept.ts`: the page needs its colours
+   before the server answers, and a theme tells nobody anything. Add nothing to
+   it.
+10. Encrypt a file only with `sealImage` in `src/image.ts`, which cleans the image
+    and calls `sealFile`. `sealFile` makes the file key itself. Never add a way to
+    give it one: the nonce is zeros here too. An edit names the same file with the
+    same key again, and encrypts nothing.
+11. Keep a file key in the `file` header of the inner item and in the opened
+    `Item`, and nowhere else: not in an address, a view, a log, an error or a file.
+    `file get` takes the item that names the file, and the server finds the key.
+12. A sealed file begins with `commit`, which ties it to one key. Check it before
+    decrypting, as `openFile` does. Without it an author could make one file that
+    opens as two pictures, and change what a trust mark is on.
+13. Show who can read an item with `whoCanRead` in `src/privacy.ts`. A slot
     does not say whose it is, so the list is the author's word, and the text
     has to say so.
+
+The private memory is sealed too. The [private-memory skill](../private-memory/SKILL.md)
+has its rules.
+
+### What to tell a user
 
 Never tell a user that encryption does more than this.
 
 1. Anyone can see that the author published something private, when, its size
    to the nearest power of two, and how many keys can open it, though not whose
-   they are.
+   they are. Of a sealed file they see that it is there, when it was added, with
+   which private item, and its size to the nearest power of two, from 262,144
+   bytes. They do not see its kind, its description or whether two are the same
+   picture.
 2. Content repositories keep their history. If a user's secret or encryption
    key leaks, everything ever encrypted to it can be read, including content
    the author has since removed.

@@ -241,11 +241,14 @@ test("a ready plan's summary is the paragraph under Goal, and an unlisted plan g
   assert.deepEqual(plan.after, []);
   assert.equal(plan.low, false);
   assert.equal(plan.theme, "Under the hood");
-  assert.equal(planUrl("https://example.com/r", plan), "https://example.com/r/blob/main/plans/ready/something-new.md");
+  assert.equal(
+    planUrl("https://example.com/r", plan),
+    "https://example.com/r/blob/main/docs/plans/ready/something-new.md",
+  );
   assert.equal(plain("See [the\nformat](../docs/format.md)  now"), "See the format now");
 });
 
-test("every plan in plans/ has a title and a summary, and the site names only plans that exist", () => {
+test("every plan in docs/plans/ has a title and a summary, and the site names only plans that exist", () => {
   const plans = readPlans();
   const names = new Set(plans.map((p) => p.name));
   assert.equal(names.size, plans.length, "a plan's name is in one folder only");

@@ -5,14 +5,9 @@ import { BadTokens } from "../git.ts";
 import { github } from "../hosts/github.ts";
 import { HostError } from "../hosts/host.ts";
 import { isMaker, type Maker, makerNamed, MAKERS } from "../hosts/hosts.ts";
+import { isPrivateImageLimit } from "../image.ts";
 import { discard, DiscardError } from "../own/discard.ts";
-import {
-  isPrivateImageLimit,
-  PRIVATE_IMAGE_LIMITS,
-  publishesWhen,
-  setPrivateImageBytes,
-  setPublishesWhen,
-} from "../own/choice.ts";
+import { PRIVATE_IMAGE_LIMITS, publishesWhen, setPrivateImageBytes, setPublishesWhen } from "../own/choice.ts";
 import { changing } from "../own/lock.ts";
 import { finishQuestion } from "../moving.ts";
 import { isStatic } from "../staticaddress.ts";
