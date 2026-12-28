@@ -16,6 +16,7 @@ reader that runs in a browser with nothing installed is not written yet.
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
 | [plans/](plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
 | [issues/](issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
+| [reviews/](reviews/crypto/README.md)     | Records of the reviews that were run: what each one read, and what it found |
 | [LICENSE](LICENSE), [LICENSE-docs](LICENSE-docs) | What you may do with the code and with the documents: see [Licence](#licence) |
 
 ## Getting started
