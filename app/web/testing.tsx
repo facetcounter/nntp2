@@ -554,6 +554,8 @@ export function serve(
 ): void {
   vi.mocked(api.status).mockResolvedValue(disk.status ?? status());
   memory = disk.memory ?? memory;
+  // `remembered` waits for this page to read it, and not for one before it.
+  vi.mocked(api.memory).mockClear();
   vi.mocked(api.memory).mockImplementation(() => Promise.resolve(memory));
   vi.mocked(api.setMemory).mockImplementation(({ part, value }) => {
     memory = { memory: { ...memory.memory, [part]: value } };
