@@ -1149,6 +1149,10 @@ export interface AppState {
   readonly shell: Shell;
   /** Where updates come from, without any password in it. */
   readonly origin?: string;
+  /** The number of the release that this copy has. A change can reach `main` without a new one. */
+  readonly version?: string;
+  /** What is checked out, when that is not `main`: the number is then that of the last release in it. */
+  readonly branch?: string;
   /** What is checked out, and when that was committed. Absent when the code is not in a git repository. */
   readonly commit?: string;
   readonly date?: string;

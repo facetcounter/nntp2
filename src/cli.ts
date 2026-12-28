@@ -1024,9 +1024,10 @@ async function agrees(question: string, what: string): Promise<boolean> {
 
 /** Prints which version this is, what is new, and what stops an update. */
 function sayApp(state: AppState): void {
-  const { origin, commit, date, checkedAt, updates, target, blocked, commands } = state;
+  const { version, branch, origin, commit, date, checkedAt, updates, target, blocked, commands } = state;
   say(`code:    ${state.root}`);
-  say(`version: ${commit === undefined ? "(not known)" : `${commit.slice(0, 12)}, ${date}`}`);
+  say(`version: ${version ?? "(not known)"}${branch === undefined ? "" : ` on ${branch}`}`);
+  say(`commit:  ${commit === undefined ? "(not known)" : `${commit.slice(0, 12)}, ${date}`}`);
   say(`origin:  ${origin ?? "(none)"}${checkedAt === undefined ? "" : `, last asked ${checkedAt}`}`);
   if (target === undefined) {
     say(`\nNothing new that is known of. "nntp2 app check" asks.`);
