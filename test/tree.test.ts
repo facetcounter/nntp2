@@ -211,3 +211,18 @@ test("readFile reads an image, and refuses a link to one", needsLinks, async () 
   fs.symlinkSync(elsewhere, path.join(tree, "files", good.name));
   await assert.rejects(readFile(repo, identity.publicKey, good.name), /not a file/);
 });
+
+for (const linked of ["files", "tree"] as const) {
+  test(`readFile refuses an image under a ${linked} that is a link`, needsLinks, async () => {
+    const { identity, repo, tree, put } = await treeWith();
+    const good = await cleanImage(IMAGES.png);
+    put(`files/${good.name}`, good.bytes);
+    // The same directory under another name, so that only the link is wrong.
+    const real = linked === "files" ? path.join(tree, "files") : tree;
+    const elsewhere = path.join(tempDir("elsewhere"), linked);
+    fs.renameSync(real, elsewhere);
+    fs.symlinkSync(elsewhere, real);
+    assert.deepEqual(fs.readFileSync(path.join(tree, "files", good.name)), Buffer.from(good.bytes));
+    await assert.rejects(readFile(repo, identity.publicKey, good.name), /not a directory/);
+  });
+}
