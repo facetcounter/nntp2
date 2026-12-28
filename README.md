@@ -13,7 +13,7 @@ reader that runs in a browser with nothing installed is not written yet.
 | [docs/walkthrough.md](docs/walkthrough.md) | What people can do in the app, as scenarios between several users |
 | [docs/format.md](docs/format.md)         | The file format: what is in a content repository |
 | [docs/reviews/](docs/reviews/crypto/README.md) | Records of the reviews that were run: what each one read, and what it found |
-| [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the roadmap, the cryptography, the verbs, what hosting costs, groups, contributing, and a lost or stolen key |
+| [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the roadmap, the cryptography, with a page of interactive diagrams and one with the details, the verbs, what hosting costs, groups, contributing, and a lost or stolen key |
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
 | [docs/plans/](docs/plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
 | [docs/issues/](docs/issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
@@ -1324,7 +1324,7 @@ app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API: a route for each verb
 app/web/         the local app's React front end
 web/             static reader: verifies items, shows threads     (not written)
-site/            the pages on GitHub Pages: overview, verbs, hosting, cryptography, groups, roadmap, contributing, a lost or stolen key
+site/            the pages on GitHub Pages: overview, verbs, hosting, cryptography in three pages, groups, roadmap, contributing, a lost or stolen key
 install/get.sh       what the line in "Getting started" runs: gets the code, then runs install.sh
 install/install.sh   installs what nntp2 needs, sets up your terminal, and signs you in to GitHub
 install/Brewfile     the tools Homebrew installs

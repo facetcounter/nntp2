@@ -91,7 +91,7 @@ export function Guide() {
         <button type="button" disabled={shown.count === STEPS.length} onClick={() => setCount(shown.count + 1)}>
           Next
         </button>
-        <a href={`./cryptography.html#${step.context}`}>What the keys do in this step</a>
+        <a href={`./cryptography-more.html#${step.context}`}>What the keys do in this step</a>
       </div>
 
       <div className="people">

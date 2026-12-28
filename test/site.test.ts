@@ -4,6 +4,18 @@ import path from "node:path";
 import { test } from "node:test";
 import { PAGES, readPlans } from "../scripts/site.ts";
 import { CONTEXTS } from "../site/contexts.ts";
+import {
+  ELEMENTS,
+  GLOSSARY,
+  keysHeld,
+  madeBefore,
+  MODALS,
+  modalTexts,
+  parse,
+  SCENARIOS,
+  textsOf,
+  thoughts,
+} from "../site/flows.ts";
 import { erase, filesOf, newMix, write } from "../site/mix.ts";
 import { parsePlan, plain, planUrl, THEME_ORDER, THEMES } from "../site/roadmap.ts";
 import { check, sign } from "../site/signing.ts";
@@ -259,8 +271,15 @@ test("every plan in docs/plans/ has a title and a summary, and the site names on
 });
 
 test("the pages link to each other and load nothing from another site", () => {
-  // Two pages are not in the menu. The roadmap links to the one on groups, and the signs about keys to the other.
-  const inMenu = PAGES.filter((page) => page !== "groups.html" && page !== "what-happened.html");
+  // Four pages are not in the menu. The roadmap links to the one on groups, the signs about keys to the second,
+  // and the cryptography page to the diagrams and to its own third page.
+  const inMenu = PAGES.filter(
+    (page) => !["groups.html", "what-happened.html", "flows.html", "cryptography-more.html"].includes(page),
+  );
+  assert.ok(fs.readFileSync(path.join(siteDir, "cryptography.html"), "utf8").includes('href="./flows.html"'));
+  assert.ok(
+    fs.readFileSync(path.join(siteDir, "cryptography.html"), "utf8").includes('href="./cryptography-more.html"'),
+  );
   assert.ok(fs.readFileSync(path.join(siteDir, "roadmap.html"), "utf8").includes('href="./groups.html"'));
   assert.ok(fs.readFileSync(path.join(siteDir, "cryptography.html"), "utf8").includes('href="./what-happened.html"'));
   for (const page of PAGES) {
@@ -290,5 +309,117 @@ test("each cell of a table on the hosting page names its column, for a narrow sc
       assert.deepEqual(labels, columns.slice(1));
       assert.equal(row.match(/<td/g)?.length, labels.length);
     }
+  }
+});
+
+test("each step of a diagram uses only what its scenario holds or an earlier step made", () => {
+  const ids = SCENARIOS.map((s) => s.id);
+  assert.deepEqual(ids, ["identity", "post", "private", "ack", "chat", "vote"]);
+  for (const scenario of SCENARIOS) {
+    assert.ok(scenario.steps.length > 0 && scenario.limits.length > 0, scenario.id);
+    scenario.steps.forEach((step, index) => {
+      const where = `${scenario.id}, step ${index + 1}`;
+      assert.ok(step.button !== "" && step.op !== "" && step.did !== "", where);
+      const made = madeBefore(scenario, index);
+      for (const id of step.uses) assert.ok(made.has(id), `${where} uses ${id}, which nobody has yet`);
+      for (const id of step.fresh ?? []) assert.ok(!made.has(id), `${where} makes ${id} a second time`);
+      // A changed file can only matter once it has been fetched.
+      if (step.changed !== undefined)
+        assert.ok(
+          scenario.steps.slice(0, index).some((s) => s.tamper),
+          where,
+        );
+    });
+  }
+});
+
+test("every term a diagram marks is in the glossary, and every term of the glossary is marked", () => {
+  const texts = [...SCENARIOS.flatMap(textsOf), ...Object.values(MODALS).flatMap(modalTexts)];
+  const marked = new Set<string>();
+  for (const text of texts) {
+    assert.doesNotMatch(text, /secret key/i, "the site says private key");
+    for (const part of parse(text)) {
+      if (part.kind !== "term") continue;
+      assert.ok(part.term in GLOSSARY, `${part.term} is not in the glossary: ${text}`);
+      marked.add(part.term);
+    }
+  }
+  assert.deepEqual(
+    Object.keys(GLOSSARY).filter((term) => !marked.has(term)),
+    [],
+  );
+  for (const element of Object.values(ELEMENTS)) assert.ok(["secret", "public", "made", "data"].includes(element.kind));
+  assert.deepEqual(parse("[Slots|slot] and `sig`, ~gone~."), [
+    { kind: "term", text: "Slots", term: "slot" },
+    { kind: "text", text: " and " },
+    { kind: "code", text: "sig" },
+    { kind: "text", text: ", " },
+    { kind: "nova", text: "gone" },
+    { kind: "text", text: "." },
+  ]);
+});
+
+test("the page of diagrams lists the glossary in its own words, for a reader with scripts off", () => {
+  const html = fs.readFileSync(path.join(siteDir, "flows.html"), "utf8");
+  const listed = [...html.matchAll(/<dt>([^<]*)<\/dt>\s*<dd>([^<]*)<\/dd>/g)].map(([, term, means]) => [
+    term,
+    means!.trim().replace(/\s+/g, " "),
+  ]);
+  assert.deepEqual(listed, Object.entries(GLOSSARY));
+});
+
+test("each side of a diagram holds its own keys, those it made and those handed to it", () => {
+  const scenario = SCENARIOS.find((s) => s.id === "private")!;
+  assert.ok(keysHeld(scenario, 0).author.includes("readers-encrypt"), "the connections gave them");
+  assert.ok(!keysHeld(scenario, 2).author.includes("content-key"));
+  assert.ok(keysHeld(scenario, 3).author.includes("content-key"));
+  assert.ok(!keysHeld(scenario, 5).reader.includes("content-key"), "a reader gets it only by opening a slot");
+  assert.ok(!keysHeld(scenario, 5).author.includes("sealed"), "only keys are listed");
+  const identity = SCENARIOS[0]!;
+  assert.deepEqual(keysHeld(identity, 0), { author: [], reader: [] }, "nobody has a key before they make one");
+  assert.deepEqual(keysHeld(identity, 2).author, ["brian-secret", "brian-public", "brian-encrypt"]);
+  assert.deepEqual(keysHeld(identity, 4).reader, ["phil-secret", "phil-public", "phil-encrypt"]);
+  assert.deepEqual(keysHeld(identity, 8), {
+    author: ["brian-secret", "brian-public", "brian-encrypt", "phil-public", "phil-encrypt"],
+    reader: ["phil-secret", "phil-public", "phil-encrypt", "brian-public", "brian-encrypt"],
+  });
+  // Keys change hands in the first scenario and in no other.
+  for (const s of SCENARIOS.slice(1)) {
+    for (const step of s.steps) assert.equal(step.crosses?.carries, undefined, `${s.id}: ${step.button}`);
+  }
+  for (const s of SCENARIOS.slice(1)) {
+    assert.ok(s.holds.author.includes("brian-secret") && s.holds.reader.includes("phil-secret"), s.id);
+    assert.ok(s.holds.reader.includes("brian-public"), `${s.id} starts with the connection added`);
+  }
+  for (const text of [...SCENARIOS.flatMap(textsOf), ...Object.values(MODALS).flatMap(modalTexts)]) {
+    assert.doesNotMatch(
+      text,
+      /\b(host|server|publish|fetch)/i,
+      "the diagrams are about files and keys, not how a file travels",
+    );
+  }
+  for (const s of SCENARIOS) {
+    for (let done = 0; done <= s.steps.length; done++) {
+      assert.ok(!keysHeld(s, done).reader.includes("brian-secret"), `${s.id}: a private key never crosses`);
+    }
+  }
+});
+
+test("what a person thinks changes when they act, and stays while steps are done for them", () => {
+  const scenario = SCENARIOS.find((s) => s.id === "private")!;
+  assert.deepEqual(thoughts(scenario, 0), { author: "I'm choosing who can read this." });
+  assert.equal(thoughts(scenario, 1).author, "I'm writing a private post.");
+  // Sealing, the slots and the signature are all one press to the author.
+  for (const done of [2, 3, 4]) assert.equal(thoughts(scenario, done).author, "I'm pressing Publish.", `after ${done}`);
+  assert.equal(thoughts(scenario, 5).author, "I published it. Now I wait.");
+  for (const done of [5, 6, 7, 8, 9]) assert.equal(thoughts(scenario, done).reader, "I'm opening my feed.");
+  assert.equal(thoughts(scenario, 10).reader, "I'm reading Brian's private post.");
+  assert.equal(thoughts(scenario, 11).reader, "I'm writing a reply.");
+  assert.equal(thoughts(scenario, 11).author, "I published it. Now I wait.");
+  assert.equal(thoughts(scenario, 13).reader, "I replied. Now I wait.");
+  assert.equal(thoughts(scenario, 14).author, "I'm reading Phil's reply.");
+  for (const s of SCENARIOS) {
+    assert.ok(s.steps[0]!.thought !== undefined, `${s.id}: whoever starts is thinking something`);
+    assert.ok(s.steps.at(-1)!.then !== undefined, `${s.id}: whoever ends says how it ended`);
   }
 });

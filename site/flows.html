@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Making an identity, a signed post, a private post, an acknowledgement, a chat and a vote in nntp2, each as steps between an author and a reader."
+    />
+    <title>Interactive diagrams · nntp2</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="wordmark" href="./index.html">nntp2</a>
+        <nav aria-label="Pages">
+          <a href="./index.html">Overview</a>
+          <a href="./roadmap.html">Roadmap</a>
+          <a href="./cryptography.html" aria-current="true">Cryptography</a>
+          <a href="./verbs.html">API</a>
+          <a href="./hosting.html">Hosting</a>
+          <a href="./contributing.html">Contributing</a>
+          <a class="out" href="https://github.com/facetcounter/nntp2">GitHub</a>
+        </nav>
+      </div>
+      <div class="sub">
+        <div class="wrap">
+          <nav aria-label="The cryptography, in three pages">
+            <a href="./cryptography.html">Intro: key pair</a>
+            <a href="./flows.html" aria-current="page">Interactive diagrams</a>
+            <a href="./cryptography-more.html">The details</a>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero prose-wide">
+        <h1 class="sr">Interactive diagrams</h1>
+        <p class="lede">Examples of normal tasks and how the crypto makes them work.</p>
+      </section>
+
+      <section aria-label="The diagrams">
+        <div id="flows">
+          <noscript><p class="note">This part needs JavaScript.</p></noscript>
+        </div>
+      </section>
+
+      <section aria-labelledby="glossary">
+        <h2 id="glossary">The words</h2>
+        <dl class="glossary">
+          <dt>private key</dt>
+          <dd>
+            32 random bytes in one file on your machine. It makes signatures, and the key that opens private posts is
+            worked out from it. It is never published.
+          </dd>
+          <dt>public key</dt>
+          <dd>
+            64 characters, worked out from the private key. It checks signatures, it is safe to give to anyone, and it
+            is who you are.
+          </dd>
+          <dt>key pair</dt>
+          <dd>
+            Two numbers made together. What the private one signs, the public one can check, and the public one does not
+            give the private one away.
+          </dd>
+          <dt>signature</dt>
+          <dd>
+            128 characters that only the holder of a private key can make, for one exact run of bytes. Anyone with the
+            public key can check it.
+          </dd>
+          <dt>Ed25519</dt>
+          <dd>
+            The kind of key pair and signature that nntp2 uses for identity. It is built into Node and the browser.
+          </dd>
+          <dt>signed bytes</dt>
+          <dd>Every byte of a file after its first line. The first line is the signature itself.</dd>
+          <dt>connection line</dt>
+          <dd>A line of text with someone's public key in it. You get it from the person, once.</dd>
+          <dt>profile</dt>
+          <dd>
+            A signed file in each person's repository. It holds their handle, their connections and their encryption
+            key.
+          </dd>
+          <dt>hash</dt>
+          <dd>
+            A short fingerprint of some bytes. The same bytes always give the same one, and nobody can work back from it
+            to the bytes.
+          </dd>
+          <dt>SHA-256</dt>
+          <dd>The hash that nntp2 uses. Its fingerprint is 32 bytes.</dd>
+          <dt>encryption key</dt>
+          <dd>
+            The public half of a second key pair, used only for private posts. A person publishes it in their signed
+            profile, and others seal to it. It is 1,216 bytes.
+          </dd>
+          <dt>decryption key</dt>
+          <dd>
+            The private half of that second key pair. It is worked out from the private key whenever it is needed, and
+            it stays on its owner's machine.
+          </dd>
+          <dt>MLKEM768-X25519</dt>
+          <dd>
+            Two ways for two people to arrive at one secret, ML-KEM-768 and X25519, used together. It holds as long as
+            either one does.
+          </dd>
+          <dt>encapsulation</dt>
+          <dd>
+            Making a new shared secret for one encryption key. It gives 1,120 bytes, which only the holder of the
+            matching decryption key can turn back into the same secret. Turning them back is decapsulation.
+          </dd>
+          <dt>shared secret</dt>
+          <dd>
+            Bytes that the author and one reader both arrive at, and nobody else does: the author by encapsulation, the
+            reader by decapsulation. It is not written anywhere.
+          </dd>
+          <dt>HKDF-SHA-256</dt>
+          <dd>
+            A way to work out one key from another, with a label that says what the new key is for. The same input
+            always gives the same key.
+          </dd>
+          <dt>AES-256-GCM</dt>
+          <dd>
+            The cipher that encrypts with a 32-byte key. The same key decrypts, and it refuses when a byte of what it
+            encrypted was changed.
+          </dd>
+          <dt>content key</dt>
+          <dd>
+            32 random bytes, new for each version of a private post. Whoever has it can open the post, so it is what
+            each slot holds.
+          </dd>
+          <dt>post key</dt>
+          <dd>The key that encrypts the post itself. It is worked out from the content key and the salt.</dd>
+          <dt>salt</dt>
+          <dd>32 random bytes, new each time anything is sealed, so that no key is used twice. It is not secret.</dd>
+          <dt>nonce</dt>
+          <dd>
+            A number a cipher needs, which must never repeat under one key. nntp2 uses zeros, and that is safe only
+            because each key encrypts one thing.
+          </dd>
+          <dt>slot</dt>
+          <dd>
+            1,168 bytes that give the content key to one reader. A private post has one for each reader and one for its
+            author, and none says whose it is.
+          </dd>
+          <dt>slot key</dt>
+          <dd>The key that encrypts the content key in one slot. It is worked out from the shared secret.</dd>
+          <dt>commit</dt>
+          <dd>
+            The SHA-256 of a fixed label and the content key, in the first 32 bytes of a private post. A reader checks
+            it, so every reader opens the same words.
+          </dd>
+          <dt>padding</dt>
+          <dd>
+            Zeros added to a private post before it is encrypted, up to the next power of two and to 1,024 bytes at
+            least. An onlooker then learns its size only roughly.
+          </dd>
+          <dt>acknowledgement</dt>
+          <dd>
+            A signed file of your own that names one version of someone's post and holds the hash of its exact bytes. It
+            says that you read that version.
+          </dd>
+          <dt>confirmation</dt>
+          <dd>The author's signed answer to an acknowledgement. It holds a whole copy of the acknowledgement.</dd>
+          <dt>group</dt>
+          <dd>
+            The author of a message and everyone it is to. Two messages are in the same group when those people are the
+            same.
+          </dd>
+          <dt>motion</dt>
+          <dd>A signed file that asks a question, lists the options, and names who may vote.</dd>
+          <dt>ballot text</dt>
+          <dd>
+            What a motion asks, its options, its voters and its rules, written in one way only, so that everyone who
+            votes signs the same thing.
+          </dd>
+          <dt>proof</dt>
+          <dd>
+            A voter's signature of the hash of the ballot text and their choice. Anyone can check it without any file
+            from the voter.
+          </dd>
+          <dt>result</dt>
+          <dd>One voter's signature under the whole count: the ballot text, and the proof of each vote that counts.</dd>
+          <dt>item key</dt>
+          <dd>
+            The name of one version of a post: its author's public key, its id and its version. It is part of what the
+            post key and each slot key are worked out from.
+          </dd>
+        </dl>
+      </section>
+
+      <aside class="rules" aria-labelledby="rules">
+        <h2 id="rules">The exact rules</h2>
+        <ul>
+          <li>
+            <a href="https://github.com/facetcounter/nntp2/blob/main/docs/format.md#signed-files">Signed files</a>
+            the layout, byte for byte
+          </li>
+          <li>
+            <a href="https://github.com/facetcounter/nntp2/blob/main/docs/format.md#private-items">Private items</a>
+            how a post is sealed
+          </li>
+          <li>
+            <a href="https://github.com/facetcounter/nntp2/blob/main/.claude/skills/keys-and-encryption/SKILL.md"
+              >Rules for the code</a
+            >
+            what the tools never do with a key
+          </li>
+          <li><a href="./index.html#identity">Try it yourself</a> make a key pair and sign</li>
+          <li><a href="./verbs.html#try">See it between people</a> three people, ten steps</li>
+        </ul>
+      </aside>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          <a href="https://github.com/facetcounter/nntp2">The code</a> ·
+          <a href="https://github.com/facetcounter/nntp2/blob/main/README.md">README</a> ·
+          <a href="https://github.com/facetcounter/nntp2/blob/main/docs/walkthrough.md">Walkthrough</a> ·
+          <a href="https://github.com/facetcounter/nntp2/blob/main/docs/format.md">Format</a>
+        </p>
+        <p>This page loads nothing from any other site.</p>
+      </div>
+    </footer>
+    <script type="module" src="./flows-page.tsx"></script>
+  </body>
+</html>

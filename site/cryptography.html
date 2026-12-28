@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark" />
     <meta
       name="description"
-      content="How nntp2 uses a key pair in place of an account: what each key does for each thing you do, and what it does not prove."
+      content="How nntp2 uses a key pair in place of an account: what a private key is, what losing one or having it stolen means, and what the cryptography does not do."
     />
     <title>The cryptography · nntp2</title>
     <link rel="icon" href="./favicon.svg" />
@@ -26,21 +26,29 @@
           <a class="out" href="https://github.com/facetcounter/nntp2">GitHub</a>
         </nav>
       </div>
+      <div class="sub">
+        <div class="wrap">
+          <nav aria-label="The cryptography, in three pages">
+            <a href="./cryptography.html" aria-current="page">Intro: key pair</a>
+            <a href="./flows.html">Interactive diagrams</a>
+            <a href="./cryptography-more.html">The details</a>
+          </nav>
+        </div>
+      </div>
     </header>
 
     <main class="wrap">
       <section class="hero prose-wide">
-        <p class="eyebrow">The cryptography</p>
         <h1>A key pair in place of an account.</h1>
         <p class="lede">
           A platform knows who you are because you log in to it. nntp2 has nothing to log in to, so everything a login
-          did is done with two numbers that you hold. This page says what they are, and then what each one does for each
-          thing you do in the app.
+          did is done with two numbers that you hold. This page says what they are, what holding one means, and what
+          they cannot do.
         </p>
       </section>
 
       <section aria-labelledby="pair">
-        <h2 id="pair">Two halves</h2>
+        <h2 id="pair">A matching public and private key</h2>
         <p class="prose-wide">
           A key pair is two numbers made together. What one of them signs, the other can check, and knowing the public
           one does not let anyone work out the private one. On every page of this site the private key is in one colour
@@ -67,40 +75,130 @@
           as <code>philLapsley</code>, is what a person calls themselves. It is a convenience, and it proves nothing.
         </p>
       </section>
-
-      <section id="which-key" aria-labelledby="which-key-title">
-        <h2 id="which-key-title">Which key does what, and when</h2>
-        <p class="prose-wide">
-          Choose what you are doing. Each answer starts from what you see in the app, says which key is used and whose
-          it is, and then says what follows from that and what does not.
-        </p>
-        <div id="contexts">
-          <noscript><p class="note">This part needs JavaScript.</p></noscript>
+      <section aria-labelledby="means">
+        <h2 id="means">What this means</h2>
+        <div class="prose-wide">
+          <p>
+            Your private key is you. On a platform, you are a row in the company's database, and the company decides who
+            may act as that row. Here nobody holds such a row. Whatever your private key signs is yours, and whoever
+            holds the key is you, to everyone who reads.
+          </p>
+          <p>
+            That is true of every system that puts a key in your own hands, and people already live with both kinds:
+          </p>
         </div>
-      </section>
+        <div class="gives">
+          <div>
+            <h3>A key that cannot be recovered</h3>
+            <ul>
+              <li>
+                <strong>A Bitcoin wallet.</strong> The coins move only with the wallet's private key. Nobody else has a
+                copy, so when the key is lost the coins stay where they are for good, and when it is copied someone else
+                can spend them.
+              </li>
+              <li>
+                <strong>The key to an encrypted disk or a password manager.</strong> Forget it and what is inside stays
+                locked. Nobody can open it for you, which is the point.
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h3>A secret that can be replaced</h3>
+            <ul>
+              <li>
+                <strong>The PIN of your bank card.</strong> Forget it and the bank gives you a new one. It can, because
+                the account is the bank's record, and the bank decides who you are.
+              </li>
+              <li>
+                <strong>A password with “Forgot your password?”.</strong> The site holds your account, so it can let in
+                whoever answers its email. That is also how accounts are taken.
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div class="prose-wide" style="margin-top: 1.5rem">
+          <p>
+            nntp2 is the first kind. Nobody can give you your key back, and for the same reason nobody can take your
+            identity away or be talked into handing it to someone else.
+          </p>
 
-      <section aria-labelledby="trust">
-        <h2 id="trust">Three questions, three different answers</h2>
-        <p class="prose-wide">
-          “Can I trust this?” is three separate questions, and cryptography answers only the first.
-        </p>
+          <h3>The two signs</h3>
+          <p>
+            Two things can go wrong with a private key, and neither can be undone. This site marks each with a sign,
+            everywhere it comes up, so that you learn them once. Point at one to see what it does to the page, and press
+            it to read what it costs.
+          </p>
+          <ul class="limits">
+            <li>
+              <strong>The black hole: it's lost.</strong>
+              There is no copy anywhere else and no reset, so
+              <span data-doom>a lost private key is gone for good.</span>
+              You lose that identity, and you can no longer open anything private: what was sent to you, and your own
+              private posts. What you published in public stays, still signed by you. What you sent to others privately
+              is still there too, and they can still read it.
+            </li>
+            <li>
+              <strong>The supernova: it's stolen.</strong>
+              A key cannot be cancelled, so
+              <span data-nova>whoever copies your private key can sign as you for good,</span> and can read everything
+              private that was ever sent to you. They cannot sign as your friends, or read what your friends sent to
+              other people.
+            </li>
+          </ul>
+          <p><a href="./what-happened.html">What each of those costs you, and what to do</a> has a page of its own.</p>
+
+          <h3>What to do with it</h3>
+          <ol>
+            <li>
+              <strong>Keep a copy somewhere safe,</strong> on something you control, such as a drive you keep at home. A
+              backup is the only way back from the black hole.
+            </li>
+            <li>
+              <strong>Never send it, paste it or show it</strong> to anyone, or to any website. Nothing in nntp2 ever
+              asks you for it. A copy that leaves your hands is the supernova, and it does not matter whether you meant
+              it.
+            </li>
+            <li>
+              <strong>Never publish it.</strong> The key file sits beside your content, and your content is public. The
+              app checks that the file is left out before it publishes anything, and refuses when it is not.
+            </li>
+            <li>
+              <strong>Put it only on machines you trust.</strong> The same key file on another computer is the same you,
+              so every copy is one more place it can be taken from.
+            </li>
+          </ol>
+        </div>
+
+        <h3 style="margin-top: 2rem">What a key pair gives an identity</h3>
         <div class="grid">
           <div class="card">
-            <h3>Did this key write this?</h3>
-            <p>The signature answers it. No trust is needed, in the host or in anyone else.</p>
-          </div>
-          <div class="card">
-            <h3>Is this the key I meant?</h3>
+            <h3>Persistent</h3>
             <p>
-              Only you can answer it. You get someone's connection line from them directly, once. Your connection
-              records their public key, and the tool warns you if their location ever shows a different one.
+              Nobody issued your identity, so nobody can suspend it, close it or let it lapse. It stays the same when
+              you change computers or the place your files are kept. It lasts as long as you keep the key, and no
+              longer.
             </p>
           </div>
           <div class="card">
-            <h3>Do I want to see what it writes?</h3>
+            <h3>Verifiable</h3>
             <p>
-              Your connections answer it. You can read any public repository, and your feed holds what the people you
-              chose to pull from wrote.
+              Anyone can check that a file was signed by your key, with the file and the public key and nothing else. It
+              shows that the key signed it. It does not show who holds the key.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Anonymous</h3>
+            <p>
+              Making a key pair asks for no name, no email address and no phone number. But a key is one name for
+              everything it signs, so all you publish can be tied together, and whoever you give it to knows it is
+              yours.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Decentralized</h3>
+            <p>
+              No server vouches for you, so there is none to trust, to ask, or to break into for everyone's accounts at
+              once. In return there is nobody to appeal to when a key is lost or copied.
             </p>
           </div>
         </div>
@@ -143,62 +241,45 @@
         </ul>
       </section>
 
-      <section aria-labelledby="two-keys">
-        <h2 id="two-keys">Why private posts get a second key</h2>
-        <div class="prose-wide">
-          <p>
-            Signing and encryption use separate keys, both derived from the one private key, so there is still one file
-            to back up. The reasons are about what happens when something goes wrong.
-          </p>
-          <ol>
-            <li>
-              An encryption key has to be replaceable, and your public key cannot change. With a separate key, you will
-              be able to publish a new one in your profile and keep your identity. The app cannot do that yet.
-            </li>
-            <li>
-              A leaked key should do limited damage. With one key, a thief could sign as you and also read everything
-              ever sent to you. With two, a leaked encryption key exposes private posts and nothing else.
-            </li>
-            <li>
-              The two are handled differently. A key that decrypts has to be on every device you read on. A key that
-              signs is needed only where you write, and can be kept somewhere safer.
-            </li>
-          </ol>
-          <p>
-            Deriving both from one private key has a cost, and the design says so:
-            <span data-nova>a leaked private key gives away every key derived from it.</span>
-          </p>
+      <section aria-labelledby="next">
+        <h2 id="next">Where to go from here</h2>
+        <div class="grid">
+          <a class="card" href="./flows.html">
+            <h3>Interactive diagrams</h3>
+            <p>
+              Making an identity, a signed post, a private post, an acknowledgement, a chat and a vote, as pictures.
+            </p>
+            <p class="go">The second page</p>
+          </a>
+          <a class="card" href="./cryptography-more.html">
+            <h3>The details</h3>
+            <p>Which key does what for each thing you do, what a signature answers, and why there are two keys.</p>
+            <p class="go">The third page</p>
+          </a>
         </div>
       </section>
 
-      <section aria-labelledby="more">
-        <h2 id="more">The exact rules</h2>
-        <div class="grid">
-          <a class="card" href="https://github.com/facetcounter/nntp2/blob/main/docs/format.md#signed-files">
-            <h3>Signed files</h3>
-            <p>The layout of a signed file, byte for byte, and what a reader must check.</p>
-            <p class="go">The format on GitHub</p>
-          </a>
-          <a
-            class="card"
-            href="https://github.com/facetcounter/nntp2/blob/main/.claude/skills/keys-and-encryption/SKILL.md"
-          >
-            <h3>Rules for the code</h3>
-            <p>What the tools must never do with a private key, and how signing and verifying are written.</p>
-            <p class="go">The keys and encryption guide</p>
-          </a>
-          <a class="card" href="./index.html#identity">
-            <h3>Try it yourself</h3>
-            <p>Make a key pair, sign some words, and change the copy to see the check fail.</p>
-            <p class="go">The picture on the overview</p>
-          </a>
-          <a class="card" href="./verbs.html#try">
-            <h3>See it between people</h3>
-            <p>Three people with three key pairs post, reply, edit and remove, in ten steps.</p>
-            <p class="go">The guide on the API page</p>
-          </a>
-        </div>
-      </section>
+      <aside class="rules" aria-labelledby="rules">
+        <h2 id="rules">The exact rules</h2>
+        <ul>
+          <li>
+            <a href="https://github.com/facetcounter/nntp2/blob/main/docs/format.md#signed-files">Signed files</a>
+            the layout, byte for byte
+          </li>
+          <li>
+            <a href="https://github.com/facetcounter/nntp2/blob/main/docs/format.md#private-items">Private items</a>
+            how a post is sealed
+          </li>
+          <li>
+            <a href="https://github.com/facetcounter/nntp2/blob/main/.claude/skills/keys-and-encryption/SKILL.md"
+              >Rules for the code</a
+            >
+            what the tools never do with a key
+          </li>
+          <li><a href="./index.html#identity">Try it yourself</a> make a key pair and sign</li>
+          <li><a href="./verbs.html#try">See it between people</a> three people, ten steps</li>
+        </ul>
+      </aside>
     </main>
 
     <footer>
