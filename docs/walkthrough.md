@@ -61,6 +61,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [47. Attach events to an offer to teach](#47-phil-attaches-two-events-to-the-lesson) | Phil, Brian, facetcounter-test | All three |
 | [48. Give a group a title](#48-brian-gives-a-group-a-title) | Brian, Phil | Phil, Brian |
 | [49. Put a picture in a private post](#49-phil-sends-brian-a-picture) | Phil, Brian, facetcounter-test | Brian, not facetcounter-test |
+| [52. See where something is new](#52-facetcounter-test-sees-where-something-is-new) | Brian, facetcounter-test | facetcounter-test |
 | [54. Set nntp2 up again](#54-facetcounter-test-sets-nntp2-up-again) | facetcounter-test | facetcounter-test |
 
 Two actions come up in every scenario:
@@ -1081,6 +1082,23 @@ picture is at most 500 KB, and is smaller than the one that Phil chose.
 **facetcounter-test sees** no post and no picture. The encrypted file is in their
 copy of Phil's repository, and the app does not open it for them, even when they
 know its name and the post it is in.
+
+## 52. facetcounter-test sees where something is new
+
+facetcounter-test follows Brian, and has fetched from them before, as 47 leaves
+them.
+
+1. **facetcounter-test** presses "Connections" above the connections, and then
+   each tab, with "Photos" last. No tab has a dot now.
+2. **Brian** presses "Posts", posts "The oven is free on Friday." and publishes.
+3. **facetcounter-test** presses "Fetch". A dot is after "Posts", and on no other
+   tab.
+4. **facetcounter-test** presses "Posts", reads Brian's post, and presses
+   "Photos". The dot is gone.
+5. **facetcounter-test** loads the page again, and presses "Fetch". There is still
+   no dot: the fetch brought nothing.
+
+**facetcounter-test sees** which tab has something new without opening each.
 
 ## 54. facetcounter-test sets nntp2 up again
 

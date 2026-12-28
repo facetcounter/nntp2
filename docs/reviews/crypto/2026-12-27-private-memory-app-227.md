@@ -30,16 +30,15 @@ in each was not kept. Paths in the report are as they were then: `plans/` and
 
 ## Findings and their state
 
-Four findings: one high by the skill's rule, one medium, two low. The states
-were looked up on `main` at `b56e9df`, and no change after #227 was found for
-any of them.
+Four findings: one high by the skill's rule, one medium, two low. All four
+are fixed after #227.
 
 | Finding | Level | State |
 |---------|-------|-------|
-| 1, the first publish after the clock was set back can tell that something changed | High | Open. `savedAfter` in `src/own/memory.ts` still writes milliseconds when the clock is right |
-| 2, no test notices when a running app forgets the memory for a file that is not signed | Medium | Open, as far as `test/memory.test.ts` shows: the test covers a broken file only |
-| 3, the question to replace a file does not say that someone else put it there | Low | Open |
-| 4, three texts promise more than the code does | Low | Open for the commands skill and the private-memory skill. The row of `saved` in the format was not looked up |
+| 1, the first publish after the clock was set back can tell that something changed | High | Fixed with [tab-update-marks](../../plans/done/tab-update-marks.md): every publish writes a whole second. A memory that was already published with milliseconds has the fault once more, as the format says |
+| 2, no test notices when a running app forgets the memory for a file that is not signed | Medium | Fixed with [tab-update-marks](../../plans/done/tab-update-marks.md): the test covers both files |
+| 3, the question to replace a file does not say that someone else put it there | Low | Fixed with [tab-update-marks](../../plans/done/tab-update-marks.md) |
+| 4, three texts promise more than the code does | Low | Fixed with [tab-update-marks](../../plans/done/tab-update-marks.md), all three |
 
 ## The report as written
 

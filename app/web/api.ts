@@ -191,7 +191,7 @@ export const api = {
   /** What the app remembers about the user, which only they can open. */
   memory: () => call<MemoryView>("GET", "memory/show"),
   /** Puts `value` in the place of the whole part. A result with a `question` changed nothing, and `confirm` is a yes. */
-  setMemory: (request: { part: "preferences"; value: Readonly<Record<string, string>>; confirm?: true }) =>
+  setMemory: (request: { part: "preferences" | "opened"; value: Readonly<Record<string, string>>; confirm?: true }) =>
     call<ChangedMemory>("POST", "memory/set", request),
   connections: () => call<Connections>("GET", "connection/list"),
   /** `who` is a username on GitHub or an address. */

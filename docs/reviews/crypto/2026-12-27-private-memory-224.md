@@ -36,7 +36,7 @@ Seven findings: two high, five low.
 | Finding | Level | State |
 |---------|-------|-------|
 | 1, after a restart an older memory is taken for the newest | High | Turned down: the user decided that only a running app notices. The README, the format and the plan say so since #227 |
-| 2, `saved` can show how often the memory changed | High | Fixed in part in #227. What is left is finding 1 of [the review of #227](2026-12-27-private-memory-app-227.md), open |
+| 2, `saved` can show how often the memory changed | High | Fixed in part in #227, and the rest with [tab-update-marks](../../plans/done/tab-update-marks.md), as finding 1 of [the review of #227](2026-12-27-private-memory-app-227.md) |
 | 3, a file that is not signed empties the memory | Low | Fixed in #227 |
 | 4, no test notices an error that repeats the text | Low | Fixed in #227 |
 | 5, four checks with no test | Low | Fixed in #227 |

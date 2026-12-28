@@ -48,7 +48,7 @@ could not settle.
       brought something and of the one before it. The first copy, which
       `connection create` makes, counts as one that brought something.
       `connection remove` takes that connection's times out.
-      [tab-update-marks](../ready/tab-update-marks.md) reads them, and says what they
+      [tab-update-marks](tab-update-marks.md) reads them, and says what they
       mean.
 6. `nntp2.publish` stays in git's settings for `me/`. The
    [structure skill](../../../.claude/skills/structure/SKILL.md) says it may
@@ -132,12 +132,16 @@ could not settle.
    content key and a new `salt`, and commits it before sending, whether or
    not anything in it changed. There is then one version for each publish,
    whatever happened in between, and someone outside cannot tell a publish
-   that changed it from one that did not. `saved` must not tell either: when
-   the last one is not before the clock's time, a publish takes the first whole
-   second after it, and every other save adds 1 millisecond. Two publishes then
-   differ by one second after any number of changes up to 999. A wrong clock
-   can still show that something changed: after a change while the clock was
-   ahead, `saved` is later than the publish. That is accepted.
+   that changed it from one that did not. `saved` must not tell either: a
+   publish takes the first whole second that is not before the clock's time and
+   is after the last one. Every other save takes the clock's time, or adds 1
+   millisecond to the last one when that is not before it. Two publishes while
+   the clock is behind then differ by one second after any number of changes up
+   to 999. A memory that was already published with milliseconds has the fault
+   once more: the first publish after the clock went back can still show a
+   change. A wrong clock can also show that something changed: after a change
+   while the clock was ahead, `saved` is more than a second later than the
+   publish. That is accepted.
 3. A commit of anything else leaves this file out. Saving a post commits the
    post and not the memory.
 4. Every commit that holds it has the same message as any other publish
@@ -387,3 +391,9 @@ What the plan left open, or what changed:
    can still lose the earlier change.
 10. The walkthrough was not run. Scenario 54 was, by itself, against
     repositories on one computer.
+11. The crypto review of #227 changed four things, in the branch of
+    [tab-update-marks](tab-update-marks.md). Every publish now writes a whole
+    second, where rule 2 of "When it is written" first asked for one only when
+    the clock is behind. The question before a file is replaced says why it
+    cannot be used. A test covers a file that someone else signed in place of
+    one that a running app has opened. Three texts promised too much.

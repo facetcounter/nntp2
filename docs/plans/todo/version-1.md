@@ -18,7 +18,7 @@ seldom, and what is being built next is on a branch of its own:
 7. [release-channels](release-channels.md), without which there is no
    release.
 8. [private-memory](../done/private-memory.md), then
-   [tab-update-marks](../ready/tab-update-marks.md), which keeps its times in it.
+   [tab-update-marks](../done/tab-update-marks.md), which keeps its times in it.
 
 ### In, to check and to decide
 

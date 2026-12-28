@@ -14,6 +14,7 @@ import {
   noteFirstCopy,
   type MoveRequest,
   refreshConnections,
+  withBrought,
 } from "../connections.ts";
 import { deleteCopy } from "../copies.ts";
 import { readingAddress } from "../githubaddress.ts";
@@ -36,7 +37,11 @@ import { flagField, nothing, onlyFields, trimmedField, trustField } from "./inpu
 import { defineVerb, NotFound, type Paths, publishedUser, readyUser, Refused, refusing } from "./verb.ts";
 
 async function list(paths: Paths): Promise<Connections> {
-  return listConnections(paths.connectionsDir, (await readyUser(paths)).profile.connections);
+  const { identity, profile } = await readyUser(paths);
+  return withBrought(await listConnections(paths.connectionsDir, profile.connections), {
+    meDir: paths.meDir,
+    identity,
+  });
 }
 
 export const connectionList = defineVerb<void, Connections>({
@@ -83,7 +88,8 @@ export const connectionShow = defineVerb<{ name: string }, ConnectionDetails>({
     if (found.length > 1) throw new Refused(`${found.length} connections are called ${name}. Give a public key.`);
     const me = profile.publicKey;
     const line = found[0]!;
-    const [view] = (await listConnections(paths.connectionsDir, [line])).connections;
+    const user = { meDir: paths.meDir, identity };
+    const [view] = (await withBrought(await listConnections(paths.connectionsDir, [line]), user)).connections;
     const items = await readTrees(paths.meDir, me, paths.connectionsDir, [line], await encryptionOf(identity));
     const since = (await followedSince(paths.meDir, me)).get(line.publicKey);
     const theirs = view!.profile?.connections.find((c) => c.publicKey === me);
@@ -137,10 +143,14 @@ export const connectionCreate = defineVerb<ConnectRequest, Connections>({
     if (paths.ghostsDir !== undefined) await deleteCopy(paths.ghostsDir, added.connection.publicKey);
     const user = { meDir: paths.meDir, identity };
     const memoryProblem = await noteFirstCopy(user, paths.connectionsDir, added.connection, at);
-    const { connections, strays } = await list(paths);
+    const { connections, strays } = await listConnections(
+      paths.connectionsDir,
+      (await readyUser(paths)).profile.connections,
+    );
     // Put last here: another one can have been added since, and the user checks the key of this one.
     const others = connections.filter((c) => c.connection.publicKey !== added.connection.publicKey);
-    return { connections: [...others, added], strays, ...(memoryProblem === undefined ? {} : { memoryProblem }) };
+    const listed = { connections: [...others, added], strays };
+    return withBrought({ ...listed, ...(memoryProblem === undefined ? {} : { memoryProblem }) }, user);
   },
 });
 
@@ -161,7 +171,8 @@ export const connectionEdit = defineVerb<{ name: string; trust: Trust | null }, 
   async run(paths, { name, trust }) {
     const { identity } = await publishedUser(paths);
     const profile = await refusing(editOwnConnection(paths.meDir, identity, name, trust), CannotEdit);
-    return listConnections(paths.connectionsDir, profile.connections);
+    const user = { meDir: paths.meDir, identity };
+    return withBrought(await listConnections(paths.connectionsDir, profile.connections), user);
   },
 });
 
@@ -231,7 +242,7 @@ export const connectionPull = defineVerb<void, Connections>({
     // A fetch and a list both take time and hold no lock, so the user can have changed the lines meanwhile.
     for (;;) {
       const now = (await readyUser(paths)).profile.connections;
-      if (isDeepStrictEqual(now, lines)) return listed;
+      if (isDeepStrictEqual(now, lines)) return withBrought(listed, user);
       lines = now;
       listed = withUnreached(await listConnections(paths.connectionsDir, lines), fetched);
     }

@@ -42,6 +42,8 @@ export interface MemoryProblem {
   readonly kind: "newer" | "broken" | "foreign" | "directory" | "earlier";
   /** What to tell the user, with what to do. */
   readonly text: string;
+  /** What is wrong with a file that is written over once they agree, for the question. */
+  readonly why?: string;
 }
 
 export interface OwnMemory {
@@ -133,11 +135,11 @@ async function find(
   } catch (e) {
     if (e instanceof NewerFormat) return { problem: { kind: "newer", text: NEWER } };
     if (e instanceof NotTheirs) {
-      return { ...kept, problem: { kind: "foreign", text: waits(e.message, known !== undefined) } };
+      return { ...kept, problem: { kind: "foreign", text: waits(e.message, known !== undefined), why: e.message } };
     }
     if (e instanceof IsDirectory) return { ...kept, problem: { kind: "directory", text: DIRECTORY } };
     if (e instanceof InvalidFile) {
-      return { ...kept, problem: { kind: "broken", text: waits(e.message, known !== undefined) } };
+      return { ...kept, problem: { kind: "broken", text: waits(e.message, known !== undefined), why: e.message } };
     }
     throw e;
   }
@@ -163,16 +165,18 @@ export async function readOwnMemory(meDir: string, publicKey: string, encryption
 }
 
 /**
- * Now, or a moment after `last` when the clock says that it was earlier: a
- * later memory never has an earlier time. For a publish that is the next whole
- * second, since anyone can read the time: a millisecond for each change since
- * the last publish would tell how many there were. At the last time there is, it stays that.
+ * Now, or a millisecond after `last` when that is not before now, so that a
+ * memory never has an earlier time than the one it was made from. For a publish
+ * it is the first whole second that is not before now and is after `last`.
+ * Anyone can read that one, and with milliseconds it would tell of the changes
+ * since the last publish when the clock is behind. At the last time there is, it stays that.
  */
 function savedAfter(last: string | undefined, forPublish: boolean): string {
   const now = Date.now();
   const before = last === undefined ? -Infinity : Date.parse(last);
-  if (before < now) return new Date(now).toISOString();
-  const next = forPublish ? (Math.floor(before / 1000) + 1) * 1000 : before + 1;
+  const next = forPublish
+    ? Math.max(Math.ceil(now / 1000), Math.floor(before / 1000) + 1) * 1000
+    : Math.max(now, before + 1);
   return new Date(Math.min(next, LAST_TIME)).toISOString();
 }
 

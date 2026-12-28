@@ -28,7 +28,7 @@ Thirteen findings: one high, five medium, seven low.
 
 | Finding | Level | State |
 |---------|-------|-------|
-| 1, a git host shows every change | High | Fixed in part in #224 and #227. What is left is finding 1 of [the review of #227](2026-12-27-private-memory-app-227.md), open |
+| 1, a git host shows every change | High | Fixed in part in #224 and #227, and the rest with [tab-update-marks](../../plans/done/tab-update-marks.md), as finding 1 of [the review of #227](2026-12-27-private-memory-app-227.md) |
 | 2, signed by the user | Medium | Fixed in #224 |
 | 3, a memory that does not open is emptied | Medium | Fixed in #224, and for a file that is not signed in #227 |
 | 4, no file pins the bytes | Medium | Fixed in #224 |

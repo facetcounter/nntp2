@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
+import { NewMark } from "./ui/NewMark.tsx";
+import { useMarks } from "./useMarks.ts";
 import { PAGES } from "./usePage.ts";
 import type { Place } from "./usePlace.ts";
 
@@ -17,9 +19,13 @@ const HOMES = [
   ["events", "Events"],
 ] as const;
 
-/** A link to each of those pages, right above the one that is open. On any other page none is marked. */
+/**
+ * A link to each of those pages, right above the one that is open. On any other page none is the open one. A dot is on
+ * each where a fetch brought something that the user has not looked at.
+ */
 export function Tabs({ page }: { page: Place["page"] }) {
   const open = useRef<HTMLAnchorElement>(null);
+  const marks = useMarks(page);
   // In a narrow window the row scrolls by itself, and the open tab may be out of view in it.
   // Not `scrollIntoView`, which can scroll the page too.
   useLayoutEffect(() => {
@@ -39,6 +45,7 @@ export function Tabs({ page }: { page: Place["page"] }) {
             aria-current={page === home ? "page" : undefined}
           >
             {name}
+            {marks.has(home) && <NewMark />}
           </a>
         ),
       )}
