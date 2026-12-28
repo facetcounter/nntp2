@@ -1,6 +1,6 @@
 # Cryptographic review of the private memory
 
-Before people rely on the [private memory](../ready/private-memory.md),
+Before people rely on the [private memory](../done/private-memory.md),
 someone who knows cryptography answers what `/crypto-review` could not when
 it read the plan on 2026-12-27. A wrong answer costs a new `type` and a file
 that every published memory has to be sealed again under, so the sooner the
@@ -26,3 +26,8 @@ better, and it is cheapest before the first release that writes one.
    [private-posts-review](private-posts-review.md), which the memory
    inherits unchanged. If a later Node gives another key for the same seed,
    no memory opens.
+6. Whether the commitment matters here. It is plain SHA-256 beside keys made
+   with HKDF, as in a private item, while a sealed file uses HKDF for both. Only
+   the author reads a memory, so the review of the code found nobody whom the
+   commitment would protect. Someone should confirm that it takes nothing away
+   either.

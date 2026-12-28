@@ -53,6 +53,11 @@ writes the result, when the user asks.
    change here: that needs a new `type`, as the
    [keys-and-encryption skill](../keys-and-encryption/SKILL.md) says.
 
+6. It never sees a private memory. `saved` is in the keys of that file, so
+   changed headers would not open it: `forward` in `src/signed.ts` gives it
+   back as it is, and the tool opens it and seals it anew in the new version. A
+   new part in its JSON needs no new version.
+
 ## Adding a changeset
 
 1. Write `src/changesets/<version>.ts` and add it to the end of `CHANGESETS`.
@@ -63,4 +68,5 @@ writes the result, when the user asks.
 4. When the version is final, run `node scripts/format-fixtures.ts` and
    commit `test/formats/<version>/`. Never change or delete what is in
    `test/formats/`: `test/formats.test.ts` fails when a released changeset
-   no longer gives what it did.
+   no longer gives what it did. A `private-memory.txt` is among them, signed
+   with the same key as the others, and has to open to the same JSON for ever.

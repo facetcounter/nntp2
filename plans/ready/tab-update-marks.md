@@ -1,7 +1,5 @@
 # Marks on the tabs for what a fetch brought
 
-After: private-memory
-
 ## Goal
 
 After a fetch, a dot on "Posts", "Votes", "Messages", "Photos", "Offers" or
@@ -12,7 +10,7 @@ which had something new, so the user opened each one to find out.
 ## Design
 
 The times the marks go by are kept in the private memory that
-[private-memory](private-memory.md) adds, which is why that plan is built
+[private-memory](../done/private-memory.md) adds, which is why that plan is built
 first. It already records, for each connection, the time of the last fetch
 that brought something and of the one before it.
 

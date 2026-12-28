@@ -46,5 +46,9 @@ nothing of the memory. Two ways, and which is right is not decided:
    either, and the later time for each connection. A part that it does not know
    cannot be merged, so there one still has to win.
 
+Either way, a pull can also bring a memory that someone at the host put back.
+[signed-index](../../plans/todo/signed-index.md) is about
+telling that.
+
 Both have to work when both computers published. nntp2 then makes the index and
 the memory anew after the rebase, in place of stopping on them.

@@ -60,16 +60,24 @@ nntp2 is in alpha.
    about the content. The file `nntp2-sending` beside it is the one that
    publishes wait for. See "Changing it" in the
    [commands skill](../commands/SKILL.md).
-9. The groups that the user stopped reading are in the file `nntp2-stopped`
-   beside that lock, one id on each line. `src/own/stopped.ts` reads and writes
-   it.
+9. What the app remembers about the user is in their private memory, the file
+   `private-memory.txt` in their tree, sealed so that only they can open it:
+   their preferences, the groups they stopped reading, and when each connection
+   was fetched. `src/own/memory.ts` is the one place that opens and changes it.
+   It is the user's, and not of one computer. Add a part only with a plan: each
+   version of the file is published for good, and a key that leaks opens them
+   all. Never put a secret for someone else's service in it.
 10. A choice that the app and the commands both follow, and that may differ on
    another computer, is in git's own settings for `me/`, under `nntp2.`.
-   `nntp2.publish`, which `src/own/choice.ts` reads and writes, is the only one.
+   `nntp2.publish` and `nntp2.privateImageBytes` are the only ones, and
+   `src/own/choice.ts` reads and writes them.
    Where the files go on a static host is there too, on the remote `origin`.
    It is never published, and a change needs no restart. Not in
-   `config/local.json`, which the tools only read. One that only the page
-   follows stays in the browser.
+   `config/local.json`, which the tools only read. A choice that does not
+   differ between computers is in the private memory. The browser keeps only a
+   copy of the look, what was chosen before the user was set up, and a note
+   that is about this computer alone, as the
+   [front-end skill](../front-end/SKILL.md) says.
 11. `me.connecting`, beside `me/`, names the buckets that `repository connect`
    made and did not finish with, so that connecting again makes no second one.
    It is beside `me/` because the first connection comes before there is one.
@@ -128,10 +136,10 @@ different tool altogether, and their content repository keeps working.
    a file, a setting or a version of the code repository.
 3. Keep no state about content outside content repositories. Anything the
    tools store elsewhere must be a cache that can be deleted and rebuilt
-   from the content repositories alone. `nntp2-stopped` is the one exception.
-   It cannot be rebuilt, and publishing it would tell the others in a group
-   that the user stopped reading them. When it is lost, the groups show again
-   and nothing else happens. Do not add a second. Never let a cache or an index
+   from the content repositories alone. What cannot be rebuilt and is for the
+   user alone goes in their private memory. `.brought/` in the connections
+   directory, which says what of each copy was noted there already, is such a
+   cache: without it, a fetch is compared with the copy as it was. Never let a cache or an index
    hold the words of a private item in the clear. Search keeps nothing for that
    reason.
 4. Derived files in a content repository, such as `index.json`, must be

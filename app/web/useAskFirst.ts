@@ -3,7 +3,7 @@ import { useStored } from "./useStored.ts";
 
 /**
  * Each thing the app asks about before it does it, until the user says not to
- * ask again: what this browser keeps the answer under, and the words of the
+ * ask again: what the answer is kept under, and the words of the
  * box under "Settings" that turns the question back on.
  */
 export const QUESTIONS = {
@@ -18,7 +18,7 @@ export const QUESTIONS = {
 
 export type Question = keyof typeof QUESTIONS;
 
-/** Whether the app asks about this first, and a function that changes it. Kept in this browser. */
+/** Whether the app asks about this first, and a function that changes it. */
 export function useAsks(about: Question): readonly [boolean, (ask: boolean) => void] {
   const [kept, keep] = useStored(QUESTIONS[about].key);
   return [kept === null, (ask) => keep(ask ? null : "told")];

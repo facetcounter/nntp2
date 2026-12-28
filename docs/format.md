@@ -1293,7 +1293,7 @@ type: application/x-nntp2-private-memory
 
 | Header   | Count | Meaning                                                      |
 |----------|-------|--------------------------------------------------------------|
-| `saved`  | 1     | When this was sealed. See "Times". Each save has a later one than the last. |
+| `saved`  | 1     | When this was sealed. See "Times": in UTC, ending in `Z`, with at most three digits of a second. Each save has a later one than the last, but for `9999-12-31T23:59:59.999Z`, which stays. |
 | `type`   | 1     | `application/x-nntp2-private-memory`.                        |
 
 It has no `id` and no `version`, so it is no item, and no `updated`, which a
@@ -1335,7 +1335,9 @@ in this order:
 3. `nntp2` is a version the tool knows, and `author` is that same key.
 4. `type` is the one above, and there is no `id`, `version` or `updated`
    header.
-5. `saved` is there once and is an RFC 3339 time.
+5. `saved` is there once and is an RFC 3339 time in UTC that ends in `Z`, with at
+   most three digits of a second, and is not after `9999-12-31T23:59:59.999Z`. It is part of what the keys are made of, and
+   not every platform can make a key of a longer one.
 6. `sealed` is a 16-byte tag and a whole number of steps of 10,240 bytes, from
    1 to 100.
 7. `count` is 1.
@@ -1359,15 +1361,27 @@ Rules for the author's tools:
 2. Treat a part of the wrong shape as absent, and read the others. A name in
    the object can be anything, also `__proto__`, so never let one reach the
    prototype of an object.
-3. Never go back to a memory whose `saved` is earlier than that of one you
-   opened. A tool that never opened one cannot tell, and gets what the host
-   gives it.
-4. Count one that the user did not sign as missing, and say so. Do not write
-   over one that they did sign and that you cannot use: when its `nntp2` is
-   newer than you know, leave it, and otherwise ask the user first.
+3. While you run, do not go back to a memory whose `saved` is earlier than that
+   of one you opened. A new process has nothing to compare with, so it cannot
+   notice, and takes the one that is there. Whoever can write to the repository
+   can put back an earlier memory in this way, and can neither read nor make
+   one. They can also take the memory away: a new process that finds none starts
+   an empty one, and says nothing. [signed-index](../plans/todo/signed-index.md) is about
+   closing that.
+4. Never open one that the user did not sign. Do not write over a file that you
+   cannot use, whether or not they signed it: when they did and its `nntp2` is
+   newer than you know, leave it, and otherwise say so and ask the user first.
 5. Seal it again for each publish, also when nothing in it changed, so that
-   nobody can tell from the file whether it did.
-6. Never write the opened text to a file. A content repository is published.
+   the file does not show whether it did, while the clock is right. When the last `saved` is not
+   before the clock's time, give the published one the next whole second after
+   it. A smaller step for each change would tell how many there were.
+   Between two publishes that hides up to 999 changes, one millisecond each.
+   A clock that is wrong can still show that something changed: after a change
+   while it was ahead, the next `saved` is later than its publish.
+6. Never write the opened text to a content repository, which is published, or to
+   a log or an error. The one part that a tool may keep a copy of elsewhere is
+   which look and themes the user chose, for a page that has to be drawn before
+   the memory is read.
 
 `index.json` does not list it, and a reader other than its author ignores it.
 An nntp2 from before there was a private memory does not: it says that a file in

@@ -177,6 +177,7 @@ test("one that someone else signed is not the user's, and is not opened, also wh
 
 test("each rule that a memory breaks refuses it before anything is decrypted", async () => {
   const body = await sealMemory(tester, SAVED, bytes("{}"));
+  const twoSteps = await sealMemory(tester, SAVED, new Uint8Array(10_240));
   const good = await signedWith(tester, HEADERS, body);
   const flipped = good.slice();
   flipped[good.length - 1]! ^= 1;
@@ -194,7 +195,13 @@ test("each rule that a memory breaks refuses it before anything is decrypted", a
     "no saved": await signedWith(tester, [type], body),
     "two saved": await signedWith(tester, [...HEADERS, HEADERS[0]], body),
     "a saved that is no time": await signedWith(tester, [["saved", "yesterday"], type], body),
-    "no whole number of steps": await signedWith(tester, HEADERS, body.slice(0, -1)),
+    "a saved of four digits": await signedWith(tester, [["saved", "2026-12-27T10:00:00.0000Z"], type], body),
+    // More than a key can be made with.
+    "a long saved": await signedWith(tester, [["saved", `2026-12-27T10:00:00.${"0".repeat(2000)}Z`], type], body),
+    "a saved after the last time": await signedWith(tester, [["saved", "9999-12-31T24:00:00Z"], type], body),
+    "a saved with an offset": await signedWith(tester, [["saved", "2026-12-27T10:00:00+00:00"], type], body),
+    "no whole number of steps, above one": await signedWith(tester, HEADERS, concat(body, new Uint8Array(1))),
+    "no whole number of steps, below two": await signedWith(tester, HEADERS, twoSteps.slice(0, -1)),
     "no step": await signedWith(tester, HEADERS, concat(head, new Uint8Array(TAG))),
     "101 steps": await signedWith(tester, HEADERS, concat(head, new Uint8Array(101 * 10_240 + TAG))),
     "a count of 2": await signedWith(tester, HEADERS, two),
@@ -225,13 +232,10 @@ test("a body that was put in another file, or holds no JSON object, is refused, 
   const later = [["saved", "2026-12-28T10:00:00.000Z"], HEADERS[1]] as const;
   const wrong = [
     await signedWith(tester, later, await sealMemory(tester, SAVED, bytes("{}"))),
-    // More digits than a key can be made with.
-    await signedWith(
-      tester,
-      [["saved", `2026-12-28T10:00:00.${"0".repeat(2000)}Z`], HEADERS[1]],
-      bodyOf(await sealed("{}")),
-    ),
-    ...(await Promise.all(["[]", "null", '"Bread"', '{"Bread', new Uint8Array([0xff])].map(sealed))),
+    // JSON but for one byte that is not UTF-8, inside a string.
+    await sealed(concat(bytes('{"x":"'), new Uint8Array([0xff]), bytes('"}'))),
+    // For the last, the error of `JSON.parse` has the text.
+    ...(await Promise.all(["[]", "null", '"Bread"', '{"Bread', '{"look":Bread}'].map(sealed))),
   ];
   const body = await sealMemory(tester, SAVED, bytes("{}"));
   for (const i of [0, COMMIT + 1, COMMIT + SLOT, COMMIT + 1 + SLOT, body.length - 1]) {
@@ -242,6 +246,10 @@ test("a body that was put in another file, or holds no JSON object, is refused, 
   for (const raw of wrong) {
     await assert.rejects(read(tester, raw), (e) => e instanceof InvalidFile && !/Bread/.test(e.message));
   }
+});
+
+test("the private key that opens a memory cannot be taken out of its object", async () => {
+  assert.equal((await encryptionOf(tester)).privateKey.extractable, false);
 });
 
 test("a memory is no profile and no item, and no changeset sees it", async () => {
@@ -425,7 +433,7 @@ test("a link where the memory belongs is not followed", needsLinks, async () => 
   fs.symlinkSync(elsewhere, fileOf(user));
   const memory = await own(user);
   assert.deepEqual([lookOf(memory), memory.problem?.kind], [undefined, "foreign"]);
-  await changeOwnMemory(user.me, user.identity, look("dark"));
+  await changeOwnMemory(user.me, user.identity, look("dark"), { replace: true });
   assert.ok(fs.lstatSync(fileOf(user)).isFile());
   assert.deepEqual(new Uint8Array(fs.readFileSync(elsewhere)), theirs);
 });
@@ -450,7 +458,7 @@ test("a directory where the memory belongs stops no fetch, and nntp2 says to rem
   assert.equal((await times(user)).size, 1, "what was fetched before is noted now");
 });
 
-test("one that someone else signed counts as missing, and nntp2 says so before and when it makes another", async () => {
+test("one that someone else signed is not opened, and stays until the user agrees to replace it", async () => {
   const user = await setUpUser("philLapsley");
   const forged = await signedWith(brian, HEADERS, await sealMemory(user.identity, SAVED, bytes('{"stopped":["x"]}')));
   const another = path.join(tempDir("another"), "me");
@@ -461,9 +469,21 @@ test("one that someone else signed counts as missing, and nntp2 says so before a
   const before = await readOwnMemory(another, user.identity.publicKey, await encryptionOf(user.identity));
   assert.deepEqual([before.parts.size, before.problem?.kind], [0, "foreign"]);
   assert.deepEqual(new Uint8Array(fs.readFileSync(file)), forged, "reading writes nothing");
-  const { written, problem } = await changeOwnMemory(another, user.identity, (parts) => parts);
-  assert.deepEqual([written, problem?.kind], [true, "foreign"]);
-  await read(user.identity, new Uint8Array(fs.readFileSync(file)));
+  const paths = { ...pathsOf(user), meDir: another };
+  const given = { part: "preferences", value: { look: "dark" } };
+  const asked = await run(memorySet, paths, given);
+  assert.match(asked.problem!, /not signed by you.* runs without it/);
+  assert.match(asked.question!, /Replace it with a new one/);
+  await writeOwnItem(another, user.identity, { body: bytes("x") });
+  const { pushed, committed, state } = await publish(another, user.keyFile);
+  assert.deepEqual([pushed, committed.includes(at(user.identity))], [true, false]);
+  assert.equal(state.warnings.filter((w) => /not signed by you/.test(w)).length, 1);
+  assert.match((await startOwnMemory(another, user.keyFile))!, /not signed by you/);
+  assert.deepEqual(new Uint8Array(fs.readFileSync(file)), forged, "nothing but a yes writes over it");
+
+  const { question, problem } = await run(memorySet, paths, { ...given, confirm: true });
+  assert.deepEqual([question, problem], [undefined, undefined]);
+  assert.equal(lookOf(await read(user.identity, new Uint8Array(fs.readFileSync(file)))), "dark");
 });
 
 test("a file that git changed is put back, and one of the user's that breaks a rule is not", async () => {
@@ -507,6 +527,44 @@ test("a later memory has a later time, also when the clock went back", async (t)
   for (let i = 1; i <= 2; i++) {
     await changeOwnMemory(user.me, user.identity, (parts) => parts);
     assert.equal(Date.parse((await read(user.identity, onDisk(user))).saved), Date.parse(saved) + i);
+  }
+});
+
+test("a memory with the last time there is can still be changed and published, and keeps what it holds", async () => {
+  const user = await setUpUser("philLapsley");
+  const saved = "9999-12-31T23:59:59.999Z";
+  const parts = partsOf({ preferences: { look: "dark" } });
+  fs.writeFileSync(fileOf(user), await writeMemory(user.identity, { saved, parts }));
+  const { written, problem } = await changeOwnMemory(user.me, user.identity, (now) => withPart(now, "stopped", []));
+  assert.deepEqual([written, problem], [true, undefined]);
+  const changed = onDisk(user);
+  const { committed } = await publish(user.me, user.keyFile);
+  assert.ok(committed.includes(at(user.identity)));
+  assert.notDeepEqual(onDisk(user), changed);
+  const { parts: now, ...rest } = await read(user.identity, onDisk(user));
+  assert.deepEqual([rest.saved, Object.fromEntries(now)], [saved, { preferences: { look: "dark" }, stopped: [] }]);
+});
+
+test("a memory takes a time with fewer digits of a second", async () => {
+  for (const saved of ["2026-12-27T10:00:00Z", "2026-12-27T10:00:00.5Z"]) {
+    assert.equal((await read(tester, await writeMemory(tester, { saved, parts: new Map() }))).saved, saved);
+  }
+});
+
+test("while the clock is behind, the times of two publishes say nothing about the changes between them", async (t) => {
+  const user = await setUpUser("philLapsley");
+  const sent = async () => {
+    await publish(user.me, user.keyFile);
+    return Date.parse((await read(user.identity, onDisk(user))).saved);
+  };
+  const { saved } = await read(user.identity, onDisk(user));
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse(saved) - 3_600_000 });
+  let last = await sent();
+  for (const changes of [0, 1, 7]) {
+    for (let i = 0; i < changes; i++) await changeOwnMemory(user.me, user.identity, look(String(i)));
+    const next = await sent();
+    assert.equal(next - last, 1000, `after ${changes} changes`);
+    last = next;
   }
 });
 
@@ -980,7 +1038,8 @@ test("memory set refuses what is no part or has the wrong shape, and no message 
   const whole = { part: "fetched", value: { ["b".repeat(64)]: { last: SAVED, before: SAVED } } };
   assert.deepEqual(memorySet.input(whole), { ...whole, confirm: false });
   const env = { ...process.env, NNTP2_ME_DIR: user.me, NNTP2_CONNECTIONS_DIR: tempDir("connections") };
-  for (const value of ['{"Bread', '["Bread"]']) {
+  // The error of `JSON.parse` for the second has the text.
+  for (const value of ['{"Bread', '{"look":Bread}', '["Bread"]']) {
     const args = [path.join(root, "src/cli.ts"), "memory", "set", "stopped", value];
     const { status, stdout, stderr } = spawnSync(process.execPath, args, { env, encoding: "utf8" });
     assert.equal(status, 2);

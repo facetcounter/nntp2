@@ -60,6 +60,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [46. Publish an event, answer it, and cancel it](#46-phil-plans-a-bake-sale) | Phil, Brian, facetcounter-test | All three |
 | [47. Attach events to an offer to teach](#47-phil-attaches-two-events-to-the-lesson) | Phil, Brian, facetcounter-test | All three |
 | [48. Give a group a title](#48-brian-gives-a-group-a-title) | Brian, Phil | Phil, Brian |
+| [54. Set nntp2 up again](#54-facetcounter-test-sets-nntp2-up-again) | facetcounter-test | facetcounter-test |
 
 Two actions come up in every scenario:
 
@@ -458,8 +459,7 @@ is public and is read with no sign-in, so there is nothing to sign in to here.
    published".
 5. **Phil** publishes, and **Brian** presses "Fetch".
 
-**Brian sees** all three posts. The choice is for this browser, and for Phil on
-this branch: it does not turn the question off for Phil's real repository.
+**Brian sees** all three posts. The choice is for Phil on this branch: it does not turn the question off for Phil's real repository.
 
 ## 23. Brian changes how the app looks
 
@@ -471,8 +471,8 @@ this branch: it does not turn the question off for Phil's real repository.
 4. **Brian** chooses "Match the system", then presses "Posts". The
    page is light or dark as the computer is, and uses the theme chosen for that.
 
-**Brian sees** "Everything is published". How the app looks is kept in the
-browser and is not content. Phil and facetcounter-test see no change.
+**Brian sees** "Everything is published". How the app looks is in Brian's private
+memory, which waits for no publish of its own and goes with the next. Phil and facetcounter-test see no change.
 
 ## 24. Phil writes to Brian alone
 
@@ -1058,6 +1058,37 @@ the group, "Bike trip" is the heading, and the last line of the messages is
 **Phil sees**, after "Fetch", the group under "brianKantor" again, and no line
 about a title.
 
+## 54. facetcounter-test sets nntp2 up again
+
+What nntp2 remembers about someone is in their repository, in a file that only
+they can open. facetcounter-test needs a group, as 32 leaves them one.
+
+1. **facetcounter-test** presses "Settings", chooses "Light" under "Look", opens
+   "More themes", and chooses "Zenbones" under "Light theme". The line over the
+   tabs still says "Everything is published".
+2. **facetcounter-test** presses "Messages", opens the group, and presses "Stop
+   reading", twice.
+3. **facetcounter-test** posts something and publishes it.
+4. **facetcounter-test** starts nntp2 a second time, with their key and nothing
+   else, in a terminal. Take the path of the key from `identity.keyFile` in
+   `nntp2-experiments/try-1/me/local.json`, and a directory that is not there yet:
+
+   ```
+   cd ~/nntp2
+   AGAIN=$(mktemp -d)
+   NNTP2_BRANCH=try-1 NNTP2_KEY_FILE=<key file> NNTP2_ME_DIR=$AGAIN/me \
+     NNTP2_CONNECTIONS_DIR=$AGAIN/connections NNTP2_GHOSTS_DIR=$AGAIN/ghosts \
+     NNTP2_MEMBERS_DIR=$AGAIN/members PORT=4020 npm start
+   ```
+
+5. **facetcounter-test** opens http://localhost:4020, chooses "A git repository
+   you made yourself", pastes the address of their repository into "Git URL",
+   and presses "Clone". Then they press "Fetch", and "Messages".
+
+**facetcounter-test sees** the post, in the theme they chose, and the group under
+"Not reading". Nothing was in this page's browser before: it all came from the
+repository and the key.
+
 ## From the command line
 
 Everything above that is not only about the app's own page, such as its look,
@@ -1132,6 +1163,7 @@ says how to choose.
 | "Send" | `message create --with <who> -m <text>`, with `--with` once for each person |
 | The heading of a group, and Return | `group set --with <who> --title <title>` |
 | "Stop reading" and "Read it again" | `group stop --with <who>`, `group resume --with <who>` |
+| The other choices on the Settings page | `memory show`, and `memory set preferences <json>` |
 | The list of what is not published | `repository changes` |
 | "Check for updates" | `app check` |
 | "Update" | `app update` |

@@ -1,6 +1,6 @@
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { run, setSystem } from "./testing.tsx";
+import { remembered, run, saved, serve, setSystem, tick } from "./testing.tsx";
 import { chooseTheme, useTheme } from "./useTheme.ts";
 
 vi.mock("./api.ts");
@@ -34,22 +34,24 @@ test("the page follows the system, and follows it again when it changes", () => 
   expect(on()).toBe("catppuccin-mocha");
 });
 
-test("a choice is kept for a page opened later, and a default is not kept", () => {
+test("a choice is kept for a page opened later, and a default is not kept", async () => {
+  serve();
   const first = run(useTheme).result;
+  await remembered();
   act(() => first.current.setLook("dark"));
   act(() => first.current.setTheme("dark", "aura"));
-  expect(run(useTheme).result.current.showing.name).toBe("Aura");
-  expect(localStorage.getItem("dark-theme")).toBe("aura");
+  await tick();
+  expect(saved()).toEqual({ look: "dark", "dark-theme": "aura" });
+  const later = run(useTheme).result;
+  await waitFor(() => expect(later.current.showing.name).toBe("Aura"));
   act(() => first.current.setTheme("dark", "catppuccin-mocha"));
   act(() => first.current.setLook("system"));
-  expect(localStorage).toHaveLength(0);
+  await waitFor(() => expect(saved()).toEqual({}));
 });
 
-test("a choice made in another tab shows here", () => {
+test("the page starts with the theme that the browser has a copy of", () => {
+  localStorage.setItem("dark-theme", "vesper");
+  serve();
   run(useTheme);
-  act(() => {
-    localStorage.setItem("dark-theme", "vesper");
-    window.dispatchEvent(new StorageEvent("storage"));
-  });
-  expect(on()).toBe("vesper");
+  expect(on(), "before the server has answered").toBe("vesper");
 });

@@ -48,7 +48,7 @@ could not settle.
       brought something and of the one before it. The first copy, which
       `connection create` makes, counts as one that brought something.
       `connection remove` takes that connection's times out.
-      [tab-update-marks](tab-update-marks.md) reads them, and says what they
+      [tab-update-marks](../ready/tab-update-marks.md) reads them, and says what they
       mean.
 6. `nntp2.publish` stays in git's settings for `me/`. The
    [structure skill](../../.claude/skills/structure/SKILL.md) says it may
@@ -69,7 +69,8 @@ could not settle.
    It has no `id`, no `version` and no `updated`. A profile must have
    `updated` once, so every app in use refuses a memory as a profile, and
    without `id` it is no item. `saved` is a time as "Times" in the format
-   says.
+   says, in UTC and with at most three digits of a second, and a reader
+   refuses any other before it opens the memory.
 3. Its body has the parts of a private item's body, in the same order:
    `commit`, `count`, `slots`, `salt`, `sealed`. `count` is 1, and the one
    slot is the author's. It is sealed to the encryption key that the app
@@ -131,7 +132,12 @@ could not settle.
    content key and a new `salt`, and commits it before sending, whether or
    not anything in it changed. There is then one version for each publish,
    whatever happened in between, and someone outside cannot tell a publish
-   that changed it from one that did not.
+   that changed it from one that did not. `saved` must not tell either: when
+   the last one is not before the clock's time, a publish takes the first whole
+   second after it, and every other save adds 1 millisecond. Two publishes then
+   differ by one second after any number of changes up to 999. A wrong clock
+   can still show that something changed: after a change while the clock was
+   ahead, `saved` is later than the publish. That is accepted.
 3. A commit of anything else leaves this file out. Saving a post commits the
    post and not the memory.
 4. Every commit that holds it has the same message as any other publish
@@ -142,11 +148,14 @@ could not settle.
    commits and sends the memory alone, with `--json` and without, and says so.
    It says "Nothing to publish." only when the memory cannot go either.
 6. There is no merging, because nntp2 has no notion of two computers
-   changing one repository at once. Once the app has opened a memory, it does
-   not go back to one that was saved earlier: when the file in `me/` then has
-   an earlier `saved`, the app keeps what it has, writes it again, and says
-   so. When nntp2 is set up anew there is nothing to compare with, and the
-   memory comes back as the host gives it.
+   changing one repository at once. While an app runs, it does not go back to
+   a memory that was saved earlier than one it has opened: when the file in
+   `me/` then has an earlier `saved`, the app keeps what it has, writes it
+   again, and says so. A new process, such as a command or an app that was
+   started again, has nothing to compare with and cannot notice. It takes the
+   memory that is there, as a new set-up takes what the host gives. No note of
+   the last publish is kept on the computer:
+   [signed-index](../todo/signed-index.md) replaces that.
 7. What the app does with a file depends on why it cannot use it:
    1. There is no file: it makes one.
    2. The file verifies and is in a newer `nntp2` version than the app
@@ -157,8 +166,11 @@ could not settle.
       runs with what it opened before, or with an empty memory when it opened
       none. It replaces the file only after the person
       has agreed.
-   4. The file is not signed by the person: it counts as missing, and the
-      app says so before it makes another.
+   4. The file is not signed by the person: the app does not open it, says so,
+      and goes on as for one that does not open. It replaces the file only
+      after the person has agreed, because someone who can write to the
+      repository could otherwise have the app replace the memory with an empty
+      one. It does not look for an earlier version in the history.
    None of these stops the app.
 
 ### Reading and changing it
@@ -253,7 +265,8 @@ are built that way, on two branches:
 6. The file in `test/formats/1/` opens to its known JSON, and `readProfile`
    and `readItem` each refuse it.
 7. A memory that Brian signed and sealed to facetcounter-test's encryption
-   key counts as missing for facetcounter-test, and is not opened.
+   key is not opened for facetcounter-test, and the file stays the same bytes,
+   also after a publish, until facetcounter-test agrees to replace it.
 8. Each of these is refused before anything is decrypted: a bad signature,
    another path, a wrong `type`, an `id`, a `version` or an `updated`
    header, a `sealed` that is no whole number of steps or more than 100, and
@@ -288,6 +301,16 @@ are built that way, on two branches:
     group, publishes, and sets nntp2 up again from the repository and the
     key in an empty directory. The theme is chosen and the group is still
     stopped.
+21. With the clock an hour behind the last `saved`, the `saved` of two publishes
+    differs by the same after 0, 1 and 7 changes between them.
+22. No error repeats the text of a memory, or of a value given to `memory set`,
+    also for `{"look":Bread}`, where the error of `JSON.parse` does.
+23. Refused as well: a `sealed` of one step and a byte, one of two steps less a
+    byte, a string that is not UTF-8, a `saved` with an offset, and one of four digits
+    of a second or of 2,000.
+    The private key cannot be exported.
+24. A memory with `9999-12-31T23:59:59.999Z`, the last time there is, can be
+    changed and published, and keeps that time and what it holds.
 
 ## Docs and skills
 
@@ -319,5 +342,48 @@ are built that way, on two branches:
    from the last one, by `nntp2 repository publish` with and without `--json`,
    and a fetch alone makes no commit.
 3. `/crypto-review` has been run on the pull request, and what it found is
-   fixed or written down as an issue.
+   fixed or written down as an issue. It was run on 2026-12-27, after the merge
+   of #224 and not before it.
 4. `npm run check` passes.
+
+## Result
+
+Built as designed, as two pull requests. #224 has steps 1 to 8 and the format.
+The second has the page, scenario 54, the README and the skills.
+
+`src/seal.ts`, `src/memory.ts` and `src/own/memory.ts` hold the file,
+`src/verbs/memory.ts` the two verbs, and `src/brought.ts` whether a fetch
+brought something. In the page, `useStored` reads and changes the preferences
+through `useMemory` and `useChangePreferences` in `app/web/queries.ts`,
+`app/web/useKept.ts` is what the browser still keeps, and
+`app/web/MemoryQuestion.tsx` asks before a file that does not open is replaced.
+What the plan left open, or what changed:
+
+1. A read never writes. A file that is missing is made by the next change or
+   publish.
+2. A publish goes on without a memory that is newer, does not open or is not
+   signed by the person, and leaves the file as it is.
+3. Rule 2 of "When it is written" about `saved`, rule 7.4 there, the limit on
+   `saved` in the format, what rule 6 says of a new process, and tests 21 to 24 come from the crypto review of #224. Rule 7.4 first said that a file that
+   the person did not sign counts as missing and is replaced without asking, and
+   rule 6 that the app never goes back to an earlier memory.
+4. `.brought/` in the connections directory keeps what was noted of each copy,
+   so that two fetches at once do not both count the same post.
+5. The commands that nntp2 gives to bring a computer up to date first put the
+   committed memory back, because git does not pull over a changed one. What it
+   gained since the last publish is lost: `issues/open/pull-loses-memory.md`.
+6. The browser keeps choices that are made before the user is set up, and sends
+   them once there is a memory with no preferences. When the memory has some,
+   they are removed. With a memory that cannot be used only the look is taken
+   from the browser: an old answer could turn off a question that the user
+   turned on again.
+7. "Not now" on the note that a connection moved stays in the browser. It
+   goes by when a copy was fetched, which is about one computer. The plan does
+   not list it.
+8. What the browser holds for another identity, which is only whether "Publish"
+   asks, is not sent and stays there until that identity opens the page.
+9. The page reads the memory again before each change, because `memory set`
+   takes all of the preferences. Two windows that change one at the same moment
+   can still lose the earlier change.
+10. The walkthrough was not run. Scenario 54 was, by itself, against
+    repositories on one computer.

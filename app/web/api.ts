@@ -5,6 +5,7 @@ import type {
   Acknowledged,
   ApiError,
   AppState,
+  ChangedMemory,
   ConnectedRepository,
   ConnectionDetails,
   Connections,
@@ -19,6 +20,7 @@ import type {
   Ghosts,
   Groups,
   Marked,
+  MemoryView,
   MovedConnection,
   MovedRepository,
   PulledVoters,
@@ -186,6 +188,11 @@ export const api = {
   finishMove: (confirm: boolean) => call<MovedRepository>("POST", "repository/move", { finish: true, confirm }),
   keygen: () => call<Status>("POST", "identity/create"),
   profile: (change: { handle?: string; bio?: string }) => call<Status>("POST", "identity/set", change),
+  /** What the app remembers about the user, which only they can open. */
+  memory: () => call<MemoryView>("GET", "memory/show"),
+  /** Puts `value` in the place of the whole part. A result with a `question` changed nothing, and `confirm` is a yes. */
+  setMemory: (request: { part: "preferences"; value: Readonly<Record<string, string>>; confirm?: true }) =>
+    call<ChangedMemory>("POST", "memory/set", request),
   connections: () => call<Connections>("GET", "connection/list"),
   /** `who` is a username on GitHub or an address. */
   find: (who: string) => call<FoundConnections>("POST", "connection/find", { who }),

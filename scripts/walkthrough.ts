@@ -127,6 +127,8 @@ const NEW_IMAGES = `(${UNPUBLISHED}.match(/new an image/g) ?? []).length`;
 
 /** The search box, at the top of every page. */
 const SEARCH = field("Search");
+/** Where someone publishes, as the app says. */
+const LOCATION = `fetch("/api/identity/show").then((r) => r.json()).then((status) => status.location)`;
 
 /** On the page of messages: a new message, the open group, the box there, and what each message says, in order. */
 const NEW = `document.querySelector("[data-testid=new-message]")`;
@@ -600,6 +602,7 @@ async function laterScenarios(
   { brianLine, philLine }: Lines,
   files: Files,
   restart: (newer: readonly string[]) => Promise<void>,
+  setUpAgain: () => Promise<Page>,
 ): Promise<void> {
   const everyone = [facet, brian, phil];
 
@@ -1113,7 +1116,8 @@ async function laterScenarios(
   await brian.reload(`document.body.innerText.includes("Showing now: TokyoNight Night")`, "the reload");
   check("23 and after a reload", (await brian.eval<string>(background)) === chosenTheme);
   await brian.click(option("Match the system"), "the system's look");
-  check("23 the look goes back to the system's", await brian.eval<boolean>(`localStorage.getItem("look") === null`));
+  await brian.until(`localStorage.getItem("look") === null`, "the look to be saved");
+  check("23 the look goes back to the system's", true);
   await brian.press("Posts");
   await brian.until(
     `${background} === (matchMedia("(prefers-color-scheme: dark)").matches ? ${js(chosenTheme)} : ${js(light)})`,
@@ -1442,6 +1446,7 @@ async function laterScenarios(
   await eventScenario(facet, brian, phil);
   await dateScenario(facet, brian, phil);
   await titleScenario(brian, phil);
+  await memoryScenario(facet, setUpAgain);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -2150,6 +2155,54 @@ async function titleScenario(brian: Page, phil: Page): Promise<void> {
   check("48 without the change, Phil sees no title", !(await phil.text()).includes(TITLE));
 }
 
+/** Scenario 54. facetcounter-test is in at least one group. `setUpAgain` starts nntp2 with their key and nothing else. */
+async function memoryScenario(facet: Page, setUpAgain: () => Promise<Page>): Promise<void> {
+  await scenario(54, "facetcounter-test sets nntp2 up again");
+  const background = "getComputedStyle(document.documentElement).backgroundColor";
+  const PICKER = `[...document.querySelectorAll("select")].find((s) => s.labels[0].innerText.startsWith("Light theme"))`;
+  const NOT_READING = `[...document.querySelectorAll("section")].findLast((s) => s.innerText.startsWith("Not reading"))`;
+  await facet.press("Settings");
+  await facet.click(option("Light"), "the light look");
+  await facet.click(`document.querySelector("main:not([hidden]) details summary")`, "More themes");
+  await facet.until(`${PICKER}?.checkVisibility()`, "the light themes");
+  await facet.eval(
+    `(() => {
+      const s = ${PICKER};
+      s.value = [...s.options].find((o) => o.text === "Zenbones").value;
+      s.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`,
+  );
+  await facet.sees("Showing now: Zenbones");
+  await facet.until(`localStorage.getItem("light-theme") === "zenbones"`, "the theme to be saved");
+  check("54 a setting does not wait to be published", (await facet.text()).includes("Everything is published"));
+  const chosenTheme = await facet.eval<string>(background);
+
+  await facet.press("Messages");
+  await facet.click(`document.querySelector("nav[aria-label=Groups] li a")`, "the first group");
+  await facet.until(`${GROUP}?.querySelector("h2")`, "the group");
+  const name = await facet.eval<string>(`${GROUP}.querySelector("h2").innerText`);
+  await facet.press("Stop reading", GROUP);
+  await facet.press("Stop reading", DIALOG);
+  await facet.sees("You stopped reading this group.");
+  await facet.click(`document.querySelector("a.wordmark")`, "the way to the feed");
+  await facet.type(POST, "back in a moment");
+  await facet.press("Post", COMPOSE);
+  await facet.feedHas("back in a moment");
+  await facet.publish();
+
+  const again = await setUpAgain();
+  await again.click(option("A git repository you made yourself"), "the choice of their own repository");
+  await again.type(field("Git URL"), await facet.eval<string>(LOCATION));
+  await again.press("Clone");
+  await again.feedHas("back in a moment");
+  await again.until(`${background} === ${js(chosenTheme)}`, "the theme that was chosen");
+  check("54 the theme is there again", true);
+  await again.fetchAll();
+  await again.press("Messages");
+  await again.until(`${NOT_READING}?.innerText.includes(${js(name)})`, "the group that is not read");
+  check("54 and the group is still not read", true);
+}
+
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */
 async function threadScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
   await scenario(36, "facetcounter-test sees Phil's answer to Brian in its thread");
@@ -2508,16 +2561,59 @@ async function restart(newer: readonly string[]): Promise<void> {
   for (const page of pages) await page.sees(`branch ${branch}`);
 }
 
+/** Where Chrome answers, once it runs. */
+let browser = "";
+
+/**
+ * Starts nntp2 for facetcounter-test on the same branch with their key and an
+ * empty directory. The page has another port, and so nothing in its browser.
+ */
+async function setUpAgain(): Promise<Page> {
+  const settings = JSON.parse(fs.readFileSync(path.join(where.stdout.trim(), "me/local.json"), "utf8")) as {
+    identity: { keyFile: string };
+  };
+  // After those that sim.sh gives to the simulated users.
+  const port = walkthroughPort() + 20;
+  const dir = path.join(temp, "again");
+  const env = {
+    ...process.env,
+    PORT: String(port),
+    NNTP2_BRANCH: branch,
+    NNTP2_KEY_FILE: settings.identity.keyFile,
+    NNTP2_ME_DIR: path.join(dir, "me"),
+    NNTP2_CONNECTIONS_DIR: path.join(dir, "connections"),
+    NNTP2_GHOSTS_DIR: path.join(dir, "ghosts"),
+    NNTP2_MEMBERS_DIR: path.join(dir, "members"),
+  };
+  const url = `http://localhost:${port}`;
+  apps.push(
+    spawn(process.execPath, [path.join(root, "app/server.ts")], { cwd: root, env, stdio: "ignore", detached: true }),
+  );
+  for (const end = Date.now() + TIMEOUT; ; await sleep(100)) {
+    if (
+      await fetch(url).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      break;
+    if (Date.now() > end) throw new Error("the app that is set up again did not start");
+  }
+  const page = await Page.open("facetcounter-test, set up again", browser, url);
+  pages.push(page);
+  return page;
+}
+
 try {
   const urls = await startApps(branch, USERS, apps);
-  const browser = await startChrome(path.join(temp, "chrome"), chrome);
+  browser = await startChrome(path.join(temp, "chrome"), chrome);
   for (const [i, user] of USERS.entries()) {
     pages.push(await Page.open(user === "me" ? "facetcounter-test" : user, browser, urls[i]!));
   }
   for (const page of pages) await page.sees(`branch ${branch}`);
   const [phil, brian, facet] = pages.toReversed() as [Page, Page, Page?];
   const lines = await firstScenarios(pages, brian, phil);
-  if (facet !== undefined) await laterScenarios(facet, brian, phil, lines, writeFiles(temp), restart);
+  if (facet !== undefined) await laterScenarios(facet, brian, phil, lines, writeFiles(temp), restart, setUpAgain);
   // The last scenario ends here. The errors in the pages are of the whole run.
   log.end(await everyonesCalls());
   for (const page of pages)

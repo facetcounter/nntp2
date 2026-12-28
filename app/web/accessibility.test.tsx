@@ -755,3 +755,15 @@ test("every piece that the pages are built from", async () => {
   );
   await expectAccessible(container);
 });
+
+test("the question before a private memory that does not open is replaced", async () => {
+  const problem = "Your private memory cannot be used: it does not open with your key.";
+  serve({ memory: { memory: {}, problem } });
+  vi.mocked(api.setMemory).mockResolvedValue({ memory: {}, problem, question: "Replace it with a new one?" });
+  location.hash = PAGES.preferences;
+  const { user, baseElement } = show(<App />);
+  await screen.findByText(problem);
+  await user.click(screen.getByRole("radio", { name: "Light" }));
+  await screen.findByRole("dialog", { name: "Replace your private memory?" });
+  await expectAccessible(baseElement);
+});
