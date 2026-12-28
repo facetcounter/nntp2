@@ -6,7 +6,7 @@ import { content, moveFocus } from "./focus.ts";
 import { Group } from "./Group.tsx";
 import { People } from "./GroupTitle.tsx";
 import { useAtOnce, useFeed, useGroups } from "./queries.ts";
-import { PersonBox } from "./Readers.tsx";
+import { ChoosePeople } from "./Readers.tsx";
 import { sameItem } from "./itemKey.ts";
 import { groupOf, useNewMessage } from "./useNewMessage.ts";
 import { groupPage, PAGES, takeAbout, useAskedAbout, useOpenItem } from "./usePage.ts";
@@ -15,7 +15,6 @@ import { useVisited } from "./useVisited.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
-import { Choices } from "./ui/Choices.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Hint } from "./ui/Hint.tsx";
 import { Meta } from "./ui/Meta.tsx";
@@ -162,22 +161,13 @@ function NewMessage({ start, shown }: { start: Start | undefined; shown: boolean
           send();
         }}
       >
-        {people.length === 0 ? (
-          <Hint>You need a connection to write to. Add one first.</Hint>
-        ) : (
-          <Choices legend="Who it is for. Everyone you choose sees who else it is for." disabled={saving}>
-            {people.map((p) => (
-              <PersonBox
-                key={p.publicKey}
-                name={p.name}
-                chosen={p.chosen}
-                disabled={p.why !== undefined}
-                note={p.why}
-                onToggle={() => toggle(p.publicKey)}
-              />
-            ))}
-          </Choices>
-        )}
+        <ChoosePeople
+          people={people}
+          toggle={toggle}
+          legend="Who it is for. Everyone you choose sees who else it is for."
+          none="You need a connection to write to. Add one first."
+          disabled={saving}
+        />
         <Notice>
           {known !== undefined && (
             <>

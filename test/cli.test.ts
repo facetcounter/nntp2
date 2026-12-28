@@ -626,21 +626,43 @@ function contentIds(me: string, publicKey: string): string[] {
   return fs.readdirSync(path.join(me, publicKey)).filter((n) => /^[0-9a-f]{32}$/.test(n));
 }
 
+/** A post of the user's own, for something to answer. */
+function ownPost(user: { me: string }): { id: string } {
+  return { id: nntp2(user.me, "post", "create", "-m", "First").out.split("\n")[0]!.split("/")[1]! };
+}
+
 const someone = `${"a".repeat(64)}/${"b".repeat(32)}`;
 
 test("reply create writes an item whose ref is the one given, with no title", async () => {
   const user = await helpers.setUpUser("philLapsley");
-  const run = nntp2(user.me, "reply", "create", `${someone}/2`, "-m", "Nice");
+  const author = user.identity.publicKey;
+  const { id } = ownPost(user);
+  const post = `${author}/${id}`;
+  assert.equal(nntp2(user.me, "item", "edit", id, "-m", "Second").status, 0);
+  const run = nntp2(user.me, "reply", "create", `${post}/2`, "-m", "Nice");
   assert.equal(run.status, 0, run.err);
   assert.match(run.out, /nntp2 repository publish/);
   const item = await posted(user.me, run.out);
-  assert.deepEqual(item.refs, [{ author: "a".repeat(64), id: "b".repeat(32), version: 2 }]);
+  assert.deepEqual(item.refs, [{ author, id, version: 2 }]);
   assert.equal(item.title, undefined);
   assert.equal(new TextDecoder().decode(item.body), "Nice");
 
-  const piped = nntp2Input(user.me, helpers.tempDir("connections"), "From stdin\n", "reply", "create", someone);
+  const piped = nntp2Input(user.me, helpers.tempDir("connections"), "From stdin\n", "reply", "create", post);
   assert.equal(piped.status, 0, piped.err);
-  assert.deepEqual((await posted(user.me, piped.out)).refs, [{ author: "a".repeat(64), id: "b".repeat(32) }]);
+  assert.deepEqual((await posted(user.me, piped.out)).refs, [{ author, id }]);
+});
+
+test("reply create and reaction create refuse what is not here, exit 1 and write nothing", async () => {
+  const user = await helpers.setUpUser("philLapsley");
+  for (const args of [
+    ["reply", "create", someone, "-m", "Nice"],
+    ["reaction", "create", someone, "👍"],
+  ]) {
+    const { status, err } = nntp2(user.me, ...args);
+    assert.equal(status, 1);
+    assert.match(err, /that is not here.*nothing was signed\. Fetch your connections\..*follow them and fetch/s);
+  }
+  assert.deepEqual(contentIds(user.me, user.identity.publicKey), []);
 });
 
 test("reply create with a bad ref or no text exits 2 and writes nothing", async () => {
@@ -653,23 +675,24 @@ test("reply create with a bad ref or no text exits 2 and writes nothing", async 
 
 test("reaction create twice leaves one reaction, and reaction remove leaves none and says it was never published", async () => {
   const user = await helpers.setUpUser("philLapsley");
-  const first = nntp2(user.me, "reaction", "create", someone, "👍");
+  const post = `${user.identity.publicKey}/${ownPost(user).id}`;
+  const first = nntp2(user.me, "reaction", "create", post, "👍");
   assert.equal(first.status, 0, first.err);
   const item = await posted(user.me, first.out);
   assert.equal(item.type, "application/x-nntp2-reaction");
   assert.equal(new TextDecoder().decode(item.body), "👍");
 
-  const again = nntp2(user.me, "reaction", "create", `${someone}/3`, "👍");
+  const again = nntp2(user.me, "reaction", "create", `${post}/1`, "👍");
   assert.equal(again.status, 0, again.err);
   assert.match(again.out, /already/);
-  assert.equal(nntp2(user.me, "reaction", "create", someone, "🎉").status, 0, "another emoji is another reaction");
-  assert.equal(contentIds(user.me, user.identity.publicKey).length, 2);
+  assert.equal(nntp2(user.me, "reaction", "create", post, "🎉").status, 0, "another emoji is another reaction");
+  assert.equal(contentIds(user.me, user.identity.publicKey).length, 3);
 
-  const removed = nntp2(user.me, "reaction", "remove", someone, "👍");
+  const removed = nntp2(user.me, "reaction", "remove", post, "👍");
   assert.equal(removed.status, 0, removed.err);
   assert.match(removed.out, /Removed from your repository\. This was never published, so nobody has it\./);
-  assert.equal(contentIds(user.me, user.identity.publicKey).length, 1, "the 🎉 stays");
-  assert.match(nntp2(user.me, "reaction", "remove", someone, "👍").out, /Nothing was removed/);
+  assert.equal(contentIds(user.me, user.identity.publicKey).length, 2, "the 🎉 stays");
+  assert.match(nntp2(user.me, "reaction", "remove", post, "👍").out, /Nothing was removed/);
 });
 
 test("reaction create with a bad ref, or a body that is not one emoji, exits 2 and writes nothing", async () => {
@@ -767,8 +790,10 @@ test("item edit signs the next version, keeps the earlier one, and keeps or remo
 test("item edit refuses someone else's content, unknown content, a reaction and a bad argument", async () => {
   const user = await helpers.setUpUser("brianKantor");
   assert.equal(nntp2(user.me, "item", "edit", `${"a".repeat(64)}/${"b".repeat(32)}`, "-m", "x").status, 1);
-  assert.equal(nntp2(user.me, "item", "edit", "b".repeat(32), "-m", "x").status, 1);
-  const like = nntp2(user.me, "reaction", "create", `${"a".repeat(64)}/${"b".repeat(32)}`, "👍").out.split("\n")[0]!;
+  assert.equal(nntp2(user.me, "item", "edit", "b".repeat(32), "-m", "x").err.includes("you have no content"), true);
+  const like = nntp2(user.me, "reaction", "create", `${user.identity.publicKey}/${ownPost(user).id}`, "👍").out.split(
+    "\n",
+  )[0]!;
   const refused = nntp2(user.me, "item", "edit", like.split("/")[1]!, "-m", "x");
   assert.equal(refused.status, 1);
   assert.match(refused.err, /cannot be edited/);

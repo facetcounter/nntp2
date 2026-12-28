@@ -370,7 +370,7 @@ export const repositoryTest = defineVerb<void, Troubleshooting>({
       const checks = await checkTarget(paths.meDir, origin, publicKey);
       return { location: origin, checks: withWaiting(checks, { changes: changes.length, unpushed }) };
     }
-    return testDestination(paths.meDir, origin, destination, { changes: changes.length, unpushed }, publicKey);
+    return testDestination(paths.meDir, origin, destination, { changes: changes.length, unpushed });
   },
 });
 

@@ -857,7 +857,6 @@ function runCommands(said: string): void {
   const { status, stderr } = spawnSync("sh", ["-c", said.slice(said.indexOf("cd "))], { env, encoding: "utf8" });
   assert.equal(status, 0, stderr);
 }
-const LOST = /What nntp2 remembered about you since your last publish is lost/;
 const inSh = notOnWindows("it runs the commands in sh");
 
 /** A second computer of `user`, which has what is published now. */
@@ -872,66 +871,92 @@ const publishPost = async ({ me, identity, keyFile }: NewUser) => {
   return id;
 };
 
-test(
-  "the commands of repository test get what another computer published, with a memory changed since",
-  inSh,
-  async () => {
-    const user = await setUpUser("philLapsley");
-    for (const neverCommitted of [false, true]) {
-      if (neverCommitted) {
-        // As on a computer that has not published since nntp2 has a memory.
-        git(user.me, "rm", "-q", at(user.identity));
-        git(user.me, "commit", "-qm", "none");
-        git(user.me, "push", "-q");
-      }
-      const id = await publishPost(otherComputer(user));
-      await writeOwnItem(user.me, user.identity, { body: bytes("not published") });
-      await changeOwnMemory(user.me, user.identity, look("dark"));
-      if (!neverCommitted) assert.throws(() => git(user.me, "pull", "-q", "--rebase"));
-      const { checks } = await run(repositoryTest, pathsOf(user));
-      const { fix } = checks.find((c) => c.result === "problem")!;
-      assert.match(fix!, LOST);
-      runCommands(fix!);
-      assert.ok(fs.existsSync(path.join(user.me, user.identity.publicKey, id)));
-      assert.equal((await publish(user.me, user.keyFile)).pushed, true);
-    }
-  },
-);
+/** A time for the clock of a test, so that which memory is the later one does not depend on how fast it runs. */
+const CLOCK = Date.parse("2099-01-01T00:00:00.500Z");
 
-test("the commands of a move that would leave something behind work with a memory changed since", inSh, async () => {
+test("a publish gets what another computer published, and keeps the memory here when it is the later one", async (t) => {
   const user = await setUpUser("philLapsley");
-  await publishPost(otherComputer(user));
-  await changeOwnMemory(user.me, user.identity, look("dark"));
-  git(user.me, "fetch", "-q");
-  const place = path.join(tempDir("place"), "new.git");
-  git(user.me, "init", "-q", "--bare", "-b", "main", place);
-  const move = () => run(repositoryMove, pathsOf(user), { location: place });
-  await assert.rejects(move, (e: Error) => {
-    assert.match(e.message, /would leave it behind/);
-    assert.match(e.message, LOST);
-    runCommands(e.message);
-    return true;
-  });
-  await move();
+  t.mock.timers.enable({ apis: ["Date"], now: CLOCK });
+  for (const neverCommitted of [false, true]) {
+    if (neverCommitted) {
+      // As on a computer that has not published since nntp2 has a memory.
+      git(user.me, "rm", "-q", at(user.identity));
+      git(user.me, "commit", "-qm", "none");
+      git(user.me, "push", "-q");
+    }
+    const id = await publishPost(otherComputer(user));
+    t.mock.timers.tick(5000);
+    const mine = await writeOwnItem(user.me, user.identity, { body: bytes("not published") });
+    const chosen = neverCommitted ? "light" : "dark";
+    await changeOwnMemory(user.me, user.identity, look(chosen));
+    const { checks } = await run(repositoryTest, pathsOf(user));
+    assert.deepEqual(
+      checks.filter((c) => c.result === "problem"),
+      [],
+    );
+    assert.match(checks.map((c) => c.detail).join(), /The next publish from this one gets that first/);
+    const { pushed, state } = await publish(user.me, user.keyFile);
+    assert.deepEqual([pushed, state.problems, state.unpushed], [true, [], 0]);
+    assert.ok(fs.existsSync(path.join(user.me, user.identity.publicKey, id)));
+    assert.equal(lookOf(await own(user)), chosen);
+    // What people get has both posts, and the memory that was kept.
+    const there = otherComputer(user);
+    for (const item of [id, mine.id])
+      assert.ok(fs.existsSync(path.join(there.me, user.identity.publicKey, item)), item);
+    assert.equal(lookOf(await own(there)), chosen);
+    t.mock.timers.tick(5000);
+  }
 });
 
-test("the commands for the computer that did not move work with a memory changed since", inSh, async () => {
+test("the memory that another computer published later is taken whole, though a publish here seals anew", async (t) => {
   const user = await setUpUser("philLapsley");
+  t.mock.timers.enable({ apis: ["Date"], now: CLOCK });
+  await changeOwnMemory(user.me, user.identity, (parts) => withPart(look("dark")(parts), "stopped", ["a".repeat(64)]));
+  t.mock.timers.tick(5000);
+  const other = otherComputer(user);
+  await changeOwnMemory(other.me, user.identity, look("light"));
+  await publishPost(other);
+  t.mock.timers.tick(5000);
+  assert.equal((await publish(user.me, user.keyFile)).pushed, true);
+  const { parts } = await own(user);
+  assert.deepEqual([lookOf({ parts }), [...stoppedIn(parts)]], ["light", []]);
+  assert.equal(lookOf(await own(otherComputer(user))), "light");
+});
+
+test("a move gets what another computer published first, and keeps the memory here", async (t) => {
+  const user = await setUpUser("philLapsley");
+  t.mock.timers.enable({ apis: ["Date"], now: CLOCK });
+  const id = await publishPost(otherComputer(user));
+  t.mock.timers.tick(5000);
+  await changeOwnMemory(user.me, user.identity, look("dark"));
+  const place = path.join(tempDir("place"), "new.git");
+  git(user.me, "init", "-q", "--bare", "-b", "main", place);
+  await run(repositoryMove, pathsOf(user), { location: place });
+  assert.ok(fs.existsSync(path.join(user.me, user.identity.publicKey, id)));
+  assert.equal(lookOf(await own(user)), "dark");
+  assert.match(git(place, "ls-tree", "-r", "--name-only", "main"), new RegExp(id));
+});
+
+test("the computer that did not move gets what is at the new place, and keeps its memory", inSh, async (t) => {
+  const user = await setUpUser("philLapsley");
+  t.mock.timers.enable({ apis: ["Date"], now: CLOCK });
   const other = otherComputer(user);
   const place = path.join(tempDir("place"), "new.git");
   git(user.me, "init", "-q", "--bare", "-b", "main", place);
   await run(repositoryMove, pathsOf(user), { location: place });
   await publishProfile(user.me, user.keyFile);
+  const id = await publishPost(user);
+  t.mock.timers.tick(5000);
   await changeOwnMemory(other.me, user.identity, look("dark"));
-  // Its copy of the old place is up to date, and its profile names the new one.
-  runCommands(`cd ${other.me} && git checkout HEAD -- ${at(user.identity)} && git pull -q --rebase`);
-  await publishPost(user);
-  await changeOwnMemory(other.me, user.identity, look("dark"));
-  const [problem] = (await publishState(other.me, other.keyFile)).problems;
-  assert.match(problem!, LOST);
-  runCommands(problem!.slice(0, problem!.indexOf("\nIf the second")));
-  assert.deepEqual((await publishState(other.me, other.keyFile)).problems, []);
-  assert.equal((await publish(other.me, other.keyFile)).pushed, true);
+  await assert.rejects(publish(other.me, other.keyFile), (e: Error) => {
+    assert.match(e.message, /You moved to .* on another computer/);
+    runCommands(e.message);
+    return true;
+  });
+  const { pushed, state } = await publish(other.me, other.keyFile);
+  assert.deepEqual([pushed, state.problems, state.unpushed], [true, [], 0]);
+  assert.ok(fs.existsSync(path.join(other.me, user.identity.publicKey, id)));
+  assert.equal(lookOf(await own(other)), "dark");
 });
 
 test("the time of a fetch is when it began", async (t) => {

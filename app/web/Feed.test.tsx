@@ -203,11 +203,9 @@ describe("responding", () => {
     expect(screen.queryByRole("alert"), "an old error goes once something works").toBeNull();
   });
 
-  test("a response to something missing names it without a version", async () => {
-    const { user } = await draw([{ missing: { ref: `${PHIL}/gone`, author: PHIL }, replies: [], reactions: [] }]);
-    vi.mocked(api.react).mockResolvedValue(
-      signed({ missing: { ref: `${PHIL}/gone`, author: PHIL }, replies: [], reactions: [reaction("👍", [ME])] }),
-    );
+  test("the picker opens with the first few, does not offer one twice, and names the version shown", async () => {
+    const { user } = await draw([thread(item(BRIAN, "post"))]);
+    vi.mocked(api.react).mockResolvedValue(signed(thread(item(BRIAN, "post"), [], [reaction("👍", [ME])])));
     expect(screen.queryByTestId("all-emoji"), "the picker is not drawn yet").toBeNull();
     expect(isOffered("👍"), "nor are the first few").toBe(false);
     await user.click(press("React"));
@@ -218,7 +216,28 @@ describe("responding", () => {
     );
     expect(press("👍 1").getAttribute("aria-pressed")).toBe("true");
     expect(document.activeElement).toBe(press("React"));
-    expect(api.react).toHaveBeenCalledExactlyOnceWith({ ref: `${PHIL}/gone`, emoji: "👍" });
+    expect(api.react).toHaveBeenCalledExactlyOnceWith({ ref: `${BRIAN}/post/1`, emoji: "👍" });
+  });
+
+  test("something missing cannot be answered, and a reaction of yours on it can be taken back", async () => {
+    const missing = { ref: `${PHIL}/gone`, author: PHIL };
+    serve({ feed: feed({ missing, replies: [], reactions: [reaction("👍", [ME]), reaction("🎉", [BRIAN])] }) });
+    const { user } = show(
+      <main tabIndex={-1}>
+        <Feed filter={filterOf([])} kind="posts" />
+      </main>,
+    );
+    expect(await screen.findByText(/cannot be answered while it is not here/)).toBeDefined();
+    for (const name of ["Reply", "React"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    const isShut = (name: RegExp) => screen.getByRole("button", { name }).getAttribute("aria-disabled");
+    expect([isShut(/^👍/), isShut(/^🎉/)]).toEqual([null, "true"]);
+    await user.click(screen.getByRole("button", { name: /^🎉/ }));
+    expect(api.react).not.toHaveBeenCalled();
+    vi.mocked(api.unreact).mockResolvedValue({ ...feed(), removed: 1, sent: "no" });
+    await user.click(screen.getByRole("button", { name: /^👍/ }));
+    expect(api.unreact).toHaveBeenCalledExactlyOnceWith({ ref: missing.ref, emoji: "👍" });
+    // There is no "React" here to give it to, as there is beside something that can be answered.
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Feed" }));
   });
 
   test("pressing a reaction adds yours, or takes it back and says what may remain", async () => {

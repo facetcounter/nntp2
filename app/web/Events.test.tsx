@@ -28,7 +28,7 @@ import {
   thread,
   TUESDAY,
 } from "./testing.tsx";
-import { eventsTagged, groupPage, itemPage, PAGES } from "./usePage.ts";
+import { eventsTagged, eventWith, groupPage, itemPage, PAGES } from "./usePage.ts";
 
 vi.mock("./api.ts");
 
@@ -246,6 +246,137 @@ test("the edit of a past event has no box for its end", async () => {
   await user.click(card("Tasting").getByRole("button", { name: "Edit" }));
   expect(screen.getByRole("textbox", { name: "Text" })).toBeDefined();
   expect(screen.queryByLabelText("Ends (optional)")).toBeNull();
+});
+
+describe("a private event", () => {
+  const STRANGER = "d".repeat(64);
+  const stranger = person(STRANGER, undefined, { followed: { publicKey: PHIL, name: "phil", handle: "brianKantor" } });
+  const BY_NAME = "brianKantor (as phil follows them)";
+  const invited = [person(PHIL, "phil"), stranger];
+  /** The same one, as a reader. */
+  const reader = { publicKey: STRANGER, name: BY_NAME, me: false };
+  const loaf = (leftOut: (typeof reader)[] = []) =>
+    event(PHIL, id(6), {
+      item: item(PHIL, id(6), {
+        ...named("phil", "Shaping a loaf"),
+        private: { to: [{ publicKey: ME, me: true }, reader], leftOut },
+      }),
+      yes: answered({ name: BY_NAME, publicKey: STRANGER }),
+      invited,
+      waiting: [PHIL],
+      warnings: ["Someone could not be read."],
+    });
+
+  test("says who it is for, who did not answer, who sees your answer and what is wrong", async () => {
+    serve({ feed: events(loaf(), sale) });
+    const { container } = show(<Events filter={filterOf()} tag={undefined} />);
+    await screen.findAllByTestId("event");
+    const shown = card("Shaping a loaf");
+    expect(shown.getByText("Private.").closest("p")!.textContent).toContain(
+      "phil says this is for you and brianKantor",
+    );
+    expect(shown.getByText("No answer yet: phil.")).toBeDefined();
+    expect(shown.getByText(`Yes: ${BY_NAME}. Maybe: nobody. No: nobody.`)).toBeDefined();
+    expect(shown.getByText("Everyone invited sees your answer.")).toBeDefined();
+    expect(shown.getByText("Someone could not be read.")).toBeDefined();
+    expect(shown.queryByText(/leaves out/)).toBeNull();
+    for (const text of [/^No answer yet/, /^Everyone invited/]) expect(card("Bake sale").queryByText(text)).toBeNull();
+    await expectAccessible(container);
+  });
+
+  test("names whom an answer leaves out", async () => {
+    serve({ feed: events(loaf([reader])) });
+    show(<Events filter={filterOf()} tag={undefined} />);
+    expect(
+      await screen.findByText(new RegExp(`so your answer leaves out: ${BY_NAME.replace(/[()]/g, "\\$&")}`)),
+    ).toBeDefined();
+  });
+
+  test("what is missing under it says so, with what answers it, and offers no answer", async () => {
+    const answers = thread(
+      item(BRIAN, id(8), { name: "brian", text: "Rye is good", private: { to: [], leftOut: [] } }),
+    );
+    const gap = {
+      missing: { ref: `${STRANGER}/${id(7)}`, author: STRANGER, name: BY_NAME },
+      replies: [answers],
+      reactions: [
+        { emoji: "👍", count: 1, mine: true, names: [], people: [ME] },
+        { emoji: "🎉", count: 1, mine: false, names: ["brian"], people: [BRIAN] },
+      ],
+    };
+    serve({ feed: events({ ...loaf(), replies: [gap] }) });
+    const { container } = show(<Events filter={filterOf()} tag={undefined} />);
+    const missing = within((await screen.findByText(/^Something by/)).closest<HTMLElement>("[data-testid=thread]")!);
+    expect(missing.getByText(/It cannot be answered while it is not here/)).toBeDefined();
+    expect(missing.getByText("Rye is good")).toBeDefined();
+    // The one is that of the reply under it.
+    expect(missing.getAllByRole("button", { name: "Reply" })).toHaveLength(1);
+    expect(missing.getAllByRole("button", { name: "React" })).toHaveLength(1);
+    const isShut = (name: RegExp) => missing.getByRole("button", { name }).getAttribute("aria-disabled");
+    expect([isShut(/^👍/), isShut(/^🎉/)], "your own can be taken back").toEqual([null, "true"]);
+    await expectAccessible(container);
+  });
+
+  test("an edit of your own leaves nobody out", async () => {
+    vi.mocked(api.edit).mockReset();
+    vi.mocked(api.edit).mockResolvedValue({ ...signed(), feed: events(mine) });
+    const own = {
+      ...mine,
+      item: { ...mine.item, private: { to: [reader], leftOut: [reader] } },
+      invited,
+    };
+    serve({ feed: events(own) });
+    const { user } = show(<Events filter={filterOf()} tag={undefined} />);
+    await screen.findAllByTestId("event");
+    await user.click(card("Tasting").getByRole("button", { name: "Edit" }));
+    expect(screen.getByText(/^Everyone invited has to get a change/)).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Link to an item" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.edit).toHaveBeenCalledOnce());
+    expect(vi.mocked(api.edit).mock.lastCall![0]).not.toHaveProperty("leaveOut");
+  });
+
+  describe('"New event" on a group', () => {
+    const chat = group("d", [person(PHIL, "phil"), stranger]);
+    const philHere = connection(PHIL, "phil", { profile: profileOf(PHIL) });
+    const title = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+    const radio = (name: string) =>
+      within(screen.getByTestId("post-event")).getByRole<HTMLInputElement>("radio", { name });
+    const press = async (user: ReturnType<typeof show>["user"]) => {
+      location.hash = groupPage(chat.id);
+      const link = await screen.findByRole("link", { name: "New event" });
+      expect(link.getAttribute("href")).toBe(eventWith(chat.id));
+      await user.click(link);
+      await waitFor(() => expect(location.hash).toBe(PAGES.events));
+    };
+
+    test("ticks those who can be invited, and names the others", async () => {
+      serve({ connections: connections([philHere]), groups: [chat] });
+      const { user, container } = show(<App />);
+      await press(user);
+      await waitFor(() => expect(radio("Private").checked).toBe(true));
+      const box = within(screen.getByTestId("post-event"));
+      expect(box.getByRole<HTMLInputElement>("checkbox", { name: "phil" }).checked).toBe(true);
+      expect(box.getByRole<HTMLInputElement>("checkbox", { name: BY_NAME }).disabled).toBe(true);
+      expect(box.getByText(`Not everyone in the group can be invited: ${BY_NAME}.`)).toBeDefined();
+      await expectAccessible(container);
+    });
+
+    test("leaves an event that is being written as it is, and works once the box is empty", async () => {
+      serve({ connections: connections([philHere]), groups: [chat] });
+      location.hash = PAGES.events;
+      const { user } = show(<App />);
+      await screen.findByRole("heading", { level: 2, name: "New event" });
+      await user.type(title(), "Bake sale");
+      await press(user);
+      expect(await screen.findByText(/^You are writing another event here\./)).toBeDefined();
+      expect([title().value, radio("Public").checked]).toEqual(["Bake sale", true]);
+      await user.clear(title());
+      expect(screen.queryByText(/^You are writing another event here\./)).toBeNull();
+      await press(user);
+      await waitFor(() => expect(radio("Private").checked).toBe(true));
+    });
+  });
 });
 
 describe("in the app", () => {

@@ -8,7 +8,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { handleApi } from "../app/api.ts";
 import { root } from "../src/config.ts";
-import { checksOf, copyGhosts, progressOf } from "../src/ghosts.ts";
+import { checksOf, copyGhosts, keepLookup, progressOf } from "../src/ghosts.ts";
 import { REACTION_TYPE } from "../src/item.ts";
 import type { Identity } from "../src/keys.ts";
 import { encryptionOf } from "../src/seal.ts";
@@ -16,6 +16,7 @@ import { connectionCreate } from "../src/verbs/connection.ts";
 import { feedOf } from "../src/verbs/feed.ts";
 import { ghostCheck, ghostList, ghostPreview, hideGhosts } from "../src/verbs/ghost.ts";
 import { postCreate } from "../src/verbs/post.ts";
+import { reactionCreate } from "../src/verbs/reaction.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
 import { type Paths, Refused } from "../src/verbs/verb.ts";
 import type { Feed } from "../src/views.ts";
@@ -493,6 +494,28 @@ test("a private answer to a ghost that you can open is on the page, and one you 
   const feed = await feedOf(paths);
   assert.deepEqual(feed.threads, []);
   assert.deepEqual(outline((await list()).ghosts[0]!.threads), [["missing", "Between us three"]]);
+});
+
+test("a public reply that a check or a lookup found is answered in public, also when a connection answers it in private", async () => {
+  const { me, phil, brian, paths, pull } = await three();
+  const post = await publish(phil, "Is anyone out there?");
+  const reply = await publish(brian, "I am.", post);
+  const { encryptKey } = await encryptionOf(me.identity);
+  await publish(phil, "Between us", reply, { readers: [{ publicKey: me.identity.publicKey, encryptKey }] });
+  await pull();
+  const given = { ref: refOf(reply), text: "Hello" };
+  await assert.rejects(run(replyCreate, paths, given), /that is not here/, "nothing says that it is public");
+  await run(ghostCheck, paths, { ref: refOf(post) });
+  const { key } = await run(replyCreate, paths, given);
+  await run(reactionCreate, paths, { ref: refOf(reply), emoji: "👍" });
+  const file = fs.readFileSync(path.join(paths.meDir, `${key}.txt`), "utf8");
+  assert.match(file, /Hello$/, "it is public");
+
+  // The same with what a lookup found.
+  await hideGhosts(paths, { ref: refOf(post) });
+  await assert.rejects(run(replyCreate, paths, given), /that is not here/);
+  keepLookup(paths.meDir, refOf(reply), { post: refOf(post), items: [reply] });
+  await run(replyCreate, paths, given);
 });
 
 test("the command marks a connection that answers ghosts, and what a ghost wrote", async () => {

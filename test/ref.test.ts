@@ -35,6 +35,9 @@ test("malformed refs are rejected", () => {
     `${author}/${id}/99999999999999999999`,
     `${author.toUpperCase()}/${id}`,
     `${author.slice(1)}/${id}`,
+    // The key of a sealed text rests on a public key being exactly 64 characters. See `postKey` in src/seal.ts.
+    `0${author}/${id}/1`,
+    `00${author}/${id}/1`,
     `${author}/${id}0`,
   ];
   for (const text of bad) {

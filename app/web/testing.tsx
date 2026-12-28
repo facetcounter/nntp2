@@ -495,6 +495,7 @@ export const unpublished = (change: Partial<PublishState> = {}): PublishState =>
 export const appState = (change: Partial<AppState> = {}): AppState => ({
   root: "/home/facet/nntp2",
   shell: "sh",
+  version: "1.2.3",
   origin: "https://github.com/facetcounter/nntp2.git",
   commit: "1".repeat(40),
   date: MONDAY,

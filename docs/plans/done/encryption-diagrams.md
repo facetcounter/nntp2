@@ -7,7 +7,7 @@ as a diagram, one step at a time: the author on the left, the reader or the
 audience on the right, and between them what is worked out and what is
 handed over. The first four are signing a post, reading a signed post,
 making a private post and reading one. It is the picture that
-[encryption-explainers](../todo/encryption-explainers.md) asks about in its
+[encryption-explainers](encryption-explainers.md) asks about in its
 second open question, for the site only. Nothing here is in the app.
 
 ## Design
@@ -171,7 +171,7 @@ is one or two sentences in the page's words, and "private key" is never
 1. The site skill: nine pages, what this one is, and a line under "When
    something else changes" that `site/flows.ts` changes when signing,
    verifying or "Private items" does.
-2. [encryption-explainers](../todo/encryption-explainers.md): its last
+2. [encryption-explainers](encryption-explainers.md): its last
    paragraph names this page, and its second open question is answered for
    the site.
 3. "The site" in the README, if it lists the pages.

@@ -60,8 +60,8 @@ export function useOwn(item: OwnItem | undefined, isPost: boolean, actions: OwnA
       (titled === undefined ? text.trim() !== "" : titled.titleProblem(title) === undefined && canSaveMore),
     save: () => {
       if (item === undefined) return;
-      // The edit says who it leaves out, so saving it is a yes to that.
-      const leaveOut = item.private !== undefined && item.private.leftOut.length > 0;
+      // The edit says who it leaves out, so saving it is a yes to that. A private event leaves nobody out.
+      const leaveOut = titled === undefined && item.private !== undefined && item.private.leftOut.length > 0;
       const change = {
         ...(isPost || titled !== undefined ? { title } : {}),
         text,

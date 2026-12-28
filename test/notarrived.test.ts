@@ -155,21 +155,21 @@ for (const only of [undefined, "profile"] as const) {
   });
 }
 
-test("with commits on the host that are not here, nothing is replaced, committed or sent", async () => {
-  const user = await setUpUser("philLapsley");
-  const before = onHost(user);
-  await writeOwnItem(user.me, user.identity, { body: bytes("x") });
-  const left = await failedPublish(user);
+test("with commits on the host that are not here, what waits goes after them, and nothing of either is lost", async () => {
   for (const after of ["what this computer knows", "what it sent"]) {
+    const user = await setUpUser("philLapsley");
+    const { id } = await writeOwnItem(user.me, user.identity, { body: bytes("x") });
+    const left = await failedPublish(user);
     if (after === "what it sent") arrives(user, left);
     const other = path.join(tempDir("other"), "me");
     git(user.url, "clone", "-q", user.url, other);
     git(other, "commit", "-q", "--allow-empty", "-m", "theirs");
     git(other, "push", "-q");
     const theirs = onHost(user);
-    await assert.rejects(publish(user.me, user.keyFile), /nothing was published: .*from another computer/, after);
-    assert.deepEqual([head(user.me), onHost(user)], [left, theirs]);
-    git(user.url, "update-ref", "refs/heads/main", before);
+    assert.equal((await publish(user.me, user.keyFile)).pushed, true, after);
+    assert.equal(head(user.me), onHost(user), after);
+    assert.equal(git(user.url, "merge-base", "main", theirs).trim(), theirs, after);
+    assert.match(git(user.url, "ls-tree", "-r", "--name-only", "main"), new RegExp(id), after);
   }
 });
 

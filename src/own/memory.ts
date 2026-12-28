@@ -4,11 +4,10 @@
  * to a log, an error or any other file.
  * Takes every path as an argument. See `src/config.ts` for where they are.
  */
-import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { exists, isMissing, shellHere } from "../files.ts";
-import { fileAt, isRepository, ownGitFile } from "../git.ts";
+import { exists, isMissing } from "../files.ts";
+import { isRepository, ownGitFile } from "../git.ts";
 import type { Bytes, Identity } from "../keys.ts";
 import {
   GROUP_ID,
@@ -22,7 +21,6 @@ import {
   writeMemory,
 } from "../memory.ts";
 import { type Encryption, encryptionOf, MEMORY_FILE } from "../seal.ts";
-import { shellWord } from "../shell.ts";
 import { InvalidFile, NewerFormat } from "../signed.ts";
 import { keepOwnBytes } from "./bytes.ts";
 import { loadKeyFile } from "./keyfile.ts";
@@ -85,6 +83,19 @@ const oldStopped = (meDir: string): string => ownGitFile(meDir, "nntp2-stopped")
  */
 const opened = new Map<string, Memory>();
 const keyOf = (meDir: string, publicKey: string): string => `${path.resolve(meDir)}\n${publicKey}`;
+
+/**
+ * The `saved` that the memory had before a publish sealed it anew, while that
+ * publish has not arrived, by the directory and the user. A publish gives the
+ * memory a new time whether or not anything changed, and that alone must not
+ * make it later than the one that another computer published meanwhile.
+ */
+const beforeSeal = new Map<string, string>();
+
+/** Notes that what a publish sealed is on the host. */
+export function memoryArrived(meDir: string, publicKey: string): void {
+  beforeSeal.delete(keyOf(meDir, publicKey));
+}
 
 const isEarlier = (one: Memory, other: Memory): boolean => Date.parse(one.saved) < Date.parse(other.saved);
 
@@ -209,16 +220,54 @@ export async function changeOwnMemory(
       return { parts: memory?.parts ?? new Map<string, unknown>(), ...said, written: false };
     }
     const parts = change(await withOldStopped(meDir, memory?.parts ?? new Map<string, unknown>()));
-    const last = (memory ?? opened.get(keyOf(meDir, publicKey)))?.saved;
-    const next: Memory = { saved: savedAfter(last, forPublish), parts };
-    const file = path.join(meDir, memoryPath(publicKey));
-    const raw = await writeMemory(identity, next);
-    await fs.mkdir(path.dirname(file), { recursive: true });
-    await replaceFile(meDir, file, raw);
-    remember(keyOf(meDir, publicKey), next);
+    const key = keyOf(meDir, publicKey);
+    const last = (memory ?? opened.get(key))?.saved;
+    // A change that is no publish is a later memory in earnest.
+    if (!forPublish) beforeSeal.delete(key);
+    else if (last !== undefined && !beforeSeal.has(key)) beforeSeal.set(key, last);
+    await save(meDir, identity, { saved: savedAfter(last, forPublish), parts });
     // Its ids are in the memory by now.
     await fs.rm(oldStopped(meDir), { force: true });
     return { parts, ...said, written: true };
+  });
+}
+
+/** Seals and signs `next`, and writes it in place of the file. Call it inside `changing`. */
+async function save(meDir: string, identity: Identity, next: Memory): Promise<void> {
+  const file = path.join(meDir, memoryPath(identity.publicKey));
+  const raw = await writeMemory(identity, next);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await replaceFile(meDir, file, raw);
+  remember(keyOf(meDir, identity.publicKey), next);
+}
+
+/**
+ * Takes the memory in `raw`, which another computer of the user published,
+ * when it was saved later than the one here, and writes it anew. The one with
+ * the later `saved` is kept whole, and nothing of the other. The one here
+ * counts by the time it had before a publish that has not arrived sealed it.
+ * Keeps the one here when `raw` cannot be used, or when the file here has to
+ * stay as it is. Commits nothing.
+ */
+export async function keepLaterMemory(meDir: string, identity: Identity, raw: Bytes): Promise<void> {
+  const { publicKey } = identity;
+  const encryption = await encryptionOf(identity);
+  let theirs: Memory;
+  try {
+    theirs = await readMemory(raw, memoryPath(publicKey), publicKey, encryption);
+  } catch (e) {
+    if (e instanceof InvalidFile) return;
+    throw e;
+  }
+  await changing(meDir, async () => {
+    const { memory, problem } = await find(meDir, publicKey, encryption);
+    const key = keyOf(meDir, publicKey);
+    const here = beforeSeal.get(key) ?? memory?.saved;
+    if (staysAsItIs(problem) || (here !== undefined && Date.parse(here) >= Date.parse(theirs.saved))) return;
+    // Never an earlier time than the file that it takes the place of.
+    const last = memory !== undefined && isEarlier(theirs, memory) ? memory.saved : theirs.saved;
+    await save(meDir, identity, { saved: savedAfter(last, false), parts: theirs.parts });
+    beforeSeal.delete(key);
   });
 }
 
@@ -257,21 +306,3 @@ export async function sealForPublish(
   if (!written) return { paths: [], said: [] };
   return { paths: [memoryPath(identity.publicKey)], said: problem === undefined ? [] : [problem.text] };
 }
-
-/** What to tell the user beside `pullCommands`. */
-export const PULL_LOSES = "What nntp2 remembered about you since your last publish is lost.";
-
-/**
- * The commands that get what the user published on another computer. A pull is
- * refused while a file differs from what is committed, as the memory does after
- * a fetch, so the first puts the committed one back. One that was never
- * committed here is deleted, since a pull does not write over it either.
- */
-export function pullCommands(meDir: string, publicKey: string): string[] {
-  const file = shellWord(memoryPath(publicKey), shellHere());
-  const committed = fileAt(meDir, "HEAD", memoryPath(publicKey)) !== undefined;
-  const back = committed ? [`git checkout HEAD -- ${file}`] : isThere(meDir, publicKey) ? [`rm ${file}`] : [];
-  return [...back, "git pull --rebase"];
-}
-
-const isThere = (meDir: string, publicKey: string): boolean => existsSync(path.join(meDir, memoryPath(publicKey)));

@@ -18,7 +18,7 @@ function code(): Code {
     for (const [name, text] of Object.entries({
       "main.ts": "one",
       "old.ts": "old",
-      "package.json": "{}",
+      "package.json": '{"version":"1.2.3"}',
       [LOCK]: "lock one",
       "mise.toml": "node 26",
       ".gitignore": "node_modules/\n/me/\n/connections/\n/.update/\n/ignored.txt\n/ignored\n",
@@ -191,6 +191,8 @@ for (const [name, { blocked, does, files = { "main.ts": "two" } }] of Object.ent
     const before = hasGit ? snapshot(c.root) : undefined;
     const state = await appState(c.root);
     assert.match(state.blocked ?? "", blocked);
+    assert.equal(state.version, "1.2.3");
+    assert.equal(state.branch, name === "another branch" ? "try-1" : undefined);
     assert.equal(state.apart === true, ["another branch", "no branch", "a commit of its own"].includes(name));
     const npm = fakeNpm();
     await assert.rejects(

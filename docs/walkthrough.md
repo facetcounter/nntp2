@@ -61,6 +61,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [47. Attach events to an offer to teach](#47-phil-attaches-two-events-to-the-lesson) | Phil, Brian, facetcounter-test | All three |
 | [48. Give a group a title](#48-brian-gives-a-group-a-title) | Brian, Phil | Phil, Brian |
 | [49. Put a picture in a private post](#49-phil-sends-brian-a-picture) | Phil, Brian, facetcounter-test | Brian, not facetcounter-test |
+| [50. Invite people to a private event](#50-facetcounter-test-invites-brian-and-phil) | facetcounter-test, Brian, Phil | All three |
 | [52. See where something is new](#52-facetcounter-test-sees-where-something-is-new) | Brian, facetcounter-test | facetcounter-test |
 | [54. Set nntp2 up again](#54-facetcounter-test-sets-nntp2-up-again) | facetcounter-test | facetcounter-test |
 
@@ -1083,6 +1084,32 @@ picture is at most 500 KB, and is smaller than the one that Phil chose.
 copy of Phil's repository, and the app does not open it for them, even when they
 know its name and the post it is in.
 
+## 50. facetcounter-test invites Brian and Phil
+
+facetcounter-test follows Brian and Phil, and the three have a group, as 32
+leaves them.
+
+1. **Brian** and **Phil** each add facetcounter-test as a connection, and remove
+   each other. **facetcounter-test** presses "Fetch".
+2. **facetcounter-test** presses "Messages", opens the group of the three, and
+   presses "New event". The page of events opens with "Private" chosen and both of
+   them ticked. The box says what everyone invited learns.
+3. **facetcounter-test** writes "A loaf for three" as the title, chooses a
+   Saturday at ten under "Starts", and presses "Publish event". The event says
+   "Private", and "No answer yet" with both names. The list of what is not
+   published has "a private item", and not the title. facetcounter-test publishes.
+4. **Brian** and **Phil** press "Fetch", then "Events". Each sees the event, and
+   that everyone invited sees their answer. Brian presses "Yes" and Phil presses
+   "Maybe", and both publish.
+5. **All three** press "Fetch". Each sees both answers, though Brian and Phil do
+   not follow each other. Brian's page calls Phil "(as facetcounter-test follows
+   them)".
+6. **facetcounter-test** presses "Cancel event", and "Cancel event" again, and
+   publishes. Brian and Phil press "Fetch".
+
+**Brian and Phil see** the event with "Cancelled", with both answers still there,
+and no post of each other's in the feed.
+
 ## 52. facetcounter-test sees where something is new
 
 facetcounter-test follows Brian, and has fetched from them before, as 47 leaves
@@ -1160,6 +1187,9 @@ says how to choose.
 | "Vote" | `vote create <motion> --choice <n>`, or `--choice abstain` |
 | "Fetch the votes" | `motion pull <motion>` |
 | "Sign this result" | `result create <motion>` |
+| "Publish event" | `event create --title <title> --when <time>`, and with "Private" `--with <connection>` once for each |
+| "Yes", "Maybe" and "No" | `answer create <event> <yes, maybe or no>` |
+| "Cancel event" | `event cancel <event>` |
 | "Edit" | `item edit <content> --title <t> -m <text>` |
 | "Remove" | `item remove <content>` |
 | "Remove", in the list of what stops a publish | `item remove <content>/<version>`, or `file remove <name>` for an image or a private file |
@@ -1232,6 +1262,7 @@ Three things are only there:
 | "A reply by someone you do not follow" in a thread | A connection answered it. Press "Look for it" to read it from its author's repository |
 | "An item by someone you do not read" in a post | The post links to something that is not here. Press "Try to fetch" to read it from its author's repository |
 | "(not here)" or "(private)" after the words of a link | What it leads to is not on this computer, or not everyone can read it. Nothing opens |
+| No "Reply" under "Something by … that is not here" | nntp2 cannot tell who may read an answer to what is not here. Press "Fetch", or follow its author |
 | "None of your connections says where they publish" under such a reply | Nobody you follow has a connection line for its author, so it cannot be read |
 | "[image: …]" in place of a picture | The file is missing or was changed, or it is on another site. The app loads nothing from other sites |
 | "That file could not be read." beside "Add image" | The file was moved or deleted, or you may not open it. Choose it again, or choose another |

@@ -50,6 +50,8 @@ const offer = (who: Identity, kind: string, more: Partial<NewItem> = {}): Promis
     ...more,
   });
 
+/** Who an offer or an event is for: everyone, as those here are public. */
+const isPublic = () => undefined;
 const refTo = (to: Item) => ({ author: to.key.author, id: to.key.id });
 
 /** An answer by `who` to `to`. */
@@ -204,9 +206,9 @@ test("an answer counts once for each person, and only the right word on the righ
     [early, no, late],
     [late, no, early],
   ]) {
-    const counts = countingAnswers(all, () => ["yes", "no", "maybe"]);
+    const counts = countingAnswers(all, () => ["yes", "no", "maybe"], isPublic);
     assert.equal(counts.get(`${teach.key.author}/${teach.key.id}`)!.get(brian.publicKey), late);
-    assert.equal(countingAnswers(all, () => []).size, 0, "what takes no answer has none");
+    assert.equal(countingAnswers(all, () => [], isPublic).size, 0, "what takes no answer has none");
   }
   // The next version of one answer is the one that counts.
   const changed = await answer(brian, teach, "interested", { id: late.key.id, version: 2 });
@@ -271,8 +273,7 @@ test("an item of the answer type that breaks a rule of an answer is invalid", as
   // Our tool writes neither, though a reader takes both.
   await assert.rejects(writeItem(brian, { ...whole, body: text("keen") }), /one of interested, yes, no, maybe/);
   await assert.rejects(writeItem(brian, { ...whole, tags: ["bread"] }), /tags/);
-  await assert.rejects(writeItem(brian, { ...whole, readers: [] }), /public/);
-  await assert.rejects(writeItem(brian, { ...whole, thread: ref }), /public|thread/);
+  await assert.rejects(writeItem(brian, { ...whole, thread: ref }), /thread/);
 });
 
 test("a word that the reader does not know is a valid answer, and takes back what its author said before", async () => {
@@ -333,7 +334,7 @@ test("of two answers made in one second, the one whose id sorts last counts", as
     [no, yes],
     [yes, no],
   ]) {
-    const [by] = countingAnswers(both, () => ["yes", "no", "maybe"]).values();
+    const [by] = countingAnswers(both, () => ["yes", "no", "maybe"], isPublic).values();
     assert.equal(by!.get(brian.publicKey), yes);
   }
 });

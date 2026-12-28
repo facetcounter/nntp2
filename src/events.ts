@@ -34,14 +34,27 @@ interface Candidate {
   readonly refs: readonly unknown[];
   /** Set on a private item. */
   readonly to?: readonly string[] | undefined;
+  /** Set on a private item whose `member` lines are right: see `checkMembers` in `src/message.ts`. */
+  readonly members?: readonly unknown[] | undefined;
 }
 
 /** Whether an item has what every event has, whatever it answers. */
 function isTitledTime(item: Candidate): boolean {
   if (item.feed !== EVENTS_FEED || item.when === undefined) return false;
   if (item.type.split(";")[0]!.trim().toLowerCase() !== "text/markdown") return false;
-  return item.title !== undefined && item.title.trim() !== "" && item.to === undefined;
+  if (item.title === undefined || item.title.trim() === "") return false;
+  // A private one is for a list of people, answers nothing, and says where each of them publishes.
+  return item.to === undefined || (item.to.length > 0 && item.members !== undefined && item.refs.length === 0);
 }
+
+/** An event that is a private item. Its people are its author and everyone in its `to`. */
+interface PrivateEvent {
+  readonly key: { readonly author: string };
+  readonly to: readonly string[];
+}
+
+/** The public key of each of the people of a private event. */
+export const peopleOfEvent = ({ key, to }: PrivateEvent): string[] => [key.author, ...to];
 
 /**
  * Whether an item is an event on its own, which answers nothing. One that is
@@ -67,7 +80,8 @@ function namesOwnOffer(author: string, refs: readonly Ref[], thread: Ref | undef
 
 /**
  * The offer that an item is an event of, if what it names is an offer to teach.
- * Undefined for an item that is no such event, whatever it names.
+ * Undefined for an item that is no such event, whatever it names, and for a
+ * private item: an event of an offer is public.
  */
 export const offerOfEvent = (item: EventCandidate): Ref | undefined =>
   isTitledTime(item) && namesOwnOffer(item.key.author, item.refs, item.thread) ? item.refs[0] : undefined;
@@ -167,11 +181,15 @@ export function checkEvent(
     }
     return;
   }
-  if (item.to !== undefined) throw new Error("an event is never private");
   if (item.when === undefined) throw new Error("an event needs a start");
   if (item.ends !== undefined && !isLater(item.ends, item.when)) throw new Error("an event ends after it starts");
   if (item.title === undefined || item.title.trim() === "") throw new Error("an event needs a title");
   const isAlone = item.refs.length === 0 && item.thread === undefined;
+  if (item.to !== undefined) {
+    if (!isAlone) throw new Error("a private event answers nothing: an event of an offer is public");
+    if (item.to.length === 0) throw new Error("a private event is for at least one other person");
+    if (item.members === undefined) throw new Error("a private event says where each of its people publishes");
+  }
   if (!isAlone && !namesOwnOffer(item.key.author, item.refs, item.thread)) {
     throw new Error("an event answers nothing, but for an event of an offer of the same author, which names it twice");
   }

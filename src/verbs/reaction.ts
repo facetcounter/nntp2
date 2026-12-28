@@ -6,7 +6,7 @@ import { react, unreact } from "../own/items.ts";
 import type { Reacted, Unreacted } from "../views.ts";
 import { feedOf } from "./feed.ts";
 import { refField, stringField } from "./input.ts";
-import { notesOf, sameReaders } from "./readers.ts";
+import { notesOf, responseOf, sameReaders } from "./readers.ts";
 import { defineVerb, publishedUser, Refused } from "./verb.ts";
 
 interface Reaction {
@@ -21,7 +21,7 @@ function input(given: unknown): Reaction {
   return { ref, emoji };
 }
 
-/** A reaction to something private is private, to the same people. */
+/** A reaction to something private is private, to the same people. Refuses one to something that is not here. */
 export const reactionCreate = defineVerb<Reaction, Reacted>({
   thing: "reaction",
   action: "create",
@@ -31,7 +31,7 @@ export const reactionCreate = defineVerb<Reaction, Reacted>({
   async run(paths, { ref, emoji }) {
     const user = await publishedUser(paths);
     const who = await sameReaders(paths, user, ref);
-    const key = await react(paths.meDir, user.identity, ref, emoji, who.readers);
+    const key = await react(paths.meDir, user.identity, ref, emoji, responseOf(who));
     const feed = await feedOf(paths);
     return key === undefined ? { feed } : { key: formatRef(key), feed, ...notesOf(who) };
   },

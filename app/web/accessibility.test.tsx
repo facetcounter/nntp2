@@ -391,6 +391,9 @@ test("the events: one to come, one of your own with its edit open, one cancelled
   await user.type(screen.getAllByRole("textbox", { name: "Title" })[0]!, "x");
   await user.click(screen.getByRole("button", { name: "Publish event" }));
   expect(screen.getByRole("alert").textContent).toBe("Say when it starts.");
+  // Private, with someone who cannot be invited.
+  await user.click(within(screen.getByTestId("post-event")).getByRole("radio", { name: "Private" }));
+  await screen.findByRole("group", { name: /^Who is invited/ });
   await expectAccessible(container);
 });
 

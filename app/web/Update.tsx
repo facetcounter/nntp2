@@ -24,7 +24,7 @@ export function Update() {
   // While it restarts there is no button here, and what it says stays.
   useFocusAfter(`${restart} ${open}`, () => said.current?.focus());
   if (state === undefined) return null;
-  const { date, blocked, apart } = state;
+  const { version, branch, date, blocked, apart } = state;
   // Whoever works on nntp2 in this copy gets new code in their own way, so nothing is offered.
   const target = apart ? undefined : state.target;
   return (
@@ -38,7 +38,9 @@ export function Update() {
           <Meta>A new version of nntp2 is available</Meta>
         ) : (
           <Meta>
-            {date !== undefined && <>Version of {new Date(date).toLocaleDateString()}</>}
+            Version {version}
+            {branch !== undefined && <> on {branch}</>}
+            {date !== undefined && <>, {new Date(date).toLocaleDateString()}</>}.
             {check.isSuccess && <> {state.target === undefined ? "This is the newest version." : blocked}</>}
           </Meta>
         )}

@@ -169,7 +169,9 @@ for (const [from, to] of MOVES) {
     await phil.publish();
     assert.equal(phil.place.index(phil.publicKey), was, "the old place is left as it was");
     await run(connectionPull, brian.paths);
-    assert.equal((await run(feedShow, brian.paths)).threads[0]?.item?.text, "only new");
+    // Not the first one: a post has its time to the second, and of two in one second either can be.
+    const texts = (await run(feedShow, brian.paths)).threads.map((thread) => thread.item?.text);
+    assert.deepEqual(texts.sort(), ["only new", "to both"]);
   });
 }
 

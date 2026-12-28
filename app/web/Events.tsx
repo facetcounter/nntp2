@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { EVENT_ANSWERS, type EventAnswer, eventTitleProblem } from "../../src/events.ts";
+import { personName, readerNames } from "../../src/privacy.ts";
 import type { AnsweredView, EventView } from "../types.ts";
 import { during, when as moment } from "./common.tsx";
 import { thenToTop } from "./focus.ts";
@@ -28,6 +29,7 @@ import { Meta } from "./ui/Meta.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { Rows } from "./ui/Rows.tsx";
 import { Section } from "./ui/Section.tsx";
+import { Status } from "./ui/Status.tsx";
 import { Tag } from "./ui/Tag.tsx";
 
 /** What each answer is called. */
@@ -166,7 +168,7 @@ function Card({ event, doing, hidden }: { event: EventView; doing: EventActions;
       </div>
       <TrustmarkLines marks={event.trustmarks} />
       <Answers event={event} doing={doing} />
-      <Respond refKey={item.key} isPrivate={undefined} actions={actions}>
+      <Respond refKey={item.key} isPrivate={item.private} actions={actions}>
         {item.mine && !editing && state === "coming" && (
           <Cancel busy={actions.busy} onCancel={(button) => doing.cancel(event, button, spot.current)} />
         )}
@@ -201,18 +203,40 @@ function whoSaid({ count, names }: AnsweredView): string {
   return new Intl.ListFormat().format([...names, ...(nameless > 0 ? [`${nameless} with no name`] : [])]);
 }
 
-/** Whether you come, who else does, and who of them the author sees. */
+/** Whether you come, who else does, who of those invited did not say, and who sees your answer. */
 function Answers({ event, doing }: { event: EventView; doing: EventActions }) {
+  const { invited = [], waiting = [], warnings = [] } = event;
+  const silent = invited.filter((p) => waiting.includes(p.publicKey)).map(personName);
   return (
     <>
-      <AnswerButtons event={event} doing={doing} label="Are you coming?" />
+      <AnswerButtons event={event} doing={doing} label="Are you coming?">
+        {silent.length > 0 && <Meta>No answer yet: {new Intl.ListFormat("en").format(silent)}.</Meta>}
+      </AnswerButtons>
+      {warnings.map((warning) => (
+        <Status key={warning} kind="waits">
+          {warning}
+        </Status>
+      ))}
       {(event.item.mine || event.state === "coming") && <WhoSees event={event} />}
     </>
   );
 }
 
-/** Who of those who answer the author sees, when that is not everyone. */
+/** Who of those who answer the author sees, when that is not everyone, and who sees an answer to a private event. */
 export function WhoSees({ event: { item, readsYou } }: { event: Pick<EventView, "item" | "readsYou"> }) {
+  if (item.private !== undefined) {
+    const { leftOut } = item.private;
+    return (
+      <>
+        <Hint>Everyone invited sees your answer.</Hint>
+        {leftOut.length > 0 && (
+          <Status kind="waits">
+            You do not have the encryption key of everyone, so your answer leaves out: {readerNames(leftOut)}.
+          </Status>
+        )}
+      </>
+    );
+  }
   if (item.mine) return <Hint>You see only the answers of people you read.</Hint>;
   return readsYou ? null : <Hint>{authorOf(item)} does not read you, and will not see your answer.</Hint>;
 }

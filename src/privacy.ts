@@ -24,6 +24,11 @@ export const PRIVATE_WARNING =
 export const PRIVATE_IMAGES_NOTE =
   "An image in it is encrypted too. Anyone can see that the image is there, and roughly how large it is.";
 
+/** Shown after those two before a private event is signed: an answer is in the repository of whoever gave it. */
+export const EVENT_PEOPLE_NOTE =
+  "Everyone you invite sees who else is invited, who is coming, and where each of you publishes. " +
+  "Their computers read the repositories of the others, and that tells their hosts.";
+
 /** Shown before a vote is signed. Others keep proof of a vote on purpose: see the content skill. */
 /** Said when a motion is removed, and before. */
 export const MOTION_REMOVED = "The votes and results that people made on it stay in their repositories.";

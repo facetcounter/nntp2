@@ -36,6 +36,10 @@ the file is under "Publishing" in the [commands skill](../commands/SKILL.md).
    millisecond each when the clock is behind.
 7. Change a part through `changeOwnMemory`, which keeps the parts it does not
    know. No message may repeat a value from it.
+8. Take the memory of another computer only through `keepLaterMemory`, which
+   keeps the one with the later `saved`, whole. A publish seals the memory
+   anew, and that must not make it the later one: `beforeSeal` holds the time
+   it had, until `memoryArrived` says that the publish is on the host.
 
 ## The page
 

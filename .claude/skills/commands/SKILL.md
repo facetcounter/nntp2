@@ -245,6 +245,9 @@ What a command is called, what it takes and how it prints are in the
    commits a file inside one. See "The owner controls it" in the
    [content skill](../content/SKILL.md) and the
    [connections skill](../connections/SKILL.md).
+3. A command is a process of its own, and knows nothing of what a check or a
+   lookup of ghosts found in another. So `reply create` and `reaction create`
+   refuse a ghost's reply that the app can answer.
 
 ## Writing items
 
@@ -354,12 +357,13 @@ What a command is called, what it takes and how it prints are in the
    in git's author and committer variables. The user's own git name and
    email may be private, and the content repository is public. Identity is
    the public key.
-4. Never pull, merge or force in a publish. A push that fails leaves the
-   commit in place, and the message says to run
-   `nntp2 repository publish` again. When the host has commits that are not
-   here, that would fail each time, so it says to bring this computer up to
-   date first, with `BEHIND` in `src/own/host.ts`. What becomes of that commit is under
-   "Commits that were not pushed".
+4. Never run a pull, a merge or a rebase in a publish, and never force. A file
+   that differs from what is committed, as the memory does after any fetch,
+   stops each of them. A push that fails leaves the commit in place, and the
+   message says to run `nntp2 repository publish` again. When it failed
+   because the host has commits that are not here, the publish runs once more
+   by itself, and `take` in `src/own/host.ts` gets them. What becomes of that
+   commit is under "Commits that were not pushed".
 5. With the `branch` setting, refuse to publish from a checkout on any other
    branch. Switching it would mix an experiment with real content.
 6. Compare `shown` with the `hash` of the state inside `changing`, just before
@@ -394,9 +398,10 @@ What a command is called, what it takes and how it prints are in the
    nothing that waits sends the memory alone. A memory that has to stay as it
    is, because it is newer, does not open or is not signed by the user, stops no publish and is left out
    of it.
-13. Give the commands that bring this computer up to date with `pullCommands`
-   in `src/own/memory.ts`, and `PULL_LOSES` beside them. The memory differs from
-   what is committed after any fetch, and git refuses to pull over it.
+13. Never give the user git commands that get what another computer published.
+   A publish and a move get it themselves, so a message says to publish. Of
+   the two memories, `keepLaterMemory` in `src/own/memory.ts` keeps the one
+   that was saved later.
 
 ## Publishing to a static host
 
@@ -508,9 +513,13 @@ may be published, and nobody knows until the host is asked.
    refused.
 2. Treat a host that cannot be read as unknown. Commit, replace and discard
    nothing, and say why. Never guess from the error of a push.
-3. Refuse when the host has a commit that was never here: it came from another
-   computer. One that was here before, by `wasHere`, arrived after it was
-   replaced or discarded. What is new goes after it.
+3. A commit of the host that was never here came from another computer. Take
+   it with `take` in `src/own/host.ts`, inside `afterSent` or
+   `getPublished`, and nowhere else. It writes the files before it moves the
+   branch, so that one that is cut short never leaves what the other computer
+   published as something that this one removed. Refuse only when the two
+   share no commit. One that was here before, by `wasHere`, arrived after it
+   was replaced or discarded. What is new goes after it.
 4. Ask with `fetchOwnBranch`. It never moves the note of what `origin` has back
    to an older commit, because a commit that was there once was published. It
    has no sign-in, as any other reading.

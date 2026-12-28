@@ -85,7 +85,7 @@ export function EditOwn(props: { item: OwnItem; what: What; own: Owning; childre
       />
       {children}
       <LinkHint finder={finder} id={hint} />
-      <SameReaders of={item.private} what="edit" />
+      <SameReaders of={item.private} what={what === "event" ? "event" : "edit"} />
       <Actions>
         <Button type="submit" busy={own.saving} waiting="Saving…" disabled={!own.canSave}>
           Save

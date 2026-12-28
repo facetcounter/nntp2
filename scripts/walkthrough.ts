@@ -1451,6 +1451,7 @@ async function laterScenarios(
   await dateScenario(facet, brian, phil);
   await titleScenario(brian, phil);
   await privateImageScenario(facet, brian, phil, files.detailed);
+  await privateEventScenario(facet, brian, phil);
   await markScenario(facet, brian);
   await memoryScenario(facet, setUpAgain);
 }
@@ -2220,6 +2221,98 @@ async function privateImageScenario(facet: Page, brian: Page, phil: Page, pictur
   await brian.look();
   await brian.until(drawn(CHANGED), "the picture in the edited post");
   check("49 Brian still sees the picture after an edit", true);
+}
+
+/** Scenario 50. facetcounter-test follows both, Brian and Phil follow each other, and the three have the group of 32. */
+async function privateEventScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(50, "facetcounter-test invites Brian and Phil");
+  const PARTY = "A loaf for three";
+  const FORM = `${EVENTS}.querySelector("[data-testid=post-event]")`;
+  const says = (words: string) => `${event(PARTY)}?.innerText.includes(${js(words)})`;
+  const facetLine = await facet.share();
+  const [brianKey, philKey] = [(await brian.share()).key, (await phil.share()).key];
+  for (const [page, other] of [
+    [brian, "philLapsley"],
+    [phil, "brianKantor"],
+  ] as const) {
+    if (!(await page.eval<string[]>(CONNECTED)).includes("facetcounter-test")) await page.add(facetLine);
+    await page.press(`Details of ${other}`);
+    await page.press("Remove", DIALOG);
+    await page.press("Remove and publish", DIALOG);
+    await page.until(`!document.querySelector('[aria-label="Details of ${other}"]')`, `${other} to go`);
+    await page.profileOut();
+  }
+  await facet.fetchAll();
+
+  await facet.press("Messages");
+  await facet.click(
+    `[...document.querySelectorAll("nav[aria-label=Groups] li a")].find((a) => a.innerText.includes(" and "))`,
+    "the group of the three",
+  );
+  await facet.press("New event", GROUP);
+  await facet.until(`${option("Private", FORM)}?.checked`, "the box for a private event");
+  await facet.until(`${FORM}.querySelectorAll("input[type=checkbox]:checked").length === 2`, "both to be ticked");
+  check(
+    "50 the box says what everyone invited learns",
+    await facet.eval<boolean>(`${FORM}.innerText.includes("Everyone you invite sees who else is invited")`),
+  );
+  await facet.type(field("Title", EVENTS), PARTY);
+  await facet.setTime(field("Starts", EVENTS), inDays(13 - new Date().getDay(), "10:00"));
+  await facet.press("Publish event", FORM);
+  await facet.until(says("No answer yet"), "the event, and that nobody answered");
+  check(
+    "50 it names both of those who have not answered",
+    await facet.eval<boolean>(`/No answer yet: brian\\w* and phil\\w*\\./.test(${event(PARTY)}.innerText)`),
+  );
+  check("50 the event says that it is private", await facet.eval<boolean>(says("Private.")));
+  await facet.until(`${UNPUBLISHED}.includes("new a private item")`, "the event to publish");
+  check("50 the list does not say what it is", !(await facet.eval<string>(UNPUBLISHED)).includes(PARTY));
+  await facet.publish();
+
+  for (const [page, name] of [
+    [brian, "Yes"],
+    [phil, "Maybe"],
+  ] as const) {
+    await page.fetchAll();
+    await page.press("Events");
+    await page.until(says("Everyone invited sees your answer."), "the event");
+    await page.press(name, event(PARTY));
+    await page.until(`!!${event(PARTY)}?.querySelector("[aria-pressed=true]")`, `the answer ${js(name)}`);
+    await page.publish();
+  }
+  const both = `/Yes: brian[^.]*\\. Maybe: phil/.test(${event(PARTY)}?.innerText)`;
+  for (const page of [facet, brian, phil]) {
+    await page.fetchAll();
+    await page.until(both, "both answers");
+  }
+  check(
+    "50 Brian sees Phil's answer, by the name that facetcounter-test has for Phil",
+    await brian.eval<boolean>(says("(as facetcounter-test follows them)")),
+  );
+
+  await facet.press("Cancel event", event(PARTY));
+  await facet.press("Cancel event", DIALOG);
+  await facet.until(says("Cancelled"), "the event to be cancelled");
+  await facet.publish();
+  for (const page of [brian, phil]) {
+    await page.fetchAll();
+    await page.until(`${says("Cancelled")} && ${both}`, "the cancelled event, with the answers");
+  }
+  check("50 Brian and Phil see that it is cancelled, with both answers", true);
+  for (const [page, other] of [
+    [brian, philKey],
+    [phil, brianKey],
+  ] as const) {
+    // By the public key of whoever wrote each item, so that no name can hide one. An item that is missing has no key.
+    const authors = await page.eval<string[]>(
+      `fetch("/api/feed/show").then((r) => r.json()).then(({ threads, photos, offers }) => {
+        const all = [...photos, ...offers, ...threads];
+        for (const one of all) all.push(...(one.replies ?? []));
+        return all.flatMap((one) => one.item?.author ?? []);
+      })`,
+    );
+    check(`50 ${page.name} has posts, and none by the other`, authors.length > 0 && !authors.includes(other));
+  }
 }
 
 /** Scenario 52. facetcounter-test follows Brian, and has fetched something from them more than once. */

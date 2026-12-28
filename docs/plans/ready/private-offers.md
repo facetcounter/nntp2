@@ -1,7 +1,5 @@
 # Private offers
 
-After: private-events
-
 ## Goal
 
 An offer can be for a list of people that its author chooses. Only they can
@@ -17,15 +15,27 @@ otherwise complete, and its decisions stand.
 
 "Offers", "Events", "Answers" and "Private items" in the
 [format](../../format.md) say what each of these is, and
-[private-events](private-events.md) what a private event is and how it
+[private-events](../done/private-events.md) what a private event is and how it
 is written, read and shown. This plan says only what an offer adds. The format
 and the README change in the pull request that builds this, because they
 describe what is built.
 
-It waits for private-events because it uses its `member` rules, its private
-answers, `src/invited.ts` and the list of people in the page. Images in private
-items are built before that one, so a private offer can have them from the
-start.
+It uses what private-events built: its `member` rules, its private answers,
+`src/invited.ts` and the list of people in the page. Its answers and its lists
+are as follows, and an offer takes them as they are:
+
+1. `countingAnswers` in `src/answer.ts` is given the people of each private
+   event, and undefined for what is public. An offer gives its own there.
+2. `usePeople` and `ChoosePeople` in `app/web/` are the list of people.
+3. `envelopeOf` in `src/verbs/envelope.ts` takes what it is for, which its
+   refusals name.
+4. `sameReaders` in `src/verbs/readers.ts` has the keys of strangers from their
+   copies, for an answer, a reply and an edit of a reply.
+5. What a stranger answered is taken only while they are read for that event,
+   also when a group keeps their copy.
+
+Images in private items are built too, so a private offer can have them from
+the start.
 
 No new kind of encryption, key or label is added.
 
