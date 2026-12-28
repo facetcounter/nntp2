@@ -14,7 +14,7 @@ seldom, and what is being built next is on a branch of its own:
 3. [tag-list](../done/tag-list.md), which is built.
 4. [ghost-post-placeholder](../done/ghost-post-placeholder.md).
 5. [github-limit](../done/github-limit.md), as a clear message and no more.
-6. [encryption-explainers](encryption-explainers.md).
+6. [encryption-explainers](../done/encryption-explainers.md), which is built.
 7. [release-channels](release-channels.md), without which there is no
    release.
 8. [private-memory](../done/private-memory.md), then
@@ -26,8 +26,7 @@ seldom, and what is being built next is on a branch of its own:
    [try-connecting-hosts](try-connecting-hosts.md) with real accounts.
 2. The reviews in `docs/plans/reviews/`, and
    [crypto-review-trials](crypto-review-trials.md).
-3. Every issue in `docs/issues/open/`.
-4. [ethics](ethics.md), as far as saying on the day what nntp2 is for.
+3. [ethics](ethics.md), as far as saying on the day what nntp2 is for.
 
 ### After version 1
 
@@ -53,7 +52,9 @@ seldom, and what is being built next is on a branch of its own:
 10. [getting-users](getting-users.md): the front page, the write-up, and the
     test with someone who was not helped. It is pursued once there is a
     release.
-11. Every other plan in `docs/plans/todo/` that is not named above.
+11. Every issue in `docs/issues/open/`. A fix that is already being built
+    may still merge, as "The release" says.
+12. Every other plan in `docs/plans/todo/` that is not named above.
 
 ### The format
 

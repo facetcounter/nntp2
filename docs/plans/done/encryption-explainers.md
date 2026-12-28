@@ -8,7 +8,7 @@ reset, what a private post hides and what it does not.
 
 The facts are in the
 [keys-and-encryption skill](../../../.claude/skills/keys-and-encryption/SKILL.md)
-and in [private-posts](../done/private-posts.md), written for someone who
+and in [private-posts](private-posts.md), written for someone who
 builds it. These are for someone who uses it.
 
 A first list, each tied to what the user meets:
@@ -23,10 +23,10 @@ A first list, each tied to what the user meets:
 | Choosing who can read a private post | Encrypting once with a random key, and that key once for each reader |
 | The app says whom the author says a private post is for | Slots have no names on them, so who else can read it is the author's word |
 | Upgrading old private posts keeps their readers | The same content key, with a new salt, so the slots stay as they are |
-| Choosing different readers from now on: [group-keys](group-keys.md) | A new key locks what comes next, and nothing takes back what they could read |
+| Choosing different readers from now on: [group-keys](../todo/group-keys.md) | A new key locks what comes next, and nothing takes back what they could read |
 | Others can see that a private post exists, when, and how large | What encryption hides and what it leaves in view |
 | Someone must sign their profile again before you can choose them | A separate key for encryption, published in the profile |
-| A vote is for good, and people sign the result: [group-votes](../done/group-votes.md) | A signature proves what someone voted, and not when |
+| A vote is for good, and people sign the result: [group-votes](group-votes.md) | A signature proves what someone voted, and not when |
 
 The one about votes has to say what can be cheated, and whether it shows:
 
@@ -51,7 +51,7 @@ explanation for each thing a user does, and `site/cryptography-more.html`
 shows them. The overview has three more, as steps to work through, in
 `site/Keys.tsx`. `site/flows.html` has six as diagrams, with a step for
 each thing an author or a reader does:
-[encryption-diagrams](../done/encryption-diagrams.md). Nothing is in the app
+[encryption-diagrams](encryption-diagrams.md). Nothing is in the app
 yet.
 
 ## Open questions
@@ -64,6 +64,27 @@ yet.
    explainer is worse than none, because the user decides what to trust
    from it.
 4. Whether they are translated with the rest of the app:
-   [localization](localization.md).
+   [localization](../todo/localization.md).
 5. Whether the ones about signing are written now, and the ones about
    private posts with that feature.
+
+## Result
+
+The explainers are on the site, and the user decided on 2026-12-28 that this
+finishes them for version 1.
+
+1. `site/contexts.ts` holds one explanation for each thing a user does, and
+   `site/cryptography-more.html` shows them.
+2. `site/Keys.tsx` has three more, as steps to work through, on
+   `site/cryptography.html`.
+3. `site/flows.html` has six as diagrams:
+   [encryption-diagrams](encryption-diagrams.md).
+
+What differs from the plan:
+
+1. Nothing is shown in the app. The first open question is left to
+   [explainers-in-the-app](../todo/explainers-in-the-app.md).
+2. The second open question is answered for the site: each has the length
+   its page gives it, and six have a diagram.
+3. The third, fourth and fifth open questions were not answered. The ones
+   about signing and the ones about private posts are both written.

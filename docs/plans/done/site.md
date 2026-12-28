@@ -27,7 +27,7 @@ same things for a reader who installs nothing.
    key made and a post signed in the page. Then a breakdown by what the
    user is doing: for each action, which key is used, by whom, what it
    proves and what it does not. It is the first form of
-   [encryption-explainers](../todo/encryption-explainers.md), as pages.
+   [encryption-explainers](encryption-explainers.md), as pages.
 3. **Groups and community**, `site/groups.html`. Group conversations, votes,
    reputation and shared authority, from their plans and stubs. None of it
    is built, and the page says so in its first paragraph.

@@ -261,7 +261,7 @@ What this does not protect against, and the app says where it matters:
 3. Voting inside a chat.
 4. Changing a vote.
 5. Anything more against a late vote or one that was left out. What can be done
-   unseen is in [encryption-explainers](../todo/encryption-explainers.md), for
+   unseen is in [encryption-explainers](encryption-explainers.md), for
    when that is written.
 
 ## Steps
