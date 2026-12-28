@@ -40,23 +40,32 @@ const TOOLS = ["mise.toml", "install/Brewfile"];
 
 /** What is checked out at `root`, and what is new at `origin` as last fetched. Reads only the disk. */
 export async function appState(root: string): Promise<AppState> {
-  const none = { root, shell: shellHere(), updates: [], commands: [] };
+  const version = versionOf(root);
+  const none = { root, shell: shellHere(), updates: [], commands: [], ...(version === undefined ? {} : { version }) };
   if (!isRepository(root)) {
     return { ...none, blocked: "This copy of nntp2 was not made with git, so it cannot be updated from here." };
   }
   const head = commitAt(root, "HEAD");
+  const branch = currentBranch(root);
   const origin = remoteUrl(root);
   const checkedAt = await lastFetchOf(root);
   const latest = origin === undefined ? undefined : commitAt(root, ORIGIN_MAIN);
   const isNew = head !== undefined && latest !== undefined && !isAhead(root, latest.commit, head.commit);
   return {
     ...none,
+    ...(branch === undefined || branch === "main" ? {} : { branch }),
     ...(origin === undefined ? {} : { origin: withoutPassword(origin) }),
     ...(head === undefined ? {} : { commit: head.commit, date: head.date }),
     ...(checkedAt === undefined ? {} : { checkedAt }),
     ...(isNew ? { updates: commitsBetween(root, head.commit, latest.commit), target: latest.commit } : {}),
     ...whyBlocked(root, origin, head?.commit, latest?.commit),
   };
+}
+
+/** The number in `package.json`, which is there also when the code is not in a git repository. */
+function versionOf(root: string): string | undefined {
+  const file = read(path.join(root, "package.json"));
+  return file === undefined ? undefined : (JSON.parse(file.toString()) as { version?: string }).version;
 }
 
 /** What stops an update of `root` from `head` to `latest`, if anything does. */

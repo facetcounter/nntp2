@@ -133,6 +133,10 @@ changed and where it comes from. "Update now" gets it, installs what it needs
 and starts the app again. Your posts, your key and your connections are not
 touched. "Check for updates" looks without a fetch.
 
+The version and its date are at the bottom left. A small change can come
+without a new number, so the date tells two copies apart. A copy that is on
+another branch than `main` has the name of the branch there too.
+
 The app updates only a copy that is on `main` with nothing changed in it, and
 only ever forward. Otherwise it says why it will not, and has "How to update"
 in place of "Update". A version that needs other tools, such as a newer Node,
@@ -1870,8 +1874,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     `file remove` deletes one of
     yours that no post uses. It refuses while a post that cannot be read could
     be the one that uses it: remove that post first.
-19. `app show` says which commit of nntp2 is checked out and which are new at
-    its `origin`, as far as the last check knows. It uses no network.
+19. `app show` gives the version of nntp2, the branch when it is not `main`,
+    which commit is checked out and which are new at its `origin`, as far as the last check knows. It uses no network.
     `app check` fetches `main` from `origin`, and changes no file.
     `app update` lists the new commits, asks, and moves `main` forward to the
     newest of those it listed, and to nothing newer. With `--yes` it does not

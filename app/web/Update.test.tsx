@@ -17,9 +17,9 @@ async function open(app: AppState) {
 }
 const press = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 
-test("with nothing new it says how old the code is, and looks when asked", async () => {
+test("with nothing new it says which version this is and how old, and looks when asked", async () => {
   const { user, box, said } = await open(appState({ blocked: "This copy is on the branch try-1." }));
-  expect(said()).toBe(`Version of ${new Date(MONDAY).toLocaleDateString()}`);
+  expect(said()).toBe(`Version 1.2.3, ${new Date(MONDAY).toLocaleDateString()}.`);
   expect(box.textContent, "there is nothing to be kept from").not.toContain("try-1");
 
   vi.mocked(api.checkApp).mockRejectedValueOnce(new Error("no answer"));
@@ -38,8 +38,8 @@ test("with nothing new it says how old the code is, and looks when asked", async
 
 test("a copy that does not follow main is offered nothing, and says why when asked", async () => {
   const blocked = "This copy is on the branch try-1.";
-  const { user, said } = await open(outdated({ blocked, apart: true }));
-  expect(said()).toMatch(/^Version of /);
+  const { user, said } = await open(outdated({ blocked, apart: true, branch: "try-1" }));
+  expect(said()).toMatch(/^Version 1\.2\.3 on try-1, /);
   expect(screen.queryByRole("button", { name: "How to update" })).toBeNull();
   vi.mocked(api.checkApp).mockResolvedValue(outdated({ blocked, apart: true }));
   await user.click(press("Check for updates"));
