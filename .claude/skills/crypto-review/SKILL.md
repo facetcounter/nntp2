@@ -39,7 +39,7 @@ this skill says otherwise.
    the code promises.
 2. Write down who could attack, what each of them has, and what is promised
    against each. Start from "The threat model" in
-   [private-posts-review](../../../plans/reviews/private-posts-review.md), and
+   [private-posts-review](../../../docs/plans/reviews/private-posts-review.md), and
    add whoever the change brings in. Measure every answer against that list.
 3. Review in a session that did not write the code, for the reason that
    adversarial-review gives in rule 4 of "Before you look".

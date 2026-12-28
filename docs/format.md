@@ -1366,7 +1366,7 @@ Rules for the author's tools:
    notice, and takes the one that is there. Whoever can write to the repository
    can put back an earlier memory in this way, and can neither read nor make
    one. They can also take the memory away: a new process that finds none starts
-   an empty one, and says nothing. [signed-index](../plans/todo/signed-index.md) is about
+   an empty one, and says nothing. [signed-index](docs/plans/todo/signed-index.md) is about
    closing that.
 4. Never open one that the user did not sign. Do not write over a file that you
    cannot use, whether or not they signed it: when they did and its `nntp2` is
@@ -1548,8 +1548,8 @@ everything it does have, including responses to a missing item.
    Publishing without one is not supported.
 2. **What private items give away.** That one exists, when, its size and how
    many can read it. Hiding more of that is the subject of
-   [signal](../plans/todo/signal.md), and sending to a large group without a
-   slot for each person is [group keys](../plans/todo/group-keys.md). Images
+   [signal](docs/plans/todo/signal.md), and sending to a large group without a
+   slot for each person is [group keys](docs/plans/todo/group-keys.md). Images
    in private items are not defined either.
 3. **Pinning exact content.** A version number does not prove the content is
    unchanged. A reference could also carry a hash of the version it was

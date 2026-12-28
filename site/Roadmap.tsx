@@ -1,4 +1,4 @@
-/** The roadmap page: every plan in `plans/`, under headings, with a filter. */
+/** The roadmap page: every plan in `docs/plans/`, under headings, with a filter. */
 import { useState } from "react";
 import plans from "virtual:plans";
 import { REPO, Ticks } from "./common.tsx";
