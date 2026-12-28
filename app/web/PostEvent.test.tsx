@@ -1,9 +1,22 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
+import { EVENT_PEOPLE_NOTE, PRIVATE_IMAGES_NOTE, PRIVATE_WARNING } from "../../src/privacy.ts";
 import { api } from "./api.ts";
 import { utcOf, zoneNote } from "./localTime.ts";
 import { PostEvent } from "./PostEvent.tsx";
-import { expectAccessible, jpeg, serve, show, signed } from "./testing.tsx";
+import {
+  BRIAN,
+  connection,
+  connections,
+  expectAccessible,
+  jpeg,
+  PHIL,
+  profileOf,
+  serve,
+  show,
+  signed,
+  status,
+} from "./testing.tsx";
 import { eventsTagged, PAGES } from "./usePage.ts";
 
 vi.mock("./api.ts");
@@ -85,4 +98,48 @@ test("no title, no start, a start in the past and an end before the start are ea
   await user.click(send());
   await waitFor(() => expect(api.event).toHaveBeenCalledOnce());
   expect(vi.mocked(api.event).mock.lastCall![0]).not.toHaveProperty("ends");
+});
+
+const radio = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name });
+const person = (name: string) => screen.findByRole<HTMLInputElement>("checkbox", { name });
+const phil = connection(PHIL, "phil", { profile: profileOf(PHIL) });
+
+test("a private event is for the people who are ticked, with the warnings, and is public again after it", async () => {
+  serve({ connections: connections([phil, connection(BRIAN, "brian", { profile: profileOf(BRIAN, []) })]) });
+  const { user, container } = show(<PostEvent onPosted={vi.fn()} />);
+  expect(radio("Public").checked).toBe(true);
+  expect(screen.queryByText(EVENT_PEOPLE_NOTE)).toBeNull();
+  expect(screen.getByRole("button", { name: "Link to an item" })).toBeDefined();
+  await user.type(title(), "Shaping a loaf");
+  choose(starts(), "2999-01-09T10:00");
+  await user.click(radio("Private"));
+  expect(screen.getByText(`${PRIVATE_WARNING} ${PRIVATE_IMAGES_NOTE}`)).toBeDefined();
+  expect(screen.getByText(EVENT_PEOPLE_NOTE)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Link to an item" })).toBeNull();
+  expect(send().disabled, "nobody is ticked").toBe(true);
+  const brian = await person("brian");
+  expect(brian.disabled).toBe(true);
+  expect(document.getElementById(brian.getAttribute("aria-describedby")!)!.textContent).toMatch(
+    /^brian has to add you/,
+  );
+  await user.click(await person("phil"));
+  expect(send().disabled).toBe(false);
+  await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, jpeg());
+  expect(await screen.findByText(/^In a private event, an image over/)).toBeDefined();
+  await expectAccessible(container);
+  await user.click(send());
+  await waitFor(() => expect(api.event).toHaveBeenCalledOnce());
+  expect(vi.mocked(api.event).mock.lastCall![0]).toMatchObject({ title: "Shaping a loaf", with: [PHIL] });
+  await waitFor(() => expect(radio("Public").checked).toBe(true));
+  await user.click(radio("Private"));
+  expect((await person("phil")).checked).toBe(false);
+});
+
+test("someone with no connection and no key of their own is told what to do", async () => {
+  const profile = Object.fromEntries(Object.entries(status().profile!).filter(([name]) => name !== "encryptKey"));
+  serve({ status: status({ profile: profile as unknown as NonNullable<ReturnType<typeof status>["profile"]> }) });
+  const { user } = show(<PostEvent onPosted={vi.fn()} />);
+  await user.click(radio("Private"));
+  expect(await screen.findByText("You need a connection to invite. Add one first.")).toBeDefined();
+  expect(await screen.findByText(/^No one can answer you privately until you/)).toBeDefined();
 });

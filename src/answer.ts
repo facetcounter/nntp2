@@ -67,8 +67,10 @@ interface Given {
  * latest version of each answer, and `takes` gives the words that a piece of
  * content can be answered with: none for what takes no answer. An answer with
  * another of the words we know is treated as missing, so an earlier one with a
- * right word still counts. So is a private one, as all that takes answers is
- * public. Of two by one person to one piece of content, the one that was made
+ * right word still counts. `peopleOf` gives the people of a private event, and
+ * undefined for what is public. An answer to a private event is private and by
+ * one of them, and one to anything public is public. Any other is treated as
+ * missing too. Of two by one person to one piece of content, the one that was made
  * later counts, and between two of one moment the one whose id sorts last.
  *
  * The one given may hold a word we do not know: that person took back what
@@ -77,6 +79,7 @@ interface Given {
 export function countingAnswers<T extends Given>(
   latest: Iterable<T>,
   takes: (target: string) => readonly AnswerWord[],
+  peopleOf: (target: string) => ReadonlySet<string> | undefined,
 ): Map<string, Map<string, T>> {
   const all = new Map<string, Map<string, T>>();
   for (const answer of latest) {
@@ -84,7 +87,10 @@ export function countingAnswers<T extends Given>(
     const target = `${to.author}/${to.id}`;
     const words = takes(target);
     const word = knownAnswer(answerWord(answer));
-    if (answer.to !== undefined || words.length === 0 || (word !== undefined && !words.includes(word))) continue;
+    if (words.length === 0 || (word !== undefined && !words.includes(word))) continue;
+    const people = peopleOf(target);
+    if ((answer.to !== undefined) !== (people !== undefined)) continue;
+    if (people !== undefined && !people.has(answer.key.author)) continue;
     const by = all.get(target) ?? new Map<string, T>();
     all.set(target, by);
     const before = by.get(answer.key.author);

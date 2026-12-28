@@ -600,7 +600,9 @@ documents said in December 2026.
 
 A private post is for the connections you choose, or for nobody but you. It is
 encrypted on your machine, and only they and you can open it. Replies,
-reactions and edits to it are private too, for the same people.
+reactions and edits to it are private too, for the same people. So are the
+answers to a private event, and anyone can see that small private items follow
+it, but not that they are answers.
 
 What "private" does not do:
 
@@ -933,10 +935,17 @@ An event says that something happens at a time, and asks who is coming.
    passed, so that the people who answered see it.
 6. **Nothing limits how many come.** Someone with room for six says so in
    the words.
-7. **A private event will be for a list of people**, as a group of messages
-   is: only they see it, and only they see who is coming. That is a
-   [plan](docs/plans/ready/private-events.md) so far, and an event is public until
-   it is built.
+7. **A private event is for the people you choose**, as a group of messages
+   is. Only they see it, and only they see who is coming. You can invite people
+   you follow who follow you. They need not follow each other: each of them sees
+   the answers and the replies of all, and none of the others' posts. So
+   everyone invited learns who else is and where each of them publishes, and
+   their computers read the others until 30 days after the event is over. After
+   that you no longer see what people you do not follow wrote there. Replies
+   by you and your connections stay, under a line that says what is missing: each
+   says, sealed inside, which event it is under. One from an nntp2 that is too old
+   to say so is then among the posts. Who is
+   invited is fixed when you write it. Other people are another event.
 
 "Events" and "Answers" in the [format](docs/format.md#events) have the rules.
 
@@ -1303,6 +1312,8 @@ src/copies.ts    making, updating, reading and deleting a copy of someone you do
 src/moving.ts    what the command and the app both say while you move to another address
 src/ghosts.ts    the people your connections answer, what is known about them, and looking for their missing replies (Node only)
 src/groups.ts    your groups, and reading the people in them whom you do not follow (Node only)
+src/underevents.ts what is under a private event, also where something in between is not here
+src/invited.ts   the people invited to private events whom you do not follow, and what to take from their copies (Node only)
 src/feed.ts      builds the feed from verified items: threads, placeholders, reactions, acknowledgements, trust marks, names
 src/search.ts    finds what matches some words in the feed and the groups, and keeps nothing
 src/acknowledgement.ts the rules of an acknowledgement and a confirmation, for the writer and the reader
@@ -1449,6 +1460,7 @@ nntp2 event create --title <t> --when <time> [--ends <time>] [-m <text>] [--imag
                                                sign an event, and ask who is coming
 nntp2 event create --offer <content> --when <time> [--title <t>] [--ends <time>] [-m <text>] [--image <file> --alt <description>]...
                                                the same, attached to an offer of yours to teach
+nntp2 event create ... --with <who>...         the same, private, for the connections you name
 nntp2 event cancel <content>                   call off an event of yours
 nntp2 event list [--tag <tag>] [--past]        list the events of you and your connections, the soonest first
 nntp2 answer create <ref> interested           say that you are interested in an offer to help or to teach
@@ -1687,11 +1699,18 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    and an encrypted image "a private file".
 7. `reply create` works as `post create` does, with one `ref` header for
    `<ref>` and no title. `<ref>` is `<public key>/<contentid>`, or with
-   `/<version>` for one version. The item it names does not have to be on
-   this machine. A reply or a reaction to a private post is private, for the
+   `/<version>` for one version. The item it names has to be here: in your own
+   repository, in the copy of a connection or of someone in a group or an event
+   of yours, or found by a check or a lookup of ghosts in the same process. A version has to
+   be here too, when you give one. What
+   is not here may have been private, and nntp2 cannot tell, so `reply create`
+   and `reaction create` refuse it and write nothing. Fetch, or follow its
+   author and fetch. A reply or a reaction to a private post is private, for the
    same people, and cannot be made public. It names anyone it has to leave out
-   because you do not have their encryption key, which you get only from the
-   profile of a connection of yours.
+   because you do not have their encryption key. You get one from the profile of
+   a connection of yours, and for a private event and what is under it, also
+   from the copy of someone invited to it whom you do not follow. A reply or a
+   reaction under a private event also says, sealed inside, which event that is.
 8. `reaction create` signs a reaction, an item whose body is one emoji, as
    "Reactions" in the [format](docs/format.md) defines it. If you already
    have that emoji on that content, in any version, it writes nothing.
@@ -1970,6 +1989,21 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     way and its key. `--past` adds those that are past, the latest first.
     `answer create <ref> yes`, `no` or `maybe` works on an event that is in
     your copies, also your own, until it is past or cancelled.
+
+    `--with`, once for each person, makes the event private, for connections by
+    the name or public key that `connection list` shows. Each has to follow you
+    back and have an encryption key, or the command refuses and says who does
+    not. It prints what a private event does not protect, and what everyone
+    invited learns, before it signs, unless you pass `--json`. `--with` and
+    `--offer` do not go together: an event of an offer is public. `event list`
+    says who a private event is for and who has not answered. An answer to one
+    is private, for the same people. Without the encryption key of one of them
+    it leaves them out and says so: fetch, and answer again. `item edit` and
+    `event cancel` are for the same people as the event and leave nobody out.
+    They refuse when a key is missing, and say whose. `group pull` reads the
+    people invited whom you do not follow, after those in your groups and within
+    the same 100, until 30 days after the event is over. The soonest event comes
+    first.
 26. `event create --offer <content>` signs an event of an offer, and takes the
     title of the offer when you give none. The offer has to be your own, to
     teach, available and not ended. `event list` prints the title of the offer
@@ -2251,7 +2285,10 @@ The feed:
    beside a connection's name opens, and not in the feed. See
    [Ghosts](#ghosts).
 4. Under every item and placeholder are its reactions, each an emoji and a
-   count, with yours marked. Pressing one adds or takes back yours. "React"
+   count, with yours marked. Pressing one adds or takes back yours. A
+   placeholder has no "React" and no "Reply", and there you can only take back
+   a reaction of yours. The same holds for what a ghost wrote on the page of
+   ghosts. "React"
    beside them opens a box with 👍 ❤️ 😂 🎉 😮 😢 to add, and "More emoji" there
    shows every emoji, which can be searched. That picker is
    [emoji-picker-element](https://github.com/nolanlawson/emoji-picker-element),
@@ -2425,7 +2462,10 @@ The page of events, which the tab "Events" opens:
 
 1. At its top is the box for a new event: a title, when it starts, when it ends
    if you like, more words, and up to four images. Under "Starts" it says which
-   time zone the times are in. What is wrong is said beside its field.
+   time zone the times are in. What is wrong is said beside its field. It is
+   "Public" until you choose "Private", which lists the same people as "New
+   message" does, with why someone cannot be invited. It says what a private event does not protect and what
+   everyone invited learns.
 2. Under the box are the events of you and your connections, the soonest first.
    Choosing a connection at the side shows only their events. A tag in an event
    or in a reply to one leads to the events that have it, under "Events tagged
@@ -2439,7 +2479,9 @@ The page of events, which the tab "Events" opens:
    one you chose is pressed. Another takes its place, and pressing it again
    takes it back. Beside them is who answered what, among the people you read.
    When the author does not read you, it says that they will not see your
-   answer.
+   answer. A private event says who it is for, who has not answered, and that
+   everyone invited sees your answer. Someone invited who could not be read is a
+   warning on it.
 5. "Message Phil" on Phil's event opens your chat with Phil, as on an offer.
 6. Your own event has "Edit", which changes its title, its words and, until it
    is past, its end, and "Remove". It has "Cancel event" too, which asks first. The event then
@@ -2470,13 +2512,16 @@ The page of messages:
 4. Beside someone you do not follow is "Add connection", with their address and
    public key filled in.
 5. "Stop reading" asks first, and says that the others are not told. "Read it
-   again" undoes it.
+   again" undoes it. "New event" beside it opens the box for a private event,
+   with everyone in the group ticked who can be invited, and names the others.
+   An event that you were writing there stays as it was.
 6. The heading of a group is its title, or its people, and is a button. It opens
    a box in its place. Return sends what is in it as the new title, and Escape
    or leaving the box sends nothing. A change of the title is a line among the
    messages, such as "brianKantor changed the group's title to: Bike trip".
    Yours has "Remove" and no "Edit".
-7. "Fetch" reads your connections and then the others in your groups. The box
+7. "Fetch" reads your connections, and then the others in your groups and in
+   your private events. The box
    at the foot of the left column says how many messages came, if you had opened
    the page of messages or searched before. A person who cannot be read is a warning on the
    group, and the messages of the others still show.

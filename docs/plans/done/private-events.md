@@ -21,7 +21,7 @@ answer or a reply to one, is sealed as every private item is.
 The user decided these. 4 to 12 are from 2026-12-27.
 
 1. The list is fixed when the event is written, as the people of a group of
-   [messages](../done/group-messages.md) are. Another list is another event.
+   [messages](group-messages.md) are. Another list is another event.
 2. The answers are private too, for the same people.
 3. Everyone on the list sees the answers of everyone else on it, also of
    those they do not follow, as in a group.
@@ -30,7 +30,7 @@ The user decided these. 4 to 12 are from 2026-12-27.
    not updated then shows it as a private post, and the rules, the state and
    the tab of an event stay as they are.
 5. The author can invite only people they follow who follow them back, as for
-   a [vote](../done/group-votes.md). This holds also when there is a group with
+   a [vote](group-votes.md). This holds also when there is a group with
    exactly these people. To a person, events and votes then work alike.
 6. It shows among the events only, with a line that says who it is for.
 7. The page of a group has "New event", which opens the box for an event with
@@ -38,7 +38,7 @@ The user decided these. 4 to 12 are from 2026-12-27.
 8. Everyone invited learns who else is, and where each of them publishes. The
    app says so before the event is signed. Decision 3 needs it: an answer is in
    the repository of whoever gave it.
-9. A private event can have images, which [private-images](../done/private-images.md)
+9. A private event can have images, which [private-images](private-images.md)
    built for posts.
 10. An event of an offer is always public, as now. `private-offers` decides
     what an offer for a list of people does with its events.
@@ -254,7 +254,7 @@ people who all answer, that is about 0.5 MB across their repositories.
    follow, and saying before a vote is started what the voters learn of each
    other. That is [voter-names](../todo/voter-names.md).
 7. A mark on the tab for an answer or a reply by a stranger.
-   [tab-update-marks](../done/tab-update-marks.md) goes by the fetches of connections,
+   [tab-update-marks](tab-update-marks.md) goes by the fetches of connections,
    so it marks what connections wrote and nothing else.
 
 ## Steps
@@ -355,7 +355,7 @@ people who all answer, that is about 0.5 MB across their repositories.
    answer, and facetcounter-test cancels it.
    `docs/accessibility.md`: inviting people with the keyboard alone.
 7. `site/verbs.ts`: `event create` and `answer create`.
-8. [private-offers](private-offers.md): what was decided here about
+8. [private-offers](../ready/private-offers.md): what was decided here about
    answers and lists.
 
 ## Done when
@@ -370,3 +370,48 @@ people who all answer, that is about 0.5 MB across their repositories.
 4. `nntp2 event create --with brianKantor --with philLapsley` does the same as
    the box, and `nntp2 event list` shows who has not answered.
 5. `npm run check` passes.
+
+## Result
+
+Built as planned, on the branch `private-events`. There is no new value for
+`nntp2` and no changeset.
+
+| Part | Files |
+|------|-------|
+| The rules | `src/message.ts`, `src/events.ts`, `src/item.ts`, `src/answer.ts` |
+| Writing | `src/own/items.ts`, `src/verbs/event.ts`, `src/verbs/answer.ts`, `src/verbs/item.ts`, `src/verbs/envelope.ts`, `src/verbs/readers.ts`, `src/verbs/group.ts`, `src/verbs/message.ts`, `src/privacy.ts` |
+| Reading the people | `src/invited.ts`, `src/groups.ts` |
+| What is under an event | `src/underevents.ts`, `app/web/Thread.tsx`, `app/web/Respond.tsx` |
+| The feed | `src/feed.ts`, `src/verbs/feed.ts`, `src/views.ts` |
+| The command | `src/cli.ts` |
+| The page | `app/web/usePeople.ts`, `app/web/PostEvent.tsx`, `app/web/usePostEvent.ts`, `app/web/Events.tsx`, `app/web/Readers.tsx`, `app/web/Group.tsx`, `app/web/usePage.ts`, `app/web/Own.tsx` |
+| Tests | `test/invited.test.ts`, the tests beside the files of the page, and scenario 50 of the walkthrough |
+
+What differs from the plan, or that it left open:
+
+1. What a stranger wrote about an event is taken only while the event is read,
+   until 30 days after it is over, also when a group keeps their copy. Everyone
+   invited would otherwise see other answers.
+2. `invited` in the feed has the author too, for everyone but the author, so
+   that "No answer yet" can name them.
+3. When something is written in the box already, "New event" on a group leaves
+   all of it, also who it is for, and says to publish or empty it first. "New
+   message" does the same for a draft.
+4. The plan did not say what becomes of a reply under the reply of someone the
+   user does not follow, once their copy is gone. It stays under the event, below
+   a placeholder. For that a private reply or reaction under an event names the
+   event in a `thread` sealed inside, which the format did not allow before.
+   `src/underevents.ts` checks it. A reply that names an event that is not here is in no
+   list, and one without the header is among the posts. No new format version:
+   the first nntp2 with private posts and the one before this both open such a
+   reply and ignore the header.
+5. `src/search.ts` and `app/web/useEvents.ts` needed no change.
+6. `reply create` and `reaction create` refuse whatever is not here, public or
+   not: it can have been private, and the answer would be public. A placeholder
+   has no "Reply" and no "React".
+   This stops four things that people could do before: answering what is under a
+   placeholder, a ghost's post on the page of ghosts, a ghost's reply with the
+   command, and a `ref` that was not fetched yet. The user decided on 2026-12-28
+   that this is right: "those are all good places to block responding". What is left
+   of the rule is in [have-the-thing](../ready/have-the-thing.md).
+7. Scenario 50 was written and not run with this branch.

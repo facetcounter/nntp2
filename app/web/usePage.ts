@@ -124,6 +124,21 @@ function eventTagOf(hash: string): string | undefined {
   return isTag(tag) ? tag : undefined;
 }
 
+/** The address that opens the box for a private event with the people of one group ticked. `id` is the group's own. */
+export const eventWith = (id: string): string => `${PAGES.events}/with/${id}`;
+
+const EVENT_WITH = /^#\/events\/with\/([0-9a-f]{64})$/;
+
+/** The id of the group that the link to the page of events was for. */
+export const useAskedToInvite = (): string | undefined => EVENT_WITH.exec(useHash())?.[1];
+
+/** Takes that out of the address, as `takeAsked` does, and returns whether it was still there. */
+export function takeInvite(id: string): boolean {
+  if (location.hash !== eventWith(id)) return false;
+  location.replace(PAGES.events);
+  return true;
+}
+
 /** The address of one item, `<public key>/<contentid>`, where it is among the others. */
 export const itemPage = (ref: string): string => `#/item/${ref}`;
 
@@ -170,7 +185,7 @@ export function usePage(): Page {
   if (tagOf(hash) !== undefined) return "tag";
   if (photoTagOf(hash) !== undefined) return "photos";
   if (offersOf(hash) !== undefined) return "offers";
-  if (eventTagOf(hash) !== undefined) return "events";
+  if (eventTagOf(hash) !== undefined || EVENT_WITH.test(hash)) return "events";
   if (wordsOf(hash) !== undefined) return "search";
   if (ITEM.test(hash)) return "item";
   if (ASKED.test(hash)) return "connections";

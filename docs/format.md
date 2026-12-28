@@ -134,7 +134,7 @@ The body.
 | `type`    | 1     | Media type of the body. `application/x-nntp2-reaction` for a reaction, `application/x-nntp2-answer` for an answer, `application/x-nntp2-ack` for an acknowledgement, `application/x-nntp2-trustmark` for a trust mark, and `application/x-nntp2-private` for a private item. `application/x-nntp2-message`, for a message, occurs only inside a private item. `application/x-nntp2-motion`, `application/x-nntp2-vote` and `application/x-nntp2-result` are under "Votes". |
 | `title`   | 0–1   | Display title.                                           |
 | `ref`     | 0+    | An item this one responds to.                            |
-| `thread`  | 0–1   | The post that started the thread this response is in: `<public key>/<contentid>`. See "Threads". |
+| `thread`  | 0–1   | The post that started the thread this response is in: `<public key>/<contentid>`. Inside a private item, the private event it is under. See "Threads". |
 | `file`    | 0–4   | An image this item may show: `<sha256>.<ext>`. See "Files". Inside a private item it has another form, as "Sealed files" says. |
 | `tag`     | 0–8   | A topic the author puts this item under. See "Tags". |
 | `feed`    | 0–1   | `photos` on a photo, `offers` on an offer, `events` on an event. See "Photos", "Offers" and "Events". |
@@ -178,21 +178,46 @@ Rules for writers:
 2. A response to any other response copies the `thread` of what it answers, as
    the writer has it. With none to copy, it has none.
 3. An edit keeps it, as it keeps each `ref`.
-4. A private item never has it, neither in its file nor sealed inside. It would
-   show which thread a private response is in.
+4. A private item never has it in its file. It would show which thread a private
+   response is in.
+5. A private reply or reaction under a private event, at any depth, names that
+   event in a `thread` sealed inside, when everyone who can read the response is
+   among the people of the event. It is allowed there because only they can open
+   it, and they have the event. It is needed because someone who is invited can
+   lack what the response answers: the author may be a person they do not follow.
+   Nothing else would say where the response belongs. When the event is not
+   here, copy the `thread` sealed in what you answer, if it has one: nobody
+   without the event can check it, and the branch stays together.
+6. No other private item has a `thread` inside: not a response under a private
+   post, not an answer, and not an acknowledgement, a trust mark, a message, a
+   vote or a result.
 
 Rules for readers:
 
 1. Ignore it when it is malformed, when there are several, when the item has
    no `ref`, and on a reaction, an answer, an acknowledgement, a trust mark, a
-   message, a vote, a result and a private item. None of these makes the item
-   invalid.
+   message, a vote and a result. Ignore one in the file of a private item, and
+   use one sealed inside only as rules 4 to 6 say. None of these makes the
+   item invalid.
 2. Use it only while the chain of `ref` headers from the response to a post
    has a gap. Where the chain is whole, the chain decides. The chain ends at an
    event of an offer, as it does at a post.
 3. It lets a reader place a response under a post when the item it answers is
    missing, such as a reply by someone the reader does not follow. Two
    responses to one missing item that name different posts place neither.
+4. One sealed inside a private reply or reaction names a private event. Use it
+   only when what the response answers is missing, or is here and does not open
+   for the user. When that is here and opens, it decides. Take it only when the event is here, and the author of the
+   response and everyone in its `to` are among the people of the event: the
+   header is the author's claim. The response then goes under the event, below a
+   placeholder for what is missing. Ignore a claim that fails this. A claim
+   never gives an answer a reader that the item answered does not have, and never
+   decides who gets an edit by someone else.
+5. When the event that it names is missing too, show the response in no list of
+   posts, with whatever is under it. It is about an event, and nothing here says
+   which.
+6. A private response with no `thread` inside may come from a tool older than this
+   rule, also under a private event. Do not guess which event it is under.
 
 ### Tags
 
@@ -446,7 +471,8 @@ same way, with no `sig` line:
 | `type`, `title`, `ref`, `tag` | as for an item | As for an item. |
 | `file`  | 0–4   | An encrypted image this item may show: `<sha256>.sealed <file key>`. See "Sealed files". |
 | `to`    | 0–254 | The public key of each reader but the author. |
-| `member` | 0–255 | Only in a message. See "Messages". |
+| `feed`, `when`, `ends`, `cancelled` | as for an event | Only in an event. See "Events". |
+| `member` | 0–255 | Only in a message or an event. See "Messages" and "Events". |
 
 A reader treats a private item as missing unless all of these hold, besides
 the rules for any item:
@@ -476,7 +502,8 @@ Rules for readers:
 6. A private item shows only sealed files, as "Sealed files" says. Ignore an
    inner `file` header of any other form: a plain image in `files/` is one that
    everyone can open.
-7. A private item has no `thread`. Ignore one, inside or out.
+7. Ignore a `thread` in the file of a private item. One sealed inside a private
+   reply or reaction names the private event it is under, as "Threads" says.
 
 Anyone can still see that the author published something private, when, its
 size to the nearest power of two, and how many can read it. It stays public
@@ -507,7 +534,8 @@ The text.
 ```
 
 Each `member` header says where one person in the group publishes, so that
-people in it who do not follow each other can read each other. Its value is
+people in it who do not follow each other can read each other. A private event
+has them too, for its people. Its value is
 fields, written as those of a `connection` header are:
 
 | Field      | Count | Meaning                                        |
@@ -862,7 +890,7 @@ file: <sha256>.sealed <file key>
 3. A private item names no plain image, and a public one no sealed file.
 4. A later version of the item can name the same file with the same key. The
    key still encrypts one thing.
-5. An author's tool writes one only for a private post. A reaction and a message
+5. An author's tool writes one only for a private post or a private event. A reaction and a message
    have none.
 
 Rules for readers:
@@ -1040,8 +1068,11 @@ Rules for writers:
    were given to.
 5. Someone who is asked publishes an answer to the event whose body is `yes`,
    `no` or `maybe`, as "Answers" has it.
-6. An event that is a private item is for a list of people, and "Private
-   items" has no rules for one yet. Until it has, an event is never private.
+6. An event can be a private item, and is then for a list of people: its
+   author and everyone in its `to`. A **private event** has at least one `to`,
+   and one `member` for its author and one for each `to`, and for nobody else,
+   each as in a message. It has no `ref`, so an event of an offer is never
+   private. Every version of it has the same people.
 
 Rules for readers:
 
@@ -1066,7 +1097,17 @@ Rules for readers:
 7. It shows who answered `yes`, `maybe` and `no`, of the people its user
    reads. It shows no reaction on an event. It shows the replies as a thread
    under the event. Those to an event of an offer are under the event and not under the offer,
-   also when the offer is not here.
+   also when the offer is not here. Of a private event it shows the answers and
+   the replies of all its people, also of those its user does not read.
+8. A private item with `feed: events` that breaks writers' rule 6 is an
+   ordinary private post, or a private reply when it has a `ref`. It is never
+   invalid for that.
+9. It leaves out a private event whose people do not have the user among them,
+   as it does a message.
+10. The `location` of a `member` is the author's claim, with the rules that a
+   message has for one. A reader takes a private event only from the user or a
+   connection, and leaves out one by anybody else. A stranger could otherwise
+   choose addresses for the user's computer to read.
 
 ### Answers
 
@@ -1100,9 +1141,13 @@ Rules for readers:
    is the one used, the reader counts no answer by that user. A later version
    with such a word so takes the earlier answer back: the user has changed
    their mind, whatever the word means.
-5. A private answer to something public is treated as missing. The reader
-   would otherwise show it beside the public ones, where nothing says that
-   only some can see it.
+5. An answer to something public is public, and one to a private event is
+   private. A writer seals it to all the people of the event. When a tool lacks
+   the encryption key of one of them, it can leave them out, and it says so to
+   its user. A reader treats any other answer as missing: a private one to
+   something public, which it would show beside the public ones, where nothing
+   says that only some can see it, a public one to a private event, and one by
+   someone who is not among the event's people.
 6. To take an answer back, the user removes the item. As with any removal,
    copies may remain.
 7. An answer belongs to the content, whichever version that is at. It stays

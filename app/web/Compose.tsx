@@ -26,13 +26,13 @@ export function WhatItDoes() {
   );
 }
 
-/** Beside the images of a private post: a large one is not kept as it was chosen. */
-function PrivateImages() {
+/** Beside the images of a private post or event: a large one is not kept as it was chosen. */
+export function PrivateImages({ what = "post" }: { what?: "post" | "event" }) {
   const { data: status } = useStatus();
   if (status === undefined) return null;
   return (
     <Hint>
-      In a private post, an image over {sizeText(status.privateImageBytes)} is made smaller, and loses detail,
+      In a private {what}, an image over {sizeText(status.privateImageBytes)} is made smaller, and loses detail,
       transparency and any animation. You can change the size under <a href={PAGES.preferences}>Settings</a>.
     </Hint>
   );

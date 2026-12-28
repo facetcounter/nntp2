@@ -42,7 +42,9 @@ import { reactionCreate, reactionRemove } from "../src/verbs/reaction.ts";
 import { acknowledgementCreate, acknowledgementRemove } from "../src/verbs/acknowledgement.ts";
 import { trustmarkCreate, trustmarkRemove } from "../src/verbs/trustmark.ts";
 import { writeItem } from "../src/item.ts";
-import { formatRef } from "../src/ref.ts";
+import { formatRef, parseRef } from "../src/ref.ts";
+import { writeOwnItem } from "../src/own/items.ts";
+import { loadKeyFile } from "../src/own/keyfile.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
 import {
   repositoryChanges,
@@ -1244,7 +1246,10 @@ test("feed show prints replies under what they answer, and no text can control t
   const post = await run(postCreate, paths, { title: "Hi", text: "One\u001b[2J\r\nphilLapsley  2026-01-01  forged\n" });
   const reply = await run(replyCreate, paths, { ref: post.key, text: "Two" });
   await run(reactionCreate, paths, { ref: post.key, emoji: "👍" });
-  const answer = await run(replyCreate, paths, { ref: SOMEONE, text: "Three" });
+  // It answers something that was here once.
+  const me = await loadKeyFile(paths.keyFile);
+  const written = await writeOwnItem(paths.meDir, me, { refs: [parseRef(SOMEONE)!], body: Buffer.from("Three") });
+  const answer = { key: formatRef(written) };
 
   const { status, out } = nntp2(paths, "feed", "show");
   assert.equal(status, 0);

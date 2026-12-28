@@ -19,7 +19,7 @@ export function isMessage(item: { readonly type: string }): boolean {
   return item.type.split(";")[0]!.trim().toLowerCase() === MESSAGE_TYPE;
 }
 
-/** Where one person in a group publishes, as the author of a message says. */
+/** Where one person in a group, or invited to a private event, publishes, as the author of the item says. */
 export interface Member {
   readonly publicKey: string;
   /** A git URL. It is a claim, and a stranger may have made it. */
@@ -66,6 +66,32 @@ export function groupTitleIn(values: readonly string[]): string | undefined {
 }
 
 /**
+ * Who is where, from the values of the `member` headers of a private item.
+ * Throws `InvalidFile` unless it is for at least one other person, and there is
+ * one for its author and one for each `to`, and for nobody else. `what` is what
+ * to call the item, such as "a message".
+ */
+export function checkMembers(
+  what: string,
+  author: string,
+  to: readonly string[],
+  values: readonly string[],
+): readonly Member[] {
+  if (to.length === 0) throw new InvalidFile(`${what} is for at least one other person`);
+  const members = values.map((value) => {
+    const member = parseMember(value);
+    if (member === undefined) throw new InvalidFile('bad "member" header');
+    return member;
+  });
+  const people = new Set([author, ...to]);
+  const named = new Set(members.map((m) => m.publicKey));
+  if (members.length !== people.size || named.size !== people.size || [...people].some((key) => !named.has(key))) {
+    throw new InvalidFile(`${what} has one "member" for its author and for each "to", and no other`);
+  }
+  return members;
+}
+
+/**
  * Throws `InvalidFile` unless a message keeps the rules of the format, and
  * gives who is where. `to` is undefined for an item that is not private, and
  * `members` has the values of the `member` headers.
@@ -81,20 +107,10 @@ export function checkMessage(message: {
 }): readonly Member[] {
   const { author, to } = message;
   if (to === undefined) throw new InvalidFile("a message is private");
-  if (to.length === 0) throw new InvalidFile("a message is for at least one other person");
   if (message.title !== undefined) throw new InvalidFile("a message has no title");
   if (message.refs.length > 0) throw new InvalidFile("a message has no ref");
   if (message.files.length > 0) throw new InvalidFile("a message has no file");
-  const members = message.members.map((value) => {
-    const member = parseMember(value);
-    if (member === undefined) throw new InvalidFile('bad "member" header');
-    return member;
-  });
-  const people = new Set([author, ...to]);
-  const named = new Set(members.map((m) => m.publicKey));
-  if (members.length !== people.size || named.size !== people.size || [...people].some((key) => !named.has(key))) {
-    throw new InvalidFile('a message has one "member" for its author and for each "to", and no other');
-  }
+  const members = checkMembers("a message", author, to, message.members);
   try {
     new TextDecoder("utf-8", { fatal: true }).decode(message.body);
   } catch {

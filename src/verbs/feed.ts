@@ -18,9 +18,12 @@ import { readVoterCopies, strangersOf } from "../motions.ts";
 import { motionsIn, motionViews } from "../votes.ts";
 import { type Address, checksOf, fetchedOf, locationsOf, type Lookup, lookupsOf, type PostCheck } from "../ghosts.ts";
 import { addedByFetch, isRepository } from "../git.ts";
-import { type Circle, groupViews, readCircle } from "../groups.ts";
+import { type Circle, eventWarnings, groupViews, peopleOf, readCircle } from "../groups.ts";
+import { invitedStrangers } from "../invited.ts";
 import type { Item } from "../item.ts";
 import { PUBLIC_KEY } from "../keys.ts";
+import { isEvent } from "../events.ts";
+import { isMessage } from "../message.ts";
 import { connectionsCalled, dirName, type Profile } from "../profile.ts";
 import { formatRef, type Ref } from "../ref.ts";
 import { sentOf } from "../own/host.ts";
@@ -110,6 +113,36 @@ export async function circleWith(
   });
 }
 
+/**
+ * What the copies of people whom the user does not follow add to the feed: the
+ * answers and the replies of those invited to a private event, what to call
+ * them, and the encryption key of each. Reads no copy when nothing private
+ * needs one. No network.
+ */
+async function invitedTo(paths: Paths, library: Library) {
+  const { profile, items, options } = library;
+  const isUnknown = (key: string) => key !== profile.publicKey && !options.encryptKeys?.has(key);
+  const isNeeded = items.some(
+    (item) =>
+      item.to !== undefined && !isMessage(item) && (isEvent(item) || [item.key.author, ...item.to].some(isUnknown)),
+  );
+  if (!isNeeded) return { items: [], options: {} };
+  const circle = await circleWith(paths, library);
+  const strangerKeys = new Map<string, string>();
+  for (const [key, { profile: theirs }] of circle.copies) {
+    if (theirs?.encryptKey !== undefined) strangerKeys.set(key, theirs.encryptKey);
+  }
+  const people = peopleOf(circle, invitedStrangers(profile, circle.events));
+  return {
+    items: circle.invitedItems,
+    options: {
+      strangerKeys,
+      strangers: new Map(people.map((person) => [person.publicKey, person])),
+      warnings: (event: string) => eventWarnings(circle, event),
+    },
+  };
+}
+
 /** The threads, and what they were built from: the library, with what checks and lookups of ghosts found. No network. */
 export async function threadsOf(
   paths: Paths,
@@ -117,8 +150,9 @@ export async function threadsOf(
   const library = await readLibrary(paths);
   const { profile, names, options } = library;
   const withCopies = await votingItems(paths, library);
+  const invited = await invitedTo(paths, library);
   const { items, followed, checks } = withReplies(
-    { ...library, items: withCopies },
+    { ...library, items: [...withCopies, ...invited.items] },
     checksOf(paths.meDir),
     lookupsOf(paths.meDir),
   );
@@ -133,6 +167,7 @@ export async function threadsOf(
   const sent = sentOf(paths.meDir, profile.publicKey);
   const built = buildThreads(items, profile.publicKey, names, {
     ...options,
+    ...invited.options,
     followed,
     placed,
     standIn: standInOf(library, problems),

@@ -10,7 +10,7 @@ seldom, and what is being built next is on a branch of its own:
 ### In, to build
 
 1. `scheduled-offers` and `private-images`, which are built.
-2. [private-events](../ready/private-events.md).
+2. [private-events](../done/private-events.md), which is built.
 3. [tag-list](../done/tag-list.md), which is built.
 4. [ghost-post-placeholder](../done/ghost-post-placeholder.md).
 5. [github-limit](../done/github-limit.md), as a clear message and no more.
@@ -19,6 +19,8 @@ seldom, and what is being built next is on a branch of its own:
    release.
 8. [private-memory](../done/private-memory.md), then
    [tab-update-marks](../done/tab-update-marks.md), which keeps its times in it.
+9. [have-the-thing](../ready/have-the-thing.md), in a branch of its own right
+   after `private-events`.
 
 ### In, to check and to decide
 

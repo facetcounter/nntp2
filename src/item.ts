@@ -22,10 +22,11 @@ import {
   votingHeaders,
 } from "./ballot.ts";
 import { ANSWER_WORDS, answerProblem, answerWord, isAnswer, knownAnswer } from "./answer.ts";
-import { checkEvent, isLater } from "./events.ts";
+import { checkEvent, EVENTS_FEED, isLater } from "./events.ts";
 import { FILE_NAME, MAX_IMAGES, SEALED_NAME } from "./image.ts";
 import { type Bytes, type Identity, toHex } from "./keys.ts";
 import {
+  checkMembers,
   checkMessage,
   formatMember,
   groupTitleIn,
@@ -77,6 +78,12 @@ export interface Item {
    * reaction, a trust mark, a message, a vote or a result. See "Threads" in docs/format.md.
    */
   readonly thread?: Ref;
+  /**
+   * The private event that this private reply or reaction is under, as its
+   * author claims, with no version: the `thread` sealed inside it. Only
+   * `placesIn` in src/underevents.ts uses it, which checks the claim.
+   */
+  readonly underEvent?: Ref;
   /** The topics its author put it under. Always empty on an item that `canHaveTags` leaves out. See "Tags" in docs/format.md. */
   readonly tags: readonly string[];
   /** The names of the files it uses, in the author's `files/`. Those of a private item are sealed, and no other is. */
@@ -113,7 +120,10 @@ export interface Item {
    * can read it but the author, as the author says. It is not proof.
    */
   readonly to?: readonly string[];
-  /** Set on a message: where its author and each person in `to` publish, as the author says. */
+  /**
+   * Set on a message, and on a private event whose `member` lines are right:
+   * where its author and each person in `to` publish, as the author says.
+   */
   readonly members?: readonly Member[];
   /** Set on a message that changes the title of its group: the new one. See "The title of a group" in docs/format.md. */
   readonly groupTitle?: string;
@@ -142,6 +152,8 @@ export interface NewItem {
   readonly refs?: readonly Ref[];
   /** The post at the top of its thread. Only on a public response that is not a reaction or a message. */
   readonly thread?: Ref;
+  /** The private event it is under. Only on a private reply or reaction, and sealed inside it. */
+  readonly underEvent?: Ref;
   /** The topics to put it under. Only on an item that `canHaveTags`. */
   readonly tags?: readonly string[];
   /** Images on a public item, and sealed files on a private one. */
@@ -161,7 +173,10 @@ export interface NewItem {
   readonly body: Bytes;
   /** Makes it private: only its author and these people can read it. Empty: only its author. */
   readonly readers?: readonly Reader[];
-  /** Makes it a message, which has readers and no `type` of its own. One for the author and one for each reader. */
+  /**
+   * One for the author and one for each reader. With `feed: events` it is a
+   * private event. Without, it makes the item a message, which has no `type` of its own.
+   */
   readonly members?: readonly Member[];
   /** Makes a message change the title of its group. The body is then this title, and nothing else. */
   readonly groupTitle?: string;
@@ -312,9 +327,7 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
     body: item.body,
   });
   if (isAnswer({ type: item.type ?? "" })) {
-    if (item.thread !== undefined || item.readers !== undefined) {
-      throw new Error("an answer is public, and has no thread");
-    }
+    if (item.thread !== undefined) throw new Error("an answer has no thread");
     if (knownAnswer(answerWord(item)) === undefined) throw new Error(`an answer is one of ${ANSWER_WORDS.join(", ")}`);
   }
   if (isAcknowledgement({ type: item.type ?? "" }) && item.thread !== undefined) {
@@ -322,7 +335,7 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   }
   const type =
     item.type ??
-    (item.members !== undefined
+    (item.members !== undefined && item.feed !== EVENTS_FEED
       ? MESSAGE_TYPE
       : item.motion !== undefined
         ? MOTION_TYPE
@@ -332,6 +345,7 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
             ? RESULT_TYPE
             : "text/markdown");
   const members = item.members?.map(formatMember) ?? [];
+  const to = item.readers?.map((r) => r.publicKey);
   if (isMessage({ type })) {
     checkMessage({
       author: key.author,
@@ -342,7 +356,11 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
       members,
       body: item.body,
     });
-  } else if (item.members !== undefined) throw new Error("only a message has members");
+  } else if (item.members !== undefined) {
+    if (item.feed !== EVENTS_FEED || to === undefined) throw new Error("only a message or a private event has members");
+    // A reader would show it as an ordinary private post.
+    checkMembers("a private event", key.author, to, members);
+  }
   if (item.groupTitle !== undefined) {
     if (!isMessage({ type })) throw new Error("only a message changes the title of a group");
     // A reader would show it as an ordinary message, which is not what its author asked for.
@@ -370,6 +388,12 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
       throw new Error("only a public response that is not a reaction names its thread");
     }
     if (item.thread.version !== undefined) throw new Error("a thread names a post, with no version");
+  }
+  if (item.underEvent !== undefined) {
+    if (item.readers === undefined || (item.refs ?? []).length === 0 || !canBeUnderEvent({ type })) {
+      throw new Error("only a private reply or reaction names the private event it is under");
+    }
+    if (item.underEvent.version !== undefined) throw new Error("a private event is named with no version");
   }
   const tags = item.tags ?? [];
   if (tags.length > 0 && !canHaveTags({ type })) throw new Error("only a post or a reply in Markdown has tags");
@@ -432,7 +456,8 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
     title: item.title,
     refs: item.refs ?? [],
     thread: item.thread,
-    to: item.readers?.map((r) => r.publicKey),
+    to,
+    members: item.members,
   });
   const outside: Header[] = [
     { key: "id", value: key.id },
@@ -442,7 +467,9 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   const headers: Header[] = [{ key: "type", value: type }];
   if (item.title !== undefined) headers.push({ key: "title", value: item.title });
   for (const ref of item.refs ?? []) headers.push({ key: "ref", value: formatRef(ref) });
-  if (item.thread !== undefined) headers.push({ key: "thread", value: formatRef(item.thread) });
+  // A private item has all of these sealed inside, so nobody else learns which event it is under.
+  const thread = item.thread ?? item.underEvent;
+  if (thread !== undefined) headers.push({ key: "thread", value: formatRef(thread) });
   for (const tag of tags) headers.push({ key: "tag", value: tag });
   for (const name of files) {
     headers.push({ key: "file", value: item.readers === undefined ? name : `${name} ${item.fileKeys!.get(name)!}` });
@@ -512,6 +539,10 @@ async function readOne(
   return acknowledged({ ...common, ...contentOf(opened, key, opened.to), to: opened.to });
 }
 
+/** Whether a private response of this type says which private event it is under: a reply or a reaction. */
+const canBeUnderEvent = (item: Pick<Item, "type">): boolean =>
+  ![isMessage, isAnswer, isAcknowledgement, isTrustmark, isVote, isResult].some((is) => is(item));
+
 /**
  * The files that an item may show, and the key of each when it is private, for
  * `to`. A value of any other shape is ignored: a private item uses only sealed
@@ -529,6 +560,15 @@ function filesOf(content: Content, to: readonly string[] | undefined): Pick<Item
     if (!fileKeys.has(name) && fileKeys.size < MAX_IMAGES) fileKeys.set(name, key);
   }
   return fileKeys.size === 0 ? { files: [] } : { files: [...fileKeys.keys()], fileKeys };
+}
+
+/** Who is where, as a private item among the events says. Undefined when a line is wrong: it is then an ordinary post. */
+function invitedIn(content: Content, author: string, to: readonly string[]): readonly Member[] | undefined {
+  try {
+    return checkMembers("a private event", author, to, values(content, "member"));
+  } catch {
+    return undefined;
+  }
 }
 
 /** Whether a header value is a time, as `time` checks it. */
@@ -599,10 +639,9 @@ function contentOf(
   // Ignored, and never a reason to reject the item, unless it is one post that a public response names.
   const threads = values(content, "thread");
   const thread = threads.length === 1 ? parseRef(threads[0]!) : undefined;
+  const named = thread !== undefined && thread.version === undefined && refs.length > 0;
   const placed =
-    thread !== undefined &&
-    thread.version === undefined &&
-    refs.length > 0 &&
+    named &&
     to === undefined &&
     !isMessage({ type }) &&
     !isReaction({ type }) &&
@@ -624,12 +663,14 @@ function contentOf(
     return value !== undefined && isTime(value) ? value : undefined;
   };
   const offer = alone("offer");
+  const invited = feed === EVENTS_FEED && to !== undefined ? invitedIn(content, key.author, to) : undefined;
   const [until, when, ends] = [timeIn("until"), timeIn("when"), timeIn("ends")];
   return {
     type,
     ...(title === undefined ? {} : { title }),
     refs,
     ...(placed ? { thread } : {}),
+    ...(named && to !== undefined && canBeUnderEvent({ type }) ? { underEvent: thread } : {}),
     // One that is malformed or too many is ignored, and never a reason to reject the item.
     tags: canHaveTags({ type }) ? usableTags(values(content, "tag")) : [],
     ...filesOf(content, to),
@@ -643,6 +684,7 @@ function contentOf(
     ...(alone("cancelled") === "yes" ? { cancelled: true as const } : {}),
     body: content.body,
     ...(members === undefined ? {} : { members }),
+    ...(invited === undefined ? {} : { members: invited }),
     ...(groupTitle === undefined ? {} : { groupTitle }),
     ...(motion === undefined ? {} : { motion }),
     ...(vote === undefined ? {} : { vote }),

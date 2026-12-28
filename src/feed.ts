@@ -8,13 +8,24 @@ import { isMotion, isResult, isVote } from "./ballot.ts";
 import { canBeMarked, type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
 import { linksIn, startOfText } from "./links.ts";
 import { isMessage } from "./message.ts";
-import { EVENT_ANSWERS, eventState, takesEvents, inOrder, isAnyEvent, offerOfEvent } from "./events.ts";
+import {
+  EVENT_ANSWERS,
+  eventState,
+  takesEvents,
+  inOrder,
+  isAnyEvent,
+  isEvent,
+  offerOfEvent,
+  peopleOfEvent,
+} from "./events.ts";
 import { gathersInterest, isOffer, offerAnswers, offerState } from "./offers.ts";
 import { HEART, isPhoto, photoParts } from "./photos.ts";
+import { personName } from "./privacy.ts";
 import { audienceOf, isSealed } from "./private.ts";
 import { type Connection, type Profile, trustOf } from "./profile.ts";
 import { formatRef, type Ref } from "./ref.ts";
 import { isTrustmark, markedHash } from "./trustmark.ts";
+import { underEvents } from "./underevents.ts";
 import type {
   AcknowledgementView,
   AnsweredView,
@@ -29,6 +40,7 @@ import type {
   MotionView,
   Newest,
   OfferView,
+  PersonView,
   PhotoView,
   PrivateView,
   ReactionView,
@@ -92,10 +104,16 @@ export function contentKey(ref: Ref): string {
 export interface FeedOptions {
   /** The encryption key of each person it is known for. */
   readonly encryptKeys?: ReadonlyMap<string, string>;
+  /** The same for the people of private events whom you do not follow. It is used only as `keyEvent` in src/underevents.ts allows. */
+  readonly strangerKeys?: ReadonlyMap<string, string>;
   /** The public keys of your connections. Without it, everyone in `names`. Anyone else but you is a ghost. */
   readonly connections?: ReadonlySet<string>;
   /** By the public key of a ghost, what to say about an item of theirs: who follows them, and as whom. */
   readonly followed?: (item: Item) => FollowerView | undefined;
+  /** The people of private events whom you do not follow, by public key. Each is shown under what someone you follow calls them. */
+  readonly strangers?: ReadonlyMap<string, PersonView>;
+  /** What stops you from seeing every answer to a private event, by its `<public key>/<contentid>`. */
+  readonly warnings?: (event: string) => readonly string[];
   /** Builds only the threads that these start, each `<public key>/<contentid>`, and leaves none out. */
   readonly roots?: readonly string[];
   /** Tells whether any version of an item of yours was published. */
@@ -297,6 +315,9 @@ export function buildFeed(
  * post, and none says another. The post must be here, public, and yours or a
  * connection's. Only public answers go under it. See "Ghosts" in the README.
  *
+ * A missing item by a ghost that private items answer is under the private
+ * event it belongs to, as `underEvents` finds it, with those answers under it.
+ *
  * A private item that was not opened is left out, with no placeholder, and so
  * is a message: `groupsOf` in `src/message.ts` has those.
  *
@@ -305,7 +326,9 @@ export function buildFeed(
  * is with the offer. A reaction to an offer is in no list. The same holds for
  * an event, which is in `events` with who answered it. An event of an
  * offer is there too, and is no reply to the offer, which has those that are
- * not past in `dates`.
+ * not past in `dates`. A private event whose people do not have the user among
+ * them is left out, with whatever answers it: its author gave them a slot and
+ * did not say so. Another has the answers of all its people, and only theirs.
  *
  * A vote and a result are in no thread. Each is activity on its motion, which
  * shows the count from `options.motions`. A motion that was removed is a
@@ -331,14 +354,31 @@ export function buildThreads(
     if (item.key.version > seen.latest.key.version) seen.latest = item;
     if (item.key.version < seen.earliest.key.version) seen.earliest = item;
   }
+  const places = underEvents(items, me, connections);
   // Before anything is taken out: the offer that an event names would seem not to be here.
   const own = new Map(
     [...byContent].map(([id, { latest }]) => [id, ownFeed(latest, (ref) => byContent.get(contentKey(ref))?.latest)]),
   );
   for (const [id, { latest }] of byContent) if (isMessage(latest)) byContent.delete(id);
-  const apart = takeApart(byContent, own);
+  const apart = takeApart(byContent, own, me);
   /** Whether it answers something in a thread. An event of an offer has a `ref`, and starts a thread of its own. */
   const isReply = (id: string, { refs }: Item) => refs.length > 0 && own.get(id) !== "events";
+
+  /**
+   * What is not here and is under a private event, by a key of its own: the
+   * same one can be under two events, and in a thread among the posts too,
+   * each with the responses that say so.
+   */
+  const gaps = new Map<string, { readonly missing: string; readonly event: string }>();
+  /** What the response `id` goes under: what it answers, or the gap where that would be. */
+  const targetOf = (id: string, { refs }: Item): string => {
+    const missing = contentKey(refs[0]!);
+    const event = places.placed.get(id);
+    if (event === undefined || !byContent.has(event)) return missing;
+    const gap = `${missing} ${event}`;
+    gaps.set(gap, { missing, event });
+    return gap;
+  };
 
   /** Content shown in a thread: everything but reactions. */
   const shown = new Map<string, Content>();
@@ -364,8 +404,10 @@ export function buildThreads(
 
   for (const [id, content] of byContent) {
     const { latest } = content;
+    // Its event is not here, and nothing else says what it is about. Whoever asks for its thread still gets it.
+    if (options.roots === undefined && places.elsewhere.has(id)) continue;
     if (isReaction(latest)) {
-      const target = contentKey(latest.refs[0]!);
+      const target = targetOf(id, latest);
       const emoji = reactionEmoji(latest);
       const byEmoji = reactions.get(target) ?? new Map<string, Set<string>>();
       reactions.set(target, byEmoji);
@@ -389,7 +431,7 @@ export function buildThreads(
     } else {
       shown.set(id, content);
       if (!isReply(id, latest)) continue;
-      const target = contentKey(latest.refs[0]!);
+      const target = targetOf(id, latest);
       const replies = children.get(target) ?? [];
       children.set(target, replies);
       replies.push(id);
@@ -401,6 +443,11 @@ export function buildThreads(
     const replies = children.get(post) ?? [];
     children.set(post, replies);
     replies.push(missing);
+  }
+  for (const [gap, { event }] of gaps) {
+    const replies = children.get(event) ?? [];
+    children.set(event, replies);
+    replies.push(gap);
   }
   /** The answers that go under a stand-in: public ones. */
   const isPublic = (id: string) => shown.get(id)?.latest.to === undefined;
@@ -476,9 +523,13 @@ export function buildThreads(
   };
 
   const viewOf = ({ latest, earliest }: Content): ItemView => {
-    const view = itemView(latest, earliest.created, me, names, options);
+    // The same as `sameReaders` in src/verbs/readers.ts, so that the page names whoever that leaves out.
+    const invited = places.people.get(places.keyEvent(contentKey(latest.key), me) ?? "");
+    const strangerKeys = [...(options.strangerKeys ?? [])].filter(([key]) => invited?.has(key));
+    const encryptKeys = new Map([...strangerKeys, ...(options.encryptKeys ?? [])]);
+    const view = itemView(latest, earliest.created, me, names, { ...options, encryptKeys });
     if (!isGhost(latest.key.author)) return view;
-    const followed = options.followed?.(latest);
+    const followed = options.followed?.(latest) ?? options.strangers?.get(latest.key.author)?.followed;
     return { ...view, ghost: true, ...(followed === undefined ? {} : { followed }) };
   };
 
@@ -502,14 +553,16 @@ export function buildThreads(
     };
     const content = shown.get(id);
     if (content === undefined) {
-      const [author] = id.split("/") as [string];
-      const name = names.get(author);
+      const ref = gaps.get(id)?.missing ?? id;
+      const [author] = ref.split("/") as [string];
+      const stranger = options.strangers?.get(author);
+      const name = names.get(author) ?? (stranger === undefined ? undefined : personName(stranger));
       const known = answeredBy && (options.standIn?.(id, answeredBy) ?? { located: false, earlier: true });
       const ghost: StandInView | undefined =
         known !== undefined && tops.has(id) ? { ...known, earlier: false, top: true } : known;
       return {
         missing: {
-          ref: id,
+          ref,
           author,
           ...(name === undefined ? {} : { name }),
           ...(ghost === undefined ? {} : { ghost }),
@@ -526,11 +579,12 @@ export function buildThreads(
     };
   };
 
-  /** When `id` was first made, or for a stand-in, when the earliest public answer to it was. */
+  /** When `id` was first made, or for a stand-in, when the earliest public answer to it was. For a gap any answer counts. */
   const madeAt = (id: string): number => {
     const content = shown.get(id);
     if (content !== undefined) return Date.parse(content.earliest.created);
-    return Math.min(...(children.get(id) ?? []).filter(isPublic).map(madeAt));
+    const counts = gaps.has(id) ? () => true : isPublic;
+    return Math.min(...(children.get(id) ?? []).filter(counts).map(madeAt));
   };
 
   /** Whether what is missing at the top of a thread is a stand-in there, with `under` as the replies to it. */
@@ -640,16 +694,40 @@ export function buildThreads(
       [...offered]
         .map(([id, thread]) => ({ id, thread, ...shown.get(id)! }))
         .filter(({ id, latest }) => own.get(id) === feed && !isGhost(latest.key.author));
-    /** Who gave the answer `word` to `id`. Someone the user does not read could be anyone, with any number of keys. */
+    /**
+     * Who gave the answer `word` to `id`. Someone the user does not read could be anyone, with any number of keys, but
+     * for a private event, whose author chose its people: only their answers are here.
+     */
     const answered = (id: string, word: AnswerWord): AnsweredView => {
-      const who = [...(apart.answered.get(id) ?? [])].filter(([key, said]) => said.word === word && !isGhost(key));
+      const isPrivate = shown.get(id)?.latest.to !== undefined;
+      const who = [...(apart.answered.get(id) ?? [])].filter(
+        ([key, said]) => said.word === word && (isPrivate || !isGhost(key)),
+      );
       for (const [, { item }] of who) noteNewest(own.get(id)!, item);
       const people = who.map(([key]) => key).sort();
+      const named = (key: string) => {
+        const stranger = options.strangers?.get(key);
+        return names.get(key) ?? (stranger === undefined ? [] : personName(stranger));
+      };
+      return { count: people.length, mine: people.includes(me), names: people.flatMap(named).sort(), people };
+    };
+    /** Who a private event is for, and whose answer is missing. Nothing on a public one. */
+    const invitedTo = (id: string, { key, to }: Item): Pick<EventView, "invited" | "waiting" | "warnings"> => {
+      if (to === undefined) return {};
+      const invited = peopleOfEvent({ key, to })
+        .filter((publicKey) => publicKey !== me)
+        .map((publicKey): PersonView => {
+          const name = names.get(publicKey);
+          const connection = !isGhost(publicKey);
+          const known = { publicKey, ...(name === undefined ? {} : { name }), connection };
+          return options.strangers?.get(publicKey) ?? known;
+        })
+        .sort((a, b) => personName(a).localeCompare(personName(b), "en") || compare(a.publicKey, b.publicKey));
+      const gave = apart.gave.get(id);
       return {
-        count: people.length,
-        mine: people.includes(me),
-        names: people.flatMap((key) => names.get(key) ?? []).sort(),
-        people,
+        invited,
+        waiting: invited.map((p) => p.publicKey).filter((publicKey) => !gave?.has(publicKey)),
+        warnings: options.warnings?.(id) ?? [],
       };
     };
     const readsYou = (author: string) => author === me || (options.readers?.has(author) ?? false);
@@ -680,6 +758,7 @@ export function buildThreads(
           yes,
           maybe,
           no,
+          ...invitedTo(id, latest),
         };
       });
     const ofOffer = Map.groupBy(
@@ -717,7 +796,8 @@ export function buildThreads(
   for (const id of new Set([...children.keys(), ...reactions.keys(), ...(options.motions?.keys() ?? [])])) {
     if (shown.has(id)) continue;
     // A stand-in is in its post's thread. What is left of it is private, and starts one as before.
-    if (standIns.has(id) && repliesTo(id).length === 0) continue;
+    // A gap is in the thread of its event.
+    if (gaps.has(id) || (standIns.has(id) && repliesTo(id).length === 0)) continue;
     start(id);
   }
   // What is left is replies in a loop, which no post or placeholder leads to.
@@ -761,20 +841,32 @@ interface Answered {
  * thread that `buildThreads` puts among the offers or the events. What goes is
  * every answer, with whatever answers one, and each reaction to an offer or an
  * event. Gives for each of those who answered it, and with which word: the
- * answer that counts for each person. A word we do not know is left out.
+ * answer that counts for each person. A word we do not know is left out,
+ * and whoever gave one is in `gave` all the same. A private event that is not
+ * for `me` goes too, with whatever answers it.
  * `own` has the feed of each that has one, as `ownFeed` gives it.
  */
 function takeApart(
   byContent: Map<string, Content>,
   own: ReadonlyMap<string, OwnFeed | undefined>,
+  me: string,
 ): {
   photos: Map<string, Content>;
   hearts: Map<string, Item[]>;
   answered: Map<string, Map<string, Answered>>;
+  gave: Map<string, ReadonlySet<string>>;
 } {
   const photos = new Map([...byContent].filter(([id]) => own.get(id) === "photos"));
   const hearts = new Map<string, Item[]>();
   const answered = new Map<string, Map<string, Answered>>();
+  const gave = new Map<string, ReadonlySet<string>>();
+  /** The people of each private event. */
+  const invited = new Map<string, ReadonlySet<string>>();
+  for (const [id, { latest }] of byContent) {
+    const { key, to } = latest;
+    if (to !== undefined && isEvent(latest)) invited.set(id, new Set(peopleOfEvent({ key, to })));
+  }
+  const elsewhere = [...invited].filter(([, people]) => !people.has(me)).map(([id]) => id);
   const given = [...byContent].filter(([, { latest }]) => isAnswer(latest));
   /** The words that each offer and each event can be answered with. */
   const words = new Map<string, readonly AnswerWord[]>();
@@ -783,11 +875,13 @@ function takeApart(
     if (feed === "offers") words.set(id, offerAnswers(latest.offer!));
     else if (feed === "events") words.set(id, EVENT_ANSWERS);
   }
-  if (photos.size === 0 && given.length === 0 && words.size === 0) return { photos, hearts, answered };
+  if (photos.size === 0 && given.length === 0 && words.size === 0) return { photos, hearts, answered, gave };
   for (const [target, by] of countingAnswers(
     given.map(([, { latest }]) => latest),
     (target) => words.get(target) ?? [],
+    (target) => invited.get(target),
   )) {
+    gave.set(target, new Set(by.keys()));
     const said = [...by].map(([key, item]) => [key, item, knownAnswer(answerWord(item))] as const);
     answered.set(
       target,
@@ -805,7 +899,7 @@ function takeApart(
     }
   }
   // A loop closes where an answer is found already.
-  const gone = new Set([...photos.keys(), ...given.map(([id]) => id)]);
+  const gone = new Set([...photos.keys(), ...given.map(([id]) => id), ...elsewhere]);
   for (const id of gone) for (const answer of answers.get(id) ?? []) gone.add(answer);
   for (const asked of words.keys()) {
     for (const id of answers.get(asked) ?? []) if (isReaction(byContent.get(id)!.latest)) gone.add(id);
@@ -820,7 +914,7 @@ function takeApart(
     hearts.set(target, given);
     given.push(latest);
   }
-  return { photos, hearts, answered };
+  return { photos, hearts, answered, gave };
 }
 
 /** One person's acknowledgement of one piece of content, and whether its author confirmed it. */
@@ -1036,9 +1130,11 @@ function privateView(
   me: string,
   names: ReadonlyMap<string, string>,
   encryptKeys: ReadonlyMap<string, string>,
+  strangers: ReadonlyMap<string, PersonView> = new Map(),
 ): PrivateView {
   const reader = (publicKey: string): ReaderView => {
-    const name = names.get(publicKey);
+    const stranger = strangers.get(publicKey);
+    const name = names.get(publicKey) ?? (stranger === undefined ? undefined : personName(stranger));
     return { publicKey, ...(name === undefined ? {} : { name }), me: publicKey === me };
   };
   const { leftOut } = audienceOf({ key, to }, me, (publicKey) => encryptKeys.get(publicKey));
@@ -1051,7 +1147,7 @@ function itemView(
   created: string,
   me: string,
   names: ReadonlyMap<string, string>,
-  { encryptKeys = new Map(), sent, linkOf }: FeedOptions = {},
+  { encryptKeys = new Map(), sent, linkOf, strangers }: FeedOptions = {},
 ): ItemView {
   const name = names.get(item.key.author);
   const text = asText(item);
@@ -1072,7 +1168,9 @@ function itemView(
     tags: item.tags,
     files: item.files,
     ...(named.length === 0 ? {} : { links: named.map((link) => linkOf!(link)) }),
-    ...(item.to === undefined ? {} : { private: privateView({ key: item.key, to: item.to }, me, names, encryptKeys) }),
+    ...(item.to === undefined
+      ? {}
+      : { private: privateView({ key: item.key, to: item.to }, me, names, encryptKeys, strangers) }),
     ...(item.key.author === me && sent !== undefined ? { sent: sent(item.key) } : {}),
   };
 }

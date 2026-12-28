@@ -18,7 +18,7 @@ import { useGroupTitle } from "./useGroupTitle.ts";
 import { useMessageActions } from "./useMessageActions.ts";
 import { useOpened } from "./useOpened.ts";
 import type { OwnActions } from "./useOwn.ts";
-import { useOpenItem } from "./usePage.ts";
+import { eventWith, useOpenItem } from "./usePage.ts";
 import { usePublishSent } from "./usePublishSent.ts";
 import { type Start, useStart, withWords } from "./useStart.ts";
 import { useStartPublish } from "./useStartPublish.ts";
@@ -89,7 +89,7 @@ export function Group(props: { group: GroupView; shown: boolean; start?: Start |
       ))}
       <ErrorText error={error} />
       <Notice>{notice}</Notice>
-      <Reading people={toOthers} reading={reading} heading={heading} />
+      <Reading id={group.id} people={toOthers} reading={reading} heading={heading} />
       {reading && (
         <>
           <Rows ordered aria-label="Messages">
@@ -160,13 +160,14 @@ function Message({ message, name }: { message: MessageView; name: string | undef
   );
 }
 
-/** "Stop reading", which asks first, or "Read it again". */
+/** "New event" for these people and "Stop reading", which asks first, or "Read it again". */
 function Reading(props: {
+  id: string;
   people: readonly string[];
   reading: boolean;
   heading: React.RefObject<HTMLHeadingElement | null>;
 }) {
-  const { people, reading, heading } = props;
+  const { id, people, reading, heading } = props;
   const [asking, setAsking] = useState(false);
   const stop = useStopGroup();
   const resume = useResumeGroup();
@@ -177,7 +178,10 @@ function Reading(props: {
     <>
       <ErrorText error={reading ? stop.error : resume.error} />
       {reading ? (
-        <Act onClick={() => setAsking(true)}>Stop reading</Act>
+        <Actions>
+          <Act href={eventWith(id)}>New event</Act>
+          <Act onClick={() => setAsking(true)}>Stop reading</Act>
+        </Actions>
       ) : (
         <Status
           kind="note"

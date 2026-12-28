@@ -165,7 +165,10 @@ the local app's API are two ways to call them, and a script is a third.
    for the next step of setting up, which is in `SETUP`.
 5. `answer` is one thing for every kind of content that people answer in a
    word of `ANSWER_WORDS`, in `src/answer.ts`. Add the words that a new kind
-   takes to `answer create`, and no second thing.
+   takes to `answer create`, and no second thing. Take who an answer is for from
+   `sameReaders`, as a reply does, and return the names it leaves out in
+   `notes`. It refuses what is not here, so no verb can answer that. Give no
+   option that does it anyway.
 6. `memory set` replaces one whole part of the private memory, so whoever calls
    it reads `memory show` first and sends everything that stays. Neither verb,
    nor any other, puts a value from the memory in a message: a message can end in

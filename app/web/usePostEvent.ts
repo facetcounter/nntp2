@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { eventTitleProblem } from "../../src/events.ts";
 import type { ChosenImage } from "./chosenImage.ts";
 import { unreadable, utcOf } from "./localTime.ts";
-import { useFeedBusy, usePostEvent as useSave } from "./queries.ts";
+import { useFeedBusy, usePostEvent as useSave, useStatus } from "./queries.ts";
+import { takeInvite, useAskedToInvite } from "./usePage.ts";
+import { usePeople } from "./usePeople.ts";
 
 /** What is wrong with the times of an event, each beside its own box. */
 function timeProblems(when: string | undefined, ends: string | undefined): { starts?: string; ends?: string } {
@@ -21,7 +23,8 @@ function timeProblems(when: string | undefined, ends: string | undefined): { sta
 /**
  * The event being written, and sending it. `onPosted` is called once it is
  * saved. With `offer`, `<public key>/<contentid>`, it is attached to that offer,
- * and has its title.
+ * and has its title, and it is public. Any other is private when the user says so,
+ * or when they came from "New event" on the page of a group.
  */
 export function usePostEvent(onPosted: () => void, offer?: string) {
   const [title, setTitle] = useState("");
@@ -33,11 +36,48 @@ export function usePostEvent(onPosted: () => void, offer?: string) {
   // What is missing is said only once the user tried to send it without.
   const [tried, setTried] = useState(false);
   const [problems, setProblems] = useState<ReturnType<typeof timeProblems>>({});
+  const [isPrivate, setPrivate] = useState(false);
+  // What "New event" on a group did: who of it cannot be invited, or that the box had something in it.
+  const [asked, setAsked] = useState<{ readonly left: readonly string[]; readonly kept: boolean }>();
+  const group = useAskedToInvite();
+  const invited = offer === undefined ? group : undefined;
+  const { people, groups, ready, to, toggle, tick } = usePeople(isPrivate || invited !== undefined);
+  const { data: status } = useStatus();
   const save = useSave();
   const busy = useFeedBusy();
   const titleProblem = offer === undefined ? eventTitleProblem(title) : undefined;
   const empty = [title, text, starts, ends].every((typed) => typed.trim() === "") && images.length === 0;
+  // Waits until it is known who can be ticked. Undefined again once it is out of the address, so that the same link works twice.
+  const [taken, setTaken] = useState<string>();
+  const wanted = ready ? invited : undefined;
+  if (wanted !== taken) {
+    // React runs this again at once, before it draws anything.
+    setTaken(wanted);
+    if (wanted !== undefined) {
+      const theirs = new Set(groups.find((g) => g.id === wanted)?.people.map((p) => p.publicKey));
+      const inGroup = people.filter((p) => theirs.has(p.publicKey));
+      if (empty) {
+        setPrivate(true);
+        tick(inGroup.filter((p) => p.why === undefined).map((p) => p.publicKey));
+      }
+      setAsked({ left: empty ? inGroup.filter((p) => p.why !== undefined).map((p) => p.name) : [], kept: !empty });
+    }
+  }
+  useEffect(() => {
+    if (taken !== undefined) takeInvite(taken);
+  }, [taken]);
   return {
+    isPrivate,
+    setPrivate,
+    /** Whom a private event could be for. */
+    people,
+    toggle,
+    /** Whether anyone could answer a private event: they need the key in the user's own profile. */
+    canAnswer: status?.profile?.encryptKey !== undefined,
+    /** The names of those in the group that the user came from who cannot be invited. */
+    left: asked?.left ?? [],
+    /** Whether the user came from a group while something was written here, which stayed as it was. */
+    kept: asked?.kept === true && !empty,
     title,
     setTitle,
     /** What is wrong with the title: that it is too long at once, and that there is none after a try. */
@@ -68,7 +108,7 @@ export function usePostEvent(onPosted: () => void, offer?: string) {
     /** Whether the event is being saved. Nothing can be typed or chosen then, or it would be lost. */
     saving: save.isPending,
     /** Whether there is something to send. What is missing in it is said when it is sent. */
-    canSend: !busy && !empty && images.every((i) => i.problem === undefined),
+    canSend: !busy && !empty && (!isPrivate || to.length > 0) && images.every((i) => i.problem === undefined),
     send: () => {
       const [when, until] = [utcOf(starts), utcOf(ends)];
       const wrong = timeProblems(when, until);
@@ -83,11 +123,15 @@ export function usePostEvent(onPosted: () => void, offer?: string) {
           ...(until === undefined ? {} : { ends: until }),
           text,
           images,
+          ...(isPrivate ? { with: to } : {}),
         },
         {
           onSuccess: () => {
             [setTitle, setText, setStarts, setEnds].forEach((set) => set(""));
             setTried(false);
+            setPrivate(false);
+            tick([]);
+            setAsked(undefined);
             // One whose file was still being read when the event was sent is not in it.
             setImages((all) => all.filter((i) => !images.includes(i)));
             onPosted();

@@ -88,7 +88,9 @@ description: Read this when you add a kind of content, change what is stored in 
    such as "interested", is an answer, in `src/answer.ts`: it is neither a
    reply nor a reaction, and only the latest of each person counts. Keep it
    for any kind of content that asks a question, and let the kind decide
-   which words it takes, as `takes` in `src/verbs/answer.ts` does.
+   which words it takes, as `takes` in `src/verbs/answer.ts` does. An answer is
+   private when what it answers is, and by one of its people: give
+   `countingAnswers` who they are, or it takes only public ones.
 16. A response can be shown with what it answers, and not as a reply. An
    event attached to an offer to teach connects it with a real opportunity to
    learn. It is an event as any other, with a `ref`, and no second kind of
@@ -202,8 +204,10 @@ description: Read this when you add a kind of content, change what is stored in 
 ## Private
 
 1. A response to private content is private, to the same readers, and nobody
-   may make it public: its `ref` would show what it answers. Nor does it have a
-   `thread`, which would show which thread it is in. `writeItem` refuses one. `audienceOf` in
+   may make it public: its `ref` would show what it answers. Nor does its file have a
+   `thread`, which would show which thread it is in. A reply or a reaction under a
+   private event names that event in a `thread` sealed inside: `underEvent` of an
+   `Item`, by rule 9. `writeItem` refuses any other. `audienceOf` in
    `src/private.ts` gives the readers. A new kind of response must use it.
 2. Leave out an item that does not open for the user, with no placeholder and
    no count. Only a link to it says that it is private. `readTree` gives it in
@@ -226,6 +230,30 @@ description: Read this when you add a kind of content, change what is stored in 
    `PRIVATE_WARNING` before it is signed, and again before it is published. Add
    `PRIVATE_IMAGES_NOTE` where what is written can have images, and always before
    a publish. Leave it out for a message, the title of a group and a vote.
+7. Fix the list of people when something with `member` lines is first signed, as
+   in a message and a private event. Seal every later version for the same
+   people with `envelopeOf`, and refuse when one cannot be reached: someone left
+   out of a change would go by the old one. An answer or a reply can leave
+   someone out, by rule 3.
+8. Never sign a response to something that is not here, whatever its kind: it
+   can have been private, and nothing here has to say so. `sameReaders` refuses
+   it, so ask it who a response is for, also for a new kind of response. Here
+   means in the user's tree, a connection's copy, a copy for groups or events, or
+   what a check or a lookup of ghosts found. Offer no way to do it anyway, and no
+   "Reply" and no "React" on a placeholder.
+9. Give a response under a private event its `underEvent` with `responseOf`, and
+   keep it in an edit. Ask `underEvents` in `src/underevents.ts` where a private
+   response belongs. What it answers decides when that is here, and its checked
+   `underEvent` only when not. Never guess from who can read it: the same people
+   can have two events, or an event and a post.
+10. Take the encryption key of someone who is no connection from their copy only
+   for a person of the event that `keyEvent` of `underEvents` gives. Leave anyone
+   else out and say so, also under that event: someone invited could otherwise
+   have an answer sent to a person who is not. For an edit it goes only by the event
+   that the user's own item names. The `ref` and the `thread` of someone else's
+   item are claims, which a new version changes. They place an item on the
+   page, and never choose who gets an edit.
+11. Refuse a response to a version that is not here, as `sameReaders` does.
 
 ## Messages
 

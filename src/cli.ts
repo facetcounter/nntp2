@@ -31,6 +31,7 @@ import {
   groupName,
   INDEX_NOTE,
   personName,
+  EVENT_PEOPLE_NOTE,
   PRIVATE_IMAGES_NOTE,
   PRIVATE_WARNING,
   VOTE_WARNING,
@@ -795,17 +796,27 @@ const timesOf = ({ when, ends }: EventView): string => (ends === undefined ? whe
 /**
  * The lines of one event: when it is, who it is by, how it stands, how many
  * gave each answer, and its key, then its title with a bar, and the offer that
- * it is attached to. For `tag`, as in `offerLines`.
+ * it is attached to. A private one says who it is for, and who did not answer. For `tag`, as in `offerLines`.
  */
 function eventLines(event: EventView, width: number, tag?: string): string[] {
-  const { item, state, offer, yes, maybe, no } = event;
+  const { item, state, offer, yes, maybe, no, invited = [], waiting = [], warnings = [] } = event;
   const answers = `yes ${yes.count}, maybe ${maybe.count}, no ${no.count}`;
   const head = [timesOf(event), whoWrote(item, {}), state, answers, item.key].join("  ");
   const title = wrap(clean(item.title ?? ""), width - 2).map((part) => `| ${part}`.trimEnd());
   const inReply = tag !== undefined && !item.tags.includes(tag);
   const named = offer?.title === undefined ? "an offer that is not here" : `“${clean(offer.title)}”`;
   const part = offer === undefined ? [] : wrap(`Part of ${named}`, width - 2).map((part) => `| ${part}`.trimEnd());
-  return [head, ...title, ...part, ...(inReply ? [`A reply to it has #${tag}.`] : [])];
+  const readers = whoCanRead(item);
+  const silent = invited.filter((p) => waiting.includes(p.publicKey)).map(personName);
+  return [
+    head,
+    ...title,
+    ...part,
+    ...(readers === undefined ? [] : [`Private. ${clean(readers)}`]),
+    ...(silent.length === 0 ? [] : [`No answer yet: ${clean(new Intl.ListFormat("en").format(silent))}.`]),
+    ...warnings.map((warning) => `warning: ${clean(warning)}`),
+    ...(inReply ? [`A reply to it has #${tag}.`] : []),
+  ];
 }
 
 /**
@@ -1611,7 +1622,7 @@ const COMMANDS: readonly Command[] = [
 
   command(groupList, { does: "show your messages, by the people they are between", print: sayGroups }),
   command(groupPull, {
-    does: "read the people in your groups whom you do not follow; run connection pull first",
+    does: "read the people in your groups and invited to your private events whom you do not follow; run connection pull first",
     print: sayGroups,
   }),
   command(groupSet, {
@@ -1762,8 +1773,9 @@ const COMMANDS: readonly Command[] = [
     },
   }),
   command(eventCreate, {
-    does: "sign an event: something that happens at a time, and that people say they are coming to; --offer attaches it to an offer of yours to teach",
+    does: "sign an event: something that happens at a time, and that people say they are coming to; --offer attaches it to an offer of yours to teach, and --with makes it private, for those people",
     options: {
+      ...WITH,
       title: { type: "string" },
       offer: { type: "string" },
       when: { type: "string" },
@@ -1773,15 +1785,17 @@ const COMMANDS: readonly Command[] = [
       alt: { type: "string", multiple: true },
     },
     usage:
-      "(--title <t> | --offer <content> [--title <t>]) --when <time> [--ends <time>] [-m <text>] [--image <file> --alt <description>]...",
-    async read({ title, offer, when, ends, message, image = [], alt = [] }) {
+      "(--title <t> | --offer <content> [--title <t>]) --when <time> [--ends <time>] [--with <who>]... [-m <text>] [--image <file> --alt <description>]...",
+    async read({ title, offer, when, ends, with: who, message, image = [], alt = [] }, json) {
       if (image.length !== alt.length) {
         throw new UsageError("give --alt once for each --image, in the same order, to say what the image shows");
       }
       const images = await Promise.all(
         image.map(async (file, i) => ({ data: (await fs.readFile(file)).toString("base64"), alt: alt[i] })),
       );
-      return { title, offer, when, ends, text: message ?? "", images };
+      // Before anything is signed. With --json, what is printed is for a program.
+      if (who !== undefined && !json) say(`${PRIVATE_WARNING} ${PRIVATE_IMAGES_NOTE}\n${EVENT_PEOPLE_NOTE}\n`);
+      return { title, offer, when, ends, text: message ?? "", images, ...(who === undefined ? {} : { with: who }) };
     },
     print: saySigned,
   }),
@@ -1806,7 +1820,7 @@ const COMMANDS: readonly Command[] = [
     },
   }),
   command(answerCreate, {
-    does: "say whether you come to an event, or that you are interested in an offer of help or of teaching, for everyone who reads you to see",
+    does: "say whether you come to an event, or that you are interested in an offer of help or of teaching, for everyone who reads you to see, or everyone invited to a private event",
     args: ["ref", "word"],
     usage: "<ref> <interested | yes | no | maybe>",
     print: saySigned,

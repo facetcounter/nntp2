@@ -1,6 +1,6 @@
 ---
 name: connections
-description: Read this when you change `src/connections.ts`, `src/brought.ts`, `src/staticcopy.ts`, `src/fetchfile.ts`, `src/copies.ts`, `src/ghosts.ts`, `src/groups.ts`, `src/since.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
+description: Read this when you change `src/connections.ts`, `src/brought.ts`, `src/staticcopy.ts`, `src/fetchfile.ts`, `src/copies.ts`, `src/ghosts.ts`, `src/groups.ts`, `src/invited.ts`, `src/since.ts` or `src/troubleshoot.ts`, or how connections are found, or how their copies in the connections directory are made, fetched, verified, listed or deleted.
 ---
 
 # Connections
@@ -231,7 +231,7 @@ What a group is is under "Messages" in the [README](../../../README.md#messages)
 with the same `src/copies.ts`, so rules 2 and 3 under "Ghosts" hold here too.
 
 1. Keep these copies in `members.dir`, and never in `ghosts.dir`.
-   `pullMembers` deletes each copy that no group and no vote needs, and would
+   `pullMembers` deletes each copy that no group, no private event and no vote needs, and would
    delete the ghosts that the user asked to read. A preview of a ghost can also
    move a copy to another address.
 2. Take where to read someone from `locationOf`: the profile for a connection,
@@ -240,7 +240,7 @@ with the same `src/copies.ts`, so rules 2 and 3 under "Ghosts" hold here too.
    first seen. Do not write another: without a copy, the messages give the same
    address again.
 3. Read nothing from a copy but the profile and the messages in groups that are
-   known without it. Its posts are not for the feed, and a message in it does
+   known without it, and what "Events" and "Votes" name. Its posts are not for the feed, and a message in it does
    not make a group known.
 4. Delete only folders whose name is a public key.
 5. Read at most `MOST_READ` people in one fetch, and say on the group who was
@@ -262,5 +262,32 @@ copies are those of groups, so the rules under "Groups" hold here too.
 3. Read the voters of a motion that names the user until its result is final
    or `READ_FOR` after it closed. Read those of any other only when the user
    asks, after saying that their hosts can see it.
-4. `group pull` reads them after the groups' people, within the same
+4. `group pull` reads them after the people of groups and private events, within the same
    `MOST_READ`, and keeps the copy of each voter of a motion that is still read.
+
+## Events
+
+`src/invited.ts` says which people of private events who are not connections to
+read, and the copies are those of groups, so the rules under "Groups" hold here
+too.
+
+1. Only an event by the user or a connection, with the user among its people,
+   makes its people known. An event in the copy of someone else is left out:
+   it could choose addresses for the user's computer to read.
+2. Read nothing from such a copy but its profile, and private answers and
+   private replies to events that are known without it, each by one of the
+   event's people.
+3. Read them until `READ_FOR` after the event is over, and take nothing from a
+   copy after that, also when a group keeps it: everyone would otherwise see
+   other answers. The event stays, with the answers of connections. What was
+   under a stranger's reply stays under the event too, below a placeholder.
+   `underEvents` in `src/underevents.ts` finds the event by the `thread` sealed
+   in the answers, and takes it only when everyone in the answer is invited.
+4. Take the address as `locationOf` does. The messages of groups come before
+   events, and then the event that was made first counts.
+5. Stopping a group does not stop this, also when the event is for exactly the
+   same people.
+6. `group pull` reads them after the groups' people and before voters, the
+   soonest event first, within the same `MOST_READ`.
+7. Make someone who cannot be read a warning on the event, from `eventWarnings`,
+   and never an error.

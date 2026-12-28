@@ -122,6 +122,8 @@ export interface NewEvent {
   readonly ends?: string;
   readonly text: string;
   readonly images: readonly PostImage[];
+  /** The public key of everyone invited to a private event. Absent: it is public. */
+  readonly with?: readonly string[];
 }
 
 /** The next version of something of your own. `ends` is for an event, in UTC, and `null` takes its end off. */
@@ -256,7 +258,7 @@ export const api = {
   event: (request: NewEvent) => call<Signed>("POST", "event/create", request),
   /** Calls off an event of yours. Nothing takes that back. */
   cancelEvent: (ref: string) => call<Signed>("POST", "event/cancel", { ref }),
-  /** Says whether you come to an event, which everyone who reads you sees. */
+  /** Says whether you come to an event, which everyone who reads you sees, or everyone invited to a private one. */
   answer: (request: { ref: string; word: EventAnswer }) => call<Signed>("POST", "answer/create", request),
   /** Takes back your answer to an event or an offer. */
   unanswer: (ref: string) => call<Unreacted>("POST", "answer/remove", { ref }),
