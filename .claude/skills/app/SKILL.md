@@ -190,8 +190,10 @@ does is in "The local app" in the [README](../../../README.md).
    feed only with something of the user's in it: see "Ghosts" below. A missing post is normal, not an error. See
    "Reading other people's content" in the [content skill](../content/SKILL.md).
 11. Respond to the version the user was looking at: send `item.key`, which
-   is versioned, as the `ref`. A placeholder has only the unversioned
-   `missing.ref`. An edit sends the version that its form was opened on, so that
+   is versioned, as the `ref`. Give `Respond` `closed` for a placeholder, and
+   for what a ghost wrote on the page of ghosts: `reply create` refuses what is
+   not here, and only the user's own reaction can be taken back, by the
+   unversioned `missing.ref`. An edit sends the version that its form was opened on, so that
    it is refused when there is a newer one. To remove an item, leave the version out: `item remove`
    with a version removes that one, and the one before it then shows.
 12. Show a connection to copy or paste as the `connection` line in the
@@ -459,7 +461,11 @@ What a user sees is under "The page of events" in "The local app" in the
    and a search can open one: the page and `event list` leave them out.
 2. Rules 2, 3 and 4 of "Offers" hold here too. "Message" is `MessageAuthor`
    on both pages.
-3. Do not disable an answer while another change is saved: use
+3. Take the people whom something new could be for from `usePeople`, and show
+   them with `ChoosePeople`. "New message" and "New event" both do, so that the
+   reasons beside someone are the same.
+4. Give an event of an offer no choice of who it is for: it is public.
+5. Do not disable an answer while another change is saved: use
    `aria-disabled`, so that it keeps the focus. Disable all three on an event
    that is past or cancelled.
 

@@ -101,7 +101,10 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     event, go to "Yes" with Tab and press it: the focus stays on it, and it is
     read out as pressed. Press "No": "Yes" is no longer pressed. On your own
     event press "Cancel event": the focus is in the dialog. Say yes to it: the
-    focus is on the event, which is read out as cancelled.
+    focus is on the event, which is read out as cancelled. Then choose
+    "Private" with the arrow keys, go to the people with Tab, and tick one with
+    the space bar: beside someone who cannot be invited, why is read out. Open a
+    group and press "New event": who cannot be invited is read out.
 27. With a trackpad, scroll up past the top of the page: a question opens with the
     focus in it. Close it with Escape: the focus is back where it was. Choose
     "Do nothing" under "When you pull the page down at its top" on the Settings

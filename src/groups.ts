@@ -1,12 +1,14 @@
 /**
- * The groups that the user's messages are in, with the copies of the people
- * in them who are not connections. `src/message.ts` says what a group is.
- * Takes every path as an argument. See "Groups" in the connections skill.
+ * The groups that the user's messages are in, and the private events that the
+ * user can see, with the copies of the people in them who are not connections.
+ * `src/message.ts` says what a group is, and `src/invited.ts` which events.
+ * Takes every path as an argument. See "Groups" and "Events" in the connections skill.
  */
 import { copiesIn, type Copy, deleteCopy, fewAtOnce, makeCopy, noteProblem, problemOf, readCopy } from "./copies.ts";
 import { followerView } from "./feed.ts";
 import { isRepository, unpushedFiles } from "./git.ts";
 import type { Item } from "./item.ts";
+import { type Invitation, invitedLocation, invitedStrangers, isStillRead, knownEvents, takenFrom } from "./invited.ts";
 import { firstLocation, type Group, type GroupMessage, groupsOf, isMessage } from "./message.ts";
 import { personName } from "./privacy.ts";
 import type { Profile } from "./profile.ts";
@@ -34,12 +36,18 @@ export interface GroupSource {
   readonly names: ReadonlyMap<string, string>;
 }
 
-/** The groups, and what is known about the people in them. */
+/** The groups and the private events, and what is known about the people in them. */
 export interface Circle extends GroupSource {
   readonly groups: readonly Group[];
   /** The id of each group that the user does not read. */
   readonly stopped: ReadonlySet<string>;
-  /** The copy of each person who is in a group that is read and is not a connection, if there is one. */
+  /** Every private event that the user can see, the soonest first. */
+  readonly events: readonly Invitation[];
+  /** Those whose strangers are still read. */
+  readonly openEvents: readonly Invitation[];
+  /** The answers and the replies of strangers to those, from their copies. */
+  readonly invitedItems: readonly Item[];
+  /** The copy of each person who is in a group that is read or in an open event and is not a connection, if there is one. */
   readonly copies: ReadonlyMap<string, Copy>;
 }
 
@@ -55,35 +63,50 @@ const strangersIn = (source: GroupSource, groups: readonly Group[], stopped: Rea
   ),
 ];
 
-/** Every group that the user can see, from what is on disk. No network. */
-export async function readCircle(source: GroupSource): Promise<Circle> {
+/** Every group and every private event that the user can see at `now`, from what is on disk. No network. */
+export async function readCircle(source: GroupSource, now = Date.now()): Promise<Circle> {
   const { meDir, membersDir, encryption, profile, items } = source;
   const stopped = await stoppedGroups(meDir, source.profile.publicKey, encryption);
   const known = await groupsOf(profile.publicKey, items);
+  const events = knownEvents(profile, items, now);
+  const openEvents = events.filter((event) => isStillRead(event, now));
+  const inGroups = strangersIn(source, known, stopped);
   const copies = new Map<string, Copy>();
   if (membersDir !== undefined) {
     await Promise.all(
-      strangersIn(source, known, stopped).map(async (key) => {
+      [...new Set([...inGroups, ...invitedStrangers(profile, openEvents)])].map(async (key) => {
         const copy = await readCopy(membersDir, key, encryption);
         if (copy !== undefined) copies.set(key, copy);
       }),
     );
   }
-  const others = [...copies.values()].flatMap((copy) => copy.items).filter(isMessage);
-  return { ...source, stopped, copies, groups: await groupsOf(profile.publicKey, items, others) };
+  // A copy that is here only for an event gives no message.
+  const others = inGroups.flatMap((key) => copies.get(key)?.items ?? []).filter(isMessage);
+  return {
+    ...source,
+    stopped,
+    copies,
+    events,
+    openEvents,
+    invitedItems: takenFrom(copies, openEvents, items),
+    groups: await groupsOf(profile.publicKey, items, others),
+  };
 }
 
 /**
- * Where to read someone in a group: for a connection, what the user's profile
- * says. For anyone else, the address of the copy that was made when they were
- * first seen, or, before there is one, the first that the user or a connection gave.
+ * Where to read someone in a group or an event: for a connection, what the user's
+ * profile says. For anyone else, the address of the copy that was made when they
+ * were first seen, or, before there is one, the first that the user or a
+ * connection gave in a message, or else in an event.
  */
 export function locationOf(circle: Circle, publicKey: string): string | undefined {
-  const { profile, copies, groups } = circle;
+  const { profile, copies, groups, events } = circle;
   const line = profile.connections.find((c) => c.publicKey === publicKey);
   if (line !== undefined) return line.location;
   const close = new Set([profile.publicKey, ...profile.connections.map((c) => c.publicKey)]);
-  return copies.get(publicKey)?.location ?? firstLocation(publicKey, groups, close);
+  return (
+    copies.get(publicKey)?.location ?? firstLocation(publicKey, groups, close) ?? invitedLocation(publicKey, events)
+  );
 }
 
 /** Someone's verified profile, from their copy. */
@@ -91,9 +114,9 @@ export const profileOf = ({ profiles, copies }: Circle, publicKey: string): Prof
   profiles.get(publicKey) ?? copies.get(publicKey)?.profile;
 
 /**
- * Reads everyone in a group from the network who is not a connection, and
- * then the voters in `motions.read`, and deletes the copies that neither a
- * group nor `motions.keep` needs. It reads no more than `MOST_READ` in all:
+ * Reads everyone in a group from the network who is not a connection, then those
+ * in an open event, the soonest first, and then the voters in `motions.read`,
+ * and deletes the copies that no group, no open event and not `motions.keep` needs. It reads no more than `MOST_READ` in all:
  * one person must not be able to keep the user's computer busy.
  */
 export async function pullMembers(
@@ -105,7 +128,12 @@ export async function pullMembers(
     keep: new Set(),
   },
 ): Promise<void> {
-  const strangers = strangersIn(circle, circle.groups, circle.stopped);
+  const strangers = [
+    ...new Set([
+      ...strangersIn(circle, circle.groups, circle.stopped),
+      ...invitedStrangers(circle.profile, circle.openEvents),
+    ]),
+  ];
   const needed = new Set([...strangers, ...motions.keep]);
   for (const key of await copiesIn(membersDir)) if (!needed.has(key)) await deleteCopy(membersDir, key);
   const reading = [
@@ -126,7 +154,7 @@ export async function readStrangers(
 ): Promise<void> {
   await fewAtOnce(people.slice(0, MOST_READ), async ([key, location]) => {
     if (location === undefined) return;
-    // `problemOf` has why, for the warning on each group or vote they are in.
+    // `problemOf` has why, for the warning on each group, event or vote they are in.
     await makeCopy(membersDir, key, [location], branch).catch(() => undefined);
   });
   for (const [key] of people.slice(MOST_READ)) {
@@ -148,7 +176,7 @@ export function groupViews(circle: Circle): GroupView[] {
       ...(group.title === undefined ? {} : { title: group.title }),
       reading,
       messages: reading ? group.messages.map((m) => messageView(m, me, unpublished, sent)) : [],
-      warnings: reading ? people.flatMap((person) => warningsOf(circle, person)) : [],
+      warnings: reading ? people.flatMap((person) => warningsOf(circle, person, IN_GROUP)) : [],
     };
   });
 }
@@ -184,18 +212,51 @@ function followerOf({ profile, profiles, names }: GroupSource, publicKey: string
   return undefined;
 }
 
-function warningsOf(circle: Circle, person: PersonView): string[] {
+/** What it means that someone was not read, by where they are. */
+interface Missing {
+  readonly unread: string;
+  readonly unfetched: string;
+  readonly noKey: string;
+}
+
+const IN_GROUP: Missing = {
+  unread: "newer messages may be missing",
+  unfetched: "their messages are not here",
+  noKey: "nothing can be sent here",
+};
+
+const IN_EVENT: Missing = {
+  unread: "a newer answer or reply may be missing",
+  unfetched: "what they wrote here is not shown",
+  noKey: "nothing you write here reaches them",
+};
+
+/** What stops the user from seeing every answer to the private event `id`, or from reaching everyone with theirs. */
+export function eventWarnings(circle: Circle, id: string): string[] {
+  const event = circle.events.find((known) => known.id === id);
+  if (event === undefined) return [];
+  const people = peopleOf(circle, event.people);
+  if (circle.openEvents.includes(event)) return people.flatMap((person) => warningsOf(circle, person, IN_EVENT));
+  const strangers = people.filter((person) => !person.connection);
+  if (strangers.length === 0) return [];
+  const who = new Intl.ListFormat("en").format(strangers.map(personName));
+  return [
+    `This was over more than 30 days ago, so what people you do not follow wrote here is not shown any more: ${who}. What you and your connections wrote stays.`,
+  ];
+}
+
+function warningsOf(circle: Circle, person: PersonView, missing: Missing): string[] {
   const { publicKey, connection } = person;
   const who = personName(person);
   const warnings: string[] = [];
   const problem = connection || circle.membersDir === undefined ? undefined : problemOf(circle.membersDir, publicKey);
-  if (problem !== undefined) warnings.push(`${who} could not be read, so newer messages may be missing. ${problem}`);
+  if (problem !== undefined) warnings.push(`${who} could not be read, so ${missing.unread}. ${problem}`);
   const profile = profileOf(circle, publicKey);
   if (profile === undefined) {
-    if (warnings.length === 0) warnings.push(`${who} has not been fetched yet, so their messages are not here.`);
+    if (warnings.length === 0) warnings.push(`${who} has not been fetched yet, so ${missing.unfetched}.`);
   } else if (profile.encryptKey === undefined) {
     warnings.push(
-      `${who} has no encryption key, so nothing can be sent here. They have to sign their profile with a newer ` +
+      `${who} has no encryption key, so ${missing.noKey}. They have to sign their profile with a newer ` +
         "version of nntp2, and publish it.",
     );
   }

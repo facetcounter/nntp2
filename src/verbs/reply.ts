@@ -9,7 +9,7 @@ import type { Signed } from "../views.ts";
 import { isEventIn } from "./event.ts";
 import { feedOf, inFeed } from "./feed.ts";
 import { refField, textField } from "./input.ts";
-import { notesOf, readersOf, refuseLinks, sameReaders } from "./readers.ts";
+import { notesOf, refuseLinks, responseOf, sameReaders } from "./readers.ts";
 import { defineVerb, type Paths, publishedUser } from "./verb.ts";
 
 /**
@@ -32,7 +32,7 @@ async function threadUnder(paths: Paths, ref: Ref): Promise<Ref | undefined> {
   return isTop ? { author: answered.key.author, id: answered.key.id } : answered.thread;
 }
 
-/** A reply to something private is private, to the same people. */
+/** A reply to something private is private, to the same people. Refuses one to something that is not here. */
 export const replyCreate = defineVerb<{ ref: Ref; text: string }, Signed>({
   thing: "reply",
   action: "create",
@@ -50,7 +50,7 @@ export const replyCreate = defineVerb<{ ref: Ref; text: string }, Signed>({
       ...(thread === undefined ? {} : { thread }),
       tags: tagsIn(text),
       body,
-      ...readersOf(who),
+      ...responseOf(who),
     });
     return { key: formatRef(key), feed: await feedOf(paths), ...notesOf(who) };
   },

@@ -1,5 +1,13 @@
 /** Events: something that happens at a time, and who is coming. See "Events" in docs/format.md. */
-import { eventState, eventTitleProblem, takesEvents, isAnyEvent, isLater, offerOfEvent } from "../events.ts";
+import {
+  eventState,
+  eventTitleProblem,
+  takesEvents,
+  isAnyEvent,
+  isLater,
+  offerOfEvent,
+  peopleOfEvent,
+} from "../events.ts";
 import { isUnderTag } from "../feed.ts";
 import { ImageError } from "../image.ts";
 import type { Item } from "../item.ts";
@@ -11,7 +19,9 @@ import { encryptionOf } from "../seal.ts";
 import { isSealed } from "../private.ts";
 import { readVersions } from "../tree.ts";
 import type { Events, Signed } from "../views.ts";
+import { envelopeOf, refuseStrangers } from "./envelope.ts";
 import { feedOf } from "./feed.ts";
+import { circleOf, peopleCalled, withField } from "./group.ts";
 import {
   field,
   laterTime,
@@ -26,7 +36,7 @@ import {
   yesField,
 } from "./input.ts";
 import { imagesField } from "./post.ts";
-import { refuseLinks } from "./readers.ts";
+import { ownKeyNotes, refuseLinks } from "./readers.ts";
 import { defineVerb, NotFound, type Paths, publishedUser, Refused, refusing, WrongInput } from "./verb.ts";
 
 /**
@@ -69,11 +79,28 @@ interface NewEvent {
   readonly text: string;
   readonly images: readonly NewImage[];
   readonly offer?: OwnRef;
+  /** Makes it private, for the user and these people. */
+  readonly with?: readonly string[];
 }
+
+/**
+ * What a private event for `people`, the user among them, is sealed and signed
+ * with. A next version is for the same people, whether or not they and the user
+ * still follow each other.
+ */
+export async function eventEnvelope(paths: Paths, event: Item & { readonly to: readonly string[] }) {
+  return envelopeOf(paths, await circleOf(paths), peopleOfEvent(event), "next version");
+}
+
+/** Whether an event of the user's own is private. */
+export const isPrivateEvent = (event: Item): event is Item & { readonly to: readonly string[] } =>
+  event.to !== undefined;
 
 /**
  * Signs an event. The text may be empty: the title and the time say what
  * happens. With `offer`, an offer to teach of the user's own, it is attached to that.
+ * With `with`, it is private, for those people: each a connection of the user who
+ * has the user as one.
  */
 export const eventCreate = defineVerb<NewEvent, Signed>({
   thing: "event",
@@ -81,8 +108,10 @@ export const eventCreate = defineVerb<NewEvent, Signed>({
   changes: true,
   publishes: "content",
   input(given) {
-    onlyFields(given, "title", "when", "ends", "text", "images", "offer");
+    onlyFields(given, "title", "when", "ends", "text", "images", "offer", "with");
     const offer = field(given, "offer") === undefined ? undefined : ownRefField(given, "offer");
+    const invited = field(given, "with") === undefined ? undefined : withField(given, "event");
+    if (offer !== undefined && invited !== undefined) throw new Refused("an event of an offer is public");
     const title = titleField(given);
     const problem = title === undefined && offer !== undefined ? undefined : eventTitleProblem(title ?? "");
     if (problem !== undefined) throw new Refused(problem);
@@ -98,9 +127,10 @@ export const eventCreate = defineVerb<NewEvent, Signed>({
       ...(ends === undefined ? {} : { ends }),
       text: textField(given, true),
       images: imagesField(given),
+      ...(invited === undefined ? {} : { with: invited }),
     };
   },
-  async run(paths, { when, ends, offer: ref, title: given, ...post }) {
+  async run(paths, { when, ends, offer: ref, title: given, with: who, ...post }) {
     const user = await publishedUser(paths);
     const titleNow = async () => {
       const offer = ref === undefined ? undefined : await offerForEvent(paths, user.identity, ref);
@@ -111,23 +141,34 @@ export const eventCreate = defineVerb<NewEvent, Signed>({
       return title;
     };
     const title = await titleNow();
-    await refuseLinks(paths, user, post.text, false);
+    await refuseLinks(paths, user, post.text, who !== undefined);
+    const envelope = who === undefined ? {} : await invitationTo(paths, who);
     const event = {
       when,
       ...(ends === undefined ? {} : { ends }),
       ...(ref === undefined ? {} : { offer: { author: user.identity.publicKey, id: ref.id } }),
     };
     // The offer can be edited, removed or taken back while the images are cleaned.
-    const write = writeOwnPost(paths.meDir, user.identity, { ...post, title, event }, titleNow);
+    const write = writeOwnPost(paths.meDir, user.identity, { ...post, ...envelope, title, event }, titleNow);
     const key = await refusing(write, ImageError);
-    return { key: formatRef(key), feed: await feedOf(paths) };
+    const notes = who === undefined ? [] : await ownKeyNotes(user);
+    return { key: formatRef(key), feed: await feedOf(paths), ...(notes.length === 0 ? {} : { notes }) };
   },
 });
+
+/** What a new event for `who` is sealed and signed with. Whether there is a group of these people does not matter. */
+async function invitationTo(paths: Paths, who: readonly string[]) {
+  const circle = await circleOf(paths);
+  const people = peopleCalled(circle, who);
+  refuseStrangers(circle, people, "a private event is for");
+  return envelopeOf(paths, circle, people, "event");
+}
 
 /**
  * Calls off an event of the user's own: signs its next version with
  * `cancelled: yes`. It stays in the list, so that those who answered see it.
- * Nothing takes this back.
+ * Nothing takes this back. A private one is refused when one of its people
+ * cannot be reached: they would come to an event that does not happen.
  */
 export const eventCancel = defineVerb<{ ref: OwnRef }, Signed>({
   thing: "event",
@@ -150,7 +191,8 @@ export const eventCancel = defineVerb<{ ref: OwnRef }, Signed>({
     const state = eventState({ when: latest.when!, ends: latest.ends, cancelled: latest.cancelled }, Date.now());
     if (state === "past") throw new Refused("that event is past");
     if (state === "cancelled") throw new Refused("that event is cancelled already");
-    const key = await refusing(cancelOwnEvent(paths.meDir, identity, ref.id));
+    const envelope = isPrivateEvent(latest) ? await eventEnvelope(paths, latest) : undefined;
+    const key = await refusing(cancelOwnEvent(paths.meDir, identity, ref.id, envelope));
     return { key: formatRef(key), feed: await feedOf(paths) };
   },
 });

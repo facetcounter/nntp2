@@ -214,7 +214,7 @@ export const VERBS: readonly Verb[] = [
     name: "group pull",
     changes: true,
     context: "reading",
-    does: "Fetches the people in your groups whom you do not follow, so that you read everyone. They stay out of your feed.",
+    does: "Fetches the people in your groups and private events whom you do not follow, so that you read everyone. They stay out of your feed.",
   },
   {
     name: "group set",
@@ -272,7 +272,7 @@ export const VERBS: readonly Verb[] = [
     name: "event create",
     changes: true,
     context: "signing",
-    does: "Signs an event: a title, when it starts, and an end if you like. It asks who is coming. It shows among the events and not among the posts. It can be attached to your own offer to teach, which then shows it too.",
+    does: "Signs an event: a title, when it starts, and an end if you like. It asks who is coming. It shows among the events and not among the posts. It can be attached to your own offer to teach, which then shows it too, or be private, for connections you choose.",
   },
   {
     name: "event cancel",
@@ -284,13 +284,13 @@ export const VERBS: readonly Verb[] = [
     name: "event list",
     changes: false,
     context: "reading",
-    does: "Lists the events of you and your connections, the soonest first, with how many answered yes, maybe and no. You can ask for one tag, and for those that are past.",
+    does: "Lists the events of you and your connections, the soonest first, with how many answered yes, maybe and no. A private one also says who has not answered. You can ask for one tag, and for those that are past.",
   },
   {
     name: "answer create",
     changes: true,
     context: "signing",
-    does: "Signs that you are interested in an offer to help or to teach, or that you come to an event, maybe come or do not. Everyone who reads you can see it, and the author sees it only if they read you.",
+    does: "Signs that you are interested in an offer to help or to teach, or that you come to an event, maybe come or do not. Everyone who reads you can see it, and the author sees it only if they read you. An answer to a private event is private, for everyone invited.",
   },
   {
     name: "answer remove",
@@ -302,13 +302,13 @@ export const VERBS: readonly Verb[] = [
     name: "reply create",
     changes: true,
     context: "signing",
-    does: "Signs a reply to any item. The reply is a file in your own repository that names what it answers.",
+    does: "Signs a reply to an item that is on your computer, for the people who can read that item. The reply is a file in your own repository that names what it answers.",
   },
   {
     name: "reaction create",
     changes: true,
     context: "signing",
-    does: "Signs one emoji as your reaction to any content. Readers count each person once for each emoji.",
+    does: "Signs one emoji as your reaction to content that is on your computer. Readers count each person once for each emoji.",
   },
   {
     name: "reaction remove",

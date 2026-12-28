@@ -23,22 +23,26 @@ export async function circleOf(paths: Paths): Promise<Circle> {
 
 export const groupsNow = async (paths: Paths): Promise<Groups> => ({ groups: groupViews(await circleOf(paths)) });
 
-/** The `with` of a group: everyone in it but the user, each by a name or a public key. */
-export function withField(given: unknown): string[] {
+/** The `with` of a group or a private event: everyone in it but the user, each by a name or a public key. */
+export function withField(given: unknown, what: "group" | "event" = "group"): string[] {
   const list = field(given, "with") ?? [];
   if (!Array.isArray(list) || list.some((who) => typeof who !== "string" || who.trim() === "")) {
     throw new Refused('"with" must be a list of names or public keys');
   }
-  if (list.length === 0) throw new Refused("say who is in the group (--with <who>), for each person in it but you");
-  if (list.length >= MAX_READERS) throw new Refused(`a group has at most ${MAX_READERS} people`);
+  if (list.length === 0) {
+    const who = what === "group" ? "is in the group" : "is invited";
+    throw new Refused(`say who ${who} (--with <who>), for each person in it but you`);
+  }
+  if (list.length >= MAX_READERS)
+    throw new Refused(`${what === "group" ? "a group" : "an event"} has at most ${MAX_READERS} people`);
   return list.map((who: string) => who.trim());
 }
 
-/** The public key of everyone in the group with `who`, the user too. */
+/** The public key of everyone in the group or the event with `who`, the user too. */
 export function peopleCalled({ profile, groups }: Circle, who: readonly string[]): string[] {
   const known = new Set(groups.flatMap((group) => group.people));
   const keys = who.map((name) => {
-    if (name === profile.publicKey) throw new Refused("leave yourself out. You are in every group of yours.");
+    if (name === profile.publicKey) throw new Refused("leave yourself out. You are always one of them.");
     const found = connectionsCalled(profile.connections, name);
     if (found.length > 1) throw new Refused(`${found.length} connections are called ${name}. Give a public key.`);
     if (found.length === 1) return found[0]!.publicKey;
@@ -82,7 +86,11 @@ export const groupList = defineVerb<void, Groups>({
   run: groupsNow,
 });
 
-/** Works from the copies of connections as they are: `connection pull` is what makes a new group known. */
+/**
+ * Reads the people in the user's groups, those invited to the same private events
+ * and the voters, as far as they are not connections. Works from the copies of
+ * connections as they are: `connection pull` is what makes a new group or event known.
+ */
 export const groupPull = defineVerb<void, Groups>({
   thing: "group",
   action: "pull",

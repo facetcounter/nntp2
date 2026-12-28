@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { ACKNOWLEDGEMENT_TYPE, acknowledgementBody, isAcknowledgement } from "../acknowledgement.ts";
 import { ANSWER_TYPE, type AnswerWord, countingAnswers, isAnswer } from "../answer.ts";
-import { EVENTS_FEED, eventTitleProblem, isAnyEvent, isLater } from "../events.ts";
+import { EVENTS_FEED, eventTitleProblem, isAnyEvent, isLater, peopleOfEvent } from "../events.ts";
 import { latestOf } from "../feed.ts";
 import { exists } from "../files.ts";
 import { everSent, inUnsent, isRepository } from "../git.ts";
@@ -121,6 +121,8 @@ export async function writeOwnPost(
     readonly images?: readonly NewImage[];
     /** Makes it private, as in `NewItem`. */
     readonly readers?: readonly Reader[];
+    /** Where the author and each reader publish. Give it for a private event, and only for that. */
+    readonly members?: readonly Member[];
     /** Makes it an offer of this kind, which may have a last moment. See "Offers" in docs/format.md. */
     readonly offer?: { readonly kind: string; readonly until?: string };
     /** Makes it an event, with its start and maybe its end. See "Events" in docs/format.md. */
@@ -175,6 +177,7 @@ export async function writeOwnPost(
     files: [...cleaned.keys()],
     ...(fileKeys.size === 0 ? {} : { fileKeys }),
     ...(post.readers === undefined ? {} : { readers: post.readers }),
+    ...(post.members === undefined ? {} : { members: post.members }),
     ...(post.offer === undefined ? {} : { feed: OFFERS_FEED, offer: post.offer.kind }),
     ...(post.offer?.until === undefined ? {} : { until: post.offer.until }),
     ...(post.event === undefined ? {} : eventOf(post.event)),
@@ -363,7 +366,7 @@ export interface ItemChange {
   readonly ends?: string | null;
   /** Who can read the new version, besides the user. Give it for private content, and only for that. */
   readonly readers?: readonly Reader[];
-  /** Where each person in the group publishes now. Give it for a message, and only for that. */
+  /** Where each of its people publishes now. Give it for a message and for a private event, and only for those. */
   readonly members?: readonly Member[];
 }
 
@@ -375,6 +378,7 @@ export interface ItemChange {
  * new version if the new text still shows it, and the tags are those of the new text.
  * An offer stays an offer of its kind, as available as it was and with its last day.
  * An event keeps its start, and stays cancelled if it was, and an event of an offer stays one.
+ * A private event keeps its people.
  */
 export async function editOwnItem(meDir: string, identity: Identity, id: string, change: ItemChange): Promise<ItemKey> {
   return changing(meDir, async () => {
@@ -405,9 +409,11 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     if (latest.groupTitle !== undefined) {
       throw new Error("a change of a group's title cannot be edited. Change the title again, or remove it.");
     }
-    if (isMessage(latest) !== (change.members !== undefined)) {
-      throw new Error("a message stays a message, and nothing else becomes one");
+    const isEvent = isAnyEvent(latest, (ref) => latestOf(tree.items, ref));
+    if ((isMessage(latest) || (isEvent && latest.to !== undefined)) !== (change.members !== undefined)) {
+      throw new Error("a message stays a message, a private event stays one, and nothing else becomes either");
     }
+    if (isEvent) refuseOthers(latest, change.readers);
     // A public version names no sealed file, and a private one no other.
     const alike = versions.filter((item) => (item.to === undefined) === (latest.to === undefined));
     const known = new Set(alike.flatMap((item) => item.files));
@@ -415,7 +421,6 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     const fileKeys = new Map([...alike, latest].flatMap((item) => [...(item.fileKeys ?? [])]));
     const text = new TextDecoder().decode(change.body);
     const title = change.title === undefined ? latest.title : (change.title ?? undefined);
-    const isEvent = isAnyEvent(latest, (ref) => latestOf(tree.items, ref));
     // Another tool made it, and every reader shows it as an ordinary post, which it stays without the header.
     const isMisfiled =
       latest.feed === PHOTOS_FEED ||
@@ -438,6 +443,7 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
       type: latest.type,
       refs: latest.refs,
       ...(latest.thread === undefined ? {} : { thread: latest.thread }),
+      ...(latest.underEvent === undefined ? {} : { underEvent: latest.underEvent }),
       ...(canHaveTags(latest) ? { tags: tagsIn(text) } : {}),
       files: filesIn(text).filter((name) => known.has(name)),
       ...(fileKeys.size === 0 ? {} : { fileKeys }),
@@ -472,6 +478,14 @@ function offerHeaders(latest: Item): Pick<NewItem, "offer" | "available" | "unti
     ...(latest.available === false ? { available: false as const } : {}),
     ...(latest.until === undefined ? {} : { until: latest.until }),
   };
+}
+
+/** Throws unless `readers` are the people of `event`, but for its author: other people are another event. */
+function refuseOthers({ to }: Item, readers: readonly Reader[] | undefined): void {
+  const keys = new Set(readers?.map((r) => r.publicKey));
+  if (keys.size !== (to?.length ?? 0) || to?.some((key) => !keys.has(key))) {
+    throw new Error("every version of a private event has the same people");
+  }
 }
 
 /** The headers of the event `latest`, to keep in its next version. */
@@ -543,12 +557,23 @@ export async function editOwnOffer(
 /**
  * Signs the next version of one of the user's own events with
  * `cancelled: yes`, and everything else as it was. Throws if the user has no
- * content with that id, or if it is not an event. See "Events" in docs/format.md.
+ * content with that id, or if it is not an event. `sealed` is for a private
+ * event, and only for that: its people, and where each publishes now. See
+ * "Events" in docs/format.md.
  */
-export async function cancelOwnEvent(meDir: string, identity: Identity, id: string): Promise<ItemKey> {
+export async function cancelOwnEvent(
+  meDir: string,
+  identity: Identity,
+  id: string,
+  sealed?: { readonly readers: readonly Reader[]; readonly members: readonly Member[] },
+): Promise<ItemKey> {
   return changing(meDir, async () => {
     const { latest, items } = await latestOwn(meDir, identity, id);
     if (!isAnyEvent(latest, (ref) => latestOf(items, ref))) throw new Error("that is not an event");
+    if ((latest.to === undefined) !== (sealed === undefined)) {
+      throw new Error("a private event stays private, and a public one public");
+    }
+    refuseOthers(latest, sealed?.readers);
     return writeOwnItem(meDir, identity, {
       id,
       version: nextVersion(meDir, latest.key),
@@ -558,9 +583,11 @@ export async function cancelOwnEvent(meDir: string, identity: Identity, id: stri
       files: latest.files,
       refs: latest.refs,
       ...(latest.thread === undefined ? {} : { thread: latest.thread }),
+      ...(latest.fileKeys === undefined ? {} : { fileKeys: latest.fileKeys }),
       feed: EVENTS_FEED,
       ...eventHeaders(latest),
       cancelled: true,
+      ...sealed,
       body: latest.body,
     });
   });
@@ -586,14 +613,14 @@ async function ownReactions(meDir: string, identity: Identity, ref: Ref, emoji: 
 /**
  * Adds the user's reaction `emoji` to the content `ref` names. If they already
  * have that emoji on that content, in any version, writes nothing and returns
- * undefined. With `readers`, it is private, as in `NewItem`. See "Reactions" in docs/format.md.
+ * undefined. With `readers` in `sealed`, it is private, as in `NewItem`. See "Reactions" in docs/format.md.
  */
 export async function react(
   meDir: string,
   identity: Identity,
   ref: Ref,
   emoji: string,
-  readers?: readonly Reader[],
+  sealed: Pick<NewItem, "readers" | "underEvent"> = {},
 ): Promise<ItemKey | undefined> {
   return changing(meDir, async () => {
     if (!isEmoji(emoji)) throw new Error(`${JSON.stringify(emoji)} is not one emoji`);
@@ -603,7 +630,7 @@ export async function react(
       type: REACTION_TYPE,
       refs: [ref],
       body: new TextEncoder().encode(emoji),
-      ...(readers === undefined ? {} : { readers }),
+      ...sealed,
     });
   });
 }
@@ -638,7 +665,8 @@ async function ownAnswers(meDir: string, identity: Identity, ref: Ref): Promise<
  * Gives the user's answer `word` to the content `ref` names: a new item, or
  * the next version of the answer they have to it already, which is the one
  * that readers count. `takes` has the words that the content can be answered
- * with. See "Answers" in docs/format.md.
+ * with. `event` is for a private event, and only for that: the answer is then
+ * private, for `readers`. See "Answers" in docs/format.md.
  */
 export async function answer(
   meDir: string,
@@ -646,17 +674,24 @@ export async function answer(
   ref: Ref,
   word: AnswerWord,
   takes: readonly AnswerWord[],
+  event?: { readonly key: ItemKey; readonly to: readonly string[]; readonly readers: readonly Reader[] },
 ): Promise<ItemKey> {
   return changing(meDir, async () => {
     await keepOwnBytes(meDir, identity.publicKey);
     const to = { author: ref.author, id: ref.id };
-    const mine = countingAnswers(await ownAnswers(meDir, identity, to), () => takes);
+    const people = event && new Set(peopleOfEvent(event));
+    const mine = countingAnswers(
+      await ownAnswers(meDir, identity, to),
+      () => takes,
+      () => people,
+    );
     const counting = [...mine.values()][0]?.get(identity.publicKey);
     return writeOwnItem(meDir, identity, {
       ...(counting === undefined ? {} : { id: counting.key.id, version: nextVersion(meDir, counting.key) }),
       type: ANSWER_TYPE,
       refs: [to],
       body: new TextEncoder().encode(word),
+      ...(event === undefined ? {} : { readers: event.readers }),
     });
   });
 }

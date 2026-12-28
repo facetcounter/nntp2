@@ -23,13 +23,15 @@ function reactionLabel({ emoji, count, names }: ReactionView): string {
  * The one line of controls under an item: the reactions it has, "React",
  * "Reply", and as `children` what else can be done with it. The reply box
  * opens under the line. Without `reactions`, on something that shows none,
- * there is no "React" either.
+ * there is no "React" either. With `closed` nothing can be added: it is
+ * not here, so nothing says whether an answer to it may be public.
  */
 export function Respond({
   reactions: given,
   refKey,
   isPrivate,
   actions,
+  closed = false,
   children,
 }: {
   reactions?: readonly ReactionView[];
@@ -37,6 +39,7 @@ export function Respond({
   /** Who can read what this responds to, when not everyone can. */
   isPrivate: PrivateView | undefined;
   actions: FeedActions;
+  closed?: boolean;
   children?: React.ReactNode;
 }) {
   const { replying, text, setText, opener, box, picker, add, all, ...respond } = useRespond(refKey, actions);
@@ -54,24 +57,30 @@ export function Respond({
             aria-label={reactionLabel(r)}
             title={r.names.length > 0 ? r.names.join(", ") : undefined}
             {...respond.waits(r.emoji)}
-            onClick={(e) => respond.press(r, e.currentTarget)}
+            // Not `disabled`: taking back the user's own can lead here, and the button pressed keeps the focus.
+            {...(closed && !r.mine ? { "aria-disabled": true } : {})}
+            onClick={(e) => {
+              if (!closed || r.mine) respond.press(r, e.currentTarget);
+            }}
           >
             {/* No space: beside other reactions, "👍 2 🎉 1" does not say which count is whose. */}
             {r.emoji}
             {r.count}
           </Act>
         ))}
-        {given !== undefined && (
+        {given !== undefined && !closed && (
           <Act ref={add} popoverTarget={pickerId}>
             React
           </Act>
         )}
-        <Act ref={opener} onClick={respond.toggle}>
-          Reply
-        </Act>
+        {!closed && (
+          <Act ref={opener} onClick={respond.toggle}>
+            Reply
+          </Act>
+        )}
         {children}
       </Actions>
-      {given !== undefined && (
+      {given !== undefined && !closed && (
         <div ref={picker} id={pickerId} popover="auto" className="picker" onToggle={respond.toggled}>
           <Actions>
             {/* One that is there already is pressed in the line, where it says how many gave it. */}
@@ -87,7 +96,7 @@ export function Respond({
           {all && <AllEmoji onPick={respond.pick} />}
         </div>
       )}
-      {replying && <ReplyForm isPrivate={isPrivate} box={box} text={text} setText={setText} {...respond} />}
+      {replying && !closed && <ReplyForm isPrivate={isPrivate} box={box} text={text} setText={setText} {...respond} />}
     </>
   );
 }

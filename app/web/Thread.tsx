@@ -88,7 +88,14 @@ export function Thread(props: {
         {(thread.missing?.ghost !== undefined || looked !== undefined) && <Notice>{looked}</Notice>}
       </div>
       <TrustmarkLines marks={thread.trustmarks} />
-      <Respond reactions={thread.reactions} refKey={ref} isPrivate={thread.item?.private} actions={actions}>
+      <Respond
+        reactions={thread.reactions}
+        refKey={ref}
+        isPrivate={thread.item?.private}
+        actions={actions}
+        // What the page of a ghost shows of theirs is in no copy that an answer goes by.
+        closed={thread.item === undefined || (props.onGhostPage === true && thread.item.ghost === true)}
+      >
         {thread.item?.mine && own.mode !== "edit" && (
           <OwnControls item={thread.item} what={what} own={own} actions={actions} />
         )}
@@ -200,7 +207,7 @@ function Missing({ missing }: { missing: MissingView }) {
   return (
     <Meta>
       Something by <Author name={missing.name} publicKey={missing.author} /> that is not here. It may be removed, not
-      fetched yet, or from someone you have no connection to.
+      fetched yet, or from someone you have no connection to. It cannot be answered while it is not here.
     </Meta>
   );
 }

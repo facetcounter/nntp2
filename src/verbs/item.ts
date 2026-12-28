@@ -15,7 +15,7 @@ import { sentOf } from "../own/host.ts";
 import { encryptionOf } from "../seal.ts";
 import { readVersions } from "../tree.ts";
 import type { Feed, FoundItem, RemovedItem, Signed } from "../views.ts";
-import { isOwnEvent } from "./event.ts";
+import { eventEnvelope, isOwnEvent, isPrivateEvent } from "./event.ts";
 import { addressesOf, feedOf, linksTo, readLibrary, wholeLibrary } from "./feed.ts";
 import { envelopeOf } from "./envelope.ts";
 import { circleOf, groupsNow, groupWith, refuseStopped } from "./group.ts";
@@ -31,7 +31,7 @@ import {
   timeOf,
   titleField,
 } from "./input.ts";
-import { notesOf, readersOf, refuseLinks, sameReaders } from "./readers.ts";
+import { notesOf, ownKeyNotes, readersOf, refuseLinks, sameReaders } from "./readers.ts";
 import { defineVerb, type Paths, publishedUser, Refused, refusing, WrongInput } from "./verb.ts";
 
 /** The user. Refuses a `ref` to someone else's content. */
@@ -89,7 +89,7 @@ interface EditedItem {
  * Without a title it stays as it was, and an empty one removes it. What is
  * private keeps its readers. If one of them cannot be reached now, this
  * refuses and names them, unless `leaveOut` says to sign it without them. A
- * message always goes to its whole group. An offer keeps its kind and its
+ * message always goes to its whole group, and a private event to all its people. An offer keeps its kind and its
  * state: `offer edit` changes those. An event keeps its start and whether it
  * is cancelled, and an event of an offer stays one. `ends` is a new end for one, and `null` or `none` takes the
  * end off, until the event is past. With an `ends`, the text can be left out,
@@ -150,6 +150,23 @@ export const itemEdit = defineVerb<EditedItem, Signed>({
       await refuseLinks(paths, user, text, true);
       return editMessage(paths, user.identity, message, { from: ref.version, body: new TextEncoder().encode(text) });
     }
+    if (isEvent && isPrivateEvent(latest)) {
+      if (leaveOut) {
+        throw new Refused("nobody can be left out of a private event. Cancel it, and write another for the others.");
+      }
+      await refuseLinks(paths, user, text, true);
+      const change = {
+        from: ref.version,
+        ...(title === undefined ? {} : { title: title === "" ? null : title }),
+        body: new TextEncoder().encode(text),
+        ...(ends === undefined ? {} : { ends }),
+        ...(await eventEnvelope(paths, latest)),
+      };
+      const key = await refusing(editOwnItem(paths.meDir, user.identity, ref.id, change));
+      const notes = await ownKeyNotes(user);
+      return { key: formatRef(key), feed: await feedOf(paths), ...(notes.length === 0 ? {} : { notes }) };
+    }
+    if (latest === undefined) throw new Refused(`you have no content ${ref.id}`);
     const who = await sameReaders(paths, user, { author: user.identity.publicKey, id: ref.id });
     await refuseLinks(paths, user, text, who.readers !== undefined);
     if (who.leftOut.length > 0 && !leaveOut) {

@@ -245,6 +245,9 @@ What a command is called, what it takes and how it prints are in the
    commits a file inside one. See "The owner controls it" in the
    [content skill](../content/SKILL.md) and the
    [connections skill](../connections/SKILL.md).
+3. A command is a process of its own, and knows nothing of what a check or a
+   lookup of ghosts found in another. So `reply create` and `reaction create`
+   refuse a ghost's reply that the app can answer.
 
 ## Writing items
 

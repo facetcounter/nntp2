@@ -388,6 +388,9 @@ describe("the dates of an offer to teach", () => {
     const { user, container } = await open(teach(ME));
     const add = screen.getByRole("button", { name: "Add a date" });
     await user.click(add);
+    expect(
+      within(screen.getByRole("form", { name: "Add a date" })).queryByRole("radio", { name: "Private" }),
+    ).toBeNull();
     const starts = screen.getByLabelText<HTMLInputElement>("Starts");
     expect(document.activeElement).toBe(starts);
     await expectAccessible(container);

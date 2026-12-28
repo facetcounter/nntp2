@@ -117,6 +117,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   events: "Groups and community",
   "private-events": "Groups and community",
   "private-memory": "Privacy",
+  "have-the-thing": "Privacy",
   calendar: "Groups and community",
   offers: "Groups and community",
   "scheduled-offers": "Groups and community",

@@ -554,7 +554,7 @@ export interface FollowerView {
 /** Someone who can read a private item. */
 export interface ReaderView {
   readonly publicKey: string;
-  /** What you call them, if you have a name for them. */
+  /** What you call them. For someone invited to a private event whom you do not follow, what someone you follow does. */
   readonly name?: string;
   /** Whether it is you. */
   readonly me: boolean;
@@ -805,10 +805,19 @@ export interface EventView {
    * only then can you message them. True on your own.
    */
   readonly readsYou: boolean;
-  /** Who gave each answer, of you and the people you read. Each person is under one at most. */
+  /** Who gave each answer, of you and the people you read, or of everyone a private event is for. Each person is under one at most. */
   readonly yes: AnsweredView;
   readonly maybe: AnsweredView;
   readonly no: AnsweredView;
+  /**
+   * Only on a private event, as are the two after it: each of its people but you, in the order of their names. The
+   * answers are then those of all its people, also of those you do not follow.
+   */
+  readonly invited?: readonly PersonView[];
+  /** The public key of each of `invited` whose answer is not here. */
+  readonly waiting?: readonly string[];
+  /** What stops you from seeing every answer, or from reaching everyone with yours. */
+  readonly warnings?: readonly string[];
 }
 
 /** What `event list` gives. */
@@ -936,7 +945,7 @@ export interface GhostProgress {
   readonly of: number;
 }
 
-/** Someone in a group, other than the user. */
+/** Someone in a group or invited to a private event, other than the user. */
 export interface PersonView {
   readonly publicKey: string;
   /** What you call them, if you have a name for them. */

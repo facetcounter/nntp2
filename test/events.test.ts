@@ -109,7 +109,7 @@ test("an event is among the events and in no thread, and one that breaks a rule 
     const all = built.threads.flatMap((t) => [t, ...t.replies]).map((t) => t.item?.key);
     assert.ok(all.includes(`${plain.key.author}/${plain.key.id}/1`), JSON.stringify(headers));
   }
-  // One that another tool signed for a few people: the format has no private events yet.
+  // One that another tool signed for a few people, and that does not say where each of them publishes.
   const secret = { ...(await event(phil)), to: [tester.publicKey] };
   assert.equal(isEvent(secret), false);
   assert.deepEqual(feedOf([secret]).events, []);
@@ -263,7 +263,7 @@ test("nothing but an event is signed with the headers of one, and an event keeps
     [{ ...good, when: "tomorrow" }, /not an RFC 3339 time/],
     [{ ...good, ends: good.when }, /ends after it starts/],
     [{ ...good, refs: [{ author: phil.publicKey, id: "b".repeat(32) }] }, /answers nothing/],
-    [{ ...good, readers: [] }, /never private/],
+    [{ ...good, readers: [] }, /at least one other person/],
     [{ title: "A post", when: good.when, body: text("") }, /only an event/],
     [{ title: "A post", cancelled: true as const, body: text("") }, /only an event/],
   ] as [NewItem, RegExp][]) {
