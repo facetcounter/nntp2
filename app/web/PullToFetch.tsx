@@ -1,5 +1,7 @@
 /** Fetching when the user pulls the page down at its top, the question before it, and the choice under "Settings". */
 import { useState } from "react";
+import { flushSync } from "react-dom";
+import { moveFocusToTop } from "./focus.ts";
 import { useConnectionsBusy, useFetchAll } from "./queries.ts";
 import { usePull } from "./usePull.ts";
 import { type OnPull, useOnPull } from "./useOnPull.ts";
@@ -22,7 +24,9 @@ export function PullToFetch() {
     <Asking
       onAnswer={(fetch, stop) => {
         if (stop) keep(fetch ? "fetch" : "nothing");
-        setAsking(false);
+        // A pull leaves the focus nowhere, so there is nothing that the question gives it back to.
+        flushSync(() => setAsking(false));
+        moveFocusToTop(null);
         if (fetch) fetchAll.mutate();
       }}
       onClose={() => setAsking(false)}

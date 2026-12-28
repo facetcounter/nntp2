@@ -1,6 +1,7 @@
 import { useId, useRef } from "react";
 import { MAX_IMAGES } from "../../src/image.ts";
 import { WhatItDoes } from "./Compose.tsx";
+import { moveFocus } from "./focus.ts";
 import { AddImage, Chosen } from "./Images.tsx";
 import { LinkFinder, LinkHint } from "./LinkFinder.tsx";
 import { LATEST, zoneNote } from "./localTime.ts";
@@ -16,16 +17,20 @@ import { Section } from "./ui/Section.tsx";
 /** The box that writes an event. `onPosted` is called once it is saved. */
 export function PostEvent({ onPosted }: { onPosted: () => void }) {
   const event = usePostEvent(() => {
+    // There is nothing to send any more, so the button that had the focus is disabled.
+    moveFocus(button.current, heading.current);
     onPosted();
     // It shows at once, also when the page had only a tag. Not when the user went elsewhere.
     if (location.hash.startsWith(`${PAGES.events}/`)) location.hash = PAGES.events;
   });
   const { text, setText, images, saving } = event;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const finder = useLinkFinder({ box, text, setText, offered: true });
   const hint = useId();
   return (
-    <Section label="New event">
+    <Section label="New event" heading={heading}>
       <form
         className="compose"
         data-testid="post-event"
@@ -91,8 +96,8 @@ export function PostEvent({ onPosted }: { onPosted: () => void }) {
         ))}
         <ErrorText error={event.error} />
         <Actions>
-          <Button type="submit" disabled={!event.canSend}>
-            {saving ? "Saving…" : "Publish event"}
+          <Button ref={button} type="submit" busy={saving} waiting="Saving…" disabled={!event.canSend}>
+            Publish event
           </Button>
           {images.length < MAX_IMAGES && <AddImage onAdd={event.addImage} disabled={saving} />}
           <LinkFinder finder={finder} disabled={saving} />

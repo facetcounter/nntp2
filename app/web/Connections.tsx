@@ -322,8 +322,8 @@ export function AddConnection(props: { onDone: () => void; line?: string; dismis
             )}
           </div>
           <Actions>
-            <Button type="submit" disabled={saving || looking || problem !== undefined}>
-              {saving || looking ? "Working…" : hasKey ? "Add and publish" : "Show their public key"}
+            <Button type="submit" busy={saving || looking} waiting="Working…" disabled={problem !== undefined}>
+              {hasKey ? "Add and publish" : "Show their public key"}
             </Button>
           </Actions>
         </form>

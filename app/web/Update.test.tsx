@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import type { AppState } from "../types.ts";
 import { api } from "./api.ts";
 import { reload } from "./reload.ts";
-import { appState, MONDAY, outdated, serve, server, show, TUESDAY } from "./testing.tsx";
+import { appState, MONDAY, outdated, serve, server, show, TUESDAY, isBusy } from "./testing.tsx";
 import { Update } from "./Update.tsx";
 
 vi.mock("./api.ts");
@@ -67,12 +67,13 @@ test("it shows what is new before it updates, waits for the new server, and load
   const answer = Promise.withResolvers<AppState>();
   vi.mocked(api.updateApp).mockReturnValue(answer.promise);
   await user.click(press("Update now"));
-  expect(press("Updating…").disabled).toBe(true);
+  expect(isBusy(press("Updating…"))).toBe(true);
   expect(api.updateApp).toHaveBeenCalledWith(outdated().target);
   answer.resolve(outdated());
   await waitFor(() => expect(said()).toBe("Restarting…"));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
+  expect(document.activeElement?.textContent, "its button is gone").toBe("Restarting…");
   expect(reload).not.toHaveBeenCalled();
   vi.mocked(api.server).mockResolvedValue(server({ startedAt: TUESDAY }));
   await waitFor(() => expect(reload).toHaveBeenCalled(), { timeout: 3000 });

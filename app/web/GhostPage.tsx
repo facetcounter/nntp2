@@ -5,6 +5,7 @@ import { knowsThem } from "../../src/trust.ts";
 import { setLineField } from "../../src/connectionline.ts";
 import { day, when } from "./common.tsx";
 import { AddConnection } from "./Connections.tsx";
+import { moveFocus, useFocusAfter } from "./focus.ts";
 import { followerName } from "./Ghost.tsx";
 import { everyVersion } from "./itemKey.ts";
 import { shortKey } from "./names.ts";
@@ -50,6 +51,8 @@ export function GhostPage({ connection, ghost }: { connection: string; ghost: st
   useEffect(() => {
     heading.current?.focus();
   }, [heading]);
+  // Someone who was added is no ghost any more, and "Connect" goes with them.
+  useFocusAfter(data && String(data.ghosts.length), () => moveFocus(null, heading.current));
   const who = data?.connection.name ?? shortKey(connection);
   return (
     <Section label={`People ${who} answers or follows that you do not`} heading={heading}>
@@ -98,13 +101,8 @@ function Ghost(props: {
       actions={
         <Actions>
           {ghost.located && (
-            <Act
-              aria-disabled={preview.isPending}
-              onClick={() => {
-                if (!preview.isPending) told.start();
-              }}
-            >
-              {preview.isPending ? "Reading…" : "Preview their posts"}
+            <Act busy={preview.isPending} waiting="Reading…" onClick={told.start}>
+              Preview their posts
             </Act>
           )}
           {line !== undefined && <Act onClick={() => setAdding(true)}>Connect</Act>}

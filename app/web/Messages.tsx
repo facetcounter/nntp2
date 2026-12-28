@@ -146,6 +146,11 @@ function NewMessage({ start, shown }: { start: Start | undefined; shown: boolean
   const atOnce = useAtOnce();
   const { people, toggle, text, setText, known, error, saving, canSend, send, begin, kept } = useNewMessage();
   const box = useStart(start?.group === undefined ? start : undefined, shown, begin);
+  const button = useRef<HTMLButtonElement>(null);
+  // Once it is sent there is nothing to send, so the button that had the focus is disabled.
+  useLayoutEffect(() => {
+    if (text === "" && document.activeElement === button.current) box.current?.focus();
+  }, [text, box]);
   return (
     <Section label="New message">
       <form
@@ -200,8 +205,8 @@ function NewMessage({ start, shown }: { start: Start | undefined; shown: boolean
         <Hint>{GROUP_NOTE}</Hint>
         <ErrorText error={error} />
         <Actions>
-          <Button type="submit" disabled={!canSend}>
-            {saving ? "Saving…" : "Send"}
+          <Button ref={button} type="submit" busy={saving} waiting="Saving…" disabled={!canSend}>
+            Send
           </Button>
           <Hint>
             {atOnce

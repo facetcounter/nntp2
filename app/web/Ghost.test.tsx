@@ -26,6 +26,7 @@ import {
   show,
   thread,
   TUESDAY,
+  isBusy,
 } from "./testing.tsx";
 import { ghostsPage } from "./usePage.ts";
 
@@ -142,6 +143,9 @@ describe("checking a post", () => {
     await waitFor(() => expect(screen.queryByText("The text of reply")).toBeNull());
     expect(api.hideGhosts).toHaveBeenCalledWith(POST);
     expect(screen.queryByRole("button", { name: "Hide ghosts" })).toBeNull();
+    expect(document.activeElement, "the focus goes to the top of the page").toBe(
+      document.querySelector("main:not([hidden]) h2"),
+    );
   });
 
   test("says who learns of it until it is told not to, and no reads nothing", async () => {
@@ -155,14 +159,14 @@ describe("checking a post", () => {
     await user.click(button("Check for ghosts"));
     await user.click(button("Read them"));
     await waitFor(() => expect(api.checkGhosts).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(button("Check for ghosts").getAttribute("aria-disabled")).toBe("false"));
+    await waitFor(() => expect(isBusy(button("Check for ghosts"))).toBe(false));
     await user.click(button("Check for ghosts"));
     expect(screen.getByRole("checkbox", { name: "Don't show this again" })).toHaveProperty("checked", false);
     await user.click(screen.getByRole("checkbox", { name: "Don't show this again" }));
     expect(screen.getByRole("dialog").textContent).toMatch(/You can turn this back on under "Settings"/);
     await user.click(button("Read them"));
     await waitFor(() => expect(api.checkGhosts).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(button("Check for ghosts").getAttribute("aria-disabled")).toBe("false"));
+    await waitFor(() => expect(isBusy(button("Check for ghosts"))).toBe(false));
     await user.click(button("Check for ghosts"));
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(api.checkGhosts).toHaveBeenCalledTimes(3));
@@ -418,6 +422,16 @@ describe("the page", () => {
     expect(line).toContain("https://example.com/brian.git");
     await user.click(dialog.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("someone who was added is no ghost any more, and the focus goes to the top of the page", async () => {
+    const { user, sections } = await visit(ghostsPage(PHIL), brian);
+    await user.click(sections[0]!.getByRole("button", { name: "Connect" }));
+    vi.mocked(api.connect).mockResolvedValue(connections([connection(PHIL, "phil")]));
+    vi.mocked(api.ghosts).mockResolvedValue(ghosts());
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add and publish" }));
+    await waitFor(() => expect(screen.queryByTestId("ghost")).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: /^People phil answers or follows/ }));
   });
 
   test("a preview shows their posts, and why when it cannot", async () => {

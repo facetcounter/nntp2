@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { MotionView, ThreadView } from "../types.ts";
 import { Moved } from "./Follow.tsx";
+import { thenToTop } from "./focus.ts";
 import { involves } from "./involves.ts";
 import { sameItem } from "./itemKey.ts";
 import { itemsIn } from "./itemsIn.ts";
@@ -86,7 +87,7 @@ function Waiting({ threads, here }: { threads: readonly ThreadView[]; here: bool
   };
   return (
     <div data-testid="waiting">
-      <Status kind="waits" action={<Act onClick={() => setHiddenAt(fetches)}>Not now</Act>}>
+      <Status kind="waits" action={<Act onClick={thenToTop(() => setHiddenAt(fetches))}>Not now</Act>}>
         {waiting.map((m) => (
           <p key={m.key}>
             {m.todo === "vote" ? "A vote waits for you: " : "A result waits for your signature: "}
@@ -108,7 +109,7 @@ function Filtered({ filter }: { filter: ConnectionFilter }) {
     <Notice>
       {(filter.you || filter.chosen.length > 0) && (
         <>
-          Only threads that {names} posted or took part in. <Act onClick={filter.clear}>Show all</Act>
+          Only threads that {names} posted or took part in. <Act onClick={thenToTop(filter.clear)}>Show all</Act>
         </>
       )}
     </Notice>

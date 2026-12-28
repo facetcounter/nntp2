@@ -57,9 +57,9 @@ export function StandIn({ missing, onResult }: { missing: MissingView; onResult:
       </Meta>
       {ghost.located ? (
         <Actions>
-          {/* Not `disabled`, which would take the focus away from whoever pressed it. */}
           <Act
-            aria-disabled={find.isPending}
+            busy={find.isPending}
+            waiting="Looking…"
             aria-label={
               find.isPending
                 ? undefined
@@ -67,11 +67,9 @@ export function StandIn({ missing, onResult }: { missing: MissingView; onResult:
                   ? `Look for it: what ${name} wrote`
                   : `Look for it: the reply by ${name}`
             }
-            onClick={() => {
-              if (!find.isPending) told.start();
-            }}
+            onClick={told.start}
           >
-            {find.isPending ? "Looking…" : "Look for it"}
+            Look for it
           </Act>
           <Hint>This may read the repositories of several people.</Hint>
         </Actions>

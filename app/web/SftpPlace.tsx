@@ -87,8 +87,8 @@ export function SftpPlace({ id, hidden }: { readonly id: string; readonly hidden
         <SftpFields value={value} onChange={setValue} />
         <ErrorText error={init.error} />
         <Actions>
-          <Button type="submit" disabled={init.isPending}>
-            {init.isPending ? "Setting up…" : "Set up"}
+          <Button type="submit" busy={init.isPending} waiting="Setting up…">
+            Set up
           </Button>
         </Actions>
       </form>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IMAGE_TYPES } from "../../src/image.ts";
 import { WhatItDoes } from "./Compose.tsx";
+import { usePanelFocus } from "./focus.ts";
 import { Looks, PhotoFrame } from "./PhotoFrame.tsx";
 import { usePostPhoto } from "./usePostPhoto.ts";
 import { Act } from "./ui/Act.tsx";
@@ -16,6 +17,8 @@ import { Status } from "./ui/Status.tsx";
 export function PostPhoto() {
   const photo = usePostPhoto();
   const { picture, frame } = photo;
+  // "Post" and "Cancel" go with the picture, and the button that chooses one stays.
+  const { opener: chooser } = usePanelFocus(picture !== undefined);
   const input = useRef<HTMLInputElement>(null);
   /** Whether "Provide alt text" was pressed. */
   const [describing, setDescribing] = useState(false);
@@ -86,11 +89,11 @@ export function PostPhoto() {
         <ErrorText error={photo.error} />
         <Actions>
           {picture !== undefined && (
-            <Button type="submit" disabled={!photo.canSend}>
-              {photo.saving ? "Saving…" : "Post"}
+            <Button type="submit" busy={photo.saving} waiting="Saving…" disabled={!photo.canSend}>
+              Post
             </Button>
           )}
-          <Act disabled={photo.saving} onClick={() => input.current?.click()}>
+          <Act ref={chooser} disabled={photo.saving} onClick={() => input.current?.click()}>
             {picture === undefined ? "Choose a photo" : "Choose another photo"}
           </Act>
           {picture !== undefined && (

@@ -42,12 +42,7 @@ export function Troubleshoot({ who }: { who: string }) {
       {test.data !== undefined && <Checks tested={test.data} />}
       <Actions>
         <Act onClick={() => setOpen(false)}>Close</Act>
-        <Act
-          aria-disabled={test.isPending}
-          onClick={() => {
-            if (!test.isPending) start();
-          }}
-        >
+        <Act busy={test.isPending} onClick={start}>
           Test again
         </Act>
       </Actions>

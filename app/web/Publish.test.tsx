@@ -20,6 +20,7 @@ import {
   unpublished,
   prefer,
   saved,
+  isBusy,
 } from "./testing.tsx";
 import { AT_ONCE_MEANS } from "./useWhenToPublish.ts";
 
@@ -60,9 +61,10 @@ async function draw(publish: PublishState, list = connections([connection(BRIAN,
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 /** The buttons that are there and can be pressed. */
 const enabled = () =>
-  ["Fetch", "Publish", "Fetch and publish"].filter(
-    (name) => screen.queryByRole<HTMLButtonElement>("button", { name })?.disabled === false,
-  );
+  ["Fetch", "Publish", "Fetch and publish"].filter((name) => {
+    const it = screen.queryByRole<HTMLButtonElement>("button", { name });
+    return it !== null && !it.disabled && !isBusy(it);
+  });
 const calls = () => ({
   publish: vi.mocked(api.publish).mock.calls.length,
   fetch: vi.mocked(api.refresh).mock.calls.length,
@@ -365,6 +367,8 @@ describe("a file that stops a publish", () => {
     expect(call()).not.toHaveBeenCalled();
 
     vi.mocked(api.publishState).mockResolvedValue(unpublished());
+    // The dialog closed the list.
+    await user.click(screen.getByTestId("publish-summary"));
     await user.click(removeButtons()[at]!);
     await user.click(dialog().getByRole("button", { name: "Remove" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -386,6 +390,8 @@ test("while a file is removed, no other can be", async () => {
     within(screen.getByTestId("unpublished")).getAllByRole<HTMLButtonElement>("button", { name: "Remove" });
   await user.click(removes()[0]!);
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
+  // The dialog closed the list.
+  await user.click(screen.getByTestId("publish-summary"));
   expect(removes().map((b) => b.disabled)).toEqual([true, true]);
   answer.reject(new Error("the disk is full"));
   await waitFor(() => expect(removes().map((b) => b.disabled)).toEqual([false, false]));
@@ -476,7 +482,11 @@ describe("publishing", () => {
     await user.click(button("Publish"));
     await user.click(button("Publish now"));
     await user.click(screen.getByTestId("publish-summary"));
-    const waiting = (publish: string) => [publish, "Fetch and publish", "Discard all"].map((n) => button(n).disabled);
+    const waiting = (publish: string) => [
+      isBusy(button(publish)),
+      isBusy(button("Fetch and publish")),
+      button("Discard all").disabled,
+    ];
     expect(waiting("Publishing…")).toEqual([true, true, true]);
     answer.reject(new Error("no network"));
     await waitFor(() => expect(waiting("Publish")).toEqual([false, false, false]));

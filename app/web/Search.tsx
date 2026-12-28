@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import type { SearchKind } from "../types.ts";
 import { Author } from "./Author.tsx";
-import { content } from "./focus.ts";
+import { content, thenToTop } from "./focus.ts";
 import { everyVersion } from "./itemKey.ts";
 import { connectionName } from "./names.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
@@ -65,7 +65,7 @@ export function SearchPage({ words, filter }: { words: string; filter: Connectio
         {chosen.length > 0 && (
           <>
             Only what {new Intl.ListFormat(undefined, { type: "disjunction" }).format(chosen.map(connectionName))}{" "}
-            wrote. <Act onClick={clear}>Show all</Act>
+            wrote. <Act onClick={thenToTop(clear)}>Show all</Act>
           </>
         )}
       </Notice>

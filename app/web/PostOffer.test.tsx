@@ -45,6 +45,7 @@ test("an offer is sent with its kind, its last day to the end of it, and its ima
   });
   await waitFor(() => expect(posted).toHaveBeenCalledOnce());
   expect([title().value, lastDay().value]).toEqual(["", ""]);
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "New offer" }));
   expect(screen.queryByTestId("chosen-image")).toBeNull();
   expect(location.hash, "it shows, whatever kind was open").toBe(PAGES.offers);
 });

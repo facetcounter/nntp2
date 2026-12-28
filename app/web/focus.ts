@@ -45,6 +45,32 @@ export function moveFocusToTop(from: Element | null): void {
   moveFocus(from, top ?? page);
 }
 
+/** For the `onClick` of a button that goes away as it is pressed: does `press`, then `moveFocusToTop`. */
+export const thenToTop = (press: () => void) => (event: React.MouseEvent) => {
+  press();
+  moveFocusToTop(event.currentTarget);
+};
+
+/** What got the focus last, which may be out of the page by now. */
+let last: Element | null = null;
+document.addEventListener("focusin", ({ target }) => (last = target as Element));
+
+/**
+ * For a part of the page that is drawn again once a change is saved: calls
+ * `give`, which gives the focus to what stays, when `value` changes and what had
+ * the focus has gone. Not when it had it nowhere, or a fetch could scroll the page
+ * under someone who reads. Undefined is a `value` that is not known yet.
+ */
+export function useFocusAfter(value: string | boolean | undefined, give: () => void): void {
+  const was = useRef(value);
+  useLayoutEffect(() => {
+    if (was.current === value) return;
+    const known = was.current !== undefined;
+    was.current = value;
+    if (known && last?.isConnected === false) give();
+  });
+}
+
 /** The page that is showing, without the header and the connections. */
 export function content(): HTMLElement | null {
   return document.querySelector("main:not([hidden])");

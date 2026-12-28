@@ -4,7 +4,7 @@ import type { ConnectionView, ReactionView, ThreadView } from "../types.ts";
 import { api } from "./api.ts";
 import { Compose } from "./Compose.tsx";
 import { Feed } from "./Feed.tsx";
-import { BRIAN, connection, feed, filterOf, item, ME, PHIL, serve, show, signed, thread } from "./testing.tsx";
+import { BRIAN, connection, feed, filterOf, item, ME, PHIL, serve, show, signed, thread, isBusy } from "./testing.tsx";
 
 vi.mock("./api.ts");
 // The picker is a custom element that keeps its list in IndexedDB, which the stand-in page has not got.
@@ -225,7 +225,9 @@ describe("responding", () => {
     const { user } = await draw([
       thread(item(BRIAN, "post"), [], [reaction("🎉", [PHIL], { names: ["phil"] }), reaction("👍", [ME, PHIL])]),
     ]);
-    vi.mocked(api.react).mockResolvedValue(signed(thread(item(BRIAN, "post"), [], [reaction("👍", [ME])])));
+    vi.mocked(api.react).mockResolvedValue(
+      signed(thread(item(BRIAN, "post"), [], [reaction("🎉", [ME, PHIL]), reaction("👍", [ME])])),
+    );
     vi.mocked(api.unreact).mockResolvedValue({ ...feed(thread(item(BRIAN, "post"))), removed: 1, sent: "yes" });
     expect(press("🎉 1, phil").title).toBe("phil");
     await user.click(press("🎉 1, phil"));
@@ -420,7 +422,7 @@ describe("your own", () => {
     vi.mocked(api.edit).mockReturnValue(new Promise(() => undefined));
     await user.click(press("Edit"));
     await user.click(press("Save"));
-    expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Saving…" })).disabled).toBe(true);
+    expect(isBusy(await screen.findByRole("button", { name: "Saving…" }))).toBe(true);
     expect(press("Cancel").disabled).toBe(true);
     const boxes = ["Title", "Text"].map((name) => screen.getByRole<HTMLInputElement>("textbox", { name }));
     for (const box of boxes) await user.type(box, "!");
@@ -442,8 +444,9 @@ describe("your own", () => {
   });
 
   test("a reply has no title to edit", async () => {
-    const { user } = await draw([thread(item(BRIAN, "post"), [thread(item(ME, "mine"))])]);
-    vi.mocked(api.edit).mockResolvedValue(signed());
+    const threads = [thread(item(BRIAN, "post"), [thread(item(ME, "mine"))])];
+    const { user } = await draw(threads);
+    vi.mocked(api.edit).mockResolvedValue(signed(...threads));
     await user.click(press("Edit"));
     expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
     await user.click(press("Save"));
@@ -513,7 +516,11 @@ describe("your own", () => {
 describe("writing a post", () => {
   const draft = () => {
     const onPosted = vi.fn();
-    const shown = show(<Compose onPosted={onPosted} />);
+    const shown = show(
+      <main tabIndex={-1}>
+        <Compose onPosted={onPosted} />
+      </main>,
+    );
     const file = (bytes: number[], name: string) => new File([new Uint8Array(bytes)], name, { type: "image/jpeg" });
     return {
       ...shown,
@@ -632,6 +639,7 @@ describe("writing a post", () => {
     expect(post.disabled).toBe(true);
     await user.click(press("Remove image"));
     expect(post.disabled).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "New post" }));
   });
 
   test("a fifth image cannot be added", async () => {

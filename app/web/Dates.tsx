@@ -157,8 +157,8 @@ function AddDate(props: { offer: string; starts: React.Ref<HTMLInputElement>; on
       <LinkHint finder={finder} id={hint} />
       <ErrorText error={date.error} />
       <Actions>
-        <Button type="submit" disabled={!date.canSend}>
-          {saving ? "Saving…" : "Publish date"}
+        <Button type="submit" busy={saving} waiting="Saving…" disabled={!date.canSend}>
+          Publish date
         </Button>
         <Act disabled={saving} onClick={onClose}>
           Close

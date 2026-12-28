@@ -142,7 +142,7 @@ test("an event of an offer has a line over it that leads to the offer, or says t
 
 describe("answering", () => {
   test("the one you gave is pressed, another takes its place, and the same again takes it back", async () => {
-    vi.mocked(api.answer).mockResolvedValue(signed());
+    vi.mocked(api.answer).mockResolvedValue({ ...signed(), feed: events(sale) });
     vi.mocked(api.unanswer).mockResolvedValue({ ...events(sale), removed: 1, sent: "yes" });
     const { user } = show(<Events filter={filterOf()} tag={undefined} />);
     await screen.findAllByTestId("event");

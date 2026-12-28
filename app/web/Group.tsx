@@ -7,7 +7,7 @@ import type { GroupView, MessageView, PersonView } from "../types.ts";
 import { AskFirst } from "./AskFirst.tsx";
 import { useAskFirst } from "./useAskFirst.ts";
 import { AddConnection } from "./Connections.tsx";
-import { moveFocus } from "./focus.ts";
+import { moveFocus, useFocusAfter } from "./focus.ts";
 import { GroupTitle, TitleChange, UnderTitle } from "./GroupTitle.tsx";
 import { everyVersion, sameItem } from "./itemKey.ts";
 import { Markdown } from "./Markdown.ts";
@@ -52,11 +52,10 @@ export function Group(props: { group: GroupView; shown: boolean; start?: Start |
   const toOthers = people.map((p) => p.publicKey);
   const open = useOpenItem();
   const toMessage = open !== undefined && messages.some((m) => sameItem(m.key, open));
-  const doneAdding = () => {
-    setAdding(undefined);
-    moveFocus(null, heading.current);
-  };
+  const doneAdding = () => setAdding(undefined);
   const strangers = people.filter((p) => !p.connection);
+  // "Add connection" goes once they are one, before or after its dialog has closed.
+  useFocusAfter(`${strangers.length} ${adding === undefined}`, () => moveFocus(null, heading.current));
   return (
     <Section
       label={<GroupTitle group={group} titling={titling} />}
@@ -172,7 +171,7 @@ function Reading(props: {
   const resume = useResumeGroup();
   const busy = useGroupsBusy();
   // The button that was pressed goes, so the focus goes to the heading.
-  const then = { onSuccess: () => moveFocus(null, heading.current) };
+  useFocusAfter(reading, () => moveFocus(null, heading.current));
   return (
     <>
       <ErrorText error={reading ? stop.error : resume.error} />
@@ -182,7 +181,7 @@ function Reading(props: {
         <Status
           kind="note"
           action={
-            <Act disabled={busy} onClick={() => resume.mutate(people, then)}>
+            <Act busy={resume.isPending} disabled={busy} onClick={() => resume.mutate(people)}>
               Read it again
             </Act>
           }
@@ -199,7 +198,7 @@ function Reading(props: {
               disabled={busy}
               onClick={() => {
                 setAsking(false);
-                stop.mutate(people, then);
+                stop.mutate(people);
               }}
             >
               Stop reading
@@ -234,6 +233,8 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
       {
         onSuccess: ({ key }) => {
           setText("");
+          // There is nothing to send any more, so the button that had the focus is disabled.
+          moveFocus(button.current, box.current);
           if (publishes) void publishSent(key);
         },
       },
@@ -245,6 +246,7 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
   // Off at first: a message is Markdown, and Return starts a new line in it.
   const [kept, keep] = useStored("return-sends");
   const returnSends = kept === "on";
+  const button = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
     if (shown) form.current?.scrollIntoView({ block: "nearest" });
@@ -283,8 +285,14 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
         />
         <ErrorText error={send.error} />
         <Actions>
-          <Button type="submit" disabled={busy || text.trim() === ""}>
-            {send.isPending ? "Saving…" : "Send"}
+          <Button
+            ref={button}
+            type="submit"
+            busy={send.isPending}
+            waiting="Saving…"
+            disabled={busy || text.trim() === ""}
+          >
+            Send
           </Button>
           {/* Beside "Send", with what it means where the pointer rests: a line has no room for a note. */}
           <Choice

@@ -127,15 +127,13 @@ function Missing({ link, find }: { link: LinkView; find: ReturnType<typeof useFi
       </Meta>
       {located ? (
         <Actions>
-          {/* Not `disabled`, which would take the focus away from whoever pressed it. */}
           <Act
-            aria-disabled={find.isPending}
+            busy={find.isPending}
+            waiting="Fetching…"
             aria-label={find.isPending ? undefined : `Try to fetch: the item by ${link.name ?? shortKey(link.author)}`}
-            onClick={() => {
-              if (!find.isPending) told.start();
-            }}
+            onClick={told.start}
           >
-            {find.isPending ? "Fetching…" : "Try to fetch"}
+            Try to fetch
           </Act>
         </Actions>
       ) : (

@@ -119,3 +119,34 @@ Second pull request, branch `busy-buttons-pages`:
 2. With the keyboard, in the app: after "Publish", "Save" of an edit and
    "Hide ghosts", the focus is on something, and not on the page.
 3. `npm run check` and `npm run walkthrough` pass.
+
+## Result
+
+Built in two pull requests, as planned. The first, #225, made `busy` and
+`waiting` in `app/web/ui/PressButton.tsx`, which `Button` and `Act` draw, and
+`moveFocusToTop` in `app/web/focus.ts`. The second moved the buttons of about
+35 files in `app/web/` to them, and put the two checks in
+`app/web/testing.tsx`, with their own tests in `app/web/testing.test.tsx`.
+
+With the checks on, the tests found more places that lost the focus than
+"Hide ghosts" and "Remove image", and each now gives it to something that
+stays. `focus.ts` got two helpers for them: `thenToTop`, for a button that
+goes as it is pressed, and `useFocusAfter`, for one that goes when the saved
+change is drawn.
+
+What differs from the plan:
+
+1. The first check fails a test only when the button still has the focus as it
+   becomes `disabled`. "Post" and "Send" are rightly `disabled` after their
+   change, because the form is empty then, and the page has moved the focus.
+2. The dialog that `testing.tsx` stands in with now takes the focus, gives it
+   back, and closes an open popover, as in a browser. The second check could
+   not tell a lost focus from a kept one without it.
+3. "Yes" in a dialog that closes as it is pressed stays `disabled` while
+   another change runs. It never waits for its own.
+4. `scripts/walkthrough.ts` also looks at `aria-disabled` before it presses a
+   button.
+
+"Post", "Save", "Publish" and "Hide ghosts" were tried with the keyboard in
+Chrome, and each left the focus on something. The ghost was made up in the
+page. `npm run check` and the walkthrough were not run as part of this work.

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, sizeText } from "../../src/image.ts";
 import { choose, type ChosenImage } from "./chosenImage.ts";
+import { thenToTop, usePanelFocus } from "./focus.ts";
 import { useMakeSmaller } from "./useMakeSmaller.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
@@ -58,6 +59,8 @@ export function Chosen(props: {
 }) {
   const { image, saving = false, onChange, onRemove } = props;
   const { failed, makeSmaller } = useMakeSmaller(image, onChange);
+  // "Make it smaller" goes once that is done, and "Remove image" stays.
+  const { opener: remove } = usePanelFocus(image.problem === "too large");
   return (
     <div className="chosen" data-testid="chosen-image">
       {image.problem !== "not an image" && <Preview file={image.file} />}
@@ -79,7 +82,7 @@ export function Chosen(props: {
         <ErrorText error={failed ? new Error("This browser could not make it smaller.") : null} />
         <Actions>
           {image.problem === "too large" && <Act onClick={makeSmaller}>Make it smaller</Act>}
-          <Act disabled={saving} onClick={onRemove}>
+          <Act ref={remove} disabled={saving} onClick={thenToTop(onRemove)}>
             Remove image
           </Act>
         </Actions>

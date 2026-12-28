@@ -27,12 +27,12 @@ export function Acknowledgements({
       {a.unconfirmed.length > 0 && (
         <Actions ref={list} tabIndex={-1}>
           {a.unconfirmed.map((u) => (
-            <Act key={u.key} disabled={a.busy} onClick={() => a.confirm(u.key)}>
+            <Act key={u.key} busy={a.busy} onClick={() => a.confirm(u.key)}>
               Confirm {u.name ?? shortKey(u.publicKey)}
             </Act>
           ))}
           {a.unconfirmed.length > 1 && (
-            <Act disabled={a.busy} onClick={a.confirmAll}>
+            <Act busy={a.busy} onClick={a.confirmAll}>
               Confirm all
             </Act>
           )}
@@ -43,9 +43,8 @@ export function Acknowledgements({
           {a.own !== undefined && <Meta>{a.own}</Meta>}
           {/* One button, so that the focus stays on it when it changes. */}
           <Act
-            aria-disabled={a.busy}
+            busy={a.busy}
             onClick={() => {
-              if (a.busy) return;
               if (a.own === undefined) a.acknowledge();
               else a.takeBack();
             }}

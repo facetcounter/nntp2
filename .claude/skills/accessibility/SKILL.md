@@ -39,7 +39,10 @@ person can check.
    that takes the focus away. One that waits for another change, or for a form
    to be filled in, can be `disabled`. When a button goes away as it is pressed
    and nothing near it stays, give the focus to the first heading of the page
-   with `moveFocusToTop`.
+   with `moveFocusToTop`, or `thenToTop` around its `onClick`. When it goes only
+   once the saved change is drawn, use `useFocusAfter`. A button that is
+   `disabled` after its change, because the form is empty again, has to give the
+   focus away too.
 6. Always have an option that works well for people. Where the user can choose,
    such as between themes, not every choice has to meet every guideline, but
    at least one must, and it must be easy to find. For themes those are the

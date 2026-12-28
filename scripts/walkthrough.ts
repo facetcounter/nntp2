@@ -256,7 +256,7 @@ class Page {
 
   /** Presses the first button or link in `scope` that shows `label` or is called that, with the mouse. */
   async press(label: string, scope = "document"): Promise<void> {
-    const button = `[...((${scope})?.querySelectorAll("button, a") ?? [])].find((b) => [b.innerText.trim(), b.ariaLabel].includes(${js(label)}) && !b.disabled && b.checkVisibility())`;
+    const button = `[...((${scope})?.querySelectorAll("button, a") ?? [])].find((b) => [b.innerText.trim(), b.ariaLabel].includes(${js(label)}) && !b.disabled && b.ariaDisabled !== "true" && b.checkVisibility())`;
     await this.click(button, `the button ${js(label)}`);
   }
 

@@ -27,7 +27,7 @@ export function FindConnection(
   props: FindTarget & { saving: boolean; start?: string; expected?: string; onAdd: (found: Found) => void },
 ) {
   const { saving, start, expected, onAdd, ...target } = props;
-  const { text, setText, by, setBy, result, ...find } = useFindConnection(target, start);
+  const { text, setText, by, setBy, box, result, ...find } = useFindConnection(target, start);
   return (
     <form
       onSubmit={(e) => {
@@ -46,6 +46,7 @@ export function FindConnection(
         {(control) => (
           <input
             {...control}
+            ref={box}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={BY[by].placeholder}
@@ -58,8 +59,8 @@ export function FindConnection(
         )}
       </Field>
       <Actions>
-        <Button type="submit" disabled={find.looking || saving || text.trim() === ""}>
-          {find.looking ? "Looking…" : "Find"}
+        <Button type="submit" busy={find.looking} waiting="Looking…" disabled={saving || text.trim() === ""}>
+          Find
         </Button>
       </Actions>
       <ErrorText error={find.error} />
@@ -104,8 +105,8 @@ function FoundProfile(props: { found: Found; expected: string | undefined; savin
         publicKey !== undefined &&
         problem === undefined &&
         !other && (
-          <Button disabled={saving} onClick={onAdd}>
-            {saving ? "Working…" : "Add and publish"}
+          <Button busy={saving} waiting="Working…" onClick={onAdd}>
+            Add and publish
           </Button>
         )
       }
