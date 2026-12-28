@@ -40,6 +40,7 @@ import {
 } from "./usePage.ts";
 import { type Place, usePlace } from "./usePlace.ts";
 import { useHeight } from "./useHeight.ts";
+import { useSeen } from "./useMarks.ts";
 import { useKeepInStep } from "./useStored.ts";
 import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
@@ -186,6 +187,7 @@ const FILTERED: readonly Place["page"][] = ["feed", "votes", "photos", "offers",
 /** Your connections at the side, and beside them your posts, votes, messages, photos, offers or events, or one of the other pages. */
 function Ready({ status, error, place }: { status: Status; error: Error | null; place: Place }) {
   const { page, group } = place;
+  useSeen(page);
   const ghosts = useGhostsPage();
   const words = useSearchWords();
   const tag = useOpenTag();
@@ -233,7 +235,7 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
           <StartVote />
           <Feed filter={filter} kind="votes" />
         </main>
-        {/* Read only once it is asked for, and then hidden and not taken out, for the same reason. */}
+        {/* Drawn only once it is asked for, and then hidden and not taken out, for the same reason. */}
         {messagesOpened && (
           <main hidden={page !== "messages"} tabIndex={-1}>
             <ErrorText error={error} />

@@ -10,7 +10,7 @@ which had something new, so the user opened each one to find out.
 ## Design
 
 The times the marks go by are kept in the private memory that
-[private-memory](../done/private-memory.md) adds, which is why that plan is built
+[private-memory](private-memory.md) adds, which is why that plan is built
 first. It already records, for each connection, the time of the last fetch
 that brought something and of the one before it.
 
@@ -120,3 +120,36 @@ that brought something and of the one before it.
 
 1. Scenario 52 passes.
 2. `npm run check` passes.
+
+## Result
+
+Built as designed. `src/memory.ts` has the new part `opened`, `withBrought` in
+`src/connections.ts` gives the two times as `brought`, and `buildThreads` in
+`src/feed.ts` gives `newest`. In the page, `app/web/marks.ts` decides which
+pages are marked, `app/web/useMarks.ts` reads and keeps, and
+`app/web/ui/NewMark.tsx` draws the dot. What differs, or was left open:
+
+1. The page could not work the marks out from the views it had: they have no
+   time for a reaction, a vote, an answer, a heart or a mark of trust, and none
+   for an edit. The feed therefore gives, for each page, when the newest thing by
+   each connection there was made, and an edited message has `updated`.
+2. What is kept when a tab is opened is the time of the last fetch that had
+   brought something by then, and not the time of day. A fetch is noted with the
+   time it began, so with the time of day a tab opened while one runs would never
+   show what it brings. It also holds when another computer's clock is ahead.
+3. The page that is open has no dot. What a fetch brings to it is in view, and
+   counts as seen.
+4. With a private memory that cannot be used nothing is marked, because that a
+   tab was opened could not be kept.
+5. The page reads the groups when it opens, and not first when "Messages" does:
+   the dot on "Messages" needs them.
+6. A dot on a tab that was not opened goes when the next fetch brings something
+   else from the same person. That follows from rule 3 of the design. The README
+   says so, and [unopened-dot-goes](../../issues/open/unopened-dot-goes.md) is the
+   issue.
+7. Someone in a group who is not a connection marks nothing: there are no times
+   for them.
+8. Keeping that a tab was opened says nothing at the foot of the left column
+   unless it fails.
+9. The walkthrough and `npm run check` were not run. The dot was looked at in
+   Chrome, with repositories on one computer.

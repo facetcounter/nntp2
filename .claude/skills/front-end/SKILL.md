@@ -104,6 +104,26 @@ There are three places for state. Choose by where the state comes from.
    rule 9. Use it for things outside React, such as
    the object URL of a chosen image in `app/web/Images.tsx`.
 
+## Marks on the tabs
+
+What a dot on a tab means is under "The local app" in the
+[README](../../../README.md#the-local-app).
+
+1. `markedPages` in `app/web/marks.ts` is the one place that decides which pages
+   are marked, from what the page has read. Draw a mark with `NewMark`, from
+   `useMarks`.
+2. The time of what shows on each page of the feed is in `newest` of the `Feed`,
+   which `buildThreads` in `src/feed.ts` fills in as it builds each page. Note
+   a new kind of content there, or it marks nothing. A page of its own goes in
+   `FeedPage` and in `IN_FEED` in `marks.ts` too.
+3. `useSeen` keeps that a marked page was opened, as the time of the last fetch
+   that brought something, and not the time of day: what a fetch that runs at
+   that moment brings has to be marked, and so does what another computer with
+   another clock fetched.
+4. That change is `Quiet` in `app/web/operations.ts`: it says nothing unless it
+   fails, because the user did not ask for it. Do not use it for a change that
+   they did ask for.
+
 ## Questions
 
 1. A question that the user may tire of, such as a warning before something

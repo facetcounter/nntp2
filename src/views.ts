@@ -2,6 +2,7 @@
  * What the tool reports about a user and their connections. Types only, with no
  * Node code, so the local app's front end can share them.
  */
+import type { Fetched } from "./memory.ts";
 import type { Connection, Profile, Trust } from "./profile.ts";
 import type { Shell } from "./shell.ts";
 
@@ -181,6 +182,13 @@ export interface ConnectionView {
   readonly cloned: boolean;
   /** When the copy was last fetched, or made, as an ISO time. */
   readonly fetchedAt?: string;
+  /**
+   * When a fetch last brought something from them, and the time before that,
+   * as the user's private memory has them. `fetchedAt` also moves when a fetch
+   * brought nothing. Only the verbs of `connection` give it, and not before
+   * the memory has a time for them.
+   */
+  readonly brought?: Fetched;
   /** Their verified profile, if the copy has one for this public key. */
   readonly profile?: Profile;
   readonly warnings: readonly string[];
@@ -823,6 +831,16 @@ export interface Tags {
   readonly tags: readonly TagView[];
 }
 
+/** The pages of the app that something in the feed can show on. */
+export type FeedPage = "posts" | "votes" | "photos" | "offers" | "events";
+
+/**
+ * When the newest thing by each connection that shows on each page was made, by
+ * their public key: a post, a reply, a vote, an answer or any other. An edit
+ * was made when its version was. It is what the author claims.
+ */
+export type Newest = Readonly<Record<FeedPage, Readonly<Record<string, string>>>>;
+
 export interface Feed {
   /**
    * Each post, or placeholder, with its replies under it, the latest activity first. No photo, no offer and no
@@ -843,6 +861,8 @@ export interface Feed {
    * they answered in what the last fetch brought: each person once.
    */
   readonly ghosts: Readonly<Record<string, { readonly latest: number }>>;
+  /** Of the whole feed, also when only the threads with one tag are asked for. */
+  readonly newest: Newest;
   /** By `<public key>/<contentid>`, each post that was checked for ghosts since this process started. */
   readonly checks?: Readonly<Record<string, GhostCheck>>;
   /** What you call each connection who publishes somewhere else now. Only `feed show` gives it, and only when there is one. */
@@ -939,6 +959,8 @@ export interface MessageView {
   /** When the earliest version you have was made, as the author claims. It is the message's place in the list. */
   readonly created: string;
   readonly edited: boolean;
+  /** When the version shown was made, as the author claims. Absent when that is `created`. */
+  readonly updated?: string;
   /** Markdown. */
   readonly text: string;
   /** Set on a message that changes the title of the group: the new title, which is its `text` too. */

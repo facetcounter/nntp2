@@ -1293,7 +1293,7 @@ type: application/x-nntp2-private-memory
 
 | Header   | Count | Meaning                                                      |
 |----------|-------|--------------------------------------------------------------|
-| `saved`  | 1     | When this was sealed. See "Times": in UTC, ending in `Z`, with at most three digits of a second. Each save has a later one than the last, but for `9999-12-31T23:59:59.999Z`, which stays. |
+| `saved`  | 1     | When this was sealed. See "Times": in UTC, ending in `Z`, with at most three digits of a second. It is later than that of the memory it was made from, but for `9999-12-31T23:59:59.999Z`, which stays. |
 | `type`   | 1     | `application/x-nntp2-private-memory`.                        |
 
 It has no `id` and no `version`, so it is no item, and no `updated`, which a
@@ -1353,6 +1353,7 @@ are optional:
 | `preferences` | An object with a string for each preference. Their names are the tool's. |
 | `stopped`     | An array with the id of each group that the user stopped reading. |
 | `fetched`     | An object with a member for each connection, by public key. Its `last` is the time of the last fetch that brought something, and its `before`, if there is one, that of the fetch before it that did. The first copy of a connection counts as one. Someone the user no longer follows has no member. |
+| `opened`      | An object with a time for each page of the tool that had something new when the user opened it. The time is that of the last fetch, from anyone, that had brought something by then. The names of the pages are the tool's. |
 
 Rules for the author's tools:
 
@@ -1372,12 +1373,17 @@ Rules for the author's tools:
    cannot use, whether or not they signed it: when they did and its `nntp2` is
    newer than you know, leave it, and otherwise say so and ask the user first.
 5. Seal it again for each publish, also when nothing in it changed, so that
-   the file does not show whether it did, while the clock is right. When the last `saved` is not
-   before the clock's time, give the published one the next whole second after
-   it. A smaller step for each change would tell how many there were.
-   Between two publishes that hides up to 999 changes, one millisecond each.
+   the file does not show whether it did, while the clock is right. Give the
+   published one the first whole second that is not before the clock's time and
+   is after the last `saved`. Give any other save the clock's time, or one
+   millisecond after the last `saved` when that is not before it. Two publishes
+   while the clock is behind then differ by one second, after any number of
+   changes up to 999. That does not hold for the first of them after a
+   memory that was published with a part of a second, as early versions of nntp2
+   did: a change can then show, once.
    A clock that is wrong can still show that something changed: after a change
-   while it was ahead, the next `saved` is later than its publish.
+   while it was ahead, the next `saved` is more than a second later than its
+   publish.
 6. Never write the opened text to a content repository, which is published, or to
    a log or an error. The one part that a tool may keep a copy of elsewhere is
    which look and themes the user chose, for a page that has to be drawn before

@@ -20,6 +20,7 @@ import {
   unpublished,
   prefer,
   saved,
+  newest,
 } from "./testing.tsx";
 import { AT_ONCE_MEANS } from "./useWhenToPublish.ts";
 
@@ -345,6 +346,7 @@ describe("a file that stops a publish", () => {
       offers: [],
       events: [],
       ghosts: {},
+      newest: newest(),
       sent: "yes",
     });
     vi.mocked(api.removeFile).mockResolvedValue({ ...unpublished(), sent: "yes" });

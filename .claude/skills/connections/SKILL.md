@@ -133,7 +133,10 @@ and exit, is in the [commands skill](../commands/SKILL.md).
    cache, and goes with the connection.
 4. A memory that cannot be written is `memoryProblem` in the result, and never
    why a fetch fails.
-5. `disconnect` takes the connection's times out of the memory, and a fetch
+5. The verbs of `connection` give both times as `brought`, through `withBrought`.
+   Never take `fetchedAt` for it: that is the time of the last fetch, also of one
+   that brought nothing.
+6. `disconnect` takes the connection's times out of the memory, and a fetch
    that ends after that does not put them back.
 
 ## Static hosts

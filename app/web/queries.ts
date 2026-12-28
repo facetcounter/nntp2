@@ -37,7 +37,8 @@ import type { Crop } from "./photoCrop.ts";
 import type { NewEvent, NewOffer } from "./api.ts";
 import { type Picture, renderPhoto } from "./photoDraw.ts";
 import type { Look } from "./photoEffects.ts";
-import type { Words } from "./operations.ts";
+import { isAfter, openedIn } from "./marks.ts";
+import type { Quiet, Words } from "./operations.ts";
 import { forgetKept, keptFor } from "./useKept.ts";
 import { TEST_PLACE } from "./usePage.ts";
 
@@ -158,6 +159,33 @@ export function useChangePreferences() {
     onError: () => void client.invalidateQueries({ queryKey: MEMORY }),
   });
   return mutate;
+}
+
+/**
+ * Keeps that the user opened `page`, up to `last`, the last fetch that brought
+ * something by then. That time and not the time of day: what a fetch that runs
+ * now brings is still new. Never asks to replace a memory that cannot be used:
+ * the user changed nothing.
+ */
+export function useOpenedPage() {
+  const client = useQueryClient();
+  const words: Quiet = { quiet: true, failed: "Could not keep that you opened a tab, so its mark comes back." };
+  return useMutation({
+    // Not under the key of the memory, which is for preferences that are being saved.
+    mutationKey: ["opened"],
+    // They all change one file, and each takes what the one before it left.
+    scope: { id: "memory" },
+    meta: { ...words },
+    mutationFn: async ({ page, last }: { readonly page: string; readonly last: string }): Promise<MemoryView> => {
+      const now = await api.memory();
+      const opened = openedIn(now);
+      if (now.problem !== undefined || !isAfter(last, opened.get(page))) return now;
+      const value = Object.fromEntries([...opened, [page, last]]);
+      const { memory, question } = await api.setMemory({ part: "opened", value });
+      return question === undefined ? { memory } : api.memory();
+    },
+    onSuccess: (memory) => replace(client, MEMORY, memory),
+  });
 }
 
 interface AskedMemory {

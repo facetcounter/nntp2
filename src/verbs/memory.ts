@@ -46,10 +46,11 @@ export const memorySet = defineVerb<{ part: PartName; value: unknown; confirm: b
     if (changed.written) return viewOf(changed);
     const { problem, parts } = changed;
     if (problem?.kind === "newer" || problem?.kind === "directory") throw new Refused(problem.text);
+    const why = problem?.why === undefined ? "" : `: ${problem.why}`;
     const by = parts.size === 0 ? "a new one" : "what nntp2 read from it before";
     return {
       ...viewOf(changed),
-      question: `Your private memory cannot be used. Replace it with ${by}? What is in the file is then lost here.`,
+      question: `Your private memory cannot be used${why}. Replace it with ${by}? What is in the file is then lost here.`,
     };
   },
 });

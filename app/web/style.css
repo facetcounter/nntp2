@@ -1180,6 +1180,15 @@ mark {
 .ui-table thead tr {
   border-top: 0;
 }
+/* After the name of a page that a fetch brought something to. A border, because forced colours take a background away. */
+.ui-new {
+  display: inline-block;
+  flex: none;
+  margin-left: var(--s1);
+  border: var(--s1) solid;
+  border-radius: 50%;
+  vertical-align: middle;
+}
 .ui-key {
   color: var(--public);
 }

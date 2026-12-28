@@ -643,7 +643,9 @@ your repository, `private-memory.txt`. Only you can open it. It holds:
 1. Your choices under "Settings", but for when to publish and the largest image
    in a private post, which are for one computer.
 2. The groups you stopped reading.
-3. When each connection was last fetched and something came with it.
+3. When each connection was last fetched and something came with it, and the
+   time before that.
+4. For each tab of the app, the last fetch whose news you have seen there.
 
 When you set nntp2 up again from your repository and your key, on this computer
 or another, the app is as you left it. A change is saved at once and goes out
@@ -655,8 +657,8 @@ What others can find out, and what to expect:
 1. **Anyone can see that there is one**, when each publish was, and roughly how
    much is remembered, in steps of 10 KB. Every publish encrypts it again, so
    that does not show whether something in it changed. A wrong clock on your
-   computer can: the file has the time it was saved, and that is then later than
-   the publish.
+   computer can: the file has the time it was saved, and that is then more
+   than a second later than the publish.
 2. **Every version that was published stays** in the history of your
    repository. If your key ever leaks, whoever has it can open all of them.
 3. **nntp2 cannot always tell an older one from the newest.** While the app runs,
@@ -1477,7 +1479,7 @@ nntp2 file get <public key> <name> [--item <contentid>/<version>] [--out <path>]
                                                write an image from a post to stdout, or to a file
 nntp2 file remove <name>                       delete an image or a private file of yours that no post uses
 nntp2 memory show                              show what nntp2 remembers about you, which only you can open
-nntp2 memory set <part> <json> [--yes]         change one part of it: preferences, stopped or fetched
+nntp2 memory set <part> <json> [--yes]         change one part of it: preferences, stopped, fetched or opened
 nntp2 app show                                 show which version of nntp2 this is, and what is new
 nntp2 app check                                ask where nntp2 came from for a new version
 nntp2 app update [--yes]                       get the new version that app show lists
@@ -1760,7 +1762,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     in `connections/` that is not a copy of a connection. A connection it
     cannot reach is a warning, and `connection pull` still succeeds. It gives up
     on one after two minutes in which nothing came, or after 30 minutes in all.
-    `connection list` gives the same list without fetching.
+    `connection list` gives the same list without fetching. Both say when each
+    was last fetched, and when a fetch last brought something from them.
 
     It names each connection whose profile says that they publish somewhere
     else now, and does not read that address. For one it cannot reach, it also
@@ -2132,6 +2135,22 @@ The page has three parts:
    list of them, and has a tab at the end of the row only while it is open.
    The open one is bold, and joined to the page under it. In a
    narrow window the row of them scrolls sideways.
+
+   A dot after the name of a tab says that a fetch brought something there that
+   you have not looked at: a post, a reply, a reaction, a vote, a message, a
+   changed event or anything else by a connection. On "Connections" it is a
+   changed profile, or someone who moved. Opening the tab takes the dot away,
+   and a later fetch that brings something there puts it back. Pressing "Fetch"
+   again when there is nothing new changes no dot.
+
+   The dot goes by the time that each thing says it was made: it is new when
+   that is after the fetch before the last one that brought something from that
+   person. So there is no dot for what someone wrote before that fetch and
+   published after it, for anything from someone you have just added, or for
+   people in a group whom you do not follow. A dot also goes, before you open
+   the tab, when the next fetch brings something else from the same person: see
+   [the issue](docs/issues/open/unopened-dot-goes.md). A clock that is wrong can
+   leave a dot out or show one too many.
 
    "Posts" has the box for a new
    post and the feed. "Votes" has "Start a

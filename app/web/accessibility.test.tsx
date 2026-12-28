@@ -21,6 +21,7 @@ import {
   message,
   MONDAY,
   motion,
+  newest,
   outdated,
   person,
   PHIL,
@@ -42,6 +43,7 @@ import { ErrorText } from "./ui/ErrorText.tsx";
 import { Field } from "./ui/Field.tsx";
 import { KeyValue, Pair } from "./ui/KeyValue.tsx";
 import { Meta } from "./ui/Meta.tsx";
+import { NewMark } from "./ui/NewMark.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PublicKey } from "./ui/PublicKey.tsx";
 import { Row, Rows } from "./ui/Rows.tsx";
@@ -501,6 +503,7 @@ test("ghosts: beside a name, in a thread, standing in for a reply, and the page 
       photos: [],
       offers: [],
       events: [],
+      newest: newest(),
       threads: [
         thread(post, [
           thread(item(BRIAN, "found", { ghost: true, followed })),
@@ -713,7 +716,10 @@ test("every piece that the pages are built from", async () => {
         <Actions>
           <Button>Post</Button>
           <Button danger>Remove</Button>
-          <Act href="#/votes">Votes</Act>
+          <Act href="#/votes">
+            Votes
+            <NewMark />
+          </Act>
         </Actions>
       </Section>
       <Status kind="waits" action={<Act>Publish</Act>}>

@@ -27,6 +27,7 @@ import type {
   MemoryView,
   MessageView,
   MotionView,
+  Newest,
   OfferView,
   PersonView,
   PublishState,
@@ -230,7 +231,24 @@ export const thread = (
   reactions: readonly ReactionView[] = [],
 ): ThreadView => ({ item: shown, replies, reactions });
 
-export const feed = (...threads: ThreadView[]): Feed => ({ threads, photos: [], offers: [], events: [], ghosts: {} });
+/** When the newest thing of each connection on each page was made: nothing, unless `change` says. */
+export const newest = (change: Partial<Newest> = {}): Newest => ({
+  posts: {},
+  votes: {},
+  photos: {},
+  offers: {},
+  events: {},
+  ...change,
+});
+
+export const feed = (...threads: ThreadView[]): Feed => ({
+  threads,
+  photos: [],
+  offers: [],
+  events: [],
+  ghosts: {},
+  newest: newest(),
+});
 
 /** A `lend` by `author`, who reads you, with nothing under it. `id` is its contentid. */
 export const offer = (author: string, id: string, change: Partial<OfferView> = {}): OfferView => ({
