@@ -30,6 +30,21 @@ export function moveFocus(from: Element | null, to: HTMLElement | null): void {
   if (at === null || at === document.body || from?.contains(at)) to?.focus();
 }
 
+/**
+ * For a button that goes away when it is pressed, with nothing near it that
+ * stays: gives the focus to the top of the page that is showing. `from` is that
+ * button. Call it in the press, or once the change that takes it away is done.
+ */
+export function moveFocusToTop(from: Element | null): void {
+  const page = content();
+  const headings = page?.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6") ?? [];
+  // One that does not show cannot have the focus.
+  const top = [...headings].find((h) => h.closest("[hidden], dialog, [popover]") === null);
+  // Only what has a `tabindex` can be given the focus.
+  if (top?.hasAttribute("tabindex") === false) top.tabIndex = -1;
+  moveFocus(from, top ?? page);
+}
+
 /** The page that is showing, without the header and the connections. */
 export function content(): HTMLElement | null {
   return document.querySelector("main:not([hidden])");

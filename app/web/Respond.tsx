@@ -131,8 +131,8 @@ function ReplyForm({
       <LinkHint finder={finder} id={hint} />
       <SameReaders of={isPrivate} what="reply" />
       <Actions>
-        <Button type="submit" disabled={!canSend && !saving} aria-disabled={saving}>
-          {saving ? "Saving…" : "Reply"}
+        <Button type="submit" busy={saving} waiting="Saving…" disabled={!canSend}>
+          Reply
         </Button>
         <Act disabled={saving} onClick={cancel}>
           Cancel

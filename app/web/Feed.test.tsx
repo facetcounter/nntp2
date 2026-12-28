@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import type { ConnectionView, ReactionView, ThreadView } from "../types.ts";
 import { api } from "./api.ts";
@@ -365,6 +365,19 @@ describe("responding", () => {
     expect(box.value).toBe("Yes and no");
   });
 
+  test("two presses before the page is drawn again send one reply", async () => {
+    const { user } = await draw([thread(item(BRIAN, "post"))]);
+    vi.mocked(api.reply).mockResolvedValue(signed());
+    await user.click(press("Reply"));
+    const box = screen.getByRole("textbox", { name: "Reply" });
+    await user.type(box, "Yes");
+    const send = press("Reply", within(box.closest("form")!));
+    fireEvent.click(send);
+    fireEvent.click(send);
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Reply" })).toBeNull());
+    expect(api.reply).toHaveBeenCalledOnce();
+  });
+
   test('"Cancel" closes the reply and gives the focus back', async () => {
     const { user } = await draw([thread(item(BRIAN, "post"))]);
     await user.click(press("Reply"));
@@ -556,6 +569,27 @@ describe("writing a post", () => {
     await waitFor(() => expect(post.textContent).toBe("Post"));
     await user.type(text, "Dogs");
     expect(text.value).toBe("Dogs");
+  });
+
+  test("two presses before the page is drawn again send one post, and a refused one can be sent again", async () => {
+    vi.mocked(api.post).mockRejectedValueOnce(new Error("the disk is full")).mockResolvedValue(signed());
+    const { user, text, post, onPosted } = draft();
+    const twice = () => {
+      fireEvent.click(post);
+      fireEvent.click(post);
+    };
+    await user.type(text, "Hello");
+    twice();
+    expect((await screen.findByRole("alert")).textContent).toBe("the disk is full");
+    expect(api.post).toHaveBeenCalledTimes(1);
+    twice();
+    await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(post.textContent).toBe("Post"));
+    expect(api.post).toHaveBeenCalledTimes(2);
+    await user.type(text, "Again");
+    twice();
+    await waitFor(() => expect(onPosted).toHaveBeenCalledTimes(2));
+    expect(api.post).toHaveBeenCalledTimes(3);
   });
 
   test("the heading gets the focus once a post is saved, unless the user went on to something else", async () => {
