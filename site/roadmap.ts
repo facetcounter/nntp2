@@ -94,6 +94,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "private-posts-review": "Privacy",
   signal: "Privacy",
   "encryption-explainers": "Privacy",
+  "encryption-diagrams": "Privacy",
 
   "group-messages": "Groups and community",
   "member-address-changes": "Groups and community",

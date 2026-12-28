@@ -20,12 +20,14 @@ import type {
   AnsweredView,
   EventView,
   Feed,
+  FeedPage,
   FollowerView,
   ItemView,
   LinkedItem,
   LinkView,
   MissingView,
   MotionView,
+  Newest,
   OfferView,
   PhotoView,
   PrivateView,
@@ -219,6 +221,8 @@ export interface Threads {
   /** The events, which are in no thread either: those to come, the soonest first, and then those that are past. */
   readonly events: EventView[];
   readonly ghostContent: readonly GhostContent[];
+  /** As in `Feed`. */
+  readonly newest: Newest;
   /**
    * Each stand-in in the threads, by the missing item: the post it is under,
    * or itself at the top of a thread. Each is `<public key>/<contentid>`.
@@ -266,8 +270,8 @@ export function buildFeed(
   names: ReadonlyMap<string, string>,
   options: FeedOptions = {},
 ): Feed {
-  const { threads, photos, offers, events, ghostContent } = buildThreads(items, me, names, options);
-  return { threads, photos, offers, events, ghosts: countGhosts(ghostContent) };
+  const { threads, photos, offers, events, ghostContent, newest } = buildThreads(items, me, names, options);
+  return { threads, photos, offers, events, ghosts: countGhosts(ghostContent), newest };
 }
 
 /**
@@ -346,6 +350,13 @@ export function buildThreads(
   const lastReaction = new Map<string, number>();
   /** For each piece of content, the reactions to it. */
   const reactionItems = new Map<string, Item[]>();
+  /** For each piece of content, what else was done to it that shows there: votes, results, acknowledgements, trust marks. */
+  const marksOn = new Map<string, Item[]>();
+  const noteOn = (target: string, item: Item) => {
+    const all = marksOn.get(target) ?? [];
+    marksOn.set(target, all);
+    all.push(item);
+  };
   /** Acknowledgements and confirmations. They are in no thread and do not move one. */
   const acknowledgements: Item[] = [];
   /** Trust marks, which are in no thread and do not move one either. */
@@ -367,11 +378,13 @@ export function buildThreads(
       lastReaction.set(target, Math.max(lastReaction.get(target) ?? -Infinity, Date.parse(latest.created)));
     } else if (isAcknowledgement(latest)) {
       acknowledgements.push(latest);
+      noteOn(contentKey((latest.acknowledgement!.confirms ?? latest).refs[0]!), latest);
     } else if (isTrustmark(latest)) {
       // Anyone could make many keys and mark their own posts with them.
       if (!isGhost(latest.key.author)) trustmarks.push(latest);
     } else if (isVote(latest) || isResult(latest)) {
       const target = contentKey(latest.refs[0]!);
+      noteOn(target, latest);
       lastReaction.set(target, Math.max(lastReaction.get(target) ?? -Infinity, Date.parse(latest.created)));
     } else {
       shown.set(id, content);
@@ -399,6 +412,13 @@ export function buildThreads(
   const ghostContent: GhostContent[] = [];
   /** The stand-ins at the top of a thread. */
   const tops = new Set<string>();
+  const newest: Record<FeedPage, Record<string, string>> = { posts: {}, votes: {}, photos: {}, offers: {}, events: {} };
+  /** Notes when something that shows on `page` was made, when a connection made it. */
+  const noteNewest = (page: FeedPage, { key: { author }, created }: Item) => {
+    if (author === me || !connections.has(author)) return;
+    const known = newest[page][author];
+    if (known === undefined || Date.parse(created) > Date.parse(known)) newest[page][author] = created;
+  };
 
   const reactionViews = (id: string): ReactionView[] =>
     [...(reactions.get(id) ?? new Map<string, Set<string>>())]
@@ -438,6 +458,7 @@ export function buildThreads(
   };
 
   const marked = options.texts === undefined ? undefined : trustmarksOf(trustmarks, shown, options.texts);
+  for (const [target, all] of marked ?? []) for (const { item } of all) noteOn(target, item);
   const trustmarkViews = (id: string): { trustmarks?: TrustmarkView[] } => {
     const all = marked?.get(id);
     if (all === undefined) return {};
@@ -536,6 +557,7 @@ export function buildThreads(
     const top: ThreadView[] = [];
     let at = -Infinity;
     const all: Item[] = [];
+    const marks: Item[] = [];
     const next: Next[] = [{ id: root, siblings: top, depth: 0 }];
     for (let now = next.pop(); now !== undefined; now = next.pop()) {
       const { id, siblings, depth, shownVersion, standIn } = now;
@@ -548,6 +570,7 @@ export function buildThreads(
       );
       if (latest !== undefined) all.push(latest);
       for (const reaction of reactionItems.get(id) ?? []) all.push(reaction);
+      for (const mark of marksOn.get(id) ?? []) marks.push(mark);
       const replies: ThreadView[] = [];
       // What is private stays with the ghost, out of this thread.
       const under = standIn ? repliesTo(id).filter(isPublic) : repliesTo(id);
@@ -584,6 +607,8 @@ export function buildThreads(
     const content = shown.get(root);
     // Whoever asks for the threads of some roots gets each of them, also one that is an offer or an event.
     const isApart = options.roots === undefined && content !== undefined && own.get(root) !== undefined;
+    const page = own.get(root) ?? (options.motions?.has(root) ? "votes" : "posts");
+    for (const item of [...all, ...marks]) noteNewest(page, item);
     if (isApart) offered.set(root, top[0]!);
     else roots.push({ key: root, at, thread: top[0]! });
   };
@@ -594,7 +619,9 @@ export function buildThreads(
       .filter(([, { latest }]) => options.roots !== undefined || !isGhost(latest.key.author))
       .sort(([a, x], [b, y]) => Date.parse(y.earliest.created) - Date.parse(x.earliest.created) || compare(a, b))
       .map(([id, { latest, earliest }]): PhotoView => {
-        const who = apart.hearts.get(id) ?? new Set<string>();
+        const given = apart.hearts.get(id) ?? [];
+        for (const each of [latest, ...given]) noteNewest("photos", each);
+        const who = new Set(given.map(({ key }) => key.author));
         return {
           item: itemView(latest, earliest.created, me, names, options),
           ...photoParts(latest)!,
@@ -615,7 +642,8 @@ export function buildThreads(
         .filter(({ id, latest }) => own.get(id) === feed && !isGhost(latest.key.author));
     /** Who gave the answer `word` to `id`. Someone the user does not read could be anyone, with any number of keys. */
     const answered = (id: string, word: AnswerWord): AnsweredView => {
-      const who = [...(apart.answered.get(id) ?? [])].filter(([key, said]) => said === word && !isGhost(key));
+      const who = [...(apart.answered.get(id) ?? [])].filter(([key, said]) => said.word === word && !isGhost(key));
+      for (const [, { item }] of who) noteNewest(own.get(id)!, item);
       const people = who.map(([key]) => key).sort();
       return {
         count: people.length,
@@ -674,7 +702,7 @@ export function buildThreads(
           ...(takesEvents(kind) ? { dates: ofOffer.get(id) ?? [] } : {}),
         };
       });
-    return { threads: roots.map((r) => r.thread), photos, offers, events, ghostContent, standIns: allStandIns };
+    return { threads: roots.map((r) => r.thread), photos, offers, events, ghostContent, newest, standIns: allStandIns };
   };
 
   if (options.roots !== undefined) {
@@ -718,16 +746,22 @@ export function ownFeed(item: Item, latestOf: (ref: Ref) => Item | undefined): O
 
 type OwnFeed = "photos" | "offers" | "events";
 
+/** One person's answer that counts, and its word. */
+interface Answered {
+  readonly word: AnswerWord;
+  readonly item: Item;
+}
+
 /**
  * Takes out of `byContent` what belongs to the feed of photos, and whatever
  * answers that at any depth: a reply or a reaction to a photo is in no list.
- * Gives the photos, and for each who gave it a heart.
+ * Gives the photos, and for each the hearts that it was given.
  *
  * An offer and an event stay, with the replies to them, and each starts a
  * thread that `buildThreads` puts among the offers or the events. What goes is
  * every answer, with whatever answers one, and each reaction to an offer or an
- * event. Gives for each of those who answered it, and with which word: the one
- * of the answer that counts for each person. A word we do not know is left out.
+ * event. Gives for each of those who answered it, and with which word: the
+ * answer that counts for each person. A word we do not know is left out.
  * `own` has the feed of each that has one, as `ownFeed` gives it.
  */
 function takeApart(
@@ -735,12 +769,12 @@ function takeApart(
   own: ReadonlyMap<string, OwnFeed | undefined>,
 ): {
   photos: Map<string, Content>;
-  hearts: Map<string, Set<string>>;
-  answered: Map<string, Map<string, AnswerWord>>;
+  hearts: Map<string, Item[]>;
+  answered: Map<string, Map<string, Answered>>;
 } {
   const photos = new Map([...byContent].filter(([id]) => own.get(id) === "photos"));
-  const hearts = new Map<string, Set<string>>();
-  const answered = new Map<string, Map<string, AnswerWord>>();
+  const hearts = new Map<string, Item[]>();
+  const answered = new Map<string, Map<string, Answered>>();
   const given = [...byContent].filter(([, { latest }]) => isAnswer(latest));
   /** The words that each offer and each event can be answered with. */
   const words = new Map<string, readonly AnswerWord[]>();
@@ -754,8 +788,11 @@ function takeApart(
     given.map(([, { latest }]) => latest),
     (target) => words.get(target) ?? [],
   )) {
-    const said = [...by].map(([key, answer]) => [key, knownAnswer(answerWord(answer))] as const);
-    answered.set(target, new Map(said.flatMap(([key, word]) => (word === undefined ? [] : [[key, word]]))));
+    const said = [...by].map(([key, item]) => [key, item, knownAnswer(answerWord(item))] as const);
+    answered.set(
+      target,
+      new Map(said.flatMap(([key, item, word]) => (word === undefined ? [] : [[key, { word, item }]]))),
+    );
   }
   const answers = new Map<string, string[]>();
   for (const [id, { latest }] of byContent) {
@@ -779,9 +816,9 @@ function takeApart(
     if (latest === undefined || !isReaction(latest) || reactionEmoji(latest) !== HEART) continue;
     const target = contentKey(latest.refs[0]!);
     if (!photos.has(target)) continue;
-    const who = hearts.get(target) ?? new Set<string>();
-    hearts.set(target, who);
-    who.add(latest.key.author);
+    const given = hearts.get(target) ?? [];
+    hearts.set(target, given);
+    given.push(latest);
   }
   return { photos, hearts, answered };
 }

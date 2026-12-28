@@ -5,13 +5,20 @@ description: Read this when you change anything in `site/`, `scripts/site.ts` or
 
 # The site
 
-The site is eight pages on GitHub Pages for someone who has installed
+The site is ten pages on GitHub Pages for someone who has installed
 nothing. The overview shows that posts are files their author owns, then that
 a key pair is an identity no server has to vouch for. The others are the
 roadmap, the cryptography, the verbs, which the menu calls "API", hosting,
-contributing, groups, and what happens when a key is lost or stolen. The last
-two are not in the menu: the roadmap links to groups, and the signs in rule 9
-of "How it is built" link to the other.
+contributing, groups, what happens when a key is lost or stolen, and two more
+on the cryptography. The last four are not in the menu: the roadmap links to
+groups, and the signs in rule 9 of "How it is built" link to the second. The
+cryptography is three pages, and a second row of the header names them as
+tabs on each: `cryptography.html` ("Intro: key pair") says what a key pair
+is and what holding one means, `flows.html` ("Interactive diagrams") shows
+each use step by step, and `cryptography-more.html` ("The details") has what
+each key does for each thing a user does, and the reasons. Each ends with
+the same small strip of links to the exact rules. Change the tabs and the
+strip on all three together.
 "Development" in the [README](../../../README.md#the-site) says how to serve
 and build it.
 
@@ -26,6 +33,10 @@ and build it.
    link that page, write "Not stated" where it does not say, and give the day
    it was read. When you read one figure again, read them all, and change the
    day in both places on the page.
+   "What this means" on the cryptography page is a second exception. It
+   compares a private key with things a visitor already has, a Bitcoin
+   wallet and the PIN of a bank card, which nothing here defines. Keep them
+   to what everyone knows of them.
 2. State a limit beside every claim it limits. A visitor decides what to
    trust from these pages, so "your content is yours" is followed by
    "publishing is permanent", as "Published is permanent" in the
@@ -50,6 +61,11 @@ and build it.
 2. When signing, verifying, the key file or a connection changes, change
    `site/contexts.ts`, which says what each key does for each thing a user
    does. A wrong explanation is worse than none.
+   Change `site/flows.ts` as well, and when "Private items", "Encryption
+   keys", "Acknowledgements", "Messages" or "Votes" in the format changes. It holds the steps of each diagram on
+   `site/flows.html`, the glossary and the small diagrams. The glossary is
+   also written out in `site/flows.html`, for a reader with scripts off, and
+   a test holds the two together.
 3. When a verb is added or renamed, change `site/verbs.ts`. A test holds it
    to the list in `src/verbs/index.ts`.
 4. When a plan is added, give it a heading in `THEMES` in

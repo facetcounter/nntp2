@@ -12,6 +12,7 @@ import { type Bytes, concat, type Identity, newIdentity } from "../src/keys.ts";
 import {
   checkMemory,
   fetchedIn,
+  isWholePart,
   type Memory,
   memoryObject,
   NotTheirs,
@@ -45,10 +46,18 @@ import {
   signedBy,
 } from "../src/signed.ts";
 import { readTree } from "../src/tree.ts";
-import { connectionCreate, connectionPull, connectionRemove } from "../src/verbs/connection.ts";
+import {
+  connectionCreate,
+  connectionEdit,
+  connectionList,
+  connectionPull,
+  connectionRemove,
+  connectionShow,
+} from "../src/verbs/connection.ts";
 import { memorySet, memoryShow } from "../src/verbs/memory.ts";
 import { repositoryMove, repositorySet, repositoryTest } from "../src/verbs/repository.ts";
 import { type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
+import type { Connections } from "../src/views.ts";
 import { root } from "../src/config.ts";
 import {
   git,
@@ -292,6 +301,17 @@ test("a part of the wrong shape counts as absent, the others are read, and all a
   for (const wrong of [null, [], 1, "x"]) assert.equal(fetchedIn(new Map([["fetched", wrong]])).size, 0);
 });
 
+test("the times that pages were opened are read only when each is a time", () => {
+  const partsWith = (opened: unknown) => new Map([["opened", opened]]);
+  const good = { feed: SAVED, "x-later": SAVED };
+  assert.deepEqual(memoryObject(partsWith(good)), { opened: good });
+  for (const wrong of [null, [], "x", { feed: 1 }, { feed: "Monday" }, { feed: SAVED, votes: {} }]) {
+    assert.deepEqual(memoryObject(partsWith(wrong)), {}, JSON.stringify(wrong));
+    assert.equal(isWholePart("opened", wrong), false);
+  }
+  assert.ok(isWholePart("opened", good) && isWholePart("opened", {}));
+});
+
 test("a connection named __proto__ changes no object but its own entry", () => {
   const given = JSON.parse(`{"__proto__":{"last":"${SAVED}"},"${"b".repeat(64)}":{"last":"${SAVED}"}}`) as unknown;
   const parts = withFetched(
@@ -392,7 +412,7 @@ test("one of the user's that does not open stays until they agree, and nntp2 run
   assert.match(shown.problem!, /cannot be used/);
   const given = { part: "preferences", value: { look: "dark" } };
   const asked = await run(memorySet, paths, given);
-  assert.match(asked.question!, /Replace it/);
+  assert.match(asked.question!, /cannot be used: .+\. Replace it/);
   assert.equal((await publish(user.me, user.keyFile)).pushed, false);
   assert.match((await startOwnMemory(user.me, user.keyFile))!, /cannot be used/);
   assert.deepEqual(onDisk(user), bad);
@@ -402,24 +422,28 @@ test("one of the user's that does not open stays until they agree, and nntp2 run
   assert.equal(lookOf(await own(user)), "dark");
 });
 
-test("when a memory that was opened breaks, nntp2 goes by what it read, and replacing the file keeps it", async () => {
-  const user = await setUpUser("philLapsley");
-  const paths = pathsOf(user);
-  await changeOwnMemory(user.me, user.identity, look("dark"));
-  const bad = await signedWith(user.identity, HEADERS, bytes("x"));
-  fs.writeFileSync(fileOf(user), bad);
-  const shown = await run(memoryShow, paths);
-  assert.deepEqual(shown.memory, { preferences: { look: "dark" } });
-  assert.match(shown.problem!, /cannot be used.* goes by what it read before/);
-  const given = { part: "stopped", value: ["a".repeat(64)] };
-  const asked = await run(memorySet, paths, given);
-  assert.match(asked.question!, /Replace it with what nntp2 read from it before/);
-  assert.deepEqual(asked.memory, shown.memory);
-  assert.deepEqual(onDisk(user), bad);
-  await run(memorySet, paths, { ...given, confirm: true });
-  const { parts } = await read(user.identity, onDisk(user));
-  assert.deepEqual(Object.fromEntries(parts), { preferences: { look: "dark" }, stopped: ["a".repeat(64)] });
-});
+for (const [what, by] of [
+  ["breaks", undefined],
+  ["is replaced by one that someone else signed", brian],
+] as const)
+  test(`when a memory that was opened ${what}, nntp2 goes by what it read, and replacing the file keeps it`, async () => {
+    const user = await setUpUser("philLapsley");
+    const paths = pathsOf(user);
+    await changeOwnMemory(user.me, user.identity, look("dark"));
+    const bad = await signedWith(by ?? user.identity, HEADERS, bytes("x"));
+    fs.writeFileSync(fileOf(user), bad);
+    const shown = await run(memoryShow, paths);
+    assert.deepEqual(shown.memory, { preferences: { look: "dark" } });
+    assert.match(shown.problem!, /cannot be used.* goes by what it read before/);
+    const given = { part: "stopped", value: ["a".repeat(64)] };
+    const asked = await run(memorySet, paths, given);
+    assert.match(asked.question!, /Replace it with what nntp2 read from it before/);
+    assert.deepEqual(asked.memory, shown.memory);
+    assert.deepEqual(onDisk(user), bad);
+    await run(memorySet, paths, { ...given, confirm: true });
+    const { parts } = await read(user.identity, onDisk(user));
+    assert.deepEqual(Object.fromEntries(parts), { preferences: { look: "dark" }, stopped: ["a".repeat(64)] });
+  });
 
 test("a link where the memory belongs is not followed", needsLinks, async () => {
   const user = await setUpUser("philLapsley");
@@ -473,7 +497,7 @@ test("one that someone else signed is not opened, and stays until the user agree
   const given = { part: "preferences", value: { look: "dark" } };
   const asked = await run(memorySet, paths, given);
   assert.match(asked.problem!, /not signed by you.* runs without it/);
-  assert.match(asked.question!, /Replace it with a new one/);
+  assert.match(asked.question!, /cannot be used: it is not signed by you\. Replace it with a new one/);
   await writeOwnItem(another, user.identity, { body: bytes("x") });
   const { pushed, committed, state } = await publish(another, user.keyFile);
   assert.deepEqual([pushed, committed.includes(at(user.identity))], [true, false]);
@@ -551,22 +575,27 @@ test("a memory takes a time with fewer digits of a second", async () => {
   }
 });
 
-test("while the clock is behind, the times of two publishes say nothing about the changes between them", async (t) => {
-  const user = await setUpUser("philLapsley");
-  const sent = async () => {
-    await publish(user.me, user.keyFile);
-    return Date.parse((await read(user.identity, onDisk(user))).saved);
-  };
-  const { saved } = await read(user.identity, onDisk(user));
-  t.mock.timers.enable({ apis: ["Date"], now: Date.parse(saved) - 3_600_000 });
-  let last = await sent();
-  for (const changes of [0, 1, 7]) {
-    for (let i = 0; i < changes; i++) await changeOwnMemory(user.me, user.identity, look(String(i)));
-    const next = await sent();
-    assert.equal(next - last, 1000, `after ${changes} changes`);
-    last = next;
-  }
-});
+for (const startWith of [0, 1])
+  test(`while the clock is behind, the times of two publishes say nothing about the changes between them, with ${startWith} before the first`, async (t) => {
+    const user = await setUpUser("philLapsley");
+    const sent = async () => {
+      await publish(user.me, user.keyFile);
+      return Date.parse((await read(user.identity, onDisk(user))).saved);
+    };
+    // The first publish is with the right clock, at the end of a second.
+    const { saved } = await read(user.identity, onDisk(user));
+    const first = Math.ceil(Date.parse(saved) / 1000) * 1000 + 999;
+    t.mock.timers.enable({ apis: ["Date"], now: first });
+    let last = await sent();
+    assert.equal(last, first + 1, "a whole second");
+    t.mock.timers.setTime(first - 3_600_000);
+    for (const changes of [startWith, 0, 1, 7]) {
+      for (let i = 0; i < changes; i++) await changeOwnMemory(user.me, user.identity, look(String(i)));
+      const next = await sent();
+      assert.equal(next - last, 1000, `after ${changes} changes`);
+      last = next;
+    }
+  });
 
 test("many changes at once are all kept, and a read meanwhile finds nothing wrong", async () => {
   const user = await setUpUser("philLapsley");
@@ -741,6 +770,37 @@ test("the first copy of a connection is noted, and removing the connection takes
   await run(connectionCreate, paths, { location: theirs.url });
   const again = (await times(user)).get(key)!;
   assert.ok(Date.parse(again.last) > Date.parse(first.last) && again.before === undefined, "as if never followed");
+});
+
+test("every verb that lists connections gives the times of the memory, and only of who has some", async () => {
+  const user = await setUpUser("philLapsley");
+  const [theirs, other] = await Promise.all([publishedUser("brianKantor"), publishedUser("facetcounter-test")]);
+  const key = theirs.identity.publicKey;
+  const paths = pathsOf(user);
+  const of = ({ connections }: Connections) => connections.map((c) => c.brought);
+  const created = await run(connectionCreate, paths, { location: theirs.url });
+  const first = (await times(user)).get(key)!;
+  assert.deepEqual(of(created), [first]);
+  assert.deepEqual(of(await run(connectionPull, paths)), [first], "a fetch that brought nothing changes neither");
+  await publishAgain(theirs, "brianKantor", "new");
+  const pulled = await run(connectionPull, paths);
+  const second = (await times(user)).get(key)!;
+  assert.equal(second.before, first.last);
+  assert.deepEqual(of(pulled), [second]);
+  await addOwnConnection(user.me, user.identity, line(other));
+  assert.deepEqual(of(await run(connectionList, paths)), [second, undefined]);
+  assert.deepEqual(of(await run(connectionEdit, paths, { name: key, trust: 3 })), [second, undefined]);
+  assert.deepEqual((await run(connectionShow, paths, { name: key })).connection.brought, second);
+
+  const env = { ...process.env, NNTP2_ME_DIR: user.me, NNTP2_CONNECTIONS_DIR: paths.connectionsDir };
+  const listed = spawnSync(process.execPath, [path.join(root, "src/cli.ts"), "connection", "list"], {
+    env,
+    encoding: "utf8",
+  });
+  assert.ok(listed.stdout.includes(`, last brought something ${second.last}\n`), listed.stdout);
+
+  fs.writeFileSync(fileOf(user), await signedWith(user.identity, HEADERS, bytes("x")));
+  assert.equal((await run(connectionList, paths)).connections.length, 2, "a memory that is broken hides nobody");
 });
 
 test("one that is removed while a fetch of it runs is not noted", async () => {

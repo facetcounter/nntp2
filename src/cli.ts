@@ -486,11 +486,16 @@ function sayMoved(names: readonly string[]): void {
   say(`\n${hasMoved(names)} ${next}`);
 }
 
+/** When someone was last fetched, and when a fetch last brought something from them. */
+function fetchedText({ fetchedAt, brought }: ConnectionView): string {
+  if (fetchedAt === undefined) return "not fetched";
+  return `fetched ${fetchedAt}${brought === undefined ? "" : `, last brought something ${brought.last}`}`;
+}
+
 /** Prints each connection with a summary, its problems and its warnings, then the strays. */
 function sayConnections(
   listed: Connections,
-  summary: (v: ConnectionView) => string = (v) =>
-    v.fetchedAt === undefined ? "not fetched" : `fetched ${v.fetchedAt}`,
+  summary: (v: ConnectionView) => string = fetchedText,
   problems: (v: ConnectionView) => string[] = () => [],
 ): void {
   for (const v of listed.connections) {

@@ -62,8 +62,8 @@ nntp2 is in alpha.
    [commands skill](../commands/SKILL.md).
 9. What the app remembers about the user is in their private memory, the file
    `private-memory.txt` in their tree, sealed so that only they can open it:
-   their preferences, the groups they stopped reading, and when each connection
-   was fetched. `src/own/memory.ts` is the one place that opens and changes it.
+   their preferences, the groups they stopped reading, when each connection
+   was fetched, and up to which fetch they opened each tab. `src/own/memory.ts` is the one place that opens and changes it.
    It is the user's, and not of one computer. Add a part only with a plan: each
    version of the file is published for good, and a key that leaks opens them
    all. Never put a secret for someone else's service in it.

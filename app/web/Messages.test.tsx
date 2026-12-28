@@ -17,6 +17,7 @@ import {
   serve,
   show,
   TUESDAY,
+  newest,
 } from "./testing.tsx";
 import { groupPage } from "./usePage.ts";
 
@@ -60,7 +61,7 @@ const texts = () => messages().map((m) => m.querySelector(".markdown")?.textCont
 const warned = () => shows(screen.queryAllByText(WARNING)).length;
 
 describe("the list of groups", () => {
-  test("nothing is read for it before it is opened, and what is written there outlives the feed", async () => {
+  test("what is written there outlives a look at the feed", async () => {
     serve({ connections: connections([phil]), groups: [CHAT] });
     const { user } = show(<App />);
     await user.click(await screen.findByRole("link", { name: "Messages" }));
@@ -71,13 +72,6 @@ describe("the list of groups", () => {
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "New message" })).toBeNull());
     await user.click(link(/^Messages$/));
     expect((await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "New message" })).value).toBe("Half");
-  });
-
-  test("the feed alone asks for no groups", async () => {
-    serve();
-    show(<App />);
-    await screen.findByText("No posts yet.");
-    expect(api.groups).not.toHaveBeenCalled();
   });
 
   test("each is a link with its people's names, and those not read are apart", async () => {
@@ -198,7 +192,7 @@ describe("a group", () => {
     const edited = groups({ ...CHAT, messages: [message(ME, "answer", { key: `${ME}/answer/2`, text: "better" })] });
     vi.mocked(api.edit).mockResolvedValue({
       key: "k",
-      feed: { threads: [], photos: [], offers: [], events: [], ghosts: {} },
+      feed: { threads: [], photos: [], offers: [], events: [], ghosts: {}, newest: newest() },
       groups: edited.groups,
     });
     vi.mocked(api.groups).mockResolvedValue(edited);
@@ -214,6 +208,7 @@ describe("a group", () => {
       offers: [],
       events: [],
       ghosts: {},
+      newest: newest(),
       groups: empty.groups,
       sent: "yes",
     });

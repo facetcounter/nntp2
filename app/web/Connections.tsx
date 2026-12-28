@@ -15,6 +15,7 @@ import { ChooseTrust } from "./Trust.tsx";
 import { useAddConnection } from "./useAddConnection.ts";
 import { useConnectionDialog } from "./useConnectionDialog.ts";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
+import { useMarks } from "./useMarks.ts";
 import { ADD_CONNECTION, PAGES, seeConnection, testConnection, usePage } from "./usePage.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
@@ -24,6 +25,7 @@ import { ErrorText } from "./ui/ErrorText.tsx";
 import { Field } from "./ui/Field.tsx";
 import { KeyValue, Pair } from "./ui/KeyValue.tsx";
 import { Meta } from "./ui/Meta.tsx";
+import { NewMark } from "./ui/NewMark.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { Row, Rows } from "./ui/Rows.tsx";
 import { Section } from "./ui/Section.tsx";
@@ -38,6 +40,7 @@ export function ConnectionsBar({ filter }: { filter: ConnectionFilter }) {
   const { data: list, error } = useConnections();
   const { heading, removed, open, shown } = useConnectionDialog(list?.connections);
   const page = usePage();
+  const marks = useMarks(page);
 
   return (
     <aside className="connections-bar" aria-label="Connections">
@@ -48,6 +51,7 @@ export function ConnectionsBar({ filter }: { filter: ConnectionFilter }) {
           label={
             <a href={PAGES.connections} aria-current={page === "connections" ? "page" : undefined}>
               Connections
+              {marks.has("connections") && <NewMark />}
             </a>
           }
           heading={heading}

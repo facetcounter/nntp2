@@ -155,7 +155,7 @@ export function readersOfUser({ profile, profiles }: Pick<Library, "profile" | "
 export async function feedOf(paths: Paths): Promise<Feed> {
   const {
     library: { profile },
-    built: { threads, photos, offers, events, ghostContent },
+    built: { threads, photos, offers, events, ghostContent, newest },
     checks,
   } = await threadsOf(paths);
   const authors = new Set(ghostContent.map(({ item }) => item.key.author));
@@ -177,6 +177,7 @@ export async function feedOf(paths: Paths): Promise<Feed> {
     offers,
     events,
     ghosts: countGhosts(ghostContent, added),
+    newest,
     ...(Object.keys(checks).length === 0 ? {} : { checks }),
   };
 }

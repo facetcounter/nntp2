@@ -1,7 +1,5 @@
-import { markPlans, mount } from "./common.tsx";
-import { Contexts } from "./Contexts.tsx";
+import { markPlans } from "./common.tsx";
 import { drawSigns } from "./Signs.tsx";
 
-mount("contexts", <Contexts />);
 markPlans();
 drawSigns();

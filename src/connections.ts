@@ -15,7 +15,7 @@ import { clone, isRepository, peek, remoteUrl, update } from "./git.ts";
 import { readingAddress, readWho, sameAddress } from "./githubaddress.ts";
 import { contentRepositories } from "./hosts/github.ts";
 import { type Bytes, type Identity, PUBLIC_KEY } from "./keys.ts";
-import { withFetched, withoutFetched } from "./memory.ts";
+import { fetchedIn, withFetched, withoutFetched } from "./memory.ts";
 import {
   type Connection,
   connectionsCalled,
@@ -89,6 +89,24 @@ export async function listConnections(dir: string, connections: readonly Connect
   }
   const strays = (await entries(dir)).filter((e) => !claimed.has(e));
   return { connections: views, strays };
+}
+
+/**
+ * `listed`, with the last two fetches that brought something from each, as the
+ * private memory of `user` has them. A memory that cannot be read gives none:
+ * the connections are listed all the same.
+ */
+export async function withBrought<Listed extends Connections>(
+  listed: Listed,
+  { meDir, identity }: { readonly meDir: string; readonly identity: Identity },
+): Promise<Listed> {
+  const memory = await readOwnMemory(meDir, identity.publicKey, await encryptionOf(identity)).catch(() => undefined);
+  const times = fetchedIn(memory?.parts ?? new Map<string, unknown>());
+  const connections = listed.connections.map((c) => {
+    const brought = times.get(c.connection.publicKey);
+    return brought === undefined ? c : { ...c, brought };
+  });
+  return { ...listed, connections };
 }
 
 /**

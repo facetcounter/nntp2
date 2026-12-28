@@ -435,7 +435,10 @@ The **item key** is `<public key>/<contentid>/<version>` of the outer item.
 
 What `sealed` holds, once decrypted, is a 4-byte length, big-endian, then that
 many bytes of the inner item, then zeros up to the next power of two, and at
-least 1,024 bytes in all. A reader does not check that the padding is zeros.
+least 1,024 bytes in all. A tool that seals writes no more zeros than that. A
+reader takes any power of two from 1,024 bytes that the length fits in, also
+when a smaller one would do, and refuses any other size. It does not check that
+the padding is zeros.
 
 The inner item has the headers and the body of a signed file, divided in the
 same way, with no `sig` line:
@@ -464,12 +467,19 @@ the rules for any item:
 Rules for readers:
 
 1. Try every slot. One for someone else gives a key that decrypts nothing, and
-   that is not an error.
+   that is not an error. One that makes decapsulation fail is nobody's: go on
+   to the next. Decapsulation has to fail when the X25519 shared secret is all
+   zeros, which an X25519 half of low order gives. RFC 7748 leaves that check
+   open, so make it if your X25519 does not. Otherwise one program would show
+   an item that another leaves out.
 2. Leave out an item with no slot for the user. It is not a gap, so show no
    placeholder for it.
 3. Say who can read an item in words that make it the author's claim. A slot
    does not say whose it is, so an author can name one person in `to` and
    give the slot to another. Rule 6 above only catches one more or one fewer.
+   A reader can do it too, and the author cannot tell: one who publishes
+   someone else's encryption key as their own sends that person what is sealed
+   to them, and cannot open it themselves.
 4. Never write the opened text to a file. A content repository is published.
 5. A response to a private item is private, to the same readers. Its `ref`
    would otherwise show what it answers.
@@ -483,6 +493,11 @@ size to the nearest power of two, and how many can read it. It stays public
 for good, and a reader's key that leaks opens everything ever sealed to it,
 with the sealed files that it names. What anyone can see of those is under
 "Sealed files".
+
+There is no deniability. A reader who publishes the content key proves to
+everyone what the author wrote: the author's signature covers the sealed bytes,
+and `commit` ties them to that key. The reader gives away that one version, and
+not their own secret.
 
 ### Messages
 
@@ -1262,7 +1277,12 @@ can open them. Its value is a number, a space and the key as 2,432 lowercase
 hex characters: `encrypt: 1 <1,216 bytes>`.
 
 1. The key pair is `MLKEM768-X25519`: ML-KEM-768 and X25519 together, which
-   holds as long as either one does.
+   holds as long as either one does. It is the one in section 4.2 of
+   [draft-irtf-cfrg-concrete-hybrid-kems-04](https://www.ietf.org/archive/id/draft-irtf-cfrg-concrete-hybrid-kems-04.html),
+   which says that it is identical to X-Wing in
+   [draft-connolly-cfrg-xwing-kem-10](https://www.ietf.org/archive/id/draft-connolly-cfrg-xwing-kem-10.html).
+   Both are drafts. If a later version gives other keys, ciphertexts or shared
+   secrets, this format stays with these two.
 2. The private key is made from a 32-byte seed, HKDF-SHA-256 of the secret of
    the user's Ed25519 key, with an empty salt and the info `nntp2 encrypt 1`.
    The number in the header is the one in that text. Only 1 is used so far.
@@ -1270,7 +1290,8 @@ hex characters: `encrypt: 1 <1,216 bytes>`.
    another number, or has a key that nothing can be encapsulated to. It keeps
    the rest of the profile.
 4. Take an encryption key only from a verified profile. Its signature is what
-   ties the key to the user.
+   ties the key to the user. It shows that the user chose the key, and not that
+   they hold its private half: it can be a copy of someone else's.
 5. Nobody can write privately to a user whose profile has no such header. A
    tool adds it whenever it signs a profile.
 
@@ -1293,7 +1314,7 @@ type: application/x-nntp2-private-memory
 
 | Header   | Count | Meaning                                                      |
 |----------|-------|--------------------------------------------------------------|
-| `saved`  | 1     | When this was sealed. See "Times": in UTC, ending in `Z`, with at most three digits of a second. Each save has a later one than the last, but for `9999-12-31T23:59:59.999Z`, which stays. |
+| `saved`  | 1     | When this was sealed. See "Times": in UTC, ending in `Z`, with at most three digits of a second. It is later than that of the memory it was made from, but for `9999-12-31T23:59:59.999Z`, which stays. |
 | `type`   | 1     | `application/x-nntp2-private-memory`.                        |
 
 It has no `id` and no `version`, so it is no item, and no `updated`, which a
@@ -1353,6 +1374,7 @@ are optional:
 | `preferences` | An object with a string for each preference. Their names are the tool's. |
 | `stopped`     | An array with the id of each group that the user stopped reading. |
 | `fetched`     | An object with a member for each connection, by public key. Its `last` is the time of the last fetch that brought something, and its `before`, if there is one, that of the fetch before it that did. The first copy of a connection counts as one. Someone the user no longer follows has no member. |
+| `opened`      | An object with a time for each page of the tool that had something new when the user opened it. The time is that of the last fetch, from anyone, that had brought something by then. The names of the pages are the tool's. |
 
 Rules for the author's tools:
 
@@ -1372,12 +1394,17 @@ Rules for the author's tools:
    cannot use, whether or not they signed it: when they did and its `nntp2` is
    newer than you know, leave it, and otherwise say so and ask the user first.
 5. Seal it again for each publish, also when nothing in it changed, so that
-   the file does not show whether it did, while the clock is right. When the last `saved` is not
-   before the clock's time, give the published one the next whole second after
-   it. A smaller step for each change would tell how many there were.
-   Between two publishes that hides up to 999 changes, one millisecond each.
+   the file does not show whether it did, while the clock is right. Give the
+   published one the first whole second that is not before the clock's time and
+   is after the last `saved`. Give any other save the clock's time, or one
+   millisecond after the last `saved` when that is not before it. Two publishes
+   while the clock is behind then differ by one second, after any number of
+   changes up to 999. That does not hold for the first of them after a
+   memory that was published with a part of a second, as early versions of nntp2
+   did: a change can then show, once.
    A clock that is wrong can still show that something changed: after a change
-   while it was ahead, the next `saved` is later than its publish.
+   while it was ahead, the next `saved` is more than a second later than its
+   publish.
 6. Never write the opened text to a content repository, which is published, or to
    a log or an error. The one part that a tool may keep a copy of elsewhere is
    which look and themes the user chose, for a page that has to be drawn before

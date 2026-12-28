@@ -50,6 +50,7 @@ export const PART_SHAPES = {
   preferences: "an object with a string for each name",
   stopped: "a list of group ids",
   fetched: "an object with, for each public key, the time `last` and perhaps the time `before`",
+  opened: "an object with a time for each name",
 } as const;
 
 /** The name of a part that this code knows. */
@@ -79,6 +80,7 @@ export function isPart(name: PartName, value: unknown): boolean {
   if (name === "stopped")
     return Array.isArray(value) && value.every((id) => typeof id === "string" && GROUP_ID.test(id));
   if (!isObject(value)) return false;
+  if (name === "opened") return Object.values(value).every(isTime);
   return name === "fetched" || Object.values(value).every((each) => typeof each === "string");
 }
 

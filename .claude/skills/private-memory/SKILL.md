@@ -26,13 +26,14 @@ the file is under "Publishing" in the [commands skill](../commands/SKILL.md).
    sign: anyone can seal to their key.
 5. Write over a file that does not open, or that the user did not sign, only
    after they agree: what they had may still be in the history. Never write over
-   one of theirs in a newer format.
+   one of theirs in a newer format. Say in the question why it cannot be used: one
+   that they did not sign means that someone else wrote to their repository.
 6. Write `saved` in UTC with at most three digits of a second, and refuse any
    other, and any after `LAST_TIME`, before opening: it goes into both keys, and
    Node makes no key from a long one. Do not let it count the changes either:
-   anyone can read it. When the clock is behind, `savedAfter` gives a publish the
-   next whole second, and only the saves in between, which nobody sees, a
-   millisecond each.
+   anyone can read it. `savedAfter` gives every publish a whole second, also when
+   the clock is right, and only the saves in between, which nobody sees, a
+   millisecond each when the clock is behind.
 7. Change a part through `changeOwnMemory`, which keeps the parts it does not
    know. No message may repeat a value from it.
 
@@ -55,5 +56,5 @@ the file is under "Publishing" in the [commands skill](../commands/SKILL.md).
    its size in steps of 10 KB. A wrong clock can also show that something changed.
 2. Every version that was published stays. A key that leaks opens them all.
 3. Whoever can write to the repository can put back an older one, or take it away,
-   and only an app that was running already notices. With none there, nntp2 starts
-   an empty one and says nothing.
+   and only an app that was running already keeps the later one. With none there,
+   any other starts an empty one and says nothing.

@@ -254,9 +254,9 @@ class Page {
   sees = (text: string) => this.until(`document.body.innerText.includes(${js(text)})`, js(text));
   feedHas = (text: string) => this.until(`${FEED}.includes(${js(text)})`, `${js(text)} in the feed`);
 
-  /** Presses the first button or link in `scope` that shows `label` or is called that, with the mouse. */
+  /** Presses the first button or link in `scope` that shows `label` or is called that, with the mouse. A tab can have a mark after its name. */
   async press(label: string, scope = "document"): Promise<void> {
-    const button = `[...((${scope})?.querySelectorAll("button, a") ?? [])].find((b) => [b.innerText.trim(), b.ariaLabel].includes(${js(label)}) && !b.disabled && b.ariaDisabled !== "true" && b.checkVisibility())`;
+    const button = `[...((${scope})?.querySelectorAll("button, a") ?? [])].find((b) => [b.innerText.replace(/\\s*, new$/, "").trim(), b.ariaLabel].includes(${js(label)}) && !b.disabled && b.ariaDisabled !== "true" && b.checkVisibility())`;
     await this.click(button, `the button ${js(label)}`);
   }
 
@@ -1451,6 +1451,7 @@ async function laterScenarios(
   await dateScenario(facet, brian, phil);
   await titleScenario(brian, phil);
   await privateImageScenario(facet, brian, phil, files.detailed);
+  await markScenario(facet, brian);
   await memoryScenario(facet, setUpAgain);
 }
 
@@ -2219,6 +2220,36 @@ async function privateImageScenario(facet: Page, brian: Page, phil: Page, pictur
   await brian.look();
   await brian.until(drawn(CHANGED), "the picture in the edited post");
   check("49 Brian still sees the picture after an edit", true);
+}
+
+/** Scenario 52. facetcounter-test follows Brian, and has fetched something from them more than once. */
+async function markScenario(facet: Page, brian: Page): Promise<void> {
+  await scenario(52, "facetcounter-test sees where something is new");
+  const NEWS = "The oven is free on Friday.";
+  /** The names of the tabs and of the link to the connections, of those that have a mark. */
+  const marked = `[...document.querySelectorAll("nav[aria-label^=Posts] a, aside[aria-label=Connections] h2 a")].filter((a) => a.innerText.includes(", new")).map((a) => a.firstChild.textContent).join()`;
+  for (const tab of ["Connections", "Posts", "Votes", "Messages", "Offers", "Events", "Photos"]) await facet.press(tab);
+  await facet.until(`${marked} === ""`, "no mark on any tab");
+
+  await brian.press("Posts");
+  await brian.type(POST, NEWS);
+  await brian.press("Post", COMPOSE);
+  await brian.feedHas(NEWS);
+  await brian.publish();
+
+  await facet.fetchAll();
+  await facet.until(`${marked} !== ""`, "a mark");
+  check("52 the mark is on Posts and on no other tab", (await facet.eval<string>(marked)) === "Posts");
+  await facet.press("Posts");
+  await facet.feedHas(NEWS);
+  await facet.press("Photos");
+  await facet.until(`${marked} === ""`, "the mark to go");
+  await facet.reload(`document.querySelector("nav[aria-label^=Posts]")`, "the tabs");
+  await facet.fetchAll();
+  check(
+    "52 the mark stays away after a reload, and after a fetch that brings nothing",
+    (await facet.eval<string>(marked)) === "",
+  );
 }
 
 /** Scenario 54. facetcounter-test is in at least one group. `setUpAgain` starts nntp2 with their key and nothing else. */

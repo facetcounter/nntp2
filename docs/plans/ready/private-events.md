@@ -254,7 +254,7 @@ people who all answer, that is about 0.5 MB across their repositories.
    follow, and saying before a vote is started what the voters learn of each
    other. That is [voter-names](../todo/voter-names.md).
 7. A mark on the tab for an answer or a reply by a stranger.
-   [tab-update-marks](tab-update-marks.md) goes by the fetches of connections,
+   [tab-update-marks](../done/tab-update-marks.md) goes by the fetches of connections,
    so it marks what connections wrote and nothing else.
 
 ## Steps

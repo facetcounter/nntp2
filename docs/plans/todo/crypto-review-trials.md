@@ -57,14 +57,12 @@ Five trials ran at once, in parallel with full test runs from other sessions.
 
 ## Running it more cheaply
 
-1. Run one trial at a time, with no other session running tests.
-2. Put a limit on time, such as 20 minutes, in the brief, and have the
-   reviewer report what it has when the time is up.
-3. Ask for each broken check to be run against the one test file that should
-   notice, such as `test/private.test.ts` for `src/seal.ts`, and not against
-   several.
-4. Make the copy with `git archive`, link `node_modules` to the checkout's, and
+1. "Break each check" in the
+   [crypto-review skill](../../../.claude/skills/crypto-review/SKILL.md) has the
+   limits: one review at a time, a limit on time, and one test file for each
+   broken check. Put 20 minutes in the brief as the limit on time.
+2. Make the copy with `git archive`, link `node_modules` to the checkout's, and
    stage every file without committing, so that `git diff` shows only what the
    reviewer changes. Tell the reviewer to keep every script inside the copy.
-5. Delete each copy when its trial is done, and record the result in this plan
+3. Delete each copy when its trial is done, and record the result in this plan
    before it moves to `done/`.

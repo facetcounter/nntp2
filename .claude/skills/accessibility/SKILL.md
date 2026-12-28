@@ -28,6 +28,9 @@ person can check.
    out when it appears. Keep `Notice` in the page when there is nothing to
    say: a screen reader may say nothing about a `role="status"` that arrives
    together with its words.
+   Announce nothing for a mark on a tab: `NewMark` puts ", new" in its name, and
+   the foot of the left column says how the fetch went. Hide such text with the
+   class `unseen`, so that it stays part of the name.
 5. Everything works with the keyboard alone. When a panel opens in the page
    the focus goes into it, and when it closes the focus goes back to the button
    that opened it: `usePanelFocus` in `app/web/focus.ts`. When that button is

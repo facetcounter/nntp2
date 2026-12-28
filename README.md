@@ -13,7 +13,7 @@ reader that runs in a browser with nothing installed is not written yet.
 | [docs/walkthrough.md](docs/walkthrough.md) | What people can do in the app, as scenarios between several users |
 | [docs/format.md](docs/format.md)         | The file format: what is in a content repository |
 | [docs/reviews/](docs/reviews/crypto/README.md) | Records of the reviews that were run: what each one read, and what it found |
-| [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the roadmap, the cryptography, the verbs, what hosting costs, groups, contributing, and a lost or stolen key |
+| [The site](https://facetcounter.github.io/nntp2/) | For someone new: how posts are files their author owns, how a key pair is an identity with no server, and pages on the roadmap, the cryptography, with a page of interactive diagrams and one with the details, the verbs, what hosting costs, groups, contributing, and a lost or stolen key |
 | [.claude/skills/](.claude/skills/README.md) | Guidelines for changing the code, for coding agents and for people |
 | [docs/plans/](docs/plans/)                         | Work not done yet: stubs in `todo/`, plans in `ready/`, reviews needed in `reviews/`, finished work in `done/` |
 | [docs/issues/](docs/issues/)                       | What is known to be wrong: `open/`, and `fixed/` |
@@ -614,6 +614,11 @@ What "private" does not do:
    you leave out later keeps what they could read before.
 4. **It does not prove who else can read it.** What the app says about who a
    post is for is its author's word.
+5. **It does not let you deny what you wrote.** Anyone who can read a private
+   post can prove to everyone else that you wrote it, and what it says.
+
+Nobody who knows cryptography has reviewed the encryption yet. A fault found
+later cannot be fixed in a post that was already published.
 
 It can have images, and each is encrypted too, with a key that is only inside the
 post. About an image:
@@ -643,7 +648,9 @@ your repository, `private-memory.txt`. Only you can open it. It holds:
 1. Your choices under "Settings", but for when to publish and the largest image
    in a private post, which are for one computer.
 2. The groups you stopped reading.
-3. When each connection was last fetched and something came with it.
+3. When each connection was last fetched and something came with it, and the
+   time before that.
+4. For each tab of the app, the last fetch whose news you have seen there.
 
 When you set nntp2 up again from your repository and your key, on this computer
 or another, the app is as you left it. A change is saved at once and goes out
@@ -655,8 +662,8 @@ What others can find out, and what to expect:
 1. **Anyone can see that there is one**, when each publish was, and roughly how
    much is remembered, in steps of 10 KB. Every publish encrypts it again, so
    that does not show whether something in it changed. A wrong clock on your
-   computer can: the file has the time it was saved, and that is then later than
-   the publish.
+   computer can: the file has the time it was saved, and that is then more
+   than a second later than the publish.
 2. **Every version that was published stays** in the history of your
    repository. If your key ever leaks, whoever has it can open all of them.
 3. **nntp2 cannot always tell an older one from the newest.** While the app runs,
@@ -1322,7 +1329,7 @@ app/server.ts    the local app's server: API and front end on one port
 app/api.ts       the local app's JSON API: a route for each verb
 app/web/         the local app's React front end
 web/             static reader: verifies items, shows threads     (not written)
-site/            the pages on GitHub Pages: overview, verbs, hosting, cryptography, groups, roadmap, contributing, a lost or stolen key
+site/            the pages on GitHub Pages: overview, verbs, hosting, cryptography in three pages, groups, roadmap, contributing, a lost or stolen key
 install/get.sh       what the line in "Getting started" runs: gets the code, then runs install.sh
 install/install.sh   installs what nntp2 needs, sets up your terminal, and signs you in to GitHub
 install/Brewfile     the tools Homebrew installs
@@ -1477,7 +1484,7 @@ nntp2 file get <public key> <name> [--item <contentid>/<version>] [--out <path>]
                                                write an image from a post to stdout, or to a file
 nntp2 file remove <name>                       delete an image or a private file of yours that no post uses
 nntp2 memory show                              show what nntp2 remembers about you, which only you can open
-nntp2 memory set <part> <json> [--yes]         change one part of it: preferences, stopped or fetched
+nntp2 memory set <part> <json> [--yes]         change one part of it: preferences, stopped, fetched or opened
 nntp2 app show                                 show which version of nntp2 this is, and what is new
 nntp2 app check                                ask where nntp2 came from for a new version
 nntp2 app update [--yes]                       get the new version that app show lists
@@ -1760,7 +1767,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     in `connections/` that is not a copy of a connection. A connection it
     cannot reach is a warning, and `connection pull` still succeeds. It gives up
     on one after two minutes in which nothing came, or after 30 minutes in all.
-    `connection list` gives the same list without fetching.
+    `connection list` gives the same list without fetching. Both say when each
+    was last fetched, and when a fetch last brought something from them.
 
     It names each connection whose profile says that they publish somewhere
     else now, and does not read that address. For one it cannot reach, it also
@@ -2132,6 +2140,22 @@ The page has three parts:
    list of them, and has a tab at the end of the row only while it is open.
    The open one is bold, and joined to the page under it. In a
    narrow window the row of them scrolls sideways.
+
+   A dot after the name of a tab says that a fetch brought something there that
+   you have not looked at: a post, a reply, a reaction, a vote, a message, a
+   changed event or anything else by a connection. On "Connections" it is a
+   changed profile, or someone who moved. Opening the tab takes the dot away,
+   and a later fetch that brings something there puts it back. Pressing "Fetch"
+   again when there is nothing new changes no dot.
+
+   The dot goes by the time that each thing says it was made: it is new when
+   that is after the fetch before the last one that brought something from that
+   person. So there is no dot for what someone wrote before that fetch and
+   published after it, for anything from someone you have just added, or for
+   people in a group whom you do not follow. A dot also goes, before you open
+   the tab, when the next fetch brings something else from the same person: see
+   [the issue](docs/issues/open/unopened-dot-goes.md). A clock that is wrong can
+   leave a dot out or show one too many.
 
    "Posts" has the box for a new
    post and the feed. "Votes" has "Start a

@@ -189,6 +189,9 @@ test("a group starts only with people who follow each other, and is then known",
       ["again", false],
     ],
   );
+  const [first, second] = edited.groups![0]!.messages;
+  assert.ok(Date.parse(first!.updated!) > Date.parse(first!.created), "when the edit was made");
+  assert.equal(second!.updated, undefined);
   await refused(run(itemEdit, phil, { ref: key, text: "hi, over version 1" }), /version 2.*Nothing was saved/);
   const removed = await run(itemRemove, phil, { ref: key.split("/").slice(0, 2).join("/") });
   assert.deepEqual(texts({ groups: removed.groups! }), ["again"]);

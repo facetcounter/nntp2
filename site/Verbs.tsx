@@ -30,7 +30,7 @@ export function Verbs() {
               {verb.context !== undefined && (
                 <>
                   {" · "}
-                  <a href={`./cryptography.html#${verb.context}`}>what the keys do</a>
+                  <a href={`./cryptography-more.html#${verb.context}`}>what the keys do</a>
                 </>
               )}
             </p>

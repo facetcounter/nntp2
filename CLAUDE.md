@@ -11,7 +11,8 @@ and `docs/issues/` holds what is known to be wrong.
 3. When you write or edit a skill, follow the `writing-skills` skill.
 4. Before starting a piece of work, find or write its plan in `docs/plans/`, and
    follow the `plans` skill.
-5. Run `npm run check` before calling a change done. Tool versions come from
+5. Run `npm run check` before calling a change done, unless it changes only
+   docs, plans or skills: those need no tests. Tool versions come from
    `mise.toml`. The tests print a dot each, and each failure in full. Read the
    output only when the exit code is not 0, and then run the file that failed
    on its own, such as `node --experimental-test-module-mocks --test

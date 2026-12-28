@@ -386,7 +386,8 @@ What a command is called, what it takes and how it prints are in the
    [moving skill](../moving/SKILL.md) has the rules.
 11. Every publish seals the private memory anew with `sealForPublish`, also
    when nothing in it changed and with `only: "profile"`, and commits it with
-   the rest. Nobody can then tell which publish changed it. No other commit
+   the rest. While the clock is right, nobody can then tell which publish
+   changed it. No other commit
    holds the file, and the message of the commit says nothing about it.
 12. Leave the memory out of `changes`, of what waits, and of a discard, as the
    index is. A change to it starts no publish. `repository publish` with
