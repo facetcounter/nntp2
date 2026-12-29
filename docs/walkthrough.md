@@ -94,9 +94,9 @@ the copies other people already fetched.
 
    | Person            | Page                   |
    |-------------------|------------------------|
-   | facetcounter-test | http://localhost:10977 |
-   | brianKantor       | http://localhost:10978 |
-   | philLapsley       | http://localhost:10979 |
+   | facetcounter-test | http://localhost:11119 |
+   | brianKantor       | http://localhost:11120 |
+   | philLapsley       | http://localhost:11121 |
 
    The ports follow the order of the folders in `nntp2-sim/`. The lines the
    script prints say which port each person has.

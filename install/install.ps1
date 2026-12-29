@@ -161,7 +161,7 @@ $open = if ($newWindow) { ", open a new window and" } else { "" }
 Write-Host "To start the app$open run:"
 Write-Host "  cd `"$root`""
 Write-Host "  .\start.cmd"
-Write-Host "Then open the address it shows in your browser, usually http://localhost:10977."
+Write-Host "Then open the address it shows in your browser, usually http://localhost:11119."
 Write-Host ""
 # At a terminal, the app starts: that is what the install was for. This
 # window may not have mise on its PATH yet, and this process does.

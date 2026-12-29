@@ -255,7 +255,7 @@ echo
 echo "To start the app${new_terminal:+, open a new terminal window and} run:"
 echo "  cd $(printf '%q' "$root")"
 echo "  npm start"
-echo "Then open the address it shows in your browser, usually http://localhost:10977."
+echo "Then open the address it shows in your browser, usually http://localhost:11119."
 echo
 # At a terminal, the app starts: that is what the install was for. This
 # terminal may not have Node yet, and mise runs the app without it.
