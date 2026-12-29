@@ -49,7 +49,7 @@ The user decided these on 2026-12-27:
 
 The user decided this on 2026-12-28:
 
-1. It is after [version 1](version-1.md). It reaches people as a changeset
+1. It is after [version 1](../done/version-1.md). It reaches people as a changeset
    with a later release.
 
 ## The idea

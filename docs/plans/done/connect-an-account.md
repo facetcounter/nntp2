@@ -19,7 +19,7 @@ takes one by the same rules.
 
 What is said of each host was read in its documents in December 2026, and no
 account was opened. Each is tried with a real account after the merge, in
-[try-connecting-hosts](../todo/try-connecting-hosts.md).
+[try-connecting-hosts](try-connecting-hosts.md).
 
 ### What was decided
 
@@ -164,7 +164,7 @@ in, make the bucket, make it public. They use the request signing of
 
 Steps 2 to 6 are built, with the tests and the documents. Step 1 was left for
 after the merge, as the user decided: the stub is
-[try-connecting-hosts](../todo/try-connecting-hosts.md).
+[try-connecting-hosts](try-connecting-hosts.md).
 
 1. `src/signins.ts` finds the key of a place, and lists the profiles of Amazon's
    tool. `src/own/target.ts`, `src/targets/target.ts` and `src/destination.ts`

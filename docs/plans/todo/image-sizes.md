@@ -7,7 +7,7 @@ right shape for each image in a post, a reply, an offer or an event, and the
 image then fills it. Nobody has to do anything for it, and it works for what
 is posted already.
 
-Deferred on 2026-12-26 until after [version 1](version-1.md). The user does
+Deferred on 2026-12-26 until after [version 1](../done/version-1.md). The user does
 not care that the page can jump for now. Both questions below are still open,
 and nobody has decided on the recommendations.
 

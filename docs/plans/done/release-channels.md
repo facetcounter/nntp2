@@ -39,7 +39,7 @@ to protect.
 ## Open questions
 
 1. What "update" follows on `main`: a tag for each release, or the tip of
-   the branch. [update-app](../done/update-app.md) follows `origin/main`
+   the branch. [update-app](update-app.md) follows `origin/main`
    as it is.
 2. What a release is: who decides, what is run first, and how long `next`
    is left alone before it. Whether `npm run check`, the walkthrough and
@@ -62,3 +62,39 @@ to protect.
     on `next` under an earlier form of it may not be read by the final
     one. Whether the code on `next` says anything when it meets such a
     file, or treats it as any file that breaks a rule.
+
+## Result
+
+A basic form was built for version 1, and the user said on 2026-12-28 that it
+is done. How a release is made is in the `release` skill in
+`nntp2-dev-context`, with `npm run release` there. The app shows its version
+number, and the branch when it is not `main`.
+
+What differs from the plan:
+
+1. The second branch is `alpha`, not `next`.
+2. `main` does not hold only releases. A small change still merges to `main`
+   and reaches everyone at once, with a patch number when a user would want
+   to know of it. Larger changes wait on `alpha` and go to `main` as a group.
+3. A security fix goes to `main` and never to `alpha` first, which answers
+   open questions 3 and 7.
+
+The other open questions, as the skill answers them:
+
+1. "Update" follows the tip of `main`. A tag marks each release and nothing
+   reads it.
+2. The user decides when. `npm run check` and the walkthrough are run first.
+3. The first number is the version of the file format, a group of larger
+   changes gets the second, and a fix gets the third. `alpha` has no numbers
+   of its own.
+4. A pull request goes to `main`, or to `alpha` for a larger change, where
+   its branch first takes in `origin/alpha`.
+
+Left as they were, with nothing built: where plans and the roadmap are read
+from (6), which branch the site is built from (8), which is `main` as
+before, the worktree script and `work-status`, which still start from
+`origin/main` (9), and what `alpha` says of a file in an earlier form of a
+changeset (10).
+
+No release from `alpha` has been made, and there is no `alpha` yet:
+[release-from-alpha-untried](../../issues/open/release-from-alpha-untried.md).

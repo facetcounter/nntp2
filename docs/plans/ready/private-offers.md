@@ -8,7 +8,7 @@ that are for the same people. Some things you would lend to a few people and
 not to everyone who reads you.
 
 The user deferred this on 2026-12-27 until after
-[version 1](../todo/version-1.md). Do not start it before that. The plan is
+[version 1](../done/version-1.md). Do not start it before that. The plan is
 otherwise complete, and its decisions stand.
 
 ## Design
