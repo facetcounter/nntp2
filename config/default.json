@@ -5,7 +5,7 @@
   "members": { "dir": "members" },
   "identity": { "keyFile": "identity.key" },
   "branch": "",
-  "port": 10977,
+  "port": 11119,
   "simulation": { "dir": "nntp2-sim" },
   "experiments": { "dir": "nntp2-experiments" },
   "walkthrough": { "port": 4200, "chrome": "", "log": "walkthrough-runs" }
