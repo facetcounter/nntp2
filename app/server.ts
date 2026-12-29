@@ -13,10 +13,25 @@ import { keepBytesOf } from "../src/own/bytes.ts";
 import { startOwnMemory } from "../src/own/memory.ts";
 import { applyUpdate } from "../src/update.ts";
 import { handleApi, isOwnOrigin, type Running } from "./api.ts";
+import { askAtTerminal, choosePort, startOn } from "./port.ts";
 
-const port = appPort();
 // Read first, so that a change made while the rest starts shows as one.
 const started = isRepository(root) ? commitAt(root, "HEAD")?.commit : undefined;
+
+const atTerminal = process.stdin.isTTY && process.stdout.isTTY;
+const chosen = await choosePort(appPort(), atTerminal ? askAtTerminal : undefined);
+if ("problem" in chosen) stop(chosen.problem);
+const { port } = chosen;
+
+/** Ends before the app has started, and says how to start it on a port that the user names. */
+function stop(problem: string): never {
+  console.error(`${problem} nntp2 did not start. To start it on a port you choose, such as 12345, run:\n`);
+  console.error(`  ${startOn(12345)}\n`);
+  // At a terminal the user has read why, and npm would add an error of its own.
+  // On Windows, start.cmd keeps its window open only for a code that is not 0.
+  process.exit(atTerminal && process.platform !== "win32" ? 0 : 1);
+}
+
 const app: Running = {
   root,
   startedAt: new Date().toISOString(),
@@ -82,9 +97,12 @@ server.on("request", (req, res) => {
     });
 });
 
+// Another program can take the port while the rest starts.
+server.once("error", (e) => stop(`Port ${port} cannot be used: ${e.message}.`));
 server.listen(port, "127.0.0.1", () => {
   console.log(`nntp2 app for ${config.meDir}${config.branch === undefined ? "" : ` on branch ${config.branch}`}`);
   console.log(`open http://localhost:${port}`);
+  if (atTerminal) console.log(`to start on another port, such as 12345: ${startOn(12345)}`);
 });
 
 /** How long to wait for requests. Publishing to a slow host takes minutes, and one that hangs must end too. */
@@ -111,7 +129,11 @@ async function restart(commit: string): Promise<void> {
     console.error(`could not update: ${e instanceof Error ? e.message : String(e)}`);
   }
   try {
-    process.execve!(process.execPath, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], startEnv);
+    process.execve!(process.execPath, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], {
+      ...startEnv,
+      // The user may have chosen it when this process started.
+      PORT: String(port),
+    });
   } catch (e) {
     console.error(`could not start again: ${e instanceof Error ? e.message : String(e)}. Run "npm start".`);
     process.exit(1);

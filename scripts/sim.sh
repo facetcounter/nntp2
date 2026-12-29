@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs the local app for several users at once, each on its own port: you,
-# as this checkout's configuration says, on 4000, and each simulated user in
-# nntp2-sim/ beside the main checkout on 4001, 4002 and so on, in name order.
+# as this checkout's configuration says, on 10977, and each simulated user in
+# nntp2-sim/ beside the main checkout on 10978, 10979 and so on, in name order.
 # Name users to run only those; "me" is you. Set PORT to start somewhere
-# other than the `port` setting, 4000, such as in a worktree. Each page opens in the browser once
+# other than the `port` setting, 10977, such as in a worktree. Each page opens in the browser once
 # its server answers, unless you pass --no-open. Ctrl-C stops them all.
 # With --branch, everyone works on that branch of their content repository,
 # in a checkout of its own that "npm run experiment -- reset" deletes.
