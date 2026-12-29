@@ -92,11 +92,11 @@ the copies other people already fetched.
    With `--empty`, everyone starts with only a profile that has their handle,
    whatever they have published. The command opens one page for each person. Keep them side by side:
 
-   | Person            | Page                  |
-   |-------------------|-----------------------|
-   | facetcounter-test | http://localhost:4000 |
-   | brianKantor       | http://localhost:4001 |
-   | philLapsley       | http://localhost:4002 |
+   | Person            | Page                   |
+   |-------------------|------------------------|
+   | facetcounter-test | http://localhost:10977 |
+   | brianKantor       | http://localhost:10978 |
+   | philLapsley       | http://localhost:10979 |
 
    The ports follow the order of the folders in `nntp2-sim/`. The lines the
    script prints say which port each person has.

@@ -68,7 +68,8 @@ does is in "The local app" in the [README](../../../README.md).
    because it runs nothing.
 6. Start the app again with `startEnv` from `src/config.ts`, and never with
    `process.env`, which holds the secrets from `.env` by then. One that is set
-   wins over the file, so the app would keep an old token.
+   wins over the file, so the app would keep an old token. Add only `PORT`, so
+   that it keeps a port the user chose when it started.
 
 ## The API
 

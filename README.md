@@ -56,7 +56,8 @@ place of steps 1 and 2.
    It lists anything that is left to do. It is safe to paste the line again:
    it then gets the newest version of nntp2, and leaves your posts and your
    key alone. Stop the app first, with Ctrl-C.
-3. Open <http://localhost:4000>. The app asks for a handle, makes a public
+3. Open <http://localhost:10977>, or the address the app shows if it started on
+   another port. The app asks for a handle, makes a public
    repository on GitHub or on [Codeberg](https://codeberg.org) for your posts,
    creates your identity, and publishes your profile: your handle, what you
    say about yourself and your public key. Codeberg needs a token. The app says
@@ -1343,6 +1344,7 @@ src/views.ts     shapes of what the tool reports, shared with app/web
 src/verbs/       everything a user can do: one file for each thing, each verb defined once (Node only)
 src/cli.ts       the nntp2 command: how each verb reads its arguments and prints its result
 app/server.ts    the local app's server: API and front end on one port
+app/port.ts      the port the app listens on, and asking for another when it is in use
 app/api.ts       the local app's JSON API: a route for each verb
 app/web/         the local app's React front end
 web/             static reader: verifies items, shows threads     (not written)
@@ -2044,7 +2046,16 @@ the user whose content repository is at `me.dir`, and does all its work
 through the verbs in `src/verbs/`, the same code as the commands.
 
 ```
-npm start                   serves http://localhost:4000
+npm start                   serves http://localhost:10977
+```
+
+If another program uses that port, the app asks before it starts anywhere else:
+press Enter for the next free port, or type a port. If that gives no port it can
+use, or there is no terminal to ask at, it stops. To start it on a port you
+name, run this, which the app also shows:
+
+```
+PORT=12345 npm start
 ```
 
 `npm start` runs one Node process. It serves the JSON API under `/api/`,
@@ -2756,7 +2767,7 @@ server it came from. It opens each page in your browser once its server
 answers; `--no-open` skips that. Ctrl-C stops them all.
 
 ```
-npm run sim                          you on 4000, then each user in nntp2-sim/ in name order
+npm run sim                          you on 10977, then each user in nntp2-sim/ in name order
 npm run sim -- philLapsley me        only those named; "me" is you
 PORT=4100 npm run sim                start at 4100, such as in a worktree
 npm run sim -- --no-open             start the servers without opening pages
@@ -2854,7 +2865,7 @@ finds the same ones. A leading `~` means your home directory.
 | `members.dir`      | `members`      | `NNTP2_MEMBERS_DIR`  |
 | `identity.keyFile` | `identity.key` | `NNTP2_KEY_FILE`     |
 | `branch`           | none: each repository's default branch | `NNTP2_BRANCH` |
-| `port`             | `4000`         | `PORT`               |
+| `port`             | `10977`        | `PORT`               |
 | `simulation.dir`   | `nntp2-sim`    | `NNTP2_SIM_DIR`      |
 | `experiments.dir`  | `nntp2-experiments` | `NNTP2_EXPERIMENTS_DIR` |
 | `walkthrough.port` | `4200`         | `PORT`               |
