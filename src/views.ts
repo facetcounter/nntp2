@@ -1184,4 +1184,6 @@ export interface ServerState {
   readonly startedAt: string;
   /** Whether the code on disk is no longer what this server started from. */
   readonly stale: boolean;
+  /** Set when it is, and the app cannot start itself again: why, and what to run in a terminal instead. */
+  readonly blocked?: { readonly why: string; readonly commands: readonly string[] };
 }

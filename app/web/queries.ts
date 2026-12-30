@@ -821,6 +821,21 @@ export function useUpdateApp() {
   });
 }
 
+/** Starts the app again when its code changed under it. Its result is as for `useUpdateApp`. */
+export function useRestartApp() {
+  const client = useQueryClient();
+  const words: Words<string> = {
+    doing: "Getting ready to restart nntp2…",
+    failed: "Could not restart nntp2.",
+    done: "Restarting nntp2…",
+  };
+  return useMutation({
+    meta: { ...words },
+    mutationFn: async () => (await api.restart()).startedAt,
+    onError: () => client.invalidateQueries({ queryKey: SERVER }),
+  });
+}
+
 /** Whether a change to the connections is running. */
 export const useConnectionsBusy = () => useIsMutating({ mutationKey: CONNECTIONS }) > 0;
 
@@ -832,6 +847,49 @@ export function useFetching(): boolean {
   const connections = useIsMutating({ mutationKey: FETCH, exact: true });
   const groups = useIsMutating({ mutationKey: PULL_GROUPS });
   return connections + groups > 0;
+}
+
+/** What the page has of what other people wrote, and when they were fetched. Each is undefined until it was read. */
+export interface Had {
+  readonly connections: Connections | undefined;
+  readonly feed: Feed | undefined;
+  readonly groups: Groups | undefined;
+}
+
+/**
+ * Calls `then` once a fetch is over, whatever started it, and what it brought
+ * was read, with what the page had before it and has now. It listens to the
+ * caches and does not wait for React to draw: a browser holds the timers of a
+ * hidden tab back, and the state from before the fetch could be gone by then.
+ */
+export function useWhenFetched(then: (before: Had, now: Had) => void): void {
+  const client = useQueryClient();
+  const latest = useLatest(then);
+  useEffect(() => {
+    const has = (): Had => ({
+      connections: client.getQueryData<Connections>(CONNECTIONS),
+      feed: client.getQueryData<Feed>(FEED),
+      groups: client.getQueryData<Groups>(GROUPS),
+    });
+    let before: Had | undefined;
+    const look = () => {
+      const fetching =
+        client.isMutating({ mutationKey: FETCH, exact: true }) + client.isMutating({ mutationKey: PULL_GROUPS });
+      if (fetching > 0) {
+        before ??= has();
+        return;
+      }
+      if (before === undefined) return;
+      if (client.isFetching({ queryKey: FEED }) + client.isFetching({ queryKey: GROUPS }) > 0) return;
+      const had = before;
+      before = undefined;
+      latest.current(had, has());
+    };
+    const stops = [client.getMutationCache().subscribe(look), client.getQueryCache().subscribe(look)];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [client, latest]);
 }
 
 interface NewPost {

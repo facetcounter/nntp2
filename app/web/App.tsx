@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { startCommand } from "../../src/shell.ts";
 import type { Status } from "../types.ts";
 import { ConnectionsBar } from "./Connections.tsx";
 import { ConnectionsPage } from "./ConnectionsPage.tsx";
@@ -22,12 +21,13 @@ import { UnusedBuckets } from "./ConnectPlace.tsx";
 import { Profile, Setup } from "./Profile.tsx";
 import { Branch, PublishBar } from "./Publish.tsx";
 import { PullToFetch } from "./PullToFetch.tsx";
-import { useFeed, useGroups, useServer, useStatus } from "./queries.ts";
+import { useFeed, useGroups, useStatus } from "./queries.ts";
 import { SearchBox, SearchPage } from "./Search.tsx";
-import { Tabs } from "./Tabs.tsx";
+import { CloseSettings, Tabs } from "./Tabs.tsx";
 import { TagPage } from "./TagPage.tsx";
 import { TagsPage } from "./TagsPage.tsx";
 import { Update } from "./Update.tsx";
+import { useAlerts } from "./useAlerts.ts";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
 import {
   PAGES,
@@ -43,11 +43,11 @@ import { useFetchTimer } from "./useFetchTimer.ts";
 import { useHeight } from "./useHeight.ts";
 import { useSeen } from "./useMarks.ts";
 import { useKeepInStep } from "./useStored.ts";
+import { useTabTitle } from "./useTabTitle.ts";
 import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Meta } from "./ui/Meta.tsx";
-import { Notice } from "./ui/Notice.tsx";
 import { PublicKey } from "./ui/PublicKey.tsx";
 import { Section } from "./ui/Section.tsx";
 
@@ -126,7 +126,6 @@ export function App() {
             </a>
           </div>
         </header>
-        <Stale />
       </div>
       <MemoryQuestion />
       {ready ? (
@@ -167,22 +166,6 @@ function NotHere() {
   );
 }
 
-/** Says to start the app again when its code changed under it: the page and the server may no longer agree. */
-function Stale() {
-  const { data: server } = useServer();
-  const { data: status } = useStatus();
-  return (
-    <Notice kind="waits">
-      {server?.stale && (
-        <>
-          The code of nntp2 has changed since this app started. Stop the app in its terminal, and run{" "}
-          <code>{startCommand(status?.shell ?? "sh")}</code> there.
-        </>
-      )}
-    </Notice>
-  );
-}
-
 /** The pages that show only what the chosen connections are part of. */
 const FILTERED: readonly Place["page"][] = ["feed", "votes", "photos", "offers", "events", "search"];
 
@@ -190,6 +173,8 @@ const FILTERED: readonly Place["page"][] = ["feed", "votes", "photos", "offers",
 function Ready({ status, error, place }: { status: Status; error: Error | null; place: Place }) {
   const { page, group } = place;
   useSeen(page);
+  useTabTitle(page);
+  useAlerts();
   const ghosts = useGhostsPage();
   const words = useSearchWords();
   const tag = useOpenTag();
@@ -222,7 +207,7 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
       <div className="column">
         <div className="bar" ref={useHeight("--bar")}>
           <PublishBar />
-          <Tabs page={page} />
+          {page === "preferences" ? <CloseSettings /> : <Tabs page={page} />}
         </div>
         {/* Hidden and not taken out, so that a post being written is still there after a look at another page. */}
         <main hidden={page !== "feed"} tabIndex={-1}>

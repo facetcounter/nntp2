@@ -186,10 +186,8 @@ once", as now, and the memory alone after "on-demand".
 3. Skills: `structure` rule 10, `private-memory` rule 8, `app` rule 5, `verbs` rule 9
    and what `content` is followed by, and `commands`, for `choice.ts` and for what a publish
    commits.
-4. `app/web/Preferences.tsx`: only the last sentence of the hint, "When to publish, and the
-   largest image in a private post, are kept on this computer.", is taken out. The
-   browser-alerts branch adds alerts to that sentence. After both, it is "Whether you get
-   alerts is kept on this computer."
+4. `app/web/Preferences.tsx`: the last sentence of the hint names the two, and alerts. It
+   becomes "Whether you get alerts is kept on this computer."
 5. `src/views.ts` and the head of `src/own/choice.ts`: "on this computer".
 6. `docs/walkthrough.md`: an experiment without `--empty` has the memory of the real
    repository, and with it the choice. With `--empty`, which the scenarios use, everyone

@@ -197,11 +197,14 @@ export function whoCanRead(item: ItemView): string | undefined {
   return `${author} says this is for ${readerNames(to)}.`;
 }
 
+/** Someone, with what is known of what to call them. */
+export type Named = Pick<PersonView, "publicKey" | "name" | "followed">;
+
 /**
  * What to call someone in a group. A name that one of the user's connections
  * has for them is always said to be that connection's.
  */
-export function personName({ publicKey, name, followed }: PersonView): string {
+export function personName({ publicKey, name, followed }: Named): string {
   if (name !== undefined) return name;
   const theirs = followed?.handle ?? followed?.alias;
   if (theirs === undefined) return `${publicKey.slice(0, 8)}…`;

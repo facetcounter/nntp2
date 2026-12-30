@@ -11,8 +11,8 @@ import { Update } from "./Update.tsx";
 vi.mock("./api.ts");
 vi.mock("./reload.ts");
 
-async function open(app: AppState) {
-  serve({ app });
+async function open(app: AppState, running = server()) {
+  serve({ app, server: running });
   const { user } = show(<Update />);
   const box = await screen.findByRole("region", { name: "Version" });
   return { user, box, said: () => within(box).getByRole("status").textContent };
@@ -136,4 +136,61 @@ test("when the app cannot do it, it says why and what to run, and has no button 
   expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
   await user.click(press("Close"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("when the code changed under the app, a restart is offered before an update, and loads the page again", async () => {
+  const { user, said } = await open(outdated(), server({ stale: true }));
+  await waitFor(() => expect(said()).toContain("nntp2 has changed since this app started"));
+  expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+  await user.click(press("Restart"));
+  const dialog = screen.getByRole("dialog", { name: "Restart nntp2" });
+  expect(dialog.textContent).toContain("have not posted is lost");
+  expect(press("Cancel").hasAttribute("autofocus")).toBe(true);
+  expect(api.restart).not.toHaveBeenCalled();
+
+  vi.mocked(api.restart).mockRejectedValueOnce(new Error("could not install"));
+  await user.click(press("Restart now"));
+  expect((await within(dialog).findByRole("alert")).textContent).toBe("could not install");
+
+  vi.mocked(api.restart).mockResolvedValue(server({ stale: true }));
+  await user.click(press("Restart now"));
+  await waitFor(() => expect(said()).toBe("Restarting…"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(reload).not.toHaveBeenCalled();
+  vi.mocked(api.server).mockResolvedValue(server({ startedAt: TUESDAY }));
+  await waitFor(() => expect(reload).toHaveBeenCalled(), { timeout: 3000 });
+  expect(api.updateApp).not.toHaveBeenCalled();
+});
+
+test("code that changes while the update dialog is open does not turn it into another question", async () => {
+  function ReadsTheServer() {
+    const client = useQueryClient();
+    return <button onClick={() => void client.invalidateQueries({ queryKey: ["server"] })}>Read</button>;
+  }
+  serve({ app: outdated() });
+  const { user } = show(
+    <>
+      <Update />
+      <ReadsTheServer />
+    </>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Update" }));
+  vi.mocked(api.server).mockResolvedValue(server({ stale: true }));
+  await user.click(press("Read"));
+  expect(await screen.findByText("nntp2 has changed since this app started")).toBeDefined();
+  expect(screen.getAllByRole("dialog")).toEqual([screen.getByRole("dialog", { name: "Update nntp2" })]);
+  expect(screen.queryByRole("button", { name: "Restart now" })).toBeNull();
+  await user.click(press("Cancel"));
+  await user.click(press("Restart"));
+  expect(screen.getByRole("dialog", { name: "Restart nntp2" })).toBeDefined();
+});
+
+test("when the app cannot restart itself, it says why and what to run", async () => {
+  const blocked = { why: "The code needs other tools now.", commands: ["cd /home/facet/nntp2", "npm start"] };
+  const { user } = await open(appState(), server({ stale: true, blocked }));
+  await user.click(await screen.findByRole("button", { name: "How to restart" }));
+  const dialog = screen.getByRole("dialog", { name: "How to restart nntp2" });
+  expect(dialog.textContent).toContain(blocked.why);
+  expect(dialog.querySelector("pre")!.textContent).toBe("cd /home/facet/nntp2 &&\nnpm start");
+  expect(screen.queryByRole("button", { name: "Restart now" })).toBeNull();
 });

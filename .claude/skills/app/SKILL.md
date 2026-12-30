@@ -65,7 +65,8 @@ does is in "The local app" in the [README](../../../README.md).
    update` therefore takes the whole hash from the page and refuses when it is
    no longer the newest one known. Never update as a side effect of anything
    else. Looking for a new version as the app opens or with a fetch is fine,
-   because it runs nothing.
+   because it runs nothing. `POST /api/server/restart` takes no commit: it runs
+   only what is on disk already, as `npm start` would. Never have it fetch or merge.
 6. Start the app again with `startEnv` from `src/config.ts`, and never with
    `process.env`, which holds the secrets from `.env` by then. One that is set
    wins over the file, so the app would keep an old token. Add only `PORT`, so
@@ -110,8 +111,9 @@ does is in "The local app" in the [README](../../../README.md).
    for their images: `WITH_IMAGES` in `app/api.ts` lists them. Keep the small limit on every other route.
 7. `POST /api/app/update` prepares the update, answers, and only then calls
    `restart`, which puts the new code in place and replaces the process. There
-   is no server left to answer after that, so it is the one route that sends
-   the state from before its change.
+   is no server left to answer after that, so it sends the state from before its
+   change. `POST /api/server/restart` does the same with the code that is on
+   disk, when that is not what the server started from.
 8. `restart` in `app/server.ts` closes Vite before anything else, since Vite
    would send the new front end to a page that still talks to the old server.
    It then waits for the requests that are not answered, so that a post being
@@ -244,7 +246,8 @@ does is in "The local app" in the [README](../../../README.md).
 20. Put a choice about how the app behaves on the
    Settings page, `app/web/Preferences.tsx`, in a section of its own. It
    is kept in the private memory, with `useStored`, or in git's settings for
-   `me/` when it may differ on another computer, and takes effect at once, with
+   `me/` when it may differ on another computer, or in the browser when it is
+   about that browser, as "Alerts" below says. It takes effect at once, with
    no "Save". What is content or is published, such
    as the handle, goes on the profile page. Leave a section out before the user
    is set up when what it keeps belongs to an identity.
@@ -257,7 +260,8 @@ does is in "The local app" in the [README](../../../README.md).
    code that someone has the app open, so do not look at any other time. A fetch
    that `useFetchTimer` makes looks only when nothing has for the long interval.
    The dialog that updates holds the state it was opened on: a check that ends
-   meanwhile must not change what "Update now" installs.
+   meanwhile must not change what "Update now" installs, and code that changes
+   on disk meanwhile must not make it the question about a restart.
    Only one that the user asked for shows an error when it fails.
 23. Keep `app/web/Update.tsx` on every screen, also before the user
    is set up and under an error of the status. A profile in a newer format
@@ -475,6 +479,33 @@ What a user sees is under "The page of events" in "The local app" in the
 5. Do not disable an answer while another change is saved: use
    `aria-disabled`, so that it keeps the focus. Disable all three on an event
    that is past or cancelled.
+
+## Alerts
+
+What a user sees is under "The local app" in the
+[README](../../../README.md#the-local-app).
+
+1. Give an alert only to a message, a reply to the user and an invitation,
+   which `arrived` in `app/web/arrived.ts` finds. Everything else shows only as
+   the dot on its tab. An alert takes the user away from what they are doing, so
+   it is for what someone sent to them.
+2. Say who and what kind, in `app/web/alertText.ts`, and never a word of the
+   thing or the title of a group or an event, also when it is public. An alert is
+   on a screen that others may see. `Arrival` holds no words, so keep it that way.
+3. Compare what the page had before a fetch with what it has after it, with
+   `useWhenFetched` in `app/web/queries.ts`. Do not work it out while drawing: a browser
+   holds back the timers of a hidden tab, and React draws there late.
+4. Ask the browser for its permission only when the user chooses alerts under
+   "Settings". One that is asked out of nowhere is refused, and then
+   only the browser's own settings undo it.
+5. Keep the choice with `useKept` and not in the private memory: the permission
+   belongs to one browser.
+6. Take what is news from the same times as the dots, `brought` of each
+   connection, in `isNews` in `app/web/arrived.ts`. A change to the rule of the
+   dots in `app/web/marks.ts` has to go there too.
+7. Play the sound with `playSound` in `app/web/alertSound.ts`, and make the alert
+   `silent` when it played, or when the user turned "Play a sound" off. Chrome on a Mac gives an alert no sound, and other
+   browsers do, so without `silent` there would be two.
 
 ## Tests
 

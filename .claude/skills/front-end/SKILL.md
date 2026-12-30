@@ -126,6 +126,8 @@ What a dot on a tab means is under "The local app" in the
 5. That change is `Quiet` in `app/web/operations.ts`: it says nothing unless it
    fails, because the user did not ask for it. Do not use it for a change that
    they did ask for.
+5. `useTabTitle` counts the marks in the title of the browser's tab, from
+   `useMarks`, so that the two agree. Set `document.title` nowhere else.
 
 ## Questions
 
@@ -190,7 +192,12 @@ about themes and words.
 5. Write text that the user reads so that it can be translated: whole
    sentences in one piece, never built by joining parts, and with the
    number passed in, never tested by hand for "s". Word order and plurals
-   differ between languages.
+   differ between languages. A count of several kinds, such as
+   "2 new messages and 1 reply", is the exception: make one part for each kind,
+   with whole words for one and for many, and join the parts with
+   `Intl.ListFormat`, as `app/web/alertText.ts` does. A sentence for each mix
+   of kinds would be too many to write, and a list is joined by the rules of
+   its language.
 6. Format dates and numbers with `Intl` or `toLocaleString`, as `when` in
    `app/web/common.tsx` does. The page is the only place that applies a time
    zone: see the [timestamps skill](../timestamps/SKILL.md).

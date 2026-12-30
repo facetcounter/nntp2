@@ -656,8 +656,8 @@ again, which the app offers them. "Private items" in the
 nntp2 remembers some things about you, and keeps them in one encrypted file in
 your repository, `private-memory.txt`. Only you can open it. It holds:
 
-1. Your choices under "Settings", but for when to publish and the largest image
-   in a private post, which are for one computer.
+1. Your choices under "Settings", but for when to publish, the largest image
+   in a private post, and alerts, which are for one computer.
 2. The groups you stopped reading.
 3. When each connection was last fetched and something came with it, and the
    time before that.
@@ -2169,7 +2169,8 @@ The page has three parts:
    "Settings" has the choice.
 3. **The main column** has publishing at its top, then the tabs, and under them
    the page that is open. In a window with room for two columns, publishing and
-   the tabs stay in view while the page scrolls.
+   the tabs stay in view while the page scrolls. While "Settings" is open,
+   "Close settings" is in the place of the tabs, and goes back to the page before.
 
    The first line of the column is about publishing. It has the branch you
    publish to, when it is not the default one, and how much is not published,
@@ -2219,7 +2220,7 @@ The page has three parts:
    the two. With "When I press Publish", nothing is fetched by itself. Nothing
    is ever published by a timer.
 
-   The tabs are "Posts", "Votes", "Messages", "Photos", "Offers" and "Events".
+   The tabs are "Posts", "Votes", "Messages", "Photo feed", "Offers" and "Events".
    The page of connections opens from the heading "Connections" above the
    list of them, and has a tab at the end of the row only while it is open.
    The open one is bold, and joined to the page under it. In a
@@ -2241,6 +2242,37 @@ The page has three parts:
    the tab, when the next fetch brings something else from the same person: see
    [the issue](docs/issues/open/unopened-dot-goes.md). A clock that is wrong can
    leave a dot out or show one too many.
+
+   The title of the browser's tab counts the pages that have a dot, as
+   "(2) nntp2", so that you see it from another tab. It goes back to "nntp2" as
+   the dots go. The page that is open has no dot, so what comes to it is not
+   counted, also while the app is in the background.
+
+   With "Alerts" chosen under "Settings", your computer also shows an alert when
+   a fetch ends while the app is in the background, in a hidden tab or in a window that is
+   not in front, and it brought a message, a reply to something you wrote or an
+   invitation to a private event. It says "Message from Brian", or
+   "2 new messages and 1 reply" when there are several, and never what anyone
+   wrote or the title of a group or an event, because others may see your screen.
+   Pressing it opens "Messages", the reply in its thread, or "Events". Nothing
+   alerts you while no page of the app is open.
+
+   There is one alert at a time. It counts all that came since the app was last in
+   front, and shows again when something more comes. It goes by the time that a
+   thing says it was made, as the dots do, so what someone wrote long ago gets
+   none when it first arrives, and neither does anything from someone you have
+   just added. You can miss someone in a group whom you do not follow: what they
+   write is new only when it was made after the fetch before this one, so what they
+   wrote before that fetch and published after it gets no alert, and no dot. Each open page of the app goes
+   by itself: one in the background can alert you while you look at another, or
+   about something that you read there.
+
+   An alert comes with a sound of two short notes, which the page plays. A
+   browser allows that only once you have pressed something in the page since
+   it was loaded. Until then the alert has the sound that your browser and your
+   computer give it, which in Chrome on a Mac is none. The page's own sound goes
+   by the volume of your computer, and "Do Not Disturb" may not stop it. With "Play a
+   sound" off under "Settings", neither the page nor the browser makes one.
 
    "Posts" has the box for a new
    post and the feed. "Votes" has "Start a
@@ -2267,7 +2299,7 @@ The page has three parts:
    a result" in the list of what is not published.
 
 **Settings** holds how the app behaves. A choice there takes effect at once. All
-but "When to publish" and "Largest image in a private post" are in your
+but "When to publish", "Largest image in a private post" and "Alerts" are in your
 [private memory](#private-memory), so they come back when you set nntp2 up again.
 The browser has a copy of the look, so that the page starts in the right colours,
 and keeps what you choose before you are set up:
@@ -2304,7 +2336,14 @@ and keeps what you choose before you are set up:
    questions has "Don't show this again", and the box here turns it back on.
    "When you pull the page down at its top" is "Ask each time", which is the
    choice at first, "Fetch" or "Do nothing". They show once you are set up.
-5. **Profile.** A link to your profile page, where "Edit" changes your handle
+5. **Alerts.** Whether you get an alert when a message, a reply or an invitation
+   arrives while the app is in the background. It is off until you choose it,
+   which is when your browser asks whether to allow it. "Play a sound", which
+   is on at first, is whether it comes with one. Both are kept in this
+   browser. When the browser blocks alerts for the page, they cannot be chosen, and
+   a line says so. A browser that has no alerts, as on some phones, does not show them.
+   They show once you are set up.
+6. **Profile.** A link to your profile page, where "Edit" changes your handle
    and bio. Everyone can read those, so they are not kept here.
 
 Pressing a connection shows only the threads they are part of: those where
@@ -2447,14 +2486,14 @@ The page of a search:
    marked. A tag adds itself to the search.
 4. Pressing a result opens the item where it lives, scrolled to and with a line
    at its left: a post or a reply in its thread, a vote under "Votes", a
-   photo under "Photos", an offer or a reply to one under "Offers", also when
+   photo under "Photo feed", an offer or a reply to one under "Offers", also when
    it has ended, an event or a reply to one under "Events", also when it is
    past, and a message in its group. A link to an item in a post does the same. When nothing
    here has the item, the page says "This is not here".
 5. Clearing the box goes back to where you were before the search. The words are
    in the address, so the back button and a reload keep them.
 
-The page of photos, which the tab "Photos" opens:
+The page of photos, which the tab "Photo feed" opens:
 
 1. At its top is the box for a new photo. "Choose a photo" takes a JPEG, PNG,
    GIF or WebP file. The picture then shows under a square, with what falls
@@ -2563,7 +2602,8 @@ The page of messages:
    with a link to the group, and the message goes there. "Send" runs the same
    code as `nntp2 message create`, and opens the group.
 3. A group has its messages with the oldest at the top, and a box for the next
-   one under them. Before your first message in a group that someone else
+   one under them. Yours are at the right, and those of the others at the left.
+   Before your first message in a group that someone else
    started, the app asks, and says what a message does not protect and what
    everyone in the group learns. Yours have "Edit" and "Remove", and "Not published yet"
    until you publish. What you type in a group stays there while you look at
@@ -2668,9 +2708,15 @@ Rules for the app:
 "Update now" installs what the new version needs while the app still runs.
 The app then answers the page, finishes what it is doing, puts the new code in
 place and starts again in the same terminal and on the same port. The page
-waits for it and loads itself again. If the code changed in some other way,
-such as a `git pull` in a terminal, every page says to stop the app and run
-`npm start`.
+waits for it and loads itself again.
+
+If the code changed in some other way, such as a `git pull` or a commit in a
+terminal, the same place offers "Restart", before any update. "Restart now"
+starts the app again in the same way, with the code that is on disk. It gets no
+code and changes nothing in git, so it also works on a branch and with changes
+that are not committed. It installs packages first if the code needs others
+than when the app started. When the code needs other tools, and on Windows, "How to restart" shows the
+commands instead.
 
 What to build next is in [docs/plans/](docs/plans/): stubs in `docs/plans/todo/`,
 implementable plans in `docs/plans/ready/`, finished work in `docs/plans/done/`. Reviews

@@ -894,15 +894,15 @@ that.
 Brian and Phil follow each other, and facetcounter-test follows both since 38.
 `npm run walkthrough` runs this one straight after 41.
 
-1. **Phil** presses the tab "Photos", then "Choose a photo", and chooses
+1. **Phil** presses the tab "Photo feed", then "Choose a photo", and chooses
    a picture that is not square. It shows under a square, with the rest dimmed.
 2. **Phil** drags the picture, picks "Sepia", writes "Out of the oven #bread"
    as the caption, and presses "Post". The photo is under the box, square and
    brown. It is not under "Posts". Phil publishes.
-3. **Brian** presses "Fetch", then "Photos", and sees Phil's photo. Brian
+3. **Brian** presses "Fetch", then "Photo feed", and sees Phil's photo. Brian
    presses "Heart", which becomes "❤️1", and publishes.
 4. **Phil** presses "Fetch", and the photo has "❤️1".
-5. **facetcounter-test** presses "Fetch", then "Photos", and sees the photo
+5. **facetcounter-test** presses "Fetch", then "Photo feed", and sees the photo
    with its heart. They press `#bread` in the caption, and read "Photos tagged
    #bread" over that photo alone.
 
@@ -1119,12 +1119,12 @@ facetcounter-test follows Brian, and has fetched from them before, as 47 leaves
 them.
 
 1. **facetcounter-test** presses "Connections" above the connections, and then
-   each tab, with "Photos" last. No tab has a dot now.
+   each tab, with "Photo feed" last. No tab has a dot now.
 2. **Brian** presses "Posts", posts "The oven is free on Friday." and publishes.
 3. **facetcounter-test** presses "Fetch". A dot is after "Posts", and on no other
    tab.
 4. **facetcounter-test** presses "Posts", reads Brian's post, and presses
-   "Photos". The dot is gone.
+   "Photo feed". The dot is gone.
 5. **facetcounter-test** loads the page again, and presses "Fetch". There is still
    no dot: the fetch brought nothing.
 
@@ -1288,7 +1288,7 @@ Three things are only there:
 | "No one can add you as a connection" on your profile page | Your repository also holds someone else's profile. Run the commands shown there, then press "Check again" |
 | "no post of yours uses this image", or "this file", in the list of what is not published | Press "Remove" beside it |
 | "no post of yours that can be read uses this image" in the list of what is not published | Remove the post in the list that cannot be read, or update nntp2 if it is in a newer format |
-| "The code of nntp2 has changed since this app started" | Stop the app in its terminal with Ctrl-C, and run `npm start` there |
+| "nntp2 has changed since this app started" at the bottom left | Press "Restart", then "Restart now". If it is "How to restart", press that: it says what to do |
 | "How to update" in place of "Update" | Press it. It says why the app cannot update itself, and what to do |
 | "They publish with a newer version of nntp2" beside a connection | Update nntp2, with "Check for updates" at the bottom left. What you can read of theirs still shows |
 | "Cannot be chosen yet" beside someone in a private post | Ask them to update nntp2, and press "Sign and publish my profile" on their profile page. Then press "Fetch" |
