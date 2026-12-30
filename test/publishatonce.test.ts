@@ -12,7 +12,7 @@ import { writeOwnItem } from "../src/own/items.ts";
 import { publish, publishState } from "../src/own/publish.ts";
 import { formatRef } from "../src/ref.ts";
 import { connectionCreate } from "../src/verbs/connection.ts";
-import { identityShow } from "../src/verbs/identity.ts";
+import { identitySet, identityShow } from "../src/verbs/identity.ts";
 import { VERBS } from "../src/verbs/index.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { repositoryChanges, repositoryPublish, repositorySet } from "../src/verbs/repository.ts";
@@ -52,7 +52,7 @@ function nntp2(paths: Paths, ...args: string[]) {
   return { status, out: stdout, err: stderr };
 }
 
-test("nobody publishes at once until they choose it, and the choice is not in what they publish", async () => {
+test("whoever has no setting, as from before, publishes at once only when they choose it, and the choice is not in what they publish", async () => {
   const user = await setUpUser("brianKantor");
   const paths = pathsOf(user);
   const choice = async () => (await run(identityShow, paths)).publishes;
@@ -72,7 +72,36 @@ test("nobody publishes at once until they choose it, and the choice is not in wh
     const { publishes } = await run(repositorySet, paths, { publish: "on-demand" });
     assert.equal(publishes, "on-demand", `${again}`);
   }
+  assert.equal(git(user.me, "config", "--local", "nntp2.publish").trim(), "on-demand", "it is kept as a choice");
   assert.equal(await choice(), "on-demand");
+});
+
+test("whoever makes their first profile starts with publishing at once, and is told", async () => {
+  const user = await newUser("brianKantor");
+  const paths = pathsOf(user);
+  fs.rmSync(path.join(user.me, user.identity.publicKey), { recursive: true });
+  assert.equal((await run(identityShow, paths)).stage, "no-profile");
+  assert.equal((await run(identityShow, paths)).publishes, "on-demand", "nothing is published before the profile");
+  const made = nntp2(paths, "identity", "set", "--handle", "brianKantor", "--yes");
+  assert.equal(made.status, 0, made.err);
+  assert.match(made.out, /everything you do here is published at once, without asking/);
+  assert.match(made.out, /repository set --publish on-demand/);
+  assert.equal((await run(identityShow, paths)).publishes, "at-once");
+  const posted = nntp2(paths, "post", "create", "-m", "hello");
+  assert.match(posted.out, /^Published\.$/m);
+  assert.equal(items(user), 1);
+
+  // A choice stays, whatever is done to the profile.
+  await run(repositorySet, paths, { publish: "on-demand" });
+  assert.doesNotMatch(nntp2(paths, "identity", "set", "--bio", "Hi").out, /published at once/);
+  assert.equal((await run(identityShow, paths)).publishes, "on-demand");
+});
+
+test("whoever has a profile already is not switched when they change it", async () => {
+  const user = await setUpUser("brianKantor");
+  const paths = pathsOf(user);
+  await run(identitySet, paths, { bio: "Hi" });
+  assert.equal((await run(identityShow, paths)).publishes, "on-demand");
 });
 
 test("choosing it needs a yes to what was shown, with nothing that stops a publish", async () => {

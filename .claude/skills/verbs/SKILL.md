@@ -103,9 +103,11 @@ the local app's API are two ways to call them, and a script is a third.
    does not open, or is not signed by the user, and would be lost.
 9. `atOnce: true` in place of `confirm` and `shown` publishes everything that is
    saved. It is refused unless the user chose "at once", which is in `me/`, so a
-   stray request cannot publish for someone who did not. That choice was their yes
-   to each publish after it, so `repository set` needs `confirm` and `shown`
-   itself. Send `atOnce` only after a verb that `publishes` content.
+   stray request cannot publish for someone who did not. That choice was their
+   yes to each publish after it, or for whoever is new the button that made
+   their first profile, beside which `startsAtOnce` says it. So `repository set`
+   needs `confirm` and `shown` itself. Send `atOnce` only after a verb that
+   `publishes` content.
 10. `result create` without `shown` signs nothing and gives the result with a
    `question`. With `shown`, the hash of that result, it signs, and refuses
    when the result is another by now, as `repository publish` does.

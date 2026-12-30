@@ -736,7 +736,7 @@ emoji-picker {
 .link-finder [aria-selected="true"] {
   --muted: var(--ink);
 }
-/* The ghost beside a name, with the number of people answered in the last fetch. */
+/* The ghost beside a name, with the number of people answered in the last fetch that brought something. */
 .ghost-mark {
   display: inline-flex;
   align-items: center;

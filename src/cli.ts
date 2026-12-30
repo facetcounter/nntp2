@@ -48,6 +48,7 @@ import {
   TRUSTMARK_NOTE,
   trustmarkLines,
   whoCanRead,
+  startsAtOnce,
 } from "./privacy.ts";
 import { trustOf } from "./profile.ts";
 import { knowsThem, knowsYou, TO_CHOOSE } from "./trust.ts";
@@ -607,7 +608,7 @@ function holds(thread: ThreadView, id: string): boolean {
   return false;
 }
 
-/** Who wrote an item. A ghost is marked, and so is a connection that answers ghosts, with how many they answered in the last fetch. */
+/** Who wrote an item. A ghost is marked, and so is a connection that answers ghosts, with how many they answered in the last fetch that brought something from them. */
 function whoWrote({ author, name, ghost, followed }: ItemView, ghosts: Feed["ghosts"]): string {
   if (ghost) return `👻 ${asFollowed(author, followed)}`;
   const of = ghosts[author];
@@ -1128,6 +1129,11 @@ const COMMANDS: readonly Command[] = [
       await keepBytesOf(config.meDir, config.keyFile);
       const { stage } = await identityShow.run(config);
       const first = stage === "no-profile" || stage === "not-published";
+      if (stage === "no-profile" && !json) {
+        const change =
+          'To be asked each time, run "nntp2 repository set --publish on-demand" once your profile is out.';
+        for (const note of startsAtOnce(change)) say(`${note}\n`);
+      }
       if (!first || (await confirmProfile(yes === true, json))) return change;
       say("Nothing was saved or published.");
       return undefined;

@@ -1,7 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { AppState } from "../types.ts";
 import { api } from "./api.ts";
+import { checkQuietly } from "./queries.ts";
 import { reload } from "./reload.ts";
 import { appState, MONDAY, outdated, serve, server, show, TUESDAY, isBusy } from "./testing.tsx";
 import { Update } from "./Update.tsx";
@@ -77,6 +79,37 @@ test("it shows what is new before it updates, waits for the new server, and load
   expect(reload).not.toHaveBeenCalled();
   vi.mocked(api.server).mockResolvedValue(server({ startedAt: TUESDAY }));
   await waitFor(() => expect(reload).toHaveBeenCalled(), { timeout: 3000 });
+});
+
+test("a version that is found while the dialog is open is not in it, and is not what is installed", async () => {
+  // A fetch on a timer looks for one on the side.
+  function LooksOnTheSide() {
+    const client = useQueryClient();
+    return <button onClick={() => void checkQuietly(client)}>Look</button>;
+  }
+  serve({ app: outdated() });
+  const { user } = show(
+    <>
+      <Update />
+      <LooksOnTheSide />
+    </>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Update" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Update nntp2" }));
+  expect(dialog.queryByText(/Something newer/)).toBeNull();
+  const newer = { commit: "4".repeat(40), subject: "Read the key", date: TUESDAY };
+  const now = outdated({ target: newer.commit, updates: [newer, ...outdated().updates] });
+  for (const read of [api.checkApp, api.app]) vi.mocked(read).mockResolvedValue(now);
+  await user.click(press("Look"));
+  expect(await dialog.findByText(/^Something newer has come out/)).toBeDefined();
+  expect(dialog.getAllByRole("listitem")).toHaveLength(2);
+  vi.mocked(api.updateApp).mockClear().mockRejectedValue(new Error("there is another new version"));
+  await user.click(press("Update now"));
+  expect(api.updateApp).toHaveBeenCalledExactlyOnceWith(outdated().target);
+
+  await user.click(press("Cancel"));
+  await user.click(press("Update"));
+  expect(within(screen.getByRole("dialog")).getAllByRole("listitem")[0]!.textContent).toBe("Read the key");
 });
 
 test("an update that fails says why in the dialog, and under the button once that is closed", async () => {

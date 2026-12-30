@@ -74,7 +74,7 @@ There are three places for state. Choose by where the state comes from.
    null: that is what `useStored` gives until the memory is read.
    The browser keeps only what `app/web/useKept.ts` says: a copy of the look,
    what is chosen before the user is set up, and through `useKept` a note that is
-   about this computer alone, as in `useMoved`. A choice that can be made before
+   about this computer alone, as in `useNotNow`. A choice that can be made before
    the user is set up has its name in `useKept.ts` too, or it is never sent
    to the memory. Do not use `localStorage` directly: it throws when the
    browser blocks site storage.
@@ -120,7 +120,10 @@ What a dot on a tab means is under "The local app" in the
    that brought something, and not the time of day: what a fetch that runs at
    that moment brings has to be marked, and so does what another computer with
    another clock fetched.
-4. That change is `Quiet` in `app/web/operations.ts`: it says nothing unless it
+4. A fetch on a timer brings things while nobody is there. `useSeen` therefore
+   waits for the next activity, as `onActivity` in `app/web/activity.ts` reports it,
+   when the page is hidden or was not touched for a minute.
+5. That change is `Quiet` in `app/web/operations.ts`: it says nothing unless it
    fails, because the user did not ask for it. Do not use it for a change that
    they did ask for.
 

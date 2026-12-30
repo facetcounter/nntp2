@@ -13,13 +13,24 @@ import { changing } from "./lock.ts";
 const SETTING = "nntp2.publish";
 const AT_ONCE: Publishes = "at-once";
 
-/** What the user chose. Anything but "at-once" is the choice that publishes nothing by itself. */
+/**
+ * What the user chose. Anything but "at-once" is the choice that publishes
+ * nothing by itself, also nothing at all: whoever was set up before
+ * `startAtOnce` was there has no setting, and one who chose to press "Publish"
+ * then has none either. Publishing cannot be undone, so neither is switched.
+ */
 export const publishesWhen = (meDir: string): Publishes =>
   localSetting(meDir, SETTING) === AT_ONCE ? AT_ONCE : "on-demand";
 
 /** Keeps the choice. Checks nothing: `repository set` asks first. */
 export const setPublishesWhen = (meDir: string, when: Publishes): Promise<void> =>
-  changing(meDir, () => setLocalSetting(meDir, SETTING, when === AT_ONCE ? when : undefined));
+  changing(meDir, () => setLocalSetting(meDir, SETTING, when));
+
+/** What someone new starts at: publishing at once. Call it as their first profile is made. Leaves a choice that is there. */
+export const startAtOnce = (meDir: string): Promise<void> =>
+  changing(meDir, async () => {
+    if (localSetting(meDir, SETTING) === undefined) await setLocalSetting(meDir, SETTING, AT_ONCE);
+  });
 
 const IMAGE_SETTING = "nntp2.privateImageBytes";
 

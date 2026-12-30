@@ -4,7 +4,7 @@ import { useAtOnce, useChoosePublish, usePublishState } from "./queries.ts";
 /** What publishing at once does, beside each place that chooses it. */
 export const AT_ONCE_MEANS =
   "Everything you do is published as soon as it is saved, and then the app fetches. " +
-  "Nothing is published or fetched by a timer.";
+  "It also fetches by itself every so often while its page is open, unless you turn that off under Settings. Nothing is published by a timer.";
 
 /**
  * Choosing when what you write is published, for `PublishBar` and for

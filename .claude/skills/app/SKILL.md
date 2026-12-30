@@ -170,8 +170,11 @@ does is in "The local app" in the [README](../../../README.md).
    `app/web/queries.ts` does both, once the change is saved, and no dialog opens.
    Keep at most one publish and one fetch waiting behind one that runs: it takes
    along all that is saved by then. `PublishBar` shows "Publish" only while something
-   waits, and says why it does. Nothing may publish or fetch on a timer.
-   Choosing it asks, because it is the yes to every publish after it.
+   waits, and says why it does. Nothing may publish on a timer. Only
+   `useFetchTimer` fetches on one, and not when the user chose never.
+   Choosing it asks, because it is the yes to every publish after it. Whoever is
+   new starts with it and is not asked: `identity set` turns it on with the first
+   profile, and `startsAtOnce` from `src/privacy.ts` says so beside that button.
    The checkbox in `PublishBar` and the choice under "Settings" both use
    `useWhenToPublish` and show `ConfirmAtOnce`. Do the same in anything else that
    chooses it, with `AT_ONCE_MEANS` beside it.
@@ -251,7 +254,10 @@ does is in "The local app" in the [README](../../../README.md).
 22. Look for a new version of nntp2 once when the app opens, with a fetch, and
    when the user presses "Check for updates". Without the first, the app offers
    the version it last saw, which can be days old. It tells the host of nntp2's
-   code each time someone opens the app, so do not look at any other time.
+   code that someone has the app open, so do not look at any other time. A fetch
+   that `useFetchTimer` makes looks only when nothing has for the long interval.
+   The dialog that updates holds the state it was opened on: a check that ends
+   meanwhile must not change what "Update now" installs.
    Only one that the user asked for shows an error when it fails.
 23. Keep `app/web/Update.tsx` on every screen, also before the user
    is set up and under an error of the status. A profile in a newer format

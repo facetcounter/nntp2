@@ -4,6 +4,7 @@
  * reads the disk for each request, and this is the only cache.
  */
 import {
+  hashKey,
   type QueryClient,
   type QueryKey,
   skipToken,
@@ -13,7 +14,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import type {
   AppState,
   ChangedMemory,
@@ -31,6 +32,7 @@ import type {
 import { api, type Choice, type ConnectRequest, type Edit, type NewSignIn, type NewVote } from "./api.ts";
 import { sizeText } from "../../src/image.ts";
 import { startsGroup } from "../../src/privacy.ts";
+import { hasPassed } from "./fetchTimer.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
 import type { Crop } from "./photoCrop.ts";
@@ -40,6 +42,7 @@ import type { Look } from "./photoEffects.ts";
 import { isAfter, openedIn } from "./marks.ts";
 import type { Quiet, Words } from "./operations.ts";
 import { forgetKept, keptFor } from "./useKept.ts";
+import { useLatest } from "./useLatest.ts";
 import { TEST_PLACE } from "./usePage.ts";
 
 const STATUS = ["status"];
@@ -400,9 +403,14 @@ export const useSetProfile = () =>
  * A change that signs your profile. Once it is saved your profile is published,
  * which can fail by itself. One that came back with a question changed nothing.
  */
-function useProfileChange<Result, Input>(key: QueryKey, call: (input: Input) => Promise<Result>, words: Words<Result>) {
+function useProfileChange<Result, Input>(
+  key: QueryKey,
+  call: (input: Input) => Promise<Result>,
+  words: Words<Result>,
+  more: { readonly scope?: { readonly id: string } } = {},
+) {
   const { mutate } = usePublishProfile();
-  return useChange(key, call, words, { then: (result) => asksOf(result) === undefined && mutate() });
+  return useChange(key, call, words, { ...more, then: (result) => asksOf(result) === undefined && mutate() });
 }
 
 /** The question that a change came back with in place of doing anything. */
@@ -461,7 +469,10 @@ const isAtOnce = (client: QueryClient) => client.getQueryData<Status>(STATUS)?.p
 
 /** Two pushes at the same moment would get in each other's way. */
 const ONE_PUBLISH = { id: "publish" };
-/** A fetch, and then the groups that it made known, one after the other. */
+/**
+ * A fetch, and then the groups that it made known, one after the other. A change
+ * that takes away or moves a copy waits for them, and they for it.
+ */
 const ONE_FETCH = { id: "fetch" };
 
 /**
@@ -636,11 +647,16 @@ export const useConnect = () =>
     done: "Added the connection.",
   });
 export const useDisconnect = () =>
-  useProfileChange(CONNECTIONS, api.disconnect, {
-    doing: "Removing the connection…",
-    failed: "Could not remove the connection.",
-    done: "Removed the connection.",
-  });
+  useProfileChange(
+    CONNECTIONS,
+    api.disconnect,
+    {
+      doing: "Removing the connection…",
+      failed: "Could not remove the connection.",
+      done: "Removed the connection.",
+    },
+    { scope: ONE_FETCH },
+  );
 /** Says how well you know a connection, and publishes your profile. */
 export const useEditConnection = () =>
   useProfileChange(CONNECTIONS, api.editConnection, {
@@ -653,24 +669,31 @@ export const useConnection = (publicKey: string) =>
   useQuery({ queryKey: [...CONNECTION, publicKey], queryFn: () => api.connection(publicKey) });
 /** Reads a connection at another address, or comes back with a question. */
 export const useMoveConnection = () =>
-  useProfileChange(CONNECTIONS, api.moveConnection, {
-    doing: "Reading the new address…",
-    failed: "Could not read them there.",
-    done: ({ changed }) =>
-      changed === undefined ? "Nothing was changed yet." : `You read ${changed.name} at the new address now.`,
-  });
+  useProfileChange(
+    CONNECTIONS,
+    api.moveConnection,
+    {
+      doing: "Reading the new address…",
+      failed: "Could not read them there.",
+      done: ({ changed }) =>
+        changed === undefined ? "Nothing was changed yet." : `You read ${changed.name} at the new address now.`,
+    },
+    { scope: ONE_FETCH },
+  );
 /**
  * Fetches from your connections, and then from the other people in your
  * groups, whom only the first makes known. On the side it looks for a new
- * version of nntp2, so that people hear of one without asking.
+ * version of nntp2, so that people hear of one without asking. A fetch that the
+ * user did not ask for says how often it does, so that the host of the code is
+ * not asked each minute.
  */
 export function useFetchAll() {
   const client = useQueryClient();
   const groups = usePullGroups();
   return useChange(
     CONNECTIONS,
-    async () => {
-      void checkQuietly(client);
+    async (byItself: { readonly looksEvery: number } | void) => {
+      if (!byItself || hasPassed(byItself.looksEvery, looked.get(client), Date.now())) void checkQuietly(client);
       const before = client.getQueryData<Groups>(GROUPS);
       const fetched = await api.refresh();
       // One that waits has the groups from before both fetches, so it counts the messages of both.
@@ -681,11 +704,34 @@ export function useFetchAll() {
       doing: "Fetching from your connections…",
       failed: "Could not fetch.",
       done: fetchResult,
+      one: "fetch",
       partly: (fetched) => fetched.connections.some((c) => c.unreachable),
     },
     { mutationKey: FETCH, scope: ONE_FETCH },
   );
 }
+
+/**
+ * Calls `started` each time a fetch of this page starts, whatever started it.
+ * The cache forgets a fetch after a few minutes, so whoever needs the last one
+ * for longer has to keep it.
+ */
+export function useFetchStarts(started: () => void): void {
+  const client = useQueryClient();
+  const latest = useLatest(started);
+  useEffect(
+    () =>
+      client.getMutationCache().subscribe(({ type, mutation }) => {
+        // Also when one that waited for another goes on.
+        if (type === "updated" && mutation.state.status === "pending" && matchesFetch(mutation.options.mutationKey)) {
+          latest.current();
+        }
+      }),
+    [client, latest],
+  );
+}
+
+const matchesFetch = (key: QueryKey | undefined) => key !== undefined && hashKey(key) === hashKey(FETCH);
 
 /**
  * Reads the others in your groups, and the voters you do not follow of each
@@ -698,6 +744,7 @@ function usePullGroups() {
     doing: "Fetching your messages…",
     failed: "Could not fetch your messages.",
     done: ({ said }) => said,
+    one: "groups",
   };
   return useMutation({
     mutationKey: PULL_GROUPS,
@@ -715,13 +762,20 @@ function usePullGroups() {
   });
 }
 
+/** When each page last looked for a new version, whatever came of it. */
+const looked = new WeakMap<QueryClient, number>();
+function checkApp(client: QueryClient): Promise<AppState> {
+  looked.set(client, Date.now());
+  return api.checkApp();
+}
+
 /**
  * Looks for a new version when the user did not ask: as the app opens, and with
  * a fetch. One that fails is no error, and changes nothing.
  */
 export async function checkQuietly(client: QueryClient): Promise<void> {
   try {
-    await replace(client, APP, await api.checkApp());
+    await replace(client, APP, await checkApp(client));
   } catch {
     // "Check for updates" says what is wrong.
   }
@@ -738,7 +792,7 @@ export function useCheckForUpdate() {
   };
   return useMutation({
     meta: { ...words },
-    mutationFn: api.checkApp,
+    mutationFn: () => checkApp(client),
     onSuccess: (state) => replace(client, APP, state),
   });
 }
@@ -769,6 +823,9 @@ export function useUpdateApp() {
 
 /** Whether a change to the connections is running. */
 export const useConnectionsBusy = () => useIsMutating({ mutationKey: CONNECTIONS }) > 0;
+
+/** Whether one of them is being added, changed or removed. A fetch is no such change: what is started then waits for it. */
+export const useConnectionsChanging = () => useIsMutating({ mutationKey: CONNECTIONS, exact: true }) > 0;
 
 /** Whether your connections are being fetched, or the groups they made known, whatever started it. */
 export function useFetching(): boolean {
@@ -1001,14 +1058,11 @@ export const usePullVoters = () =>
     done: ({ question }) => (question !== undefined ? "Asked before fetching the votes." : "Fetched the votes."),
     partly: ({ people }) => people.some((p) => p.problem !== undefined),
   });
-/** How many fetches went through since the page was opened. */
-export const useFetches = () => useMutationState({ filters: { mutationKey: FETCH, status: "success" } }).length;
-
 /** The ghosts of one connection, by its public key. */
 export const useGhosts = (connection: string) =>
   useQuery({ queryKey: [...GHOSTS, connection], queryFn: () => api.ghosts(connection) });
 
-/** How many answers to ghosts the last fetch brought from this person, or undefined when they answer none. */
+/** How many ghosts this person answered in the last fetch that brought something from them, or undefined when they answer none. */
 export const useGhostMark = (publicKey: string): number | undefined =>
   useQuery({ queryKey: FEED, queryFn: api.feed, select: (feed: Feed) => feed.ghosts[publicKey]?.latest }).data;
 

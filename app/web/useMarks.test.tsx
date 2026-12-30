@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { Fetched } from "../../src/memory.ts";
 import type { Feed, MemoryView } from "../types.ts";
@@ -128,4 +128,39 @@ test("a mark that could not be taken away is back once the tab closes, and it sa
   expect(sets(), "it is not tried again and again").toHaveLength(1);
   await user.click(tab("Photos"));
   expect(tab("Posts, new")).toBeDefined();
+});
+
+/** Has a later fetch bring a vote to the page of votes, which is open, with nothing done by the user. */
+async function voteArrives() {
+  serve({
+    connections: list({ before: WEDNESDAY, last: "2026-12-10T10:00:00.000Z" }),
+    feed: withNewest({ votes: { [BRIAN]: "2026-12-10T09:00:00Z" } }),
+  });
+  act(() => void window.dispatchEvent(new Event("focus")));
+  await tick();
+}
+const SEEN = [{ part: "opened", value: { votes: "2026-12-10T10:00:00.000Z" } }];
+
+test("what arrives on the open page while nobody touches it is seen at the next touch", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    await open(PAGES.votes, { feed: feed() });
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    await voteArrives();
+    expect(sets()).toEqual([]);
+    act(() => void document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
+    await waitFor(() => expect(sets()).toEqual(SEEN));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("what arrives on the open page just after a touch is seen, but not while the page is hidden", async () => {
+  await open(PAGES.votes, { feed: feed() });
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  await voteArrives();
+  expect(sets()).toEqual([]);
+  hidden.mockRestore();
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  await waitFor(() => expect(sets()).toEqual(SEEN));
 });

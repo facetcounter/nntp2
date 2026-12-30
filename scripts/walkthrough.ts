@@ -613,7 +613,7 @@ async function laterScenarios(
   await scenario(4, "facetcounter-test finds the conversation");
   await facet.add(brianLine, "brian");
   // Brian's reply and Brian's reaction, both to Phil's post: one person.
-  const BRIANS_GHOST = "brian answered 1 person you do not follow in the last fetch";
+  const BRIANS_GHOST = "brian answered 1 person you do not follow in the last fetch that brought something";
   await facet.until(`document.querySelector('[aria-label="${BRIANS_GHOST}"]')`, "a ghost by Brian's name");
   check("4 a reply to someone you do not follow is not in the feed", (await facet.feed()) === "");
   await facet.press(BRIANS_GHOST);
@@ -1320,8 +1320,7 @@ async function laterScenarios(
   await facet.press("Remove and publish", DIALOG);
   await facet.until(`!document.querySelector('[aria-label="Details of brian"]')`, "Brian to go");
   await facet.profileOut();
-  // Twice, so that the next fetch is compared with what is here now.
-  await facet.fetchAll();
+  // So that the next fetch that brings something is compared with what is here now.
   await facet.fetchAll();
   await brian.type(POST, "lunch on Friday?");
   await brian.press("Post", COMPOSE);
@@ -1334,7 +1333,7 @@ async function laterScenarios(
   await phil.feedHas("I will bring soup");
   await phil.publish();
   await facet.fetchAll();
-  const PHILS_GHOST = "phil answered 1 person you do not follow in the last fetch";
+  const PHILS_GHOST = "phil answered 1 person you do not follow in the last fetch that brought something";
   await facet.until(`document.querySelector('[aria-label="${PHILS_GHOST}"]')`, "a ghost and 1 by Phil's name");
   check("28 Phil's answer to Brian is not in the feed", !(await facet.feed()).includes("I will bring soup"));
   await facet.press(PHILS_GHOST);
@@ -1351,11 +1350,10 @@ async function laterScenarios(
   await facet.press("Posts");
   check("28 and the feed still does not", !(await facet.feed()).includes("lunch on Friday?"));
   await facet.fetchAll();
-  await facet.until(
-    `document.querySelector('[aria-label="phil answers people you do not follow"]')`,
-    "an empty ghost after a fetch that brings no answer",
+  check(
+    "28 the number stays after a fetch that brings nothing",
+    await facet.eval<boolean>(`!!document.querySelector('[aria-label="${PHILS_GHOST}"]')`),
   );
-  check("28 the number is of the last fetch alone", true);
 
   await scenario(29, "facetcounter-test checks a post for ghosts");
   await phil.type(POST, "who likes soup?");
@@ -2426,7 +2424,7 @@ async function threadScenario(facet: Page, brian: Page, phil: Page): Promise<voi
     ),
   );
   check("36 and not Brian's reply", !(await facet.feed()).includes("tin, since forever"));
-  const PHILS_GHOST = "phil answered 1 person you do not follow in the last fetch";
+  const PHILS_GHOST = "phil answered 1 person you do not follow in the last fetch that brought something";
   check(
     "36 the ghost by Phil's name counts Brian once",
     await facet.eval<boolean>(`!!document.querySelector('[aria-label="${PHILS_GHOST}"]')`),

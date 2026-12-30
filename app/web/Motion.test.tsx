@@ -188,6 +188,22 @@ describe("in the feed", () => {
     expect(screen.queryByTestId("waiting")).toBeNull();
   });
 
+  test('"Not now" lasts through a fetch, and another vote or something else to do brings the line back', async () => {
+    const line = () => screen.queryByTestId("waiting");
+    const another = { ...motionThread({ key: `${PHIL}/other/1` }), item: { ...motionItem, key: `${PHIL}/other/1` } };
+    const first = await drawFeed(motionThread());
+    await first.user.click(button("Not now"));
+    first.unmount();
+    const again = await drawFeed(motionThread());
+    expect(line()).toBeNull();
+    again.unmount();
+    const signs = await drawFeed(motionThread({ todo: "sign" }));
+    expect(line()?.textContent).toContain("A result waits for your signature");
+    signs.unmount();
+    await drawFeed(motionThread(), another);
+    expect(line()?.querySelectorAll("p")).toHaveLength(2);
+  });
+
   test('"Vote" goes once it is saved, and leaves the focus on the vote', async () => {
     const { user } = await drawFeed(motionThread());
     const voted = feed(motionThread({ todo: undefined, mine: 1 }));

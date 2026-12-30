@@ -11,6 +11,7 @@ import { Button } from "./ui/Button.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Meta } from "./ui/Meta.tsx";
+import { Notice } from "./ui/Notice.tsx";
 import { Status } from "./ui/Status.tsx";
 
 /** What is at the foot of the left column, and under a step of setting up. */
@@ -19,7 +20,11 @@ export function Update() {
   const check = useCheckForUpdate();
   const update = useUpdateApp();
   const restart = useRestart(update.data);
-  const [open, setOpen] = useState(false);
+  // What the dialog shows, as it was when it opened, and not a copy that follows: a check on the side can find a newer
+  // version meanwhile, and the user gets only what they saw. The server refuses once that is not the newest known.
+  const [shown, setShown] = useState<AppState>();
+  const open = shown !== undefined;
+  const close = () => setShown(undefined);
   const said = useRef<HTMLDivElement>(null);
   // While it restarts there is no button here, and what it says stays.
   useFocusAfter(`${restart} ${open}`, () => said.current?.focus());
@@ -47,7 +52,7 @@ export function Update() {
       </div>
       {restart === "no" &&
         (target !== undefined ? (
-          <Act onClick={() => setOpen(true)}>{blocked === undefined ? "Update" : "How to update"}</Act>
+          <Act onClick={() => setShown(state)}>{blocked === undefined ? "Update" : "How to update"}</Act>
         ) : (
           <Act onClick={() => check.mutate()} busy={check.isPending} waiting="Checking…">
             Check for updates
@@ -56,25 +61,29 @@ export function Update() {
       <ErrorText error={check.error} />
       {/* The dialog shows this one while it is open. */}
       {!open && <ErrorText error={update.error} />}
-      {open && target !== undefined && (
-        <Dialog title={blocked === undefined ? "Update nntp2" : "How to update nntp2"} onClose={() => setOpen(false)}>
-          <WhatIsNew state={state} />
-          {blocked === undefined ? (
+      {shown?.target !== undefined && (
+        <Dialog title={shown.blocked === undefined ? "Update nntp2" : "How to update nntp2"} onClose={close}>
+          <WhatIsNew state={shown} />
+          <Notice>
+            {state.target !== shown.target &&
+              "Something newer has come out since you opened this. Close it and open it again to see what that changes."}
+          </Notice>
+          {shown.blocked === undefined ? (
             <p>
               Your content is not touched. The app restarts, and anything that you typed and have not posted is lost.
             </p>
           ) : (
-            <HowTo blocked={blocked} commands={state.commands} shell={state.shell} />
+            <HowTo blocked={shown.blocked} commands={shown.commands} shell={shown.shell} />
           )}
           <ErrorText error={update.error} />
           <Actions>
             {/* It has the focus, so a second Enter starts nothing. `showModal` looks for the attribute, which React's `autoFocus` does not set. */}
-            <Act onClick={() => setOpen(false)} ref={(button) => button?.setAttribute("autofocus", "")}>
-              {blocked === undefined ? "Cancel" : "Close"}
+            <Act onClick={close} ref={(button) => button?.setAttribute("autofocus", "")}>
+              {shown.blocked === undefined ? "Cancel" : "Close"}
             </Act>
-            {blocked === undefined && (
+            {shown.blocked === undefined && (
               <Button
-                onClick={() => update.mutate(target, { onSuccess: () => setOpen(false) })}
+                onClick={() => update.mutate(shown.target!, { onSuccess: close })}
                 busy={update.isPending}
                 waiting="Updating…"
               >

@@ -18,6 +18,8 @@ export interface Words<Result> {
   readonly done: string | ((result: Result) => string);
   /** Where the user can find out why it failed. */
   readonly help?: Help;
+  /** Those with the same one take each other's place in the list once they are over, so that they push nothing else off it. */
+  readonly one?: string;
   /** Whether it worked only in part, which shows as a warning. */
   readonly partly?: (result: Result) => boolean;
 }
@@ -36,19 +38,24 @@ export interface Operation {
   readonly detail?: string;
   /** Where to find out more about why it failed. */
   readonly help?: Help;
+  /** What `Words` says about whose place it takes. */
+  readonly one?: string;
   /** When it started, and once it is over, when it ended. */
   readonly at: number;
 }
 
 const KEPT = 3;
 
-/** The list with `next` in it: what is running first, then the latest result. Only results are dropped. */
+/** The list with `next` in it, in place of any result with the same `one`: what is running first, then the latest result. Only results are dropped. */
 export function withOperation(list: readonly Operation[], next: Operation): readonly Operation[] {
-  const all = [next, ...list.filter((o) => o.id !== next.id)];
+  const all = [next, ...list.filter((o) => o.id !== next.id && !replaces(next, o))];
   const running = all.filter((o) => o.state === "running");
   const over = all.filter((o) => o.state !== "running");
   return [...running, ...over.slice(0, Math.max(0, KEPT - running.length))];
 }
+
+const replaces = (next: Operation, old: Operation) =>
+  next.one !== undefined && next.one === old.one && old.state !== "running";
 
 let operations: readonly Operation[] = [];
 const listeners = new Set<() => void>();
@@ -65,25 +72,28 @@ const isQuiet = (mutation: { meta: Record<string, unknown> | undefined }) => mut
 export const mutationCache = new MutationCache({
   onMutate: (_input, mutation) => {
     if (isQuiet(mutation)) return;
-    report({ id: mutation.mutationId, state: "running", text: wordsOf(mutation).doing, at: Date.now() });
+    const { doing, one } = wordsOf(mutation);
+    report({ id: mutation.mutationId, state: "running", text: doing, ...(one && { one }), at: Date.now() });
   },
   onSuccess: (result, _input, _context, mutation) => {
     if (isQuiet(mutation)) return;
-    const { done, partly } = wordsOf(mutation);
+    const { done, partly, one } = wordsOf(mutation);
     report({
       id: mutation.mutationId,
       state: partly?.(result) ? "partly" : "done",
       text: typeof done === "string" ? done : done(result),
+      ...(one && { one }),
       at: Date.now(),
     });
   },
   onError: (error, _input, _context, mutation) => {
-    const { failed, help } = wordsOf(mutation);
+    const { failed, help, one } = wordsOf(mutation);
     report({
       id: mutation.mutationId,
       state: "failed",
       text: failed,
       detail: error.message,
+      ...(one && { one }),
       ...(help === undefined ? {} : { help }),
       at: Date.now(),
     });

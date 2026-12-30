@@ -178,6 +178,19 @@ export async function signedPaths(repo: string, publicKey: string): Promise<Sign
 }
 
 /**
+ * Whether `file`, a path in a repository with `/` between parts, is where the
+ * profile, an item or an image of `publicKey` goes. The index and the private
+ * memory are none: every publish has new ones, and they tell a reader nothing.
+ */
+export function isContent(publicKey: string, file: string): boolean {
+  const [author, first = "", second, ...rest] = file.split("/");
+  if (author !== publicKey || rest.length > 0) return false;
+  if (second === undefined) return first === "profile.txt";
+  if (first === "files") return true;
+  return ID.test(first) && second.endsWith(".txt") && VERSION.test(second.slice(0, -".txt".length));
+}
+
+/**
  * Throws unless `raw` is what the format allows at `file`, a path relative to
  * the repository with `/` between parts, in the tree of `publicKey`.
  */

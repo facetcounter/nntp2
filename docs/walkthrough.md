@@ -77,11 +77,12 @@ Two actions come up in every scenario:
    words, or "1 change not published", shows the same list at any time.
    "Don't show this again" makes "Publish" publish at once from then on.
    Leave it alone until scenario 22: the steps before it say what each
-   question shows. Someone who chose "At once", as in scenario 34, presses
-   nothing.
-2. **Fetch** gets what others published. Above your connections, press "Fetch". The
-   app does not fetch by itself. The box says when it is done, and whom it
-   could not reach.
+   question shows. Someone with "At once" under "Settings", as in scenario 34,
+   presses nothing. In an experiment everyone starts with "When I press Publish",
+   whatever they chose for their real repository.
+2. **Fetch** gets what others published. Above your connections, press "Fetch".
+   The app does not fetch by itself unless "At once" is chosen. The box says
+   when it is done, and whom it could not reach.
 
 Publishing is permanent. You can edit or remove your own copy later, but not
 the copies other people already fetched.
@@ -148,11 +149,12 @@ Only "Settings", the gear at the top of the page, opens before then.
    and presses "Check again". If their repository is there already, the first
    step asks whose it will be, and they press "Continue" before they copy it.
 3. The handle is filled in. Each person changes it or leaves it, types, if they
-   like, something "About you", reads what becomes public, and presses "Save
-   and publish". That publishes their profile, and a `.gitignore` that the app
-   made to keep their private key out of git. If it cannot be published, as
-   with no network, the page says why and has "Publish your profile" to try
-   again. Nobody can post or add anyone before it is out.
+   like, something "About you", reads what becomes public and that what they do
+   after this is published at once, and presses "Save and publish". That
+   publishes their profile, and a `.gitignore` that the app made to keep their
+   private key out of git. If it cannot be published, as with no network, the
+   page says why and has "Publish your profile" to try again. Nobody can post or
+   add anyone before it is out.
 4. The page now shows their profile. Each person presses "Posts".
 
 **Each sees** "Everything is published", "No posts yet", and "No connections
@@ -582,7 +584,7 @@ they like.
 ## 28. facetcounter-test finds out whom Phil answers
 
 1. **facetcounter-test** presses "⋯" beside "brian" in "Connections", then
-   "Remove", then "Remove and publish", and then "Fetch" twice.
+   "Remove", then "Remove and publish", and then "Fetch".
    facetcounter-test now follows only Phil, and Phil still follows Brian.
 2. **Brian** posts "lunch on Friday?" and publishes.
 3. **Phil** presses "Fetch", replies to it, and publishes.
@@ -599,8 +601,9 @@ they like.
 
 **facetcounter-test sees**, on the page, "brianKantor" and, under "Mutual
 connections", a box for "phil", Phil's reply under a placeholder, and Brian's posts once they are read. None of
-it is in the feed. After the last fetch the ghost by Phil's name has no number,
-because that fetch brought no new answer.
+it is in the feed. After the last fetch the ghost by Phil's name still has its 1,
+because that fetch brought nothing from Phil. The next one that does starts the
+number again.
 
 ## 29. facetcounter-test checks a post for ghosts
 

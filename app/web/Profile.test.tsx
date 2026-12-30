@@ -358,9 +358,12 @@ describe("setting up", () => {
 
   test("what becomes public is said before the button that publishes it", () => {
     show(<Setup status={unready("no-profile")} />);
-    const said = screen.getByText(PROFILE_PUBLIC);
     const save = screen.getByRole("button", { name: "Save and publish" });
-    expect(said.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Whoever is new starts with publishing at once, and nothing asks about it later.
+    for (const text of [PROFILE_PUBLIC, /published at once, without asking/, /^The time of each thing you do/]) {
+      const said = screen.getByText(text);
+      expect(said.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 
   test("an identity that cannot be made says why, and can be tried again", async () => {

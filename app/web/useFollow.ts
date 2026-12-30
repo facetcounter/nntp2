@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ConnectionView } from "../types.ts";
-import { useConnections, useConnectionsBusy, useMoveConnection } from "./queries.ts";
-import { keep, useKept } from "./useKept.ts";
+import { useConnections, useConnectionsChanging, useMoveConnection } from "./queries.ts";
+import { useNotNow } from "./useNotNow.ts";
 
 /**
  * Reading `c` at another address. One that they do not name themselves comes
@@ -10,7 +10,7 @@ import { keep, useKept } from "./useKept.ts";
  */
 export function useFollow(c: ConnectionView, onDone?: () => void) {
   const move = useMoveConnection();
-  const busy = useConnectionsBusy();
+  const busy = useConnectionsChanging();
   const [asked, setAsked] = useState<{ readonly question: string; readonly location: string | undefined }>();
   const go = (location?: string, confirm = false) => {
     setAsked(undefined);
@@ -33,22 +33,13 @@ export function useFollow(c: ConnectionView, onDone?: () => void) {
   };
 }
 
-/**
- * This browser's note of which moves "Not now" was pressed for, and at which
- * fetch. Not in the memory: when a copy was fetched is about this computer.
- */
-const NOT_NOW = "nntp2-moved-not-now";
-
-const seen = (c: ConnectionView) => `${c.connection.publicKey} ${c.fetchedAt ?? ""}`;
-
-/** The connections who moved, until the user presses "Not now". The next fetch brings them back. */
+/** The connections who moved, until the user presses "Not now". Another who moves brings them back, and so does a day. */
 export function useMoved() {
   const { data: list } = useConnections();
-  const hidden = useKept(NOT_NOW);
   const moved = (list?.connections ?? []).filter((c) => c.moved !== undefined);
-  const gone = new Set(hidden?.split("\n"));
-  return {
-    moved: moved.every((c) => gone.has(seen(c))) ? [] : moved,
-    notNow: () => keep(NOT_NOW, moved.map(seen).join("\n")),
-  };
+  const { hidden, notNow } = useNotNow(
+    "nntp2-moved-not-now",
+    moved.map((c) => c.connection.publicKey),
+  );
+  return { moved: hidden ? [] : moved, notNow };
 }

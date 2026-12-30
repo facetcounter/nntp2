@@ -8,7 +8,7 @@ reading the people you know is empty until some of them are there.
 
 1. Who comes first. Developers and people who run their own things will
    clone a repository and forgive rough edges. Everyone else needs
-   [desktop-app](desktop-app.md), and most of them a phone:
+   nntp2 [without git](without-git.md) and [desktop-app](desktop-app.md), and most of them a phone:
    [two-arrangements](two-arrangements.md) and
    [without-node](without-node.md).
 2. What must be built before any announcement. The plans that make a place

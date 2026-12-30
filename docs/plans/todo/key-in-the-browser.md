@@ -35,4 +35,5 @@ change it.
    which is question 4 of [without-node](without-node.md).
 8. Publishing from a browser also needs a token that can push, which
    `paste-a-secret` keeps in `.env` today. Where it lives in an extension.
+   How it pushes with no git program is in [without-git](without-git.md).
 9. Any answer but the first goes through the `crypto-review` skill.

@@ -93,5 +93,6 @@ How a profile says that its owner moved, and what a reader must do, is under
    column. Give it only to someone for whom the page of connections offers
    something to do, or nobody looks at it any more.
 2. The "!" opens their row and starts no test: a test calls their host.
-3. "Not now" over the feed is kept as the public key and the time of the fetch, so
-   the next fetch brings the line back. The "!" stays.
+3. "Not now" over the feed lasts for a day, or until someone else has moved, with
+   `useNotNow`, which the votes that wait use too. Do not go by fetches: a timer
+   makes them. The "!" stays.

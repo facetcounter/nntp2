@@ -19,9 +19,11 @@ import {
   useFeed,
   useFeedBusy,
   useFetchAll,
+  useFetchStarts,
   useFind,
   useInit,
   useKeygen,
+  useMoveConnection,
   usePost,
   useProfilePublish,
   usePublish,
@@ -59,6 +61,7 @@ import {
   server,
   status,
   thread,
+  tick,
   TUESDAY,
   unpublished,
 } from "./testing.tsx";
@@ -554,6 +557,41 @@ test("what a fetch warned about stays through later reads, until that person is 
   vi.mocked(api.refresh).mockResolvedValue(connections([connection(BRIAN, "brian", { fetchedAt: TUESDAY })]));
   act(() => result.current.fetchAll.mutate());
   await waitFor(() => expect(warnings(result.current.list)).toEqual([[]]));
+});
+
+test("each fetch says that it starts, one that waited says so again, and no other change does", async () => {
+  const started = vi.fn();
+  const { result } = run(() => {
+    useFetchStarts(started);
+    return { first: useFetchAll(), second: useFetchAll(), disconnect: useDisconnect() };
+  });
+  vi.mocked(api.disconnect).mockResolvedValue(before.connections);
+  await act(async () => result.current.disconnect.mutateAsync(PHIL));
+  expect(started).not.toHaveBeenCalled();
+
+  const fetched = Promise.withResolvers<typeof before.connections>();
+  vi.mocked(api.refresh).mockReturnValueOnce(fetched.promise).mockResolvedValue(before.connections);
+  act(() => result.current.first.mutate());
+  expect(started).toHaveBeenCalledTimes(1);
+  act(() => result.current.second.mutate());
+  const waiting = started.mock.calls.length;
+  fetched.resolve(before.connections);
+  await waitFor(() => expect(result.current.second.isSuccess).toBe(true));
+  expect(started.mock.calls.length).toBeGreaterThan(waiting);
+});
+
+test("reading someone at another address waits for the fetch that runs", async () => {
+  const { result } = run(() => ({ fetchAll: useFetchAll(), move: useMoveConnection() }));
+  const fetched = Promise.withResolvers<typeof before.connections>();
+  vi.mocked(api.refresh).mockReturnValue(fetched.promise);
+  vi.mocked(api.moveConnection).mockClear().mockRejectedValue(new Error("not there"));
+  act(() => result.current.fetchAll.mutate());
+  act(() => result.current.move.mutate({ name: BRIAN, confirm: false }));
+  await tick();
+  expect(result.current.move.isPending).toBe(true);
+  expect(api.moveConnection).not.toHaveBeenCalled();
+  fetched.resolve(before.connections);
+  await waitFor(() => expect(api.moveConnection).toHaveBeenCalledOnce());
 });
 
 test("a fetch is running until it ends, and another change to the connections is none", async () => {

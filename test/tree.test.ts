@@ -6,7 +6,7 @@ import { cleanImage } from "../src/image.ts";
 import { writeItem } from "../src/item.ts";
 import { newIdentity } from "../src/keys.ts";
 import { type Connection, writeProfile } from "../src/profile.ts";
-import { readFile, readTree, readTrees } from "../src/tree.ts";
+import { isContent, readFile, readTree, readTrees } from "../src/tree.ts";
 import { needsLinks, tempDir } from "./helpers.ts";
 import { IMAGES, SVG } from "./images.ts";
 
@@ -226,3 +226,15 @@ for (const linked of ["files", "tree"] as const) {
     await assert.rejects(readFile(repo, identity.publicKey, good.name), /not a directory/);
   });
 }
+
+test("a profile, an item and an image are content, and the index, the private memory and anything else are not", () => {
+  const [me, other, id] = ["a".repeat(64), "b".repeat(64), "c".repeat(32)];
+  for (const file of ["profile.txt", `${id}/1.txt`, `${id}/12.txt`, `files/${id}.jpg`]) {
+    assert.equal(isContent(me, `${me}/${file}`), true, file);
+    assert.equal(isContent(me, `${other}/${file}`), false, `${file} of someone else`);
+  }
+  for (const file of ["index.txt", "private-memory.txt", `${id}/1.md`, `${id}/x.txt`, "notes/1.txt", `${id}/1.txt/1`]) {
+    assert.equal(isContent(me, `${me}/${file}`), false, file);
+  }
+  assert.equal(isContent(me, "README.md"), false);
+});

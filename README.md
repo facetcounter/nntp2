@@ -67,9 +67,10 @@ place of steps 1 and 2.
    repository.
 4. Back up `me/identity.key` somewhere private. It is your identity, and
    nobody can reset it.
-5. Write a post and press "Publish", or choose under "Settings" to publish
-   everything at once as you do it. Publishing is permanent: you can remove
-   your own copy later, but not the copies other people made.
+5. Write a post. It is published as you post it, and so is everything else you
+   do. To look at it first and press "Publish", choose that under "Settings".
+   Publishing is permanent: you can remove your own copy later, but not the
+   copies other people made.
 
 To start the app another day, open a terminal and run:
 
@@ -127,8 +128,11 @@ The app cannot update itself on Windows. It shows the commands to run instead.
 ### Updating
 
 The app looks for a new version of nntp2 when it opens, and again with each
-"Fetch". This tells the host of nntp2's code, which is GitHub unless you cloned
-it from somewhere else, that someone at your address opened the app. When there
+"Fetch". With a fetch that it makes by itself, when you publish at once, it looks
+only when it has not for as long as the longer of the two times under
+"Settings": 10 minutes, 30 minutes or 1 hour. This tells the
+host of nntp2's code, which is GitHub unless you cloned it from somewhere else,
+that someone at your address has the app open. When there
 is a new version, the app says so at the bottom left, and "Update" lists what
 changed and where it comes from. "Update now" gets it, installs what it needs
 and starts the app again. Your posts, your key and your connections are not
@@ -317,7 +321,7 @@ there, beside your connections who use git. To publish that way yourself, see
    can do the same.
 4. **There is no history and there are no branches.** You get what is there now.
    So nntp2 cannot say since when they have followed someone, or count the
-   ghosts they answered in the last fetch, and the `branch` setting changes
+   ghosts they answered in the last fetch that brought something, and the `branch` setting changes
    nothing for them.
 5. **Only public addresses are read**, over HTTPS, and no redirect is followed. A
    connection's address could otherwise point at your own network. A file can be
@@ -1170,8 +1174,9 @@ people's is fetched or shown until you ask.
    says which thread that is. See "In a thread", below.
 3. A ghost beside a connection's name in the left column, and nowhere else,
    says that they answer ghosts. The number is how many ghosts they answered
-   in what the last fetch brought, each person once, and there is none when it
-   brought none. Only the author of what is missing counts: an answer to a
+   in the last fetch that brought something from them, each person once, and there
+   is none when it brought no such answer. A fetch that brings nothing from them
+   leaves it. Only the author of what is missing counts: an answer to a
    connection, further down under a stand-in, is no answer to a ghost. It
    opens a list of the first four ghosts, under a link to all of them. Each
    leads to a page with that ghost, or every ghost: their handle, "Preview
@@ -1636,21 +1641,23 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    in its own directory in `me/` for some weeks, also after you discard it. So
    this is no way to wipe something from your disk.
    **`repository set --publish at-once`** publishes everything you do from then
-   on, as you do it. It shows what waits now, which goes out too, says that the
-   time of each thing you do can be seen by anyone, and asks once; `--yes` skips
-   the question, and `--json` needs it. It refuses before your profile is
-   published, and when something stops a publish. After that, each command that
-   changes what you wrote publishes everything that is saved, and then fetches
-   as `connection pull` does, with no question. It prints "Published.", and any
-   warning of that publish. If
-   publishing fails, the change is saved, the command says why on standard
-   error, and it still exits 0. The next thing you do tries again, and so does
-   `repository publish`. A connection that cannot be reached is a warning, and
-   never holds up what you wrote. `--publish on-demand` goes back to waiting for
-   `repository publish`, and asks nothing. The choice is `nntp2.publish` in
-   git's own settings for `me/`. The app uses the same one, it is never
-   published, and another computer has its own. Your profile publishes itself
-   with either.
+   on, as you do it. Whoever makes their first profile starts with it, and
+   `identity set` says so then. Whoever was set up before nntp2 started people
+   so, and whoever sets up an identity that has a profile already on one more
+   computer, starts with `on-demand`. It shows what waits now, which goes out
+   too, says that the time of each thing you do can be seen by anyone, and asks
+   once; `--yes` skips the question, and `--json` needs it. It refuses before
+   your profile is published, and when something stops a publish. After that,
+   each command that changes what you wrote publishes everything that is saved,
+   and then fetches as `connection pull` does, with no question. It prints
+   "Published.", and any warning of that publish. If publishing fails, the
+   change is saved, the command says why on standard error, and it still exits
+   0. The next thing you do tries again, and so does `repository publish`. A
+   connection that cannot be reached is a warning, and never holds up what you
+   wrote. `--publish on-demand` goes back to waiting for `repository publish`,
+   and asks nothing. The choice is `nntp2.publish` in git's own settings for
+   `me/`. The app uses the same one, it is never published, and another computer
+   has its own. Your profile publishes itself with either.
    **`repository set --private-image-bytes`** is the most bytes of an image in a
    private post: a whole number from 262144 to 5000000, and 500000 until you
    choose. It is kept in the same way, as `nntp2.privateImageBytes`, and holds
@@ -1840,7 +1847,7 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     half the width and no further. A private item has a line that says who can
     read it. One that is not for you is left out. `👻` after a connection's name
     says that they answer people you do not follow, with how many of them they
-    answered in the last fetch. A stand-in is a line that starts with `👻` and
+    answered in the last fetch that brought something from them. A stand-in is a line that starts with `👻` and
     says whose the missing reply or post is. The last line names the connections who have moved, and
     `connection pull` ends with it too.
 
@@ -2111,7 +2118,9 @@ the Settings page can be opened before then:
    It never deletes a key file, which may be the only copy.
 4. **No profile.** The app asks for a handle and an optional bio, with the
    handle from the first step filled in, or the one that the name of the
-   repository has, and says what becomes public. "Save and publish" signs the profile and publishes it.
+   repository has, and says what becomes public, and that everything you do
+   after that is published at once. "Save and publish" signs the profile and
+   publishes it.
 5. **Not published.** The profile is saved, and did not reach the host. The
    app says why, and "Publish your profile" runs the same code as
    `nntp2 repository publish --only profile`. Nothing can be posted, and nobody
@@ -2147,7 +2156,8 @@ The page has three parts:
    someone says that they moved, could not be reached or have not been fetched,
    and leads to their row on the page of connections. Its foot
    says what the app is doing now and how the last three things
-   you did came out, such as "Fetched. Could not reach brian." Under that is
+   you did came out, such as "Fetched. Could not reach brian." A fetch takes the
+   place of the one before it there. Under that is
    the date of the version of nntp2 that runs and "Check for
    updates", or, when there is a new version, "Update". "Fetch" looks for one
    too. Until you are set up, that is under the step you are on.
@@ -2193,8 +2203,21 @@ The page has three parts:
    "Publish" and "Fetch and publish" are there only after a publish that
    failed, and they do not ask. The line then says
    "Saved, and not published yet", and why. The next thing you do tries again.
-   Nothing is published or fetched by a timer. Several things done close
+   Several things done close
    together share a publish.
+
+   With it on, the app also fetches by itself while a page of it is open: each
+   minute while you use it, and each ten minutes once you have not touched it
+   for ten. When you touch it again it fetches straight away, if a minute has
+   passed since the last fetch. "Settings" has both lengths of time, and "Never
+   fetch on a timer", which leaves only the fetch after a publish and the ones
+   you ask for. Pressing "Fetch" starts the wait again, and a turn that comes
+   while something is fetched or published waits for that. A page that is hidden
+   slows down too, and goes on fetching. Such a fetch does all that "Fetch"
+   does: it also reads the people in your groups and votes whom you do not
+   follow. It looks for a new version of nntp2 only as often as the longer of
+   the two. With "When I press Publish", nothing is fetched by itself. Nothing
+   is ever published by a timer.
 
    The tabs are "Posts", "Votes", "Messages", "Photos", "Offers" and "Events".
    The page of connections opens from the heading "Connections" above the
@@ -2205,8 +2228,9 @@ The page has three parts:
    A dot after the name of a tab says that a fetch brought something there that
    you have not looked at: a post, a reply, a reaction, a vote, a message, a
    changed event or anything else by a connection. On "Connections" it is a
-   changed profile, or someone who moved. Opening the tab takes the dot away,
-   and a later fetch that brings something there puts it back. Pressing "Fetch"
+   changed profile, or someone who moved. Opening the tab takes the dot away. What
+   comes to the tab that is open while you are not there counts as looked at once
+   you do something in the page again. A later fetch that brings something there puts it back. Pressing "Fetch"
    again when there is nothing new changes no dot.
 
    The dot goes by the time that each thing says it was made: it is new when
@@ -2238,7 +2262,7 @@ The page has three parts:
    and signs it when you agree. "Fetch the votes" reads the voters you do not
    follow, and asks first when you are not one of them. A line above the votes,
    and above the feed, says when a vote waits for you, to vote or to sign, and leads to it. "Not
-   now" hides it until the next fetch. A broken vote says why. Votes and
+   now" hides it for a day, or until another vote waits, whichever comes first. A broken vote says why. Votes and
    results are in no thread: they show as "your vote" and "your signature under
    a result" in the list of what is not published.
 
@@ -2258,11 +2282,18 @@ and keeps what you choose before you are set up:
    `app/web/themes/NOTICE.md` says whose they are.
    "Press / to search", which is on at first, is whether the slash key puts the
    cursor in the search box when you are not typing in a field.
-2. **Publishing.** "When to publish" is "When I press Publish", which is the
-   choice at first, or "At once". It is kept on this computer. "At once" asks one time, with what waits now
-   and what it means, and runs the same code as `nntp2 repository set`. Under the
-   first is whether "Publish" asks, with one choice for what is public and one
-   for what is private. All of it shows once you are set up.
+2. **Publishing.** "When to publish" is "At once", which is the choice at first
+   for whoever is new, or "When I press Publish", which it stays for whoever was
+   set up before that and never chose. It is kept on this computer. Turning on
+   "At once" asks one time, with what waits now and what it means, and runs the
+   same code as `nntp2 repository set`. Under "When I press Publish" is whether
+   "Publish" asks, with one choice for what is public and one for what is
+   private. Under "At once" is how often the app fetches by itself: "While you
+   use the app, fetch every" 1, 2 or 5 minutes, and "When you have not touched
+   it for that long, fetch every" 10 minutes, 30 minutes or 1 hour. They start
+   at 1 and 10 minutes. "Never fetch on a timer", above them, starts unchecked.
+   With it on they hide, and the app fetches only when you press "Fetch" and
+   after it publishes something of yours. All of it shows once you are set up.
 3. **Private posts.** "Largest image in a private post", in five sizes from
    263 KB to 5 MB. It is 500 KB until you choose, and is kept on this computer. A
    larger image is made smaller before it is encrypted. It runs the same code as
@@ -2612,8 +2643,8 @@ Pulling from your connections:
    ask, and the results are gone when you load the page again.
 8. **Someone who moved** has their new address under their row, with "Read them
    there", which runs the same code as `nntp2 connection move` and publishes
-   your profile. Over the feed is a line that says so. "Not now" hides it until
-   the next fetch. When someone cannot be reached and a connection of yours reads
+   your profile. Over the feed is a line that says so. "Not now" hides it for
+   a day, or until someone else has moved, whichever comes first. When someone cannot be reached and a connection of yours reads
    them at another address, that address is under their row with "Try there". An
    address that they sent you goes in "Their address changed", under "⋯". If what
    is there does not name that address itself, the app asks first. It calls none

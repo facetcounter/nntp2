@@ -200,7 +200,9 @@ the copies, `src/ghosts.ts` says whose, and `buildThreads` in `src/feed.ts` deci
 4. Only the verbs of `ghost` read the copies, and nothing may depend on one
    being there. `connection create` deletes the copy of whoever was added.
 5. `update` writes the commit a copy was at to `refs/nntp2/before-fetch`, after
-   the fetch worked and just before the reset. `addedByFetch` lists the files
+   the fetch worked and just before the reset, and only when a file that counts
+   under rule 1 of "What a fetch brought" is new or changed. A fetch on a timer
+   would otherwise take the number away. `addedByFetch` lists the files
    added since, and the number by a connection's name comes from that: the
    ghosts whom those files answer, each once. Do not count in any other way or
    store the number: it must be right for a copy that a command fetched.

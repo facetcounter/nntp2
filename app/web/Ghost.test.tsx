@@ -65,7 +65,7 @@ describe("the ghost beside a name", () => {
   test("says how many people the last fetch answered, in the left column only", async () => {
     await open({ feed: { ...plain, ghosts: { [PHIL]: { latest: 3 } } } });
     const marks = screen.getAllByRole("button", {
-      name: "phil answered 3 people you do not follow in the last fetch",
+      name: "phil answered 3 people you do not follow in the last fetch that brought something",
     });
     expect(marks.map((m) => m.textContent)).toEqual(["3"]);
     expect(within(screen.getByTestId("connection-row")).getAllByRole("button")).toContain(marks[0]);
@@ -103,7 +103,9 @@ describe("the ghost beside a name", () => {
   });
 
   test("its words for one person", () => {
-    expect(ghostMarkLabel("phil", 1)).toBe("phil answered 1 person you do not follow in the last fetch");
+    expect(ghostMarkLabel("phil", 1)).toBe(
+      "phil answered 1 person you do not follow in the last fetch that brought something",
+    );
   });
 });
 
