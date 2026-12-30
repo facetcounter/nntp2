@@ -805,6 +805,13 @@ test("a command with --json prints what its route sends", async () => {
       body: () => ({ confirm: true, only: "profile" }),
       reads: repositoryChanges,
     },
+    // Whoever is new starts with publishing at once. The command would then publish what the route only saves.
+    {
+      verb: repositorySet,
+      args: () => ["--publish", "on-demand"],
+      body: () => ({ publish: "on-demand" }),
+      reads: identityShow,
+    },
     { verb: identityShow, reads: identityShow },
     { verb: connectionCreate, args: () => [phil.url], body: () => ({ location: phil.url }), reads: connectionList },
     {

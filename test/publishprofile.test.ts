@@ -324,6 +324,8 @@ test("a command that signs the profile publishes it, and asks only until it is o
   assert.match(first.out, /^Published\.$/m);
   assert.match(onHost(user, "profile.txt"), /one/);
 
+  // Whoever is new starts with publishing at once.
+  assert.equal(nntp2(paths, "repository", "set", "--publish", "on-demand").status, 0);
   nntp2(paths, "post", "create", "-m", "waits");
   assert.equal(nntp2(paths, "identity", "set", "--bio", "two").status, 0);
   assert.match(onHost(user, "profile.txt"), /two/);

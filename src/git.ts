@@ -608,7 +608,7 @@ export async function checkoutBranch(dir: string, branch: string): Promise<void>
 /** Where `update` keeps what the default branch of `origin` holds, whatever that branch is called. */
 const DEFAULT = "refs/nntp2/default";
 
-/** Where `update` keeps the commit a copy was at before the last fetch that worked. It is never pushed. */
+/** Where `update` keeps the commit a copy was at before the last fetch that brought something. It is never pushed. */
 const BEFORE_FETCH = "refs/nntp2/before-fetch";
 
 /**
@@ -619,11 +619,16 @@ const BEFORE_FETCH = "refs/nntp2/before-fetch";
  * file whose bytes git changed in an older copy gets the right ones. Untracked
  * files are left alone: the tool never writes them, so a person put them
  * there. A clone of a repository with nothing pushed yet is left as it is.
- * Notes the commit it was at, for `addedByFetch`. With `stranger`, which is for
+ * When what came is new, notes the commit it was at, for `addedByFetch`: `brings`
+ * says of a file that is new or changed whether it counts. With `stranger`, which is for
  * a clone that `cloneStranger` made, it gets no history and notes nothing.
  * Throws when the repository had content and has no default branch any more.
  */
-export async function update(dir: string, branch?: string, { stranger = false } = {}): Promise<void> {
+export async function update(
+  dir: string,
+  branch?: string,
+  { stranger = false, brings = () => true }: { stranger?: boolean; brings?: (file: string) => boolean } = {},
+): Promise<void> {
   const fetch = async (...more: string[]) => {
     const location = remoteUrl(dir) ?? "";
     const depth = stranger ? ["--depth=1", "--no-tags"] : [];
@@ -649,7 +654,10 @@ export async function update(dir: string, branch?: string, { stranger = false } 
   }
   await keepBytes(dir);
   const target = named ? `refs/remotes/origin/${branch}` : DEFAULT;
-  if (!stranger && hasCommits(dir)) await gitAsync(["update-ref", BEFORE_FETCH, "HEAD"], dir);
+  if (!stranger && hasCommits(dir)) {
+    const brought = changedBetween(dir, "HEAD", target).some((c) => c.kind !== "removed" && brings(c.path));
+    if (brought) await gitAsync(["update-ref", BEFORE_FETCH, "HEAD"], dir);
+  }
   await gitAsync(["reset", "--hard", "--quiet", target], dir, undefined, LONG);
 }
 
@@ -657,8 +665,8 @@ export async function update(dir: string, branch?: string, { stranger = false } 
 const added = new Map<string, { readonly between: string; readonly files: ReadonlySet<string> }>();
 
 /**
- * The files that the last fetch of the copy at `dir` added, by their paths in
- * the repository. Undefined when it was only cloned, and all of it is new.
+ * The files that came to the copy at `dir` since before the last fetch that brought something, by their paths in
+ * the repository. Undefined when nothing came since it was cloned, and all of it is new.
  * Reads the difference once, and keeps it until the copy changes.
  */
 export async function addedByFetch(dir: string): Promise<ReadonlySet<string> | undefined> {

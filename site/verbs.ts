@@ -73,7 +73,7 @@ export const VERBS: readonly Verb[] = [
     name: "repository publish",
     changes: true,
     context: "publishing",
-    does: "Verifies your tree, then commits and pushes it. It asks first, because publishing is permanent, unless you chose to publish everything at once. Your profile needs no asking again: it goes out by itself each time you change it.",
+    does: "Verifies your tree, then commits and pushes it. It asks first, because publishing is permanent, unless you publish everything at once, as you do from the start. Your profile needs no asking again: it goes out by itself each time you change it.",
   },
   {
     name: "repository discard",
@@ -84,7 +84,7 @@ export const VERBS: readonly Verb[] = [
     name: "repository set",
     changes: true,
     context: "publishing",
-    does: "Chooses when what you write is published: when you say so, or at once, as you write it. At once asks one time, because it is a yes to every publish after it, and because anyone can then see when you do each thing. It also chooses how large an image in a private post may be: a larger one is made smaller.",
+    does: "Chooses when what you write is published: at once, as you write it, which is how you start, or when you say so. Going back to at once asks one time, because it is a yes to every publish after it, and because anyone can then see when you do each thing. It also chooses how large an image in a private post may be: a larger one is made smaller.",
   },
   {
     name: "repository move",

@@ -1,5 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Publishes } from "../types.ts";
 import { api } from "./api.ts";
 import { playSound } from "./alertSound.ts";
 import { App } from "./App.tsx";
@@ -19,6 +20,7 @@ import {
   serve,
   settle,
   show,
+  status,
   thread,
   tick,
   TUESDAY,
@@ -89,9 +91,14 @@ function allow() {
 }
 
 /** Opens the app with nothing from anyone, and leaves it for another window. */
-async function open(hash: string = PAGES.photos) {
+async function open(hash: string = PAGES.photos, publishes: Publishes = "on-demand") {
   history.replaceState(null, "", hash);
-  serve({ connections: list, feed: feed(thread(item(ME, "mine"))), groups: [group("1", people)] });
+  serve({
+    status: status({ publishes }),
+    connections: list,
+    feed: feed(thread(item(ME, "mine"))),
+    groups: [group("1", people)],
+  });
   const page = show(<App />);
   const fetch = await screen.findByRole("button", { name: "Fetch" });
   await waitFor(() => {
@@ -140,6 +147,24 @@ test("a message that a fetch brings in the background shows one alert, which ope
   expect(toFront).toHaveBeenCalledTimes(1);
   expect(location.hash).toBe(PAGES.messages);
   expect(Shown.all[0]!.closed).toBe(true);
+});
+
+test("a fetch that the timer starts in the background alerts too, and the open page is not seen by that", async () => {
+  allow();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    await open(PAGES.messages, "at-once");
+    hidden = true;
+    brings(["1"]);
+    vi.mocked(api.refresh).mockClear();
+    vi.mocked(api.setMemory).mockClear();
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(api.refresh).toHaveBeenCalled();
+    expect(texts()).toEqual(["Message from brian"]);
+    expect(api.setMemory).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("an alert that the page can play no sound for leaves it to the browser", async () => {

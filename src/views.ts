@@ -867,7 +867,7 @@ export interface Feed {
   readonly events: readonly EventView[];
   /**
    * By public key, each connection that answers ghosts, and how many ghosts
-   * they answered in what the last fetch brought: each person once.
+   * they answered in the last fetch that brought something from them: each person once.
    */
   readonly ghosts: Readonly<Record<string, { readonly latest: number }>>;
   /** Of the whole feed, also when only the threads with one tag are asked for. */

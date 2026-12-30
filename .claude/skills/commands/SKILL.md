@@ -167,7 +167,7 @@ What a command is called, what it takes and how it prints are in the
 |--------------------|---------------|
 | `lock.ts`          | `changing`, which lets one change finish before the next begins, and `sending`, which does that for publishes |
 | `write.ts`         | `replaceFile`, which puts a file in place whole |
-| `choice.ts`        | `publishesWhen`, `setPublishesWhen`: whether the user publishes at once |
+| `choice.ts`        | `publishesWhen`, `setPublishesWhen`, `startAtOnce`: whether the user publishes at once. No setting is no, so that nobody from before `startAtOnce` is switched |
 | `keyfile.ts`       | `createKeyFile`, `loadKeyFile`, `committedKeys`, which says whose repository it is, and keeping the key file out of git |
 | `bytes.ts`         | `keepOwnBytes`, `keepBytesOf` |
 | `profile.ts`       | The profile and its `connection` lines |

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { MotionView, ThreadView } from "../types.ts";
 import { Moved } from "./Follow.tsx";
 import { thenToTop } from "./focus.ts";
@@ -6,11 +5,12 @@ import { involves } from "./involves.ts";
 import { sameItem } from "./itemKey.ts";
 import { itemsIn } from "./itemsIn.ts";
 import { connectionName } from "./names.ts";
-import { useFeed, useFetches } from "./queries.ts";
+import { useFeed } from "./queries.ts";
 import { PAGES, useOpenItem } from "./usePage.ts";
 import { Thread, threadKey } from "./Thread.tsx";
 import type { ConnectionFilter } from "./useConnectionFilter.ts";
 import { useFeedActions } from "./useFeedActions.ts";
+import { useNotNow } from "./useNotNow.ts";
 import { Act } from "./ui/Act.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Meta } from "./ui/Meta.tsx";
@@ -73,13 +73,16 @@ export function Feed({ filter, kind }: { filter: ConnectionFilter; kind: keyof t
 /**
  * The votes that wait for the user, to vote or to sign, each leading to it:
  * to its place when `here`, among the votes, and to the votes from the posts.
- * "Not now" hides them until the next fetch.
+ * "Not now" hides them for a day, or until another waits.
  */
 function Waiting({ threads, here }: { threads: readonly ThreadView[]; here: boolean }) {
-  const fetches = useFetches();
-  const [hiddenAt, setHiddenAt] = useState<number>();
   const waiting = threads.flatMap(({ motion }): MotionView[] => (motion?.todo === undefined ? [] : [motion]));
-  if (waiting.length === 0 || hiddenAt === fetches) return null;
+  // One that waited for a vote and then waits for a signature is something new.
+  const { hidden, notNow } = useNotNow(
+    "nntp2-votes-not-now",
+    waiting.map((m) => `${m.todo} ${m.key}`),
+  );
+  if (waiting.length === 0 || hidden) return null;
   const go = (key: string) => {
     const card = document.getElementById(`motion-${key}`);
     card?.scrollIntoView({ block: "center" });
@@ -87,7 +90,7 @@ function Waiting({ threads, here }: { threads: readonly ThreadView[]; here: bool
   };
   return (
     <div data-testid="waiting">
-      <Status kind="waits" action={<Act onClick={thenToTop(() => setHiddenAt(fetches))}>Not now</Act>}>
+      <Status kind="waits" action={<Act onClick={thenToTop(notNow)}>Not now</Act>}>
         {waiting.map((m) => (
           <p key={m.key}>
             {m.todo === "vote" ? "A vote waits for you: " : "A result waits for your signature: "}

@@ -43,7 +43,7 @@ import {
 } from "./own/profile.ts";
 import { BadAddress, filesAt, isStatic, NEEDS_KEY } from "./staticaddress.ts";
 import { fillFrom, hasTree, isBehind, staticProfile, THEY_ARE_AHEAD } from "./staticcopy.ts";
-import { readTree, signedPaths } from "./tree.ts";
+import { isContent, readTree, signedPaths } from "./tree.ts";
 import type {
   ConnectionView,
   Connections,
@@ -154,7 +154,8 @@ export async function refreshConnections(
         else if (!isRepository(copy) && !(await hasTree(copy, c.publicKey))) {
           await fs.rm(copy, { recursive: true, force: true, maxRetries: 5 });
           await clone(c.location, copy, branch);
-        } else if (isRepository(copy) && remoteUrl(copy) === c.location) await update(copy, branch);
+        } else if (isRepository(copy) && remoteUrl(copy) === c.location)
+          await update(copy, branch, { brings: (file) => isContent(c.publicKey, file) });
         else {
           await withIncoming(dir, c.location, { branch }, async (incoming) => {
             onlyTheirs(await profilesIn(incoming), c.publicKey);

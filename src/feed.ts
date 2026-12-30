@@ -261,7 +261,7 @@ export interface GhostContent {
 
 /**
  * Counts, for each connection that answers ghosts, the ghosts it answered in
- * what the last fetch brought: each person once, however often. `added` has
+ * the last fetch that brought something from it: each person once, however often. `added` has
  * the paths of the files that came with it, by public key. With none for a
  * connection, all of theirs is new.
  */

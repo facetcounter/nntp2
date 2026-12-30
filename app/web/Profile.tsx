@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { formatConnectionLine } from "../../src/connectionline.ts";
 import { hostFor } from "../../src/destination.ts";
 import { separateAddresses, TOKEN_HOST } from "../../src/githubaddress.ts";
-import { PROFILE_PUBLIC } from "../../src/privacy.ts";
+import { PROFILE_PUBLIC, startsAtOnce } from "../../src/privacy.ts";
 import { HANDLE } from "../../src/profile.ts";
 import type { Shell } from "../../src/shell.ts";
 import type { CreatedRepository, Status as You } from "../types.ts";
@@ -204,7 +204,7 @@ export function Setup({ status }: { status: You }) {
   return (
     <Section label="Make your profile">
       <Steps at={2} />
-      <ProfileForm handle={HANDLE.test(handle.trim()) ? handle.trim() : handleIn(status.location)} />
+      <ProfileForm handle={HANDLE.test(handle.trim()) ? handle.trim() : handleIn(status.location)} isNew />
     </Section>
   );
 }
@@ -697,8 +697,10 @@ function ProfileForm(props: {
   bio?: string;
   onClose?: () => void;
   box?: React.Ref<HTMLInputElement>;
+  /** Whether it is their first. They then start with publishing at once, which nothing asks about later. */
+  isNew?: boolean;
 }) {
-  const { onClose } = props;
+  const { onClose, isNew = false } = props;
   const [handle, setHandle] = useState(props.handle ?? "");
   const [bio, setBio] = useState(props.bio ?? "");
   const save = useSetProfile();
@@ -718,6 +720,7 @@ function ProfileForm(props: {
         {(control) => <textarea {...control} value={bio} onChange={(e) => setBio(e.target.value)} rows={3} />}
       </Field>
       <Hint>{PROFILE_PUBLIC}</Hint>
+      {isNew && startsAtOnce(CHANGE_IT).map((note) => <Hint key={note}>{note}</Hint>)}
       <ErrorText error={save.error} />
       <Actions>
         <Button type="submit" busy={save.isPending}>
@@ -728,6 +731,8 @@ function ProfileForm(props: {
     </form>
   );
 }
+
+const CHANGE_IT = '"When to publish" under "Settings" lets you press "Publish" for it in place of that.';
 
 /** What a repository for someone with this handle is called, by convention. */
 const REPOSITORY = "-nntp2";

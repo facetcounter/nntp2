@@ -132,13 +132,14 @@ description: Read this when you add a kind of content, change what is stored in 
    says. A publish that failed may have arrived, so never say then that nobody
    has it. What remains includes the content repository's own git history,
    which still holds every version ever pushed.
-4. Tell the user this in plain words before every publish, and do not
-   publish until they have seen it. The tools keep no record of what a user
-   has seen, so the warning is shown each time. For the profile, which is
-   published as soon as it is signed, the words are beside the button, and a
-   command prints them. Someone who chose to publish at once saw both warnings,
-   and `AT_ONCE_NOTES` in `src/privacy.ts`, when they chose it. After that only
-   the one before a private item is signed still shows.
+4. Tell the user this in plain words before every publish, and do not publish
+   until they have seen it. The tools keep no record of what a user has seen, so
+   the warning is shown each time. For the profile, which is published as soon
+   as it is signed, the words are beside the button, and a command prints them.
+   Someone who chose to publish at once saw both warnings, and `AT_ONCE_NOTES`
+   in `src/privacy.ts`, when they chose it. Whoever is new starts so, and saw
+   `startsAtOnce` there beside the button that made their first profile. After
+   that only the one before a private item is signed still shows.
 5. Do not build a feature whose safety depends on recalling content: no
    "unsend", no expiring posts, no delete-for-everyone.
 6. The same applies to the profile and its connections. A removed connection

@@ -135,7 +135,7 @@ export const CONTEXTS: readonly Context[] = [
   {
     id: "publishing",
     label: "Publish",
-    sees: "You press “Publish”. The app lists each file, says that publishing is permanent, and asks before it does anything. If you choose to publish at once, it asks that one time, and then publishes each thing as you do it.",
+    sees: "Each thing you do is published as you do it, and the app says so before you start. If you choose to press “Publish” instead, the app lists each file, says that publishing is permanent, and asks before it does anything.",
     keys: [
       {
         key: "none",

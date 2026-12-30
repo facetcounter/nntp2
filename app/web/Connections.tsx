@@ -9,7 +9,7 @@ import { GhostMark } from "./Ghost.tsx";
 import { Known, TrustForm } from "./ConnectionDetails.tsx";
 import { ChangeAddress } from "./Follow.tsx";
 import { connectionName } from "./names.ts";
-import { useConnections, useConnectionsBusy, useDisconnect } from "./queries.ts";
+import { useConnections, useConnectionsChanging, useDisconnect } from "./queries.ts";
 import { Troubleshoot } from "./Troubleshoot.tsx";
 import { ChooseTrust } from "./Trust.tsx";
 import { useAddConnection } from "./useAddConnection.ts";
@@ -171,7 +171,7 @@ export function ConnectionDialog(props: {
   const { connection, profile } = c;
   const [asking, setAsking] = useState(start === "remove");
   const disconnect = useDisconnect();
-  const busy = useConnectionsBusy();
+  const busy = useConnectionsChanging();
   const name = connectionName(c);
   // The dialog closes at once, and `Operations` shows how it is going and any error.
   const remove = () => {

@@ -8,7 +8,7 @@ arrives, and the title of the tab counts what is new. Until now the user
 learned of it only by looking at the page, so a tab in the background said
 nothing.
 
-This does not wait for fetch-on-a-timer, and is built beside it: an alert
+This does not wait for [fetch-on-a-timer](fetch-on-a-timer.md), and is built beside it: an alert
 follows any fetch that ends while the page is hidden, whatever started it.
 Until the timer is merged that is a fetch the user pressed before they looked
 away, so alerts are of little use without it.
@@ -137,8 +137,9 @@ differs, or was left open:
 6. The section shows once the user is set up, since nothing is fetched before.
 7. The page that is open has no dot, so the title does not count what a fetch
    brings to it, also when its tab is in the background. An alert still says it.
-   `useSeen` also keeps at once that this page was opened, though nobody looked, so
-   there is no dot later either. With alerts off, nothing outside the page says
+   `useSeen` keeps that it was seen only once the user does something in the page
+   again. If the page is closed or loaded again before that, and another tab of
+   the app is open then, there is a dot. With alerts off, nothing outside the page says
    that something came to it.
 8. It was tried in Chrome with no window, with two users whose repositories were on one
    computer. There the sound was measured and not heard. The walkthrough and `npm run check` were not run, and

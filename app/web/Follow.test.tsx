@@ -6,7 +6,7 @@ import { ConnectionsBar } from "./Connections.tsx";
 import { ConnectionsPage } from "./ConnectionsPage.tsx";
 import { Moved } from "./Follow.tsx";
 import { FetchBar } from "./Fetch.tsx";
-import { BRIAN, connection, connections, PHIL, serve, show, TUESDAY, filterOf } from "./testing.tsx";
+import { BRIAN, connection, connections, PHIL, serve, show, tick, TUESDAY, filterOf } from "./testing.tsx";
 import { seeConnection } from "./usePage.ts";
 
 vi.mock("./api.ts");
@@ -135,7 +135,7 @@ const Page = () => (
   </main>
 );
 
-test('the line over the feed goes with "Not now", and is back after the next fetch', async () => {
+test('the line over the feed goes with "Not now", and is back once another has moved', async () => {
   serve({ connections: connections([brian, moved]) });
   const first = show(<Page />);
   expect(within(await screen.findByTestId("moved")).getByText(/^phil has moved, and will stop/)).toBeDefined();
@@ -149,6 +149,19 @@ test('the line over the feed goes with "Not now", and is back after the next fet
   again.unmount();
 
   serve({ connections: connections([brian, { ...moved, fetchedAt: TUESDAY }]) });
+  const fetched = show(<Page />);
+  await waitFor(() => expect(api.connections).toHaveBeenCalledTimes(3));
+  await tick();
+  expect(screen.queryByTestId("moved"), "nor does a fetch").toBeNull();
+  fetched.unmount();
+
+  serve({ connections: connections([{ ...brian, moved: "https://example.com/b" }, moved]) });
+  const both = show(<Page />);
+  expect((await screen.findByTestId("moved")).textContent).toMatch(/^brian and phil have moved/);
+  both.unmount();
+
+  localStorage.clear();
+  serve({ connections: connections([brian, moved]) });
   const { user } = show(<Page />);
   await screen.findByTestId("moved");
   answer();

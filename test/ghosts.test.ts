@@ -23,7 +23,7 @@ import type { Feed } from "../src/views.ts";
 import { git, publishedUser, type RemoteUser, running, tempDir } from "./helpers.ts";
 import { allowPaths, follow, line, outline, publish, push, refOf, run, three, write } from "./ghosthelpers.ts";
 
-test("the number is what the last fetch brought, and a fetch that brings none empties the ghost", async () => {
+test("the number is of the last fetch that brought something, and one that brings no answer empties the ghost", async () => {
   const { phil, brian, pull, mark, philCopy } = await three();
   assert.equal(await mark(), undefined, "Phil answers nobody");
   const post = await publish(brian, "Lunch on Friday?");
@@ -31,6 +31,16 @@ test("the number is what the last fetch brought, and a fetch that brings none em
   await publish(phil, "👍", undefined, { type: REACTION_TYPE, refs: [{ author: post.key.author, id: post.key.id }] });
   await pull();
   assert.equal(await mark(), 1, "two answers to one person");
+  await pull();
+  assert.equal(await mark(), 1, "a fetch that brings nothing leaves it");
+  const own = path.join(phil.work, phil.identity.publicKey);
+  fs.writeFileSync(path.join(own, "private-memory.txt"), "sealed anew");
+  fs.writeFileSync(path.join(phil.work, "README.md"), "hello");
+  push(phil);
+  await pull();
+  assert.equal(git(philCopy, "log", "-1", "--format=%H"), git(phil.work, "log", "-1", "--format=%H"));
+  assert.equal(await mark(), 1, "their memory and what is no content are nothing");
+  await publish(phil, "An answer to nobody.");
   await pull();
   assert.equal(await mark(), 0);
 
@@ -52,7 +62,7 @@ test("the number is what the last fetch brought, and a fetch that brings none em
   git(phil.work, "commit", "-qm", "all of it");
   git(phil.work, "push", "-qf", "origin", "again:main");
   await pull();
-  assert.equal(await mark(), 0);
+  assert.equal(await mark(), 1, "the same content brings nothing");
   assert.equal(git(philCopy, "rev-list", "--count", "HEAD").trim(), "1");
 });
 
@@ -96,6 +106,9 @@ test("a copy that was just made counts all of it, and before-fetch is in the cop
   assert.equal(await mark(), 1);
   const refs = (dir: string) => git(dir, "for-each-ref", "--format=%(refname)", "refs/nntp2");
   assert.doesNotMatch(refs(philCopy), /before-fetch/);
+  await pull();
+  assert.equal(await mark(), 1, "nothing came since the copy was made");
+  await publish(phil, "Hello.");
   await pull();
   assert.equal(await mark(), 0);
   assert.match(refs(philCopy), /before-fetch/);
@@ -542,6 +555,7 @@ test("the command marks a connection that answers ghosts, and what a ghost wrote
     return stdout;
   };
   assert.match(nntp2("feed", "show"), /^phil 👻 1 {2}/m);
+  await publish(phil, "Phil's own post");
   await pull();
   assert.match(nntp2("feed", "show"), /^phil 👻 {2}/m);
 

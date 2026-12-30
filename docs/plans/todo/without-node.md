@@ -9,7 +9,8 @@ first piece: reading needs no key and little of git.
 
 27 of the 77 files in `src/` import a Node module. Most take only
 `node:path` and `node:fs/promises`. `src/git.ts` is the hard part: it
-exports 69 functions, and 20 files use it.
+exports 69 functions, and 20 files use it. [without-git](without-git.md) is
+about that part.
 
 ## Open questions
 

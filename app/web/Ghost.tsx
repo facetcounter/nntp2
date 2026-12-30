@@ -17,10 +17,10 @@ function GhostIcon() {
   );
 }
 
-/** What the ghost beside a connection's name says. `latest` is how many people they answered in the last fetch. */
+/** What the ghost beside a connection's name says. `latest` is how many people they answered in the last fetch that brought something from them. */
 export function ghostMarkLabel(who: string, latest: number): string {
   if (latest === 0) return `${who} answers people you do not follow`;
-  return `${who} answered ${latest === 1 ? "1 person" : `${latest} people`} you do not follow in the last fetch`;
+  return `${who} answered ${latest === 1 ? "1 person" : `${latest} people`} you do not follow in the last fetch that brought something`;
 }
 
 /** How many ghosts the list under a ghost shows. The page has them all. */
@@ -28,7 +28,7 @@ export const LISTED = 4;
 
 /**
  * Beside the name of a connection who answers people you do not follow, in the
- * left column: a ghost with how many of them the last fetch answered, if any.
+ * left column: a ghost with how many of them they answered in the last fetch that brought something, if any.
  * It opens a list of the first few of those people, under a link to all of them.
  */
 export function GhostMark({ publicKey, name }: { publicKey: string; name: string | undefined }) {

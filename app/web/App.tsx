@@ -39,6 +39,7 @@ import {
   useSearchWords,
 } from "./usePage.ts";
 import { type Place, usePlace } from "./usePlace.ts";
+import { useFetchTimer } from "./useFetchTimer.ts";
 import { useHeight } from "./useHeight.ts";
 import { useSeen } from "./useMarks.ts";
 import { useKeepInStep } from "./useStored.ts";
@@ -71,6 +72,7 @@ export function App() {
   const eventTag = useEventTag();
   useTheme();
   useKeepInStep();
+  useFetchTimer();
   // Nothing but the setup steps and the preferences works before the steps are done.
   useEffect(() => {
     if (status !== undefined && !ready && page === "feed") location.replace(PAGES.profile);

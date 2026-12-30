@@ -1,6 +1,8 @@
 /** Who the user is: the key, the handle and the bio, and how far setting them up has got. */
+import { startAtOnce } from "../own/choice.ts";
 import { createKeyFile } from "../own/keyfile.ts";
-import { updateOwnProfile } from "../own/profile.ts";
+import { changing } from "../own/lock.ts";
+import { readOwnProfile, updateOwnProfile } from "../own/profile.ts";
 import type { Status } from "../views.ts";
 import { nothing, stringField } from "./input.ts";
 import { defineVerb, identityOf, Refused, refusing, SETUP, statusOf } from "./verb.ts";
@@ -43,7 +45,12 @@ export const identitySet = defineVerb<{ handle?: string; bio?: string }, Status>
   },
   async run(paths, change) {
     const identity = await identityOf(paths);
-    await refusing(updateOwnProfile(paths.meDir, identity, change));
+    // In one change, so that nobody has a profile and not what they start at.
+    await changing(paths.meDir, async () => {
+      const isNew = (await refusing(readOwnProfile(paths.meDir, identity.publicKey))) === undefined;
+      await refusing(updateOwnProfile(paths.meDir, identity, change));
+      if (isNew) await startAtOnce(paths.meDir);
+    });
     return statusOf(paths);
   },
 });

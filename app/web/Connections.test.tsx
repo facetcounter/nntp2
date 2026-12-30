@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import type { Connections, FoundConnections } from "../types.ts";
 import { CONNECTION_PUBLIC, TRUST_PUBLIC } from "../../src/privacy.ts";
@@ -6,7 +6,7 @@ import { api } from "./api.ts";
 import { AddConnection, ConnectionsBar } from "./Connections.tsx";
 import { day } from "./common.tsx";
 import { answersInWords } from "./GhostPage.tsx";
-import { BRIAN, connection, connections, filterOf, ME, PHIL, serve, show, isBusy } from "./testing.tsx";
+import { BRIAN, connection, connections, filterOf, ME, PHIL, serve, show, isBusy, tick } from "./testing.tsx";
 import { ADD_CONNECTION, testConnection } from "./usePage.ts";
 
 vi.mock("./api.ts");
@@ -194,6 +194,26 @@ describe("the details", () => {
     expect(button("Remove and publish").disabled).toBe(true);
     answer.reject(new Error("refused"));
     await waitFor(() => expect(button("Remove and publish").disabled).toBe(false));
+  });
+
+  test("one can be removed while a fetch runs, and goes once that is over", async () => {
+    const { user } = await draw(connections([brian]));
+    const fetched = Promise.withResolvers<Connections>();
+    vi.mocked(api.refresh).mockReturnValue(fetched.promise);
+    vi.mocked(api.disconnect).mockClear().mockResolvedValue(connections());
+    await user.click(button("Details of brian"));
+    await user.click(button("Remove"));
+    // As the timer does, with the question open.
+    act(() => button("Fetch").click());
+    await waitFor(() => expect(api.refresh).toHaveBeenCalled());
+    await tick();
+    expect(button("Remove and publish").disabled).toBe(false);
+    await user.click(button("Remove and publish"));
+    await tick();
+    expect(api.disconnect).not.toHaveBeenCalled();
+    fetched.resolve(connections([brian]));
+    await waitFor(() => expect(api.disconnect).toHaveBeenCalledOnce());
+    expect(vi.mocked(api.disconnect).mock.calls[0]![0]).toBe(BRIAN);
   });
 
   test("a removal that is refused leaves the connection and says nothing was removed", async () => {

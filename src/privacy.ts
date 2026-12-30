@@ -74,12 +74,25 @@ export const DISCARD_UNSURE =
   "An earlier publish of these failed, and may have arrived all the same. This is looked up first. What did arrive " +
   "stays published, and you get it back as it was sent.";
 
+const AT_ONCE_TIMES =
+  "The time of each thing you do can be seen by anyone, also for private posts. Two people who write to each other " +
+  "privately, minutes apart, can be seen to be talking.";
+
+/**
+ * Shown beside the button that makes and publishes the first profile: whoever is new starts with publishing at once,
+ * and is not asked. `change` says where to choose otherwise.
+ */
+export const startsAtOnce = (change: string): readonly string[] => [
+  "After this, everything you do here is published at once, without asking: posts, replies, reactions, edits and " +
+    `removals. Publishing is permanent. ${change}`,
+  AT_ONCE_TIMES,
+];
+
 /** Shown before the user chooses to publish at once, which is their yes to every publish after it. */
 export const AT_ONCE_NOTES: readonly string[] = [
   "From now on, everything you do here is published at once: posts, replies, reactions, edits and removals. " +
     "You will not be asked again.",
-  "The time of each thing you do can be seen by anyone, also for private posts. Two people who write to each other " +
-    "privately, minutes apart, can be seen to be talking.",
+  AT_ONCE_TIMES,
 ];
 
 /** Shown the first time the user acknowledges something. `author` is what they call its author. */

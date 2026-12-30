@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
@@ -350,4 +350,17 @@ describe("once you are", () => {
     await open();
     expect(screen.queryByText(/^branch/)).toBeNull();
   });
+});
+
+test("fetches by itself while the page is open and at once is chosen", async () => {
+  vi.useFakeTimers();
+  try {
+    serve({ status: status({ publishes: "at-once" }) });
+    vi.mocked(api.refresh).mockClear().mockResolvedValue(connections());
+    show(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(api.refresh).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

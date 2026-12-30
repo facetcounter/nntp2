@@ -11,6 +11,7 @@ import { Button } from "./ui/Button.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Meta } from "./ui/Meta.tsx";
+import { Notice } from "./ui/Notice.tsx";
 import { Status } from "./ui/Status.tsx";
 
 /** What is at the foot of the left column, and under a step of setting up. */
@@ -21,7 +22,11 @@ export function Update() {
   const update = useUpdateApp();
   const again = useRestartApp();
   const restart = useRestart(update.data ?? again.data);
-  const [open, setOpen] = useState(false);
+  // What a dialog asks about: a restart, or an update to what was known when it opened, and not to a copy that follows.
+  // A check on the side can find a newer version meanwhile, and the user gets only what they saw. The server refuses
+  // once that is not the newest known.
+  const [asked, setAsked] = useState<"restart" | AppState>();
+  const open = asked !== undefined;
   const said = useRef<HTMLDivElement>(null);
   // While it restarts there is no button here, and what it says stays.
   useFocusAfter(`${restart} ${open}`, () => said.current?.focus());
@@ -31,7 +36,8 @@ export function Update() {
   // Whoever works on nntp2 in this copy gets new code in their own way, so nothing is offered.
   const target = stale || state?.apart ? undefined : state?.target;
   const blocked = stale ? server.blocked?.why : state?.blocked;
-  const close = () => setOpen(false);
+  const close = () => setAsked(undefined);
+  const shown = asked === "restart" ? undefined : asked;
   return (
     <section className="update" aria-label="Version" data-testid="update">
       <div role="status" ref={said} tabIndex={-1}>
@@ -56,9 +62,9 @@ export function Update() {
       </div>
       {restart === "no" &&
         (stale ? (
-          <Act onClick={() => setOpen(true)}>{blocked === undefined ? "Restart" : "How to restart"}</Act>
+          <Act onClick={() => setAsked("restart")}>{blocked === undefined ? "Restart" : "How to restart"}</Act>
         ) : target !== undefined ? (
-          <Act onClick={() => setOpen(true)}>{blocked === undefined ? "Update" : "How to update"}</Act>
+          <Act onClick={() => setAsked(state)}>{blocked === undefined ? "Update" : "How to update"}</Act>
         ) : (
           <Act onClick={() => check.mutate()} busy={check.isPending} waiting="Checking…">
             Check for updates
@@ -67,7 +73,7 @@ export function Update() {
       <ErrorText error={check.error} />
       {/* The dialog shows these while it is open. */}
       {!open && <ErrorText error={update.error ?? again.error} />}
-      {open && stale && (
+      {asked === "restart" && stale && (
         <Ask
           title={blocked === undefined ? "Restart nntp2" : "How to restart nntp2"}
           blocked={blocked}
@@ -88,17 +94,17 @@ export function Update() {
           <p>The code of nntp2 on this computer is not what the app started with. A restart has the app run it.</p>
         </Ask>
       )}
-      {open && target !== undefined && state !== undefined && (
+      {shown?.target !== undefined && (
         <Ask
-          title={blocked === undefined ? "Update nntp2" : "How to update nntp2"}
-          blocked={blocked}
-          commands={state.commands}
-          shell={state.shell}
+          title={shown.blocked === undefined ? "Update nntp2" : "How to update nntp2"}
+          blocked={shown.blocked}
+          commands={shown.commands}
+          shell={shown.shell}
           error={update.error}
           onClose={close}
           button={
             <Button
-              onClick={() => update.mutate(target, { onSuccess: close })}
+              onClick={() => update.mutate(shown.target!, { onSuccess: close })}
               busy={update.isPending}
               waiting="Updating…"
             >
@@ -106,7 +112,11 @@ export function Update() {
             </Button>
           }
         >
-          <WhatIsNew state={state} />
+          <WhatIsNew state={shown} />
+          <Notice>
+            {state?.target !== shown.target &&
+              "Something newer has come out since you opened this. Close it and open it again to see what that changes."}
+          </Notice>
         </Ask>
       )}
     </section>
