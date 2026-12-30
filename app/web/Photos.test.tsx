@@ -37,7 +37,7 @@ beforeEach(() => serve({ feed: photos(loaves, rack, mine) }));
 test("each photo is a card with who and when, the picture, its heart and its caption, in the order given", async () => {
   show(<Photos filter={filterOf()} tag={undefined} />);
   await screen.findAllByTestId("photo");
-  expect(screen.getByRole("heading", { level: 2, name: "Photos" })).toBeDefined();
+  expect(screen.getByRole("heading", { level: 2, name: "Photo feed" })).toBeDefined();
   expect(cards().map((card) => within(card).getByRole("img").getAttribute("src"))).toEqual(
     [PHIL, BRIAN, ME].map((author) => `/api/file/get/${author}/${FILE}`),
   );

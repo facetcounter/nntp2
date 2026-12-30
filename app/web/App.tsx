@@ -24,7 +24,7 @@ import { Branch, PublishBar } from "./Publish.tsx";
 import { PullToFetch } from "./PullToFetch.tsx";
 import { useFeed, useGroups, useServer, useStatus } from "./queries.ts";
 import { SearchBox, SearchPage } from "./Search.tsx";
-import { Tabs } from "./Tabs.tsx";
+import { CloseSettings, Tabs } from "./Tabs.tsx";
 import { TagPage } from "./TagPage.tsx";
 import { TagsPage } from "./TagsPage.tsx";
 import { Update } from "./Update.tsx";
@@ -220,7 +220,7 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
       <div className="column">
         <div className="bar" ref={useHeight("--bar")}>
           <PublishBar />
-          <Tabs page={page} />
+          {page === "preferences" ? <CloseSettings /> : <Tabs page={page} />}
         </div>
         {/* Hidden and not taken out, so that a post being written is still there after a look at another page. */}
         <main hidden={page !== "feed"} tabIndex={-1}>

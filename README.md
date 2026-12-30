@@ -2159,7 +2159,8 @@ The page has three parts:
    "Settings" has the choice.
 3. **The main column** has publishing at its top, then the tabs, and under them
    the page that is open. In a window with room for two columns, publishing and
-   the tabs stay in view while the page scrolls.
+   the tabs stay in view while the page scrolls. While "Settings" is open,
+   "Close settings" is in the place of the tabs, and goes back to the page before.
 
    The first line of the column is about publishing. It has the branch you
    publish to, when it is not the default one, and how much is not published,
@@ -2196,7 +2197,7 @@ The page has three parts:
    Nothing is published or fetched by a timer. Several things done close
    together share a publish.
 
-   The tabs are "Posts", "Votes", "Messages", "Photos", "Offers" and "Events".
+   The tabs are "Posts", "Votes", "Messages", "Photo feed", "Offers" and "Events".
    The page of connections opens from the heading "Connections" above the
    list of them, and has a tab at the end of the row only while it is open.
    The open one is bold, and joined to the page under it. In a
@@ -2416,14 +2417,14 @@ The page of a search:
    marked. A tag adds itself to the search.
 4. Pressing a result opens the item where it lives, scrolled to and with a line
    at its left: a post or a reply in its thread, a vote under "Votes", a
-   photo under "Photos", an offer or a reply to one under "Offers", also when
+   photo under "Photo feed", an offer or a reply to one under "Offers", also when
    it has ended, an event or a reply to one under "Events", also when it is
    past, and a message in its group. A link to an item in a post does the same. When nothing
    here has the item, the page says "This is not here".
 5. Clearing the box goes back to where you were before the search. The words are
    in the address, so the back button and a reload keep them.
 
-The page of photos, which the tab "Photos" opens:
+The page of photos, which the tab "Photo feed" opens:
 
 1. At its top is the box for a new photo. "Choose a photo" takes a JPEG, PNG,
    GIF or WebP file. The picture then shows under a square, with what falls
@@ -2532,7 +2533,8 @@ The page of messages:
    with a link to the group, and the message goes there. "Send" runs the same
    code as `nntp2 message create`, and opens the group.
 3. A group has its messages with the oldest at the top, and a box for the next
-   one under them. Before your first message in a group that someone else
+   one under them. Yours are at the right, and those of the others at the left.
+   Before your first message in a group that someone else
    started, the app asks, and says what a message does not protect and what
    everyone in the group learns. Yours have "Edit" and "Remove", and "Not published yet"
    until you publish. What you type in a group stays there while you look at

@@ -118,7 +118,11 @@ const lineFor = ({ publicKey, location }: PersonView): string =>
 function Entry({ message, children }: { message: MessageView; children: React.ReactNode }) {
   const { opened, spot } = useOpened<HTMLDivElement>(message.key);
   return (
-    <li data-testid="message">
+    <li
+      data-testid="message"
+      // A change of the title is a line about the group, and at no side.
+      className={message.groupTitle !== undefined ? undefined : message.mine ? "said by-me" : "said"}
+    >
       <div ref={spot} tabIndex={-1} aria-current={opened ? "true" : undefined}>
         {children}
       </div>
@@ -148,11 +152,15 @@ function Sent(props: { message: MessageView; name: string | undefined; actions: 
 function Message({ message, name }: { message: MessageView; name: string | undefined }) {
   return (
     <>
-      <Meta>
-        <strong>{message.mine ? "You" : name}</strong> · <Time at={message.created} />
-        {message.edited && " · edited"}
-        {message.unpublished && " · Not published yet"}
-      </Meta>
+      <div className="title-line">
+        <strong>{message.mine ? "You" : name}</strong>
+        <Meta>
+          {/* The time is last, so that every one of them is at the edge. */}
+          {message.unpublished && "Not published yet · "}
+          {message.edited && "edited · "}
+          <Time at={message.created} />
+        </Meta>
+      </div>
       {/* No author: a message has no images, so each shows as what it is said to show. */}
       <Markdown text={message.text} />
     </>

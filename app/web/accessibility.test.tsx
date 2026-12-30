@@ -350,7 +350,7 @@ test("the photos: a card with hearts, one of your own, the box with a picture ch
     feed: { ...feed(), photos: [loaves, photo(ME, "mine")] },
   });
   const { user, container } = show(<App />);
-  await screen.findByRole("heading", { name: "Photos" });
+  await screen.findByRole("heading", { name: "Photo feed" });
   expect(await screen.findAllByTestId("photo")).toHaveLength(2);
   await expectAccessible(container);
 

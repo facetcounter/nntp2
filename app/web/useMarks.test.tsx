@@ -54,7 +54,7 @@ const tabs = () =>
     .map((a) => a.textContent);
 const tab = (name: string) => within(screen.getByRole("navigation", { name: /^Posts/ })).getByRole("link", { name });
 const sets = () => vi.mocked(api.setMemory).mock.calls.map(([request]) => request);
-const PLAIN = ["Posts", "Votes", "Messages", "Photos", "Offers", "Events"];
+const PLAIN = ["Posts", "Votes", "Messages", "Photo feed", "Offers", "Events"];
 
 test("a tab with something new is named so, and the page that is open is seen at once", async () => {
   await open(PAGES.votes);
@@ -126,6 +126,6 @@ test("a mark that could not be taken away is back once the tab closes, and it sa
   await screen.findByText("The disk is full.");
   await tick();
   expect(sets(), "it is not tried again and again").toHaveLength(1);
-  await user.click(tab("Photos"));
+  await user.click(tab("Photo feed"));
   expect(tab("Posts, new")).toBeDefined();
 });

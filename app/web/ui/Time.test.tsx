@@ -17,6 +17,14 @@ test("today shows the time alone, with no seconds", () => {
   expect(text).not.toContain("7");
 });
 
+test("less than a day ago shows the time alone, also when that was yesterday", () => {
+  const text = shortTime(at("2026-12-06T18:05:33"), now);
+  expect(text).toContain("05");
+  expect(text).not.toContain("6,");
+  expect(text).not.toContain("Dec");
+  expect(shortTime(at("2026-12-08T10:05:33"), now), "tomorrow is not less than a day ago").toContain("8");
+});
+
 test("another day shows the day, and another year the year", () => {
   const yesterday = shortTime(at("2026-12-06T10:05:33"), now);
   expect(yesterday).toContain("6");

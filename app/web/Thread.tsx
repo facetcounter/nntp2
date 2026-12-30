@@ -144,28 +144,50 @@ export function Item(props: {
   toVersion?: number | undefined;
   parentVersion?: number | undefined;
   motion?: MotionView | undefined;
-  /** What it is, before who wrote it. */
+  /** What it is: under the title, or before who wrote it when there is none. */
   lead?: React.ReactNode;
 }) {
   const { item, toVersion, parentVersion, motion, lead } = props;
   const readers = whoCanRead(item);
   const toEarlier = toVersion !== undefined && parentVersion !== undefined && toVersion < parentVersion;
+  const byline = (
+    <>
+      {item.ghost ? <GhostAuthor item={item} /> : <Author name={item.name} publicKey={item.author} />} ·{" "}
+      <Time at={item.created} />
+      {item.edited && " · edited"}
+      {toVersion !== undefined && (toEarlier ? " · to an earlier version" : ` · to version ${toVersion}`)}
+    </>
+  );
+  const privacy = readers !== undefined && (
+    <>
+      <strong>Private.</strong> {readers}
+    </>
+  );
   return (
     <div className={item.ghost ? "item by-ghost" : "item"}>
-      <Meta>
-        {lead}
-        {item.ghost ? <GhostAuthor item={item} /> : <Author name={item.name} publicKey={item.author} />} ·{" "}
-        <Time at={item.created} />
-        {item.edited && " · edited"}
-        {toVersion !== undefined && (toEarlier ? " · to an earlier version" : ` · to version ${toVersion}`)}
-        {readers !== undefined && (
-          <>
-            {" · "}
-            <strong>Private.</strong> {readers}
-          </>
-        )}
-      </Meta>
-      {item.title !== undefined && <h3>{item.title}</h3>}
+      {item.title === undefined ? (
+        <Meta>
+          {lead}
+          {lead !== undefined && " · "}
+          {byline}
+          {privacy && " · "}
+          {privacy}
+        </Meta>
+      ) : (
+        <>
+          <div className="title-line">
+            <h3>{item.title}</h3>
+            <Meta>{byline}</Meta>
+          </div>
+          {(lead !== undefined || privacy) && (
+            <Meta>
+              {lead}
+              {lead !== undefined && privacy && " · "}
+              {privacy}
+            </Meta>
+          )}
+        </>
+      )}
       {motion !== undefined ? (
         <Motion motion={motion} />
       ) : item.text !== undefined ? (

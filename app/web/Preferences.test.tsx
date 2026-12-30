@@ -79,16 +79,16 @@ test("it says what is wrong with the private memory, and a change asks before th
   expect(vi.mocked(api.setMemory).mock.lastCall![0].confirm).toBe(true);
 });
 
-test("a post being written is still there after a look at the page, and the feed opens again from the header", async () => {
+test("a post being written is still there after a look at the page, and closing it opens the feed again", async () => {
   serve();
   const { user } = show(<App />);
   await user.type(await screen.findByRole("textbox", { name: "Post" }), "Half a thou");
   await user.click(link("Settings"));
   await screen.findByRole("heading", { name: "Settings" });
   expect(screen.queryByRole("textbox", { name: "Post" })).toBeNull();
-  await user.click(link("Posts"));
+  await user.click(link("Close settings"));
   expect((await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Post" })).value).toBe("Half a thou");
-  expect(document.activeElement, "the link is still there, so the focus stays on it").toBe(link("Posts"));
+  expect(document.activeElement, "the link that closed it is gone").toBe(screen.getByRole("main"));
 });
 
 test("it opens before the user is set up, without what belongs to an identity, and leads back to the step", async () => {
