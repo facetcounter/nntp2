@@ -19,8 +19,8 @@ import { refField } from "../src/verbs/input.ts";
 import { offerCreate } from "../src/verbs/offer.ts";
 import { photoCreate } from "../src/verbs/photo.ts";
 import { postCreate } from "../src/verbs/post.ts";
-import { methodOf, NotFound, type Paths, Refused } from "../src/verbs/verb.ts";
-import { appState } from "../src/update.ts";
+import { methodOf, NotFound, type Paths, Refused, refusing } from "../src/verbs/verb.ts";
+import { appState, prepareRestart, UpdateError, whyNoRestart } from "../src/update.ts";
 import type { GhostProgress, ServerState } from "../src/views.ts";
 
 export type { Paths };
@@ -33,8 +33,8 @@ export interface Running {
   readonly startedAt: string;
   /** The commit it started from. Absent when the code is not in a git repository. */
   readonly commit?: string;
-  /** Puts `commit` in place, which is prepared, and starts again from it. */
-  restart(commit: string): void;
+  /** Puts `commit` in place, which is prepared, and starts again from it. Without one, starts again from what is on disk. */
+  restart(commit?: string): void;
 }
 
 /** The servers that are getting an update, or restarting into one. */
@@ -84,9 +84,13 @@ async function answer(
   app: Running,
 ): Promise<void> {
   const method = req.method ?? "GET";
-  // These four are not verbs: they are about this process, and a command is a process of its own.
+  // These five are not verbs: they are about this process, and a command is a process of its own.
   if (method === "GET" && pathname === "/api/server") {
     send(res, 200, serverState(app));
+    return;
+  }
+  if (method === "POST" && pathname === "/api/server/restart") {
+    await startAgain(res, app);
     return;
   }
   if (method === "GET" && pathname === "/api/ghost/progress") {
@@ -128,7 +132,20 @@ async function answer(
 }
 
 function serverState({ root, startedAt, commit }: Running): ServerState {
-  return { startedAt, stale: commit !== undefined && commitAt(root, "HEAD")?.commit !== commit };
+  if (commit === undefined || commitAt(root, "HEAD")?.commit === commit) return { startedAt, stale: false };
+  const blocked = whyNoRestart(root, commit);
+  return { startedAt, stale: true, ...(blocked === undefined ? {} : { blocked }) };
+}
+
+/** Starts the server again when the code changed under it. Sends the state from before that, as `update` does. */
+async function startAgain(res: ServerResponse, app: Running): Promise<void> {
+  const { root, commit } = app;
+  const state = serverState(app);
+  if (commit === undefined || !state.stale) throw new Refused("the app runs the code that is on disk already");
+  await thenRestart(res, app, undefined, async () => {
+    await refusing(prepareRestart(root, commit, process.env), UpdateError);
+    return state;
+  });
 }
 
 /**
@@ -137,19 +154,31 @@ function serverState({ root, startedAt, commit }: Running): ServerState {
  * one before the update.
  */
 async function update(res: ServerResponse, paths: Paths, input: { commit: string }, app: Running): Promise<void> {
-  if (updating.has(app)) throw new Refused("an update is running already");
+  await thenRestart(res, app, input.commit, async () => {
+    await prepareAppUpdate(paths, input);
+    return appState(app.root);
+  });
+}
+
+/** Sends what `prepare` returns, and restarts once that is sent. One at a time. */
+async function thenRestart(
+  res: ServerResponse,
+  app: Running,
+  commit: string | undefined,
+  prepare: () => Promise<unknown>,
+): Promise<void> {
+  if (updating.has(app)) throw new Refused("an update or a restart is running already");
   updating.add(app);
   let state;
   try {
-    await prepareAppUpdate(paths, input);
-    state = await appState(app.root);
+    state = await prepare();
   } catch (e) {
     updating.delete(app);
     throw e;
   }
   // `close` comes after the last byte, and also when the page went away without waiting for it.
-  if (res.destroyed) app.restart(input.commit);
-  else res.once("close", () => app.restart(input.commit));
+  if (res.destroyed) app.restart(commit);
+  else res.once("close", () => app.restart(commit));
   send(res, 200, state);
 }
 

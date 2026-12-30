@@ -767,6 +767,21 @@ export function useUpdateApp() {
   });
 }
 
+/** Starts the app again when its code changed under it. Its result is as for `useUpdateApp`. */
+export function useRestartApp() {
+  const client = useQueryClient();
+  const words: Words<string> = {
+    doing: "Getting ready to restart nntp2…",
+    failed: "Could not restart nntp2.",
+    done: "Restarting nntp2…",
+  };
+  return useMutation({
+    meta: { ...words },
+    mutationFn: async () => (await api.restart()).startedAt,
+    onError: () => client.invalidateQueries({ queryKey: SERVER }),
+  });
+}
+
 /** Whether a change to the connections is running. */
 export const useConnectionsBusy = () => useIsMutating({ mutationKey: CONNECTIONS }) > 0;
 

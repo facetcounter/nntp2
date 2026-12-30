@@ -65,7 +65,8 @@ does is in "The local app" in the [README](../../../README.md).
    update` therefore takes the whole hash from the page and refuses when it is
    no longer the newest one known. Never update as a side effect of anything
    else. Looking for a new version as the app opens or with a fetch is fine,
-   because it runs nothing.
+   because it runs nothing. `POST /api/server/restart` takes no commit: it runs
+   only what is on disk already, as `npm start` would. Never have it fetch or merge.
 6. Start the app again with `startEnv` from `src/config.ts`, and never with
    `process.env`, which holds the secrets from `.env` by then. One that is set
    wins over the file, so the app would keep an old token. Add only `PORT`, so
@@ -110,8 +111,9 @@ does is in "The local app" in the [README](../../../README.md).
    for their images: `WITH_IMAGES` in `app/api.ts` lists them. Keep the small limit on every other route.
 7. `POST /api/app/update` prepares the update, answers, and only then calls
    `restart`, which puts the new code in place and replaces the process. There
-   is no server left to answer after that, so it is the one route that sends
-   the state from before its change.
+   is no server left to answer after that, so it sends the state from before its
+   change. `POST /api/server/restart` does the same with the code that is on
+   disk, when that is not what the server started from.
 8. `restart` in `app/server.ts` closes Vite before anything else, since Vite
    would send the new front end to a page that still talks to the old server.
    It then waits for the requests that are not answered, so that a post being

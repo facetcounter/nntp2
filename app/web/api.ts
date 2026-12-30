@@ -309,4 +309,6 @@ export const api = {
   updateApp: (commit: string) => call<AppState>("POST", "app/update", { commit }),
   /** No verb: about the server that answers. */
   server: () => call<ServerState>("GET", "server"),
+  /** Starts the server again with the code that is on disk, once it has answered with the state from before that. */
+  restart: () => call<ServerState>("POST", "server/restart"),
 };

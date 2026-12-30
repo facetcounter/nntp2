@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { startCommand } from "../../src/shell.ts";
 import type { Status } from "../types.ts";
 import { ConnectionsBar } from "./Connections.tsx";
 import { ConnectionsPage } from "./ConnectionsPage.tsx";
@@ -22,7 +21,7 @@ import { UnusedBuckets } from "./ConnectPlace.tsx";
 import { Profile, Setup } from "./Profile.tsx";
 import { Branch, PublishBar } from "./Publish.tsx";
 import { PullToFetch } from "./PullToFetch.tsx";
-import { useFeed, useGroups, useServer, useStatus } from "./queries.ts";
+import { useFeed, useGroups, useStatus } from "./queries.ts";
 import { SearchBox, SearchPage } from "./Search.tsx";
 import { Tabs } from "./Tabs.tsx";
 import { TagPage } from "./TagPage.tsx";
@@ -46,7 +45,6 @@ import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Meta } from "./ui/Meta.tsx";
-import { Notice } from "./ui/Notice.tsx";
 import { PublicKey } from "./ui/PublicKey.tsx";
 import { Section } from "./ui/Section.tsx";
 
@@ -124,7 +122,6 @@ export function App() {
             </a>
           </div>
         </header>
-        <Stale />
       </div>
       <MemoryQuestion />
       {ready ? (
@@ -162,22 +159,6 @@ function NotHere() {
         <Meta>This is not here. It may be removed, not fetched yet, or from someone you have no connection to.</Meta>
       )}
     </Section>
-  );
-}
-
-/** Says to start the app again when its code changed under it: the page and the server may no longer agree. */
-function Stale() {
-  const { data: server } = useServer();
-  const { data: status } = useStatus();
-  return (
-    <Notice kind="waits">
-      {server?.stale && (
-        <>
-          The code of nntp2 has changed since this app started. Stop the app in its terminal, and run{" "}
-          <code>{startCommand(status?.shell ?? "sh")}</code> there.
-        </>
-      )}
-    </Notice>
   );
 }
 

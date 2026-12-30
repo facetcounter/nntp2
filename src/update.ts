@@ -25,7 +25,7 @@ import {
 } from "./git.ts";
 import { shellHere } from "./files.ts";
 import { installCommand, shellWord, startCommand } from "./shell.ts";
-import type { AppState } from "./views.ts";
+import type { AppState, ServerState } from "./views.ts";
 
 /** Why an update was refused or failed. The message says what to do, and nothing was changed. */
 export class UpdateError extends Error {}
@@ -113,10 +113,26 @@ function whyBlocked(
   return {};
 }
 
-/** The commands that do what an update from the app does. */
-function byHand(root: string): string[] {
+/** The commands that do what an update from the app does. Without `pull`, only what a restart does. */
+function byHand(root: string, pull = true): string[] {
   const shell = shellHere();
-  return [`cd ${shellWord(root, shell)}`, "git pull --ff-only", installCommand(shell), startCommand(shell)];
+  const get = pull ? ["git pull --ff-only"] : [];
+  return [`cd ${shellWord(root, shell)}`, ...get, installCommand(shell), startCommand(shell)];
+}
+
+/** What stops an app that started from the commit `from` from starting again with what is on disk, if anything does. */
+export function whyNoRestart(root: string, from: string): ServerState["blocked"] {
+  if (process.platform === "win32") {
+    return { why: "The app cannot restart itself on Windows. Stop the app first.", commands: byHand(root, false) };
+  }
+  const head = commitAt(root, "HEAD")?.commit;
+  if (head !== undefined && changedBetween(root, from, head).some(({ path }) => TOOLS.includes(path))) {
+    return {
+      why: "The code needs other tools now, which the app cannot install while it runs. Stop the app first.",
+      commands: byHand(root, false),
+    };
+  }
+  return undefined;
 }
 
 /**
@@ -186,12 +202,22 @@ async function refuseUnlessReady(root: string, commit: string): Promise<void> {
  */
 export async function prepareUpdate(root: string, commit: string, env: NodeJS.ProcessEnv): Promise<void> {
   await refuseUnlessReady(root, commit);
+  await stagePackages(root, needsPackages(root, commit), (file) => fileAt(root, commit, file)!, env);
+}
+
+/** Empties the staging directory, and if they are `needed` installs there the packages that the files `from` gives name. */
+async function stagePackages(
+  root: string,
+  needed: boolean,
+  from: (file: string) => Uint8Array,
+  env: NodeJS.ProcessEnv,
+): Promise<void> {
   const staging = path.join(root, STAGING);
   fs.rmSync(staging, { recursive: true, force: true, maxRetries: 5 });
-  if (!needsPackages(root, commit)) return;
+  if (!needed) return;
   try {
     fs.mkdirSync(staging);
-    for (const file of ["package.json", LOCK]) fs.writeFileSync(path.join(staging, file), fileAt(root, commit, file)!);
+    for (const file of ["package.json", LOCK]) fs.writeFileSync(path.join(staging, file), from(file));
     await npmCi(staging, env);
   } catch (e) {
     fs.rmSync(staging, { recursive: true, force: true, maxRetries: 5 });
@@ -202,38 +228,67 @@ export async function prepareUpdate(root: string, commit: string, env: NodeJS.Pr
 /** Puts the code of `commit` in place, with the packages that `prepareUpdate` installed for it. */
 export async function applyUpdate(root: string, commit: string): Promise<void> {
   await refuseUnlessReady(root, commit);
+  // The packages go first. If this stops half-way, the old commit is still checked out and the update still on offer.
+  const putBack = needsPackages(root, commit) ? switchPackages(root, fileAt(root, commit, LOCK)) : undefined;
+  try {
+    await fastForward(root, commit);
+  } catch (e) {
+    putBack?.();
+    throw new UpdateError(`could not put the new version in place: ${message(e)}`, { cause: e });
+  }
+  emptyStaging(root);
+}
+
+/** Puts the packages that are staged for `lock` in place of the old ones. Returns what undoes that. */
+function switchPackages(root: string, lock: Uint8Array | undefined): () => void {
   const staging = path.join(root, STAGING);
   const current = path.join(root, MODULES);
   const next = path.join(staging, MODULES);
   const old = path.join(staging, "old");
-  const packages = needsPackages(root, commit);
-  if (packages && !(fs.existsSync(next) && sameBytes(read(path.join(staging, LOCK)), fileAt(root, commit, LOCK)))) {
-    throw new UpdateError("what the new version needs is not installed. Update again.");
+  if (!(fs.existsSync(next) && sameBytes(read(path.join(staging, LOCK)), lock))) {
+    throw new UpdateError("what the new version needs is not installed. Try again.");
   }
-  // The packages go first. If this stops half-way, the old commit is still checked out and the update still on offer.
-  if (packages) {
-    fs.renameSync(current, old);
-    try {
-      fs.renameSync(next, current);
-    } catch (e) {
-      fs.renameSync(old, current);
-      throw e;
-    }
-  }
+  // There are none when the user deleted them.
+  const had = fs.existsSync(current);
+  if (had) fs.renameSync(current, old);
   try {
-    await fastForward(root, commit);
+    fs.renameSync(next, current);
   } catch (e) {
-    if (packages) {
-      fs.renameSync(current, next);
-      fs.renameSync(old, current);
-    }
-    throw new UpdateError(`could not put the new version in place: ${message(e)}`, { cause: e });
+    if (had) fs.renameSync(old, current);
+    throw e;
   }
+  return () => {
+    fs.renameSync(current, next);
+    if (had) fs.renameSync(old, current);
+  };
+}
+
+function emptyStaging(root: string): void {
   try {
-    fs.rmSync(staging, { recursive: true, force: true, maxRetries: 5 });
+    fs.rmSync(path.join(root, STAGING), { recursive: true, force: true, maxRetries: 5 });
   } catch {
-    // The update is done, and the next one empties it.
+    // What it was for is done, and the next one empties it.
   }
+}
+
+/** Whether the packages on disk may not be those that the code there needs: they were right for the commit `from`. */
+const lacksPackages = (root: string, from: string) => !sameBytes(fileAt(root, from, LOCK), read(path.join(root, LOCK)));
+
+/**
+ * Does what can fail before an app that started from the commit `from` starts
+ * again with what is on disk, while it still runs. It gets no code and runs
+ * nothing of git's that changes a file, so it works on any branch.
+ */
+export async function prepareRestart(root: string, from: string, env: NodeJS.ProcessEnv): Promise<void> {
+  const blocked = whyNoRestart(root, from);
+  if (blocked !== undefined) throw new UpdateError(blocked.why);
+  await stagePackages(root, lacksPackages(root, from), (file) => fs.readFileSync(path.join(root, file)), env);
+}
+
+/** Puts the packages that `prepareRestart` installed in place, if there are any. */
+export function applyRestart(root: string, from: string): void {
+  if (lacksPackages(root, from)) switchPackages(root, read(path.join(root, LOCK)));
+  emptyStaging(root);
 }
 
 /** Whether the packages that `commit` needs are not those of what is checked out. */

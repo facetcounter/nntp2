@@ -578,6 +578,42 @@ test("only this app's own page may call it", () => {
 });
 
 test(
+  "a restart is refused until the code changes under the server, and then answers first and restarts once",
+  notOnWindows("the app cannot restart itself on Windows"),
+  async () => {
+    const code = ownCode();
+    const from = git(code.root, "rev-parse", "HEAD").trim();
+    const restarts: (string | undefined)[] = [];
+    const meDir = emptyRepo();
+    const app = await serve(
+      { meDir, keyFile: path.join(meDir, "identity.key"), connectionsDir: tempDir("connections") },
+      running({ root: code.root, commit: from, restart: (to) => restarts.push(to) }),
+    );
+    const commit = (text: string, file: string) => {
+      fs.appendFileSync(path.join(code.root, file), text);
+      git(code.root, "commit", "-qam", text);
+    };
+    const ask = () => call(app.url, "POST", "/api/server/restart");
+    try {
+      assert.equal((await ask()).code, 400, "nothing changed");
+      // On a branch, and with a change that is not committed: neither is in the way, as they are of an update.
+      git(code.root, "checkout", "-q", "-b", "try-1");
+      commit("// new", "src/tags.ts");
+      fs.appendFileSync(path.join(code.root, "src/tags.ts"), "// newer");
+      const foreign = await fetch(`${app.url}/api/server/restart`, { method: "GET" });
+      assert.equal(foreign.status, 404, "only a POST restarts");
+      const both = await Promise.all([ask(), ask()]);
+      assert.deepEqual(both.map((a) => a.code).sort(), [200, 400], "one at a time");
+      assert.equal(both.find((a) => a.code === 200)!.json["stale"], true);
+      for (let i = 0; i < 100 && restarts.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+      assert.deepEqual(restarts, [undefined], "it is given no commit to put in place");
+    } finally {
+      app.close();
+    }
+  },
+);
+
+test(
   "an update answers first and restarts once, and not when it is refused",
   notOnWindows("the app cannot update itself on Windows"),
   async () => {
@@ -589,7 +625,7 @@ test(
     const restarts: string[] = [];
     const app = await serve(
       { meDir: user.me, keyFile: user.keyFile, connectionsDir: tempDir("connections") },
-      running({ root: code.root, commit: from, restart: (to) => restarts.push(to) }),
+      running({ root: code.root, commit: from, restart: (to) => restarts.push(to!) }),
     );
     const texts: string[] = [];
     const ask = async (method: string, route: string, body?: unknown) => {
@@ -711,6 +747,46 @@ test(
     }
     await new Promise((resolve) => server.once("exit", resolve));
     await assert.rejects(fetch(`${url}/`), "nothing is left behind on the port");
+  },
+);
+
+test(
+  "a restart has the running server run what is on disk, in the same process and on the same port",
+  notOnWindows("the app cannot restart itself on Windows"),
+  async () => {
+    const code = ownCode();
+    const port = anyPort();
+    const url = `http://127.0.0.1:${port}`;
+    const server = await start(code.root, port);
+    let printed = "";
+    for (const from of [server.stdout!, server.stderr!]) from.on("data", (d: Buffer) => (printed += d.toString()));
+    try {
+      const was = (await call(url, "GET", "/api/server")).json;
+      // In the server's own code, which only a new process reads.
+      const api = path.join(code.root, "app/api.ts");
+      const text = fs.readFileSync(api, "utf8");
+      fs.writeFileSync(
+        api,
+        text.replace("return { startedAt, stale: false };", "return { startedAt, stale: false, new: 1 };"),
+      );
+      git(code.root, "commit", "-qam", "New");
+      assert.equal((await call(url, "GET", "/api/server")).json["stale"], true);
+      const answer = await call(url, "POST", "/api/server/restart");
+      assert.equal(answer.code, 200, answer.text);
+      let now = was;
+      for (let i = 0; i < 300 && now["startedAt"] === was["startedAt"]; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        now = await call(url, "GET", "/api/server").then(
+          (a) => (a.code === 200 ? a.json : was),
+          () => was,
+        );
+      }
+      assert.deepEqual([now["stale"], now["new"]], [false, 1], printed);
+      assert.equal(server.exitCode, null, "the process that was started is the one that answers");
+      assert.doesNotMatch(printed, /could not/);
+    } finally {
+      server.kill();
+    }
   },
 );
 
