@@ -115,6 +115,10 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     and what Return and Escape do is read out. Press Escape, and then change
     the title with Return: each time the focus is on the heading again. In a
     group with a title, all of its people are read out under it, and once.
+29. On the Settings page tick "Alert me when a message, a reply or an invitation
+    arrives while the app is in the background", and refuse when the browser asks: the
+    line that the browser blocks alerts is read out, and the focus stays on the
+    box, which is off.
 
 With the keyboard, look for these:
 

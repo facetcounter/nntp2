@@ -28,6 +28,7 @@ import { Tabs } from "./Tabs.tsx";
 import { TagPage } from "./TagPage.tsx";
 import { TagsPage } from "./TagsPage.tsx";
 import { Update } from "./Update.tsx";
+import { useAlerts } from "./useAlerts.ts";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
 import {
   PAGES,
@@ -42,6 +43,7 @@ import { type Place, usePlace } from "./usePlace.ts";
 import { useHeight } from "./useHeight.ts";
 import { useSeen } from "./useMarks.ts";
 import { useKeepInStep } from "./useStored.ts";
+import { useTabTitle } from "./useTabTitle.ts";
 import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
 import { ErrorText } from "./ui/ErrorText.tsx";
@@ -188,6 +190,8 @@ const FILTERED: readonly Place["page"][] = ["feed", "votes", "photos", "offers",
 function Ready({ status, error, place }: { status: Status; error: Error | null; place: Place }) {
   const { page, group } = place;
   useSeen(page);
+  useTabTitle(page);
+  useAlerts();
   const ghosts = useGhostsPage();
   const words = useSearchWords();
   const tag = useOpenTag();
