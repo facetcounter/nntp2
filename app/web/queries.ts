@@ -13,7 +13,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import type {
   AppState,
   ChangedMemory,
@@ -40,6 +40,7 @@ import type { Look } from "./photoEffects.ts";
 import { isAfter, openedIn } from "./marks.ts";
 import type { Quiet, Words } from "./operations.ts";
 import { forgetKept, keptFor } from "./useKept.ts";
+import { useLatest } from "./useLatest.ts";
 import { TEST_PLACE } from "./usePage.ts";
 
 const STATUS = ["status"];
@@ -790,6 +791,49 @@ export function useFetching(): boolean {
   const connections = useIsMutating({ mutationKey: FETCH, exact: true });
   const groups = useIsMutating({ mutationKey: PULL_GROUPS });
   return connections + groups > 0;
+}
+
+/** What the page has of what other people wrote, and when they were fetched. Each is undefined until it was read. */
+export interface Had {
+  readonly connections: Connections | undefined;
+  readonly feed: Feed | undefined;
+  readonly groups: Groups | undefined;
+}
+
+/**
+ * Calls `then` once a fetch is over, whatever started it, and what it brought
+ * was read, with what the page had before it and has now. It listens to the
+ * caches and does not wait for React to draw: a browser holds the timers of a
+ * hidden tab back, and the state from before the fetch could be gone by then.
+ */
+export function useWhenFetched(then: (before: Had, now: Had) => void): void {
+  const client = useQueryClient();
+  const latest = useLatest(then);
+  useEffect(() => {
+    const has = (): Had => ({
+      connections: client.getQueryData<Connections>(CONNECTIONS),
+      feed: client.getQueryData<Feed>(FEED),
+      groups: client.getQueryData<Groups>(GROUPS),
+    });
+    let before: Had | undefined;
+    const look = () => {
+      const fetching =
+        client.isMutating({ mutationKey: FETCH, exact: true }) + client.isMutating({ mutationKey: PULL_GROUPS });
+      if (fetching > 0) {
+        before ??= has();
+        return;
+      }
+      if (before === undefined) return;
+      if (client.isFetching({ queryKey: FEED }) + client.isFetching({ queryKey: GROUPS }) > 0) return;
+      const had = before;
+      before = undefined;
+      latest.current(had, has());
+    };
+    const stops = [client.getMutationCache().subscribe(look), client.getQueryCache().subscribe(look)];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [client, latest]);
 }
 
 interface NewPost {

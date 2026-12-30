@@ -31,6 +31,8 @@ person can check.
    Announce nothing for a mark on a tab: `NewMark` puts ", new" in its name, and
    the foot of the left column says how the fetch went. Hide such text with the
    class `unseen`, so that it stays part of the name.
+   An alert of the computer's own says nothing that the page does not say too:
+   someone can have alerts off, or have a browser with none.
 5. Everything works with the keyboard alone. When a panel opens in the page
    the focus goes into it, and when it closes the focus goes back to the button
    that opened it: `usePanelFocus` in `app/web/focus.ts`. When that button is
