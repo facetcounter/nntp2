@@ -25,3 +25,9 @@ about an offer can only give its title.
    the offer in the box, in place of its title.
 5. Whether a public item may ever name a private one, for the people who can
    open it.
+6. The user asked on 2026-12-29 that anything can be linked from a message:
+   an item of any kind, public or private. Whether that changes what is
+   decided above, so that the author may put in a link to an item the other
+   person cannot open, who then gets the placeholder of question 2, or
+   whether the finder in a message offers only what the other person can
+   open.
