@@ -341,3 +341,10 @@ test("with no groups and no connections, it says what to do first", async () => 
   expect(await screen.findByText("No messages yet.")).toBeDefined();
   expect(screen.getByText(/^You need a connection to write to/)).toBeDefined();
 });
+
+test("your messages are at one side and those of the others at the other, with the name over each", async () => {
+  await open([CHAT], groupPage(CHAT.id));
+  await waitFor(() => expect(messages()).toHaveLength(2));
+  expect(messages().map((m) => m.className)).toEqual(["said", "said by-me"]);
+  expect(messages().map((m) => m.querySelector(".title-line > strong")!.textContent)).toEqual(["phil", "You"]);
+});

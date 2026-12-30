@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
+import { Act } from "./ui/Act.tsx";
 import { NewMark } from "./ui/NewMark.tsx";
 import { useMarks } from "./useMarks.ts";
-import { PAGES } from "./usePage.ts";
+import { PAGES, useBeforeSettings } from "./usePage.ts";
 import type { Place } from "./usePlace.ts";
 
 /**
@@ -14,7 +15,7 @@ const HOMES = [
   ["feed", "Posts"],
   ["votes", "Votes"],
   ["messages", "Messages"],
-  ["photos", "Photos"],
+  ["photos", "Photo feed"],
   ["offers", "Offers"],
   ["events", "Events"],
 ] as const;
@@ -40,8 +41,8 @@ export function Tabs({ page }: { page: Place["page"] }) {
             key={home}
             ref={page === home ? open : undefined}
             href={PAGES[home]}
-            // The page of photos has colours of its own, and so has its tab.
-            className={home === "photos" ? "photos-page" : undefined}
+            // The page of photos has colours of its own, and so has its tab while it is open.
+            className={home === "photos" && page === home ? "photos-page" : undefined}
             aria-current={page === home ? "page" : undefined}
           >
             {name}
@@ -49,6 +50,15 @@ export function Tabs({ page }: { page: Place["page"] }) {
           </a>
         ),
       )}
+    </nav>
+  );
+}
+
+/** In the place of the tabs while the settings are open: the way back to the page that was open before. */
+export function CloseSettings() {
+  return (
+    <nav className="close-settings" aria-label="Settings">
+      <Act href={useBeforeSettings()}>Close settings</Act>
     </nav>
   );
 }

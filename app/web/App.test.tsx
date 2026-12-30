@@ -225,13 +225,23 @@ describe("once you are", () => {
     const { user } = await open();
     const nav = within(screen.getByRole("navigation"));
     const links = nav.getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual(["Posts", "Votes", "Messages", "Photos", "Offers", "Events"]);
+    expect(links.map((a) => a.textContent)).toEqual(["Posts", "Votes", "Messages", "Photo feed", "Offers", "Events"]);
     const current = () => links.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent);
     expect(current()).toEqual(["Posts"]);
     await user.click(nav.getByRole("link", { name: "Votes" }));
     await waitFor(() => expect(current()).toEqual(["Votes"]));
     await user.click(screen.getByRole("link", { name: "Settings" }));
-    await waitFor(() => expect(current()).toEqual([]));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Votes" })).toBeNull());
+  });
+
+  test("the settings have a way back to the page before them in the place of the tabs", async () => {
+    const { user } = await open();
+    await user.click(screen.getByRole("link", { name: "Votes" }));
+    await user.click(screen.getByRole("link", { name: "Settings" }));
+    await user.click(await screen.findByRole("link", { name: "Close settings" }));
+    await waitFor(() => expect(location.hash).toBe(PAGES.votes));
+    expect((await screen.findByRole("link", { name: "Votes" })).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("link", { name: "Close settings" })).toBeNull();
   });
 
   test("the photos are a page of their own, with a tag in its address, and choosing a connection stays on it", async () => {
@@ -243,8 +253,11 @@ describe("once you are", () => {
       connections: connections([connection(BRIAN, "brian"), connection(PHIL, "phil")]),
       feed: { ...feed(thread(item(PHIL, "a-post"))), photos: [tagged, photo(PHIL, "rack")] },
     });
-    await user.click(within(screen.getByRole("navigation")).getByRole("link", { name: "Photos" }));
-    await screen.findByRole("heading", { name: "Photos" });
+    const tab = () => within(screen.getByRole("navigation")).getByRole("link", { name: "Photo feed" });
+    expect(tab().className, "it looks as the others do until it is open").toBe("");
+    await user.click(tab());
+    await screen.findByRole("heading", { name: "Photo feed" });
+    expect(tab().className).toBe("photos-page");
     expect(location.hash).toBe("#/photos");
     expect(screen.getAllByTestId("photo")).toHaveLength(2);
     expect(screen.getByText("The text of a-post").closest("main")!.hidden, "no post is among them").toBe(true);
@@ -252,9 +265,7 @@ describe("once you are", () => {
     await user.click(screen.getByRole("link", { name: "#bread" }));
     await waitFor(() => expect(location.hash).toBe("#/photos/bread"));
     await waitFor(() => expect(screen.getAllByTestId("photo")).toHaveLength(1));
-    expect(
-      within(screen.getByRole("navigation")).getByRole("link", { name: "Photos" }).getAttribute("aria-current"),
-    ).toBe("page");
+    expect(tab().getAttribute("aria-current")).toBe("page");
 
     await user.click(screen.getByRole("link", { name: "Show all" }));
     await waitFor(() => expect(screen.getAllByTestId("photo")).toHaveLength(2));

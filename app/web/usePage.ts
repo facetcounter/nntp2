@@ -168,8 +168,16 @@ function wordsOf(hash: string): string | undefined {
  */
 const watching = new Set<() => void>();
 window.addEventListener("hashchange", () => {
+  noteBeforeSettings();
   for (const changed of watching) changed();
 });
+
+/** The last address that was not the settings, for the link that closes them. The feed, when they were opened first. */
+let beforeSettings = PAGES.feed;
+function noteBeforeSettings(): void {
+  if (location.hash !== PAGES.preferences) beforeSettings = location.hash || PAGES.feed;
+}
+noteBeforeSettings();
 
 function watch(changed: () => void): () => void {
   watching.add(changed);
@@ -193,6 +201,9 @@ export function usePage(): Page {
   // Anything else is the feed.
   return (Object.keys(PAGES) as (keyof typeof PAGES)[]).find((page) => PAGES[page] === hash) ?? "feed";
 }
+
+/** The address that was open before the settings, which closing them goes back to. */
+export const useBeforeSettings = (): string => useSyncExternalStore(watch, () => beforeSettings);
 
 /** Whose ghosts the page is about, and which one the link was to. Undefined on any other page. */
 export function useGhostsPage(): { readonly connection: string; readonly ghost?: string } | undefined {

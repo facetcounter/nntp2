@@ -68,6 +68,8 @@ The scale is on `:root` in `app/web/style.css`.
 | `--s1`, `--s2`, `--s3`, `--s4`, `--s6` | Every distance: 4, 8, 12, 16 and 24 pixels at the browser's own size of text |
 | `--text`                              | The size of what a person wrote         |
 | `--meta`                              | The size of what the app says about it  |
+| `--title`                             | The title of a post, an offer, an event or a vote, and who wrote a message |
+| `--byline`                            | Who wrote a thing with a title, and when, and when a message was written |
 | `--radius`                            | A corner, where one is not square       |
 
 1. Take every distance, corner and size of text from the scale. When a rule
@@ -115,7 +117,7 @@ with its test beside it.
 | `KeyValue`, `Pair`   | A `dl` in two columns                                    |
 | `Table`              | A table that scrolls by itself when it is too wide       |
 | `Tag`                | A word in a thin edge                                    |
-| `Time`               | A moment, shown short, with the whole of it on hover     |
+| `Time`               | A moment, shown short, with the whole of it on hover. For less than a day ago it is the time alone |
 | `Dialog`             | A question that must be answered before going on         |
 | `NewMark`            | A dot after the name of a page where a fetch brought something, in the colour of the name. It is a dot and never a count, and only a link to a page has one |
 | `PublicKey`          | The start and end of a public key                        |
@@ -145,14 +147,16 @@ with its test beside it.
 3. Draw the open tab with a line at its top and its sides, in bold `--ink`, and
    leave out the line under it, which joins it to the page. The others have only
    the line under them. A tab has a little more than `--radius` at its top corners. The tab of
-   the photos has the colours of its page, with the edges and the corners of
-   the theme, which `.tabs` hands it as `--tabs-line` and `--tabs-radius`.
+   the photos looks as the others do until it is open. Then it has the colours of
+   its page, with the edges and the corners of the theme, which `.tabs` hands it as `--tabs-line` and `--tabs-radius`.
    Keep the tabs in one row, right above the page: a row
    that wraps would leave the open one joined to other tabs. With no room for
    all, the row scrolls by itself, and `Tabs` brings the open one into view.
    Write the tabs in `--text` and the lines about fetching and publishing in
    `--meta`: the tabs say where you are, and must not look smaller than a
    control beside them.
+   The settings are not one of these pages, so while they are open
+   `CloseSettings` is in the place of the tabs.
 4. Put what sticks under the header at `var(--header)`, and what sticks under
    the tabs as well at `calc(var(--header) + var(--bar))`. `useHeight` in
    `app/web/useHeight.ts` keeps each at the height of what it is named for, which
@@ -173,8 +177,11 @@ with its test beside it.
 
 ## An item in a thread
 
-1. Give each item a `Meta` line, its title and text, and one `Actions` line, and
-   no other line that is always there. A feed has many items, and a line more in
+1. Give each item its title with who and when at the end of the same line, its
+   text, and one `Actions` line, and no other line that is always there. A title
+   too long for that wraps at two thirds of the width. With no title, who and when
+   are a `Meta` line over the text. What else is true of an item with a title,
+   such as that it is private, is a `Meta` line under the title. A feed has many items, and a line more in
    each is a screen more to scroll. A new control for an item goes in that line.
 2. Put what a press led to in a `Notice` in that line. The style sheet shows it
    under the controls, so that none of them moves.

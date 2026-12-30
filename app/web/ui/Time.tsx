@@ -1,10 +1,17 @@
 import { when } from "../common.tsx";
 
-/** The time alone for today, and the day before it for any other. The year is there when it is not this one. */
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * The time alone for today and for less than a day ago, and the day before it
+ * for any other. The year is there when it is not this one.
+ */
 export function shortTime(iso: string, now = new Date()): string {
   const at = new Date(iso);
   const time = { hour: "numeric", minute: "2-digit" } as const;
-  if (at.toDateString() === now.toDateString()) return at.toLocaleTimeString(undefined, time);
+  const ago = now.getTime() - at.getTime();
+  if (at.toDateString() === now.toDateString() || (ago >= 0 && ago < DAY))
+    return at.toLocaleTimeString(undefined, time);
   const year = at.getFullYear() === now.getFullYear() ? {} : ({ year: "numeric" } as const);
   return at.toLocaleString(undefined, { ...year, month: "short", day: "numeric", ...time });
 }

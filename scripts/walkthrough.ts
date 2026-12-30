@@ -1081,6 +1081,7 @@ async function laterScenarios(
   check("22 nothing is asked after that", await phil.eval<boolean>(`${DIALOG} === null`));
   await phil.press("Settings");
   await phil.click(option(ASK_PUBLIC), "the box that asks again");
+  await phil.press("Close settings");
   await phil.press("Posts");
   await post("a third note");
   await phil.press("Publish");
@@ -1122,6 +1123,7 @@ async function laterScenarios(
   await brian.click(option("Match the system"), "the system's look");
   await brian.until(`localStorage.getItem("look") === null`, "the look to be saved");
   check("23 the look goes back to the system's", true);
+  await brian.press("Close settings");
   await brian.press("Posts");
   await brian.until(
     `${background} === (matchMedia("(prefers-color-scheme: dark)").matches ? ${js(chosenTheme)} : ${js(light)})`,
@@ -1196,6 +1198,7 @@ async function laterScenarios(
   await scenario(25, "Brian writes to both, and keeps a note");
   await brian.press("Settings");
   await brian.click(option(ASK_PUBLIC), "the box that stops the question about public posts");
+  await brian.press("Close settings");
   await brian.press("Posts");
   await postPrivately(brian, "for the two of you", ["philLapsley", "facetcounter-test"]);
   await postPrivately(brian, "a note to myself", []);
@@ -1228,6 +1231,7 @@ async function laterScenarios(
   }
   await brian.press("Settings");
   await brian.click(option(ASK_PUBLIC), "the box that asks about public posts again");
+  await brian.press("Close settings");
   await brian.press("Posts");
 
   await scenario(26, "Brian and Phil change what is private");
@@ -1744,7 +1748,7 @@ async function photoScenario(facet: Page, brian: Page, phil: Page, picture: stri
   const image = `${photo(CAPTION)}?.querySelector("img")`;
   const hearted = `${photo(CAPTION)}?.innerText.includes("❤️1")`;
 
-  await phil.press("Photos");
+  await phil.press("Photo feed");
   await phil.until(PHOTOS, "the page of photos");
   await phil.look();
   await phil.choosePhoto(picture);
@@ -1766,7 +1770,7 @@ async function photoScenario(facet: Page, brian: Page, phil: Page, picture: stri
   await phil.publish();
 
   await brian.fetchAll();
-  await brian.press("Photos");
+  await brian.press("Photo feed");
   await brian.look();
   await brian.until(photo(CAPTION), "Phil's photo");
   await brian.press("Heart", photo(CAPTION));
@@ -1778,7 +1782,7 @@ async function photoScenario(facet: Page, brian: Page, phil: Page, picture: stri
   check("42 Phil sees Brian's heart", true);
 
   await facet.fetchAll();
-  await facet.press("Photos");
+  await facet.press("Photo feed");
   await facet.look();
   await facet.until(hearted, "the photo with its heart");
   check("42 facetcounter-test does not have the photo among the posts", !(await facet.feed()).includes(CAPTION));
@@ -2321,7 +2325,8 @@ async function markScenario(facet: Page, brian: Page): Promise<void> {
   const NEWS = "The oven is free on Friday.";
   /** The names of the tabs and of the link to the connections, of those that have a mark. */
   const marked = `[...document.querySelectorAll("nav[aria-label^=Posts] a, aside[aria-label=Connections] h2 a")].filter((a) => a.innerText.includes(", new")).map((a) => a.firstChild.textContent).join()`;
-  for (const tab of ["Connections", "Posts", "Votes", "Messages", "Offers", "Events", "Photos"]) await facet.press(tab);
+  for (const tab of ["Connections", "Posts", "Votes", "Messages", "Offers", "Events", "Photo feed"])
+    await facet.press(tab);
   await facet.until(`${marked} === ""`, "no mark on any tab");
 
   await brian.press("Posts");
@@ -2335,7 +2340,7 @@ async function markScenario(facet: Page, brian: Page): Promise<void> {
   check("52 the mark is on Posts and on no other tab", (await facet.eval<string>(marked)) === "Posts");
   await facet.press("Posts");
   await facet.feedHas(NEWS);
-  await facet.press("Photos");
+  await facet.press("Photo feed");
   await facet.until(`${marked} === ""`, "the mark to go");
   await facet.reload(`document.querySelector("nav[aria-label^=Posts]")`, "the tabs");
   await facet.fetchAll();
@@ -2367,6 +2372,7 @@ async function memoryScenario(facet: Page, setUpAgain: () => Promise<Page>): Pro
   check("54 a setting does not wait to be published", (await facet.text()).includes("Everything is published"));
   const chosenTheme = await facet.eval<string>(background);
 
+  await facet.press("Close settings");
   await facet.press("Messages");
   await facet.click(`document.querySelector("nav[aria-label=Groups] li a")`, "the first group");
   await facet.until(`${GROUP}?.querySelector("h2")`, "the group");
@@ -2469,6 +2475,7 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
     "34 nothing asks before a publish any more",
     await brian.eval<boolean>(`!${PAGE}.innerText.includes("Ask before publishing")`),
   );
+  await brian.press("Close settings");
   await brian.press("Posts");
   await brian.until(`${inBar}?.checked === true`, "the tick in the bar");
   await brian.press("Reply", item("who has butter?"));
@@ -2484,6 +2491,7 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
   await brian.press("Settings");
   await brian.click(option("When I press Publish"), "the choice to publish on demand");
   await brian.until(`${option("When I press Publish")}?.checked === true`, "on demand to be chosen");
+  await brian.press("Close settings");
   await brian.press("Posts");
   await brian.until(`${inBar}?.checked === false`, "the bar with no tick");
 }

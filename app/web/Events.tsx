@@ -158,8 +158,7 @@ function Card({ event, doing, hidden }: { event: EventView; doing: EventActions;
                   {state !== "coming" && <Tag>{state === "past" ? "Past" : "Cancelled"}</Tag>}{" "}
                   <time className="event-when" dateTime={when} title={moment(when)}>
                     {during(when, ends)}
-                  </time>{" "}
-                  ·{" "}
+                  </time>
                 </>
               }
             />

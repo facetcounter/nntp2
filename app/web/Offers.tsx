@@ -147,7 +147,7 @@ function Card(props: { offer: OfferView; doing: OfferActions; dates: EventAction
             item={item}
             lead={
               <>
-                <Tag>{kindName(offer.kind)}</Tag> {stands(offer)} ·{" "}
+                <Tag>{kindName(offer.kind)}</Tag> {stands(offer)}
               </>
             }
           />

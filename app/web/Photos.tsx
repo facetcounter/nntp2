@@ -76,7 +76,7 @@ export function Photos({ filter, tag }: { filter: ConnectionFilter; tag: string 
     ...filter.chosen.map(connectionName),
   ]);
   return (
-    <Section label="Photos" heading={actions.heading}>
+    <Section label="Photo feed" heading={actions.heading}>
       <Notice>
         {tag !== undefined && (
           <>

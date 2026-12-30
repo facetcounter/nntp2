@@ -330,7 +330,7 @@ describe("one item", () => {
     await user.click(within(screen.getByRole("main")).getByRole("link", { name: "Out of the oven" }));
     await waitFor(() => expect(opened()?.textContent).toContain("Out of the oven"));
     expect(document.activeElement).toBe(opened());
-    expect(screen.getByRole("link", { name: "Photos" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Photo feed" }).getAttribute("aria-current")).toBe("page");
     await user.click(screen.getByRole("button", { name: "brian" }));
     expect(screen.getAllByTestId("photo"), "Phil's, which is open, and Brian's").toHaveLength(2);
   });

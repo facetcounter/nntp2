@@ -78,7 +78,7 @@ describe("the list", () => {
     const { container } = show(<Events filter={filterOf()} tag={undefined} />);
     await screen.findAllByTestId("event");
     expect(titles()).toEqual(["Bake sale", "Mill walk", "Oven day", "Tasting"]);
-    const time = screen.getByText("Bake sale").closest("li")!.querySelector("time")!;
+    const time = screen.getByText("Bake sale").closest("li")!.querySelector<HTMLTimeElement>(".event-when")!;
     expect([time.textContent, time.dateTime]).toEqual([during(WHEN, ENDS), WHEN]);
     const names = new Intl.ListFormat().format(["brian", "phil"]);
     expect(card("Bake sale").getByText(`Yes: ${names}. Maybe: facetcounter-test. No: nobody.`)).toBeDefined();

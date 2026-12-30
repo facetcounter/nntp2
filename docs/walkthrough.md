@@ -891,15 +891,15 @@ that.
 Brian and Phil follow each other, and facetcounter-test follows both since 38.
 `npm run walkthrough` runs this one straight after 41.
 
-1. **Phil** presses the tab "Photos", then "Choose a photo", and chooses
+1. **Phil** presses the tab "Photo feed", then "Choose a photo", and chooses
    a picture that is not square. It shows under a square, with the rest dimmed.
 2. **Phil** drags the picture, picks "Sepia", writes "Out of the oven #bread"
    as the caption, and presses "Post". The photo is under the box, square and
    brown. It is not under "Posts". Phil publishes.
-3. **Brian** presses "Fetch", then "Photos", and sees Phil's photo. Brian
+3. **Brian** presses "Fetch", then "Photo feed", and sees Phil's photo. Brian
    presses "Heart", which becomes "❤️1", and publishes.
 4. **Phil** presses "Fetch", and the photo has "❤️1".
-5. **facetcounter-test** presses "Fetch", then "Photos", and sees the photo
+5. **facetcounter-test** presses "Fetch", then "Photo feed", and sees the photo
    with its heart. They press `#bread` in the caption, and read "Photos tagged
    #bread" over that photo alone.
 
@@ -1116,12 +1116,12 @@ facetcounter-test follows Brian, and has fetched from them before, as 47 leaves
 them.
 
 1. **facetcounter-test** presses "Connections" above the connections, and then
-   each tab, with "Photos" last. No tab has a dot now.
+   each tab, with "Photo feed" last. No tab has a dot now.
 2. **Brian** presses "Posts", posts "The oven is free on Friday." and publishes.
 3. **facetcounter-test** presses "Fetch". A dot is after "Posts", and on no other
    tab.
 4. **facetcounter-test** presses "Posts", reads Brian's post, and presses
-   "Photos". The dot is gone.
+   "Photo feed". The dot is gone.
 5. **facetcounter-test** loads the page again, and presses "Fetch". There is still
    no dot: the fetch brought nothing.
 
