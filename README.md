@@ -2637,9 +2637,15 @@ Rules for the app:
 "Update now" installs what the new version needs while the app still runs.
 The app then answers the page, finishes what it is doing, puts the new code in
 place and starts again in the same terminal and on the same port. The page
-waits for it and loads itself again. If the code changed in some other way,
-such as a `git pull` in a terminal, every page says to stop the app and run
-`npm start`.
+waits for it and loads itself again.
+
+If the code changed in some other way, such as a `git pull` or a commit in a
+terminal, the same place offers "Restart", before any update. "Restart now"
+starts the app again in the same way, with the code that is on disk. It gets no
+code and changes nothing in git, so it also works on a branch and with changes
+that are not committed. It installs packages first if the code needs others
+than when the app started. When the code needs other tools, and on Windows, "How to restart" shows the
+commands instead.
 
 What to build next is in [docs/plans/](docs/plans/): stubs in `docs/plans/todo/`,
 implementable plans in `docs/plans/ready/`, finished work in `docs/plans/done/`. Reviews

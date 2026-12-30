@@ -11,7 +11,7 @@ import { appPort, config, root, startEnv } from "../src/config.ts";
 import { commitAt, isRepository } from "../src/git.ts";
 import { keepBytesOf } from "../src/own/bytes.ts";
 import { startOwnMemory } from "../src/own/memory.ts";
-import { applyUpdate } from "../src/update.ts";
+import { applyRestart, applyUpdate } from "../src/update.ts";
 import { handleApi, isOwnOrigin, type Running } from "./api.ts";
 import { askAtTerminal, choosePort, startOn } from "./port.ts";
 
@@ -109,11 +109,12 @@ server.listen(port, "127.0.0.1", () => {
 const DRAIN = 5 * 60_000;
 
 /**
- * Puts the update in place and replaces this process with a new one that runs
- * the same command. It keeps the process id, the terminal and the port.
+ * Puts the update to `commit` in place, if there is one, and replaces this
+ * process with a new one that runs the same command. It keeps the process id,
+ * the terminal and the port.
  */
-async function restart(commit: string): Promise<void> {
-  console.log("nntp2 is restarting to update.");
+async function restart(commit?: string): Promise<void> {
+  console.log(commit === undefined ? "nntp2 is restarting." : "nntp2 is restarting to update.");
   restarting = true;
   try {
     // Vite first: it watches the files, and would send the new front end to a page that still talks to this server.
@@ -122,11 +123,17 @@ async function restart(commit: string): Promise<void> {
     // Something that is being saved or published is not cut short.
     for (const end = Date.now() + DRAIN; inFlight > 0 && Date.now() < end;)
       await new Promise((resolve) => setTimeout(resolve, 50));
-    await applyUpdate(root, commit);
-    console.log(`Updated to ${commit.slice(0, 12)}.`);
+    if (commit !== undefined) {
+      await applyUpdate(root, commit);
+      console.log(`Updated to ${commit.slice(0, 12)}.`);
+    } else if (started !== undefined) {
+      applyRestart(root, started);
+    }
   } catch (e) {
-    // The old code is still in place, so it starts, and still offers the update.
-    console.error(`could not update: ${e instanceof Error ? e.message : String(e)}`);
+    // What is in place still starts, and after an update that failed it still offers that.
+    console.error(
+      `could not ${commit === undefined ? "put the packages in place" : "update"}: ${e instanceof Error ? e.message : String(e)}`,
+    );
   }
   try {
     process.execve!(process.execPath, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], {

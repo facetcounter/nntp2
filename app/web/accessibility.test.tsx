@@ -666,8 +666,18 @@ test("the page of connections, with one that failed its test and an address that
 test.each([
   ["Update", {}],
   ["How to update", { blocked: "The new version needs other tools.", commands: ["cd /nntp2", "npm start"] }],
+] as const)('the dialog that "%s" opens', async (name, change) => {
+  const { user, container } = await open({ app: outdated(change) });
+  await user.click(await screen.findByRole("button", { name }));
+  expect(screen.getByRole("dialog", { name: `${name} nntp2` })).toBeDefined();
+  await expectAccessible(container);
+});
+
+test.each([
+  ["Restart", {}],
+  ["How to restart", { blocked: { why: "The code needs other tools now.", commands: ["cd /nntp2", "npm start"] } }],
 ] as const)('the notice to start again, and the dialog that "%s" opens', async (name, change) => {
-  const { user, container } = await open({ app: outdated(change), server: server({ stale: true }) });
+  const { user, container } = await open({ server: server({ stale: true, ...change }) });
   await user.click(await screen.findByRole("button", { name }));
   expect(screen.getByRole("dialog", { name: `${name} nntp2` })).toBeDefined();
   await expectAccessible(container);

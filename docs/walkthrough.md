@@ -1285,7 +1285,7 @@ Three things are only there:
 | "No one can add you as a connection" on your profile page | Your repository also holds someone else's profile. Run the commands shown there, then press "Check again" |
 | "no post of yours uses this image", or "this file", in the list of what is not published | Press "Remove" beside it |
 | "no post of yours that can be read uses this image" in the list of what is not published | Remove the post in the list that cannot be read, or update nntp2 if it is in a newer format |
-| "The code of nntp2 has changed since this app started" | Stop the app in its terminal with Ctrl-C, and run `npm start` there |
+| "nntp2 has changed since this app started" at the bottom left | Press "Restart", then "Restart now". If it is "How to restart", press that: it says what to do |
 | "How to update" in place of "Update" | Press it. It says why the app cannot update itself, and what to do |
 | "They publish with a newer version of nntp2" beside a connection | Update nntp2, with "Check for updates" at the bottom left. What you can read of theirs still shows |
 | "Cannot be chosen yet" beside someone in a private post | Ask them to update nntp2, and press "Sign and publish my profile" on their profile page. Then press "Fetch" |

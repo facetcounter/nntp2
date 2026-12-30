@@ -713,6 +713,7 @@ test("every call that the front end makes is a verb's route, with the right meth
   // The routes that are no verbs: they are about the process that answers.
   const process = [
     "GET /api/server",
+    "POST /api/server/restart",
     "GET /api/ghost/progress",
     "GET /api/repository/connecting",
     "POST /api/ghost/hide",
@@ -1118,7 +1119,7 @@ test("app show, app check and app update give the same by command and by route, 
       assert.equal(updated, printed("show"));
       assert.equal((JSON.parse(updated) as { commit: string }).commit, commit);
     },
-    running({ root: code.root, restart: (to) => restarts.push(to) }),
+    running({ root: code.root, restart: (to) => restarts.push(to!) }),
   );
   assert.equal(nntp2(paths, "app", "update", "--yes", "--json").status, 1, "nothing is new");
 });

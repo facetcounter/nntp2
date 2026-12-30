@@ -3,7 +3,16 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { appState, applyUpdate, checkForUpdate, prepareUpdate, UpdateError } from "../src/update.ts";
+import {
+  appState,
+  applyRestart,
+  applyUpdate,
+  checkForUpdate,
+  prepareRestart,
+  prepareUpdate,
+  UpdateError,
+  whyNoRestart,
+} from "../src/update.ts";
 import { shellHere } from "../src/files.ts";
 import { shellWord } from "../src/shell.ts";
 import { type Code, codeFrom, git, notOnWindows, tempDir } from "./helpers.ts";
@@ -330,4 +339,46 @@ test("a commit that is no longer the newest one known is refused", notOnWindows(
   const before = snapshot(c.root);
   await assert.rejects(update(c.root, seen), /another new version since you looked/);
   assert.deepEqual(snapshot(c.root), before);
+});
+
+test(
+  "a restart installs packages only when the code on disk needs others, and keeps the old ones when that fails",
+  notOnWindows("the app cannot restart itself on Windows"),
+  async () => {
+    const c = code();
+    const from = git(c.root, "rev-parse", "HEAD").trim();
+    const installed = () => fs.readFileSync(path.join(c.root, "node_modules/which"), "utf8");
+    const commit = (name: string, text: string) => {
+      write(c.root, name, text);
+      git(c.root, "commit", "-qam", name);
+    };
+    const npm = fakeNpm();
+    commit("main.ts", "two");
+    await prepareRestart(c.root, from, npm.env);
+    applyRestart(c.root, from);
+    assert.deepEqual([npm.calls(), installed()], ["", "one"]);
+
+    commit(LOCK, "lock two");
+    await assert.rejects(prepareRestart(c.root, from, fakeNpm(true).env), /network no answer/);
+    assert.equal(installed(), "one");
+
+    const before = snapshot(c.root);
+    await prepareRestart(c.root, from, npm.env);
+    assert.equal(installed(), "one", "the app still runs on these");
+    applyRestart(c.root, from);
+    assert.match(npm.calls(), /^ci --no-audit --no-fund\|\.update\|\n$/, "npm gets no token");
+    assert.deepEqual(snapshot(c.root), { ...before, "node_modules/which": "lock two" }, "nothing else changed");
+  },
+);
+
+test("a restart is left to the user when the code needs other tools", async () => {
+  const c = code();
+  const from = git(c.root, "rev-parse", "HEAD").trim();
+  if (process.platform !== "win32") assert.equal(whyNoRestart(c.root, from), undefined);
+  write(c.root, "mise.toml", "node 27");
+  git(c.root, "commit", "-qam", "Tools");
+  const { commands } = whyNoRestart(c.root, from)!;
+  assert.equal(commands[0], `cd ${shellWord(c.root, shellHere())}`);
+  assert.ok(!commands.some((line) => line.includes("git")), "the code is there already");
+  await assert.rejects(prepareRestart(c.root, from, fakeNpm().env), UpdateError);
 });

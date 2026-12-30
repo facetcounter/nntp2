@@ -89,7 +89,8 @@ describe("before you are set up", () => {
   test("it says when the code changed under the server", async () => {
     serve({ status: unready("no-repo"), server: server({ stale: true }) });
     show(<App />);
-    expect((await screen.findByText(/has changed since this app started/)).textContent).toContain("npm start");
+    expect(await screen.findByText(/has changed since this app started/)).toBeDefined();
+    expect(screen.getByRole("button", { name: "Restart" })).toBeDefined();
   });
 });
 
@@ -292,9 +293,9 @@ describe("once you are", () => {
   test("the version is at the side, and every page says when the code changed under the server", async () => {
     const { user, me } = await open({ app: outdated(), server: server({ stale: true }) });
     const box = await screen.findByTestId("update");
-    expect(within(box).getByText("A new version of nntp2 is available")).toBeDefined();
+    expect(await within(box).findByText(/has changed since this app started/)).toBeDefined();
+    expect(within(box).queryByText("A new version of nntp2 is available"), "a restart comes first").toBeNull();
     expect(screen.getByRole("main").contains(box)).toBe(false);
-    expect(screen.getByText(/has changed since this app started/)).toBeDefined();
     await user.click(me);
     await screen.findByText(ME);
     expect(screen.getByText(/has changed since this app started/)).toBeDefined();
