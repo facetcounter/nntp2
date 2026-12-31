@@ -1128,13 +1128,19 @@ them.
    each tab, with "Photo feed" last. No tab has a dot now.
 2. **Brian** presses "Posts", posts "The oven is free on Friday." and publishes.
 3. **facetcounter-test** presses "Fetch". A dot is after "Posts", and on no other
-   tab.
+   tab. The title of the browser's tab is "(1) nntp2": it counts the tabs with a dot,
+   for when the app is in the background.
 4. **facetcounter-test** presses "Posts", reads Brian's post, and presses
-   "Photo feed". The dot is gone.
+   "Photo feed". The dot is gone, and the title is "nntp2" again.
 5. **facetcounter-test** loads the page again, and presses "Fetch". There is still
    no dot: the fetch brought nothing.
+6. **facetcounter-test** opens "Settings". Under "Alerts" is "Alert me when a
+   message, a reply or an invitation arrives while the app is in the background",
+   with no tick. Leave it so: a tick has the browser ask whether the page may
+   show alerts, and the walkthrough cannot answer that.
 
-**facetcounter-test sees** which tab has something new without opening each.
+**facetcounter-test sees** which tab has something new without opening each, and
+how many there are from the title of the tab.
 
 ## 54. facetcounter-test sets nntp2 up again
 

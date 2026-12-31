@@ -2336,16 +2336,24 @@ async function markScenario(facet: Page, brian: Page): Promise<void> {
   await facet.fetchAll();
   await facet.until(`${marked} !== ""`, "a mark");
   check("52 the mark is on Posts and on no other tab", (await facet.eval<string>(marked)) === "Posts");
+  await facet.until(`document.title === "(1) nntp2"`, "the count in the title of the tab");
   await facet.press("Posts");
   await facet.feedHas(NEWS);
   await facet.press("Photo feed");
   await facet.until(`${marked} === ""`, "the mark to go");
+  await facet.until(`document.title === "nntp2"`, "the title of the tab without a count");
   await facet.reload(`document.querySelector("nav[aria-label^=Posts]")`, "the tabs");
   await facet.fetchAll();
   check(
     "52 the mark stays away after a reload, and after a fetch that brings nothing",
     (await facet.eval<string>(marked)) === "",
   );
+  await facet.press("Settings");
+  await facet.until(
+    `${option("Alert me when a message, a reply or an invitation arrives while the app is in the background")}?.checked === false`,
+    "the choice of alerts, with no tick",
+  );
+  await facet.press("Close settings");
 }
 
 /** Scenario 54. facetcounter-test is in at least one group. `setUpAgain` starts nntp2 with their key and nothing else. */
