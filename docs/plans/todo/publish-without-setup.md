@@ -23,7 +23,7 @@ idea of it. Whatever this plan builds, a person publishes and is read on the fir
    publish into it. Every item is signed and a host is trusted only to store and serve,
    so the format allows it. The friend carries the cost and can remove what is there.
    Someone who arrives with no friend has nothing. It has a plan of its own:
-   [shared-place](shared-place.md).
+   [shared-place](../ready/shared-place.md).
 3. **An account they already have.** One sign-in makes the place, as
    [connect-an-account](../done/connect-an-account.md) does for Amazon S3, Gcore and
    DigitalOcean. Few people outside the trade have such an account. The storage that
@@ -58,11 +58,7 @@ Looked up on the web in December 2026, and not tried. None of it is a place to p
    [funding](funding.md) both bear on it.
 2. If it does, whether the host is for a start only, with a limit in time or size after
    which a person moves, and what happens to someone who does not.
-3. What a shared place gives each person: a folder under their public key, a limit, and
-   what the owner can and cannot do to it.
-4. How an invitation carries the right to publish into a shared place, and whether
-   [share-connection](share-connection.md) is where it is given.
-5. What stops a flood or unlawful content at a place that takes anyone:
+3. What stops a flood or unlawful content at a place that takes anyone:
    [post-floods](post-floods.md).
-6. Whether Dropbox is worth trying as a place for a start, given its limit, and what a
+4. Whether Dropbox is worth trying as a place for a start, given its limit, and what a
    reader is shown when the limit is reached.
