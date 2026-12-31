@@ -84,7 +84,7 @@ export const VERBS: readonly Verb[] = [
     name: "repository set",
     changes: true,
     context: "publishing",
-    does: "Chooses when what you write is published: at once, as you write it, which is how you start, or when you say so. Going back to at once asks one time, because it is a yes to every publish after it, and because anyone can then see when you do each thing. It also chooses how large an image in a private post may be: a larger one is made smaller.",
+    does: "Chooses when what you write is published: at once, as you write it, which is how you start, or when you say so. Going back to at once asks one time, because it is a yes to every publish after it, and because anyone can then see when you do each thing. It also chooses how large an image in a private post may be: a larger one is made smaller. Both hold on all your computers, and only you can read them. Going back to when you say so tells your other computers straight away.",
   },
   {
     name: "repository move",

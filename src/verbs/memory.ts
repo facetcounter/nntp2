@@ -23,7 +23,10 @@ export const memoryShow = defineVerb<void, MemoryView>({
   },
 });
 
-/** Changes one part of the memory. No message here may repeat the value: it is private, and a message can end in a log. */
+/** The parts that `memory set` takes. */
+const SETTABLE = Object.keys(PART_SHAPES).filter((part) => part !== "publishing");
+
+/** Changes one part of the memory, but for `publishing`. No message here may repeat the value: it is private, and a message can end in a log. */
 export const memorySet = defineVerb<{ part: PartName; value: unknown; confirm: boolean }, ChangedMemory>({
   thing: "memory",
   action: "set",
@@ -32,7 +35,9 @@ export const memorySet = defineVerb<{ part: PartName; value: unknown; confirm: b
   input(given) {
     onlyFields(given, "part", "value", "confirm");
     const part = stringField(given, "part") ?? "";
-    if (!isPartName(part)) throw new Refused(`"part" must be one of ${Object.keys(PART_SHAPES).join(", ")}`);
+    // Its choices have a verb of their own, which asks before "at once".
+    if (part === "publishing") throw new Refused('change "publishing" with "nntp2 repository set"');
+    if (!isPartName(part)) throw new Refused(`"part" must be one of ${SETTABLE.join(", ")}`);
     const value = field(given, "value");
     if (!isWholePart(part, value)) throw new Refused(`"value" for ${part} must be ${PART_SHAPES[part]}`);
     return { part, value, confirm: flagField(given, "confirm") };

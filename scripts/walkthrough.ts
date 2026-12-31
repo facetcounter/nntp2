@@ -2473,6 +2473,7 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
     "34 nothing asks before a publish any more",
     await brian.eval<boolean>(`!${PAGE}.innerText.includes("Ask before publishing")`),
   );
+  await brian.until(`${option("Never fetch on a timer")}?.checked === false`, "the choice never to fetch by itself");
   await brian.press("Close settings");
   await brian.press("Posts");
   await brian.until(`${inBar}?.checked === true`, "the tick in the bar");
@@ -2489,6 +2490,7 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
   await brian.press("Settings");
   await brian.click(option("When I press Publish"), "the choice to publish on demand");
   await brian.until(`${option("When I press Publish")}?.checked === true`, "on demand to be chosen");
+  await brian.until(`document.body.innerText.includes("Published your choice")`, "the choice to be published");
   await brian.press("Close settings");
   await brian.press("Posts");
   await brian.until(`${inBar}?.checked === false`, "the bar with no tick");

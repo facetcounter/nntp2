@@ -1420,6 +1420,7 @@ are optional:
 | `stopped`     | An array with the id of each group that the user stopped reading. |
 | `fetched`     | An object with a member for each connection, by public key. Its `last` is the time of the last fetch that brought something, and its `before`, if there is one, that of the fetch before it that did. The first copy of a connection counts as one. Someone the user no longer follows has no member. |
 | `opened`      | An object with a time for each page of the tool that had something new when the user opened it. The time is that of the last fetch, from anyone, that had brought something by then. The names of the pages are the tool's. |
+| `publishing`  | What the user chose about publishing, on any of their computers. An object with `when`, whose `value` is `"at-once"` or `"on-demand"`, and `privateImageBytes`, whose `value` is the most bytes of an image in a private post, a whole number from 262144 to 5000000. Each has `chosen` beside its `value`, the time of the choice, written as `saved` is. Either can be missing. |
 
 Rules for the author's tools:
 
@@ -1435,10 +1436,20 @@ Rules for the author's tools:
    one. They can also take the memory away: a new process that finds none starts
    an empty one, and says nothing. [signed-index](docs/plans/todo/signed-index.md) is about
    closing that.
-4. Never open one that the user did not sign. Do not write over a file that you
+4. Of two memories, from two computers of the user, keep the one with the later
+   `saved`, whole, but for `publishing`. Of each choice in that part, keep the one
+   with the later `chosen`, whichever memory it is in. With equal times, keep
+   `"on-demand"` and the smaller number. Give a new choice the clock's time, or one
+   millisecond after the `chosen` that it replaces when that is not before it. A
+   choice from before choices had a time has `0000-01-01T00:00:00.000Z`.
+   The index does not name the memory, so it does not tell that another computer
+   published one. Read the memory that is there before you put another in its place.
+   Publishing cannot be undone, so publish nothing by yourself when there is no memory,
+   when it cannot be used, or when this part has the wrong shape.
+5. Never open one that the user did not sign. Do not write over a file that you
    cannot use, whether or not they signed it: when they did and its `nntp2` is
    newer than you know, leave it, and otherwise say so and ask the user first.
-5. Seal it again for each publish, also when nothing in it changed, so that
+6. Seal it again for each publish, also when nothing in it changed, so that
    the file does not show whether it did, while the clock is right. Give the
    published one the first whole second that is not before the clock's time and
    is after the last `saved`. Give any other save the clock's time, or one
@@ -1450,7 +1461,7 @@ Rules for the author's tools:
    A clock that is wrong can still show that something changed: after a change
    while it was ahead, the next `saved` is more than a second later than its
    publish.
-6. Never write the opened text to a content repository, which is published, or to
+7. Never write the opened text to a content repository, which is published, or to
    a log or an error. The one part that a tool may keep a copy of elsewhere is
    which look and themes the user chose, for a page that has to be drawn before
    the memory is read.

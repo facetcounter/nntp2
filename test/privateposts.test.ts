@@ -620,6 +620,8 @@ test("a picture over the limit is made smaller in a private post, and in nothing
   const raised = await stored({ images: [image(large)], private: true });
   assert.equal(raised.size, 1_048_624);
   assert.ok(raised.shown.length > 500_000);
+  // This process keeps the latest memory it has read, also when `threePeople` puts an earlier file back.
+  await run(repositorySet, phil, { privateImageBytes: 500_000 });
 });
 
 test("a picture that is over the limit only by its metadata is not scaled, and a GIF like that still moves", async () => {

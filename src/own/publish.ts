@@ -34,7 +34,9 @@ import { isAnyEvent } from "../events.ts";
 import { latestOf } from "../feed.ts";
 import { isOffer } from "../offers.ts";
 import { isPhoto } from "../photos.ts";
-import type { Bytes } from "../keys.ts";
+import type { Bytes, Identity } from "../keys.ts";
+import { readProfile } from "../profile.ts";
+import { CHANGE_EITHER_WAY, chosenElsewhere } from "../privacy.ts";
 import { isSealed } from "../private.ts";
 import { encryptionOf } from "../seal.ts";
 import { formatRef } from "../ref.ts";
@@ -47,12 +49,20 @@ import { keepBytesOf } from "./bytes.ts";
 import { afterSent, authorOf, type Got, HostError, sentOf } from "./host.ts";
 import { keyInUnpushed, keyState, loadKeyFile } from "./keyfile.ts";
 import { sending } from "./lock.ts";
-import { memoryArrived, memoryPath, readOwnMemory, sealForPublish } from "./memory.ts";
+import {
+  choiceArrived,
+  isSentByPublish,
+  keepLaterMemory,
+  memoryArrived,
+  memoryPath,
+  readOwnMemory,
+  sealForPublish,
+} from "./memory.ts";
 import { isBehind, movedAway, movingNow, publishOldPlace, wrongPlace } from "./place.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
 import { OLDER_COPIES } from "./site.ts";
 import { olderCopies } from "./target.ts";
-import { dropLeft, PublishedElsewhere, upload } from "./upload.ts";
+import { dropLeft, OtherMemory, PublishedElsewhere, upload } from "./upload.ts";
 import { replaceFile } from "./write.ts";
 
 /**
@@ -386,27 +396,48 @@ export interface Published {
  * would be published by now, nothing is. Without it, whatever is there is
  * published, so leave it out only where nobody was shown anything.
  *
- * With `only`, commits what `commitProfile` does, and leaves the rest as it is.
+ * With `only`, commits what `commitProfile` or `commitMemory` does, and leaves
+ * the rest as it is.
  */
 export async function publish(
   meDir: string,
   keyFile: string,
   branch?: string,
   shown?: string,
-  only?: "profile",
+  only?: Only,
 ): Promise<Published> {
-  return sending(meDir, () => publishNow(meDir, keyFile, branch, shown, only));
+  return sending(meDir, async () => {
+    const { publicKey } = await loadKeyFile(keyFile);
+    try {
+      const done = await publishNow(meDir, keyFile, branch, shown, only);
+      const when = choiceArrived(meDir, publicKey);
+      return when === undefined ? done : { ...done, state: { ...done.state, chosenElsewhere: when } };
+    } catch (e) {
+      // The choice holds although nothing was published, and nothing else would say so.
+      const when = e instanceof PublishError ? choiceArrived(meDir, publicKey) : undefined;
+      if (when === undefined) throw e;
+      throw new PublishError(`${(e as Error).message}\n${chosenElsewhere(when, CHANGE_EITHER_WAY)}`, { cause: e });
+    }
+  });
 }
+
+/** What a publish can send by itself. */
+type Only = "profile" | "memory";
+
+const NOT_PUBLISHED: Readonly<Record<Only, string>> = {
+  profile: "your profile was not published:",
+  memory: "your private memory was not published:",
+};
 
 async function publishNow(
   meDir: string,
   keyFile: string,
   branch?: string,
   shown?: string,
-  only?: "profile",
-  again = false,
+  only?: Only,
+  again: { readonly taken?: Bytes } | undefined = undefined,
 ): Promise<Published> {
-  const not = `${only === "profile" ? "your profile was not" : "nothing was"} published:`;
+  const not = only === undefined ? "nothing was published:" : NOT_PUBLISHED[only];
   // Before the host is asked: a key in a commit matters more than a host that cannot be read.
   const key = await keyInUnpushed(meDir, keyFile);
   if (key !== undefined) throw new PublishError(`${not}\n  ${key}`);
@@ -414,9 +445,12 @@ async function publishNow(
   const own = owner.publicKey;
   const warnings: string[] = [];
   const { committed, tip } = await afterSent(meDir, owner, async (base, got) => {
-    if (got !== undefined && got.kept.length > 0) warnings.push(keptHere(got));
+    if (got !== undefined && got.kept.length > 0) warnings.push(keptHere(got, only === "memory"));
     if (only === "profile") {
       return { committed: await commitProfile(meDir, keyFile, base, warnings, branch), tip: headCommit(meDir) };
+    }
+    if (only === "memory") {
+      return { committed: await commitMemory(meDir, owner, keyFile, base, warnings, branch), tip: headCommit(meDir) };
     }
     await keepBytesOf(meDir, keyFile);
     const { state: before, tree } = await stateAndTree(meDir, keyFile, branch);
@@ -458,11 +492,28 @@ async function publishNow(
     if (held !== undefined) throw new PublishError(`nothing was published:\n  ${held}`);
     try {
       if (uploads) {
-        const warning = await upload(meDir, own, tip);
+        const warning = await upload(meDir, own, tip, undefined, again?.taken);
         if (warning !== undefined) warnings.push(warning);
       } else await push(meDir, tip);
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
+      const onceMore = async (taken?: Bytes): Promise<Published> => {
+        const next = await publishNow(meDir, keyFile, branch, undefined, only, { ...(taken && { taken }) });
+        return { ...next, committed: [...new Set([...committed, ...next.committed])] };
+      };
+      // As with a push that is refused, below: what the other computer put there is taken first, and once.
+      if (e instanceof OtherMemory && again === undefined) {
+        // One that cannot take it would go over it, and could undo a choice there.
+        if (!(await isSentByPublish(meDir, keyFile))) {
+          const { problem } = await readOwnMemory(meDir, own, await encryptionOf(owner));
+          throw new PublishError(
+            "nothing was published: another computer published your private memory since, and the one here cannot take " +
+              `what it has.\n${problem?.text ?? ""}`,
+          );
+        }
+        await keepLaterMemory(meDir, owner, e.raw);
+        return await onceMore(e.raw);
+      }
       if (e instanceof PublishedElsewhere) throw new PublishError(message, { cause: e });
       if (uploads) {
         throw new PublishError(
@@ -473,10 +524,7 @@ async function publishNow(
       const moved = await movedAway(meDir, own, message);
       // Another computer published since the host was last asked. The commit that was just made waits, so the host is
       // asked now, and what it has is taken first. Once: something else is wrong when that is refused too.
-      if (moved === undefined && isBehind(message) && !again) {
-        const next = await publishNow(meDir, keyFile, branch, undefined, only, true);
-        return { ...next, committed: [...new Set([...committed, ...next.committed])] };
-      }
+      if (moved === undefined && isBehind(message) && again === undefined) return await onceMore();
       throw new PublishError(
         `the push failed: ${message}${signInHint(message)}\n` +
           (moved ?? `Your changes are committed. Run "nntp2 repository publish" again to push them.`),
@@ -499,10 +547,15 @@ async function publishNow(
   return { committed, pushed, state: { ...state, warnings: [...state.warnings.filter(noted), ...warnings] } };
 }
 
-/** What to tell the user of the files that this computer and another one both changed. */
-const keptHere = ({ kept }: Got): string =>
+/** What to tell the user of the files that this computer and another one both changed. With `waits`, none of them was sent. */
+const keptHere = ({ kept }: Got, waits: boolean): string =>
   `You changed ${kept.length === 1 ? "a file" : `${kept.length} files`} on this computer and on another one: ${kept.join(", ")}. ` +
-  "What this computer has is published. What the other one published before is in the history of your repository.";
+  `What this computer has ${waits ? "goes out with your next publish" : "is published"}. ` +
+  "What the other one published before is in the history of your repository.";
+
+/** As `publish`, for the private memory alone. */
+export const publishMemory = (meDir: string, keyFile: string, branch?: string): Promise<Published> =>
+  publish(meDir, keyFile, branch, undefined, "memory");
 
 /** As `publish`, for the profile alone, with what an earlier publish could not push and the user still has. */
 export const publishProfile = (meDir: string, keyFile: string, branch?: string): Promise<Published> =>
@@ -555,6 +608,49 @@ async function commitProfile(
   if (committed.length > 0) commit(meDir, committed, `Publish ${now()}`, author);
   if (waiting) replaceCommits(meDir, base, [], `Publish ${now()}`, author);
   return committed;
+}
+
+/**
+ * Commits the user's private memory, sealed anew, and nothing else, and returns
+ * its path. Commits since `base` did not arrive. All that they have is taken
+ * out of them, stays as it is on disk, and waits for the next publish. The
+ * index stays the one of `base`, which lists what `base` has. Nothing wrong
+ * with the profile or a post stops it, because none is sent.
+ */
+async function commitMemory(
+  meDir: string,
+  identity: Identity,
+  keyFile: string,
+  base: string | undefined,
+  warnings: string[],
+  branch?: string,
+): Promise<string[]> {
+  await keepBytesOf(meDir, keyFile);
+  const { publicKey } = identity;
+  const { problems } = await keyState(meDir, keyFile);
+  problems.push(...wrongBranch(meDir, branch));
+  const own = `${publicKey}/profile.txt`;
+  const sent = base === undefined ? undefined : fileAt(meDir, base, own);
+  if (base === undefined || sent === undefined) problems.push("your profile is not published yet. Publish that first.");
+  // Not the one on disk, whose handle can be a new one that waits.
+  const profile = sent === undefined ? undefined : await readProfile(sent, publicKey).catch(() => undefined);
+  problems.push(...wrongPlace(meDir, await readOwnProfile(meDir, publicKey).catch(() => profile)));
+  if (base === undefined || problems.length > 0) {
+    throw new PublishError(`${NOT_PUBLISHED.memory}\n  ${problems.join("\n  ")}`);
+  }
+  const author = authorOf(publicKey, profile);
+  if (headCommit(meDir) !== base) {
+    const back = changedBetween(meDir, base, "HEAD").map((c) => c.path);
+    replaceCommits(meDir, base, back, `Publish ${now()}`, author);
+  }
+  const memory = await sealForPublish(meDir, identity);
+  if (memory.paths.length === 0) {
+    const { problem } = await readOwnMemory(meDir, publicKey, await encryptionOf(identity));
+    throw new PublishError(`${NOT_PUBLISHED.memory} ${problem?.text ?? "it cannot be used"}`);
+  }
+  warnings.push(...memory.said);
+  commit(meDir, memory.paths, `Publish ${now()}`, author);
+  return [...memory.paths];
 }
 
 /**

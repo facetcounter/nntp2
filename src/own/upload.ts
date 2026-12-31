@@ -31,8 +31,24 @@ export class PublishedElsewhere extends Error {
     super(
       "Your content was published from another computer since. Nothing was uploaded.\n" +
         `To get what is there, move ${meDir} to another place, run "nntp2 repository init ${location}" with the same ` +
-        `options as before, and copy your key file from the old one. What you did not publish is in the old one.`,
+        `options as before, and copy your key file from the old one. What you did not publish is in the old one, and so is what you chose under "Settings" since.`,
     );
+  }
+}
+
+/**
+ * The private memory on the target is one that no commit here has: another
+ * computer published it. Nothing was uploaded. The index says nothing about it,
+ * so only this tells of a publish of the memory alone.
+ */
+export class OtherMemory extends Error {
+  readonly raw: Bytes;
+  constructor(raw: Bytes) {
+    super(
+      "Your private memory was published from another computer since. Nothing was uploaded.\n" +
+        `"nntp2 repository publish" takes what it has into the one here, and publishes that.`,
+    );
+    this.raw = raw;
   }
 }
 
@@ -45,14 +61,31 @@ const same = (a: Uint8Array | undefined, b: Uint8Array | undefined): boolean =>
   a !== undefined && b !== undefined && Buffer.from(a).equals(b);
 
 /**
- * The commit of `me/` whose index is `there`: the one that was last published,
+ * The commit of `me/` whose `file` is `there`: the one that was last published,
  * or one that was never known to arrive, which a publish that was cut short can
  * have sent. Undefined when it is none of these.
  */
-function commitWith(meDir: string, index: string, there: Bytes): string | undefined {
+function commitWith(meDir: string, file: string, there: Bytes): string | undefined {
   const known = upstreamCommit(meDir);
-  if (known !== undefined && same(fileAt(meDir, known, index), there)) return known;
-  return neverSent(meDir).find((commit) => same(fileAt(meDir, commit, index), there));
+  if (known !== undefined && same(fileAt(meDir, known, file), there)) return known;
+  return neverSent(meDir).find((commit) => same(fileAt(meDir, commit, file), there));
+}
+
+/**
+ * The private memory on `target`, when no commit that was last published, or
+ * that was never known to arrive, has it. Undefined when one does, and when
+ * there is none there.
+ */
+async function otherMemory(target: Pick<Target, "get">, meDir: string, publicKey: string): Promise<Bytes | undefined> {
+  const file = `${publicKey}/${MEMORY_FILE}`;
+  const there = await target.get(file);
+  return there === undefined || commitWith(meDir, file, there) !== undefined ? undefined : there;
+}
+
+/** Whether another computer published a private memory to the static host of `me/` that was never here. */
+export async function hasOtherMemory(meDir: string, publicKey: string): Promise<boolean> {
+  const target = await openReader(targetSettings(meDir), meDir, remoteUrl(meDir) ?? "");
+  return (await otherMemory(target, meDir, publicKey)) !== undefined;
 }
 
 /** What reads the place that `settings` name: the target itself, or the public address of a site, which has no other. */
@@ -97,6 +130,10 @@ export interface UploadTo {
  * cut short, the next one does the rest. A site is replaced whole, by
  * `replaceSite`, and nobody gets any of it before all of it is there.
  *
+ * On `origin`, throws `OtherMemory` before anything is put when the memory there
+ * came from another computer. `taken` is one that the memory in `commit` was
+ * made from already, which can go.
+ *
  * Returns a warning when people do not get the new index at the public address.
  */
 export async function upload(
@@ -104,6 +141,7 @@ export async function upload(
   publicKey: string,
   commit: string,
   to?: UploadTo,
+  taken?: Bytes,
 ): Promise<string | undefined> {
   const location = to?.location ?? remoteUrl(meDir) ?? "";
   const settings = to?.settings ?? targetSettings(meDir);
@@ -119,10 +157,15 @@ export async function upload(
       ? new PublishedElsewhere(meDir, location)
       : new Error(`${location} has what was never published from here. Nothing was uploaded.`);
   // From the target itself: a CDN can have an old one. A site can be read only at its address.
-  const before = await (site === undefined ? target! : siteReader(site, location)).get(index);
+  const reader = site === undefined ? target! : siteReader(site, location);
+  const before = await reader.get(index);
   if (before !== undefined) {
     const from = to === undefined ? commitWith(meDir, index, before) : to.known(before);
     if (from === undefined || !isAhead(meDir, from, commit)) throw elsewhere();
+  }
+  if (to === undefined) {
+    const other = await otherMemory(reader, meDir, publicKey);
+    if (other !== undefined && !same(other, taken)) throw new OtherMemory(other);
   }
 
   const wanted = pathsOf(readIndex(next, publicKey));

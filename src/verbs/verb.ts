@@ -61,7 +61,8 @@ export interface Verb<Input = unknown, Result = unknown> {
    *   publish` with `only: "profile"`. `repository move` signs nothing when it
    *   ends a move, and then there is nothing to publish.
    * - `content`: it changes what the user wrote. With "at once" chosen, next is
-   *   `repository publish` with `atOnce`, and then `connection pull`.
+   *   `repository publish` with `atOnce`, and then `connection pull`. After
+   *   `repository set` with "on-demand" it is `repository publish` with `only: "memory"`.
    * - `nothing`: it changes neither, or publishes by itself.
    */
   readonly publishes?: "profile" | "content" | "nothing";

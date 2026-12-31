@@ -379,7 +379,8 @@ costs grows with each publish.
    a CDN for a while, may still have it.
 7. **On another computer**, run the same `repository init` and copy your key file
    into `me/`. nntp2 gets what is published. A computer that is behind uploads
-   nothing, and says so.
+   nothing, and says so. When only your [private memory](#private-memory) there is
+   from another computer, nntp2 takes what it has and goes on.
 8. **There are no branches.** With the `branch` setting, nothing is uploaded.
 9. **You may pay for what others fetch**, and you can see who fetches what. A
    CDN in front of the bucket is only another public address.
@@ -656,8 +657,8 @@ again, which the app offers them. "Private items" in the
 nntp2 remembers some things about you, and keeps them in one encrypted file in
 your repository, `private-memory.txt`. Only you can open it. It holds:
 
-1. Your choices under "Settings", but for when to publish, the largest image
-   in a private post, and alerts, which are for one computer.
+1. Your choices under "Settings", with when to publish and the largest image in a
+   private post. Only alerts are for one computer.
 2. The groups you stopped reading.
 3. When each connection was last fetched and something came with it, and the
    time before that.
@@ -665,8 +666,8 @@ your repository, `private-memory.txt`. Only you can open it. It holds:
 
 When you set nntp2 up again from your repository and your key, on this computer
 or another, the app is as you left it. A change is saved at once and goes out
-with your next publish. It never starts one, and never counts as something that
-waits. `nntp2 memory show` prints what is in it.
+with your next publish. It never starts one, but for going back to "When I press
+Publish", and never counts as something that waits. `nntp2 memory show` prints what is in it.
 
 What others can find out, and what to expect:
 
@@ -674,7 +675,9 @@ What others can find out, and what to expect:
    much is remembered, in steps of 10 KB. Every publish encrypts it again, so
    that does not show whether something in it changed. A wrong clock on your
    computer can: the file has the time it was saved, and that is then more
-   than a second later than the publish.
+   than a second later than the publish. A publish that has only this file is
+   rare, and is most often from going back to "When I press Publish". So it can
+   tell that something in "Settings" changed, and not what.
 2. **Every version that was published stays** in the history of your
    repository. If your key ever leaks, whoever has it can open all of them.
 3. **nntp2 cannot always tell an older one from the newest.** While the app runs,
@@ -684,10 +687,24 @@ What others can find out, and what to expect:
    one that you published. They can also take it away, and nntp2 then starts an
    empty one and says nothing. They cannot read it or make one up, because it is
    encrypted and you sign it.
-4. **Two computers do not merge.** When a publish gets what you published from
-   another computer, it keeps the memory that was saved later, whole, and
-   nothing of the other one. A fetch that brought something saves the memory,
-   so the later one is most often that of the computer you are at.
+4. **Two computers merge only two choices.** When a publish gets what you published
+   from another computer, it keeps the memory that was saved later, whole. A fetch
+   that brought something saves the memory, so the later one is most often that of
+   the computer you are at. When to publish and the largest image in a private post
+   are taken from either memory: of each, the choice that you made later holds, by
+   the clocks of the computers. A clock that is wrong can let the earlier one hold.
+
+**When to publish** holds on all your computers. Another computer gets your choice
+with its own next publish, and says so once, unless nntp2 is stopped just then. A
+command with `--json` says it on standard error. A fetch does not bring it. "At once"
+goes out with the publish that follows it, and what waits on the other computer
+then goes out with the next thing you do there. "When I press Publish" is
+published too, by itself and at once, with nothing that you wrote. The other computer stops
+after its next publish, which still has what you did there just before. With no
+memory, or one that cannot be used, nntp2 waits for you to press "Publish". On a
+static host a computer that lacks a post from another one is refused, and gets no
+choice until you set it up again, as the message says. It then has the choice that is
+on the host, and not one that you made on it and could not publish.
 
 When the file does not open, or is not signed by you, the app says so under
 "Settings", and asks before it puts another in its place. Until you agree, a
@@ -1319,7 +1336,7 @@ src/own/site.ts  replacing the whole of a site with a commit, and deleting its o
 src/own/newsite.ts finding the site to publish to
 src/own/publish.ts what is not published yet, writing the index, and publishing
 src/own/discard.ts putting your content back to what you last published
-src/own/choice.ts what the user chose: when to publish, and how large an image in a private post may be
+src/own/choice.ts what the user chose, for all their computers: when to publish, and how large an image in a private post may be
 src/own/scale.ts making a picture smaller, for a private post
 src/own/move.ts  moving your repository to another address
 src/own/memory.ts  what nntp2 remembers about you
@@ -1408,12 +1425,13 @@ nntp2 repository verify                        check every file in your tree and
 nntp2 repository test                          test the place you publish to, and say what to do
 nntp2 repository changes                       list what is not published yet
 nntp2 repository upgrade                       sign your older files again in the newest format
-nntp2 repository publish [--only profile] [--yes]
+nntp2 repository publish [--only <profile | memory>] [--yes]
                                                verify, commit and push me/
 nntp2 repository discard [--yes]               put your content back to what you last published
 nntp2 repository set [--publish <at-once | on-demand>] [--private-image-bytes <n>] [--yes]
                                                choose when what you write is published, or how large
-                                               an image in a private post may be
+                                               an image in a private post may be, on all
+                                               your computers
 nntp2 repository move <git-url> [--push <git-url>] [--yes]
 nntp2 repository move <files+https-url> --directory <path> [--yes]
 nntp2 repository move <files+https-url> --endpoint <url> --region <r> --bucket <b> [--prefix <p>]
@@ -1517,7 +1535,9 @@ nntp2 app update [--yes]                       get the new version that app show
 
 Every command takes `--json`. It then prints the verb's result as JSON, the
 same as the route sends, and an error as `{ "error": "<message>" }` on
-standard error. Read that from a script, and not the text, which is for
+standard error. A command that publishes by itself has two more lines there, when they
+apply: `{ "notPublished": "<why>" }`, and `{ "chosenElsewhere": "at-once" }` or
+`"on-demand"`, when that publish brought the choice from another computer. Read that from a script, and not the text, which is for
 people and can change. A command exits with 2 when its arguments are wrong
 and 1 when it fails. `file get` prints the bytes of the image either way.
 `nntp2 --help` prints this list, and `nntp2 post --help` the part about posts.
@@ -1626,8 +1646,9 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    computer published is in the history of your repository. Of the two
    [private memories](#private-memory), the one that was saved later is kept
    whole. `repository move` gets it in the same way before it moves. A host
-   that takes files one by one has no history to get it from, and such a
-   publish is refused with what to do.
+   that is no git repository has no history to get it from, and such a
+   publish is refused with what to do. Only a private memory that was published
+   alone is taken from there too.
 
    `repository discard` puts everything back to what you last published. What
    is new is deleted, every edit is undone, and what you removed is back. It
@@ -1643,8 +1664,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    **`repository set --publish at-once`** publishes everything you do from then
    on, as you do it. Whoever makes their first profile starts with it, and
    `identity set` says so then. Whoever was set up before nntp2 started people
-   so, and whoever sets up an identity that has a profile already on one more
-   computer, starts with `on-demand`. It shows what waits now, which goes out
+   so, and never chose, stays with `on-demand`. One more computer has the choice
+   of the first. It shows what waits now, which goes out
    too, says that the time of each thing you do can be seen by anyone, and asks
    once; `--yes` skips the question, and `--json` needs it. It refuses before
    your profile is published, and when something stops a publish. After that,
@@ -1655,12 +1676,18 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
    0. The next thing you do tries again, and so does `repository publish`. A
    connection that cannot be reached is a warning, and never holds up what you
    wrote. `--publish on-demand` goes back to waiting for `repository publish`,
-   and asks nothing. The choice is `nntp2.publish` in git's own settings for
-   `me/`. The app uses the same one, it is never published, and another computer
-   has its own. Your profile publishes itself with either.
+   and asks nothing. It then publishes your private memory, and nothing else, so
+   that your other computers stop too. If that fails, the choice is saved here, the
+   command says why on standard error and exits with 0, and it goes with your next
+   publish. If a choice from another computer has a later time, that one holds, and the
+   command says that yours was not kept. `repository publish --only memory` does the same. What an earlier publish committed and could not push
+   stays on this computer, and waits. The choice is in your [private memory](#private-memory), which only you
+   can open. The app uses the same one, and so do your other computers. When the
+   memory cannot be used, nothing is changed, and the command exits with 1. Your
+   profile publishes itself with either.
    **`repository set --private-image-bytes`** is the most bytes of an image in a
    private post: a whole number from 262144 to 5000000, and 500000 until you
-   choose. It is kept in the same way, as `nntp2.privateImageBytes`, and holds
+   choose. It is kept in the same way, goes with your next publish, and holds
    for the images you add from then on.
 
    `repository upgrade` signs those again in the newest version, at the same
@@ -2299,7 +2326,7 @@ The page has three parts:
    a result" in the list of what is not published.
 
 **Settings** holds how the app behaves. A choice there takes effect at once. All
-but "When to publish", "Largest image in a private post" and "Alerts" are in your
+but "Alerts" are in your
 [private memory](#private-memory), so they come back when you set nntp2 up again.
 The browser has a copy of the look, so that the page starts in the right colours,
 and keeps what you choose before you are set up:
@@ -2316,7 +2343,8 @@ and keeps what you choose before you are set up:
    cursor in the search box when you are not typing in a field.
 2. **Publishing.** "When to publish" is "At once", which is the choice at first
    for whoever is new, or "When I press Publish", which it stays for whoever was
-   set up before that and never chose. It is kept on this computer. Turning on
+   set up before that and never chose. It holds on all your computers, as
+   "Private memory" says. Turning on
    "At once" asks one time, with what waits now and what it means, and runs the
    same code as `nntp2 repository set`. Under "When I press Publish" is whether
    "Publish" asks, with one choice for what is public and one for what is
@@ -2327,7 +2355,7 @@ and keeps what you choose before you are set up:
    With it on they hide, and the app fetches only when you press "Fetch" and
    after it publishes something of yours. All of it shows once you are set up.
 3. **Private posts.** "Largest image in a private post", in five sizes from
-   263 KB to 5 MB. It is 500 KB until you choose, and is kept on this computer. A
+   263 KB to 5 MB. It is 500 KB until you choose, and holds on all your computers. A
    larger image is made smaller before it is encrypted. It runs the same code as
    `nntp2 repository set`, which takes any size in between.
 4. **Questions.** Whether the app asks before it reads people you do not

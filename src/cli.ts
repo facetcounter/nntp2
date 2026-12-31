@@ -19,11 +19,15 @@ import { tagUse } from "./tags.ts";
 import { isStatic } from "./staticaddress.ts";
 import { hasMoved, MOVE_NOTE, oldPlaceNote, OTHERS_NOTE } from "./moving.ts";
 import { keepBytesOf } from "./own/bytes.ts";
-import { isSentByPublish } from "./own/memory.ts";
-import { publishesWhen } from "./own/choice.ts";
+import { choiceNotTold, isSentByPublish } from "./own/memory.ts";
+import { ownChoices } from "./own/choice.ts";
 import { edited } from "./own/items.ts";
 import {
   AT_ONCE_NOTES,
+  CHANGE_WITH_COMMAND,
+  CHOICE_NOT_PUBLISHED,
+  choicePublished,
+  chosenElsewhere,
   BECOMES,
   CONNECTION_PUBLIC,
   DISCARD_NOTE,
@@ -122,6 +126,7 @@ import type {
   Motions,
   MotionView,
   MovingView,
+  Publishes,
   PublishState,
   SearchResults,
   Sent,
@@ -199,6 +204,8 @@ function command<
     readonly signed?: (given: Given<Arg, O, Last>, result: Result) => boolean;
     /** Why the command fails although the verb gave a result. */
     readonly failed?: (result: Result) => string | undefined;
+    /** For a verb that changes the private memory alone, and has it published by itself: whether it did. */
+    readonly memoryNext?: (given: Given<Arg, O, Last>) => boolean;
     /** Whether there was nothing to change, so that nothing is said about publishing it. */
     readonly unchanged?: (result: Result) => boolean;
   },
@@ -219,6 +226,9 @@ function command<
       const again = json && !answered ? undefined : await how.asks?.(result, given);
       if (again === false) return;
       if (again !== undefined) result = await verb.run(paths, check(verb, again));
+      // Once, and after the change, which can be that choice.
+      if (verb.publishes === "content")
+        atOnce = (await ownChoices(config.meDir, config.keyFile)).publishes === "at-once";
       // The bytes of an image are the one result that is not JSON.
       if (json && !(result instanceof Uint8Array)) console.log(JSON.stringify(result));
       else await how.print(result, given);
@@ -226,7 +236,8 @@ function command<
       if (failure !== undefined) throw new Error(failure);
       if (verb.publishes === "profile" && how.signed?.(given, result) !== false) await publishProfile(json);
       // Also when nothing changed: something can still wait from the last time.
-      if (verb.publishes === "content" && isAtOnce()) await publishAtOnce(json, how.unchanged?.(result) === true);
+      if (atOnce) await publishAtOnce(json, how.unchanged?.(result) === true);
+      else if (how.memoryNext?.(given) === true) await publishMemory(json);
     },
   };
 }
@@ -238,16 +249,50 @@ function command<
 async function publishProfile(json: boolean): Promise<void> {
   try {
     const state = await repositoryPublish.run(config, { confirm: true, only: "profile" });
-    if (!json) sayPublished("Published.", state);
+    sayPublished("Published.", state, json);
   } catch (e) {
     sayNotPublished(e, `"${SETUP["not-published"]}" tries again, and so does your next change to your profile.`, json);
   }
 }
 
-/** Says `done`, and every warning, such as that people do not get what was uploaded. */
-function sayPublished(done: string, { warnings }: PublishState): void {
+/**
+ * Publishes the private memory alone, for the user's other computers, once the
+ * command saved a choice there that they have to follow. The choice is saved
+ * when this fails, so it only says so, and exits with 0.
+ */
+async function publishMemory(json: boolean): Promise<void> {
+  try {
+    const state = await repositoryPublish.run(config, { confirm: true, only: "memory" });
+    sayPublished(choicePublished(state.chosenElsewhere), state, json);
+  } catch (e) {
+    sayNotPublished(e, "It goes with your next publish.", json, CHOICE_NOT_PUBLISHED);
+  }
+}
+
+/**
+ * Says `done`, and every warning, such as that people do not get what was
+ * uploaded. With `json` it says only when a choice came from another computer.
+ */
+function sayPublished(done: string, state: PublishState, json: boolean): void {
+  if (json) {
+    sayChoiceAside(state.chosenElsewhere, json);
+    return;
+  }
   say(done);
-  for (const w of warnings) say(`warning: ${w}`);
+  for (const w of state.warnings) say(`warning: ${w}`);
+  sayChosenElsewhere(state);
+}
+
+/** Says when a publish or a discard brought a choice that the user made on another computer. */
+function sayChosenElsewhere({ chosenElsewhere: when }: PublishState): void {
+  if (when !== undefined) say(`warning: ${chosenElsewhere(when, CHANGE_WITH_COMMAND)}`);
+}
+
+/** The same on standard error, beside a result that is about something else, or an error. */
+function sayChoiceAside(when: Publishes | undefined, json: boolean): void {
+  if (when === undefined) return;
+  if (json) console.error(JSON.stringify({ chosenElsewhere: when }));
+  else console.error(clean(`warning: ${chosenElsewhere(when, CHANGE_WITH_COMMAND)}`));
 }
 
 /**
@@ -258,7 +303,9 @@ function sayPublished(done: string, { warnings }: PublishState): void {
 async function publishAtOnce(json: boolean, unchanged: boolean): Promise<void> {
   try {
     const state = await repositoryPublish.run(config, { atOnce: true });
-    if (!json && !unchanged) sayPublished("Published.", state);
+    // A command that changed nothing says nothing of the publish, and the choice is news all the same.
+    if (unchanged) sayChoiceAside(state.chosenElsewhere, json);
+    else sayPublished("Published.", state, json);
   } catch (e) {
     sayNotPublished(e, `"nntp2 repository publish" tries again, and so does the next thing you do.`, json);
   }
@@ -274,19 +321,19 @@ async function publishAtOnce(json: boolean, unchanged: boolean): Promise<void> {
   }
 }
 
-/** Says on standard error that what was saved is not published, why, and what `triesAgain`. */
-function sayNotPublished(e: unknown, triesAgain: string, json: boolean): void {
+/** Says on standard error that what was `saved` is not published, why, and what `triesAgain`. */
+function sayNotPublished(e: unknown, triesAgain: string, json: boolean, saved?: string): void {
   const why = e instanceof Error ? e.message : String(e);
   if (json) {
     console.error(JSON.stringify({ notPublished: why }));
     return;
   }
-  console.error(clean(`Saved, and not published yet: ${why}`));
+  console.error(clean(saved === undefined ? `Saved, and not published yet: ${why}` : `${saved} ${why}`));
   console.error(triesAgain);
 }
 
-/** Whether the user chose to publish everything as they do it. */
-const isAtOnce = () => publishesWhen(config.meDir) === "at-once";
+/** Whether the user chose to publish everything as they do it. Known once a verb that `publishes` content has run. */
+let atOnce = false;
 
 /** The arguments and options, or a `UsageError` if they are not the ones the command takes. */
 function parse<Arg extends string, O extends Options, Last extends string>(
@@ -397,7 +444,7 @@ const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 const NOT_PUBLISHED = `Nothing is published until you run "nntp2 repository publish".`;
 /** Says that a change waits to be published, unless it is about to be. */
 function sayWaits(what = NOT_PUBLISHED): void {
-  if (!isAtOnce()) say(what);
+  if (!atOnce) say(what);
 }
 const PUBLISH_CHANGE = `Run "nntp2 repository publish" to publish the change.`;
 const SIGNED_PROFILE = `Signed and saved. ${PROFILE_PUBLIC}`;
@@ -406,7 +453,7 @@ const SIGNED_PROFILE = `Signed and saved. ${PROFILE_PUBLIC}`;
 function saySigned({ key, notes = [] }: { readonly key: string; readonly notes?: readonly string[] }): void {
   say(key);
   for (const note of notes) say(note);
-  say(isAtOnce() ? "Signed and saved." : `Signed and saved. ${NOT_PUBLISHED}`);
+  say(atOnce ? "Signed and saved." : `Signed and saved. ${NOT_PUBLISHED}`);
 }
 
 /** Shown before every publish. See "Published is permanent" in the content skill. */
@@ -1025,6 +1072,14 @@ async function confirmProfile(yes: boolean, json: boolean): Promise<boolean> {
   return agrees("Publish it?", "publish it");
 }
 
+/** Asks before the private memory is published by itself. Says whether to go on. */
+async function confirmMemory(yes: boolean, json: boolean): Promise<boolean> {
+  if (json && !yes) throw new UsageError("--json does not ask. Pass --yes to publish your private memory.");
+  if (yes) return true;
+  say("This publishes your private memory, and nothing else. Nobody can open it without your key.");
+  return agrees("Publish it?", "publish it");
+}
+
 /** Asks at the terminal. Only a yes is a yes. `what` is what `--yes` would do without asking. */
 async function agrees(question: string, what: string): Promise<boolean> {
   if (!process.stdin.isTTY) throw new UsageError(`not asking without a terminal. Pass --yes to ${what}.`);
@@ -1232,16 +1287,16 @@ const COMMANDS: readonly Command[] = [
   command(repositoryPublish, {
     does: "verify, commit and push your content repository",
     options: { only: { type: "string" }, yes: { type: "boolean" } },
-    usage: "[--only profile] [--yes]",
+    usage: "[--only <profile | memory>] [--yes]",
     async read({ only, yes }, json) {
       if (only === undefined) return confirmPublish(yes === true, json);
       const input = { confirm: true, only };
       check(repositoryPublish, input);
-      if (await confirmProfile(yes === true, json)) return input;
+      if (await (only === "memory" ? confirmMemory : confirmProfile)(yes === true, json)) return input;
       say("Nothing was published.");
       return undefined;
     },
-    print: (state) => sayPublished("Pushed. It is published.", state),
+    print: (state) => sayPublished("Pushed. It is published.", state, false),
   }),
   command(repositoryMove, {
     does: "move your content repository to another place, of any kind, or end the move",
@@ -1344,7 +1399,10 @@ const COMMANDS: readonly Command[] = [
     options: { yes: { type: "boolean" } },
     usage: "[--yes]",
     read: ({ yes }, json) => confirmDiscard(yes === true, json),
-    print: ({ discards }) => say(discards.length === 0 ? "Discarded. Everything you have is published." : "Discarded."),
+    print(state) {
+      say(state.discards.length === 0 ? "Discarded. Everything you have is published." : "Discarded.");
+      sayChosenElsewhere(state);
+    },
   }),
   command(repositorySet, {
     does: "choose when what you write is published: when you run repository publish, or at once; or the most bytes of an image in a private post, over which it is made smaller",
@@ -1367,6 +1425,7 @@ const COMMANDS: readonly Command[] = [
         say(`An image in a private post can be up to ${privateImageBytes} bytes. A larger one is made smaller.`);
       }
     },
+    memoryNext: ({ publish }) => publish === "on-demand",
   }),
 
   command(signInSet, {
@@ -2168,7 +2227,12 @@ async function main([thing, action, ...args]: string[]): Promise<void> {
   }
   const json = args.includes("--json");
   try {
-    await found.run(args, json);
+    try {
+      await found.run(args, json);
+    } finally {
+      // One that came before the command failed, and that nothing above said.
+      sayChoiceAside(choiceNotTold(), json);
+    }
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     process.exitCode = e instanceof UsageError || e instanceof WrongInput ? 2 : 1;

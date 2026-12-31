@@ -24,7 +24,7 @@ export function Preferences({ ready }: { ready: boolean }) {
       <Section label="Settings">
         <Hint>
           {ready
-            ? "A change takes effect at once. Your choices are in your private memory, a file in your repository that only you can open, and go out with your next publish. When to publish, the largest image in a private post, and whether you get alerts, are kept on this computer."
+            ? "A change takes effect at once. Your choices are in your private memory, a file in your repository that only you can open, and go out with your next publish. Whether you get alerts is kept on this computer."
             : "A change takes effect at once. This browser keeps your choices until you are set up."}
         </Hint>
         <ErrorText error={error} />

@@ -25,7 +25,6 @@ import {
 } from "../git.ts";
 import { type OwnAddresses, publicAddress } from "../githubaddress.ts";
 import { NotServed } from "../fetchfile.ts";
-import { PRIVATE_IMAGE_BYTES } from "../image.ts";
 import { INDEX } from "../indexfile.ts";
 import { PUBLIC_KEY } from "../keys.ts";
 import { readProfile } from "../profile.ts";
@@ -37,7 +36,7 @@ import { isSite, type TargetSettings } from "../targets/target.ts";
 import { ownChanges } from "../tree.ts";
 import type { Status } from "../views.ts";
 import { keepBytesOf } from "./bytes.ts";
-import { privateImageBytes, publishesWhen } from "./choice.ts";
+import { choicesOf, NO_CHOICES } from "./choice.ts";
 import { committedKeys, ignoreKeyFile, loadKeyFile } from "./keyfile.ts";
 import { profilePath, readOwnProfile } from "./profile.ts";
 import { refuseOtherSite } from "./site.ts";
@@ -258,8 +257,7 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
   if (!(await exists(meDir)) || !isRepository(meDir)) {
     return {
       stage: "no-repo",
-      publishes: "on-demand",
-      privateImageBytes: PRIVATE_IMAGE_BYTES,
+      ...NO_CHOICES,
       meDir,
       keyFile,
       shell: shellHere(),
@@ -270,8 +268,6 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
   const push = pushUrl(meDir);
   const target = origin !== undefined && isStatic(origin) ? settingsOf(meDir) : undefined;
   const base = {
-    publishes: publishesWhen(meDir),
-    privateImageBytes: privateImageBytes(meDir),
     meDir,
     keyFile,
     shell: shellHere(),
@@ -289,18 +285,25 @@ export async function ownStatus(meDir: string, keyFile: string): Promise<Status>
   };
   if (!(await exists(keyFile))) {
     const [owner, ...more] = committedKeys(meDir);
-    return { stage: "no-key", ...base, ...(owner === undefined || more.length > 0 ? {} : { committedKey: owner }) };
+    return {
+      stage: "no-key",
+      ...NO_CHOICES,
+      ...base,
+      ...(owner === undefined || more.length > 0 ? {} : { committedKey: owner }),
+    };
   }
-  const { publicKey } = await loadKeyFile(keyFile);
+  const identity = await loadKeyFile(keyFile);
+  const { publicKey } = identity;
   const profile = await readOwnProfile(meDir, publicKey);
+  const choices = await choicesOf(meDir, identity);
   if (profile === undefined) {
     const owner = await otherOwner(meDir, publicKey);
-    if (owner !== undefined) return { stage: "wrong-key", ...base, publicKey, committedKey: owner };
-    return { stage: "no-profile", ...base, publicKey };
+    if (owner !== undefined) return { stage: "wrong-key", ...choices, ...base, publicKey, committedKey: owner };
+    return { stage: "no-profile", ...choices, ...base, publicKey };
   }
   const otherProfiles = await otherCommittedProfiles(meDir, publicKey);
   const stage = isPublished(meDir, `${publicKey}/profile.txt`) ? "ready" : "not-published";
-  return { stage, ...base, publicKey, profile, ...(otherProfiles.length === 0 ? {} : { otherProfiles }) };
+  return { stage, ...choices, ...base, publicKey, profile, ...(otherProfiles.length === 0 ? {} : { otherProfiles }) };
 }
 
 /**

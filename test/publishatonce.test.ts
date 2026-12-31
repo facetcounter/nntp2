@@ -52,7 +52,7 @@ function nntp2(paths: Paths, ...args: string[]) {
   return { status, out: stdout, err: stderr };
 }
 
-test("whoever has no setting, as from before, publishes at once only when they choose it, and the choice is not in what they publish", async () => {
+test("whoever has no choice, as from before, publishes at once only when they choose it, and the choice is not in what they publish", async () => {
   const user = await setUpUser("brianKantor");
   const paths = pathsOf(user);
   const choice = async () => (await run(identityShow, paths)).publishes;
@@ -60,19 +60,13 @@ test("whoever has no setting, as from before, publishes at once only when they c
   const before = remoteFiles(user.url, user.me);
   assert.equal((await choose(paths)).publishes, "at-once");
   assert.equal(await choice(), "at-once");
-  assert.equal(git(user.me, "config", "--local", "nntp2.publish").trim(), "at-once");
   const { changes, unpushed } = await publishState(user.me, user.keyFile);
   assert.deepEqual([changes, unpushed, remoteFiles(user.url, user.me)], [[], 0, before]);
 
-  // Any other value is the choice that publishes nothing by itself.
-  git(user.me, "config", "nntp2.publish", "always");
-  assert.equal(await choice(), "on-demand");
-  await choose(paths);
   for (const again of [1, 2]) {
     const { publishes } = await run(repositorySet, paths, { publish: "on-demand" });
     assert.equal(publishes, "on-demand", `${again}`);
   }
-  assert.equal(git(user.me, "config", "--local", "nntp2.publish").trim(), "on-demand", "it is kept as a choice");
   assert.equal(await choice(), "on-demand");
 });
 
@@ -236,7 +230,7 @@ test("each command publishes what it did, and then brings what a connection wrot
   assert.equal(items(phil), 3);
 
   const off = nntp2(paths, "repository", "set", "--publish", "on-demand");
-  assert.deepEqual([off.status, off.out.includes("Published.")], [0, false]);
+  assert.deepEqual([off.status, /^Published\.$/m.test(off.out)], [0, false]);
   assert.match(nntp2(paths, "post", "create", "-m", "waits").out, /Nothing is published until/);
   assert.equal(items(phil), 3);
 });
@@ -346,14 +340,9 @@ test("the limit for a private image is 500,000 until the user sets another, and 
   const paths = pathsOf(user);
   const limit = async () => (await run(identityShow, paths)).privateImageBytes;
   assert.equal(await limit(), 500_000);
-  const setting = "nntp2.privateImageBytes";
   for (const good of [262_144, 5_000_000]) {
     assert.equal((await run(repositorySet, paths, { privateImageBytes: good })).privateImageBytes, good);
-    assert.equal(git(user.me, "config", "--local", setting).trim(), String(good));
-  }
-  for (const bad of ["262143", "5000001", "many", "", "1e6", "-500000", "300000.5", "0x50000"]) {
-    git(user.me, "config", setting, bad);
-    assert.equal(await limit(), 500_000, bad);
+    assert.equal(await limit(), good);
   }
   for (const bad of [262_143, 5_000_001, 300_000.5, "300000", null]) {
     assert.throws(() => repositorySet.input({ privateImageBytes: bad }), /whole number from 262144 to 5000000/);

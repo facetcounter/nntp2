@@ -7,11 +7,11 @@ import { EMAIL, filesShown, google, keyFileIn, PEM, PROJECT, reset, writes } fro
 
 const { refreshConnections } = await import("../src/connections.ts");
 const { firebase } = await import("../src/deploys/firebase.ts");
-const { setPrivateImageBytes } = await import("../src/own/choice.ts");
+const { choicesOf, setChoices } = await import("../src/own/choice.ts");
 const { createKeyFile, loadKeyFile } = await import("../src/own/keyfile.ts");
 const { editOwnItem, removeOwnItem, writeOwnPost } = await import("../src/own/items.ts");
 const { updateOwnProfile } = await import("../src/own/profile.ts");
-const { publish, publishProfile } = await import("../src/own/publish.ts");
+const { publish, publishMemory, publishProfile } = await import("../src/own/publish.ts");
 const { repositoryChanges, repositoryInit, repositoryMove, repositoryTest } =
   await import("../src/verbs/repository.ts");
 const { git, setUpUser, tempDir } = await import("./helpers.ts");
@@ -150,6 +150,25 @@ test("another computer gets what is there, and one that is behind sends nothing"
     [],
   );
   assert.equal(google.site.shown, shown);
+});
+
+test("a choice that went out alone reaches another computer with its next publish, and is not undone", async () => {
+  const user = await brian();
+  await setChoices(user.meDir, user.identity, { publishes: "at-once" });
+  await publish(user.meDir, user.keyFile);
+  const other = computer();
+  await init(other, { firebase: true });
+  fs.copyFileSync(user.keyFile, other.keyFile);
+  await setChoices(user.meDir, user.identity, { publishes: "on-demand" });
+  await publishMemory(user.meDir, user.keyFile);
+
+  await writeOwnPost(other.meDir, user.identity, { text: "From the other one", images: [] });
+  const { state } = await publish(other.meDir, other.keyFile);
+  assert.deepEqual([state.chosenElsewhere, state.warnings], ["on-demand", []]);
+  const third = computer();
+  await init(third, { firebase: true });
+  assert.equal((await choicesOf(third.meDir, user.identity)).publishes, "on-demand", "the host has it");
+  assert.equal([...google.site.versions.keys()].length, 1, "the publish that was not sent left no version");
 });
 
 test("when an older version cannot be deleted, the publish works and says so", async () => {
@@ -315,7 +334,7 @@ test("the test fails when something else is there by now", async () => {
 
 test("a sealed file of the largest size is read back from the site, and by the test of it", async () => {
   const user = await brian();
-  await setPrivateImageBytes(user.meDir, 5_000_000);
+  await setChoices(user.meDir, user.identity, { privateImageBytes: 5_000_000 });
   // So many bytes that it is sealed in the largest size there is.
   const picture = await bytesOf(noise(1250, 1200).png());
   assert.ok(picture.length > 4_194_300 && picture.length <= 5_000_000, `${picture.length} bytes`);

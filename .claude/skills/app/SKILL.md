@@ -96,8 +96,9 @@ does is in "The local app" in the [README](../../../README.md).
    also needs `shown`, the `hash` of the `PublishState` on the screen, and
    refuses when there is something else to publish by then. With
    `"only": "profile"` in place of `shown` it can add nothing but the profile,
-   so there is nothing to have been shown. `"atOnce": true` needs neither, and
-   is refused unless the choice in `me/` is "at once". One publish with `shown` comes with no
+   so there is nothing to have been shown. `"only": "memory"` is the same for the
+   private memory. `"atOnce": true` needs neither, and
+   is refused unless the choice in the private memory is "at once". One publish with `shown` comes with no
    press on "Publish": that of a message sent with Return, with "Return sends" on
    and the question turned off. It is safe because the state with that `hash` held
    nothing but what the user had just sent with Return. `usePublishSent`
@@ -167,13 +168,19 @@ does is in "The local app" in the [README](../../../README.md).
    publish" is, put beside it what becomes public, from `src/privacy.ts`, and
    open no dialog after it. A publish that fails leaves the change saved:
    `PublishBar`, or the setup step, says why and offers to try again.
-5. With "at once" chosen, in `me/` and not in the browser, publish after every
+5. With "at once" chosen, which only `publishes` in `Status` says and never the
+   memory that the page has read, publish after every
    change to what the user wrote, and then fetch. `useContentChange` in
    `app/web/queries.ts` does both, once the change is saved, and no dialog opens.
    Keep at most one publish and one fetch waiting behind one that runs: it takes
    along all that is saved by then. `PublishBar` shows "Publish" only while something
    waits, and says why it does. Nothing may publish on a timer. Only
    `useFetchTimer` fetches on one, and not when the user chose never.
+   Going back publishes the private memory alone, with `usePublishMemory`, so that
+   the user's other computers stop too.
+   Read the status again when a publish or a discard fails, with `readAfterFailure`: it
+   can have brought a choice first. Give a fetch that the user did not press "Fetch" for
+   `looksEvery`, or each post would tell the host of nntp2's code when it was made.
    Choosing it asks, because it is the yes to every publish after it. Whoever is
    new starts with it and is not asked: `identity set` turns it on with the first
    profile, and `startsAtOnce` from `src/privacy.ts` says so beside that button.
@@ -245,8 +252,8 @@ does is in "The local app" in the [README](../../../README.md).
    one way, with no sign-in, and publishing is signed in however git is.
 20. Put a choice about how the app behaves on the
    Settings page, `app/web/Preferences.tsx`, in a section of its own. It
-   is kept in the private memory, with `useStored`, or in git's settings for
-   `me/` when it may differ on another computer, or in the browser when it is
+   is kept in the private memory, with `useStored`, or with `repository set` when
+   the commands follow it too, or in the browser when it is
    about that browser, as "Alerts" below says. It takes effect at once, with
    no "Save". What is content or is published, such
    as the handle, goes on the profile page. Leave a section out before the user

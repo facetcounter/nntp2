@@ -63,18 +63,19 @@ nntp2 is in alpha.
 9. What the app remembers about the user is in their private memory, the file
    `private-memory.txt` in their tree, sealed so that only they can open it:
    their preferences, the groups they stopped reading, when each connection
-   was fetched, and up to which fetch they opened each tab. `src/own/memory.ts` is the one place that opens and changes it.
+   was fetched, up to which fetch they opened each tab, when to publish, and the
+   most bytes of an image in a private post. `src/own/memory.ts` is the one place that opens and changes it.
    It is the user's, and not of one computer. Add a part only with a plan: each
    version of the file is published for good, and a key that leaks opens them
    all. Never put a secret for someone else's service in it.
-10. A choice that the app and the commands both follow, and that may differ on
-   another computer, is in git's own settings for `me/`, under `nntp2.`.
-   `nntp2.publish` and `nntp2.privateImageBytes`, the most bytes of an image in a
-   private post, are the only ones, and `src/own/choice.ts` reads and writes them.
-   Where the files go on a static host is there too, on the remote `origin`.
-   It is never published, and a change needs no restart. Not in
-   `config/local.json`, which the tools only read. A choice that does not
-   differ between computers is in the private memory. The browser keeps only a
+10. A choice that the app and the commands both follow is in the private memory, so
+   that it holds on every computer of the user. When to publish and the most bytes of
+   an image in a private post are in its part `publishing`, and only
+   `src/own/choice.ts` reads and changes them. `src/own/memory.ts` takes over what git's settings
+   had of them. What has to differ between computers, such as where the files go on
+   a static host, is in git's own settings for `me/`, on the remote `origin`.
+   That is never published, and a change needs no restart. Do not put either in
+   `config/local.json`, which the tools only read. The browser keeps only a
    copy of the look, what was chosen before the user was set up, and a note
    that is about this computer alone, as the
    [front-end skill](../front-end/SKILL.md) says.

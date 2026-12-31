@@ -1,18 +1,22 @@
-import type { UseMutationResult } from "@tanstack/react-query";
+import { useQueryClient, type UseMutationResult } from "@tanstack/react-query";
 import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { choicePublished } from "../../src/privacy.ts";
 import type { PublishState, Status } from "../types.ts";
 import { api } from "./api.ts";
+import type { Words } from "./operations.ts";
 import {
   useAppState,
   useAtOnce,
   useCheckForUpdate,
+  publishedWords,
   useChoosePublish,
   useConnect,
   useConnections,
   useConnectionsBusy,
   useFetching,
   useCreateRepository,
+  useDiscard,
   useDisconnect,
   useEdit,
   useEditMessage,
@@ -23,6 +27,7 @@ import {
   useFind,
   useInit,
   useKeygen,
+  useMemory,
   useMoveConnection,
   usePost,
   useProfilePublish,
@@ -56,6 +61,7 @@ import {
   MONDAY,
   outdated,
   PHIL,
+  prefer,
   run,
   serve,
   server,
@@ -398,7 +404,7 @@ describe("publishing at once", () => {
     expect(api.publishAtOnce).toHaveBeenCalledTimes(2);
   });
 
-  test("choosing it publishes what waits, and choosing the other publishes nothing", async () => {
+  test("choosing it publishes what waits, and choosing the other publishes that choice alone", async () => {
     vi.mocked(api.status).mockResolvedValue(before.status);
     const result = await ready(false);
     vi.mocked(api.choosePublish).mockImplementation(({ publish }) => Promise.resolve(status({ publishes: publish })));
@@ -409,8 +415,112 @@ describe("publishing at once", () => {
     vi.mocked(api.status).mockResolvedValue(before.status);
     act(() => result.current.choose.mutate({ publish: "on-demand" }));
     await waitFor(() => expect(result.current.atOnce).toBe(false));
+    await waitFor(() => expect(api.publishMemory).toHaveBeenCalledOnce());
     await idle(result);
     expect(order).toEqual(["publish", "fetch"]);
+  });
+
+  test.each([
+    ["usePublish", usePublish, api.publish, "seen"],
+    ["usePublishProfile", usePublishProfile, api.publishProfile, undefined],
+    ["useDiscard", useDiscard, api.discard, "seen"],
+  ] as const)("a choice that came before %s failed shows, as the error says", async (...row) => {
+    const [, useIt, call, input] = row;
+    vi.mocked(api.status).mockResolvedValue(before.status);
+    const { result } = run(() => ({
+      change: (useIt as () => UseMutationResult<unknown, Error, unknown>)(),
+      atOnce: useAtOnce(),
+    }));
+    await waitFor(() => expect(result.current.atOnce).toBe(false));
+    await waitFor(() => expect(api.status).toHaveResolved());
+    vi.mocked(api.status).mockResolvedValue(AT_ONCE);
+    vi.mocked(call as () => Promise<unknown>).mockRejectedValue(new Error("the push failed"));
+    act(() => result.current.change.mutate(input));
+    await waitFor(() => expect(result.current.atOnce).toBe(true));
+  });
+
+  test("the same when a publish of what was just done, or of the choice alone, fails", async () => {
+    const result = await ready();
+    vi.mocked(api.react).mockResolvedValue(SIGNED);
+    vi.mocked(api.publishAtOnce).mockRejectedValue(new Error("the push failed"));
+    vi.mocked(api.publishAtOnce).mockImplementationOnce(() => {
+      vi.mocked(api.status).mockResolvedValue(before.status);
+      return Promise.reject(new Error("the push failed"));
+    });
+    act(() => result.current.react.mutate(REACTION));
+    await waitFor(() => expect(result.current.atOnce).toBe(false));
+
+    vi.mocked(api.choosePublish).mockResolvedValue(status({ publishes: "on-demand" }));
+    vi.mocked(api.publishMemory).mockImplementation(() => {
+      vi.mocked(api.status).mockResolvedValue(AT_ONCE);
+      return Promise.reject(new Error("the push failed"));
+    });
+    act(() => result.current.choose.mutate({ publish: "on-demand" }));
+    await waitFor(() => expect(result.current.atOnce).toBe(true));
+  });
+
+  test("the fetch after a publish looks for a new version once in the longer interval", async () => {
+    prefer("fetch-long", "30");
+    vi.mocked(api.checkApp).mockReset().mockResolvedValue(appState());
+    vi.mocked(api.react).mockResolvedValue(SIGNED);
+    const { result } = run(() => ({ ...use(), memory: useMemory().data }));
+    await waitFor(() => expect([result.current.atOnce, result.current.memory !== undefined]).toEqual([true, true]));
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now");
+    const looks: number[] = [];
+    for (const [n, minutes] of [0, 1, 29, 31].entries()) {
+      clock.mockReturnValue(now + minutes * 60_000);
+      act(() => result.current.react.mutate(REACTION));
+      await waitFor(() => expect(api.refresh).toHaveBeenCalledTimes(n + 1));
+      await idle(result);
+      looks.push(vi.mocked(api.checkApp).mock.calls.length);
+    }
+    clock.mockRestore();
+    expect(looks).toEqual([1, 1, 1, 2]);
+  });
+
+  test("a choice to go back that lost against a later one is not said to be published", () => {
+    const { done } = publishedWords((state) => choicePublished(state.chosenElsewhere));
+    const said = (when?: "at-once" | "on-demand") =>
+      (done as (state: PublishState) => string)(unpublished(when === undefined ? {} : { chosenElsewhere: when }));
+    expect(said()).toMatch(/^Published your choice/);
+    expect(said("at-once")).toMatch(/^Your choice was not kept, .* You chose on another computer to publish at once/);
+    expect(said("at-once")).not.toMatch(/Published your choice/);
+  });
+
+  test("a discard says that it brought a choice", async () => {
+    vi.mocked(api.discard).mockResolvedValue(unpublished({ chosenElsewhere: "on-demand" }));
+    const { result } = run(() => ({ discard: useDiscard(), client: useQueryClient() }));
+    act(() => result.current.discard.mutate("seen"));
+    await waitFor(() => expect(result.current.discard.isSuccess).toBe(true));
+    const { done, partly } = result.current.client.getMutationCache().getAll().at(-1)!
+      .meta as unknown as Words<PublishState>;
+    const state = result.current.discard.data!;
+    expect((done as (state: PublishState) => string)(state)).toMatch(
+      /^Discarded what you had not published\. You chose on another computer to press "Publish" yourself/,
+    );
+    expect(partly!(state)).toBe(true);
+  });
+
+  test("a choice that another computer made shows after the publish that brought it", async () => {
+    vi.mocked(api.status).mockResolvedValue(before.status);
+    const result = await ready(false);
+    vi.mocked(api.status).mockResolvedValue(AT_ONCE);
+    vi.mocked(api.publish).mockResolvedValue(unpublished({ chosenElsewhere: "at-once" }));
+    act(() => result.current.publish.mutate("seen"));
+    await waitFor(() => expect(result.current.atOnce).toBe(true));
+    const { done, partly } = publishedWords("Published.");
+    const said = (when?: "at-once" | "on-demand") => {
+      const state = unpublished(when === undefined ? {} : { chosenElsewhere: when });
+      return [(done as (state: PublishState) => string)(state), partly!(state)];
+    };
+    expect(said()).toEqual(["Published.", false]);
+    expect(said("at-once")).toEqual([
+      "Published. You chose on another computer to publish at once, so that holds here too. What waits here goes out " +
+        'with the next thing you do. "When to publish" under "Settings" changes it.',
+      true,
+    ]);
+    expect(said("on-demand")[0]).toMatch(/You chose on another computer to press "Publish" yourself/);
   });
 });
 
@@ -445,11 +555,12 @@ describe("changing", () => {
       serve(after);
       act(() => result.current.start());
       await waitFor(() => expect(result.current.error).toEqual(new Error("refused")));
-      // A publish or an edit is refused when what was shown is out of date, so that alone is read again.
-      const again = c.name === "usePublish" ? "publish" : c.name === "useEdit" ? "feed" : undefined;
-      const now = again === undefined ? before : { ...before, [again]: after[again] };
+      // A publish or an edit is refused when what was shown is out of date, so that alone is read again. A publish can
+      // also have brought a choice from another computer, which the status has.
+      const again = { usePublish: ["publish", "status"] as const, useEdit: ["feed"] as const }[c.name] ?? [];
+      const now = { ...before, ...Object.fromEntries(again.map((name) => [name, after[name]])) };
       await waitFor(() => expect(result.current.disk).toEqual(now));
-      expect(reads()).toEqual(again === undefined ? once : { ...once, [again]: 2 });
+      expect(reads()).toEqual({ ...once, ...Object.fromEntries(again.map((name) => [name, 2])) });
       expect(c.call).toHaveBeenCalledTimes(1);
     },
   );
