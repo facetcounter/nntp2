@@ -14,9 +14,9 @@ about that part.
 
 ## Open questions
 
-1. Whether a git library written in JavaScript can do what `src/git.ts`
-   does, and gives the same bytes, so that what one signs the other
-   verifies. Both would run against the same tests.
+1. Whether a git library written in JavaScript can do the push that
+   [without-git](without-git.md) leaves to git, and gives the same bytes,
+   so that what one signs the other verifies.
 2. Where files and the key are kept on a phone, and what protects the key
    there: [key-in-the-browser](key-in-the-browser.md).
 3. Publishing from a phone: a push over HTTPS with a token, or the host's
