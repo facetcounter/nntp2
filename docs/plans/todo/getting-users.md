@@ -14,7 +14,9 @@ reading the people you know is empty until some of them are there.
 2. What must be built before any announcement. The plans that make a place
    to publish easy, `paste-a-secret`, `deploy-hosts` and
    `connect-an-account`, and [share-connection](share-connection.md), by
-   which one friend becomes three.
+   which one friend becomes three. Whether
+   [publish-without-setup](publish-without-setup.md) is one of them, for
+   people who have no place and will not get one.
 3. What a new user reads on the first day, when they follow nobody. Whether
    there is something to follow from the start, and who that would be.
 4. The test before announcing: someone who was not helped goes from the
