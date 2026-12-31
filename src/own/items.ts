@@ -43,7 +43,7 @@ import { tagsIn } from "../tags.ts";
 import { readTree, spareFiles } from "../tree.ts";
 import { isTrustmark, markedHash, textHash, TRUSTMARK_TYPE } from "../trustmark.ts";
 import { keepOwnBytes } from "./bytes.ts";
-import { privateImageBytes } from "./choice.ts";
+import { choicesOf } from "./choice.ts";
 import { changing } from "./lock.ts";
 import { readOwnProfile } from "./profile.ts";
 import { scaleImage } from "./scale.ts";
@@ -148,7 +148,10 @@ export async function writeOwnPost(
   const cleaned = new Map<string, Uint8Array>();
   const fileKeys = new Map<string, string>();
   const shown: string[] = [];
-  const limit = post.readers === undefined || images.length === 0 ? undefined : privateImageBytes(meDir);
+  const limit =
+    post.readers === undefined || images.length === 0
+      ? undefined
+      : (await choicesOf(meDir, identity)).privateImageBytes;
   for (const [i, image] of images.entries()) {
     try {
       let made: { readonly name: string; readonly bytes: Uint8Array };

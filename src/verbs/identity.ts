@@ -49,7 +49,7 @@ export const identitySet = defineVerb<{ handle?: string; bio?: string }, Status>
     await changing(paths.meDir, async () => {
       const isNew = (await refusing(readOwnProfile(paths.meDir, identity.publicKey))) === undefined;
       await refusing(updateOwnProfile(paths.meDir, identity, change));
-      if (isNew) await startAtOnce(paths.meDir);
+      if (isNew) await startAtOnce(paths.meDir, identity);
     });
     return statusOf(paths);
   },

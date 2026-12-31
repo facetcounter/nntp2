@@ -25,4 +25,5 @@ What goes wrong today, in `app/web/useAlerts.ts`:
 3. Whether pressing an alert goes to the page that is most at hand, and not to
    the one that alerted.
 4. Whether this also holds between two browsers, or two computers, which share
-   only the private memory.
+   only the private memory. [same-user-concurrency](same-user-concurrency.md) is about one user
+   in several places in general.

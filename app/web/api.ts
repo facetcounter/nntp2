@@ -299,6 +299,8 @@ export const api = {
   limitPrivateImages: (privateImageBytes: number) => call<Status>("POST", "repository/set", { privateImageBytes }),
   /** Publishes your profile, and leaves everything else that waits. */
   publishProfile: () => call<PublishState>("POST", "repository/publish", { confirm: true, only: "profile" }),
+  /** Publishes your private memory alone, for your other computers. */
+  publishMemory: () => call<PublishState>("POST", "repository/publish", { confirm: true, only: "memory" }),
   /** Puts everything back to what is published. `shown` is as for `publish`. */
   discard: (shown: string) => call<PublishState>("POST", "repository/discard", { confirm: true, shown }),
   /** Which version of nntp2 this is, and what is new as far as it knows. */

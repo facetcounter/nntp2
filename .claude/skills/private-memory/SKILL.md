@@ -37,9 +37,22 @@ the file is under "Publishing" in the [commands skill](../commands/SKILL.md).
 7. Change a part through `changeOwnMemory`, which keeps the parts it does not
    know. No message may repeat a value from it.
 8. Take the memory of another computer only through `keepLaterMemory`, which
-   keeps the one with the later `saved`, whole. A publish seals the memory
+   keeps the one with the later `saved`, whole, but for the part `publishing`. A publish seals the memory
    anew, and that must not make it the later one: `beforeSeal` holds the time
    it had, until `memoryArrived` says that the publish is on the host.
+9. Of each choice in `publishing`, keep the one with the later `chosen`, whichever
+   memory is kept, with `withLaterChoices`. A fetch also saves the memory, so
+   `saved` alone would undo a choice that the user made on another computer. With
+   equal times take the one that does less: "on-demand", and the smaller limit.
+   Tell the user once when what holds has changed: `choiceArrived` gives that to
+   the publish or the discard that brought it, and `choiceNotTold` to a command that ends
+   without having said it. When it is not what the user just chose, do not say that
+   their choice was published.
+10. Read `publishing` only through `src/own/choice.ts`. Publishing cannot be
+   undone, so with no memory, a `problem` other than `earlier`, or a part of the
+   wrong shape, the answer is "on-demand". Never go by what this process opened
+   before: another process, such as a command, has not. Never let `memory set` or
+   the page's preferences write it: that would skip the question before "at once".
 
 ## The page
 

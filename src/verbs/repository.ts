@@ -7,17 +7,19 @@ import { HostError } from "../hosts/host.ts";
 import { isMaker, type Maker, makerNamed, MAKERS } from "../hosts/hosts.ts";
 import { isPrivateImageLimit } from "../image.ts";
 import { discard, DiscardError } from "../own/discard.ts";
-import { PRIVATE_IMAGE_LIMITS, publishesWhen, setPrivateImageBytes, setPublishesWhen } from "../own/choice.ts";
+import { ChoiceNotKept, choicesOf, PRIVATE_IMAGE_LIMITS, setChoices } from "../own/choice.ts";
 import { changing } from "../own/lock.ts";
+import { choiceArrived } from "../own/memory.ts";
 import { finishQuestion } from "../moving.ts";
 import { isStatic } from "../staticaddress.ts";
 import { BadTarget, siteSignIn, targetFrom, type TargetSettings } from "../targets/target.ts";
 import { finishMove, MoveError, moveRepository } from "../own/move.ts";
-import { publish, PublishError, publishProfile, publishState } from "../own/publish.ts";
+import { publish, PublishError, publishMemory, publishProfile, publishState } from "../own/publish.ts";
 import { connectSite, type SiteRequest } from "../own/newsite.ts";
 import { claimDir, HoldsIdentity, initRepository } from "../own/repository.ts";
 import { loadKeyFile } from "../own/keyfile.ts";
 import { PUBLIC_KEY } from "../keys.ts";
+import { MemoryFull } from "../seal.ts";
 import { checkTarget } from "../own/targettest.ts";
 import { UpgradeError, upgradeOwn } from "../own/upgrade.ts";
 import { readTree } from "../tree.ts";
@@ -422,9 +424,11 @@ function imageLimitField(given: unknown): number | undefined {
 
 /**
  * Chooses when what the user writes is published, or how large an image in a
- * private post may be, or both. "At once" is a yes to every
+ * private post may be, or both, for every computer of theirs. "At once" is a yes to every
  * publish after it, so it needs what a publish needs. It publishes nothing
- * itself: whoever calls it does, as after every verb that `publishes` content.
+ * itself. Whoever calls it does: after "at once" as after every verb that
+ * `publishes` content, and after "on-demand" the memory alone, with
+ * `only: "memory"`, so that the other computers stop too.
  */
 export const repositorySet = defineVerb<Choice, Status>({
   thing: "repository",
@@ -446,7 +450,7 @@ export const repositorySet = defineVerb<Choice, Status>({
     return { when: { publish: when, confirm: true, shown: shownField(given) }, ...limit };
   },
   async run(paths, { when, privateImageBytes }) {
-    await publishedUser(paths);
+    const { identity } = await publishedUser(paths);
     const { meDir, keyFile, branch } = paths;
     // In one change, so that nothing is written between the check and the choice.
     await changing(meDir, async () => {
@@ -461,8 +465,11 @@ export const repositorySet = defineVerb<Choice, Status>({
           );
         }
       }
-      if (when !== undefined) await setPublishesWhen(meDir, when.publish);
-      if (privateImageBytes !== undefined) await setPrivateImageBytes(meDir, privateImageBytes);
+      const choices = {
+        ...(when === undefined ? {} : { publishes: when.publish }),
+        ...(privateImageBytes === undefined ? {} : { privateImageBytes }),
+      };
+      await refusing(setChoices(meDir, identity, choices), ChoiceNotKept, MemoryFull);
     });
     return statusOf(paths);
   },
@@ -470,7 +477,7 @@ export const repositorySet = defineVerb<Choice, Status>({
 
 type PublishRequest =
   | { readonly confirm: true; readonly shown: string }
-  | { readonly confirm: true; readonly only: "profile" }
+  | { readonly confirm: true; readonly only: "profile" | "memory" }
   | { readonly atOnce: true };
 
 /** The `hash` of the state that the user saw. */
@@ -481,8 +488,8 @@ function shownField(given: unknown): string {
 }
 
 /**
- * With `only`, publishes the profile and leaves the rest. It needs no `shown`,
- * because the profile is all it can add. With `atOnce`, publishes everything
+ * With `only`, publishes the profile, or the private memory, and leaves the
+ * rest. It needs no `shown`, because that is all it can add. With `atOnce`, publishes everything
  * that is saved, for a user who chose that: the choice was their yes.
  */
 export const repositoryPublish = defineVerb<PublishRequest, PublishState>({
@@ -501,23 +508,31 @@ export const repositoryPublish = defineVerb<PublishRequest, PublishState>({
     }
     const only = stringField(given, "only");
     if (only !== undefined) {
-      if (only !== "profile") throw new Refused('"only" can be "profile" and nothing else');
+      if (only !== "profile" && only !== "memory") {
+        throw new Refused('"only" can be "profile" or "memory" and nothing else');
+      }
       if (stringField(given, "shown") !== undefined) throw new Refused('give "shown" or "only", and not both');
       return { confirm: true, only };
     }
     return { confirm: true, shown: shownField(given) };
   },
   async run(paths, request) {
-    await identityOf(paths);
+    const identity = await identityOf(paths);
     const { meDir, keyFile, branch } = paths;
-    if ("atOnce" in request && publishesWhen(meDir) !== "at-once") {
+    if ("atOnce" in request && (await choicesOf(meDir, identity)).publishes !== "at-once") {
       throw new Refused(
         'nothing was published: you did not choose to publish at once. Run "nntp2 repository publish".',
       );
     }
+    const only = "only" in request ? request.only : undefined;
+    if (only === "memory") refuseUnpublished(paths, identity.publicKey);
     const shown = "shown" in request ? request.shown : undefined;
     const publishing =
-      "only" in request ? publishProfile(meDir, keyFile, branch) : publish(meDir, keyFile, branch, shown);
+      only === "memory"
+        ? publishMemory(meDir, keyFile, branch)
+        : only === "profile"
+          ? publishProfile(meDir, keyFile, branch)
+          : publish(meDir, keyFile, branch, shown);
     return (await refusing(publishing, PublishError)).state;
   },
 });
@@ -543,6 +558,9 @@ export const repositoryDiscard = defineVerb<{ confirm: true; shown: string }, Pu
     const { publicKey } = await identityOf(paths);
     refuseUnpublished(paths, publicKey);
     await refusing(discard(paths.meDir, paths.keyFile, shown, paths.branch), DiscardError);
-    return publishState(paths.meDir, paths.keyFile, paths.branch);
+    const state = await publishState(paths.meDir, paths.keyFile, paths.branch);
+    // It asked the host too, and can have taken what another computer published.
+    const chosenElsewhere = choiceArrived(paths.meDir, publicKey);
+    return { ...state, ...(chosenElsewhere === undefined ? {} : { chosenElsewhere }) };
   },
 });

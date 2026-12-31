@@ -16,9 +16,9 @@ export interface Status {
   /** The branch published to and read from, when the configuration names one. */
   readonly branch?: string;
   readonly stage: Stage;
-  /** The user's choice on this computer. Their profile publishes itself with either. */
+  /** The user's choice, for all their computers. Their profile publishes itself with either. */
   readonly publishes: Publishes;
-  /** The user's choice on this computer: the most bytes of an image in a private post. A larger one is scaled down. */
+  /** The user's choice, for all their computers: the most bytes of an image in a private post. A larger one is scaled down. */
   readonly privateImageBytes: number;
   readonly meDir: string;
   readonly keyFile: string;
@@ -438,6 +438,11 @@ export interface PublishState {
    * site at once. A publish then has that to do, if nothing else.
    */
   readonly olderCopies?: true;
+  /**
+   * Set once, by the publish or the discard that brought it: when the user chose on another computer to publish, which
+   * is not what held here until then.
+   */
+  readonly chosenElsewhere?: Publishes;
 }
 
 /** What removing a file in `files/` gives: what is not published now, and whether the file was. */

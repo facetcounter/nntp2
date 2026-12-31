@@ -14,7 +14,7 @@ import { isSite, profileOf, type SiteSettings, type Target, type TargetSettings 
 import type { Check } from "../views.ts";
 import { OtherSite, refuseOtherSite } from "./site.ts";
 import { openSite, openTarget, targetSettings } from "./target.ts";
-import { uploadedCommit } from "./upload.ts";
+import { hasOtherMemory, uploadedCommit } from "./upload.ts";
 
 /** The file that the test puts on the target, and deletes. A publish deletes one that is left in the user's tree. */
 export const TEST_FILE = "nntp2-test.txt";
@@ -210,6 +210,9 @@ async function checkNewer(meDir: string, publicKey: string | undefined): Promise
   try {
     const commit = await uploadedCommit(meDir, publicKey);
     if (commit === undefined) return { name: NEWER, result: "ok", detail: "Nothing is published there yet." };
+    if (await hasOtherMemory(meDir, publicKey)) {
+      return { name: NEWER, result: "ok", detail: "Your private memory there is newer. Your next publish takes it." };
+    }
     return { name: NEWER, result: "ok", detail: "All that is published there is on this computer." };
   } catch (e) {
     const [detail, ...fix] = message(e).split("\n");

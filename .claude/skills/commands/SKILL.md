@@ -167,7 +167,6 @@ What a command is called, what it takes and how it prints are in the
 |--------------------|---------------|
 | `lock.ts`          | `changing`, which lets one change finish before the next begins, and `sending`, which does that for publishes |
 | `write.ts`         | `replaceFile`, which puts a file in place whole |
-| `choice.ts`        | `publishesWhen`, `setPublishesWhen`, `startAtOnce`: whether the user publishes at once. No setting is no, so that nobody from before `startAtOnce` is switched |
 | `keyfile.ts`       | `createKeyFile`, `loadKeyFile`, `committedKeys`, which says whose repository it is, and keeping the key file out of git |
 | `bytes.ts`         | `keepOwnBytes`, `keepBytesOf` |
 | `profile.ts`       | The profile and its `connection` lines |
@@ -181,16 +180,17 @@ What a command is called, what it takes and how it prints are in the
 | `site.ts`          | `replaceSite` and `siteReader`, for a host that takes a whole site at once |
 | `newsite.ts`       | `connectSite`: finding the site to publish to, or making it |
 | `targettest.ts`    | `checkTarget`: `repository test` for a static host |
-| `publish.ts`       | `publishState`, `publish`, `publishProfile` |
+| `publish.ts`       | `publishState`, `publish`, `publishProfile`, `publishMemory` |
 | `discard.ts`       | `discard` |
 | `move.ts`          | `moveRepository`, `finishMove` |
 | `places/`          | A place of each kind, `git.ts` and `files.ts`, and `placeOf` in `kind.ts`, as the [moving skill](../moving/SKILL.md) says |
 | `memory.ts`        | The user's private memory: `readOwnMemory`, `changeOwnMemory`, `sealForPublish`, and `pullCommands` |
+| `choice.ts`        | `choicesOf`, `ownChoices`, `setChoices`, `startAtOnce`: when the user publishes, and the largest image in a private post, in the memory. Whatever is unclear is "on-demand", so that nobody from before `startAtOnce` is switched |
 | `stopped.ts`       | `stoppedGroups` and `setStopped`, the groups the user does not read, which are in the memory |
 
 1. `lock.ts` and `write.ts` import nothing from `src/own/`, and every other
-   file may import them. `choice.ts`, `keyfile.ts`, `bytes.ts` and `profile.ts` each import
-   only from those above them in the table, `target.ts` and `site.ts` from none, `newsite.ts` only from `target.ts`, `upload.ts` only from
+   file may import them. `keyfile.ts`, `bytes.ts` and `profile.ts` each import
+   only from those above them in the table, `choice.ts` only from `keyfile.ts` and `memory.ts`, `target.ts` and `site.ts` from none, `newsite.ts` only from `target.ts`, `upload.ts` only from
    `target.ts` and `site.ts`, `targettest.ts` only from those two, `host.ts` only from `lock.ts` and `upload.ts`, and
    `places/` only from `target.ts` and `upload.ts`, and
    `place.ts` only from `lock.ts`, `write.ts`, `profile.ts` and `places/`.
@@ -386,6 +386,11 @@ What a command is called, what it takes and how it prints are in the
    it. What an earlier publish committed goes along, without what the user has
    removed or changed since: `changedSince` finds that, and the index is made
    after it is taken out.
+   `only: "memory"` adds nothing but the private memory. What an earlier publish
+   committed does not go along: `commitMemory` puts every path of it back with
+   `replaceCommits`, so the files wait on disk. It leaves the index alone, and
+   takes the name of the author from the profile that is published, because the
+   one on disk can have a handle that waits.
 10. While the user moves, a publish also goes to the old place. The
    [moving skill](../moving/SKILL.md) has the rules.
 11. Every publish seals the private memory anew with `sealForPublish`, also
@@ -394,14 +399,14 @@ What a command is called, what it takes and how it prints are in the
    changed it. No other commit
    holds the file, and the message of the commit says nothing about it.
 12. Leave the memory out of `changes`, of what waits, and of a discard, as the
-   index is. A change to it starts no publish. `repository publish` with
+   index is. A change to it starts no publish, but for going back to "on-demand". `repository publish` with
    nothing that waits sends the memory alone. A memory that has to stay as it
    is, because it is newer, does not open or is not signed by the user, stops no publish and is left out
    of it.
 13. Never give the user git commands that get what another computer published.
    A publish and a move get it themselves, so a message says to publish. Of
    the two memories, `keepLaterMemory` in `src/own/memory.ts` keeps the one
-   that was saved later.
+   that was saved later, with the later choice of when to publish.
 
 ## Publishing to a static host
 
@@ -425,6 +430,11 @@ What the user sees is under "Publishing to a static host" in the
    by deleting a post, and the upload would bring the post back. A host can
    keep old copies too: `get` in `src/targets/s3.ts` asks for a new address
    each time, so that Google Cloud Storage does not give one.
+   Every file that the index does not name needs a check of its own, on both kinds
+   of static host: a publish that changes only such a file must be noticed by another
+   computer. The private memory is the only one. `upload` reads it before anything is put,
+   and stops with `OtherMemory` when no commit that this computer sent has it.
+   `publish` then takes it with `keepLaterMemory`, and tries again, once.
 4. Delete only under `<public key>/`. The rest of the place can be someone's site.
 5. A target only lists, gets, puts and deletes. Add a kind as a file in
    `src/targets/`, with its settings in `targetFrom`. It decides nothing about

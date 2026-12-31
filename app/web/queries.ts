@@ -31,8 +31,14 @@ import type {
 } from "../types.ts";
 import { api, type Choice, type ConnectRequest, type Edit, type NewSignIn, type NewVote } from "./api.ts";
 import { sizeText } from "../../src/image.ts";
-import { startsGroup } from "../../src/privacy.ts";
-import { hasPassed } from "./fetchTimer.ts";
+import {
+  CHANGE_IN_SETTINGS,
+  CHOICE_NOT_PUBLISHED,
+  choicePublished,
+  chosenElsewhere,
+  startsGroup,
+} from "../../src/privacy.ts";
+import { hasPassed, LONG, minutesOf } from "./fetchTimer.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
 import { toBase64 } from "./chosenImage.ts";
 import type { Crop } from "./photoCrop.ts";
@@ -57,6 +63,8 @@ const PUBLISH_CONTENT = [...PUBLISH, "content"];
 const PUBLISH_AT_ONCE = [...PUBLISH_CONTENT, "at-once"];
 /** The key of publishing the profile alone, which is one way to publish. */
 const PUBLISH_PROFILE = [...PUBLISH, "profile"];
+/** The key of publishing the private memory alone. */
+const PUBLISH_MEMORY = [...PUBLISH, "memory"];
 const APP = ["app"];
 const SIGN_INS = ["sign-ins"];
 const SERVER = ["server"];
@@ -416,13 +424,24 @@ function useProfileChange<Result, Input>(
 /** The question that a change came back with in place of doing anything. */
 const asksOf = (result: unknown): string | undefined => (result as { readonly question?: string }).question;
 
-/** Says what a publish that worked could not do: reach the old place of someone who is moving, or delete older copies. */
-const published = (done: string): Pick<Words<PublishState>, "done" | "partly"> => ({
-  done: ({ moving, olderCopies }) =>
-    done +
-    (moving?.behind ? " Your old place could not be reached." : "") +
-    (olderCopies ? " Older copies of your site could not be deleted." : ""),
-  partly: ({ moving, olderCopies }) => moving?.behind === true || olderCopies === true,
+/** What to say of a choice that a publish or a discard brought from another computer. */
+const alsoChosen = ({ chosenElsewhere: when }: PublishState): string =>
+  when === undefined ? "" : ` ${chosenElsewhere(when, CHANGE_IN_SETTINGS)}`;
+
+/**
+ * Says what a publish that worked could not do: reach the old place of someone who is moving, or delete older copies.
+ * Says also when it brought a choice from another computer.
+ */
+export const publishedWords = (
+  done: string | ((state: PublishState) => string),
+): Pick<Words<PublishState>, "done" | "partly"> => ({
+  done: (state) =>
+    (typeof done === "string" ? done : done(state)) +
+    (state.moving?.behind ? " Your old place could not be reached." : "") +
+    (state.olderCopies ? " Older copies of your site could not be deleted." : "") +
+    alsoChosen(state),
+  partly: ({ moving, olderCopies, chosenElsewhere: when }) =>
+    moving?.behind === true || olderCopies === true || when !== undefined,
 });
 
 /** Beside every publish that failed. */
@@ -484,6 +503,21 @@ const oneWaits = (client: QueryClient, mutationKey: QueryKey) =>
   client.isMutating({ mutationKey, exact: true, predicate: ({ state }) => state.isPaused }) > 0;
 
 /**
+ * Reads again what a publish or a discard can have changed before it failed:
+ * what waits, and when the user publishes, which another computer can have
+ * chosen and the error then says.
+ */
+function readAfterFailure(client: QueryClient): void {
+  for (const queryKey of [PUBLISH, STATUS]) void client.invalidateQueries({ queryKey });
+}
+
+/** The minutes that the user chose for the slower fetches, as `useFetchIntervals` has them. */
+function longInterval(client: QueryClient): number {
+  const memory = client.getQueryData<MemoryView>(MEMORY);
+  return minutesOf(LONG, (memory && preferencesIn(memory)?.["fetch-long"]) ?? null);
+}
+
+/**
  * Publishes everything that is saved, and then fetches, also when publishing
  * failed. While one publish runs, at most one more waits, and it is the same
  * with fetches.
@@ -492,12 +526,12 @@ function usePublishAtOnce() {
   const client = useQueryClient();
   const { mutate: fetchAll } = useFetchAll();
   const fetchNext = () => {
-    if (!oneWaits(client, FETCH)) fetchAll();
+    if (!oneWaits(client, FETCH)) fetchAll({ looksEvery: longInterval(client) });
   };
   const { mutate } = useChange(
     PUBLISH,
     () => api.publishAtOnce(),
-    { doing: "Publishing…", failed: "Saved, and not published yet.", ...TEST_LINK, ...published("Published.") },
+    { doing: "Publishing…", failed: "Saved, and not published yet.", ...TEST_LINK, ...publishedWords("Published.") },
     {
       mutationKey: PUBLISH_AT_ONCE,
       scope: ONE_PUBLISH,
@@ -505,7 +539,7 @@ function usePublishAtOnce() {
       gcTime: Infinity,
       then: fetchNext,
       onError: () => {
-        void client.invalidateQueries({ queryKey: PUBLISH });
+        readAfterFailure(client);
         fetchNext();
       },
     },
@@ -522,10 +556,34 @@ export const usePublishError = (): Error | null =>
     select: ({ state }) => state.error,
   }).at(-1) ?? null;
 
-/** Chooses when what you write is published. "At once" starts with what waits now. */
+/** Publishes your private memory and nothing else, so that your other computers get a choice in it. */
+function usePublishMemory() {
+  const client = useQueryClient();
+  return useChange(
+    PUBLISH,
+    () => api.publishMemory(),
+    {
+      doing: "Publishing your choice…",
+      failed: CHOICE_NOT_PUBLISHED,
+      ...TEST_LINK,
+      ...publishedWords((state) => choicePublished(state.chosenElsewhere)),
+    },
+    {
+      mutationKey: PUBLISH_MEMORY,
+      scope: ONE_PUBLISH,
+      onError: () => readAfterFailure(client),
+    },
+  );
+}
+
+/**
+ * Chooses when what you write is published. "At once" starts with what waits
+ * now. Going back publishes that choice alone, so that your other computers stop too.
+ */
 export function useChoosePublish() {
   const client = useQueryClient();
   const publish = usePublishAtOnce();
+  const { mutate: publishMemory } = usePublishMemory();
   return useChange(
     STATUS,
     (choice: Choice) => api.choosePublish(choice),
@@ -538,7 +596,7 @@ export function useChoosePublish() {
           : 'What you write waits until you press "Publish".',
     },
     {
-      then: () => isAtOnce(client) && publish(),
+      then: ({ publishes }) => (publishes === "at-once" ? publish() : publishMemory()),
       // It is refused when there is something else to publish than was shown.
       onError: () => void client.invalidateQueries({ queryKey: PUBLISH }),
     },
@@ -569,14 +627,14 @@ export function usePublishProfile() {
       doing: "Publishing your profile…",
       failed: "Your profile is saved, and not published yet.",
       ...TEST_LINK,
-      ...published("Published your profile."),
+      ...publishedWords("Published your profile."),
     },
     {
       mutationKey: PUBLISH_PROFILE,
       scope: ONE_PUBLISH,
       // What went wrong the last time shows for as long as the profile waits.
       gcTime: Infinity,
-      onError: () => void client.invalidateQueries({ queryKey: PUBLISH }),
+      onError: () => readAfterFailure(client),
     },
   );
 }
@@ -1274,12 +1332,12 @@ export function usePublish() {
   return useChange(
     PUBLISH,
     (shown: string) => api.publish(shown),
-    { doing: "Publishing…", failed: "Could not publish.", ...TEST_LINK, ...published("Published.") },
+    { doing: "Publishing…", failed: "Could not publish.", ...TEST_LINK, ...publishedWords("Published.") },
     {
       mutationKey: PUBLISH_CONTENT,
       scope: ONE_PUBLISH,
       gcTime: Infinity,
-      onError: () => void client.invalidateQueries({ queryKey: PUBLISH }),
+      onError: () => readAfterFailure(client),
     },
   );
 }
@@ -1293,9 +1351,10 @@ export function useDiscard() {
     {
       doing: "Discarding your changes…",
       failed: "Could not discard your changes.",
-      done: "Discarded what you had not published.",
+      done: (state) => `Discarded what you had not published.${alsoChosen(state)}`,
+      partly: ({ chosenElsewhere: when }) => when !== undefined,
     },
-    { scope: ONE_PUBLISH, onError: () => void client.invalidateQueries({ queryKey: PUBLISH }) },
+    { scope: ONE_PUBLISH, onError: () => readAfterFailure(client) },
   );
 }
 

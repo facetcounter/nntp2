@@ -1112,6 +1112,7 @@ test("memory set refuses what is no part or has the wrong shape, and no message 
     { part: "fetched", value: { ["b".repeat(64)]: { last: SAVED, before: "Bread" } } },
     { part: "fetched", value: { ["b".repeat(64)]: { last: SAVED, Bread: 1 } } },
     { part: "stopped", value: [], confirm: "Bread" },
+    { part: "publishing", value: { when: { value: "at-once", chosen: SAVED } } },
   ];
   for (const given of wrong) {
     assert.throws(

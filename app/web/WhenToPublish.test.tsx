@@ -97,6 +97,7 @@ test("going back asks nothing", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(api.choosePublish).toHaveBeenCalledExactlyOnceWith({ publish: "on-demand" });
   await waitFor(() => expect(chosen()).toBe(0));
+  await waitFor(() => expect(api.publishMemory).toHaveBeenCalledOnce());
   expect(api.publishAtOnce).not.toHaveBeenCalled();
 });
 

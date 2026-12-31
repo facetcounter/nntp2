@@ -9,6 +9,7 @@ import type {
   GroupView,
   ItemView,
   PersonView,
+  Publishes,
   PublishState,
   ReaderView,
   Sent,
@@ -88,10 +89,40 @@ export const startsAtOnce = (change: string): readonly string[] => [
   AT_ONCE_TIMES,
 ];
 
+/** Said once, when a choice about when to publish came from another computer of the user. `change` says how to undo "at once". */
+export const chosenElsewhere = (when: Publishes, change: string): string =>
+  when === "at-once"
+    ? "You chose on another computer to publish at once, so that holds here too. What waits here goes out with the " +
+      `next thing you do. ${change}`
+    : 'You chose on another computer to press "Publish" yourself, so that holds here too.';
+
+/** What changes that choice, for the command, for the app, and for a message that both can show. */
+export const CHANGE_WITH_COMMAND = '"nntp2 repository set --publish on-demand" changes it.';
+export const CHANGE_IN_SETTINGS = '"When to publish" under "Settings" changes it.';
+export const CHANGE_EITHER_WAY =
+  '"When to publish" under "Settings" changes it, and so does "nntp2 repository set --publish on-demand".';
+
+/** Said once going back to "on-demand" has reached the host, and nothing else went there. */
+const CHOICE_PUBLISHED = "Published your choice, for your other computers. Nothing that you wrote went with it.";
+
+/** Said in its place when "at once" came back with that publish. `chosenElsewhere` then says what holds. */
+const CHOICE_LOST =
+  "Your choice was not kept, because one that you made on another computer has a later time. If you made that one " +
+  "first, one of the two clocks is wrong.";
+
+/** Said after a publish of the private memory alone, which brought the choice `arrived`, if any. */
+export const choicePublished = (arrived: Publishes | undefined): string =>
+  arrived === "at-once" ? CHOICE_LOST : CHOICE_PUBLISHED;
+
+/** Said when that failed. It does not say what holds here: a later choice can have come from the host before that. */
+export const CHOICE_NOT_PUBLISHED = "Your other computers have not got your choice yet.";
+
 /** Shown before the user chooses to publish at once, which is their yes to every publish after it. */
 export const AT_ONCE_NOTES: readonly string[] = [
   "From now on, everything you do here is published at once: posts, replies, reactions, edits and removals. " +
     "You will not be asked again.",
+  "This holds on every computer where you use nntp2, from its next publish. What waits there then goes out too, with " +
+    "the next thing you do there.",
   AT_ONCE_TIMES,
 ];
 

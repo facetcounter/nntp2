@@ -6,7 +6,7 @@ that is no choice: you pick a dark look on one computer, a fetch on another
 notes what it brought and saves its own memory after that, and the light look is
 back on both. Each preference should be kept by the time it was chosen.
 
-[settings-in-memory](../ready/settings-in-memory.md) does this for when to publish and the
+[settings-in-memory](../done/settings-in-memory.md) does this for when to publish and the
 largest private image alone. This is for all the others.
 
 ## Open questions
@@ -19,3 +19,5 @@ largest private image alone. This is for all the others.
    connection was fetched, and which news you have seen.
 4. What a computer with an older nntp2 does to the times.
 5. What a wrong clock does, which could make one choice win for good.
+   [same-user-concurrency](same-user-concurrency.md) asks it for everything that one user does
+   in several places.

@@ -70,8 +70,9 @@ with 1. It points to "nntp2 memory set" and to "Settings", which ask to replace 
 
 1. Both choices follow the user to every computer, "At once" too. A choice arrives on
    another computer when that one next publishes: only a publish asks the host, and a
-   fetch does not. On a static host such a publish is refused first, and the choice
-   comes with the commands that it gives.
+   fetch does not. On a static host a publish is refused when a post from
+   another computer is missing here, and the choice comes with the commands that it gives.
+   When only the memory there is another, it is taken as on a git host.
 2. "At once" leaves straight away, with the publish that follows it. "When I press
    Publish" does too, as "Going back publishes the memory" says. The image limit leaves
    with the next publish.
@@ -122,7 +123,7 @@ command run `repository publish` with `only: "memory"`, as they run it with
    publish, and the memory goes after it.
 5. The checks for a key in a commit, for the wrong branch and for the wrong place still
    stop it. Something wrong with a post does not, because no post goes.
-6. When it fails, the choice still holds here. The page and the command say that the other
+6. When it fails, the choice is still saved here. The page and the command say that the other
    computers have not got it yet, and why. It leaves with the next publish of any kind.
 7. When it works they say "Published your choice, for your other computers. Nothing that
    you wrote went with it."
@@ -198,3 +199,52 @@ once", as now, and the memory alone after "on-demand".
 You choose "When I press Publish" on one computer, and after its next publish the
 other has it too, and keeps it. A draft on the first is still not published. `git config --local nntp2.publish` in `me/`
 prints nothing. `npm run check` passes.
+
+## Result
+
+Built as planned. The part `publishing`, its shape and `withLaterChoices` are in
+`src/memory.ts`. `src/own/choice.ts` reads and changes the two, with `choicesOf`,
+`ownChoices`, `setChoices` and `startAtOnce`. `src/own/memory.ts` takes over git's values
+with `withOldChoices`, and merges in `keepLaterMemory`. `publishMemory` and `commitMemory`
+in `src/own/publish.ts` publish the memory alone. The page does it with
+`usePublishMemory` in `app/web/queries.ts`, and the command with `memoryNext` in
+`src/cli.ts`. The words are in `src/privacy.ts`. `test/publishingchoice.test.ts` has the
+tests, and `test/staticcomputers.test.ts` the one for a static host.
+
+What differs from the plan, or was not in it:
+
+1. The choice that arrived is in `chosenElsewhere` of the `PublishState` and not in its
+   `warnings`, because the page and the command end the sentence differently. Both show
+   it where they show the warnings of that publish.
+2. A publish that brought a choice and then failed says so in its error. The choice
+   holds by then, and nothing else would tell the user. A discard that asked the host can
+   bring one too, and says so.
+3. The commit of the memory alone has the name of the published profile as its author.
+   The profile on disk can have a new handle that waits.
+4. When the user agrees to replace a memory that does not open, what git's settings
+   had is dropped and not taken over: the file that is given up can have had a later choice.
+5. A memory that cannot be read at all, as with no permission, also counts as
+   "When I press Publish", so that the status still shows.
+6. With no memory, what git's settings have does not count, and moves into the first
+   memory that is made, which the app does when it starts.
+7. `repository publish --only memory` is an option of the command too, because the
+   command and the route take the same.
+8. On a static host, `upload` reads the memory that is there before it puts anything. The
+   index does not name the memory, so nothing else told a computer that another one
+   had published it, and its next publish undid the choice. With a memory that was never here
+   it stops with `OtherMemory`, and `publish` takes that memory and tries again, once. A
+   memory here that cannot be used stops the publish.
+9. When the choice that was just made has an earlier time than one that comes from
+   the host, as with a wrong clock, the later one holds, as planned. The page and the command
+   then say that the choice was not kept, and not that it was published.
+   The user decided this after the review: the later time holds. The cost is that with a
+   wrong clock, going back to "When I press Publish" can be not kept. The user is told, and
+   chooses again. Until then that computer still publishes at once. The other way, where
+   the choice just made always wins, could lose an "At once" that was really chosen later,
+   with no word about it. [same-user-concurrency](../todo/same-user-concurrency.md) keeps the case.
+10. A command says that a choice arrived also with `--json`, on standard error, and when it
+    changed nothing or failed after that. It is still said by nobody when the command or
+    the app is stopped between taking the choice and saying it.
+11. While a move is going on, the old place gets a memory with no such check. A choice
+    that another computer published only there is not taken from it. That computer keeps its choice, and
+    brings it along when it publishes to the new place.

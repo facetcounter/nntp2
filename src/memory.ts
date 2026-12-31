@@ -4,6 +4,7 @@
  * docs/format.md. `src/seal.ts` has the encryption, and `src/own/memory.ts` is
  * the one place that opens and changes the user's own. No Node code.
  */
+import { isPrivateImageLimit, PRIVATE_IMAGE_BYTES } from "./image.ts";
 import { type Bytes, type Identity, PUBLIC_KEY } from "./keys.ts";
 import { type Encryption, MEMORY_FILE, memoryParts, openMemory, sealMemory } from "./seal.ts";
 import {
@@ -17,6 +18,7 @@ import {
   values,
   writeSigned,
 } from "./signed.ts";
+import type { Publishes } from "./views.ts";
 
 /** Thrown for a memory that its user did not sign. It is never opened. */
 export class NotTheirs extends InvalidFile {}
@@ -42,6 +44,20 @@ export interface Fetched {
   readonly before?: string;
 }
 
+/** A choice, and when the user made it. */
+export interface Chosen<Value> {
+  readonly value: Value;
+  /** A time as in `saved`. Of two computers' choices the later one holds. */
+  readonly chosen: string;
+}
+
+/** What the user chose about publishing, on whichever computer. What they never chose is missing. */
+export interface Publishing {
+  readonly when?: Chosen<Publishes>;
+  /** The most bytes that an image in a private post may take before it is sealed. */
+  readonly privateImageBytes?: Chosen<number>;
+}
+
 /** The id of a group. */
 export const GROUP_ID = /^[0-9a-f]{64}$/;
 
@@ -51,6 +67,7 @@ export const PART_SHAPES = {
   stopped: "a list of group ids",
   fetched: "an object with, for each public key, the time `last` and perhaps the time `before`",
   opened: "an object with a time for each name",
+  publishing: "an object with `when` and `privateImageBytes`, each with a `value` and the time `chosen`",
 } as const;
 
 /** The name of a part that this code knows. */
@@ -75,12 +92,30 @@ function isFetched(value: unknown): value is Fetched {
   return isTime(last) && (before === undefined || isTime(before));
 }
 
+/** Whether `value` is a choice of something that `is` takes, or none at all. */
+function isChosen(value: unknown, is: (chosen: unknown) => boolean): boolean {
+  if (value === undefined) return true;
+  if (!isObject(value)) return false;
+  const { value: what, chosen } = value as Record<string, unknown>;
+  return is(what) && typeof chosen === "string" && isSaved(chosen);
+}
+
+/** Whether `value` holds only choices that this code understands. One that it does not makes the whole part unclear. */
+function isPublishing(value: object): boolean {
+  const { when, privateImageBytes } = value as Record<string, unknown>;
+  return (
+    isChosen(when, (what) => what === "at-once" || what === "on-demand") &&
+    isChosen(privateImageBytes, (bytes) => typeof bytes === "number" && isPrivateImageLimit(bytes))
+  );
+}
+
 /** Whether `value` is what the part `name` has to be. An entry of `fetched` that is wrong is left out by itself. */
 export function isPart(name: PartName, value: unknown): boolean {
   if (name === "stopped")
     return Array.isArray(value) && value.every((id) => typeof id === "string" && GROUP_ID.test(id));
   if (!isObject(value)) return false;
   if (name === "opened") return Object.values(value).every(isTime);
+  if (name === "publishing") return isPublishing(value);
   return name === "fetched" || Object.values(value).every((each) => typeof each === "string");
 }
 
@@ -140,6 +175,54 @@ export function withoutFetched(parts: Parts, publicKey: string): Parts {
   const entries = Object.entries(part(parts, "fetched") ?? {});
   const left = entries.filter(([key]) => key !== publicKey);
   return left.length === entries.length ? parts : withPart(parts, "fetched", Object.fromEntries(left));
+}
+
+/** What the user chose about publishing. Nothing when the part has the wrong shape. */
+export const publishingIn = (parts: Parts): Publishing => part(parts, "publishing") ?? {};
+
+/** When what the user writes is published. Publishing cannot be undone, so with no clear choice nothing is published by itself. */
+export const publishesIn = (parts: Parts): Publishes => publishingIn(parts).when?.value ?? "on-demand";
+
+/** The most bytes of an image in a private post, as the user chose it, or what it is without a choice. */
+export const privateImageBytesIn = (parts: Parts): number =>
+  publishingIn(parts).privateImageBytes?.value ?? PRIVATE_IMAGE_BYTES;
+
+/** `parts` with those of `choices` that are there. What else the part has stays, unless it has the wrong shape. */
+export const withPublishing = (parts: Parts, choices: Publishing): Parts =>
+  withPart(parts, "publishing", {
+    ...publishingIn(parts),
+    ...(choices.when === undefined ? {} : { when: choices.when }),
+    ...(choices.privateImageBytes === undefined ? {} : { privateImageBytes: choices.privateImageBytes }),
+  });
+
+/**
+ * The later of two computers' choices, or the only one. Of two with the same
+ * time, as from before choices had one, `safer` says whether the first holds.
+ */
+function laterOf<Value>(
+  one: Chosen<Value> | undefined,
+  other: Chosen<Value> | undefined,
+  safer: (one: Value, other: Value) => boolean,
+): Chosen<Value> | undefined {
+  if (one === undefined || other === undefined) return one ?? other;
+  const by = Date.parse(one.chosen) - Date.parse(other.chosen);
+  return by > 0 || (by === 0 && safer(one.value, other.value)) ? one : other;
+}
+
+/**
+ * `kept`, one of the memories of two computers, with the later of each choice
+ * in `one` and `other`, which are both of them. With equal times "on-demand"
+ * holds, and the smaller limit. `kept` itself when neither has a choice.
+ */
+export function withLaterChoices(kept: Parts, one: Parts, other: Parts): Parts {
+  const [a, b] = [publishingIn(one), publishingIn(other)];
+  const when = laterOf(a.when, b.when, (value) => value === "on-demand");
+  const privateImageBytes = laterOf(a.privateImageBytes, b.privateImageBytes, (x, y) => x <= y);
+  if (when === undefined && privateImageBytes === undefined) return kept;
+  return withPublishing(kept, {
+    ...(when === undefined ? {} : { when }),
+    ...(privateImageBytes === undefined ? {} : { privateImageBytes }),
+  });
 }
 
 /** The parts as one object, but for those that this code knows and that have the wrong shape. */
@@ -209,6 +292,15 @@ function parse(text: Bytes): Parts {
   }
   if (!isObject(value)) throw new InvalidFile("what it holds is not a JSON object");
   return new Map(Object.entries(value));
+}
+
+/** Whether `value` is a time that `saved` can have. */
+function isSaved(value: string): boolean {
+  try {
+    return savedTime(value) === value;
+  } catch {
+    return false;
+  }
 }
 
 /** Seals and signs `memory`, with a new content key each time. Throws `MemoryFull` when it holds too much. */

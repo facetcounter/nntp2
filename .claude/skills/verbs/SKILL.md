@@ -102,7 +102,7 @@ the local app's API are two ways to call them, and a script is a third.
    the identity that a repository holds. `memory set` asks when the file there
    does not open, or is not signed by the user, and would be lost.
 9. `atOnce: true` in place of `confirm` and `shown` publishes everything that is
-   saved. It is refused unless the user chose "at once", which is in `me/`, so a
+   saved. It is refused unless the user chose "at once", which is in their private memory, so a
    stray request cannot publish for someone who did not. That choice was their
    yes to each publish after it, or for whoever is new the button that made
    their first profile, beside which `startsAtOnce` says it. So `repository set`
@@ -133,7 +133,10 @@ the local app's API are two ways to call them, and a script is a third.
       `connection pull`. The order is always that one, so that a connection that
       does not answer never holds up the user's post. `repository upgrade` is one
       of these, although it signs the profile, because it signs the posts too.
-      So is `repository set`, so that choosing "at once" sends what waits. In the
+      So is `repository set`, so that choosing "at once" sends what waits. After it
+      with "on-demand", `repository publish` runs with `only: "memory"`, whether or
+      not anything waits, so that the user's other computers get the choice. A command says so with
+      `memoryNext`. In the
       app, `useLimitPrivateImages` publishes nothing after it: a size is not content.
    3. `"nothing"` is for the rest, such as setting up and fetching.
 
@@ -172,7 +175,8 @@ the local app's API are two ways to call them, and a script is a third.
    `notes`. It refuses what is not here, so no verb can answer that. Give no
    option that does it anyway.
 6. `memory set` replaces one whole part of the private memory, so whoever calls
-   it reads `memory show` first and sends everything that stays. Neither verb,
+   it reads `memory show` first and sends everything that stays. It refuses
+   `publishing`, which only `repository set` changes. Neither verb,
    nor any other, puts a value from the memory in a message: a message can end in
    a log. A change to the memory `publishes` nothing.
 7. Wrap a call in `refusing` to turn an error of the code in `src/` into a
@@ -191,4 +195,5 @@ the local app's API are two ways to call them, and a script is a third.
    the same exit code. A result that the command counts as a failure, such as
    problems found by `repository verify`, is still printed. Something that was
    saved and could not be published is no failure: the command exits with 0,
-   and `{ "notPublished": "<why>" }` is on standard error.
+   and `{ "notPublished": "<why>" }` is on standard error. A choice of when to publish
+   that such a publish brought is there too, as `{ "chosenElsewhere": "<when>" }`.

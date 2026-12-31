@@ -78,8 +78,9 @@ Two actions come up in every scenario:
    "Don't show this again" makes "Publish" publish at once from then on.
    Leave it alone until scenario 22: the steps before it say what each
    question shows. Someone with "At once" under "Settings", as in scenario 34,
-   presses nothing. In an experiment everyone starts with "When I press Publish",
-   whatever they chose for their real repository.
+   presses nothing. In an experiment with `--empty` everyone starts with "When I
+   press Publish". Without it, each person has the private memory of their real
+   repository, and with it what they chose there.
 2. **Fetch** gets what others published. Above your connections, press "Fetch".
    The app does not fetch by itself unless "At once" is chosen. The box says
    when it is done, and whom it could not reach.
@@ -704,7 +705,10 @@ post, and "Everything is published". Nobody else sees any of this.
 2. **Brian** opens "Settings" and chooses "At once" under "When to publish".
    The app says that everything is published from now on without asking, and
    that anyone can see the time of each thing Brian does. Brian presses "Publish
-   at once from now on". The two boxes that start "Ask before publishing" go.
+   at once from now on". The two boxes that start "Ask before publishing" go. In
+   their place come "Never fetch on a timer", with no tick, and how often the app
+   fetches by itself: each minute while Brian uses it, and each 10 minutes when they
+   have not touched it. A tick there takes the two lengths of time away. Leave it out.
 3. **Brian** goes back to the feed. "Publish what you write at once", in the
    line over the tabs, is ticked, and the line has no "Publish". That box is the same choice,
    and ticking it asks the same question.
@@ -714,7 +718,9 @@ post, and "Everything is published". Nobody else sees any of this.
 5. **Phil** presses "Fetch".
 6. **Brian** opens "Settings" again and chooses "When I press Publish". Nothing
    is asked. The box over the tabs has no tick, and "Publish" is there
-   again when something waits.
+   again when something waits. The box at the foot of the left column says
+   "Published your choice, for your other computers. Nothing that you wrote went
+   with it."
 
 **Phil sees** Brian's reply. With no network, Brian's reply would be saved, the
 line over the tabs would say "Saved, and not published yet" and why, and the next thing that
@@ -1205,7 +1211,7 @@ says how to choose.
 | "Troubleshoot", and "Test" on the page of connections | `connection troubleshoot <name or address>` |
 | "Publish" | `repository publish` |
 | "Discard all" | `repository discard` |
-| "When to publish", on the Settings page | `repository set --publish at-once`, or `on-demand` |
+| "When to publish", on the Settings page | `repository set --publish at-once`, or `on-demand`, which then publishes the private memory as `repository publish --only memory` does |
 | "Largest image in a private post", on the Settings page | `repository set --private-image-bytes <n>` |
 | "Move and publish", on your profile page | `repository move <git-url>`, with `--push <git-url>` if you push to another address, or `<files+https-url>` with the options of `repository init`, or `--name <repository>` for GitHub |
 | "Stop publishing to the old place" | `repository move --finish` |

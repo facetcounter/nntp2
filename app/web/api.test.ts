@@ -25,6 +25,7 @@ test("a refusal with no reason is an error that says what kind it is", async () 
 test.each([
   ["publish", () => api.publish("seen"), "repository/publish", { confirm: true, shown: "seen" }],
   ["publishProfile", () => api.publishProfile(), "repository/publish", { confirm: true, only: "profile" }],
+  ["publishMemory", () => api.publishMemory(), "repository/publish", { confirm: true, only: "memory" }],
   ["discard", () => api.discard("seen"), "repository/discard", { confirm: true, shown: "seen" }],
   ["limitPrivateImages", () => api.limitPrivateImages(1_000_000), "repository/set", { privateImageBytes: 1_000_000 }],
   ["disconnect", () => api.disconnect("brian"), "connection/remove", { name: "brian" }],
