@@ -13,8 +13,9 @@ such as Electron carries Node, so nothing in `src/` or `app/web/` forks.
    any of them runs, as rule 5 under "Security" in the
    [app skill](../../../.claude/skills/app/SKILL.md) says. An installed app does
    not update with `git pull`, and needs its own way to keep that promise.
-3. Git. The app runs the `git` on the machine. Whether the installer brings
-   one, or asks for it, or none is needed: [without-git](without-git.md).
+3. Git. The app runs the `git` on the machine. [without-git](without-git.md)
+   leaves it only for publishing to a git host. Whether this app waits for
+   that, or first asks for a git that is installed.
 4. Where `me/`, `connections/` and the key file are, when there is no
    checkout to hold them.
 5. Signing and notarizing, for each system, and who holds those keys.

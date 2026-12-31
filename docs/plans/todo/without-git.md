@@ -6,6 +6,12 @@ you follow, and publishing. A person who only wants to read and write has to
 install a tool for programmers first, and there are places, such as a phone, where it
 cannot be installed at all.
 
+The direction is that git becomes one way to publish, and stops being how nntp2 keeps
+content. Saving, reading, discarding and keeping what the people you follow published do
+not go through git. Someone who publishes to a git host still pushes there, and that is
+the one place where git is left. Git is an odd match for a phone and for an installed
+app, so carrying a git inside the app is not the answer.
+
 Several plans meet this, so it is a plan of its own:
 
 1. [without-node](without-node.md) cannot be done without it: a page on a phone can
@@ -26,22 +32,17 @@ repository there, so the program is still needed.
 
 ## Open questions
 
-1. Whether the app carries a git of its own, or `src/git.ts` gets a form that needs no
-   program. The first is less work and is enough for a desktop app, and does nothing for a
-   phone or a browser.
-2. For the second, whether a git library in JavaScript does all that `src/git.ts` does, or
-   nntp2 keeps what it needs in another way. It has to give the same bytes, and both forms
-   would run against the same tests.
-3. What `me/` is without git. It is what tells saved work from published work, puts back
+1. What `me/` is without git. It is what tells saved work from published work, puts back
    what is discarded, keeps the history, and holds some settings and the locks.
-4. What stays git for those who publish to a git host. Something has to push there: git
-   over HTTPS from a library, or the host's own API, which differs for each host and has
-   limits.
-5. How it signs in there. Today git does, with an SSH key, a helper or a token, and the
+2. What does the push for those who publish to a git host: the `git` program where there
+   is one, git over HTTPS from a library in JavaScript, or the host's own API, which
+   differs for each host and has limits. A phone has no program to run.
+3. What a push sends, when `me/` holds no commits. The host needs commits, and it has to
+   get the same bytes that were signed.
+4. How it signs in there. Today git does, with an SSH key, a helper or a token, and the
    person who has set that up should not have to do it again.
-6. How people on a git host are read: a clone and its history, or their files over HTTPS as
+5. How people on a git host are read: a clone and its history, or their files over HTTPS as
    on a static host. nntp2 counts new answers from the commit before the last fetch.
-7. What happens to a `me/` and to copies that are there already, and whether a person who
+6. What happens to a `me/` and to copies that are there already, and whether a person who
    likes to use git in `me/` by hand still can.
-8. How nntp2 itself is installed and updated, which is a clone and `git pull` today.
-9. Whether a security fix to a git that the app carries would reach people in time.
+7. How nntp2 itself is installed and updated, which is a clone and `git pull` today.
