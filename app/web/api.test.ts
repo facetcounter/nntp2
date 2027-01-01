@@ -28,6 +28,7 @@ test.each([
   ["publishMemory", () => api.publishMemory(), "repository/publish", { confirm: true, only: "memory" }],
   ["discard", () => api.discard("seen"), "repository/discard", { confirm: true, shown: "seen" }],
   ["limitPrivateImages", () => api.limitPrivateImages(1_000_000), "repository/set", { privateImageBytes: 1_000_000 }],
+  ["joinPlace", () => api.joinPlace("a code"), "repository/join", { code: "a code" }],
   ["disconnect", () => api.disconnect("brian"), "connection/remove", { name: "brian" }],
 ])("%s sends all that the server needs", async (_, send, route, body) => {
   fetched.mockResolvedValue(Response.json({}));

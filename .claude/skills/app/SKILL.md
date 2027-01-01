@@ -48,13 +48,14 @@ does is in "The local app" in the [README](../../../README.md).
    response for the secret. A token for a git host or a key for a bucket is
    another thing, a sign-in. Only `POST /api/sign-in/set` and
    `POST /api/repository/connect` take one, or the first the path of a key file,
-   by the same rules, and both refuse the user's own secret, before it is sent
+   and `POST /api/repository/join` one in a code for a place,
+   by the same rules, and all refuse the user's own secret, before it is sent
    to any host. No route gives any part of one back, also not
    in an error: take it out of whatever a host says, because a host can repeat
-   what it was sent. `test/signin.test.ts` and `test/connect.test.ts` check the routes for it.
+   what it was sent. `test/signin.test.ts`, `test/connect.test.ts` and `test/join.test.ts` check the routes for it.
    Ask for one only with `SignIn` in `app/web/SignIn.tsx` or with
-   `ConnectPlace` in `app/web/ConnectPlace.tsx`, and send it only with
-   `useKeepSignIn` or `useConnectAccount`, which have the query library forget
+   `ConnectPlace` in `app/web/ConnectPlace.tsx`, or for a code `CodePlace.tsx`, and send it only with
+   `useKeepSignIn`, `useConnectAccount` or `useJoinPlace`, which have the query library forget
    it.
 4. Vite serves only the directories in `server.fs.allow` in
    `app/server.ts`. Never add the repository's root: `me/`, with the key

@@ -2,6 +2,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { githubRepository } from "../../src/githubaddress.ts";
 import { sharedPlaceNote } from "../../src/placecode.ts";
+import { isStatic } from "../../src/staticaddress.ts";
 import { MOVE_NOTE, oldPlaceNote, OTHERS_NOTE, reminder } from "../../src/moving.ts";
 import type { Left, MovedRepository, MovingView, Status as You } from "../types.ts";
 import { Compose } from "./Compose.tsx";
@@ -20,6 +21,8 @@ import { Field } from "./ui/Field.tsx";
 import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { PLACES, type PlaceKind, repositoryName } from "./Profile.tsx";
+import { CodePlace, NewCode } from "./CodePlace.tsx";
+import { FollowSharer } from "./FollowSharer.tsx";
 import { connectHost, ConnectPlace, UnusedBuckets } from "./ConnectPlace.tsx";
 import { NO_SFTP, SftpFields, sftpRequest } from "./SftpPlace.tsx";
 import { SignIn } from "./SignIn.tsx";
@@ -60,8 +63,15 @@ export function Place({ status }: { status: You }) {
           {destination.signIn !== "none" && <> It signs in with {destination.signsInWith}.</>}
         </p>
       )}
-      {destination?.sharedBy !== undefined && <p>{sharedPlaceNote(destination.sharedBy)}</p>}
-      {destination?.signInOf !== undefined && (
+      {destination?.sharedBy !== undefined && (
+        <>
+          <p>{sharedPlaceNote(destination.sharedBy)}</p>
+          <FollowSharer by={destination.sharedBy} heading={heading} />
+          <NewCode status={status} />
+        </>
+      )}
+      {/* A guest has no key of their own to change. */}
+      {destination?.signInOf !== undefined && destination.sharedBy === undefined && (
         <SignIn
           of={destination.signInOf}
           change={
@@ -220,7 +230,7 @@ function MoveForm({ status }: { status: You }) {
           <SftpFields value={server} onChange={setServer} />
         ) : kind === "firebase" ? (
           <SiteHint />
-        ) : account !== undefined ? null : (
+        ) : account !== undefined || kind === "code" ? null : (
           <>
             <Hint>
               Make the new repository first, on any git host. It has to be public and empty. For a repository that you
@@ -250,8 +260,10 @@ function MoveForm({ status }: { status: You }) {
         </>
       )}
       {account !== undefined ? (
-        // It has a form of its own, which cannot be in the one above.
+        // It has a form of its own, which cannot be in the one above. So has the next.
         <ConnectPlace key={account} id={`${form}-${account}`} hidden={false} host={account} moves />
+      ) : kind === "code" ? (
+        <CodePlace id={`${form}-code`} hidden={false} moves />
       ) : (
         <>
           <ErrorText error={move.error} />
@@ -300,6 +312,8 @@ function Moving(props: { status: You; moving: MovingView; to: string; onEnded: (
       <p>
         What you publish goes to your old place too: <code>{from}</code>
       </p>
+      {/* Nothing here says whether someone shares it. Where the new place is a shared one, its field takes both codes. */}
+      {isStatic(from) && status.destination?.sharedBy === undefined && <NewCode status={status} ofOldPlace />}
       {!told && (
         <Status kind="waits">
           Your old place does not have your new address yet, so nobody who reads you there is told. The next publish
