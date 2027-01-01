@@ -22,8 +22,8 @@ idea of it. Whatever this plan builds, a person publishes and is read on the fir
 2. **A place that a friend shares.** Someone who has a place lets the people they invite
    publish into it. Every item is signed and a host is trusted only to store and serve,
    so the format allows it. The friend carries the cost and can remove what is there.
-   Someone who arrives with no friend has nothing. It has a plan of its own:
-   [shared-place](../ready/shared-place.md).
+   Someone who arrives with no friend has nothing. It is built, for a
+   bucket at Amazon S3 or Backblaze B2: [shared-place](../done/shared-place.md).
 3. **An account they already have.** One sign-in makes the place, as
    [connect-an-account](../done/connect-an-account.md) does for Amazon S3, Gcore and
    DigitalOcean. Few people outside the trade have such an account. The storage that

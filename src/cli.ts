@@ -88,7 +88,7 @@ import { offerCreate, offerEdit, offerList } from "./verbs/offer.ts";
 import { photoCreate } from "./verbs/photo.ts";
 import { postCreate } from "./verbs/post.ts";
 import { resultCreate } from "./verbs/result.ts";
-import { GUEST_HOSTS } from "./guests/host.ts";
+import { GUEST_HOSTS } from "./guests/hosts.ts";
 import { sizeText } from "./image.ts";
 import { ABOUT_HOST, CONNECT_HOSTS, isConnectHost, unusedNote } from "./connect/hosts.ts";
 import { repositoryConnect } from "./verbs/connect.ts";

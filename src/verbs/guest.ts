@@ -12,18 +12,8 @@ import { fetchFile, NotServed } from "../fetchfile.ts";
 import { shellHere } from "../files.ts";
 import { type AwsBucket, awsGuests, createLines, listLines, removeLines, stopLines } from "../guests/aws.ts";
 import { backblazeGuests } from "../guests/backblaze.ts";
-import {
-  FOLDER,
-  GUEST_HOSTS,
-  type GuestFile,
-  type GuestHost,
-  type GuestHostName,
-  type GuestPlace,
-  GUESTS,
-  isGuestHost,
-  LABEL,
-  under,
-} from "../guests/host.ts";
+import { FOLDER, type GuestFile, type GuestHost, type GuestPlace, GUESTS, LABEL, under } from "../guests/host.ts";
+import { GUEST_HOST_NAMES, GUEST_HOSTS, guestHostAt, type GuestHostName, isGuestHost } from "../guests/hosts.ts";
 import { INDEX } from "../indexfile.ts";
 import { PUBLIC_KEY } from "../keys.ts";
 import { targetSettings } from "../own/target.ts";
@@ -48,8 +38,6 @@ interface Request {
   readonly region: string | undefined;
   readonly given: Given;
 }
-
-const NAMES: Readonly<Record<GuestHostName, string>> = { aws: "Amazon S3", backblaze: "Backblaze B2" };
 
 /** The host and the bucket, which every one of these takes. */
 function bucketFields(input: unknown): Pick<Request, "host" | "bucket" | "region"> {
@@ -111,9 +99,10 @@ async function bucketOf(paths: Paths, { host, bucket, region }: Omit<Request, "g
   if (bucket !== undefined) return { bucket, region };
   const { location } = await statusOf(paths);
   const settings = location !== undefined && isStatic(location) ? targetSettings(paths.meDir) : undefined;
-  const ending = host === "aws" ? ".amazonaws.com" : ".backblazeb2.com";
-  if (settings?.kind !== "s3" || !new URL(settings.endpoint).hostname.endsWith(ending)) {
-    throw new Refused(`you do not publish in a bucket at ${NAMES[host]}. Name the bucket that you want to share.`);
+  if (settings?.kind !== "s3" || guestHostAt(settings.endpoint) !== host) {
+    throw new Refused(
+      `you do not publish in a bucket at ${GUEST_HOST_NAMES[host]}. Name the bucket that you want to share.`,
+    );
   }
   if (settings.sharedBy !== undefined) {
     throw new Refused("you publish in a place that someone else shares, which is not yours to share. Name a bucket.");
@@ -392,8 +381,9 @@ async function remove(paths: Paths, request: RemoveRequest): Promise<Guests | Gu
   const start = `${under(folder)}${key === undefined ? "" : `${key}/`}`;
   const gone = "People can no longer read them there, and nothing brings them back.";
   const again =
-    `Whoever has the code can publish there again. To prevent that, first run "nntp2 guest stop ${host} ${folder}", ` +
-    `and make a new code with "nntp2 guest create" and --folder ${folder}.`;
+    `Whoever has the code can publish there again. To prevent that, end the code first, with "Stop" in the app or ` +
+    `"nntp2 guest stop ${host} ${folder}". Then make a new one, with "New code" in the app or "nntp2 guest create" ` +
+    `and --folder ${folder}.`;
   if ("shell" in given) {
     if (confirm) return { commands: removeLines(awsBucket(at), folder, start, key === undefined, given.shell) };
     const still =

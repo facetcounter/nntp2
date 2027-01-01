@@ -1,0 +1,21 @@
+/**
+ * The hosts where someone can share their bucket, and what the verbs and the
+ * page both say of them. What is asked of each is in a file of its own beside
+ * this one. Runs in a browser.
+ */
+export const GUEST_HOSTS = ["aws", "backblaze"] as const;
+export type GuestHostName = (typeof GUEST_HOSTS)[number];
+export const isGuestHost = (host: string): host is GuestHostName => (GUEST_HOSTS as readonly string[]).includes(host);
+
+/** What people call each. */
+export const GUEST_HOST_NAMES: Readonly<Record<GuestHostName, string>> = {
+  aws: "Amazon S3",
+  backblaze: "Backblaze B2",
+};
+
+/** The one that a bucket at `endpoint` is at, or undefined for any other host. */
+export function guestHostAt(endpoint: string): GuestHostName | undefined {
+  const { hostname } = new URL(endpoint);
+  if (hostname.endsWith(".amazonaws.com")) return "aws";
+  return hostname.endsWith(".backblazeb2.com") ? "backblaze" : undefined;
+}
