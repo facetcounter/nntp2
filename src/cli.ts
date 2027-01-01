@@ -76,6 +76,7 @@ import { fileGet, fileRemove } from "./verbs/file.ts";
 import { NO_ADDRESS } from "./ghosts.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./verbs/ghost.ts";
 import { groupList, groupPull, groupResume, groupSet, groupStop } from "./verbs/group.ts";
+import { guestCode, guestCreate, guestList, guestRemove, guestStop } from "./verbs/guest.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./verbs/item.ts";
 import { memorySet, memoryShow } from "./verbs/memory.ts";
@@ -87,6 +88,8 @@ import { offerCreate, offerEdit, offerList } from "./verbs/offer.ts";
 import { photoCreate } from "./verbs/photo.ts";
 import { postCreate } from "./verbs/post.ts";
 import { resultCreate } from "./verbs/result.ts";
+import { GUEST_HOSTS } from "./guests/host.ts";
+import { sizeText } from "./image.ts";
 import { ABOUT_HOST, CONNECT_HOSTS, isConnectHost, unusedNote } from "./connect/hosts.ts";
 import { repositoryConnect } from "./verbs/connect.ts";
 import { repositoryJoin } from "./verbs/join.ts";
@@ -124,6 +127,9 @@ import type {
   GhostView,
   Groups,
   GroupView,
+  GuestCode,
+  GuestCommands,
+  Guests,
   MemoryView,
   ItemView,
   Motions,
@@ -199,9 +205,10 @@ function command<
     /**
      * For a verb that can give a question in place of doing something. Asks
      * it, and gives the input to run the verb with again. Undefined: there was
-     * no question. False: the answer is no, and the user was told.
+     * no question. False: the answer is no, and the user was told. `input`
+     * is what the verb was run with.
      */
-    readonly asks?: (result: Result, given: Given<Arg, O, Last>) => Promise<object | undefined | false>;
+    readonly asks?: (result: Result, given: Given<Arg, O, Last>, input: object) => Promise<object | undefined | false>;
     readonly print: (result: Result, given: Given<Arg, O, Last>) => void | Promise<void>;
     /** For a verb that does not sign the profile each time: whether it did. */
     readonly signed?: (given: Given<Arg, O, Last>, result: Result) => boolean;
@@ -226,7 +233,7 @@ function command<
       let result = await verb.run(paths, check(verb, input));
       // With --json nothing is asked, and the question is in what is printed. With --yes there is an answer already.
       const answered = (given as { readonly yes?: unknown }).yes === true;
-      const again = json && !answered ? undefined : await how.asks?.(result, given);
+      const again = json && !answered ? undefined : await how.asks?.(result, given, input);
       if (again === false) return;
       if (again !== undefined) result = await verb.run(paths, check(verb, again));
       // Once, and after the change, which can be that choice.
@@ -1131,6 +1138,55 @@ async function confirmUpdate(yes: boolean, json: boolean): Promise<{ commit: str
   return undefined;
 }
 
+/** What each verb of the one who shares a place takes, beside its own. */
+const GUEST_OPTIONS = {
+  bucket: { type: "string" },
+  region: { type: "string" },
+  "sign-in": { type: "string" },
+  commands: { type: "boolean" },
+  shell: { type: "string" },
+} as const;
+const GUEST_HOST = `<${GUEST_HOSTS.join(" | ")}>`;
+const GUEST_USAGE =
+  "[--bucket <b> --region <r>] [--sign-in aws-profile:<profile>] [--commands [--shell <sh | powershell>]]";
+
+/** The input of such a verb. Checks the rest first, and then asks for the key, unless there is a profile or nobody signs in. */
+async function guestInput(
+  verb: Verb,
+  {
+    "sign-in": signIn,
+    ...given
+  }: { readonly host: string; readonly "sign-in"?: string; readonly commands?: boolean; readonly confirm?: boolean },
+  json: boolean,
+): Promise<object> {
+  if (signIn !== undefined || given.commands === true) return { ...given, ...(signIn === undefined ? {} : { signIn }) };
+  check(verb, { ...given, keyId: "-", secret: "-" });
+  if (process.stdin.isTTY)
+    say("Give a key that may make and delete keys in your account. It is used once, and not kept.");
+  const [keyId, secret] = await secretLines(["Key id", "Secret"], json);
+  return { ...given, keyId, secret };
+}
+
+const sayLines = ({ commands }: GuestCommands): void => say(commands.join("\n"));
+
+function sayCode({ folder, code, address, note }: GuestCode): void {
+  say(`The folder is ${folder}, and people will read it at ${address}`);
+  if (note !== undefined) say(note);
+  say("This is the code. It is a secret, and is not shown again. Send it to your guest, and to nobody else:\n");
+  say(code);
+}
+
+function sayGuests({ who, bucket, guests }: Guests): void {
+  say(`${bucket}, in ${who}:`);
+  if (guests.length === 0) say("There are no guests.");
+  for (const { folder, label, made, publicKeys, bytes } of guests) {
+    const key = label === undefined ? "(the code has ended)" : `${label}${made === undefined ? "" : `, since ${made}`}`;
+    say(`${folder}  ${key}${bytes === undefined ? "" : `, ${sizeText(bytes)}`}`);
+    for (const publicKey of publicKeys) say(`  ${publicKey}`);
+    if (publicKeys.length > 1) say("  More than one person publishes there. The code may have been passed on.");
+  }
+}
+
 const REF = "<public key>/<contentid>[/<version>]";
 
 /** What `repository init` and `repository move` take for a static host's target. */
@@ -1429,6 +1485,70 @@ const COMMANDS: readonly Command[] = [
       say(`nntp2 connection create ${address} --key ${lineField(by, "key")}`);
     },
   }),
+  command(guestCreate, {
+    does: "let someone publish in a folder of your bucket, and get the code to send them. It asks for a key of your account, and keeps none",
+    args: ["host", "label"],
+    options: { ...GUEST_OPTIONS, folder: { type: "string" }, boundary: { type: "string" } },
+    usage: `${GUEST_HOST} <label> ${GUEST_USAGE} [--folder <folder>] [--boundary <arn>]`,
+    read: (given, json) => guestInput(guestCreate, given, json),
+    print(result, { bucket, region }) {
+      if ("code" in result) return sayCode(result);
+      sayLines(result);
+      const place = bucket === undefined ? "" : ` --bucket ${bucket} --region ${region}`;
+      // Apart from the lines, so that they can be sent to a file.
+      console.error(clean(`\nThen make the code: nntp2 guest code aws ${result.folder}${place}`));
+    },
+  }),
+  command(guestList, {
+    does: "list who may publish in your bucket, and who has files there",
+    args: ["host"],
+    options: { ...GUEST_OPTIONS, sizes: { type: "boolean" } },
+    usage: `${GUEST_HOST} ${GUEST_USAGE} [--sizes]`,
+    read: (given, json) => guestInput(guestList, given, json),
+    print: (result) => ("commands" in result ? sayLines(result) : sayGuests(result)),
+  }),
+  command(guestStop, {
+    does: "end a code. The files stay, and people go on reading them",
+    args: ["host", "folder"],
+    options: GUEST_OPTIONS,
+    usage: `${GUEST_HOST} <folder> ${GUEST_USAGE}`,
+    read: (given, json) => guestInput(guestStop, given, json),
+    print(result, { folder }) {
+      if ("commands" in result) return sayLines(result);
+      say(`The code for ${folder} has ended. The files stay until you run "nntp2 guest remove".`);
+      sayGuests(result);
+    },
+  }),
+  command(guestRemove, {
+    does: "delete what a guest whose code has ended left in your bucket, or the files of one public key there",
+    args: ["host", "folder"],
+    options: { ...GUEST_OPTIONS, key: { type: "string" }, yes: { type: "boolean" } },
+    usage: `${GUEST_HOST} <folder> ${GUEST_USAGE} [--key <public key>] [--yes]`,
+    read: ({ yes, ...given }, json) => guestInput(guestRemove, { ...given, confirm: yes === true }, json),
+    async asks(result, _, input) {
+      // With no terminal, `failed` gives the question.
+      if (!("question" in result) || !process.stdin.isTTY) return undefined;
+      if (await agrees(result.question, "delete them")) return { ...input, confirm: true };
+      say("Nothing was deleted.");
+      return false;
+    },
+    print(result) {
+      if ("question" in result) return;
+      if ("commands" in result) return sayLines(result);
+      say("Deleted.");
+      sayGuests(result);
+    },
+    failed: (result) =>
+      "question" in result ? `nothing was deleted. ${result.question} Pass --yes to do that.` : undefined,
+  }),
+  command(guestCode, {
+    does: "make the code from a key that you made for a folder yourself. It asks for the key, and keeps none",
+    args: ["host", "folder"],
+    options: { bucket: { type: "string" }, region: { type: "string" } },
+    usage: `${GUEST_HOST} <folder> [--bucket <b> --region <r>]`,
+    read: (given, json) => guestInput(guestCode, given, json),
+    print: sayCode,
+  }),
   command(repositoryDiscard, {
     does: "put your content back to what you last published",
     options: { yes: { type: "boolean" } },
@@ -1494,7 +1614,7 @@ const COMMANDS: readonly Command[] = [
     print({ found }) {
       if (found.length === 0) say("There are none.");
       for (const { signIn, problem } of found) {
-        say(problem === undefined ? signIn : `${signIn}  cannot be used: ${problem}`);
+        say(problem === undefined ? signIn : `${signIn}  cannot be used for your own place: ${problem}`);
       }
     },
   }),

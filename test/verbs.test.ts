@@ -60,6 +60,7 @@ import {
 } from "../src/verbs/repository.ts";
 import { methodOf, NotFound, type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
 import { repositoryConnect } from "../src/verbs/connect.ts";
+import { guestCode, guestCreate, guestList, guestRemove, guestStop } from "../src/verbs/guest.ts";
 import { repositoryJoin } from "../src/verbs/join.ts";
 import { signInFind, signInList, signInSet } from "../src/verbs/signin.ts";
 import { tagList } from "../src/verbs/tag.ts";
@@ -937,6 +938,8 @@ test("a command with --json prints what its route sends", async () => {
     repositoryConnect,
     // It needs a bucket that someone shares. test/join.test.ts has a stand-in.
     repositoryJoin,
+    // They need an account with a bucket. test/guest.test.ts has a stand-in for each host.
+    ...[guestCreate, guestList, guestStop, guestRemove, guestCode],
     appShow,
     appCheck,
     appUpdate,

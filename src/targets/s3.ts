@@ -9,6 +9,8 @@ import type { S3Settings, Target } from "./target.ts";
 export interface S3Key {
   readonly id: string;
   readonly secret: string;
+  /** Goes with a key that lasts a short time. Only the verbs of `guest` have one. */
+  readonly token?: string;
 }
 
 export interface Request {
@@ -33,7 +35,12 @@ export function signed(request: Request, region: string, key: S3Key, at: Date, s
   const time = at.toISOString().replace(/[-:]|\.\d+/g, "");
   const day = time.slice(0, 8);
   const hash = sha256(body ?? "");
-  const sent: Record<string, string> = { ...request.headers, "x-amz-content-sha256": hash, "x-amz-date": time };
+  const sent: Record<string, string> = {
+    ...request.headers,
+    "x-amz-content-sha256": hash,
+    "x-amz-date": time,
+    ...(key.token === undefined ? {} : { "x-amz-security-token": key.token }),
+  };
   const all = Object.entries({ ...sent, host: url.host }).sort(([a], [b]) => (a < b ? -1 : 1));
   const names = all.map(([name]) => name).join(";");
   const query = [...url.searchParams]
@@ -75,7 +82,8 @@ export type Send = (what: string, request: Request) => Promise<Response>;
  */
 export function sender(region: string, key: S3Key, again: readonly number[] = AGAIN, service?: string): Send {
   /** `text` without the key: a host can say what it was sent. */
-  const bare = (text: string) => text.replaceAll(key.secret, "…").replaceAll(key.id, "…");
+  const bare = (text: string) =>
+    [key.token, key.secret, key.id].reduce<string>((left, part) => (part ? left.replaceAll(part, "…") : left), text);
   return async (what, request) => {
     for (let tries = 0; ; tries++) {
       let problem: string;
@@ -106,48 +114,69 @@ export function sender(region: string, key: S3Key, again: readonly number[] = AG
   };
 }
 
+type Bucket = Pick<S3Settings, "endpoint" | "bucket">;
+
+/** The bucket is not there, when what was asked cannot be missing. */
+function mustBeThere(answer: Response, what: string, { endpoint, bucket }: Bucket): void {
+  if (answer.status === 404)
+    throw new HostRefusal(`could not ${what}: there is no bucket called ${bucket} at ${endpoint}`, "NoSuchBucket", 404);
+}
+
+/** A file in a bucket, or with a `/` at the end a directory, which has no size. */
+export interface Listed {
+  /** Its whole name in the bucket. */
+  readonly name: string;
+  readonly bytes: number;
+}
+
+/**
+ * Lists the files in `bucket` whose names start with `start`, with their sizes, one page of up to a thousand for each
+ * request. With `top`, goes no deeper than the next `/`, and gives the directories there.
+ */
+export async function* listed(send: Send, bucket: Bucket, start: string, top = false): AsyncGenerator<Listed[], void> {
+  const what = `list what is in ${bucket.bucket}`;
+  let more: string | undefined;
+  do {
+    const query = {
+      "list-type": "2",
+      ...(start === "" ? {} : { prefix: start }),
+      ...(top ? { delimiter: "/" } : {}),
+      ...(more === undefined ? {} : { "continuation-token": more }),
+    };
+    const url = new URL(`${bucket.endpoint}/${encoded(bucket.bucket)}`);
+    // Not with `searchParams`, which writes a space as "+": the signature is of "%20".
+    url.search = Object.entries(query)
+      .map(([name, value]) => `${name}=${encoded(value)}`)
+      .join("&");
+    const answer = await send(what, { method: "GET", url, headers: {} });
+    mustBeThere(answer, what, bucket);
+    const text = await answer.text();
+    if (!/<ListBucketResult[\s>]/.test(text)) throw new HostRefusal(`could not ${what}: that is not a list from S3`);
+    yield [
+      ...blocks(text, "Contents").flatMap((file) =>
+        inXml(file, "Key").map((name) => ({ name, bytes: Number(inXml(file, "Size")[0] ?? 0) })),
+      ),
+      ...blocks(text, "CommonPrefixes").flatMap((d) => inXml(d, "Prefix").map((name) => ({ name, bytes: 0 }))),
+    ];
+    const next = inXml(text, "IsTruncated")[0] === "true" ? inXml(text, "NextContinuationToken")[0] : undefined;
+    if (next !== undefined && next === more) throw new HostRefusal(`could not ${what}: the list does not end`);
+    more = next;
+  } while (more !== undefined);
+}
+
 /** The bucket that `settings` names. */
 export function s3Target(settings: S3Settings, key: S3Key, again: readonly number[] = AGAIN): Target {
   const { endpoint, region, bucket, prefix, publicRead } = settings;
-  const root = `${endpoint}/${encoded(bucket)}`;
-  const at = (file: string) => new URL(`${root}/${`${prefix}${file}`.split("/").map(encoded).join("/")}`);
+  const at = (file: string) =>
+    new URL(`${endpoint}/${encoded(bucket)}/${`${prefix}${file}`.split("/").map(encoded).join("/")}`);
   const send = sender(region, key, again);
-
-  /** The bucket is not there, when what was asked cannot be missing. */
-  function mustBeThere(answer: Response, what: string): void {
-    if (answer.status === 404) throw new Error(`could not ${what}: there is no bucket called ${bucket} at ${endpoint}`);
-  }
 
   /** Lists what starts with `start`, without it. With `top`, goes no deeper than the next `/`. */
   async function names(start: string, top: boolean): Promise<string[]> {
-    const what = `list what is in ${bucket}`;
     const found: string[] = [];
-    let more: string | undefined;
-    do {
-      const query = {
-        "list-type": "2",
-        ...(start === "" ? {} : { prefix: start }),
-        ...(top ? { delimiter: "/" } : {}),
-        ...(more === undefined ? {} : { "continuation-token": more }),
-      };
-      const url = new URL(root);
-      // Not with `searchParams`, which writes a space as "+": the signature is of "%20".
-      url.search = Object.entries(query)
-        .map(([name, value]) => `${name}=${encoded(value)}`)
-        .join("&");
-      const answer = await send(what, { method: "GET", url, headers: {} });
-      mustBeThere(answer, what);
-      const text = await answer.text();
-      if (!/<ListBucketResult[\s>]/.test(text)) throw new Error(`could not ${what}: that is not a list from S3`);
-      const directories = text.match(/<CommonPrefixes>[\s\S]*?<\/CommonPrefixes>/g) ?? [];
-      const all = [...inXml(text, "Key"), ...directories.flatMap((d) => inXml(d, "Prefix"))];
-      found.push(...all.filter((name) => name.startsWith(start)).map((name) => name.slice(start.length)));
-      const next = inXml(text, "IsTruncated")[0] === "true" ? inXml(text, "NextContinuationToken")[0] : undefined;
-      if (next !== undefined && next === more) throw new Error(`could not ${what}: the list does not end`);
-      more = next;
-    } while (more !== undefined);
+    for await (const page of listed(send, settings, start, top)) found.push(...page.map(({ name }) => name));
     // Some tools make an empty file for a directory, with the name of the directory.
-    return found.filter((name) => name !== "");
+    return found.filter((name) => name.startsWith(start) && name !== start).map((name) => name.slice(start.length));
   }
 
   return {
@@ -173,7 +202,7 @@ export function s3Target(settings: S3Settings, key: S3Key, again: readonly numbe
         ...(publicRead ? { "x-amz-acl": "public-read" } : {}),
       };
       const answer = await send(what, { method: "PUT", url: at(file), headers, body: bytes });
-      mustBeThere(answer, what);
+      mustBeThere(answer, what, settings);
       await answer.body?.cancel();
     },
     async delete(file) {
@@ -214,3 +243,7 @@ export function inXml(xml: string, name: string): string[] {
     }),
   );
 }
+
+/** What is inside each element `name` in `xml`, as it is there. */
+export const blocks = (xml: string, name: string): string[] =>
+  [...xml.matchAll(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, "g"))].map((match) => match[1]!);

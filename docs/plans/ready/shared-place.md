@@ -95,13 +95,15 @@ else.
 1. **Backblaze B2.** `b2_create_key` with the bucket, `namePrefix` set to the folder,
    and `listFiles`, `readFiles`, `writeFiles` and `deleteFiles`. Its name is
    `nntp2-guest-<random>-<label>`.
-2. **Amazon S3.** A user `nntp2-guest-<random>-<label>` under the path `/nntp2-guests/`,
+2. **Amazon S3.** A user `nntp2-guest-<random>-<label>` under the path
+   `/nntp2-guests/<bucket>/<random>/`, which says whose bucket it is for,
    with one policy of its own and one access key. The policy allows `s3:ListBucket` on
    the bucket when `s3:prefix` starts with the
    folder, and `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on what is under it.
 
 The label is the sharer's own name for the guest: letters, digits and `-`, at most 32.
-Only they see it, in their account at the host.
+They see it in their account at the host. At Amazon the guest can find it out too, with
+the number of the account, because a key may always ask whose it is.
 
 ### The sign-in of the one who shares
 
@@ -126,9 +128,10 @@ Only they see it, in their account at the host.
    2. **A pasted key id and secret.**
 
    The README also gives, for whoever wants it, a sign-in that is held to guests: the
-   rights above on `user/nntp2-guests/*` only, with `iam:CreateUser` allowed only
-   with a boundary, and the boundary, which allows the object actions and
-   `s3:ListBucket` on that bucket. `--boundary <arn>` then makes each guest with it.
+   rights above on `user/nntp2-guests/*` only, but for `iam:ListUsers`, which
+   Amazon holds to no user. `iam:CreateUser` and `iam:PutUserPolicy` are allowed only
+   with a boundary, and the boundary allows the object actions and `s3:ListBucket`
+   under `guests/` of that bucket. `--boundary <arn>` then makes each guest with it.
    Without the path and the boundary, such a sign-in could give a user any right.
 
 A pasted one is checked as `sign-in set` checks, and refused when it is the user's own
@@ -145,9 +148,11 @@ host who is signed in first, and stops there with a wrong one.
    once, with the folder. It first reads a file of the bucket as anyone would, and
    refuses a bucket that people cannot read. With `folder` it makes a new key for a
    folder that is there, which is how a guest whose code leaked or was ended gets
-   another.
+   another. It refuses one that still has a key, so that a code that leaked is ended
+   first. When there is no file to read, it gives the code with a `note` that says so.
 2. `guest list` gives, for each folder under `guests/`: the folder, the label and when
-   the key was made if it has a key, and the public keys that have files there. With
+   the key was made if it has a key and the host says, which Backblaze does not, and
+   the public keys that have files there. With
    `sizes` it lists every file and adds the bytes of each folder. Sizes are asked for,
    because that is a request for each thousand files.
 3. `guest stop` takes `folder` and deletes its key: at Amazon the access key, the
@@ -182,7 +187,9 @@ takes no sign-in of theirs at all.
    have done, one request on each line, and before each a line of comment that says
    what it does. `guest create` makes the folder's name as it always does and gives it
    too. `guest remove` gives its question first, as it always does, though it cannot
-   count the files.
+   count the files. Pasted lines all run, so what must not happen while a folder has a
+   key is inside a condition that asks Amazon first, and `guest stop` goes through every
+   user of the folder.
 2. The lines are those of `src/guests/aws.ts` itself: one description of each request
    gives both what nntp2 sends and the line to copy, so the two cannot differ.
 3. Every value in a line goes through `shellWord` in `src/shell.ts`, for the shell of
@@ -194,7 +201,8 @@ takes no sign-in of theirs at all.
    id and a secret. `guest code` makes the code from them: it takes `host`, `folder`,
    the bucket, and the two values, asked for and not shown. It lists the folder with
    that key and reads a file of the bucket as anyone would, and gives the code once,
-   or says which of the two failed. The command is `nntp2 guest code <host> <folder>`.
+   or says which of the two failed. It refuses a key that can list more than the
+   folder, such as that of the account or one for every guest. The command is `nntp2 guest code <host> <folder>`.
    It uses the network and changes nothing.
 6. `guest code` takes `backblaze` too, for a key that was made in Backblaze's pages
    with that bucket and that beginning of a file name. `commands` is refused for
@@ -291,8 +299,17 @@ The README says this where it says how to share, and the app before the first co
    through the browser, signed in and signed out, and run the lines to copy in each
    shell. Windows PowerShell is known to take the quotes off JSON that it hands to a
    program: if the policy does not arrive whole there, the lines for that shell say to
-   use CloudShell. Change
-   this plan where a host differs.
+   use CloudShell. Then try these at Amazon:
+   1. Put a file with the character U+0001 in its name in a guest's folder, and run
+      `guest remove`. nntp2 deletes such a file by its address, because XML cannot hold
+      the name. Find whether the list gives the name as it is, and whether the file goes.
+   2. Make a guest with the sign-in held to guests, to see that Amazon takes the boundary
+      as a condition on `iam:PutUserPolicy`.
+
+   At Backblaze, find what the answer to a sign-in says of a key under `allowed`, which
+   `guest code` goes by, and which rights a key made in their pages has.
+
+   Change this plan where a host differs.
 2. `src/placecode.ts`, with its tests.
 3. `sender` in `src/targets/s3.ts` sends a session token when the key has one, and a
    function there lists the files under a start with their sizes. `src/signins.ts`

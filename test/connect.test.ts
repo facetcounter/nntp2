@@ -349,7 +349,10 @@ test("the commands refuse what is wrong with 2, move only after a yes, and list 
   };
   const nowhere = path.join(tempDir("ws"), "me");
   const found = nntp2(nowhere, "sign-in", "find");
-  assert.equal(found.out, "aws-profile:default\naws-profile:role  cannot be used: it signs in as a role\n");
+  assert.equal(
+    found.out,
+    "aws-profile:default\naws-profile:role  cannot be used for your own place: it signs in as a role\n",
+  );
   const connecting = (me: string, ...args: string[]) => nntp2(me, "repository", "connect", ...args);
   for (const [args, message] of [
     [[], /host/],
