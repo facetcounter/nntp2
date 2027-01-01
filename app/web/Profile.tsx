@@ -23,6 +23,7 @@ import {
 import { Place } from "./Place.tsx";
 import { SftpPlace } from "./SftpPlace.tsx";
 import { SitePlace } from "./SitePlace.tsx";
+import { CodePlace } from "./CodePlace.tsx";
 import { CONNECT_PLACES, connectHost, ConnectPlace } from "./ConnectPlace.tsx";
 import { SignIn } from "./SignIn.tsx";
 import { BUCKET_KEY, NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
@@ -253,6 +254,7 @@ export const PLACES = [
   ["sftp", "A web server, with SFTP"],
   ["firebase", "Firebase Hosting"],
   ...CONNECT_PLACES,
+  ["code", "I have a code from someone"],
 ] as const;
 export type PlaceKind = (typeof PLACES)[number][0];
 
@@ -331,6 +333,7 @@ function NoRepo(props: { status: You; handle: string; onHandle: (handle: string)
       {CONNECT_PLACES.map(([of]) => (
         <ConnectPlace key={of} {...form(of)} host={of} handle={handle.trim()} />
       ))}
+      <CodePlace {...form("code")} />
     </Section>
   );
 }

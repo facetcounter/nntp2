@@ -323,40 +323,73 @@ export const useFindSignIns = () =>
 const CONNECT_STEPS = ["connect-steps"];
 const UNUSED_BUCKETS = ["unused-buckets"];
 /**
- * Connects an account at `name`, and publishes your profile when that is a
- * move. What was pasted is forgotten as soon as it ends, as in `useKeepSignIn`.
+ * A change that the server does in steps, with a secret that was pasted. That is
+ * forgotten as soon as it ends, as in `useKeepSignIn`. Publishes your profile
+ * when `isMove` says of the result that it is one.
  */
-export function useConnectAccount(name: string) {
+function useInSteps<Result extends Status, Input>(
+  call: (input: Input) => Promise<Result>,
+  words: Words<Result>,
+  isMove: (result: Result) => boolean,
+) {
   const client = useQueryClient();
   const { mutate: publish } = usePublishProfile();
-  const { mutateAsync, reset, isPending } = useChange(
-    STATUS,
+  const { mutateAsync, reset, isPending } = useChange(STATUS, call, words, {
+    gcTime: 0,
+    then: (result) => isMove(result) && publish(),
+    // The sign-in can be kept by now.
+    onError: () => void client.invalidateQueries({ queryKey: SIGN_INS }),
+  });
+  const run = async (input: Input): Promise<Result> => {
+    // Not the steps of the last time.
+    client.removeQueries({ queryKey: CONNECT_STEPS });
+    try {
+      return await mutateAsync(input);
+    } finally {
+      reset();
+      void client.invalidateQueries({ queryKey: CONNECT_STEPS });
+    }
+  };
+  return { run, isPending };
+}
+/** Connects an account at `name`, and publishes your profile when that is a move. */
+export function useConnectAccount(name: string) {
+  const client = useQueryClient();
+  const { run, isPending } = useInSteps(
     api.connectAccount,
     {
       doing: `Connecting ${name}…`,
       failed: `Could not connect ${name}.`,
       done: ({ question }) => (question === undefined ? `You publish at ${name} now.` : "Nothing was made there yet."),
     },
-    {
-      gcTime: 0,
-      then: ({ question, moving }) => question === undefined && moving !== undefined && publish(),
-      // The sign-in can be kept by now.
-      onError: () => void client.invalidateQueries({ queryKey: SIGN_INS }),
-    },
+    ({ question, moving }) => question === undefined && moving !== undefined,
   );
   const connect = async (request: ConnectRequest): Promise<ConnectedRepository> => {
-    // Not the steps of the last time.
-    client.removeQueries({ queryKey: CONNECT_STEPS });
-    try {
-      const connected = await mutateAsync(request);
-      if (connected.question === undefined) client.setQueryData(UNUSED_BUCKETS, connected.unused ?? []);
-      return connected;
-    } finally {
-      reset();
-      void client.invalidateQueries({ queryKey: CONNECT_STEPS });
-    }
+    const connected = await run(request);
+    if (connected.question === undefined) client.setQueryData(UNUSED_BUCKETS, connected.unused ?? []);
+    return connected;
   };
   return { connect, isPending };
+}
+/**
+ * Publishes in a place that someone shares, with their code, and publishes your
+ * profile when that is a move. A new code for a place that you have signs
+ * nothing, so nothing is published after it.
+ */
+export function useJoinPlace() {
+  const { run: join, isPending } = useInSteps(
+    api.joinPlace,
+    {
+      doing: "Trying the code…",
+      failed: "Could not use the code.",
+      done: ({ renewed }) =>
+        renewed === true
+          ? "nntp2 signs in with the new code now."
+          : "You publish in the place that is shared with you now.",
+    },
+    ({ renewed, moving }) => renewed !== true && moving !== undefined,
+  );
+  return { join, isPending };
 }
 /** The buckets of earlier tries that the last connection named. The form is gone by then, and no route gives them again. */
 export const useUnusedBuckets = () =>

@@ -84,6 +84,7 @@ describe("setting up", () => {
       "Amazon S3",
       "Gcore",
       "DigitalOcean Spaces",
+      "I have a code from someone",
     ]);
     expect(answer("GitHub").checked).toBe(true);
     const handle = screen.getByRole<HTMLInputElement>("textbox", { name: "Handle" });

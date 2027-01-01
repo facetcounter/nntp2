@@ -484,6 +484,10 @@ account anywhere. This asks for the code and does not show it:
 nntp2 repository join
 ```
 
+In the app, choose "I have a code from someone" under "Where should your posts be
+kept?", in the first setup step or in a move. It runs the same code, and shows each
+step as it is done.
+
 1. **It tests the code first**: it puts a file in the folder, reads it as anyone
    would, and deletes it. Only when that works does it keep the key in `.env`, as
    `NNTP2_SHARED_KEY_ID` and `NNTP2_SHARED_SECRET`, or as `SHARED2` and so on beside
@@ -496,10 +500,12 @@ nntp2 repository join
 4. **The place is theirs.** They pay for it, can see who fetches your files, and can
    remove them. `nntp2 identity show` and your profile page say whose it is.
    `repository join` also gives the command to follow them, and reads nothing of
-   theirs by itself.
+   theirs by itself. In the app, "Where you publish" on your profile page has a
+   button for that.
 5. **When they end the code**, people go on reading what is there, and your next
    publish says that their place no longer takes your code. Ask for a new one and
-   run `repository join` again: for the same folder it changes only the key.
+   run `repository join` again: for the same folder it changes only the key. In the
+   app, press "Give a new code" under "Where you publish".
 6. **To leave, move to another place while the code still works.** The move
    tells the people who read you there where you went, and it needs the code
    for that. Ask whoever shares it to end the code only after you have ended the
@@ -2161,6 +2167,9 @@ the Settings page can be opened before then:
       a region, as under "Connecting an account you have". "Connect" runs the
       same code as `nntp2 repository connect`, and shows each step as it is
       done.
+   7. "I have a code from someone" takes the code, as under
+      "Publishing with a code from someone". "Use the code" runs the same code as
+      `nntp2 repository join`.
 
    What you typed stays when you choose another answer. Only GitHub needs the
    handle here, to name the repository.
@@ -2201,7 +2210,8 @@ the Settings page can be opened before then:
    page shows the commands that add it.
    Under that is "Where you publish", which tests nothing until you ask: the
    name of the place, the address people read you at, how this computer publishes there, "Change
-   the token" or "Change the key" when it signs in with one, "Test",
+   the token" or "Change the key" when it signs in with one, or "Give a new code" when
+   someone shares the place, "Test",
    which runs the same checks as `nntp2 repository test`, and "Move to another place", as
    [Moving to another place](#moving-to-another-place) says. While you move, it
    shows both addresses, who still reads the old one, and "Stop publishing to

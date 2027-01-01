@@ -19,6 +19,7 @@ import type {
   GhostProgress,
   Ghosts,
   Groups,
+  JoinedRepository,
   Marked,
   MemoryView,
   MovedConnection,
@@ -181,6 +182,8 @@ export const api = {
   findSignIns: () => call<FoundSignIns>("GET", "sign-in/find"),
   /** Makes a bucket in your account and publishes there. Call it through `useConnectAccount`, which forgets what was pasted. */
   connectAccount: (request: ConnectRequest) => call<ConnectedRepository>("POST", "repository/connect", request),
+  /** Publishes in a place that someone shares. Call it through `useJoinPlace`, which forgets the code. */
+  joinPlace: (code: string) => call<JoinedRepository>("POST", "repository/join", { code }),
   /** How far the one that runs has got, or how far the last one got. */
   connectSteps: () => call<ConnectSteps>("GET", "repository/connecting"),
   /** Moves your repository. What you publish goes to both places until `finishMove`. */

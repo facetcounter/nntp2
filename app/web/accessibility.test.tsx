@@ -2,6 +2,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { LinkView } from "../types.ts";
+import { writePlaceCode } from "../../src/placecode.ts";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
 import {
@@ -186,6 +187,27 @@ test("connecting an account, with what was found, the steps that are done and th
   await user.click(screen.getByRole("button", { name: "Connect" }));
   await screen.findByRole("dialog", { name: "Make a public bucket?" });
   await screen.findByText("You are signed in.");
+  await expectAccessible(container);
+});
+
+test("a code for a place, when setting up, and a new one with the question before a move", async () => {
+  serve({ status: unready("no-repo") });
+  const first = show(<App />);
+  await first.user.click(await screen.findByRole("radio", { name: "I have a code from someone" }));
+  await expectAccessible(first.container);
+  first.unmount();
+
+  history.replaceState(null, "", `/${PAGES.profile}`);
+  const destination = { name: "x", publishesWith: "an upload", signIn: "key", signsInWith: "a key" } as const;
+  serve({ status: status({ destination: { ...destination, sharedBy: "" } }) });
+  const { user, container } = show(<App />);
+  await user.click(await screen.findByRole("button", { name: "Give a new code" }));
+  await expectAccessible(container);
+  const address = "files+https://phils.example.com/guests/0123456789abcdef/";
+  const bucket = { endpoint: "https://s3.example.com", region: "auto", bucket: "phils", prefix: "guests/x/" };
+  const code = writePlaceCode({ address, ...bucket, keyId: "id", secret: "secret" });
+  await user.type(screen.getByLabelText("New code for the place"), `${code}{Enter}`);
+  await screen.findByRole("dialog", { name: "Move to another place?" });
   await expectAccessible(container);
 });
 
