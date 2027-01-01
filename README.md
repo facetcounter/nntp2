@@ -431,7 +431,7 @@ account yet.
 "Look on this computer" or `nntp2 sign-in find` lists its profiles by name, and
 `--sign-in aws-profile:<profile>` uses one. nntp2 reads its key from
 `~/.aws/credentials` each time and copies it nowhere. A profile that signs in
-through a browser, as a role or for a short time cannot be used. Otherwise make
+through a browser, as a role or for a short time cannot be used here. Otherwise make
 a user with an access key, and allow it this:
 
 ```json
@@ -515,6 +515,171 @@ step as it is done.
 
 This was built from what the hosts document, and has not been tried with a real
 bucket yet.
+
+#### Sharing your place
+
+With a bucket at Amazon S3 or Backblaze B2 you can let people you know publish in
+it. Each gets a folder and a code, and needs no account. For your own bucket, where
+you publish already, one of these gives a code:
+
+```
+nntp2 guest create aws brian
+nntp2 guest create backblaze brian
+```
+
+`brian` is a label, by which you know the guest in the list. It is in the name of the
+key at the host, and at Amazon your guest can find it out, with the number of your
+account. For another bucket, add `--bucket <bucket> --region <region>`. Backblaze needs
+no region.
+The bucket has to be one that people can read, as
+[Setting up a bucket](#setting-up-a-bucket) says. Send the code to your guest in
+private. They
+[publish with it](#publishing-with-a-code-from-someone).
+
+**What you take on.**
+
+1. **You pay** for what your guests keep and for what others fetch of it. A bucket
+   cannot hold one folder to a size, so a guest can fill it. `nntp2 guest list aws
+   --sizes` shows how much each one keeps.
+2. **You are their host.** You can see who fetches what, and can remove it.
+3. **What they publish is public in your account**, under your name with the host.
+4. **A code can be passed on.** Whoever has it can publish in that folder with a key
+   of their own, and can delete or replace your guest's files. They cannot sign as
+   your guest, and a reader refuses a file that your guest did not sign.
+
+**Looking after guests.** The host is the only record of who they are. nntp2 keeps no list.
+
+```
+nntp2 guest list aws
+nntp2 guest stop aws <folder>
+nntp2 guest remove aws <folder>
+```
+
+1. **`guest list`** shows each folder, its label, and the public keys that have files
+   there. More than one public key means that the code was passed on.
+2. **`guest stop`** ends the code. The files stay, and people go on reading them. Tell
+   your guest first: to take their readers along they have to
+   [move](#moving-to-another-place) while the code still works. Stop it after they have moved.
+3. **`guest remove`** deletes the files of a folder whose code has ended, when you
+   choose. It asks first, and nothing brings them back. At Backblaze it deletes the
+   older versions too. At Amazon, a bucket with versioning on keeps them, and an upload
+   that was started and never ended stays too. You pay for both, and neither is in
+   `--sizes`. A lifecycle rule on the bucket deletes them: in the pages of Amazon S3,
+   under "Management", make one that deletes incomplete multipart uploads after a day,
+   and older versions if the bucket keeps them.
+4. **`guest remove` with `--key <public key>`** deletes the files of that one public key,
+   also while the code works.
+5. **When a code leaked or has ended**, stop it, then make another for the same folder:
+   `nntp2 guest create aws brian --folder <folder>`.
+
+**The sign-in.** Each command signs in to your account once, and keeps nothing: making
+keys is a larger right than publishing.
+
+1. **Backblaze B2.** It asks for a key id and a key. Your master key will do, or one
+   with `writeKeys`, `deleteKeys`, `listKeys`, `listBuckets`, `listFiles` and
+   `deleteFiles`.
+2. **Amazon S3.** It asks for a key id and a secret. Or
+   `--sign-in aws-profile:<profile>` uses a profile of Amazon's command-line tool, of any
+   kind: also one that signs in through the browser, as a role or for a short time,
+   which `sign-in find` lists as no use for your own place. nntp2 runs
+   `aws configure export-credentials` to get its key. Any sign-in that may make users
+   works, such as the one you look after the account with. For the length of the command
+   nntp2 can then do all that it can.
+
+Each guest at Amazon is a user called `nntp2-guest-<folder>-<label>`, and at Backblaze
+an application key of that name. It may list, read, write and delete in the one folder,
+and nothing else.
+
+**Running the commands yourself, at Amazon.** `--commands` makes each of the four print
+the lines for Amazon's own tool in place of doing anything. nntp2 then takes no sign-in
+and asks nobody:
+
+```
+nntp2 guest create aws brian --commands
+nntp2 guest code aws <folder>
+```
+
+Paste the lines into a terminal where that tool is signed in, or into CloudShell in
+Amazon's pages, which needs nothing installed. The last line prints a key id and a secret.
+`guest code` asks for them and gives the code. It refuses a key that can list more than
+the folder, and cannot tell everything that a key you made may do.
+The lines for `guest remove` delete nothing while the folder still has a key, unless
+they are for one public key.
+CloudShell takes the lines of `--shell sh`, which Windows needs to be told.
+`guest code backblaze` does the same for a key made in Backblaze's pages for the one
+bucket, with the file name prefix `guests/<folder>/`, where you make up the folder: 16
+characters from `0` to `9` and `a` to `f`.
+
+**A sign-in held to guests, at Amazon.** If you would not give nntp2 a sign-in that can do
+anything, make one that can only look after guests. First make a policy called
+`nntp2-guest-boundary`, which no guest can go beyond. Put your bucket in place of
+`<bucket>`:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::<bucket>",
+      "Condition": { "StringLike": { "s3:prefix": "guests/*" } }
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::<bucket>/guests/*"
+    }
+  ]
+}
+```
+
+Then make a user for nntp2 with an access key and this policy, with the number of your
+account in place of `<account>`:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["iam:CreateUser", "iam:PutUserPolicy"],
+      "Resource": "arn:aws:iam::<account>:user/nntp2-guests/*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::<account>:policy/nntp2-guest-boundary"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateAccessKey",
+        "iam:ListAccessKeys",
+        "iam:DeleteAccessKey",
+        "iam:DeleteUserPolicy",
+        "iam:DeleteUser"
+      ],
+      "Resource": "arn:aws:iam::<account>:user/nntp2-guests/*"
+    },
+    { "Effect": "Allow", "Action": "iam:ListUsers", "Resource": "*" },
+    { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::<bucket>" },
+    { "Effect": "Allow", "Action": "s3:DeleteObject", "Resource": "arn:aws:s3:::<bucket>/guests/*" }
+  ]
+}
+```
+
+Give the boundary with each new guest:
+
+```
+nntp2 guest create aws brian --boundary arn:aws:iam::<account>:policy/nntp2-guest-boundary
+```
+
+Keep the condition on both actions. Without it, such a sign-in could give a user any
+right in your account.
+
+This was built from what the hosts document, and has not been tried with a real
+account yet.
 
 #### Setting up a bucket
 
@@ -1356,6 +1521,7 @@ src/fetchfile.ts fetching one file over HTTPS from an address that someone else 
 src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
 src/signins.ts   the key that a bucket is signed in to with, from .env or from Amazon's command-line tool (Node only)
 src/connect/     making a bucket in an account you have, a file for each host (Node only, but for hosts.ts)
+src/guests/      the people who publish in a bucket of yours: their keys and files at each host, and the same as lines for Amazon's tool (Node only)
 src/targets/     where the files of someone who publishes to a static host are put: a folder, a bucket, or a web server with SFTP (Node only)
 src/deploys/     the host that takes a whole site at once, Firebase Hosting, and signing in with a key file from Google (Node only)
 src/atonce.ts    doing a few things at once, until one fails
@@ -1491,6 +1657,16 @@ nntp2 repository connect <aws | gcore | digitalocean> --region <r>
                       [--make-public] [--yes]
                                                make a bucket in your account, and publish there. It asks for the key or the token
 nntp2 repository join [--yes]                  publish in a place that someone shares. It asks for the code they gave you
+nntp2 guest create <aws | backblaze> <label> [--folder <folder>] [--boundary <arn>]
+                                               let someone publish in a folder of your bucket, and get the code to send them
+nntp2 guest list <aws | backblaze> [--sizes]   list who may publish in your bucket, and who has files there
+nntp2 guest stop <aws | backblaze> <folder>    end a code. The files stay
+nntp2 guest remove <aws | backblaze> <folder> [--key <public key>] [--yes]
+                                               delete what a guest left, or the files of one public key
+                                               Each of these four also takes [--bucket <b> --region <r>]
+                                               [--sign-in aws-profile:<profile>] [--commands [--shell <sh | powershell>]]
+nntp2 guest code <aws | backblaze> <folder> [--bucket <b> --region <r>]
+                                               make the code from a key that you made for a folder yourself
 nntp2 sign-in set <host>                       keep the token for a git host in .env. It asks for the token
 nntp2 sign-in set --bucket [<name>]            keep the key for a bucket in .env. It asks for the key id and the secret
 nntp2 sign-in set --key-file <path> [<name>]   keep the path of the key file for Firebase Hosting in .env

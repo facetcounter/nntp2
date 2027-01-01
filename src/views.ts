@@ -134,6 +134,48 @@ export interface JoinedRepository extends Status, ConnectSteps {
   readonly renewed?: true;
 }
 
+/** Lines for Amazon's own tool, in place of doing what they do. Nobody was asked anything. */
+export interface GuestCommands {
+  readonly commands: readonly string[];
+  /** The name that `guest create` made for the folder. */
+  readonly folder?: string;
+}
+
+/** What `guest create` and `guest code` give. The code is a secret, and is kept nowhere. */
+export interface GuestCode {
+  readonly folder: string;
+  readonly code: string;
+  /** The address that people read the folder at. */
+  readonly address: string;
+  /** What could not be checked. */
+  readonly note?: string;
+}
+
+/** A folder that someone publishes in, in a bucket of the user's. */
+export interface GuestView {
+  readonly folder: string;
+  /** What the user calls the guest. Absent when the folder has no key any more, as `made` is. */
+  readonly label?: string;
+  /** When the key was made, as an ISO time. Backblaze does not say. */
+  readonly made?: string;
+  /** The public keys that have files there. More than one means that the code was passed on. */
+  readonly publicKeys: readonly string[];
+  /** What the files take, when it was asked for. */
+  readonly bytes?: number;
+}
+
+export interface Guests {
+  /** Who is signed in at the host. */
+  readonly who: string;
+  readonly bucket: string;
+  readonly guests: readonly GuestView[];
+}
+
+/** What `guest remove` asks before it deletes anything. */
+export interface GuestQuestion {
+  readonly question: string;
+}
+
 /** A move that is going on. What the user publishes goes to `location` in `Status`, and to the old place too. */
 export interface MovingView {
   /** The address from before the move. */

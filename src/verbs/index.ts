@@ -18,6 +18,7 @@ import { feedSearch, feedShow } from "./feed.ts";
 import { fileGet, fileRemove } from "./file.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./ghost.ts";
 import { groupList, groupPull, groupResume, groupSet, groupStop } from "./group.ts";
+import { guestCode, guestCreate, guestList, guestRemove, guestStop } from "./guest.ts";
 import { identityCreate, identitySet, identityShow } from "./identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./item.ts";
 import { repositoryJoin } from "./join.ts";
@@ -65,6 +66,11 @@ export const VERBS: readonly Verb[] = [
   repositoryMove,
   repositoryConnect,
   repositoryJoin,
+  guestCreate,
+  guestList,
+  guestStop,
+  guestRemove,
+  guestCode,
   signInSet,
   signInList,
   signInFind,

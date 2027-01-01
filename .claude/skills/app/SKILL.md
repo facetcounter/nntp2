@@ -46,13 +46,17 @@ does is in "The local app" in the [README](../../../README.md).
    in a request. A user with an existing key copies the file into place,
    and the app tells them how. `test/server.test.ts` checks every status
    response for the secret. A token for a git host or a key for a bucket is
-   another thing, a sign-in. Only `POST /api/sign-in/set` and
+   another thing, a sign-in. Outside `guest`, only `POST /api/sign-in/set` and
    `POST /api/repository/connect` take one, or the first the path of a key file,
    and `POST /api/repository/join` one in a code for a place,
    by the same rules, and all refuse the user's own secret, before it is sent
    to any host. No route gives any part of one back, also not
    in an error: take it out of whatever a host says, because a host can repeat
-   what it was sent. `test/signin.test.ts`, `test/connect.test.ts` and `test/join.test.ts` check the routes for it.
+   what it was sent. The five routes of `guest` take a sign-in by these rules too,
+   and keep none. Two of them, `guest/create` and `guest/code`, give a code, which
+   has the key of a guest in it and never the sign-in of the one who shares.
+   `test/guest.test.ts` checks them. `test/signin.test.ts`, `test/connect.test.ts` and
+   `test/join.test.ts` check the other routes for it.
    Ask for one only with `SignIn` in `app/web/SignIn.tsx` or with
    `ConnectPlace` in `app/web/ConnectPlace.tsx`, or for a code `CodePlace.tsx`, and send it only with
    `useKeepSignIn`, `useConnectAccount` or `useJoinPlace`, which have the query library forget

@@ -105,6 +105,31 @@ export const VERBS: readonly Verb[] = [
     does: "Publishes in a place that someone you know shares, with the code they gave you and no account of your own. It asks for the code without showing it. If you publish somewhere already, it is a move.",
   },
   {
+    name: "guest create",
+    changes: true,
+    does: "Lets someone you know publish in a folder of your bucket at Amazon S3 or Backblaze B2, and shows the code to send them, once. It asks for a key of your account, uses it for this alone and keeps none. For Amazon it can give you the commands to run yourself instead.",
+  },
+  {
+    name: "guest list",
+    changes: false,
+    does: "Lists who may publish in your bucket and the public keys that have files there, and how much each keeps when you ask for sizes. The host is the only record of it.",
+  },
+  {
+    name: "guest stop",
+    changes: true,
+    does: "Ends a code, by deleting its key at the host. The files stay, and people go on reading them.",
+  },
+  {
+    name: "guest remove",
+    changes: true,
+    does: "Deletes what a guest whose code has ended left in your bucket, or the files of one public key that you did not invite. It asks first.",
+  },
+  {
+    name: "guest code",
+    changes: false,
+    does: "Makes the code from a key that you made at the host yourself. It first checks that the key can list its folder and no more, and that people can read the bucket.",
+  },
+  {
     name: "sign-in set",
     changes: true,
     does: "Keeps the token for a git host, the key for a bucket, or the path of a key file for Firebase Hosting, in a file on your machine, so that you can publish there. It asks for it without showing it, and refuses your private key.",

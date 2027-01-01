@@ -185,7 +185,20 @@ the local app's API are two ways to call them, and a script is a third.
    a log, but for `by`, the `connection` line of the one who shares.
    With a code for an address that the user has already, it changes only the
    sign-in and gives `renewed`: nothing was signed, so publish nothing after it.
-8. Wrap a call in `refusing` to turn an error of the code in `src/` into a
+8. The verbs of `guest` take a sign-in that may do anything in the user's account at
+   a host. Use it for the one call. Put it in no file, result or message, and start
+   nothing with it in the environment. Ask for it as for any secret, or take
+   `aws-profile:<profile>` and ask Amazon's tool, with `keyFromTool` in
+   `src/signins.ts`. A place still goes through `keyOf`, because it needs a key that
+   lasts. Only `guest create` and `guest code` give a code, once.
+9. Describe a request to Amazon about a guest once, as a `Query` in
+   `src/guests/aws.ts`. `commands: true` then gives the same request as a line to copy,
+   and the two cannot differ. Keep quotes, brackets and other signs out of the comments
+   between the lines: zsh runs a pasted comment as a command.
+10. A guest chooses the names of their files. Never put such a name in the address of a
+   request that deletes: one with `..` in it would name a file of somebody else. Send it
+   in the body, as `remove` in `src/guests/` does.
+11. Wrap a call in `refusing` to turn an error of the code in `src/` into a
    `Refused`. Name the kinds of error, unless every one that the call throws
    tells the user what to do.
 

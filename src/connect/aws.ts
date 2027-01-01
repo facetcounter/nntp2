@@ -14,6 +14,14 @@ const ACCOUNT_BLOCKS =
 /** What to do when Amazon refuses something that takes the permission `needs`. */
 const adviceFor = (needs: string) => (code: string | undefined) => (code === "AccessDenied" ? mayNot(needs) : AGAIN);
 
+/** Who is signed in, from the answer to `GetCallerIdentity`. */
+export function accountIn(text: string): string {
+  const [account] = inXml(text, "Account");
+  if (account === undefined) throw new ConnectError("Amazon did not say whose key it is. Check the region.");
+  const [arn] = inXml(text, "Arn");
+  return `the Amazon account ${account}${arn === undefined ? "" : `, as ${arn.split(":").slice(5).join(":")}`}`;
+}
+
 export function aws(key: S3Key, region: string): Connection {
   const endpoint = `https://s3.${region}.amazonaws.com`;
   const s3 = sender(region, key);
@@ -38,10 +46,7 @@ export function aws(key: S3Key, region: string): Connection {
         async () => (await ask("sign in to Amazon", { method: "POST", url, headers, body })).text(),
         () => "Check the key id and the secret, and that the region is one that your account has turned on.",
       );
-      const [account] = inXml(text, "Account");
-      if (account === undefined) throw new ConnectError("Amazon did not say whose key it is. Check the region.");
-      const [arn] = inXml(text, "Arn");
-      return `the Amazon account ${account}${arn === undefined ? "" : `, as ${arn.split(":").slice(5).join(":")}`}`;
+      return accountIn(text);
     },
     async make(bucket) {
       // The first region is the one a bucket goes to when none is named, and Amazon refuses its name.

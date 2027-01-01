@@ -1,9 +1,10 @@
 /**
  * The key that a place signs in with, by the name in its settings. One is kept
  * here, in `.env`. Another is found, and left where it is: a profile of
- * Amazon's command-line tool, which is read each time and copied nowhere.
- * Node only.
+ * Amazon's command-line tool, which is read each time and copied nowhere. For
+ * the verbs of `guest` alone, that tool is asked for the key. Node only.
  */
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -104,4 +105,52 @@ async function keyOfProfile(profile: string): Promise<S3Key> {
   // The last one wins, as in Amazon's tool.
   const last = (wanted: string) => lines.findLast(({ name }) => name === wanted)!.value;
   return { id: last(ID), secret: last(SECRET) };
+}
+
+/**
+ * The key that Amazon's tool signs in with for the profile that `signIn` names, of any kind, with its token when it
+ * lasts a short time. For the verbs of `guest` alone, which use it once: a place needs a key that lasts. Nothing that
+ * the tool prints is in a message. Throws `BadTarget`.
+ */
+export async function keyFromTool(signIn: string): Promise<S3Key> {
+  const profile = profileOf(signIn);
+  // The tool would take one that starts with "-" for an option.
+  if (profile === undefined || profile.startsWith("-")) {
+    throw new BadTarget("nntp2 cannot use a profile with a name like that. Paste a key id and a secret.");
+  }
+  // The secrets that nntp2 has are no business of another program.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("NNTP2_")));
+  const args = ["configure", "export-credentials", "--profile", profile, "--format", "process"];
+  const printed = await new Promise<string | Error>((resolve) => {
+    const child = execFile("aws", args, { env, timeout: 60_000 }, (error, stdout) => resolve(error ?? stdout));
+    child.stdin?.end();
+  });
+  if (printed instanceof Error && "code" in printed && printed.code === "ENOENT") {
+    throw new BadTarget(
+      "Amazon's command-line tool, aws, is not on this computer. Install it and sign in with it, or paste a key id and a secret.",
+    );
+  }
+  const key = typeof printed === "string" ? keyIn(printed) : undefined;
+  if (key !== undefined) return key;
+  // Without a cause, which would have what the tool printed.
+  throw new BadTarget(
+    `Amazon's command-line tool gave no key for the profile ${profile}. Sign in with that tool first, such as with ` +
+      `"aws login --profile ${profile}" or "aws sso login --profile ${profile}", or paste a key id and a secret. ` +
+      "An older version of the tool cannot give one: update it.",
+  );
+}
+
+/** The key in what the tool printed, or undefined when there is none. */
+function keyIn(text: string): S3Key | undefined {
+  let given: Record<string, unknown> | null;
+  try {
+    given = JSON.parse(text) as Record<string, unknown> | null;
+  } catch {
+    return undefined;
+  }
+  const { AccessKeyId: id, SecretAccessKey: secret, SessionToken: token } = given ?? {};
+  // Each goes in a header.
+  const isPlain = (value: unknown): value is string => typeof value === "string" && /^[!-~]+$/.test(value);
+  if (!isPlain(id) || !isPlain(secret) || !(token === undefined || token === null || isPlain(token))) return undefined;
+  return { id, secret, ...(token ? { token } : {}) };
 }
