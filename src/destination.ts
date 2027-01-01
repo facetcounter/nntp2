@@ -112,6 +112,7 @@ function staticDestination(location: string, target: TargetSettings | undefined)
     signIn,
     signsInWith: profile === undefined ? SIGNS_IN[signIn] : `the profile ${profile} of Amazon's command-line tool`,
     ...(target?.kind === "s3" && profile === undefined ? { signInOf: { name: target.signIn } } : {}),
+    ...(target?.kind === "s3" && target.sharedBy !== undefined ? { sharedBy: target.sharedBy } : {}),
   };
 }
 

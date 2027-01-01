@@ -18,13 +18,21 @@ interface Bucket {
 }
 
 /** The accounts, by the id of their key. */
-const KEYS: Record<string, { secret: string; account: string }> = {
+const KEYS: Record<
+  string,
+  { secret: string; account: string; /** The one folder that it works in. */ folder?: string }
+> = {
   "Recognise-Me-id": { secret: "Recognise-Me/secret+1", account: "brian" },
   "Recognise-Me-other": { secret: "Recognise-Me/secret+2", account: "other" },
+  "Recognise-Me-guest": { secret: "Recognise-Me/guest", account: "phil", folder: "phils/guests/0123456789abcdef/" },
+  "Recognise-Me-guest2": { secret: "Recognise-Me/guest2", account: "phil", folder: "phils/guests/0123456789abcdef/" },
   "Recognise-Me-made": { secret: "Recognise-Me/made", account: "phil" },
 };
 export const KEY = { keyId: "Recognise-Me-id", secret: "Recognise-Me/secret+1" };
 export const OTHER_KEY = { keyId: "Recognise-Me-other", secret: "Recognise-Me/secret+2" };
+/** Two keys for one folder of a bucket of Phil's called `phils`, as a code has them. */
+export const GUEST = { keyId: "Recognise-Me-guest", secret: "Recognise-Me/guest" };
+export const GUEST2 = { keyId: "Recognise-Me-guest2", secret: "Recognise-Me/guest2" };
 export const TOKEN = "Recognise-Me$token";
 export const FOUND = /recognise-me/i;
 
@@ -40,6 +48,8 @@ export const hosts = {
   neverReady: false,
   /** Whether "Block public access" is on for the whole of the account. */
   accountBlocks: false,
+  /** The ids of keys that their account deleted. */
+  ended: new Set<string>(),
   storages: [] as { id: number; name: string; location: string; status: string }[],
   keysMade: 0,
 };
@@ -50,6 +60,7 @@ export function reset(): void {
   hosts.onAsk = undefined;
   hosts.neverReady = false;
   hosts.accountBlocks = false;
+  hosts.ended.clear();
   hosts.storages.length = 0;
   hosts.keysMade = 0;
 }
@@ -84,8 +95,8 @@ const refusal = (status: number, code: string, message = ""): Answer => [
   `<Error><Code>${code}</Code><Message>${message}</Message></Error>`,
 ];
 
-/** The account whose key signed the request, checked as the host would. */
-function signer({ method, url, headers, body }: Asked, region: string, service: string): string | undefined {
+/** The key that signed the request, checked as the host would. */
+function signer({ method, url, headers, body }: Asked, region: string, service: string) {
   const authorization = headers.authorization ?? "";
   const id = /Credential=([^/]+)\//.exec(authorization)?.[1] ?? "";
   const known = KEYS[id];
@@ -102,12 +113,14 @@ function signer({ method, url, headers, body }: Asked, region: string, service: 
     at,
     service,
   );
-  return right["authorization"] === authorization ? known.account : undefined;
+  return right["authorization"] === authorization ? { id, ...known } : undefined;
 }
 
 function s3(asked: Asked, region: string, service: string): Answer {
   const { method, url, headers, body } = asked;
-  const account = signer(asked, region, service);
+  const key = signer(asked, region, service);
+  const account = key?.account;
+  if (key !== undefined && hosts.ended.has(key.id)) return refusal(403, "InvalidAccessKeyId", `No key ${key.id}`);
   // As a host that repeats what it was sent.
   if (account === undefined) return refusal(403, "SignatureDoesNotMatch", `No key ${headers.authorization}`);
   if (service === "sts") {
@@ -134,6 +147,12 @@ function s3(asked: Asked, region: string, service: string): Answer {
   }
   if (bucket === undefined) return refusal(404, "NoSuchBucket");
   if (bucket.owner !== account) return refusal(403, "AccessDenied");
+  if (key?.folder !== undefined) {
+    const at = `${name}/${file === "" ? (url.searchParams.get("prefix") ?? "") : file}`;
+    // Amazon says "no" for a file that is not there to a key that may not list the whole bucket.
+    const isMissing = method === "GET" && file !== "" && !bucket.files.has(file);
+    if (!at.startsWith(key.folder) || isMissing) return refusal(403, "AccessDenied");
+  }
   if (url.search === "?publicAccessBlock") {
     bucket.blocked = body.toString().includes("<BlockPublicPolicy>true");
     return [200];
@@ -151,8 +170,13 @@ function s3(asked: Asked, region: string, service: string): Answer {
   if (method === "DELETE") return bucket.files.delete(file) ? [204] : [404];
   if (file !== "") return bucket.files.has(file) ? [200, bucket.files.get(file)!.body] : [404];
   const prefix = url.searchParams.get("prefix") ?? "";
-  const keys = [...bucket.files.keys()].filter((k) => k.startsWith(prefix));
-  return [200, `<ListBucketResult><IsTruncated>false</IsTruncated>${keys.map((k) => `<Contents><Key>${k}</Key></Contents>`).join("")}</ListBucketResult>`]; // prettier-ignore
+  const inside = [...bucket.files.keys()].filter((k) => k.startsWith(prefix));
+  // With a delimiter, what is deeper is given as directories.
+  const deeper = (k: string) => url.searchParams.has("delimiter") && k.slice(prefix.length).includes("/");
+  const directories = new Set(inside.filter(deeper).map((k) => k.slice(0, k.indexOf("/", prefix.length) + 1)));
+  const keys = inside.filter((k) => !deeper(k)).map((k) => `<Contents><Key>${k}</Key></Contents>`);
+  const tops = [...directories].map((d) => `<CommonPrefixes><Prefix>${d}</Prefix></CommonPrefixes>`);
+  return [200, `<ListBucketResult><IsTruncated>false</IsTruncated>${[...keys, ...tops].join("")}</ListBucketResult>`];
 }
 
 function gcoreApi({ method, url, headers, body }: Asked): Answer {

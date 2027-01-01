@@ -93,7 +93,7 @@ export function sender(region: string, key: S3Key, again: readonly number[] = AG
         const said = [inXml(text, "Code"), inXml(text, "Message")].flat().join(": ");
         problem = said === "" ? `the host answered ${answer.status}` : `${said} (${answer.status})`;
         if (answer.status < 500 && answer.status !== 429) {
-          throw new HostRefusal(`could not ${what}: ${bare(problem)}`, inXml(text, "Code")[0]);
+          throw new HostRefusal(`could not ${what}: ${bare(problem)}`, inXml(text, "Code")[0], answer.status);
         }
       } catch (e) {
         if (e instanceof HostRefusal) throw e;
@@ -187,9 +187,12 @@ export function s3Target(settings: S3Settings, key: S3Key, again: readonly numbe
 export class HostRefusal extends Error {
   /** What the host calls the reason, such as `AccessDenied`. */
   readonly code: string | undefined;
-  constructor(message: string, code?: string) {
+  /** The status of the answer. None when there was no answer, or the host was only busy. */
+  readonly status: number | undefined;
+  constructor(message: string, code?: string, status?: number) {
     super(message);
     this.code = code;
+    this.status = status;
   }
 }
 

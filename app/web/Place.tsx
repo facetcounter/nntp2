@@ -1,6 +1,7 @@
 /** Where you publish: what the place is, a test of it, moving to another address, and while that goes on, who has not followed and ending it. */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { githubRepository } from "../../src/githubaddress.ts";
+import { sharedPlaceNote } from "../../src/placecode.ts";
 import { MOVE_NOTE, oldPlaceNote, OTHERS_NOTE, reminder } from "../../src/moving.ts";
 import type { Left, MovedRepository, MovingView, Status as You } from "../types.ts";
 import { Compose } from "./Compose.tsx";
@@ -59,6 +60,7 @@ export function Place({ status }: { status: You }) {
           {destination.signIn !== "none" && <> It signs in with {destination.signsInWith}.</>}
         </p>
       )}
+      {destination?.sharedBy !== undefined && <p>{sharedPlaceNote(destination.sharedBy)}</p>}
       {destination?.signInOf !== undefined && (
         <SignIn
           of={destination.signInOf}

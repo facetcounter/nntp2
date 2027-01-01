@@ -30,6 +30,10 @@ import { keepTarget } from "./target.ts";
 /** A move that was refused or failed. The message says what to do. */
 export class MoveError extends Error {}
 
+export const STILL_MOVING =
+  'you are still moving from the place before this one. End that first, with "nntp2 repository move --finish", ' +
+  "so that the people there are led on too.";
+
 const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /**
@@ -107,10 +111,7 @@ async function refuseSecondMove(meDir: string, identity: Identity, location: str
     throw new MoveError("you publish at that address already");
   }
   if (moving && !here) {
-    throw new MoveError(
-      'you are still moving from the place before this one. End that first, with "nntp2 repository move --finish", ' +
-        "so that the people there are led on too.",
-    );
+    throw new MoveError(STILL_MOVING);
   }
 }
 

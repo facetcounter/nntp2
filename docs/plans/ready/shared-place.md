@@ -44,6 +44,12 @@ Step 1 tries it.
    the length of one command nntp2 then holds a sign-in that may do anything in the
    account. It is never kept, and one from Amazon's tool ends within hours. Whoever
    would not give it can make a sign-in held to guests, from policies in the README.
+9. Step 1, trying the two hosts with real accounts, is the user's, by hand, after
+   step 5 is built. Nothing waits for it, and what differs at a real host is put
+   right then. The user decided on 2026-12-31.
+10. The walkthrough gets no scenario, as with
+   [connect-an-account](../done/connect-an-account.md): it runs against no host that
+   needs an account. The user decided on 2026-12-31.
 
 ### The words
 
@@ -196,16 +202,16 @@ takes no sign-in of theirs at all.
 
 ### The verb of the guest
 
-`repository join` in `src/verbs/repository.ts` takes `code`, and `handle` when there is
-no place yet. The command is `nntp2 repository join`, which asks for the code and does
-not show it.
+`repository join` in `src/verbs/join.ts` takes `code` and nothing else. The command is
+`nntp2 repository join`, which asks for the code and does not show it.
 
 1. Read the code. Refuse it when its secret is the user's own private key.
-2. Keep the key as the sign-in `SHARED`, or `SHARED2` and so on, by the rules of
-   `sign-in set`.
-3. Go on as `repository connect` does from its step 5: write the settings, run
-   `repository test`, then set up as `repository init` does, or start a move when there
-   is a place. It uses `me.connecting` and its lock in the same way.
+2. Run `repository test` with the key and the settings in the code, before any of it is
+   kept. Nothing is kept of a code that fails.
+3. Keep the key as the sign-in `SHARED`, or `SHARED2` and so on, by the rules of
+   `sign-in set`. Then write the settings and set up as `repository init` does, or start a move when there
+   is a place. It holds the lock of `me.connecting` in the same way, and writes nothing
+   in that file: it makes no bucket, and the code has all that a second try needs.
 4. Keep `by` as `nntp2-shared-by` on the remote, with the other settings of the place.
 5. Give `by` in the result. The app then offers to follow that person with the form it
    has. Nothing is fetched from their address before the user says so.
@@ -214,7 +220,7 @@ It refuses with the `branch` setting on, as `repository connect` does.
 
 ### What the guest is told
 
-1. "Where you publish" on the profile page, and `repository show`, say "A place that
+1. "Where you publish" on the profile page, and `identity show`, say "A place that
    philLapsley shares. They pay for it, can see who fetches your files, and can remove
    them." Without `by` it says "someone" for the name.
 2. When the host refuses the key at a publish or a test, the message is: "philLapsley's
@@ -245,6 +251,17 @@ The README says this where it says how to share, and the app before the first co
 1. "I have a code from someone" is an answer to "Where should your posts be kept?" in
    setup and in a move. It shows one field for the code, of the kind that hides what is
    typed, and then the steps as `ConnectPlace` shows them.
+   1. In "Where you publish" on the profile page, a place that is shared, which is one
+      whose `destination` has `sharedBy`, offers a field for a new code in place of
+      "Change the key". A guest has no key id and secret to give. The field hides what
+      is typed and is empty afterwards.
+   2. It sends the code to `repository join`. With `renewed` in the result only the
+      sign-in changed, so nothing is published after it. A code for another address
+      would start a move, so the page then asks first, as for any move.
+      `readPlaceCode` in `src/placecode.ts` gives the address and runs in a browser.
+   3. While the user moves away from a shared place, a new code for the old place goes in
+      here too. `destination` is then the new place, so offer the field during a move also
+      when that is not shared.
 2. "Share your place" is in "Where you publish" on the profile page, in `Place.tsx`,
    when the user's own place is a bucket at one of the two hosts. It shows what the one
    who shares takes on, the form for the sign-in, a label, and then the code with a
@@ -265,11 +282,12 @@ The README says this where it says how to share, and the app before the first co
 
 ## Steps
 
-1. Try the two hosts by hand with real accounts, before any code: make a key as above,
+1. Try the two hosts by hand with real accounts, as "What was decided" says: make a key as above,
    and with it list, put, read and delete under the folder and fail to do each outside
    it. At Backblaze, find whether a key with `namePrefix` works through the S3 address
    that `src/targets/s3.ts` uses, and whether listing needs `listBuckets` too. At Amazon,
-   find what `aws configure export-credentials` prints for a profile that signs in
+   find whether reading a file that is not there gives 403 with the key of a guest, which
+   `src/targets/shared.ts` allows for. Also find what `aws configure export-credentials` prints for a profile that signs in
    through the browser, signed in and signed out, and run the lines to copy in each
    shell. Windows PowerShell is known to take the quotes off JSON that it hands to a
    program: if the policy does not arrive whole there, the lines for that shell say to
@@ -322,7 +340,9 @@ The README says this where it says how to share, and the app before the first co
    come back whole from each shell that `shellWord` knows. `guest code` gives a code
    that `repository join` takes, and none for a key that cannot list the folder.
 9. The components: the field for the code hides it, the code is shown once, and
-   "Remove files" asks first.
+   "Remove files" asks first. A shared place offers a field for a new code and no
+   "Change the key", also for the old place during a move, and publishes nothing when
+   the result has `renewed`.
 
 ## Docs and skills
 

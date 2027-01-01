@@ -157,6 +157,11 @@ description: Read this when you add a kind of content, change what is stored in 
    and turn a failure into "missing" there.
 4. Treat a file that fails verification as missing. Do not show any part of
    it, and do not show it with a warning.
+   Refusing is half of it. When you add a check of what is fetched, also give the
+   publisher a way to find their own file that fails it, and to put the right one
+   back. Otherwise what they wrote stays missing for everyone, and nothing tells
+   them. A file that was replaced on a static host is
+   [not put right yet](../../../docs/issues/open/replaced-file-stays.md).
 5. Show a connection's content as it is in the newest copy of their repository
    that the reader has fetched. Content they edited shows as edited, and
    content they removed stops showing. This is a courtesy the reader extends

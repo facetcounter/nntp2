@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { howToSignIn, signInOfSite } from "../destination.ts";
 import { fetchFile, NotServed } from "../fetchfile.ts";
 import { INDEX, indexedFiles, readIndex } from "../indexfile.ts";
+import { NEW_CODE } from "../placecode.ts";
 import { filesAt } from "../staticaddress.ts";
 import { MOST, mostOf } from "../staticcopy.ts";
 import { SftpProblem } from "../targets/sftp.ts";
@@ -31,13 +32,15 @@ const fixFor = (e: unknown, settings: string) => (e instanceof SftpProblem ? e.f
  * The three checks, in that order. Before a key there is no tree, and the test
  * file goes at the top. Before the first publish there is no index to read, and
  * the test file is read in its place. `of` gives the settings of a place that
- * is not `origin`, and whose settings are not in `me/` yet.
+ * is not `origin`, and whose settings are not in `me/` yet. `env` has what
+ * signs in to it, for a key that is not kept yet.
  */
 export async function checkTarget(
   meDir: string,
   location: string,
   publicKey: string | undefined,
   of?: () => TargetSettings,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<Check[]> {
   const file = publicKey === undefined ? TEST_FILE : `${publicKey}/${TEST_FILE}`;
   let target: Target;
@@ -46,7 +49,7 @@ export async function checkTarget(
     const settings = (of ?? (() => targetSettings(meDir)))();
     fix = fixOf(settings, of === undefined);
     if (isSite(settings)) return await checkSite(meDir, location, publicKey, settings, fix);
-    target = await openTarget(settings, meDir);
+    target = await openTarget(settings, meDir, env);
   } catch (e) {
     const publish: Check = { name: PUBLISH, result: "problem", detail: message(e), fix };
     // What was published can still be read.
@@ -150,9 +153,11 @@ const SETTINGS =
 const fixOf = (settings: TargetSettings, isKept: boolean): string =>
   isSite(settings)
     ? `Check that the sign-in is for the account that has the site. ${howToSignIn(signInOfSite(settings))}`
-    : settings.kind === "s3"
-      ? `${isKept ? `${SETTINGS} ` : ""}Check that the key ${settings.signIn} may list, read, write and delete in the bucket. ${anotherKey(settings.signIn)}`
-      : SETTINGS;
+    : settings.kind === "s3" && settings.sharedBy !== undefined
+      ? NEW_CODE
+      : settings.kind === "s3"
+        ? `${isKept ? `${SETTINGS} ` : ""}Check that the key ${settings.signIn} may list, read, write and delete in the bucket. ${anotherKey(settings.signIn)}`
+        : SETTINGS;
 
 /** How to sign in with another key than `signIn`. */
 const anotherKey = (signIn: string): string => {

@@ -60,6 +60,7 @@ import {
 } from "../src/verbs/repository.ts";
 import { methodOf, NotFound, type Paths, Refused, type Verb } from "../src/verbs/verb.ts";
 import { repositoryConnect } from "../src/verbs/connect.ts";
+import { repositoryJoin } from "../src/verbs/join.ts";
 import { signInFind, signInList, signInSet } from "../src/verbs/signin.ts";
 import { tagList } from "../src/verbs/tag.ts";
 import { FORMAT } from "../src/signed.ts";
@@ -934,6 +935,8 @@ test("a command with --json prints what its route sends", async () => {
     repositoryCreate,
     // It needs a host where the user has an account. test/connect.test.ts has a stand-in for each.
     repositoryConnect,
+    // It needs a bucket that someone shares. test/join.test.ts has a stand-in.
+    repositoryJoin,
     appShow,
     appCheck,
     appUpdate,
@@ -1020,8 +1023,8 @@ test("a command with --json prints what its route sends", async () => {
     }
   });
   // `repository upgrade` signs a profile in an older format again, with the posts, and waits for "Publish" with them.
-  // `repository connect` signs it when it is a move, which test/connect.test.ts tries.
-  const named = VERBS.filter((v) => v.publishes === "profile" && v !== repositoryConnect);
+  // `repository connect` signs it when it is a move, which test/connect.test.ts tries, and so does `repository join`, in test/join.test.ts.
+  const named = VERBS.filter((v) => v.publishes === "profile" && v !== repositoryConnect && v !== repositoryJoin);
   assert.deepEqual(new Set(named), signs, "each verb that signs the profile says that it is published next");
 });
 

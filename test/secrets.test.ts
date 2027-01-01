@@ -37,6 +37,8 @@ test("git ignores .env and not the example, which holds no secret", () => {
       NNTP2_HOST_TOKENS: "",
       NNTP2_S3_KEY_ID: "",
       NNTP2_S3_SECRET: "",
+      NNTP2_SHARED_KEY_ID: "",
+      NNTP2_SHARED_SECRET: "",
       NNTP2_FIREBASE_KEY_FILE: "",
     },
   );

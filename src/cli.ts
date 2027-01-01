@@ -12,8 +12,9 @@ import { parseArgs } from "node:util";
 import { config, root, startEnv } from "./config.ts";
 import { DISCONNECTED } from "./connections.ts";
 import { shellHere } from "./files.ts";
-import { separateAddresses } from "./githubaddress.ts";
+import { sameAddress, separateAddresses } from "./githubaddress.ts";
 import { withReferences } from "./links.ts";
+import { lineField } from "./connectionline.ts";
 import { addressWord, copyKey, inTurnLines } from "./shell.ts";
 import { tagUse } from "./tags.ts";
 import { isStatic } from "./staticaddress.ts";
@@ -54,6 +55,7 @@ import {
   whoCanRead,
   startsAtOnce,
 } from "./privacy.ts";
+import { readPlaceCode, sharedPlaceNote, sharerOf } from "./placecode.ts";
 import { trustOf } from "./profile.ts";
 import { knowsThem, knowsYou, TO_CHOOSE } from "./trust.ts";
 import { appCheck, appShow, appUpdate } from "./verbs/app.ts";
@@ -87,6 +89,7 @@ import { postCreate } from "./verbs/post.ts";
 import { resultCreate } from "./verbs/result.ts";
 import { ABOUT_HOST, CONNECT_HOSTS, isConnectHost, unusedNote } from "./connect/hosts.ts";
 import { repositoryConnect } from "./verbs/connect.ts";
+import { repositoryJoin } from "./verbs/join.ts";
 import { signInFind, signInList, signInSet } from "./verbs/signin.ts";
 import { tagList } from "./verbs/tag.ts";
 import { voteCreate } from "./verbs/vote.ts";
@@ -488,6 +491,7 @@ function sayStatus(status: Status): void {
   if (status.stage !== "no-repo") {
     say(`repository: ${meDir}, published to ${location ?? unreadableOrigin ?? "nowhere: it has no origin"}`);
   }
+  if (status.destination?.sharedBy !== undefined) say(`shared:     ${sharedPlaceNote(status.destination.sharedBy)}`);
   if (status.moving !== undefined) say(`moving:     what you publish goes to ${status.moving.from} too`);
   if (branch !== undefined) say(`branch:     ${branch}`);
   if (status.publishes === "at-once") say("publishes:  everything you do, at once");
@@ -1393,6 +1397,37 @@ const COMMANDS: readonly Command[] = [
       question === undefined
         ? undefined
         : `nothing was made there. ${question} Pass --make-public and --sign-in ${signIn} to do that.`,
+  }),
+  command(repositoryJoin, {
+    does: "publish in a place that someone shares, with the code they gave you. It asks for the code, and does not show it",
+    options: { yes: { type: "boolean" } },
+    usage: "[--yes]",
+    async read({ yes }, json) {
+      const [code] = await secretLines(["Code"], json);
+      check(repositoryJoin, { code });
+      const { stage, location, moving } = await identityShow.run(config);
+      const { address } = readPlaceCode(code!);
+      // A new code for a place they have is no move.
+      const isNew = ![location, moving?.from].some((one) => one !== undefined && sameAddress(one, address));
+      if (stage === "no-repo" || !isNew || yes === true) return { code };
+      if (json) throw new UsageError("--json does not ask. Pass --yes to move.");
+      say(MOVE_NOTE);
+      if (await agrees("Move?", "move")) return { code };
+      say("Nothing was changed.");
+      return undefined;
+    },
+    signed: (_, { moving, renewed }) => moving !== undefined && renewed !== true,
+    print(status) {
+      const { checks, by, moving, renewed } = status;
+      sayChecks("Joined:", checks);
+      if (renewed === true) say("Only the key changed. Publish again if a publish failed.");
+      else if (moving === undefined) sayNext(status);
+      else say(`You publish there now, and at ${moving.from} too until you end the move.`);
+      if (by === undefined || renewed === true) return;
+      const address = addressWord(lineField(by, "location"), shellHere());
+      say(`To follow ${sharerOf(by) ?? "whoever shares it"} too, once your profile is published:`);
+      say(`nntp2 connection create ${address} --key ${lineField(by, "key")}`);
+    },
   }),
   command(repositoryDiscard, {
     does: "put your content back to what you last published",
