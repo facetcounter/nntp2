@@ -1,7 +1,7 @@
 # Review of a place that a friend shares
 
-Someone who looks for faults reads [shared-place](../ready/shared-place.md), and the
-code when it is built, as the one who shares, as a guest and as a stranger with a code
+Someone who looks for faults reads [shared-place](../done/shared-place.md), and its
+code, as the one who shares, as a guest and as a stranger with a code
 that leaked. A fault costs the one who shares money or their account at the host, and
 costs a guest their readers. The form of the code is hard to change once codes are in
 people's messages.

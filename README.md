@@ -536,6 +536,14 @@ The bucket has to be one that people can read, as
 private. They
 [publish with it](#publishing-with-a-code-from-someone).
 
+In the app, press "Share your place" under "Where you publish" on your profile page. It
+is there when your own place is a bucket at one of the two hosts. Sign in once, and it
+makes codes, lists your guests, and has "Stop", "New code" and "Remove files" for each.
+It runs the same code as the commands below. It shows a code once, and holds the sign-in
+in the page alone, until you press "Close" or reload. At Amazon, "Show me the commands
+instead" gives the lines to run yourself. Another bucket than your own, `--boundary`, and
+a key made in Backblaze's pages are for the commands alone.
+
 **What you take on.**
 
 1. **You pay** for what your guests keep and for what others fetch of it. A bucket
@@ -1521,7 +1529,7 @@ src/fetchfile.ts fetching one file over HTTPS from an address that someone else 
 src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
 src/signins.ts   the key that a bucket is signed in to with, from .env or from Amazon's command-line tool (Node only)
 src/connect/     making a bucket in an account you have, a file for each host (Node only, but for hosts.ts)
-src/guests/      the people who publish in a bucket of yours: their keys and files at each host, and the same as lines for Amazon's tool (Node only)
+src/guests/      the people who publish in a bucket of yours: their keys and files at each host, and the same as lines for Amazon's tool (Node only, but for hosts.ts)
 src/targets/     where the files of someone who publishes to a static host are put: a folder, a bucket, or a web server with SFTP (Node only)
 src/deploys/     the host that takes a whole site at once, Firebase Hosting, and signing in with a key file from Google (Node only)
 src/atonce.ts    doing a few things at once, until one fails
@@ -2387,7 +2395,8 @@ the Settings page can be opened before then:
    Under that is "Where you publish", which tests nothing until you ask: the
    name of the place, the address people read you at, how this computer publishes there, "Change
    the token" or "Change the key" when it signs in with one, or "Give a new code" when
-   someone shares the place, "Test",
+   someone shares the place, "Share your place" when it is a bucket that you can
+   [let others publish in](#sharing-your-place), "Test",
    which runs the same checks as `nntp2 repository test`, and "Move to another place", as
    [Moving to another place](#moving-to-another-place) says. While you move, it
    shows both addresses, who still reads the old one, and "Stop publishing to

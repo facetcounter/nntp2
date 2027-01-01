@@ -6,10 +6,6 @@
 import type { PlaceCode } from "../placecode.ts";
 import type { Listed, S3Key } from "../targets/s3.ts";
 
-export const GUEST_HOSTS = ["aws", "backblaze"] as const;
-export type GuestHostName = (typeof GUEST_HOSTS)[number];
-export const isGuestHost = (host: string): host is GuestHostName => (GUEST_HOSTS as readonly string[]).includes(host);
-
 /** Where every guest is in a bucket. */
 export const GUESTS = "guests/";
 /** What the names of a guest's files start with. `folder` is the random part. */

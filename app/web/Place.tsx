@@ -25,6 +25,7 @@ import { CodePlace, NewCode } from "./CodePlace.tsx";
 import { FollowSharer } from "./FollowSharer.tsx";
 import { connectHost, ConnectPlace, UnusedBuckets } from "./ConnectPlace.tsx";
 import { NO_SFTP, SftpFields, sftpRequest } from "./SftpPlace.tsx";
+import { SharePlace } from "./SharePlace.tsx";
 import { SignIn } from "./SignIn.tsx";
 import { SITE_KEY, SiteHint } from "./SitePlace.tsx";
 import { BUCKET_KEY, NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
@@ -82,6 +83,10 @@ export function Place({ status }: { status: You }) {
                 : "Change the key"
           }
         />
+      )}
+      {/* Another place is another bucket, with other guests and maybe another sign-in. */}
+      {destination?.shareableAt !== undefined && (
+        <SharePlace key={location} host={destination.shareableAt} shell={status.shell} />
       )}
       <TestPlace />
       <UnusedBuckets />

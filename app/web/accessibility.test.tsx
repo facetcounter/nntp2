@@ -211,6 +211,45 @@ test("a code for a place, when setting up, and a new one with the question befor
   await expectAccessible(container);
 });
 
+test("sharing a place: the sign-in, a new code, the guests, the question before a removal, and the commands", async () => {
+  history.replaceState(null, "", `/${PAGES.profile}`);
+  const destination = { name: "x", publishesWith: "an upload", signIn: "key", signsInWith: "a key" } as const;
+  serve({ status: status({ destination: { ...destination, shareableAt: "aws" } }) });
+  const folder = "0123456789abcdef";
+  const two = { folder, label: "brian", made: MONDAY, publicKeys: [BRIAN, PHIL], bytes: 1000 };
+  const guests = [two, { folder: "fedcba9876543210", publicKeys: [] }];
+  vi.mocked(api.guests).mockResolvedValue({ who: "an account", bucket: "phils", guests });
+  vi.mocked(api.createGuest).mockResolvedValue({
+    folder,
+    code: "nntp2-place-1.x",
+    address: "files+https://x/",
+    note: "x",
+  });
+  vi.mocked(api.removeGuest).mockResolvedValue({ question: "Go on?" });
+  vi.mocked(api.createGuestLines).mockResolvedValue({ folder, commands: ["aws iam create-user"] });
+  const { user, container } = show(<App />);
+  await user.click(await screen.findByRole("button", { name: "Share your place" }));
+  await expectAccessible(container);
+  await user.click(press("Show me the commands instead"));
+  await expectAccessible(container);
+  await user.type(screen.getByLabelText("Label for the guest"), "brian");
+  await user.click(press("Show the commands"));
+  await screen.findByText("aws iam create-user");
+  await expectAccessible(container);
+  await user.click(press("Other commands"));
+  await user.click(press("Sign in instead"));
+  await user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
+  await user.type(screen.getByLabelText("Secret for Amazon S3"), "secret{Enter}");
+  await user.type(await screen.findByLabelText("Label for the guest"), "phil");
+  await expectAccessible(container);
+  await user.click(press("Make a code"));
+  await screen.findByText("nntp2-place-1.x");
+  await expectAccessible(container);
+  await user.click(screen.getAllByRole("button", { name: /^Remove files of/ })[0]!);
+  await screen.findByRole("dialog", { name: "Remove the files?" });
+  await expectAccessible(container);
+});
+
 test("the feed and the connections, with an image, a placeholder and a warning", async () => {
   const { container } = await open();
   expect(container.querySelector(".markdown img"), "the image is shown").not.toBeNull();

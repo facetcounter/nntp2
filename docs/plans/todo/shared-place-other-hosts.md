@@ -1,9 +1,7 @@
 # Share a place at the other hosts
 
-After: shared-place
-
 Let someone share a place at a host where a key is for a whole bucket, by making a
-bucket for each guest in their account. [shared-place](../ready/shared-place.md) builds
+bucket for each guest in their account. [shared-place](../done/shared-place.md) built
 Amazon S3 and Backblaze B2, where a key can be held to one folder, and this plan adds a
 host to what it builds.
 

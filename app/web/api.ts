@@ -19,6 +19,10 @@ import type {
   GhostProgress,
   Ghosts,
   Groups,
+  GuestCode,
+  GuestCommands,
+  GuestQuestion,
+  Guests,
   JoinedRepository,
   Marked,
   MemoryView,
@@ -45,6 +49,7 @@ import type {
   Voted,
 } from "../types.ts";
 import type { ConnectHost } from "../../src/connect/hosts.ts";
+import type { GuestHostName } from "../../src/guests/hosts.ts";
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/${path}`, {
@@ -96,6 +101,19 @@ export interface ConnectRequest {
   /** What the bucket is named after, for someone with no profile yet. */
   readonly handle?: string;
   readonly confirm?: true;
+}
+
+/** How the one who shares their place signs in: with a profile that was found, or with a key that they pasted. */
+export type GuestSignIn = { readonly signIn: string } | { readonly keyId: string; readonly secret: string };
+
+/** What every verb of `guest` takes that signs in. The bucket is that of the user's own place. */
+export type AtGuestHost = { readonly host: GuestHostName } & GuestSignIn;
+
+/** What takes no sign-in and gives lines for Amazon's own tool, for the shell of this computer unless it says another. */
+export interface ForLines {
+  readonly host: "aws";
+  readonly commands: true;
+  readonly shell?: "sh";
 }
 
 export interface PostImage {
@@ -184,6 +202,32 @@ export const api = {
   connectAccount: (request: ConnectRequest) => call<ConnectedRepository>("POST", "repository/connect", request),
   /** Publishes in a place that someone shares. Call it through `useJoinPlace`, which forgets the code. */
   joinPlace: (code: string) => call<JoinedRepository>("POST", "repository/join", { code }),
+  /** Lets someone publish in a folder of your bucket. Call it, and the four after it, through `useGuestVerbs`, which forgets the sign-in and the code. */
+  createGuest: (request: AtGuestHost & { readonly label: string; readonly folder?: string }) =>
+    call<GuestCode>("POST", "guest/create", request),
+  /** Who may publish in your bucket. `sizes` takes a request for each thousand files. */
+  guests: (request: AtGuestHost & { readonly sizes: boolean }) => call<Guests>("POST", "guest/list", request),
+  /** Ends a code. The files stay. */
+  stopGuest: (request: AtGuestHost & { readonly folder: string }) => call<Guests>("POST", "guest/stop", request),
+  /** A result with a `question` removed nothing, and `confirm` is a yes to it. With `key`, only the files of that public key go. */
+  removeGuest: (request: AtGuestHost & { readonly folder: string; readonly key?: string; readonly confirm?: true }) =>
+    call<Guests | GuestQuestion>("POST", "guest/remove", request),
+  /** Makes the code from a key that you made at the host yourself. */
+  guestCode: (request: {
+    readonly host: GuestHostName;
+    readonly folder: string;
+    readonly keyId: string;
+    readonly secret: string;
+  }) => call<GuestCode>("POST", "guest/code", request),
+  /** The four after this give the lines for Amazon's own tool that do what the verb would. That signs in nowhere and asks nobody. */
+  createGuestLines: (request: ForLines & { readonly label: string; readonly folder?: string }) =>
+    call<GuestCommands>("POST", "guest/create", request),
+  guestLines: (request: ForLines & { readonly sizes: boolean }) => call<GuestCommands>("POST", "guest/list", request),
+  stopGuestLines: (request: ForLines & { readonly folder: string }) =>
+    call<GuestCommands>("POST", "guest/stop", request),
+  /** A result with a `question` has no lines, and `confirm` is a yes to it. */
+  removeGuestLines: (request: ForLines & { readonly folder: string; readonly key?: string; readonly confirm?: true }) =>
+    call<GuestCommands | GuestQuestion>("POST", "guest/remove", request),
   /** How far the one that runs has got, or how far the last one got. */
   connectSteps: () => call<ConnectSteps>("GET", "repository/connecting"),
   /** Moves your repository. What you publish goes to both places until `finishMove`. */

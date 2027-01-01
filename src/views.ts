@@ -2,6 +2,7 @@
  * What the tool reports about a user and their connections. Types only, with no
  * Node code, so the local app's front end can share them.
  */
+import type { GuestHostName } from "./guests/hosts.ts";
 import type { Fetched } from "./memory.ts";
 import type { Connection, Profile, Trust } from "./profile.ts";
 import type { Shell } from "./shell.ts";
@@ -70,6 +71,8 @@ export interface Destination {
    * known. `sharedPlaceNote` in `src/placecode.ts` says what it means for the user.
    */
   readonly sharedBy?: string;
+  /** There when it is a bucket of the user's own that they can let others publish in: what the verbs of `guest` call its host. */
+  readonly shareableAt?: GuestHostName;
 }
 
 /**

@@ -23,6 +23,8 @@ import type {
   Feed,
   FoundItem,
   Groups,
+  GuestCommands,
+  GuestQuestion,
   MemoryView,
   PublishState,
   SentMessage,
@@ -40,6 +42,7 @@ import {
 } from "../../src/privacy.ts";
 import { hasPassed, LONG, minutesOf } from "./fetchTimer.ts";
 import { fetchResult, newMessages, withFetchWarnings } from "./fetches.ts";
+import { GUEST_HOST_NAMES, type GuestHostName } from "../../src/guests/hosts.ts";
 import { toBase64 } from "./chosenImage.ts";
 import type { Crop } from "./photoCrop.ts";
 import type { NewEvent, NewOffer } from "./api.ts";
@@ -394,6 +397,82 @@ export function useJoinPlace() {
 /** The buckets of earlier tries that the last connection named. The form is gone by then, and no route gives them again. */
 export const useUnusedBuckets = () =>
   useQuery<readonly string[]>({ queryKey: UNUSED_BUCKETS, queryFn: skipToken, gcTime: Infinity }).data ?? [];
+/**
+ * Asks with a sign-in that may do anything in the user's account, or for a
+ * code. Both are forgotten as soon as it ends, as in `useKeepSignIn`. Nothing on
+ * this computer changes, so nothing is read again. `pending` is what was sent,
+ * while it runs.
+ */
+function useOnce<Result, Input>(call: (input: Input) => Promise<Result>, words: Words<Result>) {
+  const { mutateAsync, reset, isPending, variables } = useQuestion(call, words, { gcTime: 0 });
+  const ask = async (input: Input): Promise<Result> => {
+    try {
+      return await mutateAsync(input);
+    } finally {
+      reset();
+    }
+  };
+  return { ask, pending: isPending ? variables : undefined };
+}
+/** What someone who shares their place at `host` asks there. */
+export function useGuestVerbs(host: GuestHostName) {
+  const name = GUEST_HOST_NAMES[host];
+  return {
+    create: useOnce(api.createGuest, {
+      doing: `Making a code at ${name}…`,
+      failed: "Could not make a code.",
+      done: "Made a code for your place.",
+    }),
+    list: useOnce(api.guests, {
+      doing: `Asking ${name} who your guests are…`,
+      failed: `Could not ask ${name} who your guests are.`,
+      done: "Looked who your guests are.",
+    }),
+    stop: useOnce(api.stopGuest, {
+      doing: `Ending the code at ${name}…`,
+      failed: "Could not end the code.",
+      done: "The code has ended.",
+    }),
+    remove: useOnce(api.removeGuest, {
+      doing: `Asking ${name} about the files…`,
+      failed: "Could not remove the files.",
+      done: (result) => ("question" in result ? "Nothing was removed yet." : "Removed the files."),
+    }),
+  };
+}
+/** What to write as lines for Amazon's own tool: the action of the verb, and what it takes. Without `shell` they are for the shell of this computer. */
+export type LinesRequest =
+  | { readonly action: "create"; readonly given: LinesFor<typeof api.createGuestLines> }
+  | { readonly action: "list"; readonly given: LinesFor<typeof api.guestLines> }
+  | { readonly action: "stop"; readonly given: LinesFor<typeof api.stopGuestLines> }
+  | { readonly action: "remove"; readonly given: LinesFor<typeof api.removeGuestLines> };
+type LinesFor<Call extends (request: never) => unknown> = Omit<Parameters<Call>[0], "host" | "commands">;
+function writeLines({ action, given }: LinesRequest): Promise<GuestCommands | GuestQuestion> {
+  const at = { host: "aws", commands: true } as const;
+  switch (action) {
+    case "create":
+      return api.createGuestLines({ ...at, ...given });
+    case "list":
+      return api.guestLines({ ...at, ...given });
+    case "stop":
+      return api.stopGuestLines({ ...at, ...given });
+    case "remove":
+      return api.removeGuestLines({ ...at, ...given });
+  }
+}
+/** The same for someone who runs the commands of Amazon's tool themselves. */
+export const useGuestLines = () => ({
+  lines: useOnce(writeLines, {
+    doing: "Writing the commands…",
+    failed: "Could not write the commands.",
+    done: (result) => ("question" in result ? "There are no commands yet." : "The commands are ready to copy."),
+  }),
+  code: useOnce(api.guestCode, {
+    doing: "Trying the key…",
+    failed: "Could not make a code from that key.",
+    done: "Made a code for your place.",
+  }),
+});
 /** How far connecting has got. Asked again and again while it is `running`, and only once it was `started`. */
 export const useConnectSteps = (started: boolean, running: boolean) =>
   useQuery({

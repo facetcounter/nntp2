@@ -381,3 +381,49 @@ either host, runs `nntp2 repository join` with each code, publishes, and is read
 stops one and Brian's next publish says whose place refused him. The lines that `nntp2
 guest create aws brian --commands` prints, pasted into CloudShell, and then `nntp2 guest
 code aws <folder>`, give a code that Brian publishes with too. `npm run check` passes.
+
+## Result
+
+Built in January 2027 and the days before, in four parts: the code and `repository
+join`, the verbs of `guest`, a code in the app, and sharing in the app. All of it ran
+against stand-ins for the hosts.
+
+**Step 1 is not done.** Nobody has tried Amazon S3 or Backblaze B2 with a real account.
+It is the user's to do by hand, as 9 under "What was decided" says, and so is what "Done when"
+asks of a real account. What differs at a real host is put right then.
+
+What was built, and where:
+
+1. `src/placecode.ts` writes and reads a code. `src/verbs/join.ts` is `repository join`,
+   and `src/targets/shared.ts` has the message when the host refuses the key.
+2. `src/guests/` has `aws.ts` and `backblaze.ts`, what they share in `host.ts`, and in
+   `hosts.ts` what the page needs too. `src/verbs/guest.ts` has the five verbs.
+   `keyFromTool` in `src/signins.ts` asks Amazon's tool for a key.
+3. `app/web/CodePlace.tsx`, `useCode.ts` and `FollowSharer.tsx` are for the guest.
+4. `app/web/SharePlace.tsx` is for the one who shares, with `GuestList.tsx`,
+   `GuestLines.tsx` for the commands to copy, `ShownCode.tsx`, `LabelBox.tsx` and
+   `useGuests.ts`. `shareableAt` in `Destination` says whether a place can be shared, and
+   `src/destination.ts` works it out.
+5. The tests are `test/placecode.test.ts`, `test/join.test.ts`, `test/guest.test.ts`, with
+   the stand-ins in `test/guesthosts.ts`, `app/web/CodePlace.test.tsx` and
+   `app/web/SharePlace.test.tsx`.
+6. Step 9 found that a publish puts back a file that was deleted at the host, and not one
+   that was replaced: [replaced-file-stays](../../issues/open/replaced-file-stays.md).
+
+What differs from the plan, or is more than it says:
+
+1. Backblaze does not say when a key was made, so the list has no time for it.
+2. `guest code` refuses a key that reaches the whole bucket or every guest. Someone who
+   pastes the key of their own account would otherwise send it to their guest.
+3. During a move, the field for a new code is offered only when the old place is a static
+   one. It is also offered to someone who moves away from a bucket of their own, because
+   the page is not told whether the old place was a shared one.
+4. In the app, a folder whose code has ended has "New code" too. A guest whose code ended
+   is told to ask for a new one, and the one who shares may use only the app.
+5. In the app, "Remove files" for a whole folder shows only once its code has ended. The
+   verb refuses it before that.
+6. "Show me the commands instead" has all four verbs, with boxes for the folder and the
+   public key, because there is no list to press a button in. On Windows it asks whether
+   the lines are for PowerShell or for CloudShell.
+7. The app has no box for `--boundary`, and no `guest code` for a key made in Backblaze's
+   pages. The commands do both.

@@ -60,7 +60,12 @@ does is in "The local app" in the [README](../../../README.md).
    Ask for one only with `SignIn` in `app/web/SignIn.tsx` or with
    `ConnectPlace` in `app/web/ConnectPlace.tsx`, or for a code `CodePlace.tsx`, and send it only with
    `useKeepSignIn`, `useConnectAccount` or `useJoinPlace`, which have the query library forget
-   it.
+   it. The sign-in of someone who shares their place is asked for in `SharePlace.tsx`, and the
+   key of a guest in `GuestLines.tsx`. Send both with `useGuestVerbs` or `useGuestLines`, which
+   forget the code that comes back too. `useGuests` alone holds that sign-in and a new code, in
+   the state of an open panel, so that closing it forgets them. Never put either in the
+   query cache, the browser's storage or the private memory: that sign-in may do anything in
+   the user's account.
 4. Vite serves only the directories in `server.fs.allow` in
    `app/server.ts`. Never add the repository's root: `me/`, with the key
    file, is under it. Vite's own list of refused names covers `*.key`, but
