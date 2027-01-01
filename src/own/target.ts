@@ -10,6 +10,7 @@ import { localSetting, setLocalSetting } from "../git.ts";
 import { keyOf } from "../signins.ts";
 import { directoryTarget } from "../targets/directory.ts";
 import { s3Target } from "../targets/s3.ts";
+import { sharedTarget } from "../targets/shared.ts";
 import { sftpTarget } from "../targets/sftp.ts";
 import {
   BadTarget,
@@ -25,6 +26,13 @@ import {
 
 /** The name in git's settings of one of `remote`'s. */
 const named = (name: string, remote = "origin") => `remote.${remote}.nntp2-${name}`;
+
+/** Whose bucket it is, when someone shares it: their `connection` line, or empty. */
+const SHARED_BY = "shared-by";
+
+/** Makes `remote` sign in with the key called `signIn` from now on, and changes nothing else of it. */
+export const keepSignIn = (dir: string, remote: string, signIn: string): Promise<void> =>
+  setLocalSetting(dir, named("sign-in", remote), signIn);
 
 const OLDER = "older-copies";
 /**
@@ -50,6 +58,7 @@ export async function keepTarget(dir: string, settings: TargetSettings | undefin
     prefix: s3?.prefix || undefined,
     "sign-in": (s3 ?? site)?.signIn,
     "public-read": s3?.publicRead === true ? "acl" : undefined,
+    [SHARED_BY]: s3?.sharedBy,
     host: sftp?.host,
     port: sftp === undefined || sftp.port === 22 ? undefined : String(sftp.port),
     user: sftp?.user,
@@ -74,6 +83,7 @@ export function targetSettings(dir: string, remote = "origin"): TargetSettings {
     prefix: get("prefix"),
     signIn: get("sign-in"),
     publicRead: get("public-read") === "acl",
+    sharedBy: get(SHARED_BY),
     host: get("host"),
     port: get("port"),
     user: get("user"),
@@ -118,5 +128,6 @@ export async function openTarget(
   if (settings.kind === "directory") return directoryTarget(settings.directory, meDir);
   // It signs in with the SSH key or the agent that `sftp` finds, and nothing from `env`.
   if (settings.kind === "sftp") return sftpTarget(settings);
-  return s3Target(settings, await keyOf(settings.signIn, env));
+  const target = s3Target(settings, await keyOf(settings.signIn, env));
+  return settings.sharedBy === undefined ? target : sharedTarget(target, settings.sharedBy);
 }

@@ -233,6 +233,20 @@ const GIT = {
   signsInWith: "an SSH key",
 };
 
+test("a place that someone shares says whose it is, and what they can do", async () => {
+  const by = `connection: key=${PHIL} type=pull location=https://github.com/philLapsley/nntp2.git handle=philLapsley`;
+  const destination = {
+    name: "s3.example.com",
+    publishesWith: "an upload",
+    signIn: "key",
+    signsInWith: "a key",
+  } as const;
+  open(status({ destination: { ...destination, sharedBy: by } }));
+  await screen.findByText(
+    "A place that philLapsley shares. They pay for it, can see who fetches your files, and can remove them.",
+  );
+});
+
 test("the link beside a publish that failed runs the test once, and again when it is pressed again", async () => {
   vi.mocked(api.testPlace).mockResolvedValue({ location: OLD, checks: [] });
   history.replaceState(null, "", `/${TEST_PLACE}`);

@@ -41,6 +41,11 @@ export interface S3Settings {
   readonly signIn: string;
   /** Whether each file is made public as it is put, for a host with no rule for the whole bucket. */
   readonly publicRead: boolean;
+  /**
+   * There when someone else shares the bucket: their whole `connection` line, or empty when that is not known. Only
+   * `repository join` sets it.
+   */
+  readonly sharedBy?: string;
 }
 
 /** A folder on a web server, reached with the `sftp` program and an SSH key. */
@@ -79,6 +84,7 @@ export interface GivenSettings {
   readonly prefix?: string | undefined;
   readonly signIn?: string | undefined;
   readonly publicRead?: boolean | undefined;
+  readonly sharedBy?: string | undefined;
   readonly host?: string | undefined;
   readonly port?: string | undefined;
   readonly user?: string | undefined;
@@ -147,6 +153,7 @@ export function targetFrom(given: GivenSettings): FileSettings {
     prefix: parts.map((part) => `${part}/`).join(""),
     signIn,
     publicRead,
+    ...(given.sharedBy === undefined ? {} : { sharedBy: given.sharedBy }),
   };
 }
 

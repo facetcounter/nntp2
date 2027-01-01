@@ -65,6 +65,11 @@ export interface Destination {
   readonly signsInWith: string;
   /** Which sign-in that is, for a `token` or a `key`, which can be a key file. */
   readonly signInOf?: SignInOf;
+  /**
+   * There when it is a place that someone else shares: their whole `connection` line, or empty when that is not
+   * known. `sharedPlaceNote` in `src/placecode.ts` says what it means for the user.
+   */
+  readonly sharedBy?: string;
 }
 
 /**
@@ -117,6 +122,16 @@ export interface ConnectedRepository extends Status, ConnectSteps {
   readonly question?: string;
   /** Buckets that nntp2 made at a host in an earlier try, and that nothing uses. */
   readonly unused?: readonly string[];
+}
+
+/** What `repository join` gives: the user's status, and what was done. Has no part of the code but `by`. */
+export interface JoinedRepository extends Status, ConnectSteps {
+  /** The name that the key in the code is kept under. */
+  readonly signIn: string;
+  /** The `connection` line of the one who shares, to offer to follow them. Nothing was read at the address in it. */
+  readonly by?: string;
+  /** Set when the user published there already, so that only the sign-in changed, and nothing was signed. */
+  readonly renewed?: true;
 }
 
 /** A move that is going on. What the user publishes goes to `location` in `Status`, and to the old place too. */

@@ -87,6 +87,16 @@ How a profile says that its owner moved, and what a reader must do, is under
    else, with `getPublished` in `src/own/host.ts`. The move sends only what
    is here, and would leave the rest behind.
 
+## Leaving a shared place
+
+1. Someone who publishes with a code from another person leaves by moving, and
+   the code has to work until the move ends. The old place gets the profile
+   with the new address, and without that nobody who reads it there is led on. So
+   never tell the one who shares to end the code first.
+2. When the code was ended during the move, `repository join` with a new code for
+   the old place changes only the sign-in of `nntp2-before-move`. Keep that: the
+   message about the old place tells the user to ask for a new code.
+
 ## In the app
 
 1. `needsYou` in `app/web/Connections.tsx` decides who has "!" in the left

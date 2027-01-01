@@ -99,6 +99,12 @@ export const VERBS: readonly Verb[] = [
     does: "Makes a bucket in an account that you have at Amazon S3, Gcore or DigitalOcean, lets anyone read it, tests it, and publishes there. It asks before it makes a bucket at Amazon public, and never deletes anything there.",
   },
   {
+    name: "repository join",
+    changes: true,
+    context: "publishing",
+    does: "Publishes in a place that someone you know shares, with the code they gave you and no account of your own. It asks for the code without showing it. If you publish somewhere already, it is a move.",
+  },
+  {
     name: "sign-in set",
     changes: true,
     does: "Keeps the token for a git host, the key for a bucket, or the path of a key file for Firebase Hosting, in a file on your machine, so that you can publish there. It asks for it without showing it, and refuses your private key.",

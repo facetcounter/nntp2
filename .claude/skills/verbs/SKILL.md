@@ -179,7 +179,13 @@ the local app's API are two ways to call them, and a script is a third.
    `publishing`, which only `repository set` changes. Neither verb,
    nor any other, puts a value from the memory in a message: a message can end in
    a log. A change to the memory `publishes` nothing.
-7. Wrap a call in `refusing` to turn an error of the code in `src/` into a
+7. Ask for a secret and never take it as an argument: a shell keeps what is typed,
+   and other programs can see it. `repository join` takes `code`, and its command
+   reads it with `secretLines`. Put no part of a code in a result, a message or
+   a log, but for `by`, the `connection` line of the one who shares.
+   With a code for an address that the user has already, it changes only the
+   sign-in and gives `renewed`: nothing was signed, so publish nothing after it.
+8. Wrap a call in `refusing` to turn an error of the code in `src/` into a
    `Refused`. Name the kinds of error, unless every one that the call throws
    tells the user what to do.
 

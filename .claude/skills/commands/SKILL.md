@@ -448,6 +448,10 @@ What the user sees is under "Publishing to a static host" in the
    repeat what it was sent.
    A web server needs nothing there: `sftp` signs in with the user's own SSH
    key or agent.
+   A bucket that someone shares is opened through `sharedTarget` in
+   `src/targets/shared.ts`. It says whose place refused the key, and takes "no" for a
+   file that is not in the list as "not there": a key that may list only its own
+   folder can get that answer.
 7. Ignore the key file in `.git/info/exclude`, and not in a `.gitignore`, which
    would wait to be published and never be uploaded.
 8. In a test, start from `test/statichost.ts`. It puts a stand-in for

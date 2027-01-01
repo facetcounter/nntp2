@@ -79,7 +79,12 @@ nntp2 is in alpha.
    copy of the look, what was chosen before the user was set up, and a note
    that is about this computer alone, as the
    [front-end skill](../front-end/SKILL.md) says.
-11. `me.connecting`, beside `me/`, names the buckets that `repository connect`
+11. Whose place it is, when someone shares it, is the setting `nntp2-shared-by` on
+   the remote, with the others of the place: their `connection` line, or empty when
+   the code did not say. Its being there is what makes a place a shared one. It is
+   never published, so a reader never learns it from us. Only `repository join` writes
+   it, and `keepTarget` takes it out with the rest.
+12. `me.connecting`, beside `me/`, names the buckets that `repository connect`
    made and did not finish with, so that connecting again makes no second one.
    It is beside `me/` because the first connection comes before there is one.
    `src/connect/tries.ts` reads and writes it. It holds no key, and it goes when

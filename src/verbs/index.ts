@@ -20,6 +20,7 @@ import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./ghost.ts";
 import { groupList, groupPull, groupResume, groupSet, groupStop } from "./group.ts";
 import { identityCreate, identitySet, identityShow } from "./identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./item.ts";
+import { repositoryJoin } from "./join.ts";
 import { memorySet, memoryShow } from "./memory.ts";
 import { messageCreate } from "./message.ts";
 import { motionCreate, motionList, motionPull } from "./motion.ts";
@@ -63,6 +64,7 @@ export const VERBS: readonly Verb[] = [
   repositorySet,
   repositoryMove,
   repositoryConnect,
+  repositoryJoin,
   signInSet,
   signInList,
   signInFind,

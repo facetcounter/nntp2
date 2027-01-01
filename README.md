@@ -64,7 +64,9 @@ place of steps 1 and 2.
    how to make one, and has a box to paste it in. If you have an account at
    Amazon S3, Gcore or DigitalOcean, the app can
    [make a bucket there](#connecting-an-account-you-have) in place of a
-   repository.
+   repository. If someone you know gave you a code for a place that they share,
+   you need no account: see
+   [Publishing with a code from someone](#publishing-with-a-code-from-someone).
 4. Back up `me/identity.key` somewhere private. It is your identity, and
    nobody can reset it.
 5. Write a post. It is published as you post it, and so is everything else you
@@ -471,6 +473,42 @@ key and not the token.
 single bucket cannot make a new one. Each file is made public as it is put
 there. The address is the bucket's own. To use DigitalOcean's CDN, turn it on in
 their pages, then move to its address with `repository move`.
+
+#### Publishing with a code from someone
+
+Someone who has a bucket can let you publish in a folder of it. They send you a
+code, which is one long line that starts with `nntp2-place-1.`, and you need no
+account anywhere. This asks for the code and does not show it:
+
+```
+nntp2 repository join
+```
+
+1. **It tests the code first**: it puts a file in the folder, reads it as anyone
+   would, and deletes it. Only when that works does it keep the key in `.env`, as
+   `NNTP2_SHARED_KEY_ID` and `NNTP2_SHARED_SECRET`, or as `SHARED2` and so on beside
+   one that is there, and set up `me/` to publish there. Go on with `nntp2 identity create`.
+2. **When you publish somewhere already**, it is a
+   [move](#moving-to-another-place), and asks first. `--yes` skips the question.
+3. **The code is a secret.** Whoever has it can publish in your folder, and delete
+   or replace your files there. They cannot sign as you. nntp2 never takes the
+   code as an argument, and never prints it.
+4. **The place is theirs.** They pay for it, can see who fetches your files, and can
+   remove them. `nntp2 identity show` and your profile page say whose it is.
+   `repository join` also gives the command to follow them, and reads nothing of
+   theirs by itself.
+5. **When they end the code**, people go on reading what is there, and your next
+   publish says that their place no longer takes your code. Ask for a new one and
+   run `repository join` again: for the same folder it changes only the key.
+6. **To leave, move to another place while the code still works.** The move
+   tells the people who read you there where you went, and it needs the code
+   for that. Ask whoever shares it to end the code only after you have ended the
+   move.
+7. **On another computer**, run `repository join` with the same code, and copy your
+   key file into `me/`.
+
+This was built from what the hosts document, and has not been tried with a real
+bucket yet.
 
 #### Setting up a bucket
 
@@ -1306,6 +1344,7 @@ src/links.ts     the links to items in a text, and the first words of an item fo
 src/indexfile.ts the index: the list of everything a user publishes, with the hash of each file
 src/githubaddress.ts the addresses of repositories on GitHub, your own two, and what someone types to find one
 src/staticaddress.ts the address of a static host: telling it apart from a git URL, and checking it
+src/placecode.ts the code for a place that someone shares: writing and reading it, and what to tell whoever uses one
 src/brought.ts   whether a fetch of a connection brought something (Node only)
 src/fetchfile.ts fetching one file over HTTPS from an address that someone else chose (Node only)
 src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
@@ -1445,6 +1484,7 @@ nntp2 repository connect <aws | gcore | digitalocean> --region <r>
                       [--sign-in <NAME | aws-profile:<profile>>] [--handle <h>]
                       [--make-public] [--yes]
                                                make a bucket in your account, and publish there. It asks for the key or the token
+nntp2 repository join [--yes]                  publish in a place that someone shares. It asks for the code they gave you
 nntp2 sign-in set <host>                       keep the token for a git host in .env. It asks for the token
 nntp2 sign-in set --bucket [<name>]            keep the key for a bucket in .env. It asks for the key id and the secret
 nntp2 sign-in set --key-file <path> [<name>]   keep the path of the key file for Firebase Hosting in .env
