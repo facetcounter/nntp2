@@ -1,8 +1,7 @@
-/** The people who publish in the user's bucket, with what ends a code and what removes files. */
-import { useRef } from "react";
+/** The guests of one bucket: as they are remembered, or as the host lists them, with what ends a code and what removes files. */
 import { sizeText } from "../../src/image.ts";
-import type { Guests, GuestView } from "../types.ts";
-import { moveFocus, useFocusAfter } from "./focus.ts";
+import type { RememberedGuest } from "../../src/guests/remembered.ts";
+import type { GuestView } from "../types.ts";
 import { shortKey } from "./names.ts";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
@@ -12,44 +11,47 @@ import { Hint } from "./ui/Hint.tsx";
 import { Meta } from "./ui/Meta.tsx";
 import { PublicKey } from "./ui/PublicKey.tsx";
 import { Row, Rows } from "./ui/Rows.tsx";
-import { Section } from "./ui/Section.tsx";
 import { Status } from "./ui/Status.tsx";
 import { Time } from "./ui/Time.tsx";
-import type { useGuests } from "./useGuests.ts";
+import type { BucketGuests } from "./useGuests.ts";
 
-type Props = { readonly guests: ReturnType<typeof useGuests>; readonly onRenew: (folder: string) => void };
+/** What is known of a guest before the host is asked. There is nothing to press. */
+export function RememberedGuests({ name, list }: { name: string; list: readonly RememberedGuest[] }) {
+  return (
+    <Rows aria-label={name}>
+      {list.map((guest) => (
+        <Row key={guest.folder} start={<Label guest={guest} />}>
+          <About guest={guest} />
+        </Row>
+      ))}
+    </Rows>
+  );
+}
 
 /** `onRenew` opens the form for a new code for a folder whose code has ended. */
-export function GuestList({ guests, list, onRenew }: Props & { list: Guests }) {
-  const { asking, looks, isBusy } = guests;
-  const heading = useRef<HTMLHeadingElement>(null);
-  // "Stop" goes with the code, and "Remove files" with what it removed.
-  const rows = list.guests.map(({ folder, label, publicKeys }) => [folder, label, ...publicKeys].join(" "));
-  useFocusAfter(rows.join("\n"), () => moveFocus(null, heading.current));
+export function GuestList(props: {
+  name: string;
+  list: readonly GuestView[];
+  guests: BucketGuests;
+  onRenew: (folder: string) => void;
+}) {
+  const { name, list, guests, onRenew } = props;
+  const { asking } = guests;
   return (
-    <Section label={`Guests in ${list.bucket}`} level={4} heading={heading}>
+    <>
       <Hint>
-        The host is the only record of them. Tell a guest before you stop their code: to take their readers along they
-        have to move while it still works. Their files stay until you remove them.
+        The host is the only record of who may publish. Tell a guest before you stop their code: to take their readers
+        along they have to move while it still works. Their files stay until you remove them.
       </Hint>
-      {list.guests.length === 0 ? (
+      {list.length === 0 ? (
         <p>There are no guests.</p>
       ) : (
-        <Rows aria-label="Guests">
-          {list.guests.map((guest) => (
+        <Rows aria-label={name}>
+          {list.map((guest) => (
             <GuestRow key={guest.folder} guest={guest} guests={guests} onRenew={onRenew} />
           ))}
         </Rows>
       )}
-      <Actions>
-        <Act busy={looks === false} disabled={isBusy} onClick={() => void guests.lookAgain(false)}>
-          Look again
-        </Act>
-        <Act busy={looks === true} disabled={isBusy} onClick={() => void guests.lookAgain(true)}>
-          Show sizes
-        </Act>
-        <Hint>Sizes take a request to the host for each thousand files.</Hint>
-      </Actions>
       {asking !== undefined && (
         <Dialog title="Remove the files?" onClose={guests.no}>
           <p>{asking.question}</p>
@@ -64,12 +66,29 @@ export function GuestList({ guests, list, onRenew }: Props & { list: Guests }) {
           </Actions>
         </Dialog>
       )}
-    </Section>
+    </>
   );
 }
 
-function GuestRow({ guest, guests, onRenew }: Props & { guest: GuestView }) {
-  const { folder, label, made, publicKeys, bytes } = guest;
+const Label = ({ guest }: { guest: RememberedGuest }) => <strong>{guest.label ?? "The code has ended"}</strong>;
+
+function About({ guest: { folder, made, bytes } }: { guest: RememberedGuest & Pick<GuestView, "bytes"> }) {
+  return (
+    <Meta>
+      folder {folder}
+      {made !== undefined && (
+        <>
+          , since <Time at={made} />
+        </>
+      )}
+      {bytes !== undefined && `, ${sizeText(bytes)}`}
+    </Meta>
+  );
+}
+
+function GuestRow(props: { guest: GuestView; guests: BucketGuests; onRenew: (folder: string) => void }) {
+  const { guest, guests, onRenew } = props;
+  const { folder, label, publicKeys } = guest;
   const { stops, removes, isBusy, code } = guests;
   const removeButton = (key?: string) => (
     <Act
@@ -83,7 +102,7 @@ function GuestRow({ guest, guests, onRenew }: Props & { guest: GuestView }) {
   );
   return (
     <Row
-      start={<strong>{label ?? "The code has ended"}</strong>}
+      start={<Label guest={guest} />}
       end={
         <Actions>
           {label !== undefined ? (
@@ -111,15 +130,7 @@ function GuestRow({ guest, guests, onRenew }: Props & { guest: GuestView }) {
         </Actions>
       }
     >
-      <Meta>
-        folder {folder}
-        {made !== undefined && (
-          <>
-            , since <Time at={made} />
-          </>
-        )}
-        {bytes !== undefined && `, ${sizeText(bytes)}`}
-      </Meta>
+      <About guest={guest} />
       {publicKeys.length > 1 && (
         <Status kind="waits">More than one person publishes there. The code may have been passed on.</Status>
       )}

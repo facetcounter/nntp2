@@ -12,7 +12,6 @@ export const GUESTS = "guests/";
 /** What the names of a guest's files start with. `folder` is the random part. */
 export const under = (folder: string): string => `${GUESTS}${folder}/`;
 
-export const FOLDER = /^[0-9a-f]{16}$/;
 /** The sharer's own name for a guest. It is part of the name of the key at the host. */
 export const LABEL = /^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/;
 

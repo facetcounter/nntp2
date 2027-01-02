@@ -85,9 +85,9 @@ nntp2 is in alpha.
    never published, so a reader never learns it from us. Only `repository join` writes
    it, and `keepTarget` takes it out with the rest.
 12. The host is the record of who publishes in a bucket that the user shares: the keys
-   there, and the folders under `guests/`. Keep no list of guests, in the private memory
-   or anywhere, because it could differ from what the host has. `src/guests/` reads
-   it each time. A label is part of the name of the key at the host.
+   there, and the folders under `guests/`. The private memory keeps what the host listed last, with
+   the time, only so that the app can show it before a sign-in. It can differ from what the host
+   has, so never decide anything by it: `src/guests/` reads the host each time. A label is part of the name of the key at the host.
 13. `me.connecting`, beside `me/`, names the buckets that `repository connect`
    made and did not finish with, so that connecting again makes no second one.
    It is beside `me/` because the first connection comes before there is one.

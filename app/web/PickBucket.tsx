@@ -8,17 +8,13 @@ import { Button } from "./ui/Button.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Field } from "./ui/Field.tsx";
 import { Hint } from "./ui/Hint.tsx";
-import type { useGuests } from "./useGuests.ts";
+import type { AnotherBucket } from "./useGuests.ts";
 
 /**
  * Lists what `list` has, with `own`, the bucket where the user publishes, first. Has a box for the name when the sign-in
  * may not list them, and at Amazon one for the region when the host did not say it.
  */
-export function PickBucket(props: {
-  guests: ReturnType<typeof useGuests>;
-  list: Buckets;
-  own: GuestBucket | undefined;
-}) {
+export function PickBucket(props: { guests: AnotherBucket; list: Buckets; own: GuestBucket | undefined }) {
   const { guests, list, own: anywhere } = props;
   const { host, isBusy } = guests;
   const own = anywhere?.host === host ? anywhere : undefined;
@@ -85,9 +81,9 @@ export function PickBucket(props: {
       <Actions>
         <Button
           type="submit"
-          busy={guests.looks !== undefined}
+          busy={guests.opens}
           waiting="Looking…"
-          disabled={bucket.trim() === "" || region === "" || (isBusy && guests.looks === undefined)}
+          disabled={bucket.trim() === "" || region === "" || (isBusy && !guests.opens)}
         >
           Use this bucket
         </Button>

@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Buckets, Destination, GuestCode, Guests, GuestView, MemoryView } from "../types.ts";
 import { api } from "./api.ts";
 import { BUCKET_NAME } from "../../src/guests/hosts.ts";
+import { bucketsIn, bucketsText, type RememberedBucket, withBucket } from "../../src/guests/remembered.ts";
 import { BUCKET_PATTERN } from "./BucketFields.tsx";
 import { LABEL_PATTERN } from "./LabelBox.tsx";
 import { mutationCache } from "./operations.ts";
@@ -44,24 +45,57 @@ function Page() {
   return <main tabIndex={-1}>{data !== undefined && <Place status={data} />}</main>;
 }
 const press = (name: string | RegExp) => screen.getByRole("button", { name });
-const remembers = (value: object): MemoryView => ({
-  memory: { preferences: { "guest-bucket": JSON.stringify(value) } },
+const button = (name: string | RegExp) => press(name) as HTMLButtonElement;
+const DECEMBER = "2026-12-30T12:00:00Z";
+const remembers = (...buckets: RememberedBucket[]): MemoryView => ({
+  memory: { preferences: { "guest-buckets": bucketsText(buckets) } },
 });
-/** Opens the panel, by default on the bucket that is remembered. */
-async function open(you = phil(), memory = remembers(AT)) {
+/** The bucket `phils`, which takes a pasted key. */
+const PHILS: RememberedBucket = { at: AT, asked: DECEMBER, guests: [] };
+/** Opens the panel, by default with one bucket that is remembered. */
+async function open(you = phil(), memory = remembers(PHILS)) {
   serve({ status: you, memory });
   const shown = show(<Page />);
   await shown.user.click(await screen.findByRole("button", { name: "Set up content hosting for guests" }));
   return shown;
 }
-/** Signs in with a key that is pasted, and finds `guests`. */
+type User = Awaited<ReturnType<typeof open>>["user"];
+/** What the user sees of one bucket. */
+const row = (bucket: string) =>
+  within(screen.getAllByTestId("guest-bucket").find((one) => one.querySelector("strong")?.textContent === bucket)!);
+/** Tests `phils` with a key that is pasted. */
+async function testWithKey(user: User) {
+  await user.click(press("Test the sign-in for phils at Amazon S3"));
+  await user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
+  await user.type(screen.getByLabelText("Secret for Amazon S3"), `${SECRET}{Enter}`);
+}
+/** Signs in to `phils`, and finds `guests`. */
 async function signedIn(...guests: GuestView[]) {
   vi.mocked(api.guests).mockResolvedValue(guestsOf(...guests));
   const shown = await open();
-  await shown.user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
-  await shown.user.type(screen.getByLabelText("Secret for Amazon S3"), `${SECRET}{Enter}`);
-  await screen.findByText("You are signed in to the account 123456789012.");
+  await testWithKey(shown.user);
+  await screen.findByText("works as the account 123456789012");
   return shown;
+}
+/** Signed in, with the form for a new guest open. */
+async function addsGuest(...guests: GuestView[]) {
+  const shown = await signedIn(...guests);
+  await shown.user.click(press("New guest in phils at Amazon S3"));
+  return shown;
+}
+/** As the verbs of `guest` do: puts what the host lists in the memory. */
+function hostLists(found: (bucket: string) => Guests) {
+  vi.mocked(api.guests).mockImplementation(async (request) => {
+    const listed = found(request.bucket);
+    const { memory } = await api.memory();
+    const preferences = memory["preferences"] as Record<string, string>;
+    const { host, bucket, region } = request;
+    const at = { host, bucket, ...(region === undefined ? {} : { region }) };
+    const entry = { at, ...("signIn" in request ? { signIn: request.signIn } : {}), asked: MONDAY, guests: listed.guests }; // prettier-ignore
+    const buckets = withBucket(bucketsIn(preferences["guest-buckets"]), entry);
+    await api.setMemory({ part: "preferences", value: { ...preferences, "guest-buckets": bucketsText(buckets) } });
+    return listed;
+  });
 }
 const kept = () =>
   JSON.stringify(mutationCache.getAll().map(({ state }) => [state.variables, state.data, state.error?.message]));
@@ -81,17 +115,297 @@ const LIST: Buckets = {
 };
 /** What the private memory has by now, as the page sent it. */
 const memoryNow = async () => JSON.stringify(await api.memory());
-const pasteKey = async (user: Awaited<ReturnType<typeof open>>["user"], host = "Amazon S3") => {
+const pasteKey = async (user: User, host = "Amazon S3") => {
   await user.type(screen.getByLabelText(`Key id for ${host}`), "Recognise-Id");
   await user.type(screen.getByLabelText(`Secret for ${host}`), `${SECRET}{Enter}`);
 };
 const atGitHub = () => status();
 
-test("someone at GitHub signs in, picks a bucket from the list, and the next time it opens on that bucket", async () => {
+const WORK: RememberedBucket = {
+  at: { host: "aws", bucket: "club", region: "us-east-1" },
+  signIn: PROFILE.signIn,
+  asked: DECEMBER,
+  guests: [{ folder: FOLDER, label: "brian", made: MONDAY }, { folder: OLD }],
+};
+const HOME: RememberedBucket = {
+  ...WORK,
+  at: AT,
+  signIn: "aws-profile:home",
+  guests: [{ folder: OLD, label: "facet" }],
+};
+const B2: RememberedBucket = {
+  at: { host: "backblaze", bucket: "tapes", region: "us-west-004" },
+  asked: DECEMBER,
+  guests: [],
+};
+const nobodyAsked = () => {
+  for (const call of [api.guests, api.buckets, api.stopGuest, api.removeGuest, api.createGuest]) {
+    expect(call).not.toHaveBeenCalled();
+  }
+};
+
+test("every bucket shows with its guests before any host is asked, and nothing can be done to a guest", async () => {
+  const { user } = await open(atGitHub(), remembers(WORK, HOME, B2));
+  const names = screen.getAllByTestId("guest-bucket").map((one) => one.querySelector("button")!.textContent);
+  expect(names).toEqual([
+    "▸club Amazon S3, us-east-1, profile work, 2 guests",
+    "▸phils Amazon S3, eu-west-1, profile home, 1 guest",
+    "▸tapes Backblaze B2, us-west-004, a pasted key, 0 guests",
+  ]);
+  for (const bucket of ["club", "phils", "tapes"]) expect(row(bucket).getByText("not tested")).toBeDefined();
+  await user.click(press(/^club/));
+  expect(press(/^club/).getAttribute("aria-expanded")).toBe("true");
+  const guests = within(screen.getByRole("list", { name: "Guests in club at Amazon S3" }));
+  expect(guests.getByText("brian")).toBeDefined();
+  expect(guests.getByText(new RegExp(`^folder ${FOLDER}, since`))).toBeDefined();
+  expect(guests.getByText("The code has ended")).toBeDefined();
+  expect(guests.queryAllByRole("button")).toEqual([]);
+  expect(row("club").getByText(/^Guests as remembered on December 30, 2026\. Test the sign-in/)).toBeDefined();
+  for (const name of [/^New guest/, /^Ask for sizes/, /^Show me the commands/, "Forget every sign-in"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+  nobodyAsked();
+});
+
+test("one press tests a bucket with a profile, and what can be done appears on that one alone", async () => {
+  vi.mocked(api.guests).mockResolvedValue({ ...guestsOf(brian, ended), bucket: "club" });
+  const { user } = await open(atGitHub(), remembers(WORK, HOME, B2));
+  await user.click(press("Test the sign-in for club at Amazon S3"));
+  await row("club").findByText("works as the account 123456789012");
+  expect(api.guests).toHaveBeenCalledExactlyOnceWith({ ...WORK.at, ...PROFILE, sizes: false });
+  expect(document.activeElement, "the button went").toBe(press(/^club/));
+  for (const name of [
+    /^Forget the sign-in/,
+    /^New guest/,
+    /^Ask for sizes/,
+    /^Show me the commands/,
+    /^Stop the code of brian/,
+    /^New code/,
+    /^Remove files/,
+  ]) {
+    // prettier-ignore
+    expect(row("club").getByRole("button", { name })).toBeDefined();
+  }
+  expect(row("club").queryByText(/since December/), "nothing changed").toBeNull();
+  await user.click(press(/^phils/));
+  expect(row("phils").getByText("not tested")).toBeDefined();
+  expect(row("phils").queryByRole("button", { name: /^(Stop|New|Ask|Show)/ })).toBeNull();
+  await user.click(press("Forget the sign-in for club at Amazon S3"));
+  expect(row("club").getByText("not tested")).toBeDefined();
+  expect(row("club").queryByRole("button", { name: /^Stop/ })).toBeNull();
+});
+
+test("without a profile a test opens the boxes for a key, and only one pair is open at a time", async () => {
+  const { user } = await open(atGitHub(), remembers(PHILS, B2));
+  await user.click(press("Test the sign-in for phils at Amazon S3"));
+  expect(row("phils").getByText("needs a key")).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByLabelText("Key id for Amazon S3"));
+  expect(button("Test the sign-in").disabled).toBe(true);
+  await user.click(press("Test the sign-in for tapes at Backblaze B2"));
+  expect(screen.queryByLabelText("Key id for Amazon S3")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByLabelText("Key id for Backblaze B2"));
+  await user.click(press("Host guests in another bucket"));
+  expect(screen.queryByRole("button", { name: "Test the sign-in" }), "one filled button").toBeNull();
+  await user.click(press("Cancel"));
+  await user.click(press("Test the sign-in for tapes at Backblaze B2"));
+  await user.click(press("Cancel"));
+  expect(document.activeElement).toBe(press(/^tapes/));
+  nobodyAsked();
+});
+
+test("a test that fails says why, can be tried again or with another key, and gives no control on a guest", async () => {
+  vi.mocked(api.guests).mockRejectedValueOnce(new Error("The sign-in has ended."));
+  vi.mocked(api.guests).mockResolvedValueOnce({ ...guestsOf(brian), bucket: "club" });
+  const { user } = await open(atGitHub(), remembers(WORK, HOME));
+  await user.click(press(/^club/));
+  await user.click(press("Test the sign-in for club at Amazon S3"));
+  expect((await row("club").findByRole("alert")).textContent).toContain("The sign-in has ended.");
+  expect(row("club").queryByText("not tested")).toBeNull();
+  expect(row("club").queryByRole("button", { name: /^Stop/ })).toBeNull();
+  expect(row("club").getByRole("button", { name: /^Test/ })).toBeDefined();
+  expect(row("phils").queryByRole("alert")).toBeNull();
+  await user.click(press("Use another key for club at Amazon S3"));
+  await pasteKey(user);
+  await row("club").findByText("works as the account 123456789012");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(row("club").getByText(/a pasted key/)).toBeDefined();
+});
+
+test("what the host lists in place of what was remembered is said in one line, and is then what is remembered", async () => {
+  hostLists(() => ({ ...guestsOf(brian, { folder: "a".repeat(16), label: "new", publicKeys: [] }), bucket: "club" }));
+  const { user } = await open(atGitHub(), remembers(WORK, HOME));
+  await user.click(press("Test the sign-in for club at Amazon S3"));
+  await row("club").findByText("1 guest is new since December 30, 2026, and 1 is gone.");
+  await waitFor(async () => {
+    const preferences = (await api.memory()).memory["preferences"] as Record<string, string>;
+    const [club, phils] = bucketsIn(preferences["guest-buckets"]);
+    expect(club!.guests.map(({ label }) => label)).toEqual(["brian", "new"]);
+    expect(phils).toEqual(HOME);
+  });
+  expect(row("club").getByText(/and 1 is gone/), "it stays until the panel closes").toBeDefined();
+  await user.click(press("Forget the sign-in for club at Amazon S3"));
+  expect(await row("club").findByText("new"), "the page read the memory again").toBeDefined();
+  expect(row("club").queryByText("The code has ended")).toBeNull();
+  const line = /and 1 is gone/;
+  expect(row("club").getByText(line), "without the sign-in too").toBeDefined();
+  await user.click(press("Test the sign-in for club at Amazon S3"));
+  await row("club").findByText("works as the account 123456789012");
+  expect(row("club").getByText(line), "a test that finds no difference leaves it").toBeDefined();
+  await user.click(press("Forget every sign-in"));
+  expect(row("club").getByText(line)).toBeDefined();
+  await user.click(press("Close"));
+  await user.click(press("Set up content hosting for guests"));
+  expect(row("club").queryByText(line)).toBeNull();
+});
+
+test("forgetting a bucket that is signed in leaves what a command remembered since the page read the memory", async () => {
+  hostLists(() => ({ ...guestsOf(brian), bucket: "club" }));
+  const { user } = await open(atGitHub(), remembers(WORK, HOME));
+  await user.click(press("Test the sign-in for club at Amazon S3"));
+  await row("club").findByText("works as the account 123456789012");
+  await row("club").findByText("1 guest is gone since December 30, 2026.");
+  const more = { ...HOME, guests: [...HOME.guests, { folder: FOLDER, label: "brian" }] };
+  await api.setMemory({ part: "preferences", value: { look: "dark", "guest-buckets": bucketsText([WORK, more, B2]) } });
+  await user.click(press("Forget this bucket: club at Amazon S3"));
+  await user.click(press("Forget the bucket"));
+  await waitFor(() => expect(screen.getAllByTestId("guest-bucket")).toHaveLength(2));
+  await waitFor(async () => {
+    const preferences = (await api.memory()).memory["preferences"] as Record<string, string>;
+    expect(bucketsIn(preferences["guest-buckets"])).toEqual([more, B2]);
+    expect(preferences["look"]).toBe("dark");
+  });
+  expect(row("tapes").getByText("not tested")).toBeDefined();
+  expect(screen.queryByRole("button", { name: /^club/ }), "its sign-in went too").toBeNull();
+});
+
+test("a press goes to the bucket that was tested, also when what is remembered says another region since", async () => {
+  vi.mocked(api.stopGuest).mockResolvedValue(guestsOf());
+  const { user } = await signedIn(brian);
+  const moved = { ...PHILS, at: { ...AT, region: "sa-east-1" } };
+  await api.setMemory({ part: "preferences", value: { "guest-buckets": bucketsText([moved]) } });
+  await user.click(press("Ask for sizes in phils at Amazon S3"));
+  await screen.findByRole("button", { name: /^phils Amazon S3, sa-east-1/ });
+  await user.click(press("Stop the code of brian"));
+  await screen.findByText("There are no guests.");
+  expect(api.stopGuest).toHaveBeenCalledExactlyOnceWith({ ...AT, ...PASTED, folder: FOLDER });
+});
+
+test("while a code is made, and while it shows, nothing that would lose it can be pressed", async () => {
+  const making = Promise.withResolvers<GuestCode>();
+  vi.mocked(api.createGuest).mockReturnValue(making.promise);
+  const { user } = await addsGuest();
+  const [close, signOut, forget] = ["Close", "Forget every sign-in", "Forget this bucket: phils at Amazon S3"];
+  const disabled = () => [close, signOut, forget].map((name) => button(name).disabled);
+  expect(disabled()).toEqual([false, false, false]);
+  await user.type(screen.getByLabelText("Label for the guest"), "brian{Enter}");
+  expect(disabled()).toEqual([true, true, true]);
+  making.resolve(made());
+  await screen.findByText(CODE);
+  expect(disabled(), "the user can still close what they read").toEqual([false, false, true]);
+  await user.click(press("I have the code"));
+  expect(disabled()).toEqual([false, false, false]);
+});
+
+test("a test that ends leaves the form that was opened since for another bucket", async () => {
+  const testing = Promise.withResolvers<Guests>();
+  vi.mocked(api.guests).mockReturnValue(testing.promise);
+  const { user } = await open(atGitHub(), remembers(WORK, PHILS));
+  await user.click(press("Test the sign-in for club at Amazon S3"));
+  await user.click(press("Test the sign-in for phils at Amazon S3"));
+  await user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
+  testing.resolve({ ...guestsOf(brian), bucket: "club" });
+  await row("club").findByText("works as the account 123456789012");
+  expect(screen.getByLabelText<HTMLInputElement>("Key id for Amazon S3").value).toBe("id");
+});
+
+test("what failed with one sign-in is not said again after the next", async () => {
+  vi.mocked(api.guests).mockRejectedValueOnce(new Error("The test failed."));
+  vi.mocked(api.guests).mockResolvedValue({ ...guestsOf(brian), bucket: "club" });
+  vi.mocked(api.stopGuest).mockRejectedValue(new Error("The stop failed."));
+  const { user } = await open(atGitHub(), remembers(WORK));
+  const tries = async () => {
+    await user.click(press("Test the sign-in for club at Amazon S3"));
+    await waitFor(() => expect(row("club").queryByText("Testing…")).toBeNull());
+  };
+  await tries();
+  expect((await screen.findByRole("alert")).textContent).toContain("The test failed.");
+  await tries();
+  await user.click(await screen.findByRole("button", { name: "Stop the code of brian" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("The stop failed.");
+  await user.click(press("Forget the sign-in for club at Amazon S3"));
+  expect(screen.queryByRole("alert")).toBeNull();
+  await tries();
+  await row("club").findByText("works as the account 123456789012");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a test that failed is not said again once the bucket was signed in to as another one", async () => {
+  vi.mocked(api.buckets).mockResolvedValue(LIST);
+  vi.mocked(api.guests).mockRejectedValueOnce(new Error("The test failed."));
+  vi.mocked(api.guests).mockResolvedValue(guestsOf(brian));
+  const { user } = await open(atGitHub(), remembers(HOME));
+  await user.click(press("Test the sign-in for phils at Amazon S3"));
+  await screen.findByRole("alert");
+  await user.click(press("Host guests in another bucket"));
+  await pasteKey(user);
+  await user.selectOptions(await screen.findByRole("combobox", { name: "Bucket for your guests" }), "phils");
+  await user.click(press("Use this bucket"));
+  await row("phils").findByText("works as the account 123456789012");
+  expect(screen.queryByRole("alert")).toBeNull();
+  await user.click(press("Forget the sign-in for phils at Amazon S3"));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("forgetting a bucket asks first, asks no host, and takes it out of the memory", async () => {
+  const { user } = await open(atGitHub(), remembers(WORK, HOME));
+  await user.click(press(/^club/));
+  await user.click(press("Forget this bucket: club at Amazon S3"));
+  const dialog = within(screen.getByRole("dialog", { name: "Forget this bucket?" }));
+  expect(dialog.getByText(/Nothing changes at the host/)).toBeDefined();
+  await user.click(dialog.getByRole("button", { name: "Cancel" }));
+  expect(api.setMemory).not.toHaveBeenCalled();
+  await user.click(press("Forget this bucket: club at Amazon S3"));
+  await user.click(press("Forget the bucket"));
+  await waitFor(() => expect(screen.getAllByTestId("guest-bucket")).toHaveLength(1));
+  await waitFor(async () => expect(await memoryNow()).not.toContain("club"));
+  expect(await memoryNow()).toContain("phils");
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Content hosting for guests" }));
+  nobodyAsked();
+});
+
+test("with two buckets signed in each stops its own guest, and every sign-in can be forgotten at once", async () => {
+  hostLists((bucket) => ({ ...guestsOf(bucket === "club" ? brian : { ...brian, label: "facet" }), bucket }));
+  vi.mocked(api.stopGuest).mockImplementation(({ bucket }) => Promise.resolve({ ...guestsOf(), bucket }));
+  const { user } = await open(atGitHub(), remembers(WORK, HOME));
+  await user.click(press("Test the sign-in for club at Amazon S3"));
+  await user.click(press("Test the sign-in for phils at Amazon S3"));
+  await user.click(await screen.findByRole("button", { name: "Stop the code of facet" }));
+  await row("phils").findByText("There are no guests.");
+  expect(api.stopGuest).toHaveBeenLastCalledWith({ ...AT, signIn: "aws-profile:home", folder: FOLDER });
+  await user.click(press("Stop the code of brian"));
+  await row("club").findByText("There are no guests.");
+  expect(api.stopGuest).toHaveBeenLastCalledWith({ ...WORK.at, ...PROFILE, folder: FOLDER });
+  await user.click(press("Forget every sign-in"));
+  for (const bucket of ["club", "phils"]) expect(row(bucket).getByText("not tested")).toBeDefined();
+  expect(document.activeElement).not.toBe(document.body);
+});
+
+test("the one bucket that was remembered before shows, and forgetting it takes the older preference out", async () => {
+  const older = { memory: { preferences: { "guest-bucket": JSON.stringify({ ...AT, ...PROFILE }) } } };
+  const { user } = await open(atGitHub(), older);
+  await user.click(press("phils Amazon S3, eu-west-1, profile work, guests not known yet"));
+  expect(screen.getByText(/^nntp2 has not asked the host/)).toBeDefined();
+  await user.click(press("Forget this bucket: phils at Amazon S3"));
+  await user.click(press("Forget the bucket"));
+  await waitFor(async () => expect(await memoryNow()).not.toContain("phils"));
+  expect(screen.getByText(/^You pay for what your guests keep/), "as with nothing remembered").toBeDefined();
+});
+
+test("someone at GitHub signs in, picks a bucket, and the next time it is in the list", async () => {
   vi.mocked(api.findSignIns).mockResolvedValue({ found: [{ ...PROFILE, name: "work" }] });
   vi.mocked(api.buckets).mockResolvedValue(LIST);
-  vi.mocked(api.guests).mockResolvedValue({ ...guestsOf(), bucket: "other" });
-  const { user } = await open(atGitHub(), EMPTY);
+  const { user } = await open(atGitHub(), { memory: { preferences: {} } });
+  hostLists(() => ({ ...guestsOf(), bucket: "other" }));
   const where = within(screen.getByRole("group", { name: "Where is the bucket for your guests?" }));
   expect(where.getByRole<HTMLInputElement>("radio", { name: "Amazon S3" }).checked).toBe(true);
   await user.click(press("Look on this computer"));
@@ -100,25 +414,18 @@ test("someone at GitHub signs in, picks a bucket from the list, and the next tim
   const list = await screen.findByRole("combobox", { name: "Bucket for your guests" });
   expect(api.buckets).toHaveBeenCalledWith({ host: "aws", ...PROFILE });
   expect(screen.queryByRole("combobox", { name: "Region" }), "the host says it").toBeNull();
-  expect((press("Use this bucket") as HTMLButtonElement).disabled, "none is chosen for them").toBe(true);
+  expect(button("Use this bucket").disabled, "none is chosen for them").toBe(true);
   await user.selectOptions(list, "other");
   await user.click(press("Use this bucket"));
   await screen.findByText("There are no guests.");
   const other = { host: "aws", bucket: "other", region: "sa-east-1" };
   expect(api.guests).toHaveBeenCalledWith({ ...other, ...PROFILE, sizes: false });
-  await waitFor(() => expect(api.setMemory).toHaveBeenCalled());
-  expect(api.setMemory).toHaveBeenCalledWith({
-    part: "preferences",
-    value: { "guest-bucket": JSON.stringify({ ...other, ...PROFILE }) },
-  });
   await user.click(press("Close"));
 
   await user.click(press("Set up content hosting for guests"));
-  expect(screen.getByText("other").parentElement!.textContent).toBe(
-    "Your guests publish in the bucket other, at Amazon S3 in sa-east-1.",
-  );
+  expect(row("other").getByText("not tested")).toBeDefined();
   // One press, with no look at this computer.
-  await user.click(press("Sign in"));
+  await user.click(press("Test the sign-in for other at Amazon S3"));
   await screen.findByText("There are no guests.");
   expect(api.guests).toHaveBeenLastCalledWith({ ...other, ...PROFILE, sizes: false });
   expect(api.buckets).toHaveBeenCalledTimes(1);
@@ -126,13 +433,14 @@ test("someone at GitHub signs in, picks a bucket from the list, and the next tim
 
 test("the private memory and the page keep nothing of a key that was pasted", async () => {
   vi.mocked(api.buckets).mockResolvedValue(LIST);
-  vi.mocked(api.guests).mockResolvedValue(guestsOf());
   vi.mocked(api.createGuest).mockResolvedValue(made());
-  const { user } = await open(atGitHub(), EMPTY);
+  const { user } = await open(atGitHub(), { memory: { preferences: {} } });
+  hostLists(() => guestsOf());
   await pasteKey(user);
   await user.selectOptions(await screen.findByRole("combobox", { name: "Bucket for your guests" }), "phils");
   await user.click(press("Use this bucket"));
-  await user.type(await screen.findByLabelText("Label for the guest"), "brian{Enter}");
+  await user.click(await screen.findByRole("button", { name: "New guest in phils at Amazon S3" }));
+  await user.type(screen.getByLabelText("Label for the guest"), "brian{Enter}");
   await screen.findByText(CODE);
   await waitFor(async () => expect(await memoryNow()).toContain("phils"));
   const sent = JSON.stringify(vi.mocked(api.setMemory).mock.calls);
@@ -184,36 +492,31 @@ test("at Backblaze the box asks for no region, and an account with no bucket is 
   await screen.findByText(/^There are no buckets in this account/);
 });
 
-test("another bucket can be used before the sign-in and after it, and what is done goes to the one that shows", async () => {
+test("another bucket is added under the list, which keeps the sign-in of the first", async () => {
   vi.mocked(api.buckets).mockResolvedValue(LIST);
-  vi.mocked(api.stopGuest).mockResolvedValue(guestsOf());
-  const { user } = await signedIn(brian);
+  vi.mocked(api.stopGuest).mockResolvedValue({ ...guestsOf(), bucket: "other" });
+  const { user } = await signedIn({ ...brian, label: "facet" });
   vi.mocked(api.guests).mockResolvedValue({ ...guestsOf(brian), bucket: "other" });
-  await user.click(press("Use another bucket"));
+  await user.click(press("Host guests in another bucket"));
+  await pasteKey(user);
   await user.selectOptions(await screen.findByRole("combobox", { name: "Bucket for your guests" }), "other");
-  expect(screen.queryByLabelText("Secret for Amazon S3"), "they are signed in").toBeNull();
   await user.click(press("Use this bucket"));
   await user.click(await screen.findByRole("button", { name: "Stop the code of brian" }));
   const other = { host: "aws", bucket: "other", region: "sa-east-1" };
-  expect(api.stopGuest).toHaveBeenCalledWith({ ...other, ...PASTED, folder: FOLDER });
-  await user.click(press("Use another sign-in"));
-  expect(screen.getByText("other")).toBeDefined();
-  await user.click(press("Use another bucket"));
-  expect(screen.getByRole("group", { name: "Where is the bucket for your guests?" })).toBeDefined();
+  expect(api.stopGuest).toHaveBeenCalledWith({ ...other, keyId: "Recognise-Id", secret: SECRET, folder: FOLDER });
+  expect(press("Stop the code of facet")).toBeDefined();
+  expect(screen.queryByRole("group", { name: "Another bucket" })).toBeNull();
 });
 
-test("it says what the user takes on before it asks for anything, and a wrong sign-in is not held", async () => {
-  vi.mocked(api.guests).mockRejectedValue(new Error("could not sign in to Amazon"));
-  const { user } = await open();
+test("with nothing remembered it says what the user takes on, and a wrong key is not held", async () => {
+  vi.mocked(api.buckets).mockRejectedValue(new Error("could not sign in to Amazon"));
+  const { user } = await open(phil(), EMPTY);
   expect(document.activeElement).toBe(screen.getByRole("group", { name: "Content hosting for guests" }));
   expect(screen.getByText(/^You pay for what your guests keep/)).toBeDefined();
   const [id, secret] = [screen.getByLabelText("Key id for Amazon S3"), screen.getByLabelText("Secret for Amazon S3")];
   for (const box of [id, secret]) expect(box.getAttribute("type")).toBe("password");
-  await user.type(id, "id");
-  await user.type(secret, SECRET);
-  await user.click(press("Sign in"));
+  await pasteKey(user);
   expect((await screen.findByRole("alert")).textContent).toContain("could not sign in to Amazon");
-  expect(api.guests).toHaveBeenCalledWith({ ...AT, ...PASTED, sizes: false });
   expect([id, secret].map((box) => (box as HTMLInputElement).value)).toEqual(["", ""]);
   expect(document.activeElement).toBe(id);
   expect(kept()).not.toContain(SECRET);
@@ -223,14 +526,14 @@ test("a profile that cannot be used for a place can be used here", async () => {
   vi.mocked(api.findSignIns).mockResolvedValue({
     found: [{ ...PROFILE, name: "work", problem: "it signs in through the browser" }],
   });
-  vi.mocked(api.guests).mockResolvedValue(guestsOf());
-  const { user } = await open();
+  vi.mocked(api.buckets).mockResolvedValue(LIST);
+  const { user } = await open(phil(), EMPTY);
   await user.click(press("Look on this computer"));
   await user.click(await screen.findByRole("radio", { name: "The profile work" }));
   expect(screen.queryByLabelText("Secret for Amazon S3")).toBeNull();
   await user.click(press("Sign in"));
-  await screen.findByText("There are no guests.");
-  expect(api.guests).toHaveBeenCalledWith({ ...AT, ...PROFILE, sizes: false });
+  await screen.findByRole("combobox", { name: "Bucket for your guests" });
+  expect(api.buckets).toHaveBeenCalledWith({ host: "aws", ...PROFILE });
   expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Content hosting for guests" }));
 });
 
@@ -244,7 +547,7 @@ test("at Backblaze there is a key to paste, and nothing of Amazon's", async () =
 
 test("a code is shown once with a button that copies it, its guest is in the list, and the page keeps neither secret", async () => {
   vi.mocked(api.createGuest).mockResolvedValue(made({ note: "nobody could check it" }));
-  const { user, container } = await signedIn();
+  const { user, container } = await addsGuest();
   const write = vi.spyOn(navigator.clipboard, "writeText");
   expect((press("Make a code") as HTMLButtonElement).disabled).toBe(true);
   await user.type(screen.getByLabelText("Label for the guest"), " brian{Enter}");
@@ -256,19 +559,19 @@ test("a code is shown once with a button that copies it, its guest is in the lis
   expect(api.createGuest).toHaveBeenCalledWith({ ...AT, ...PASTED, label: "brian" });
   expect(document.activeElement).toBe(screen.getByRole("group", { name: "The code for your guest" }));
   expect(screen.getByText("nobody could check it")).toBeDefined();
-  expect(within(screen.getByRole("list", { name: "Guests" })).getByText("brian")).toBeDefined();
+  expect(within(screen.getByRole("list", { name: "Guests in phils at Amazon S3" })).getByText("brian")).toBeDefined();
   await user.click(press("Copy the code"));
   expect(write).toHaveBeenCalledWith(CODE);
   await user.click(press("I have the code"));
   expect(container.textContent).not.toContain(CODE);
-  expect(screen.getByLabelText("Label for the guest")).toBeDefined();
+  expect(button("New guest in phils at Amazon S3").disabled).toBe(false);
   for (const secret of [SECRET, CODE]) expect(kept()).not.toContain(secret);
 });
 
 test("stopping a code sends the sign-in again, drops a code that is shown for it, and leaves the files to remove", async () => {
   vi.mocked(api.createGuest).mockResolvedValue(made());
   vi.mocked(api.stopGuest).mockResolvedValue(guestsOf({ folder: FOLDER, publicKeys: [BRIAN] }));
-  const { user } = await signedIn(ended);
+  const { user } = await addsGuest(ended);
   await user.type(screen.getByLabelText("Label for the guest"), "brian{Enter}");
   await screen.findByText(CODE);
   expect(screen.queryByRole("button", { name: `Remove files of the folder ${FOLDER}` }), "its code works").toBeNull();
@@ -276,7 +579,7 @@ test("stopping a code sends the sign-in again, drops a code that is shown for it
   await screen.findByRole("button", { name: `Remove files of the folder ${FOLDER}` });
   expect(api.stopGuest).toHaveBeenCalledWith({ ...AT, ...PASTED, folder: FOLDER });
   expect(screen.queryByText(CODE)).toBeNull();
-  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Guests in phils" }));
+  expect(document.activeElement).toBe(press(/^phils/));
 });
 
 test("removing files asks first, and a no removes nothing", async () => {
@@ -299,7 +602,7 @@ test("removing files asks first, and a no removes nothing", async () => {
     { ...AT, ...PASTED, folder: OLD },
     { ...AT, ...PASTED, folder: OLD, confirm: true },
   ]);
-  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Guests in phils" }));
+  expect(document.activeElement).toBe(press(/^phils/));
 });
 
 test("with more than one public key in a folder, each has its own button, also while the code works", async () => {
@@ -322,36 +625,43 @@ test("a folder whose code has ended gets a new one", async () => {
   await user.type(box, "phil{Enter}");
   await screen.findByText(CODE);
   expect(api.createGuest).toHaveBeenCalledWith({ ...AT, ...PASTED, label: "phil", folder: OLD });
-  const row = within(screen.getByRole("list", { name: "Guests" }));
+  const row = within(screen.getByRole("list", { name: "Guests in phils at Amazon S3" }));
   expect(row.getByText("phil")).toBeDefined();
   expect(row.getAllByText(/^cccccccc/), "what is there stays").toHaveLength(1);
   await user.click(press("I have the code"));
-  expect(screen.getByRole("form", { name: "New guest" })).toBeDefined();
+  expect(screen.queryByRole("form")).toBeNull();
 });
 
 test("sizes are asked for only by a press, and an error leaves the list and the sign-in", async () => {
   const { user } = await signedIn(brian);
   expect(screen.queryByText(/KB/)).toBeNull();
   vi.mocked(api.guests).mockResolvedValueOnce(guestsOf({ ...brian, bytes: 12_000 }));
-  await user.click(press("Show sizes"));
+  await user.click(press("Ask for sizes in phils at Amazon S3"));
   await screen.findByText(/12 KB/);
   expect(api.guests).toHaveBeenLastCalledWith({ ...AT, ...PASTED, sizes: true });
   vi.mocked(api.guests).mockRejectedValueOnce(new Error("The sign-in has ended."));
-  await user.click(press("Look again"));
+  await user.click(press("Ask for sizes in phils at Amazon S3"));
   expect((await screen.findByRole("alert")).textContent).toContain("The sign-in has ended.");
   expect(press("Stop the code of brian")).toBeDefined();
 });
 
-test("closing it forgets the sign-in, and so does asking for another", async () => {
+test("closing it forgets every sign-in", async () => {
   const { user } = await signedIn(brian);
-  await user.click(press("Use another sign-in"));
-  expect(screen.getByLabelText<HTMLInputElement>("Secret for Amazon S3").value).toBe("");
-  await user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
   await user.click(press("Close"));
   expect(document.activeElement).toBe(press("Set up content hosting for guests"));
   await user.click(press("Set up content hosting for guests"));
-  expect(screen.getByLabelText<HTMLInputElement>("Key id for Amazon S3").value).toBe("");
+  expect(screen.getByText("not tested")).toBeDefined();
   expect(screen.queryByText("brian")).toBeNull();
+});
+
+test("what could not be remembered is said beside the bucket, which shows while someone is signed in", async () => {
+  vi.mocked(api.buckets).mockResolvedValue(LIST);
+  vi.mocked(api.guests).mockResolvedValue({ ...guestsOf(brian), memoryProblem: "Your private memory cannot be used." });
+  const { user } = await open(phil(), EMPTY);
+  await pasteKey(user);
+  await user.click(await screen.findByRole("button", { name: "Use this bucket" }));
+  await row("phils").findByText("Your private memory cannot be used.");
+  expect(press("Stop the code of brian")).toBeDefined();
 });
 
 test("the commands for a new guest take no sign-in, and the key that they print makes the code", async () => {
@@ -361,9 +671,11 @@ test("the commands for a new guest take no sign-in, and the key that they print 
   });
   vi.mocked(api.guestCode).mockRejectedValueOnce(new Error("that key could not list it"));
   vi.mocked(api.guestCode).mockResolvedValueOnce(made());
-  const { user } = await open();
+  const { user } = await signedIn();
+  vi.mocked(api.guests).mockClear();
   const write = vi.spyOn(navigator.clipboard, "writeText");
-  await user.click(press("Show me the commands instead"));
+  await user.click(press("Show me the commands instead for phils at Amazon S3"));
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Content hosting for guests" }));
   expect(screen.queryByRole("group", { name: "Where will you run them?" })).toBeNull();
   await user.type(screen.getByLabelText("Label for the guest"), "brian");
   await user.click(press("Show the commands"));
@@ -389,7 +701,7 @@ test("the commands for a new guest take no sign-in, and the key that they print 
   expect(press("Show the commands")).toBeDefined();
 });
 
-test("the commands ask for the bucket, which is remembered, because nobody is asked for a list", async () => {
+test("the commands ask for the bucket, because nobody is asked for a list", async () => {
   vi.mocked(api.guestLines).mockResolvedValue({ commands: ["aws iam list-users"] });
   const { user } = await open(atGitHub(), EMPTY);
   await user.click(press("Show me the commands instead"));
@@ -399,14 +711,13 @@ test("the commands ask for the bucket, which is remembered, because nobody is as
   await user.click(press("Show the commands"));
   await screen.findByText("aws iam list-users");
   expect(api.guestLines).toHaveBeenCalledWith({ ...AT, commands: true, sizes: false });
-  await waitFor(async () => expect(await memoryNow()).toContain("phils"));
   expect(api.buckets).not.toHaveBeenCalled();
 });
 
 test("the commands that remove files show after a yes, and CloudShell can be chosen on Windows", async () => {
   vi.mocked(api.removeGuestLines).mockResolvedValueOnce({ question: "The commands delete every file. Go on?" });
   vi.mocked(api.removeGuestLines).mockResolvedValueOnce({ commands: ["aws s3 rm"] });
-  const { user } = await open({ ...phil(), shell: "powershell" });
+  const { user } = await open({ ...phil(), shell: "powershell" }, EMPTY);
   await user.click(press("Show me the commands instead"));
   await user.click(screen.getByRole("radio", { name: "Remove files" }));
   await user.type(screen.getByLabelText("Folder"), FOLDER);
@@ -422,7 +733,7 @@ test("the commands that remove files show after a yes, and CloudShell can be cho
   ]);
   expect(screen.queryByLabelText("AccessKeyId"), "only a new guest has a key").toBeNull();
   await user.click(press("Other commands"));
-  await user.click(press("Sign in instead"));
+  await user.click(press("Back"));
   expect(screen.getByLabelText("Key id for Amazon S3")).toBeDefined();
 });
 

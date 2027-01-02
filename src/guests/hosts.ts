@@ -20,8 +20,14 @@ export interface GuestBucket {
   readonly region?: string;
 }
 
+/** The random name of the folder of a guest. */
+export const FOLDER = /^[0-9a-f]{16}$/;
+
 /** What the name of a bucket can be, at both hosts. */
 export const BUCKET_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/** What a key id of Amazon looks like. One that is typed in the box for a name would be remembered, and shown. */
+export const AWS_KEY_ID = /^A[KS]IA[A-Z0-9]{16}$/;
 
 /** The one that a bucket at `endpoint` is at, or undefined for any other host. */
 export function guestHostAt(endpoint: string): GuestHostName | undefined {

@@ -16,6 +16,7 @@ import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Field } from "./ui/Field.tsx";
 import { Notice } from "./ui/Notice.tsx";
+import { Status } from "./ui/Status.tsx";
 import { useCopy } from "./useCopy.ts";
 import { useLines } from "./useGuests.ts";
 
@@ -55,11 +56,9 @@ export function GuestLines(props: {
   shell: Shell;
   /** The bucket to begin with. */
   at: GuestBucket | undefined;
-  /** Gets the bucket that the lines are for. */
-  onUsed: (at: GuestBucket) => void;
   onBack: () => void;
 }) {
-  const { shell, at, onUsed, onBack } = props;
+  const { shell, at, onBack } = props;
   const lines = useLines();
   const { shown, asking, code, isWriting, isTrying } = lines;
   const [action, setAction] = useState<Action>("create");
@@ -101,6 +100,7 @@ export function GuestLines(props: {
       ) : shown !== undefined ? (
         <>
           <Lines commands={shown.commands} />
+          {shown.memoryProblem !== undefined && <Status kind="waits">{shown.memoryProblem}</Status>}
           {shown.folder !== undefined && (
             <KeyForm folder={shown.folder} isTrying={isTrying} makeCode={lines.makeCode} />
           )}
@@ -116,11 +116,7 @@ export function GuestLines(props: {
           aria-label="Commands to copy"
           onSubmit={(e) => {
             e.preventDefault();
-            const request = requestFor(action, typed, inCloudShell);
-            const { bucket, region } = request.given;
-            void lines.write(request).then((works) => {
-              if (works) onUsed({ host: "aws", bucket, ...(region === undefined ? {} : { region }) });
-            });
+            void lines.write(requestFor(action, typed, inCloudShell));
           }}
         >
           <BucketBox value={typed.bucket} onChange={(bucket) => setTyped({ ...typed, bucket })} readOnly={isWriting} />
@@ -178,7 +174,7 @@ export function GuestLines(props: {
               Show the commands
             </Act>
             <Act onClick={onBack} disabled={isWriting}>
-              Sign in instead
+              Back
             </Act>
           </Actions>
         </form>

@@ -99,15 +99,19 @@ export const preferencesIn = ({ memory }: MemoryView) =>
 
 /** New values by name. Null takes one out. */
 type Preferences = Readonly<Record<string, string | null>>;
+/** What changes, or a function that gives it from the preferences as they are just before they are saved. */
+type Changes = Preferences | ((now: Readonly<Record<string, string>>) => Preferences);
 interface PreferencesChange {
-  readonly changes: Preferences;
+  readonly changes: Changes;
   /** A yes to replacing a memory that does not open. */
   readonly confirm?: true;
 }
 
 /** `before` with `changes`. An entry can have any name, so no object is changed by one. */
-const withChanges = (before: Readonly<Record<string, string>>, changes: Preferences): Map<string, string> =>
-  new Map(Object.entries({ ...before, ...changes }).filter((entry): entry is [string, string] => entry[1] !== null));
+function withChanges(before: Readonly<Record<string, string>>, changes: Changes): Map<string, string> {
+  const after = { ...before, ...(typeof changes === "function" ? changes(before) : changes) };
+  return new Map(Object.entries(after).filter((entry): entry is [string, string] => entry[1] !== null));
+}
 
 /**
  * The preferences in the memory, with those that are being saved. Undefined
@@ -124,13 +128,18 @@ export function usePreferences(): ReadonlyMap<string, string> | undefined {
     if (data === undefined) return undefined;
     const known = preferencesIn(data);
     if (known === undefined && saving.length === 0) return undefined;
-    return withChanges(known ?? keptFor(data.problem, publicKey ?? ""), Object.assign({}, ...saving) as Preferences);
+    return saving.reduce(
+      (now, changes) => withChanges(Object.fromEntries(now), changes),
+      new Map(Object.entries(known ?? keptFor(data.problem, publicKey ?? ""))),
+    );
   }, [data, saving, publicKey]);
 }
 
 /**
  * Changes preferences. `memory set` takes all of them, so they are read again
  * first, for what another window changed, and one change waits for the other.
+ * A preference that holds several things takes a function, or what another
+ * window or a command added to it is lost.
  * What the browser held from before there was a memory goes with the first.
  */
 export function useChangePreferences() {
@@ -150,7 +159,7 @@ export function useChangePreferences() {
       const now = await api.memory();
       const known = preferencesIn(now);
       // Another window sent what the browser held.
-      if (known !== undefined && Object.keys(changes).length === 0) return now;
+      if (known !== undefined && typeof changes !== "function" && Object.keys(changes).length === 0) return now;
       const held =
         known === undefined ? keptFor(now.problem, client.getQueryData<Status>(STATUS)?.publicKey ?? "") : {};
       const value = Object.fromEntries(withChanges({ ...held, ...known }, changes));
@@ -204,7 +213,7 @@ export function useOpenedPage() {
 
 interface AskedMemory {
   readonly question: string;
-  readonly changes: Preferences;
+  readonly changes: Changes;
 }
 
 /** Whether to replace a memory that does not open, once a change was refused for that. */
@@ -400,16 +409,19 @@ export const useUnusedBuckets = () =>
 /**
  * Asks with a sign-in that may do anything in the user's account, or for a
  * code. Both are forgotten as soon as it ends, as in `useKeepSignIn`. Nothing on
- * this computer changes, so nothing is read again. `pending` is what was sent,
- * while it runs.
+ * this computer changes but the private memory, which a verb that `remembers`
+ * keeps the bucket and its guests in, and only that is read again. `pending` is
+ * what was sent, while it runs.
  */
-function useOnce<Result, Input>(call: (input: Input) => Promise<Result>, words: Words<Result>) {
+function useOnce<Result, Input>(call: (input: Input) => Promise<Result>, words: Words<Result>, remembers = false) {
+  const client = useQueryClient();
   const { mutateAsync, reset, isPending, variables } = useQuestion(call, words, { gcTime: 0 });
   const ask = async (input: Input): Promise<Result> => {
     try {
       return await mutateAsync(input);
     } finally {
       reset();
+      if (remembers) void client.invalidateQueries({ queryKey: MEMORY });
     }
   };
   return { ask, pending: isPending ? variables : undefined };
@@ -423,26 +435,42 @@ export function useGuestVerbs(host: GuestHostName) {
       failed: `Could not ask ${name} for your buckets.`,
       done: "Looked for your buckets.",
     }),
-    create: useOnce(api.createGuest, {
-      doing: `Making a code at ${name}…`,
-      failed: "Could not make a code.",
-      done: "Made a code for your guest.",
-    }),
-    list: useOnce(api.guests, {
-      doing: `Asking ${name} who your guests are…`,
-      failed: `Could not ask ${name} who your guests are.`,
-      done: "Looked who your guests are.",
-    }),
-    stop: useOnce(api.stopGuest, {
-      doing: `Ending the code at ${name}…`,
-      failed: "Could not end the code.",
-      done: "The code has ended.",
-    }),
-    remove: useOnce(api.removeGuest, {
-      doing: `Asking ${name} about the files…`,
-      failed: "Could not remove the files.",
-      done: (result) => ("question" in result ? "Nothing was removed yet." : "Removed the files."),
-    }),
+    create: useOnce(
+      api.createGuest,
+      {
+        doing: `Making a code at ${name}…`,
+        failed: "Could not make a code.",
+        done: "Made a code for your guest.",
+      },
+      true,
+    ),
+    list: useOnce(
+      api.guests,
+      {
+        doing: `Asking ${name} who your guests are…`,
+        failed: `Could not ask ${name} who your guests are.`,
+        done: "Looked who your guests are.",
+      },
+      true,
+    ),
+    stop: useOnce(
+      api.stopGuest,
+      {
+        doing: `Ending the code at ${name}…`,
+        failed: "Could not end the code.",
+        done: "The code has ended.",
+      },
+      true,
+    ),
+    remove: useOnce(
+      api.removeGuest,
+      {
+        doing: `Asking ${name} about the files…`,
+        failed: "Could not remove the files.",
+        done: (result) => ("question" in result ? "Nothing was removed yet." : "Removed the files."),
+      },
+      true,
+    ),
   };
 }
 /** What to write as lines for Amazon's own tool: the action of the verb, and what it takes. Without `shell` they are for the shell of this computer. */
@@ -467,11 +495,15 @@ function writeLines({ action, given }: LinesRequest): Promise<GuestCommands | Gu
 }
 /** The same for someone who runs the commands of Amazon's tool themselves. */
 export const useGuestLines = () => ({
-  lines: useOnce(writeLines, {
-    doing: "Writing the commands…",
-    failed: "Could not write the commands.",
-    done: (result) => ("question" in result ? "There are no commands yet." : "The commands are ready to copy."),
-  }),
+  lines: useOnce(
+    writeLines,
+    {
+      doing: "Writing the commands…",
+      failed: "Could not write the commands.",
+      done: (result) => ("question" in result ? "There are no commands yet." : "The commands are ready to copy."),
+    },
+    true,
+  ),
   code: useOnce(api.guestCode, {
     doing: "Trying the key…",
     failed: "Could not make a code from that key.",

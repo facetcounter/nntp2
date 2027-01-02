@@ -1,17 +1,13 @@
-/** Content hosting for guests, in a bucket of the user's: what they take on, their sign-in, a code for a guest, and the guests they have. */
+/** Content hosting for guests, in a bucket of the user's: every one that is remembered, and the way to another. */
 import { useLayoutEffect, useRef, useState } from "react";
-import { ABOUT_HOST } from "../../src/connect/hosts.ts";
 import { GUEST_HOST_NAMES, GUEST_HOSTS, type GuestBucket } from "../../src/guests/hosts.ts";
-import { profileOf } from "../../src/targets/target.ts";
+import { bucketKey } from "../../src/guests/remembered.ts";
 import type { Shell } from "../../src/shell.ts";
 import { moveFocus, useFocusAfter, usePanelFocus } from "./focus.ts";
 import { GuestLines } from "./GuestLines.tsx";
-import { GuestList } from "./GuestList.tsx";
+import { GuestBucketRow, KeyBoxes } from "./GuestBucketRow.tsx";
 import { useFindSignIns } from "./queries.ts";
-import { LabelBox } from "./LabelBox.tsx";
-import { ShownCode } from "./ShownCode.tsx";
 import { PickBucket } from "./PickBucket.tsx";
-import { PageThatMakes, SecretBox } from "./SignIn.tsx";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
 import { Button } from "./ui/Button.tsx";
@@ -19,11 +15,10 @@ import { Choice, Choices } from "./ui/Choices.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
+import { Rows } from "./ui/Rows.tsx";
 import { Section } from "./ui/Section.tsx";
 import { useGuestBucket } from "./useGuestBucket.ts";
-import { useGuests } from "./useGuests.ts";
-
-type GuestsHere = ReturnType<typeof useGuests>;
+import { type AnotherBucket, type GuestPanel, useAnotherBucket, useGuests } from "./useGuests.ts";
 
 /** Opens when it is pressed. `own` is the bucket where the user publishes, if they do. Closing it forgets the sign-in and a code that is shown. */
 export function SharePlace({ own, shell }: { own: GuestBucket | undefined; shell: Shell }) {
@@ -53,109 +48,120 @@ function OnceRead({ children }: { children: React.ReactNode }) {
 }
 
 function SharePanel({ own, shell, onClose }: { own: GuestBucket | undefined; shell: Shell; onClose: () => void }) {
-  const guests = useGuests(own?.host ?? "aws");
-  const { found, choices, code, at, host } = guests;
-  const who = (found ?? choices)?.who;
-  const [byHand, setByHand] = useState(false);
-  /** A folder that is there and gets a new code. */
-  const [renews, setRenews] = useState<string>();
+  const panel = useGuests();
+  const { buckets, held, form, isBusy } = panel;
+  /** The commands to copy take the place of the list, which stays as it was. */
+  const [lines, setLines] = useState<{ readonly at: GuestBucket | undefined }>();
   const heading = useRef<HTMLHeadingElement>(null);
-  const stage = byHand
-    ? "by hand"
-    : who === undefined
-      ? `sign in ${at === undefined}`
-      : found === undefined
-        ? "pick"
-        : `guests ${code?.folder} ${renews} ${found.bucket}`;
-  useFocusAfter(stage, () => moveFocus(null, heading.current));
+  const list = useRef<HTMLDivElement>(null);
+  const hasNone = buckets.length === 0;
+  const isAnother = hasNone || form?.kind === "another";
+  const showsLines = lines !== undefined;
+  useFocusAfter([buckets.length, held.size, isAnother].join(" "), () => moveFocus(null, heading.current));
+  const showed = useRef(showsLines);
+  useLayoutEffect(() => {
+    if (showed.current !== showsLines) moveFocus(list.current, heading.current);
+    showed.current = showsLines;
+  }, [showsLines]);
   return (
     <Section label="Content hosting for guests" level={3} heading={heading}>
-      <WhatYouTakeOn />
-      <Notice>{who !== undefined && !byHand && `You are signed in to ${who}.`}</Notice>
-      {byHand ? (
-        <GuestLines
-          shell={shell}
-          at={[at, own].find((one) => one?.host === "aws")}
-          onUsed={guests.take}
-          onBack={() => setByHand(false)}
-        />
-      ) : who === undefined ? (
-        <>
-          <WhereGuestsAre guests={guests} />
-          <ShareSignIn key={host} guests={guests} onByHand={() => setByHand(true)} />
-        </>
-      ) : found === undefined ? (
-        <PickBucket guests={guests} list={choices!} own={own} />
-      ) : (
-        <>
-          {code !== undefined ? (
-            <ShownCode key={code.code} made={code} onDone={guests.forgetCode} />
-          ) : (
-            <NewGuest key={renews ?? ""} guests={guests} folder={renews} onEnd={() => setRenews(undefined)} />
+      {lines !== undefined && <GuestLines shell={shell} at={lines.at} onBack={() => setLines(undefined)} />}
+      <div ref={list} hidden={showsLines}>
+        {hasNone ? (
+          <WhatYouTakeOn />
+        ) : (
+          <>
+            <p>
+              Every bucket you have hosted guests in, as nntp2 remembers it. No host is asked until you test a bucket,
+              which signs in there so that you can look after its guests.
+            </p>
+            <Rows aria-label="Buckets with guests">
+              {buckets.map((bucket) => (
+                <GuestBucketRow
+                  key={bucketKey(bucket.at)}
+                  panel={panel}
+                  bucket={bucket}
+                  onLines={(at) => setLines({ at })}
+                />
+              ))}
+            </Rows>
+          </>
+        )}
+        {isAnother && (
+          <AnotherBucketForm
+            panel={panel}
+            own={own}
+            heading={heading}
+            onByHand={() => setLines({ at: own?.host === "aws" ? own : undefined })}
+            onCancel={hasNone ? undefined : () => panel.closeForm()}
+          />
+        )}
+        <Actions>
+          {!isAnother && <Act onClick={() => panel.openForm({ kind: "another" })}>Host guests in another bucket</Act>}
+          {held.size > 0 && (
+            <Act onClick={panel.signOutOfAll} disabled={isBusy}>
+              Forget every sign-in
+            </Act>
           )}
-          <ErrorText error={guests.error} />
-          <GuestList guests={guests} list={found} onRenew={setRenews} />
-        </>
-      )}
+        </Actions>
+      </div>
       <Actions>
-        {found !== undefined && !byHand && (
-          <Act
-            busy={guests.finds}
-            disabled={guests.isBusy && !guests.finds}
-            onClick={() => {
-              setRenews(undefined);
-              void guests.another();
-            }}
-          >
-            Use another bucket
-          </Act>
-        )}
-        {who !== undefined && !byHand && (
-          <Act
-            disabled={guests.isBusy}
-            onClick={() => {
-              setRenews(undefined);
-              guests.signOut();
-            }}
-          >
-            Use another sign-in
-          </Act>
-        )}
-        <Act onClick={onClose} disabled={guests.isBusy}>
+        <Act onClick={onClose} disabled={isBusy}>
           Close
         </Act>
-        {who !== undefined && !byHand && <Hint>Closing this forgets the sign-in.</Hint>}
+        {held.size > 0 && (
+          <Hint>
+            Closing this forgets every sign-in. What a test shows is what the host has now, which can differ from what
+            was remembered.
+          </Hint>
+        )}
       </Actions>
     </Section>
   );
 }
 
-/** The bucket that is remembered, or the question at which host there is one. */
-function WhereGuestsAre({ guests }: { guests: GuestsHere }) {
-  const { at, host, isBusy } = guests;
-  if (at === undefined) {
-    return (
-      <Choices legend="Where is the bucket for your guests?" one>
-        {GUEST_HOSTS.map((one) => (
-          <Choice key={one} chosen={host === one} onChange={() => guests.setHost(one)} disabled={isBusy}>
-            {GUEST_HOST_NAMES[one]}
-          </Choice>
-        ))}
-      </Choices>
-    );
-  }
+/** Signs in at either host, and then asks which bucket there. Without `onCancel` it cannot be closed. */
+function AnotherBucketForm(props: {
+  panel: GuestPanel;
+  own: GuestBucket | undefined;
+  heading: React.RefObject<HTMLHeadingElement | null>;
+  onByHand: () => void;
+  onCancel: (() => void) | undefined;
+}) {
+  const { panel, own, heading, onByHand, onCancel } = props;
+  const another = useAnotherBucket(panel, own?.host ?? "aws");
+  const { choices, host, isBusy } = another;
+  useFocusAfter(choices === undefined, () => moveFocus(null, heading.current));
   return (
-    <>
-      <p>
-        Your guests publish in the bucket <strong>{at.bucket}</strong>, at {GUEST_HOST_NAMES[at.host]}
-        {at.region !== undefined && ` in ${at.region}`}.
-      </p>
+    <div role="group" aria-label="Another bucket">
+      <Notice>{choices !== undefined && `You are signed in to ${choices.who}.`}</Notice>
+      {choices === undefined ? (
+        <>
+          <Choices legend="Where is the bucket for your guests?" one>
+            {GUEST_HOSTS.map((one) => (
+              <Choice key={one} chosen={host === one} onChange={() => another.setHost(one)} disabled={isBusy}>
+                {GUEST_HOST_NAMES[one]}
+              </Choice>
+            ))}
+          </Choices>
+          <ShareSignIn key={host} another={another} onByHand={onByHand} />
+        </>
+      ) : (
+        <PickBucket guests={another} list={choices} own={own} />
+      )}
       <Actions>
-        <Act onClick={() => void guests.another()} disabled={isBusy}>
-          Use another bucket
-        </Act>
+        {choices !== undefined && (
+          <Act disabled={isBusy} onClick={another.signOut}>
+            Use another sign-in
+          </Act>
+        )}
+        {onCancel !== undefined && (
+          <Act disabled={isBusy} onClick={onCancel}>
+            Cancel
+          </Act>
+        )}
       </Actions>
-    </>
+    </div>
   );
 }
 
@@ -182,41 +188,32 @@ function WhatYouTakeOn() {
   );
 }
 
-const EMPTY = { first: "", secret: "" };
+const EMPTY = { keyId: "", secret: "" };
 
 /** The choice of a sign-in that is pasted. No name of one is empty. */
 const PASTE = "";
 
 /** Asks who the user is at the host, which the list that comes back then shows to be right. */
-function ShareSignIn(props: { guests: GuestsHere; onByHand: () => void }) {
-  const { guests, onByHand } = props;
-  const { host, profile } = guests;
+function ShareSignIn(props: { another: AnotherBucket; onByHand: () => void }) {
+  const { another, onByHand } = props;
+  const { host, isBusy: isPending } = another;
   const name = GUEST_HOST_NAMES[host];
   const isAmazon = host === "aws";
   const find = useFindSignIns();
-  const [chosen, setChosen] = useState(profile ?? PASTE);
+  const [chosen, setChosen] = useState(PASTE);
   const [typed, setTyped] = useState(EMPTY);
   const form = useRef<HTMLFormElement>(null);
   const box = useRef<HTMLInputElement>(null);
-  const isPending = guests.isBusy;
   // Each is of use here, also one that cannot be used for a place: nothing of it is kept.
   const found = find.data?.found ?? [];
-  // The one from the last time needs no look at this computer first.
-  const isNew = profile !== undefined && !found.some((one) => one.signIn === profile);
-  const profiles = isNew ? [{ signIn: profile, name: profileOf(profile) }, ...found] : found;
   const pastes = chosen === PASTE;
   const send = async () => {
-    const works = await guests.signIn(pastes ? { keyId: typed.first, secret: typed.secret } : { signIn: chosen });
+    const works = await another.signIn(pastes ? typed : { signIn: chosen });
     if (works) return;
     setTyped(EMPTY);
     // The button is off, now that there is nothing to send.
     if (pastes) moveFocus(form.current, box.current);
   };
-  const boxFor = (of: keyof typeof EMPTY) => ({
-    value: typed[of],
-    onChange: (value: string) => setTyped({ ...typed, [of]: value }),
-    readOnly: isPending,
-  });
   return (
     <>
       <p>
@@ -246,9 +243,9 @@ function ShareSignIn(props: { guests: GuestsHere; onByHand: () => void }) {
           void send();
         }}
       >
-        {profiles.length > 0 && (
+        {found.length > 0 && (
           <Choices legend="Sign in with" one>
-            {profiles.map((one) => (
+            {found.map((one) => (
               <Choice
                 key={one.signIn}
                 chosen={chosen === one.signIn}
@@ -263,32 +260,14 @@ function ShareSignIn(props: { guests: GuestsHere; onByHand: () => void }) {
             </Choice>
           </Choices>
         )}
-        {pastes && (
-          <>
-            <Hint>
-              {isAmazon ? (
-                <>
-                  Any sign-in that may make users works, such as the one you look after the account with. You can make a
-                  key for it on <PageThatMakes href={ABOUT_HOST.aws.page} />
-                </>
-              ) : (
-                <>
-                  Your master key will do, or one with writeKeys, deleteKeys, listKeys, listBuckets, listFiles and
-                  deleteFiles. Both are on <PageThatMakes href="https://secure.backblaze.com/app_keys.htm" />
-                </>
-              )}
-            </Hint>
-            <SecretBox label={`Key id for ${name}`} box={box} {...boxFor("first")} />
-            <SecretBox label={`Secret for ${name}`} {...boxFor("secret")} />
-          </>
-        )}
-        <ErrorText error={guests.error} />
+        {pastes && <KeyBoxes host={host} typed={typed} onChange={setTyped} readOnly={isPending} box={box} />}
+        <ErrorText error={another.error} />
         <Actions>
           <Button
             type="submit"
             busy={isPending}
             waiting="Signing in…"
-            disabled={pastes && (typed.first === "" || typed.secret === "")}
+            disabled={pastes && (typed.keyId === "" || typed.secret === "")}
           >
             Sign in
           </Button>
@@ -300,49 +279,5 @@ function ShareSignIn(props: { guests: GuestsHere; onByHand: () => void }) {
         </Actions>
       </form>
     </>
-  );
-}
-
-/** The form for a new guest, or with `folder` for a new code for one that is there. `onEnd` is called when that is made or given up. */
-function NewGuest(props: { guests: GuestsHere; folder: string | undefined; onEnd: () => void }) {
-  const { guests, folder, onEnd } = props;
-  const { creates, isBusy } = guests;
-  const [label, setLabel] = useState("");
-  const box = useRef<HTMLInputElement>(null);
-  const renews = folder !== undefined;
-  // The button that asks for it is in the list, and stays.
-  useLayoutEffect(() => {
-    if (renews) box.current?.focus();
-  }, [renews]);
-  return (
-    <form
-      aria-label={renews ? "New code" : "New guest"}
-      onSubmit={(e) => {
-        e.preventDefault();
-        void guests.create(label.trim(), folder).then((works) => works && onEnd());
-      }}
-    >
-      {renews && (
-        <p>
-          A new code for the folder <code>{folder}</code>. What is there stays.
-        </p>
-      )}
-      <LabelBox box={box} value={label} onChange={setLabel} readOnly={creates} />
-      <Actions>
-        <Button
-          type="submit"
-          busy={creates}
-          waiting="Making a code…"
-          disabled={label.trim() === "" || (isBusy && !creates)}
-        >
-          Make a code
-        </Button>
-        {renews && (
-          <Act onClick={onEnd} disabled={creates}>
-            Cancel
-          </Act>
-        )}
-      </Actions>
-    </form>
   );
 }

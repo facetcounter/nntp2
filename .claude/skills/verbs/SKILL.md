@@ -178,7 +178,7 @@ the local app's API are two ways to call them, and a script is a third.
    it reads `memory show` first and sends everything that stays. It refuses
    `publishing`, which only `repository set` changes. Neither verb,
    nor any other, puts a value from the memory in a message: a message can end in
-   a log. A change to the memory `publishes` nothing.
+   a log. The one exception is the names and regions of buckets, when a verb of `guest` cannot tell which one is meant. A change to the memory `publishes` nothing.
 7. Ask for a secret and never take it as an argument: a shell keeps what is typed,
    and other programs can see it. `repository join` takes `code`, and its command
    reads it with `secretLines`. Put no part of a code in a result, a message or
@@ -192,7 +192,14 @@ the local app's API are two ways to call them, and a script is a third.
    `src/signins.ts`. A place still goes through `keyOf`, because it needs a key that
    lasts. Only `guest create` and `guest code` give a code, once.
    Without a `bucket`, a verb of `guest` takes that of the user's own place, and only when there
-   is none at that host the one that the app remembered. Have the page name the bucket each time.
+   is none at that host the one that is remembered there. With several it refuses and names them. Have the page name the bucket each time.
+   Refuse what looks like a key in the place of a name, before a host is asked and before anything is
+   remembered, and do not repeat it: a label or a new bucket like `AWS_KEY_ID`, and capitals in a new
+   bucket at Amazon. `bucketOf` takes such a bucket only when it is the user's own or is remembered
+   already, so that what was kept before stays usable.
+   After each, `remember` in `src/verbs/guest.ts` puts what the host says in the private memory, so `guest list`
+   `changes` something. The host has done its part by then, so a memory that cannot be written is never an
+   error: the result says it in `memoryProblem`.
 9. Describe a request to Amazon about a guest once, as a `Query` in
    `src/guests/aws.ts`. `commands: true` then gives the same request as a line to copy,
    and the two cannot differ. Keep quotes, brackets and other signs out of the comments

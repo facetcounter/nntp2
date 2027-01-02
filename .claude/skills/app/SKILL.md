@@ -60,14 +60,15 @@ does is in "The local app" in the [README](../../../README.md).
    Ask for one only with `SignIn` in `app/web/SignIn.tsx` or with
    `ConnectPlace` in `app/web/ConnectPlace.tsx`, or for a code `CodePlace.tsx`, and send it only with
    `useKeepSignIn`, `useConnectAccount` or `useJoinPlace`, which have the query library forget
-   it. The sign-in of someone who hosts guests is asked for in `SharePlace.tsx`, and the
+   it. The sign-in of someone who hosts guests is asked for in `SharePlace.tsx` and `GuestBucketRow.tsx`, and the
    key of a guest in `GuestLines.tsx`. Send both with `useGuestVerbs` or `useGuestLines`, which
-   forget the code that comes back too. `useGuests` alone holds that sign-in and a new code, in
+   forget the code that comes back too. `useGuests.ts` alone holds the sign-in of each bucket and a new code, in
    the state of an open panel, so that closing it forgets them. Never put either in the
    query cache, the browser's storage or the private memory: that sign-in may do anything in
-   the user's account. The memory keeps only which bucket it was, and the name of a profile
-   of Amazon's tool, through `rememberedText` in `src/guests/remembered.ts`, which writes
-   nothing else.
+   the user's account. The memory keeps only the buckets, the name of a profile
+   of Amazon's tool for each, and the label, the folder and the time of each guest. The verbs of
+   `guest` write them there through `bucketsText` in `src/guests/remembered.ts`, which writes
+   nothing else. No host is asked before the user presses "Test".
 4. Vite serves only the directories in `server.fs.allow` in
    `app/server.ts`. Never add the repository's root: `me/`, with the key
    file, is under it. Vite's own list of refused names covers `*.key`, but
