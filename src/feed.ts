@@ -5,7 +5,7 @@
 import { isAcknowledgement } from "./acknowledgement.ts";
 import { type AnswerWord, answerWord, countingAnswers, isAnswer, knownAnswer } from "./answer.ts";
 import { isMotion, isResult, isVote } from "./ballot.ts";
-import { canBeMarked, type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
+import { canBeMarked, isMarkdown, type Item, type ItemKey, isReaction, reactionEmoji } from "./item.ts";
 import { linksIn, startOfText } from "./links.ts";
 import { isMessage } from "./message.ts";
 import {
@@ -33,9 +33,11 @@ import type {
   Feed,
   FeedPage,
   FollowerView,
+  GroupView,
   ItemView,
   LinkedItem,
   LinkView,
+  MessageView,
   MissingView,
   MotionView,
   Newest,
@@ -1197,18 +1199,35 @@ function hasTag(thread: Pick<ThreadView, "item" | "replies">, tag: string): bool
   return thread.item?.tags.includes(tag) === true || thread.replies.some((reply) => hasTag(reply, tag));
 }
 
+/** Each message in `groups` that has `tag`, with its group, the latest first. The feed has no message. */
+export const messagesWithTag = (
+  groups: readonly GroupView[],
+  tag: string,
+): { readonly group: GroupView; readonly message: MessageView }[] =>
+  groups
+    .flatMap((group) => group.messages.map((message) => ({ group, message })))
+    .filter(({ message }) => message.tags.includes(tag))
+    .sort((a, b) => Date.parse(b.message.created) - Date.parse(a.message.created));
+
 /**
- * Every tag that `withTag` gives anything in `feed` for, with how many of each kind it gives and how many people wrote
- * something in them that has the tag. The tag that the most people use comes first, since someone who writes a great
+ * Every tag that `withTag` gives anything in `feed` for, or `messagesWithTag` in `groups`, with how many of each kind
+ * they give and how many people wrote something in them that has the tag. The tag that the most people use comes first, since someone who writes a great
  * deal counts once, and of those with as many people the one with the most of all kinds together.
  */
-export function tagsOf({ threads, photos, offers, events }: Pick<Feed, TaggedKind>): TagView[] {
-  type Seen = Record<TaggedKind, number> & { readonly people: Set<string> };
+export function tagsOf(
+  { threads, photos, offers, events }: Pick<Feed, TaggedKind>,
+  groups: readonly GroupView[],
+): TagView[] {
+  type Kind = TaggedKind | "messages";
+  type Seen = Record<Kind, number> & { readonly people: Set<string> };
   const found = new Map<string, Seen>();
-  const count = (kind: TaggedKind, all: readonly Pick<ThreadView, "item" | "replies">[]) => {
+  const count = (kind: Kind, all: readonly Tagged[]) => {
     for (const one of all) {
       for (const [tag, authors] of taggersOf(one)) {
-        const seen: Seen = found.get(tag) ?? { threads: 0, photos: 0, offers: 0, events: 0, people: new Set() };
+        const seen: Seen = found.get(tag) ?? {
+          ...{ threads: 0, photos: 0, offers: 0, events: 0, messages: 0 },
+          people: new Set(),
+        };
         found.set(tag, seen);
         seen[kind]++;
         for (const author of authors) seen.people.add(author);
@@ -1222,14 +1241,24 @@ export function tagsOf({ threads, photos, offers, events }: Pick<Feed, TaggedKin
   );
   count("offers", offers);
   count("events", events);
-  const all = (tag: TagView) => tag.threads + tag.photos + tag.offers + tag.events;
+  count(
+    "messages",
+    groups.flatMap(({ messages }) => messages.map((item) => ({ item, replies: [] }))),
+  );
+  const all = (tag: TagView) => tag.threads + tag.photos + tag.offers + tag.events + tag.messages;
   return [...found]
     .map(([tag, { people, ...counts }]) => ({ tag, ...counts, people: people.size }))
     .sort((a, b) => b.people - a.people || all(b) - all(a) || compare(a.tag, b.tag));
 }
 
+/** A thread, or anything else that can have a tag, which has no replies when it can have none. */
+interface Tagged {
+  readonly item?: Pick<ItemView, "tags" | "author">;
+  readonly replies: readonly Tagged[];
+}
+
 /** Each tag in a thread, and who wrote something there that has it. */
-function taggersOf(thread: Pick<ThreadView, "item" | "replies">, found = new Map<string, Set<string>>()) {
+function taggersOf(thread: Tagged, found = new Map<string, Set<string>>()) {
   for (const tag of thread.item?.tags ?? []) {
     found.set(tag, (found.get(tag) ?? new Set()).add(thread.item!.author));
   }
@@ -1242,8 +1271,6 @@ const TEXT_TYPES = new Set(["text/markdown", "text/plain"]);
 
 /** An item's media type, without its parameters. */
 const mediaType = (item: Item): string => item.type.split(";")[0]!.trim().toLowerCase();
-
-const isMarkdown = (item: Item): boolean => mediaType(item) === "text/markdown";
 
 /** The body as text, if the type is a text type and the body is valid UTF-8. */
 function asText(item: Item): string | undefined {

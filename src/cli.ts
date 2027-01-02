@@ -1765,7 +1765,7 @@ const COMMANDS: readonly Command[] = [
     usage: "[--photos] [--tag <tag>]",
     // The photos are in the feed either way: the option chooses what is printed.
     read: ({ tag }) => Promise.resolve(tag === undefined ? {} : { tag }),
-    print({ threads, photos, offers, events, ghosts, moved = [] }, { tag, photos: onlyPhotos }) {
+    print({ threads, photos, offers, events, ghosts, moved = [], messages = 0 }, { tag, photos: onlyPhotos }) {
       if (onlyPhotos === true) {
         if (photos.length === 0 && tag !== undefined) say("No photo you read has this tag.");
         else if (photos.length === 0) say(`No photos here yet. Post one with "nntp2 photo create".`);
@@ -1775,10 +1775,10 @@ const COMMANDS: readonly Command[] = [
       }
       if (threads.length === 0 && tag !== undefined) {
         // They have commands of their own, which print them.
-        const apart = [photos, offers, events].some((all) => all.length > 0);
+        const apart = messages > 0 || [photos, offers, events].some((all) => all.length > 0);
         say(
           apart
-            ? "No post or reply you read has this tag, but a photo, an offer or an event does."
+            ? "No post or reply you read has this tag, but a photo, an offer, an event or a message does."
             : "Nothing you read has this tag.",
         );
       } else if (threads.length === 0) say(`Nothing here yet. Write something with "nntp2 post create".`);
@@ -1806,7 +1806,7 @@ const COMMANDS: readonly Command[] = [
   }),
 
   command(tagList, {
-    does: "list the tags in what you and your connections wrote, those that the most people use first",
+    does: "list the tags in what you read, your messages too, those that the most people use first",
     print({ tags }) {
       if (tags.length === 0) say("Nothing you read has a tag.");
       else say(tags.map((used) => `#${used.tag}  ${tagUse(used)}`).join("\n"));

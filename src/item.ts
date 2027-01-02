@@ -225,9 +225,14 @@ export function canBeMarked(item: { readonly type: string }): boolean {
   );
 }
 
-/** Whether an item can have tags: a post or a reply in Markdown. Every other kind of item has a type of its own. */
-export function canHaveTags(item: { readonly type: string }): boolean {
+/** Whether an item is a post or a reply in Markdown. Every other kind of item has a type of its own. */
+export function isMarkdown(item: { readonly type: string }): boolean {
   return item.type.split(";")[0]!.trim().toLowerCase() === "text/markdown";
+}
+
+/** Whether an item can have tags: a post or a reply in Markdown, or a message that does not change the title of its group. */
+export function canHaveTags(item: { readonly type: string; readonly groupTitle?: string | undefined }): boolean {
+  return isMarkdown(item) || (isMessage(item) && item.groupTitle === undefined);
 }
 
 /** The emoji a reaction holds. Only for an item `readItem` accepted. */
@@ -396,7 +401,9 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
     if (item.underEvent.version !== undefined) throw new Error("a private event is named with no version");
   }
   const tags = item.tags ?? [];
-  if (tags.length > 0 && !canHaveTags({ type })) throw new Error("only a post or a reply in Markdown has tags");
+  if (tags.length > 0 && !canHaveTags({ type, groupTitle: item.groupTitle })) {
+    throw new Error("only a post or a reply in Markdown, or a message that changes no title, has tags");
+  }
   if (tags.length > MAX_TAGS || !tags.every(isTag) || new Set(tags).size !== tags.length) {
     throw new Error(`an item has at most ${MAX_TAGS} tags, each once, of lowercase letters, digits and hyphens`);
   }
@@ -409,7 +416,7 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
     // It would be in the clear, and open the file for everyone.
     if (item.fileKeys !== undefined) throw new Error("a public item has no key of a file");
   } else if (files.length > 0) {
-    if (!canHaveTags({ type })) throw new Error("only a private item in Markdown names files");
+    if (!isMarkdown({ type })) throw new Error("only a private item in Markdown names files");
     // The name of an image is its hash, and the image itself would be in the clear.
     if (files.some((name) => !SEALED_NAME.test(name) || !FILE_KEY.test(item.fileKeys?.get(name) ?? ""))) {
       throw new Error("a private item names only sealed files, each with its key");
@@ -417,7 +424,7 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
   }
   if (item.feed !== undefined) {
     if (!isFeed(item.feed)) throw new Error("a feed is one word of lowercase letters, digits and hyphens");
-    if (!canHaveTags({ type })) throw new Error("only a post in Markdown is for a feed");
+    if (!isMarkdown({ type })) throw new Error("only a post in Markdown is for a feed");
     // A reader would show it as an ordinary post, which is not what its author asked for.
     checkPhoto({
       type,
@@ -652,11 +659,11 @@ function contentOf(
     !isResult({ type });
   // One that is malformed, or there twice, is ignored: the item is then an ordinary post.
   const feeds = values(content, "feed");
-  const feed = feeds.length === 1 && isFeed(feeds[0]!) && canHaveTags({ type }) ? feeds[0] : undefined;
+  const feed = feeds.length === 1 && isFeed(feeds[0]!) && isMarkdown({ type }) ? feeds[0] : undefined;
   // The same holds for each header of an offer or an event: one that is no word, no `no`, no `yes` or no time is ignored.
   const alone = (name: string) => {
     const all = values(content, name);
-    return all.length === 1 && canHaveTags({ type }) ? all[0] : undefined;
+    return all.length === 1 && isMarkdown({ type }) ? all[0] : undefined;
   };
   const timeIn = (name: string) => {
     const value = alone(name);
@@ -672,7 +679,7 @@ function contentOf(
     ...(placed ? { thread } : {}),
     ...(named && to !== undefined && canBeUnderEvent({ type }) ? { underEvent: thread } : {}),
     // One that is malformed or too many is ignored, and never a reason to reject the item.
-    tags: canHaveTags({ type }) ? usableTags(values(content, "tag")) : [],
+    tags: canHaveTags({ type, groupTitle }) ? usableTags(values(content, "tag")) : [],
     ...filesOf(content, to),
     ...(feed === undefined ? {} : { feed }),
     ...(offer === undefined || !isOfferWord(offer) ? {} : { offer }),

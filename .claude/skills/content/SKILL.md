@@ -47,12 +47,14 @@ description: Read this when you add a kind of content, change what is stored in 
    event of an offer has a `thread` and starts one of its own all the same, so a
    reply to it names the event. Ask `isAnyEvent`, and not whether there is a
    `ref`, to know what starts a thread.
-9. A post or a reply has the tags that its author wrote in its body as
+9. A post, a reply or a message has the tags that its author wrote in its body as
    `#words`, as "Tags" in the [format](../../../docs/format.md) says. Whatever
    writes one, or an edit of one, takes them from `tagsIn` in `src/tags.ts`,
    and never from an option or a box: the text and the header could then
    disagree. Whatever reads takes `tags` of the `Item`, and never looks for
-   `#words` in a body to decide what is under a tag.
+   `#words` in a body to decide what is under a tag. Ask `canHaveTags` in
+   `src/item.ts` only about tags, and `isMarkdown` there about what only a post or a
+   reply has, such as a `feed` or a `file`: a message has tags and none of those.
 10. A link to an item is not a response. It is Markdown in a body, with no `ref`
    and no `thread`, and it moves nothing, as "Links to items" in the
    [format](../../../docs/format.md#links-to-items) says. Find links only with

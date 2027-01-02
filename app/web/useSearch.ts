@@ -92,18 +92,15 @@ export function useResults(words: string, by: readonly string[], kind: SearchKin
     // All of them, to count each kind.
     return search(searched, words, { limit: Infinity }).results;
   }, [feed, groups, handle, words]);
-  const tags = useMemo(
-    () =>
-      new Map(
-        [
-          ...itemsIn(feed?.threads ?? []),
-          ...itemsIn(feed?.offers ?? []),
-          ...itemsIn(feed?.events ?? []),
-          ...(feed?.photos ?? []),
-        ].map(({ item }) => [item.key, item.tags]),
-      ),
-    [feed],
-  );
+  const tags = useMemo(() => {
+    const items = [
+      ...itemsIn(feed?.threads ?? []),
+      ...itemsIn(feed?.offers ?? []),
+      ...itemsIn(feed?.events ?? []),
+      ...(feed?.photos ?? []),
+    ].map(({ item }) => item);
+    return new Map([...items, ...groups.flatMap((group) => group.messages)].map((one) => [one.key, one.tags]));
+  }, [feed, groups]);
   const theirs = all?.filter((r) => by.length === 0 || by.includes(r.author));
   const kinds = SEARCH_KINDS.map((k) => ({ kind: k, count: theirs?.filter((r) => r.kind === k).length ?? 0 })).filter(
     ({ count }) => count > 0,
@@ -118,8 +115,8 @@ export function useResults(words: string, by: readonly string[], kind: SearchKin
     results: matched?.slice(0, MAX_RESULTS).map((r): Result => ({ ...r, tags: tags.get(r.key) ?? [] })),
     /** How many there are of that kind, or of every kind. */
     found: matched?.length ?? 0,
-    /** Whether the messages are still to come, so that finding nothing says nothing yet. */
-    reading: messages === undefined && noGroups === null,
+    /** Whether the messages are not read, or cannot be, so that finding nothing says nothing. */
+    reading: messages === undefined,
     error: noFeed ?? noGroups,
   };
 }

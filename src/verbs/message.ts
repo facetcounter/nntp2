@@ -2,6 +2,7 @@
 import { groupId } from "../message.ts";
 import { writeOwnItem } from "../own/items.ts";
 import { formatRef } from "../ref.ts";
+import { tagsIn } from "../tags.ts";
 import type { SentMessage } from "../views.ts";
 import { envelopeOf, refuseStrangers } from "./envelope.ts";
 import { circleOf, groupsNow, groupWith, peopleCalled, refuseStopped, withField } from "./group.ts";
@@ -27,7 +28,11 @@ export const messageCreate = defineVerb<{ with: string[]; text: string }, SentMe
     refuseStopped(circle, group);
     if (group === undefined) refuseStrangers(circle, people, "a group starts with");
     const envelope = await envelopeOf(paths, circle, people);
-    const key = await writeOwnItem(paths.meDir, user.identity, { ...envelope, body: new TextEncoder().encode(text) });
+    const key = await writeOwnItem(paths.meDir, user.identity, {
+      ...envelope,
+      tags: tagsIn(text),
+      body: new TextEncoder().encode(text),
+    });
     const notes = await ownKeyNotes(user);
     return {
       key: formatRef(key),

@@ -908,8 +908,8 @@ export interface Events {
 /** The lists of a feed whose items can have a tag. */
 export type TaggedKind = "threads" | "photos" | "offers" | "events";
 
-/** A tag that something in the feed has, with how many of each kind have it: those that its page shows. A reply counts for what it is under. */
-export interface TagView extends Readonly<Record<TaggedKind, number>> {
+/** A tag that something in the feed or a message has, with how many of each kind have it: those that its page shows. A reply counts for what it is under. */
+export interface TagView extends Readonly<Record<TaggedKind | "messages", number>> {
   readonly tag: string;
   /** How many people wrote something in those that has it. */
   readonly people: number;
@@ -956,6 +956,8 @@ export interface Feed {
   readonly checks?: Readonly<Record<string, GhostCheck>>;
   /** What you call each connection who publishes somewhere else now. Only `feed show` gives it, and only when there is one. */
   readonly moved?: readonly string[];
+  /** How many messages have the tag that was asked for. Only `feed show` gives it, and only when there is one. */
+  readonly messages?: number;
 }
 
 /** How a check of one post for replies from ghosts went. */
@@ -1052,6 +1054,8 @@ export interface MessageView {
   readonly updated?: string;
   /** Markdown. */
   readonly text: string;
+  /** The topics its author put it under. Always empty on one that changes the title of the group. */
+  readonly tags: readonly string[];
   /** Set on a message that changes the title of the group: the new title, which is its `text` too. */
   readonly groupTitle?: string;
   /** Set on one of yours that you have not published, or whose last edit you have not. */

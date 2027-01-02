@@ -335,6 +335,24 @@ describe("one item", () => {
     expect(screen.getAllByTestId("photo"), "Phil's, which is open, and Brian's").toHaveLength(2);
   });
 
+  test("a message is found by its tag, which its result shows", async () => {
+    const said = message(BRIAN, id(9), { text: "more on #rye", tags: ["rye"] });
+    await open(searchPage("#rye"), { groups: [{ ...GROUP, messages: [said] }] });
+    const [found, ...more] = await results();
+    expect(more).toEqual([]);
+    expect(found).toMatch(/^Message · Private · brian · .* · #ryemore on #rye$/);
+  });
+
+  test("when the messages cannot be read, it says so and not that nothing was found", async () => {
+    history.replaceState(null, "", `/${searchPage("nowhere")}`);
+    serve({ connections: connections([connection(PHIL, "phil")]), feed: FEED });
+    vi.mocked(api.groups).mockRejectedValue(new Error("the messages are bad"));
+    show(<App />);
+    await screen.findByText("the messages are bad");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("Nothing found.")).toBeNull();
+  });
+
   test("a message opens in its group, and the box there does not take its place", async () => {
     const { user } = await open(groupPage(GROUP.id));
     await screen.findByText("Soup, and proven bread");

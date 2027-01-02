@@ -55,7 +55,10 @@ test("a fetch says who could not be reached, by what you call them", () => {
 });
 
 test("a fetch says how many messages it brought from others, when it knows what was there", () => {
-  const message = (key: string, mine = false) => ({ key, author: "a", mine, created: MONDAY, edited: false, text: "" });
+  const message = (key: string, mine = false) => ({
+    ...{ key, author: "a", mine, created: MONDAY, edited: false },
+    ...{ text: "", tags: [] },
+  });
   const groups = (...keys: string[]) => ({
     groups: [
       {

@@ -192,7 +192,7 @@ function* askingIn(list: readonly (OfferView | EventView)[], kind: "offer" | "ev
 function* messagesIn(groups: readonly GroupView[], handle: string | undefined): Generator<Candidate> {
   for (const { id, people, messages } of groups) {
     const names = new Map(people.map((p) => [p.publicKey, p.name]));
-    for (const { key, author, mine, created, text } of messages) {
+    for (const { key, author, mine, created, text, tags } of messages) {
       const name = mine ? handle : names.get(author);
       yield {
         result: {
@@ -206,7 +206,7 @@ function* messagesIn(groups: readonly GroupView[], handle: string | undefined): 
           group: id,
         },
         body: text,
-        tags: [],
+        tags,
       };
     }
   }

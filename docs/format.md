@@ -235,8 +235,9 @@ when their bytes are.
 
 Rules for writers:
 
-1. A post or a response whose type is `text/markdown` may have up to 8 `tag`
-   headers, each tag once. No other item has one.
+1. A post or a response whose type is `text/markdown`, and a message, may have up
+   to 8 `tag` headers, each tag once. A message that changes the title of its
+   group has none, and no other item has one.
 2. A tag is on the item its author put it on, and nowhere else. A response
    does not copy the tags of what it answers.
 3. An edit has the tags its author gives that version. It need not keep those
@@ -563,7 +564,7 @@ rules for a private item:
 
 1. It is inside a private item.
 2. It has at least one `to`.
-3. It has no `title`, `ref`, `file` or `tag`. A message answers nothing.
+3. It has no `title`, `ref` or `file`. A message answers nothing.
 4. There is one `member` for the author and one for each `to`, and for nobody
    else. Each is well formed. A reader ignores fields it does not know.
 5. The body is UTF-8.
@@ -593,8 +594,8 @@ Rules for readers:
 #### The title of a group
 
 A message changes the title of its group when it has one more header inside,
-`group-title`. In everything else it is a message as above, and its body is the
-title and nothing else.
+`group-title`. It has no `tag`. In everything else it is a message as above, and its
+body is the title and nothing else.
 
 ```
 nntp2: 1

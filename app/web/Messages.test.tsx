@@ -19,7 +19,7 @@ import {
   TUESDAY,
   newest,
 } from "./testing.tsx";
-import { groupPage } from "./usePage.ts";
+import { groupPage, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
 
@@ -103,6 +103,20 @@ describe("a group", () => {
     expect(within(theirs!).queryByRole("button")).toBeNull();
     expect(warned(), "the user wrote here before").toBe(0);
     expect(scrolled).toHaveBeenCalled();
+  });
+
+  test("a tag of a message is a link to its page, and the same word in code or with no tag is text", async () => {
+    const said = [
+      message(PHIL, "tagged", { text: "more on #bread, not `#bread`", tags: ["bread"] }),
+      message(PHIL, "plain", { text: "also #bread" }),
+    ];
+    await open([group("1", [person(PHIL, "phil")], said)], groupPage(CHAT.id));
+    await screen.findByText(/^also/);
+    const [tagged, plain] = messages();
+    const links = within(tagged!).getAllByRole("link");
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["#bread", tagPage("bread")]]);
+    expect(tagged!.querySelector("code")?.textContent).toBe("#bread");
+    expect(within(plain!).queryByRole("link")).toBeNull();
   });
 
   test("says whose name it is for someone you do not follow, and fills in the connection", async () => {

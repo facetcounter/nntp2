@@ -24,13 +24,14 @@ async function item(who: Identity, { text = "", ...fields }: Fields): Promise<It
   return readItem(raw, undefined, await encryptionOf(me));
 }
 
-const message = (who: Identity, id: string, text: string, created = at(1)): MessageView => ({
+const message = (who: Identity, id: string, text: string, created = at(1), tags: string[] = []): MessageView => ({
   key: `${who.publicKey}/${id.repeat(32)}/1`,
   author: who.publicKey,
   mine: who === me,
   created,
   edited: false,
   text,
+  tags,
 });
 
 const group = (...messages: MessageView[]): GroupView => ({
@@ -97,6 +98,16 @@ test("#bread matches the tag alone", async () => {
   assert.ok(await find({ text: "Hello", tags: ["oat", "bread"] }));
   assert.ok(!(await find({ text: "Hello", tags: ["breadmaking"] })));
   assert.ok(!(await find({ text: "bread" })));
+});
+
+test("#bread finds a message with the tag, and none that only has the word", () => {
+  const all = reading(
+    [],
+    group(message(phil, "a", "more on #bread", at(1), ["bread"]), message(me, "b", "older #bread", at(2))),
+  );
+  assert.deepEqual(lines(search(all, "#bread").results), ["more on #bread"]);
+  assert.deepEqual(lines(search(all, "more", { tag: "bread" }).results), ["more on #bread"]);
+  assert.equal(search(all, "#bread", { public: true }).found, 0);
 });
 
 test("capitals and accents do not count, and words are found in text without spaces", async () => {

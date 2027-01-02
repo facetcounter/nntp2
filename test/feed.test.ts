@@ -8,12 +8,14 @@ import {
   repliesUnder,
   tagsOf,
   type ThreadView,
+  messagesWithTag,
   withTag,
 } from "../src/feed.ts";
 import { type Item, REACTION_TYPE, readItem, writeItem } from "../src/item.ts";
 import { type Identity, newIdentity } from "../src/keys.ts";
 import type { Profile } from "../src/profile.ts";
 import { encryptionOf } from "../src/seal.ts";
+import type { GroupView, MessageView } from "../src/views.ts";
 
 const text = (s: string) => new TextEncoder().encode(s);
 
@@ -390,13 +392,17 @@ test("the feed of a tag has each thread whole in which the post or any reply has
   assert.deepEqual(posts(withTag(buildFeed([tagged, edit], me.publicKey, new Map()), "bread")), []);
 });
 
-/** What `tagsOf` gives for a feed of threads alone, short, after a check that each number is that of the tag's page. */
-function tagsIn(feed: Feed): string[] {
-  const tags = tagsOf(feed);
-  for (const { tag, threads, photos, offers, events } of tags) {
+/** What `tagsOf` gives for a feed, with its threads and people alone, short, after a check that each number is that of the tag's page. */
+function tagsIn(feed: Feed, groups: readonly GroupView[] = []): string[] {
+  const tags = tagsOf(feed, groups);
+  for (const { tag, threads, photos, offers, events, messages } of tags) {
     const page = withTag(feed, tag);
-    const shown = [page.threads, page.photos, page.offers, page.events].map((all) => all.length);
-    assert.deepEqual([threads, photos, offers, events], shown, tag);
+    const lists = [page.threads, page.photos, page.offers, page.events, messagesWithTag(groups, tag)];
+    assert.deepEqual(
+      [threads, photos, offers, events, messages],
+      lists.map((all) => all.length),
+      tag,
+    );
   }
   return tags.map(({ tag, threads, people }) => `${tag} ${threads} ${people}`);
 }
@@ -415,6 +421,28 @@ test("a tag counts each thread that has it anywhere once, and each person who us
   const answers = [await under(brian, post, "bread"), await under(phil, post, "bread")];
   assert.deepEqual(tagsIn(buildFeed([post, ...answers], me.publicKey, names)), ["bread 1 3"]);
   assert.deepEqual(tagsIn(buildFeed([plain], me.publicKey, names)), []);
+});
+
+test("a tag counts each message that has it in any group, with its author, as the page of the tag shows them", async () => {
+  const [me, brian, phil] = await Promise.all([newIdentity(), newIdentity(), newIdentity()]);
+  const message = (who: Identity, id: string, ...tags: string[]): MessageView => ({
+    ...{ key: `${who.publicKey}/${id.repeat(32)}/1`, author: who.publicKey, mine: who === me },
+    ...{ created: "2026-01-01T00:00:00Z", edited: false, text: "a message", tags },
+  });
+  const group = (id: string, ...messages: MessageView[]): GroupView => ({
+    ...{ id, people: [], reading: true, messages, warnings: [] },
+  });
+  const groups = [
+    group("1", message(me, "a", "bread", "rye"), message(brian, "b", "bread")),
+    group("2", message(phil, "c", "bread"), message(phil, "d")),
+  ];
+  const post = await item(me, { body: text("a post"), tags: ["bread", "oat"] });
+  const feed = buildFeed([post], me.publicKey, new Map());
+  assert.deepEqual(tagsIn(feed, groups), ["bread 1 3", "oat 1 1", "rye 0 1"]);
+  assert.deepEqual(
+    tagsOf(feed, groups).map(({ tag, messages }) => `${tag} ${messages}`),
+    ["bread 3", "oat 0", "rye 1"],
+  );
 });
 
 test("the tags are in order of their people, then of their threads, then of their characters", async () => {
@@ -498,10 +526,10 @@ test("a photo, an offer and an event each count for a tag as what they are, with
   const last = await item(phil, { body: text("a post"), tags: ["rye", "oat"] });
   const feed = buildFeed([picture, offer, event, reply, ...posts, more, last], me.publicKey, names);
   tagsIn(feed);
-  assert.deepEqual(tagsOf(feed), [
-    { tag: "rye", threads: 4, photos: 0, offers: 0, events: 0, people: 3 },
-    { tag: "bread", threads: 0, photos: 1, offers: 1, events: 1, people: 2 },
-    { tag: "oat", threads: 1, photos: 0, offers: 0, events: 0, people: 1 },
+  assert.deepEqual(tagsOf(feed, []), [
+    { tag: "rye", threads: 4, photos: 0, offers: 0, events: 0, messages: 0, people: 3 },
+    { tag: "bread", threads: 0, photos: 1, offers: 1, events: 1, messages: 0, people: 2 },
+    { tag: "oat", threads: 1, photos: 0, offers: 0, events: 0, messages: 0, people: 1 },
   ]);
   // With as many people, all kinds together say which is first.
   const alone = buildFeed(
@@ -510,7 +538,7 @@ test("a photo, an offer and an event each count for a tag as what they are, with
     names,
   );
   assert.deepEqual(
-    tagsOf(alone).map(({ tag }) => tag),
+    tagsOf(alone, []).map(({ tag }) => tag),
     ["bread", "a"],
   );
 });
