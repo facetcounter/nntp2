@@ -38,7 +38,7 @@ const all = (value: unknown): readonly Fields[] => (Array.isArray(value) ? value
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
 /** Backblaze refused the key, or does not let it do that. */
-class NotAllowed extends ConnectError {}
+export class NotAllowed extends ConnectError {}
 
 /**
  * A sign-in with `key`, which is made at the first call. `region` is refused when the account is in another one. Without
@@ -130,7 +130,8 @@ function accountOf(key: S3Key, region?: string) {
     const missing = may === undefined ? [] : NEEDS.filter((one) => !may.includes(one));
     if (missing.length > 0) {
       throw new ConnectError(
-        `that key at Backblaze may not do all that this needs: ${missing.join(", ")}. The master key may.`,
+        `that key at Backblaze may not do all that this needs: ${missing.join(", ")}. The master key may, ` +
+          'and so may a key that is made as the README says under "Hosting content for guests".',
       );
     }
     return `the Backblaze account ${accountId}`;

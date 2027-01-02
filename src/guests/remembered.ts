@@ -29,20 +29,19 @@ export interface RememberedBucket {
 /** What tells one bucket from another. */
 export const bucketKey = ({ host, bucket }: GuestBucket): string => `${host}/${bucket}`;
 
-const isProfileAt = (host: string, signIn: unknown): signIn is string =>
-  host === "aws" && typeof signIn === "string" && profileOf(signIn) !== undefined;
+const isProfile = (signIn: unknown): signIn is string => typeof signIn === "string" && profileOf(signIn) !== undefined;
 const isTime = (given: unknown): given is string =>
   typeof given === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(given) && !Number.isNaN(Date.parse(given));
 const isObject = (given: unknown): given is Record<string, unknown> => typeof given === "object" && given !== null;
 
-/** The value to keep. Only what is named here goes in it, and no sign-in but a profile at Amazon. */
+/** The value to keep. Only what is named here goes in it, and no sign-in but the name of a profile. */
 export function bucketsText(buckets: readonly RememberedBucket[]): string {
   return JSON.stringify(
     buckets.map(({ at: { host, bucket, region }, signIn, asked, guests }) => ({
       host,
       bucket,
       region,
-      ...(isProfileAt(host, signIn) ? { signIn } : {}),
+      ...(isProfile(signIn) ? { signIn } : {}),
       asked,
       guests: guests.map(({ folder, label, made }) => ({ folder, label, made })),
     })),
@@ -68,7 +67,7 @@ function bucketFrom(given: unknown): RememberedBucket | undefined {
   if (!hasRegion && (host === "aws" || region !== undefined)) return undefined;
   return {
     at: { host, bucket, ...(hasRegion ? { region } : {}) },
-    ...(isProfileAt(host, signIn) ? { signIn } : {}),
+    ...(isProfile(signIn) ? { signIn } : {}),
     ...(isTime(asked) ? { asked } : {}),
     guests: firstOfEach(wellFormed(guests, guestFrom), ({ folder }) => folder),
   };

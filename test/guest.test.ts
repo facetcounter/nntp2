@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { afterEach, beforeEach, test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 // First: it stands in for the network.
 import { ADMIN, B2_REGION, FOUND, hosts, namesIn, put, REGION, reset, SHORT } from "./guesthosts.ts";
 
@@ -337,6 +337,82 @@ test(
   },
 );
 
+/** What Amazon's tool prints for a profile with this key. */
+const prints = (keyId: string, secret: string, token?: string) =>
+  `echo '${JSON.stringify({ Version: 1, AccessKeyId: keyId, SecretAccessKey: secret, SessionToken: token })}'`;
+
+test(
+  "a profile with a Backblaze key signs in at Backblaze in every verb, and only its name is remembered",
+  notOnWindows("the stand-in for the tool is a shell script"),
+  async () => {
+    const phil = pathsFor(await setUpUser("philLapsley"));
+    const signIn = "aws-profile:b2";
+    const given = { host: "backblaze", bucket: BUCKET, signIn };
+    const log = tool(prints(ADMIN.keyId, ADMIN.secret));
+    const found = await run(bucketList, { host: "backblaze", signIn }, phil);
+    assert.deepEqual(found.buckets, [{ bucket: BUCKET, region: B2_REGION }]);
+    const { folder } = await create({ ...given, label: "brian" }, phil);
+    const listed = (await run(guestList, given, phil)) as Guests;
+    assert.deepEqual(listed.guests, [{ folder, label: "brian", publicKeys: [] }]);
+    put(BUCKET, `guests/${folder}/${KEY_A}/index.txt`);
+    await run(guestStop, { ...given, folder }, phil);
+    await run(guestRemove, { ...given, folder, confirm: true }, phil);
+    assert.deepEqual(namesIn(BUCKET), ["his.txt"]);
+    assert.equal(log().match(/\[b2\]/g)?.length, 5);
+    assert.equal((await known(phil))[0]?.signIn, signIn);
+    assert.doesNotMatch(JSON.stringify(await preferencesOf(phil)), FOUND);
+  },
+);
+
+test(
+  "a profile with a key for the other host is refused with the reason, and Backblaze is not sent one of Amazon",
+  notOnWindows("the stand-in for the tool is a shell script"),
+  async () => {
+    const signIn = "aws-profile:work";
+    const b2 = { host: "backblaze", signIn };
+    const aws = { host: "aws", signIn };
+    const fetched = mock.method(globalThis, "fetch");
+    const hosted = () => fetched.mock.calls.map(({ arguments: [to] }) => new URL(to as URL).hostname);
+    for (const [script, message] of [
+      [prints("AKIAIOSFODNN7EXAMPLE", ADMIN.secret), /profile work .* for Amazon, and not for Backblaze B2\. Nothing/],
+      [prints("ASIAIOSFODNN7EXAMPLE", ADMIN.secret, SHORT.token), /for Amazon, and not for Backblaze B2\. Nothing/],
+      [prints(SHORT.keyId, SHORT.secret, SHORT.token), /for a short time, and Backblaze B2 needs one that lasts/],
+      ["exit 255", /gave no key for the profile work\. Put .* with "aws configure --profile work"/],
+    ] as const) {
+      tool(script);
+      await refused(run(bucketList, b2), message);
+      await refused(create({ ...b2, bucket: BUCKET, label: "brian" }), message);
+    }
+    assert.deepEqual(hosted(), []);
+
+    const hint = /could not sign in to .* does not say which host its key is for/;
+    // As Backblaze gives one.
+    tool(prints("0012345678901230000000001", "Recognise-Me"));
+    await refused(run(bucketList, aws), /It can be one for another host, such as Backblaze B2, and not for Amazon S3/);
+    await refused(run(guestList, { ...aws, bucket: BUCKET, region: REGION }), hint);
+    assert.ok(hosted().every((name) => name.endsWith(".amazonaws.com")));
+    fetched.mock.resetCalls();
+    await refused(run(bucketList, b2), /It can be one for another host, such as Amazon S3, and not for Backblaze B2/);
+    assert.ok(hosted().every((name) => name.endsWith(".backblazeb2.com")));
+
+    // One that is surely of Amazon, or was pasted, or a host that is not there, has no such hint.
+    const bare = (e: Error) => e instanceof Refused && !hint.test(e.message) && !FOUND.test(e.message);
+    tool(prints("AKIAIOSFODNN7EXAMPLE", "Recognise-Me"));
+    await assert.rejects(run(bucketList, aws), bare);
+    await assert.rejects(run(bucketList, { ...aws, signIn: undefined, ...ADMIN, secret: "x" }), bare);
+    tool(prints("0012345678901230000000001", "Recognise-Me"));
+    fetched.mock.mockImplementation(() => Promise.reject(new Error("no network")));
+    mock.timers.enable({ apis: ["setTimeout"] });
+    const waiting = Promise.all([aws, b2].map((given) => assert.rejects(run(bucketList, given), bare)));
+    const ticks = setInterval(() => mock.timers.tick(60_000), 5);
+    await waiting.finally(() => {
+      clearInterval(ticks);
+      mock.timers.reset();
+      fetched.mock.restore();
+    });
+  },
+);
+
 test("the own place is the bucket when none is named, and its owner's line is in the code", async () => {
   const phil = pathsFor();
   const location = `files+https://${BUCKET}.s3.${REGION}.amazonaws.com/`;
@@ -426,7 +502,8 @@ test("the list of buckets takes a host and one sign-in, and never the user's own
     { host: "aws" },
     { host: "aws", ...ADMIN, bucket: BUCKET },
     { host: "aws", ...ADMIN, signIn: "aws-profile:x" },
-    { host: "backblaze", signIn: "aws-profile:x" },
+    { host: "backblaze", ...ADMIN, signIn: "aws-profile:x" },
+    { host: "backblaze", signIn: "Recognise-Me" },
     { host: "aws", signIn: "Recognise-Me" },
   ]) {
     assert.throws(
@@ -453,8 +530,9 @@ test("the remembered buckets read back the same, without what is not well formed
     { at: b2, guests: [] },
   ];
   assert.deepEqual(bucketsIn(bucketsText(both)), both);
-  // Only Amazon has profiles.
-  assert.deepEqual(bucketsIn(bucketsText([{ at: b2, signIn, guests: [] }])), [{ at: b2, guests: [] }]);
+  // A profile can hold a key for Backblaze too.
+  assert.deepEqual(bucketsIn(bucketsText([{ at: b2, signIn, guests: [] }])), [{ at: b2, signIn, guests: [] }]);
+  assert.deepEqual(bucketsIn(bucketsText([{ at: b2, signIn: ADMIN.secret, guests: [] }])), [{ at: b2, guests: [] }]);
   // Whatever is handed over with it, and a key in the place of a profile.
   const keys = { ...ADMIN, code: "recognise-me-code" };
   const text = bucketsText([
@@ -626,6 +704,32 @@ test("a key id of Amazon is no label for a guest, and another word with capitals
   }
   for (const label of ["Brian", "AKIA", KEY_ID.slice(0, -1), `${KEY_ID}X`, KEY_ID.toLowerCase()]) {
     assert.equal(guestCreate.input({ ...AWS, label }).label, label);
+  }
+});
+
+test("a pasted key of Amazon is refused at Backblaze in every verb, and nothing is sent", async () => {
+  const fetched = mock.method(globalThis, "fetch");
+  const message = /^that is a key for Amazon, and not for Backblaze B2\. Nothing was sent to Backblaze\. Paste/;
+  const verbs = [
+    [bucketList, {}],
+    [guestCreate, { bucket: BUCKET, label: "brian" }],
+    [guestList, { bucket: BUCKET }],
+    [guestStop, { bucket: BUCKET, folder: FOLDER }],
+    [guestRemove, { bucket: BUCKET, folder: FOLDER, confirm: true }],
+    [guestCode, { bucket: BUCKET, folder: FOLDER }],
+  ] as unknown as [Verb<unknown, unknown>, object][];
+  try {
+    for (const keyId of [KEY_ID, KEY_ID.replace("AKIA", "ASIA")]) {
+      for (const [verb, more] of verbs) {
+        await refused(run(verb, { host: "backblaze", ...ADMIN, keyId, ...more }), message);
+      }
+    }
+    assert.equal(fetched.mock.callCount(), 0);
+    // At Amazon it is tried.
+    await refused(run(bucketList, { host: "aws", ...ADMIN, keyId: KEY_ID }), /could not sign in to Amazon/);
+    assert.ok(fetched.mock.callCount() > 0);
+  } finally {
+    fetched.mock.restore();
   }
 });
 
@@ -834,10 +938,6 @@ test("what is wrong in the input is refused before anyone is asked, and is not r
   assert.throws(
     () => guestCreate.input({ host: "backblaze", bucket: "phils", commands: true, label: "x" }),
     /for aws alone/,
-  );
-  assert.throws(
-    () => guestList.input({ ...B2, signIn: "aws-profile:x", keyId: undefined, secret: undefined }),
-    Refused,
   );
   assert.equal(guestStop.input({ ...AWS, folder: `guests/${FOLDER}/` }).folder, FOLDER);
   assert.ok(new NotFound("x") instanceof Refused);

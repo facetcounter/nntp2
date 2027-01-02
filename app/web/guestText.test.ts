@@ -9,6 +9,7 @@ const B2 = { host: "backblaze", bucket: "phils" } as const;
 test.each([
   [{ at: AWS, signIn: "aws-profile:work" }, 2, "Amazon S3, eu-west-1, profile work, 2 guests"],
   [{ at: AWS }, 1, "Amazon S3, eu-west-1, a pasted key, 1 guest"],
+  [{ at: B2, signIn: "aws-profile:b2" }, 2, "Backblaze B2, profile b2, 2 guests"],
   [{ at: B2 }, 0, "Backblaze B2, a pasted key, 0 guests"],
   [{ at: B2 }, undefined, "Backblaze B2, a pasted key, guests not known yet"],
 ])("a bucket says its host, its region, its sign-in and its guests", (bucket, count, text) => {
