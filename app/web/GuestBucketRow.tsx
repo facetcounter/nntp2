@@ -227,8 +227,9 @@ export function KeyBoxes(props: {
           </>
         ) : (
           <>
-            Your master key will do, or one with writeKeys, deleteKeys, listKeys, listBuckets, listFiles and
-            deleteFiles. Both are on <PageThatMakes href="https://secure.backblaze.com/app_keys.htm" />
+            Your master key will do, which is made on <PageThatMakes href="https://secure.backblaze.com/app_keys.htm" />
+            . So will a key with writeKeys, deleteKeys, listKeys, listBuckets, listFiles and deleteFiles, which the
+            README says how to make.
           </>
         )}
       </Hint>
