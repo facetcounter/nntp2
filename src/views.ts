@@ -2,7 +2,7 @@
  * What the tool reports about a user and their connections. Types only, with no
  * Node code, so the local app's front end can share them.
  */
-import type { GuestHostName } from "./guests/hosts.ts";
+import type { GuestBucket } from "./guests/hosts.ts";
 import type { Fetched } from "./memory.ts";
 import type { Connection, Profile, Trust } from "./profile.ts";
 import type { Shell } from "./shell.ts";
@@ -71,8 +71,8 @@ export interface Destination {
    * known. `sharedPlaceNote` in `src/placecode.ts` says what it means for the user.
    */
   readonly sharedBy?: string;
-  /** There when it is a bucket of the user's own that they can let others publish in: what the verbs of `guest` call its host. */
-  readonly shareableAt?: GuestHostName;
+  /** There when it is a bucket of the user's own that they can let others publish in, as the verbs of `guest` name it. */
+  readonly shareable?: GuestBucket;
 }
 
 /**
@@ -135,6 +135,21 @@ export interface JoinedRepository extends Status, ConnectSteps {
   readonly by?: string;
   /** Set when the user published there already, so that only the sign-in changed, and nothing was signed. */
   readonly renewed?: true;
+}
+
+/** A bucket in an account of the user's. */
+export interface BucketView {
+  readonly bucket: string;
+  /** Absent when the host did not say. */
+  readonly region?: string;
+}
+
+/** What `bucket list` gives. */
+export interface Buckets {
+  /** Who is signed in at the host. */
+  readonly who: string;
+  /** Absent when the sign-in may not list them. */
+  readonly buckets?: readonly BucketView[];
 }
 
 /** Lines for Amazon's own tool, in place of doing what they do. Nobody was asked anything. */

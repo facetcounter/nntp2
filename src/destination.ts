@@ -98,7 +98,7 @@ function siteDestination(location: string, target: SiteSettings): Destination {
 function staticDestination(location: string, target: TargetSettings | undefined): Destination {
   if (target !== undefined && isSite(target)) return siteDestination(location, target);
   const profile = target?.kind === "s3" ? profileOf(target.signIn) : undefined;
-  const shareableAt = target?.kind === "s3" && target.sharedBy === undefined ? guestHostAt(target.endpoint) : undefined;
+  const host = target?.kind === "s3" && target.sharedBy === undefined ? guestHostAt(target.endpoint) : undefined;
   const signIn = target?.kind === "s3" ? "key" : target?.kind === "sftp" ? "ssh" : "none";
   return {
     name: hostOf(location),
@@ -115,7 +115,9 @@ function staticDestination(location: string, target: TargetSettings | undefined)
     signsInWith: profile === undefined ? SIGNS_IN[signIn] : `the profile ${profile} of Amazon's command-line tool`,
     ...(target?.kind === "s3" && profile === undefined ? { signInOf: { name: target.signIn } } : {}),
     ...(target?.kind === "s3" && target.sharedBy !== undefined ? { sharedBy: target.sharedBy } : {}),
-    ...(shareableAt === undefined ? {} : { shareableAt }),
+    ...(target?.kind === "s3" && host !== undefined
+      ? { shareable: { host, bucket: target.bucket, region: target.region } }
+      : {}),
   };
 }
 

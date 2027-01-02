@@ -13,6 +13,16 @@ export const GUEST_HOST_NAMES: Readonly<Record<GuestHostName, string>> = {
   backblaze: "Backblaze B2",
 };
 
+/** A bucket that guests publish in. At Amazon it always has its region. Backblaze says it at a sign-in. */
+export interface GuestBucket {
+  readonly host: GuestHostName;
+  readonly bucket: string;
+  readonly region?: string;
+}
+
+/** What the name of a bucket can be, at both hosts. */
+export const BUCKET_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
 /** The one that a bucket at `endpoint` is at, or undefined for any other host. */
 export function guestHostAt(endpoint: string): GuestHostName | undefined {
   const { hostname } = new URL(endpoint);

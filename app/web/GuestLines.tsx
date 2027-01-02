@@ -1,6 +1,8 @@
 /** Looking after guests at Amazon with no sign-in given to nntp2: the lines for Amazon's own tool, which the user runs themselves. */
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Shell } from "../../src/shell.ts";
+import type { GuestBucket } from "../../src/guests/hosts.ts";
+import { BucketBox, RegionBox } from "./BucketFields.tsx";
 import { moveFocus } from "./focus.ts";
 import { LabelBox } from "./LabelBox.tsx";
 import type { LinesRequest } from "./queries.ts";
@@ -26,30 +28,42 @@ const ACTIONS: readonly (readonly [Action, string])[] = [
   ["remove", "Remove files"],
 ];
 
-const NOTHING = { label: "", folder: "", key: "", sizes: false };
+const NOTHING = { bucket: "", region: "", label: "", folder: "", key: "", sizes: false };
 
 /** The request for what was filled in. Only what belongs to `action` is in it. */
 function requestFor(action: Action, typed: typeof NOTHING, inCloudShell: boolean): LinesRequest {
   const [label, folder, key] = [typed.label.trim(), typed.folder.trim(), typed.key.trim()];
-  const shell = inCloudShell ? ({ shell: "sh" } as const) : {};
+  const common = {
+    bucket: typed.bucket.trim(),
+    region: typed.region.trim(),
+    ...(inCloudShell ? ({ shell: "sh" } as const) : {}),
+  };
   switch (action) {
     case "create":
-      return { action, given: { ...shell, label, ...(folder === "" ? {} : { folder }) } };
+      return { action, given: { ...common, label, ...(folder === "" ? {} : { folder }) } };
     case "list":
-      return { action, given: { ...shell, sizes: typed.sizes } };
+      return { action, given: { ...common, sizes: typed.sizes } };
     case "stop":
-      return { action, given: { ...shell, folder } };
+      return { action, given: { ...common, folder } };
     case "remove":
-      return { action, given: { ...shell, folder, ...(key === "" ? {} : { key }) } };
+      return { action, given: { ...common, folder, ...(key === "" ? {} : { key }) } };
   }
 }
 
-/** `shell` is that of this computer. CloudShell, in Amazon's pages, takes the lines of the other one. */
-export function GuestLines({ shell, onBack }: { shell: Shell; onBack: () => void }) {
+/** The bucket is typed, because nobody is asked for a list. `shell` is that of this computer. CloudShell, in Amazon's pages, takes the lines of the other one. */
+export function GuestLines(props: {
+  shell: Shell;
+  /** The bucket to begin with. */
+  at: GuestBucket | undefined;
+  /** Gets the bucket that the lines are for. */
+  onUsed: (at: GuestBucket) => void;
+  onBack: () => void;
+}) {
+  const { shell, at, onUsed, onBack } = props;
   const lines = useLines();
   const { shown, asking, code, isWriting, isTrying } = lines;
   const [action, setAction] = useState<Action>("create");
-  const [typed, setTyped] = useState(NOTHING);
+  const [typed, setTyped] = useState({ ...NOTHING, bucket: at?.bucket ?? "", region: at?.region ?? "" });
   const [inCloudShell, setInCloudShell] = useState(false);
   const top = useRef<HTMLParagraphElement>(null);
   const step = code !== undefined ? "code" : shown !== undefined ? "lines" : "form";
@@ -102,9 +116,20 @@ export function GuestLines({ shell, onBack }: { shell: Shell; onBack: () => void
           aria-label="Commands to copy"
           onSubmit={(e) => {
             e.preventDefault();
-            void lines.write(requestFor(action, typed, inCloudShell));
+            const request = requestFor(action, typed, inCloudShell);
+            const { bucket, region } = request.given;
+            void lines.write(request).then((works) => {
+              if (works) onUsed({ host: "aws", bucket, ...(region === undefined ? {} : { region }) });
+            });
           }}
         >
+          <BucketBox value={typed.bucket} onChange={(bucket) => setTyped({ ...typed, bucket })} readOnly={isWriting} />
+          <RegionBox
+            host="aws"
+            value={typed.region}
+            onChange={(region) => setTyped({ ...typed, region })}
+            readOnly={isWriting}
+          />
           <Choices legend="What do you want to do?" one>
             {ACTIONS.map(([of, words]) => (
               <Choice key={of} chosen={action === of} onChange={() => setAction(of)} disabled={isWriting}>

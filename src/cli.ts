@@ -76,6 +76,7 @@ import { fileGet, fileRemove } from "./verbs/file.ts";
 import { NO_ADDRESS } from "./ghosts.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./verbs/ghost.ts";
 import { groupList, groupPull, groupResume, groupSet, groupStop } from "./verbs/group.ts";
+import { bucketList } from "./verbs/bucket.ts";
 import { guestCode, guestCreate, guestList, guestRemove, guestStop } from "./verbs/guest.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./verbs/item.ts";
@@ -1138,7 +1139,7 @@ async function confirmUpdate(yes: boolean, json: boolean): Promise<{ commit: str
   return undefined;
 }
 
-/** What each verb of the one who shares a place takes, beside its own. */
+/** What each verb of someone who hosts guests takes, beside its own. */
 const GUEST_OPTIONS = {
   bucket: { type: "string" },
   region: { type: "string" },
@@ -1162,7 +1163,9 @@ async function guestInput(
   if (signIn !== undefined || given.commands === true) return { ...given, ...(signIn === undefined ? {} : { signIn }) };
   check(verb, { ...given, keyId: "-", secret: "-" });
   if (process.stdin.isTTY)
-    say("Give a key that may make and delete keys in your account. It is used once, and not kept.");
+    say(
+      `Give a key of your account${verb === bucketList ? "" : " that may make and delete keys"}. It is used once, and not kept.`,
+    );
   const [keyId, secret] = await secretLines(["Key id", "Secret"], json);
   return { ...given, keyId, secret };
 }
@@ -1548,6 +1551,19 @@ const COMMANDS: readonly Command[] = [
     usage: `${GUEST_HOST} <folder> [--bucket <b> --region <r>]`,
     read: (given, json) => guestInput(guestCode, given, json),
     print: sayCode,
+  }),
+  command(bucketList, {
+    does: "list the buckets in your account, where you could host guests. It asks for a key of your account, and keeps none",
+    args: ["host"],
+    options: { "sign-in": { type: "string" } },
+    usage: `${GUEST_HOST} [--sign-in aws-profile:<profile>]`,
+    read: (given, json) => guestInput(bucketList, given, json),
+    print({ who, buckets }) {
+      say(`In ${who}:`);
+      if (buckets === undefined) say("That sign-in may not list the buckets. Look in the pages of the host.");
+      else if (buckets.length === 0) say("There are no buckets.");
+      for (const { bucket, region } of buckets ?? []) say(`${bucket}${region === undefined ? "" : `  ${region}`}`);
+    },
   }),
   command(repositoryDiscard, {
     does: "put your content back to what you last published",

@@ -46,13 +46,13 @@ does is in "The local app" in the [README](../../../README.md).
    in a request. A user with an existing key copies the file into place,
    and the app tells them how. `test/server.test.ts` checks every status
    response for the secret. A token for a git host or a key for a bucket is
-   another thing, a sign-in. Outside `guest`, only `POST /api/sign-in/set` and
+   another thing, a sign-in. Outside `guest` and `bucket list`, only `POST /api/sign-in/set` and
    `POST /api/repository/connect` take one, or the first the path of a key file,
    and `POST /api/repository/join` one in a code for a place,
    by the same rules, and all refuse the user's own secret, before it is sent
    to any host. No route gives any part of one back, also not
    in an error: take it out of whatever a host says, because a host can repeat
-   what it was sent. The five routes of `guest` take a sign-in by these rules too,
+   what it was sent. The five routes of `guest` and `POST /api/bucket/list` take a sign-in by these rules too,
    and keep none. Two of them, `guest/create` and `guest/code`, give a code, which
    has the key of a guest in it and never the sign-in of the one who shares.
    `test/guest.test.ts` checks them. `test/signin.test.ts`, `test/connect.test.ts` and
@@ -60,12 +60,14 @@ does is in "The local app" in the [README](../../../README.md).
    Ask for one only with `SignIn` in `app/web/SignIn.tsx` or with
    `ConnectPlace` in `app/web/ConnectPlace.tsx`, or for a code `CodePlace.tsx`, and send it only with
    `useKeepSignIn`, `useConnectAccount` or `useJoinPlace`, which have the query library forget
-   it. The sign-in of someone who shares their place is asked for in `SharePlace.tsx`, and the
+   it. The sign-in of someone who hosts guests is asked for in `SharePlace.tsx`, and the
    key of a guest in `GuestLines.tsx`. Send both with `useGuestVerbs` or `useGuestLines`, which
    forget the code that comes back too. `useGuests` alone holds that sign-in and a new code, in
    the state of an open panel, so that closing it forgets them. Never put either in the
    query cache, the browser's storage or the private memory: that sign-in may do anything in
-   the user's account.
+   the user's account. The memory keeps only which bucket it was, and the name of a profile
+   of Amazon's tool, through `rememberedText` in `src/guests/remembered.ts`, which writes
+   nothing else.
 4. Vite serves only the directories in `server.fs.allow` in
    `app/server.ts`. Never add the repository's root: `me/`, with the key
    file, is under it. Vite's own list of refused names covers `*.key`, but

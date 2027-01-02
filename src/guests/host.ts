@@ -5,6 +5,7 @@
  */
 import type { PlaceCode } from "../placecode.ts";
 import type { Listed, S3Key } from "../targets/s3.ts";
+import type { BucketView } from "../views.ts";
 
 /** Where every guest is in a bucket. */
 export const GUESTS = "guests/";
@@ -40,6 +41,14 @@ export interface GuestFile extends Listed {
 
 /** All of a code but the key, and whose bucket it is. */
 export type GuestPlace = Omit<PlaceCode, "keyId" | "secret" | "by">;
+
+/** What a host says of an account before a bucket is chosen. */
+export interface GuestAccount {
+  /** Asks the host who is signed in. Throws when nobody is. */
+  who(): Promise<string>;
+  /** The buckets that the sign-in can list, or undefined when it may not list them. */
+  buckets(): Promise<readonly BucketView[] | undefined>;
+}
 
 export interface GuestHost {
   /** Asks the host who is signed in. Throws when nobody is. */

@@ -1,6 +1,7 @@
 /** Every verb: the whole of what nntp2 does for a user. */
 import { answerCreate, answerRemove } from "./answer.ts";
 import { appCheck, appShow, appUpdate } from "./app.ts";
+import { bucketList } from "./bucket.ts";
 import {
   connectionCreate,
   connectionEdit,
@@ -71,6 +72,7 @@ export const VERBS: readonly Verb[] = [
   guestStop,
   guestRemove,
   guestCode,
+  bucketList,
   signInSet,
   signInList,
   signInFind,

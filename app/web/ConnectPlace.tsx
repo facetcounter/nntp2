@@ -1,13 +1,7 @@
 /** The answer of each host where nntp2 makes a bucket in the user's account, as the first step of setting up and a move ask for it. */
-import { useId, useRef, useState } from "react";
-import {
-  ABOUT_HOST,
-  CONNECT_HOSTS,
-  type ConnectHost,
-  isConnectHost,
-  REGION,
-  unusedNote,
-} from "../../src/connect/hosts.ts";
+import { useRef, useState } from "react";
+import { ABOUT_HOST, CONNECT_HOSTS, type ConnectHost, isConnectHost, unusedNote } from "../../src/connect/hosts.ts";
+import { RegionBox } from "./BucketFields.tsx";
 import type { ConnectRequest } from "./api.ts";
 import { moveFocus } from "./focus.ts";
 import { useConnectAccount, useConnectSteps, useFindSignIns, useSignIns, useUnusedBuckets } from "./queries.ts";
@@ -19,7 +13,6 @@ import { Button } from "./ui/Button.tsx";
 import { Choice, Choices } from "./ui/Choices.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
-import { Field } from "./ui/Field.tsx";
 import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
 
@@ -66,7 +59,6 @@ export function ConnectPlace(props: {
   const steps = useConnectSteps(started, isPending);
   const form = useRef<HTMLFormElement>(null);
   const box = useRef<HTMLInputElement>(null);
-  const regions = useId();
 
   const isToken = about.signsInWith === "token";
   // A token is kept nowhere, so there is none to choose.
@@ -187,26 +179,7 @@ export function ConnectPlace(props: {
             </Hint>
           </>
         )}
-        <Field label="Region">
-          {(control) => (
-            <input
-              {...control}
-              list={regions}
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-              placeholder={about.regions[0]}
-              pattern={REGION.source.slice(1, -1)}
-              title="The short name of the region, in small letters, digits and hyphens"
-              readOnly={isPending}
-              required
-            />
-          )}
-        </Field>
-        <datalist id={regions}>
-          {about.regions.map((one) => (
-            <option key={one} value={one} />
-          ))}
-        </datalist>
+        <RegionBox host={host} value={region} onChange={setRegion} readOnly={isPending} />
         <Hint>
           Where the bucket is. One near you, or near those who read you, is the fastest. It may be one not listed.
         </Hint>

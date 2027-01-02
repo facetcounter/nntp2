@@ -13,11 +13,23 @@ import { shellHere } from "../files.ts";
 import { type AwsBucket, awsGuests, createLines, listLines, removeLines, stopLines } from "../guests/aws.ts";
 import { backblazeGuests } from "../guests/backblaze.ts";
 import { FOLDER, type GuestFile, type GuestHost, type GuestPlace, GUESTS, LABEL, under } from "../guests/host.ts";
-import { GUEST_HOST_NAMES, GUEST_HOSTS, guestHostAt, type GuestHostName, isGuestHost } from "../guests/hosts.ts";
+import {
+  BUCKET_NAME,
+  GUEST_HOST_NAMES,
+  GUEST_HOSTS,
+  type GuestBucket,
+  guestHostAt,
+  type GuestHostName,
+  isGuestHost,
+} from "../guests/hosts.ts";
+import { GUEST_BUCKET, rememberedIn } from "../guests/remembered.ts";
 import { INDEX } from "../indexfile.ts";
-import { PUBLIC_KEY } from "../keys.ts";
+import { type Identity, PUBLIC_KEY } from "../keys.ts";
+import { preferenceIn } from "../memory.ts";
+import { readOwnMemory } from "../own/memory.ts";
 import { targetSettings } from "../own/target.ts";
 import { BadCode, writePlaceCode } from "../placecode.ts";
+import { encryptionOf } from "../seal.ts";
 import type { Shell } from "../shell.ts";
 import { keyFromTool } from "../signins.ts";
 import { filesAt, isStatic } from "../staticaddress.ts";
@@ -27,10 +39,11 @@ import { BadTarget, profileOf } from "../targets/target.ts";
 import type { GuestCode, GuestCommands, GuestQuestion, Guests, GuestView } from "../views.ts";
 import { field, flagField, onlyFields, trimmedField } from "./input.ts";
 import { refuseOwnKey, valueField } from "./signin.ts";
-import { defineVerb, NotFound, type Paths, Refused, refusing, statusOf } from "./verb.ts";
+import { defineVerb, identityOf, NotFound, type Paths, Refused, refusing, statusOf } from "./verb.ts";
 
 /** How the one who shares signs in: with a profile of Amazon's tool or what they pasted. Or not at all, for lines to copy. */
-type Given = { readonly signIn: string } | { readonly key: S3Key } | { readonly shell: Shell };
+type Given = SignedIn | { readonly shell: Shell };
+export type SignedIn = { readonly signIn: string } | { readonly key: S3Key };
 
 interface Request {
   readonly host: GuestHostName;
@@ -39,12 +52,18 @@ interface Request {
   readonly given: Given;
 }
 
+/** The host, which each of these takes, and `bucket list` too. */
+export function hostField(input: unknown): GuestHostName {
+  const host = trimmedField(input, "host") ?? "";
+  if (!isGuestHost(host)) throw new Refused(`guests can be hosted at ${GUEST_HOSTS.join(" and ")}, and nowhere else`);
+  return host;
+}
+
 /** The host and the bucket, which every one of these takes. */
 function bucketFields(input: unknown): Pick<Request, "host" | "bucket" | "region"> {
-  const host = trimmedField(input, "host") ?? "";
-  if (!isGuestHost(host)) throw new Refused(`a place can be shared at ${GUEST_HOSTS.join(" and ")}, and nowhere else`);
+  const host = hostField(input);
   const [bucket, region] = [trimmedField(input, "bucket"), trimmedField(input, "region")];
-  if (bucket !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(bucket)) {
+  if (bucket !== undefined && !BUCKET_NAME.test(bucket)) {
     throw new Refused("that is not the name of a bucket");
   }
   // It goes in the address that the sign-in is sent to.
@@ -65,26 +84,32 @@ const keyFields = (input: unknown): S3Key => ({
 function requestFrom(input: unknown, ...own: string[]): Request {
   onlyFields(input, "host", "bucket", "region", "signIn", "keyId", "secret", "commands", "shell", ...own);
   const where = bucketFields(input);
-  const signIn = trimmedField(input, "signIn");
-  const isPasted = field(input, "keyId") !== undefined || field(input, "secret") !== undefined;
   if (flagField(input, "commands")) {
     if (where.host !== "aws") throw new Refused(`there are commands to copy for aws alone, and not for ${where.host}`);
-    if (signIn !== undefined || isPasted) throw new Refused("the commands to copy take no sign-in. Give none.");
+    if (["signIn", "keyId", "secret"].some((name) => field(input, name) !== undefined))
+      throw new Refused("the commands to copy take no sign-in. Give none.");
     const shell = trimmedField(input, "shell") ?? shellHere();
     if (shell !== "sh" && shell !== "powershell") throw new Refused('"shell" must be sh or powershell');
     return { ...where, given: { shell } };
   }
   if (field(input, "shell") !== undefined) throw new Refused('"shell" is for the commands to copy alone');
-  if (signIn === undefined) return { ...where, given: { key: keyFields(input) } };
-  if (isPasted) throw new Refused("give a profile or a key, and not both");
+  return { ...where, given: signInFields(input, where.host) };
+}
+
+/** The sign-in: a profile of Amazon's tool, or a key. */
+export function signInFields(input: unknown, host: GuestHostName): SignedIn {
+  const signIn = trimmedField(input, "signIn");
+  if (signIn === undefined) return { key: keyFields(input) };
+  if (field(input, "keyId") !== undefined || field(input, "secret") !== undefined)
+    throw new Refused("give a profile or a key, and not both");
   // Not repeated in the message: it can be a secret in the wrong place.
-  if (where.host !== "aws" || profileOf(signIn) === undefined) {
+  if (host !== "aws" || profileOf(signIn) === undefined) {
     throw new Refused(
       '"signIn" must be aws-profile:<profile>, a profile of Amazon\'s command-line tool, and is for aws alone. ' +
         "Or give a key, which is used once and not kept.",
     );
   }
-  return { ...where, given: { signIn } };
+  return { signIn };
 }
 
 /** The folder, as `guest list` gives it, or as it is in the bucket. */
@@ -94,18 +119,37 @@ function folderField(input: unknown): string {
   return folder;
 }
 
-/** The bucket that a request is about: the one it names, or that of the user's own place. */
+/** The bucket at `host` that the user hosted guests in last from the app, as their private memory has it. */
+async function rememberedAt(paths: Paths, host: GuestHostName): Promise<GuestBucket | undefined> {
+  let identity: Identity;
+  try {
+    identity = await identityOf(paths);
+  } catch (e) {
+    if (e instanceof Refused) return undefined;
+    throw e;
+  }
+  const { parts } = await readOwnMemory(paths.meDir, identity.publicKey, await encryptionOf(identity));
+  const at = rememberedIn(preferenceIn(parts, GUEST_BUCKET))?.at;
+  return at?.host === host ? at : undefined;
+}
+
+/** The bucket that a request is about: the one it names, or that of the user's own place, or else the remembered one. */
 async function bucketOf(paths: Paths, { host, bucket, region }: Omit<Request, "given">) {
   if (bucket !== undefined) return { bucket, region };
   const { location } = await statusOf(paths);
   const settings = location !== undefined && isStatic(location) ? targetSettings(paths.meDir) : undefined;
-  if (settings?.kind !== "s3" || guestHostAt(settings.endpoint) !== host) {
-    throw new Refused(
-      `you do not publish in a bucket at ${GUEST_HOST_NAMES[host]}. Name the bucket that you want to share.`,
-    );
+  const isThere = settings?.kind === "s3" && guestHostAt(settings.endpoint) === host;
+  if (!isThere || settings.sharedBy !== undefined) {
+    const at = await rememberedAt(paths, host);
+    if (at !== undefined) return { bucket: at.bucket, region: at.region };
+  }
+  if (!isThere) {
+    throw new Refused(`you do not publish in a bucket at ${GUEST_HOST_NAMES[host]}. Name the bucket for your guests.`);
   }
   if (settings.sharedBy !== undefined) {
-    throw new Refused("you publish in a place that someone else shares, which is not yours to share. Name a bucket.");
+    throw new Refused(
+      "you publish in a place that someone else shares, and cannot host guests there. Name a bucket of your own.",
+    );
   }
   if (host === "aws" && !REGION.test(settings.region)) throw new Refused("name the bucket and its region");
   return { bucket: settings.bucket, region: settings.region };
@@ -118,22 +162,29 @@ const awsBucket = (at: { bucket: string; region: string | undefined }, boundary?
   boundary,
 });
 
+/** The key that signs in, for the one call. Refuses the user's own private key. */
+export async function keyFor(paths: Paths, given: SignedIn): Promise<S3Key> {
+  if ("signIn" in given) return keyFromTool(given.signIn);
+  await refuseOwnKey(paths, [given.key.id, given.key.secret], ["The key id", "The secret"]);
+  return given.key;
+}
+
 /** Signs in to the host, and gives it with who that is. Goes no further with a wrong sign-in. */
 async function signedIn(
   paths: Paths,
   host: GuestHostName,
-  given: Exclude<Given, { shell: Shell }>,
+  given: SignedIn,
   at: { bucket: string; region: string | undefined },
   boundary?: string,
 ): Promise<{ there: GuestHost; who: string }> {
-  if ("key" in given) await refuseOwnKey(paths, [given.key.id, given.key.secret], ["The key id", "The secret"]);
-  const key = "key" in given ? given.key : await keyFromTool(given.signIn);
+  const key = await keyFor(paths, given);
   const there = host === "aws" ? awsGuests(key, awsBucket(at, boundary)) : backblazeGuests(key, at.bucket, at.region);
   return { there, who: await there.who() };
 }
 
 /** Runs `work`, and turns what a host refuses into something that the user can read. */
-const asking = <T>(work: Promise<T>): Promise<T> => refusing(work, ConnectError, HostRefusal, BadTarget, BadCode);
+export const asking = <T>(work: Promise<T>): Promise<T> =>
+  refusing(work, ConnectError, HostRefusal, BadTarget, BadCode);
 
 /** The user's own `connection` line, for whoever gets a code. Undefined until they have a published profile. */
 async function ownLine(paths: Paths): Promise<string | undefined> {
