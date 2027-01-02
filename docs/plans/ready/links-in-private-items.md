@@ -113,7 +113,7 @@ The README says these where it says what a link does:
 4. The finder in private boxes and in a chat, and the search it runs.
 5. Cards in a chat and in private items, with "Private" on one.
 6. "Message" on an offer and on an event.
-7. The commands: `message list` and `feed show` with references.
+7. The commands: `group list` and `feed show` with references.
 8. A scenario in the walkthrough: Brian links a post and a private post of theirs in a
    chat with Phil and facetcounter-test, and each sees what they can open.
 

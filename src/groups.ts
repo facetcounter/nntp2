@@ -294,6 +294,7 @@ function messageView(
     text: latest.groupTitle ?? new TextDecoder().decode(latest.body),
     tags: latest.tags,
     ...(latest.groupTitle === undefined ? {} : { groupTitle: latest.groupTitle }),
+    ...(latest.partly === undefined ? {} : { partly: latest.partly }),
     ...(mine && unpublished.has(`${key}.txt`) ? { unpublished: true } : {}),
     ...(mine && sent !== undefined ? { sent: sent(`${me}/${latest.key.id}/`) } : {}),
   };

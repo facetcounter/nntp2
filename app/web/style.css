@@ -935,6 +935,9 @@ mark {
   max-width: none;
   text-align: right;
 }
+.said.by-me > div > .ui-hint {
+  text-align: right;
+}
 /* What is read down its left edge keeps it. */
 .said.by-me .markdown :is(pre, ul, ol, table, blockquote) {
   text-align: left;

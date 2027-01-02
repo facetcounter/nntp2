@@ -111,9 +111,6 @@ test("a message that breaks a rule is missing", async () => {
   const missing = async (headers: readonly (readonly [string, string])[], why: RegExp, to?: Identity[], body?: Bytes) =>
     invalid(readAs(brian, await crafted(headers, to, body)), why);
   await missing([type, line(brian)], /at least one other/, []);
-  await missing([...good, ["title", "Hi"]], /no title/);
-  await missing([...good, ["ref", `${phil.publicKey}/${"b".repeat(32)}`]], /no ref/);
-  await missing([...good, ["file", "x"]], /no file/);
   await missing([type, line(brian)], /one "member"/);
   await missing([...good, line(tester)], /one "member"/);
   await missing([...good, line(phil)], /one "member"/);
@@ -134,6 +131,41 @@ test("a message that breaks a rule is missing", async () => {
     line(brian),
   ]);
   await invalid(readItem(open), /is private/);
+});
+
+test("a message with a title, a ref or a file is read without it, and says so", async () => {
+  const member = (who: Identity) => ["member", `key=${who.publicKey} location=${locationOf(who)}`] as const;
+  const good = [["type", MESSAGE_TYPE], member(brian), member(phil)] as const;
+  const plain = await readAs(phil, await crafted(good));
+  assert.equal(plain.partly, undefined);
+  const ref = `${phil.publicKey}/${"b".repeat(32)}`;
+  const sealed = `${"c".repeat(64)}.sealed`;
+  for (const more of [
+    [["title", "Hi"]],
+    [
+      ["title", "Hi"],
+      ["title", "Again"],
+    ],
+    [["ref", ref]],
+    [["ref", "of a shape that is not known"]],
+    [["file", "x"]],
+    [["file", `${sealed} ${"d".repeat(64)}`]],
+    [
+      ["title", "Hi"],
+      ["ref", `${ref}/1`],
+      ["file", "x"],
+    ],
+  ] as [string, string][][]) {
+    const item = await readAs(phil, await crafted([...good, ...more]));
+    const said = JSON.stringify(more);
+    assert.deepEqual([str(item.body), item.partly, item.title, item.refs], ["hi", true, undefined, []], said);
+    assert.deepEqual(words((await groupsOf(phil.publicKey, [item]))[0]), ["hi"], said);
+  }
+  // Its author's tool must not take the file for one that nothing uses.
+  const filed = await readAs(brian, await crafted([...good, ["file", `${sealed} ${"d".repeat(64)}`]]));
+  assert.deepEqual(filed.files, [sealed]);
+  // Who is in the group is as strict as without them.
+  await invalid(readAs(phil, await crafted([good[0], good[1], ["title", "Hi"]])), /one "member"/);
 });
 
 test("a tag on a message never makes it missing, and is the message's unless it changes a title", async () => {
@@ -165,6 +197,11 @@ test("writeItem refuses a message that readers would reject", async () => {
   await writeItem(brian, good);
   await assert.rejects(writeItem(brian, { ...good, readers: [] }), /at least one other/);
   await assert.rejects(writeItem(brian, { ...good, title: "Hi" }), /no title/);
+  const refs = [{ author: phil.publicKey, id: "b".repeat(32) }];
+  await assert.rejects(writeItem(brian, { ...good, refs }), /no ref/);
+  const sealed = `${"c".repeat(64)}.sealed`;
+  const fileKeys = new Map([[sealed, "d".repeat(64)]]);
+  await assert.rejects(writeItem(brian, { ...good, files: [sealed], fileKeys }), /no file/);
   await assert.rejects(writeItem(brian, { ...good, members: [member(brian)] }), /one "member"/);
   await assert.rejects(writeItem(brian, { body: good.body, members: good.members }), /is private/);
   await assert.rejects(writeItem(brian, { ...good, type: "text/markdown" }), /only a message/);

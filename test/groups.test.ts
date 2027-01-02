@@ -13,7 +13,11 @@ import { handleApi } from "../app/api.ts";
 import { root } from "../src/config.ts";
 import { MOST_READ } from "../src/groups.ts";
 import { readItem } from "../src/item.ts";
-import { groupId } from "../src/message.ts";
+import { formatMember, groupId, MESSAGE_TYPE } from "../src/message.ts";
+import { removeOwnFile } from "../src/own/items.ts";
+import { PRIVATE_TYPE, sealContent } from "../src/private.ts";
+import { readTree, spareFiles } from "../src/tree.ts";
+import { writeSigned } from "../src/signed.ts";
 import { writeOwnItem } from "../src/own/items.ts";
 import { personName } from "../src/privacy.ts";
 import { writeProfile } from "../src/profile.ts";
@@ -442,6 +446,85 @@ function nntp2({ paths, membersDir }: Person, ...args: string[]) {
   });
   return { status, out: stdout, err: stderr };
 }
+
+/** Writes a message from `from` to `to`, with these `file` headers, which no tool writes yet. Returns its content id. */
+async function writeNewer(from: Person, to: Person, files: readonly string[]): Promise<string> {
+  const id = "a".repeat(32);
+  const reader = { publicKey: to.key, encryptKey: (await encryptionOf(to.identity)).encryptKey };
+  const member = ({ key, url }: Person) => ({ key: "member", value: formatMember({ publicKey: key, location: url }) });
+  const headers = [
+    { key: "type", value: MESSAGE_TYPE },
+    ...files.map((value) => ({ key: "file", value })),
+    member(from),
+    member(to),
+  ];
+  const name = `${from.key}/${id}/1`;
+  const outside = [
+    { key: "id", value: id },
+    { key: "version", value: "1" },
+    { key: "created", value: new Date().toISOString() },
+    { key: "type", value: PRIVATE_TYPE },
+  ];
+  const body = new TextEncoder().encode("look at this");
+  const sealed = await sealContent(from.identity, name, [reader], { headers, body });
+  const file = path.join(from.paths.meDir, `${name}.txt`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, await writeSigned(from.identity, outside, sealed));
+  return id;
+}
+
+test("a message with a file from a newer nntp2 shows its words and says so, and cannot be edited", async () => {
+  const { phil, brian } = await three();
+  await run(messageCreate, brian, { with: ["philLapsley"], text: "one" });
+  const ref = await writeNewer(brian, phil, [`${"c".repeat(64)}.sealed ${"d".repeat(64)}`]);
+  await refused(run(itemEdit, brian, { ref, text: "another" }), /needs a newer nntp2/);
+
+  await publish(brian);
+  await fetchAll(phil);
+  const { groups } = await run(groupList, phil);
+  assert.deepEqual(
+    groups[0]!.messages.map((m) => [m.text, m.partly]),
+    [
+      ["one", undefined],
+      ["look at this", true],
+    ],
+  );
+  const { out } = nntp2(phil, "group", "list");
+  assert.match(out, /\| look at this\n {2}Part of this message needs a newer nntp2\.\n/);
+  assert.equal(out.match(/Part of this message/g)?.length, 1);
+});
+
+test("no file that a message from a newer nntp2 can use is deleted, however the message names it", async () => {
+  const brian = await person("brianKantor");
+  const phil = await person("philLapsley");
+  const dir = path.join(brian.paths.meDir, brian.key, "files");
+  fs.mkdirSync(dir, { recursive: true });
+  const names = ["1", "2", "3", "4", "5"].map((n) => `${n.repeat(64)}.sealed`);
+  for (const name of names) fs.writeFileSync(path.join(dir, name), "sealed");
+  const key = "d".repeat(64);
+  const last = names.at(-1)!;
+  const spare = async () =>
+    spareFiles(await readTree(brian.paths.meDir, brian.key, { encryption: await encryptionOf(brian.identity) })).sort();
+  assert.deepEqual(await spare(), names, "nothing uses them");
+  const rows: [files: string[], isKnown: boolean][] = [
+    [[`${last} ${key}`], true],
+    [[`${last} ${key} name=x`], false],
+    [names.map((name) => `${name} ${key}`), false],
+    [["of a shape that is not known"], false],
+  ];
+  for (const [files, isKnown] of rows) {
+    const id = await writeNewer(brian, phil, files);
+    assert.deepEqual(await spare(), [], files.join());
+    await assert.rejects(removeOwnFile(brian.paths.meDir, brian.identity, last), /Update nntp2/, files.join());
+    assert.ok(fs.existsSync(path.join(dir, last)));
+    const { problems, removable } = await run(repositoryChanges, brian);
+    assert.ok(!removable.some((r) => r.kind === "image"), files.join());
+    const said = problems.filter((p) => p.includes(last) && /part of a message of yours needs a newer nntp2/.test(p));
+    assert.equal(said.length, isKnown ? 0 : 1, files.join());
+    fs.rmSync(path.join(brian.paths.meDir, brian.key, id, "1.txt"));
+  }
+  assert.deepEqual(await spare(), names, "without the message they are spare again");
+});
 
 test("group set gives the warning about what is private first, and says nothing of images", async () => {
   const { phil } = await three();

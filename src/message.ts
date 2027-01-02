@@ -99,17 +99,11 @@ export function checkMembers(
 export function checkMessage(message: {
   readonly author: string;
   readonly to: readonly string[] | undefined;
-  readonly title?: string | undefined;
-  readonly refs: readonly unknown[];
-  readonly files: readonly string[];
   readonly members: readonly string[];
   readonly body: Bytes;
 }): readonly Member[] {
   const { author, to } = message;
   if (to === undefined) throw new InvalidFile("a message is private");
-  if (message.title !== undefined) throw new InvalidFile("a message has no title");
-  if (message.refs.length > 0) throw new InvalidFile("a message has no ref");
-  if (message.files.length > 0) throw new InvalidFile("a message has no file");
   const members = checkMembers("a message", author, to, message.members);
   try {
     new TextDecoder("utf-8", { fatal: true }).decode(message.body);
@@ -118,6 +112,12 @@ export function checkMessage(message: {
   }
   return members;
 }
+
+/** What no message has yet. A reader shows the message without them, so that a later version can add one. */
+export const NOT_ON_A_MESSAGE = ["title", "ref", "file"] as const;
+
+/** Shown with a message that has any of `NOT_ON_A_MESSAGE`. */
+export const PARTLY_NOTE = "Part of this message needs a newer nntp2.";
 
 /** The id of the group of `people`, in any order. It is never published. */
 export async function groupId(people: Iterable<string>): Promise<string> {

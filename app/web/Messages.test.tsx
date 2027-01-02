@@ -362,3 +362,20 @@ test("your messages are at one side and those of the others at the other, with t
   expect(messages().map((m) => m.className)).toEqual(["said", "said by-me"]);
   expect(messages().map((m) => m.querySelector(".title-line > strong")!.textContent)).toEqual(["phil", "You"]);
 });
+
+test("a message with a part that this version cannot show has its words and a line under them, and no Edit", async () => {
+  const note = "Part of this message needs a newer nntp2.";
+  const said = [
+    message(PHIL, "whole"),
+    message(PHIL, "picture", { partly: true }),
+    message(ME, "mine", { partly: true }),
+    message(PHIL, "title", { partly: true, groupTitle: "Bike trip", text: "Bike trip" }),
+  ];
+  await open([group("1", [person(PHIL, "phil")], said)], groupPage("1".repeat(64)));
+  await waitFor(() => expect(messages()).toHaveLength(4));
+  expect(messages().map((m) => within(m).queryByText(note) !== null)).toEqual([false, true, true, true]);
+  expect(texts().slice(0, 3)).toEqual(["The text of whole", "The text of picture", "The text of mine"]);
+  const mine = within(messages()[2]!);
+  expect(mine.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(mine.getByRole("button", { name: "Remove" })).toBeDefined();
+});
