@@ -289,7 +289,7 @@ Each person adds about 1 KB to every version, and to every answer.
    event on its own for that.
 4. Saying in the offer who has the thing.
 5. A link to a private offer, also from "Message":
-   [links-in-private-items](../todo/links-in-private-items.md).
+   [links-in-private-items](links-in-private-items.md).
 6. A mark on the tab for interest or a reply by a stranger, as for events.
 
 ## Steps
