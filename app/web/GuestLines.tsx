@@ -56,7 +56,8 @@ export function GuestLines(props: {
   shell: Shell;
   /** The bucket to begin with. */
   at: GuestBucket | undefined;
-  onBack: () => void;
+  /** `wrote` is whether any commands were shown. */
+  onBack: (wrote: boolean) => void;
 }) {
   const { shell, at, onBack } = props;
   const lines = useLines();
@@ -173,7 +174,7 @@ export function GuestLines(props: {
             <Act type="submit" busy={isWriting}>
               Show the commands
             </Act>
-            <Act onClick={onBack} disabled={isWriting}>
+            <Act onClick={() => onBack(lines.wrote)} disabled={isWriting}>
               Back
             </Act>
           </Actions>

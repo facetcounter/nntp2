@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { GUEST_HOST_NAMES, GUEST_HOSTS, type GuestBucket } from "../../src/guests/hosts.ts";
 import { bucketKey } from "../../src/guests/remembered.ts";
 import type { Shell } from "../../src/shell.ts";
-import { moveFocus, useFocusAfter, usePanelFocus } from "./focus.ts";
+import { moveFocus, useFocusAfter } from "./focus.ts";
 import { GuestLines } from "./GuestLines.tsx";
 import { GuestBucketRow, KeyBoxes } from "./GuestBucketRow.tsx";
 import { useFindSignIns } from "./queries.ts";
@@ -16,60 +16,62 @@ import { ErrorText } from "./ui/ErrorText.tsx";
 import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { Rows } from "./ui/Rows.tsx";
-import { Section } from "./ui/Section.tsx";
 import { useGuestBucket } from "./useGuestBucket.ts";
 import { type AnotherBucket, type GuestPanel, useAnotherBucket, useGuests } from "./useGuests.ts";
 
-/** Opens when it is pressed. `own` is the bucket where the user publishes, if they do. Closing it forgets the sign-in and a code that is shown. */
-export function SharePlace({ own, shell }: { own: GuestBucket | undefined; shell: Shell }) {
-  const [open, setOpen] = useState(false);
-  const { opener, box } = usePanelFocus<HTMLDivElement>(open);
-  if (!open) {
-    return (
-      <Actions>
-        <Act ref={opener} onClick={() => setOpen(true)}>
-          Set up content hosting for guests
-        </Act>
-      </Actions>
-    );
-  }
-  return (
-    <div ref={box} role="group" aria-label="Content hosting for guests" tabIndex={-1}>
-      <OnceRead>
-        <SharePanel own={own} shell={shell} onClose={() => setOpen(false)} />
-      </OnceRead>
-    </div>
-  );
+/**
+ * `own` is the bucket where the user publishes, if they do, and `canMove` whether the other tab has the way to another
+ * place. With no bucket remembered it says who this is for, and a
+ * button opens the form. Leaving the page forgets every sign-in and a code that is shown.
+ */
+export function SharePlace(props: { own: GuestBucket | undefined; shell: Shell; canMove: boolean }) {
+  // Waits for the private memory: asking for a bucket that is remembered would be asking twice.
+  return useGuestBucket().isLoading ? null : <SharePanel {...props} />;
 }
 
-/** Waits for the private memory: asking for a bucket that is remembered would be asking twice. */
-function OnceRead({ children }: { children: React.ReactNode }) {
-  return useGuestBucket().isLoading ? null : children;
-}
-
-function SharePanel({ own, shell, onClose }: { own: GuestBucket | undefined; shell: Shell; onClose: () => void }) {
+function SharePanel(props: { own: GuestBucket | undefined; shell: Shell; canMove: boolean }) {
+  const { own, shell, canMove } = props;
   const panel = useGuests();
   const { buckets, held, form, isBusy } = panel;
-  /** The commands to copy take the place of the list, which stays as it was. */
-  const [lines, setLines] = useState<{ readonly at: GuestBucket | undefined }>();
-  const heading = useRef<HTMLHeadingElement>(null);
+  /** The commands to copy take the place of the list, which stays as it was. `fromForm` is whether the form for another bucket opened them. */
+  const [lines, setLines] = useState<{ readonly at: GuestBucket | undefined; readonly fromForm: boolean }>();
+  const top = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const cancelled = useRef(false);
   const hasNone = buckets.length === 0;
-  const isAnother = hasNone || form?.kind === "another";
+  const isAnother = form?.kind === "another";
   const showsLines = lines !== undefined;
-  useFocusAfter([buckets.length, held.size, isAnother].join(" "), () => moveFocus(null, heading.current));
+  const openAnother = () => {
+    cancelled.current = false;
+    panel.openForm({ kind: "another" });
+  };
+  useFocusAfter([buckets.length, held.size, isAnother].join(" "), () => {
+    // "Cancel" gives it back to the button that opened the form.
+    moveFocus(null, cancelled.current ? opener.current : top.current);
+    cancelled.current = false;
+  });
   const showed = useRef(showsLines);
   useLayoutEffect(() => {
-    if (showed.current !== showsLines) moveFocus(list.current, heading.current);
+    if (showed.current !== showsLines) moveFocus(list.current, top.current);
     showed.current = showsLines;
   }, [showsLines]);
   return (
-    <Section label="Content hosting for guests" level={3} heading={heading}>
-      {lines !== undefined && <GuestLines shell={shell} at={lines.at} onBack={() => setLines(undefined)} />}
+    <div ref={top} role="group" aria-label="Content hosting for guests" tabIndex={-1}>
+      {lines !== undefined && (
+        <GuestLines
+          shell={shell}
+          at={lines.at}
+          onBack={(wrote) => {
+            // The commands have their bucket remembered, which is what the form was open for. The memory is read
+            // again in its own time, so the list may not have it yet.
+            if (wrote && lines.fromForm) panel.closeForm();
+            setLines(undefined);
+          }}
+        />
+      )}
       <div ref={list} hidden={showsLines}>
-        {hasNone ? (
-          <WhatYouTakeOn />
-        ) : (
+        {!hasNone ? (
           <>
             <p>
               Every bucket you have hosted guests in, as nntp2 remembers it. No host is asked until you test a bucket,
@@ -81,57 +83,94 @@ function SharePanel({ own, shell, onClose }: { own: GuestBucket | undefined; she
                   key={bucketKey(bucket.at)}
                   panel={panel}
                   bucket={bucket}
-                  onLines={(at) => setLines({ at })}
+                  onLines={(at) => setLines({ at, fromForm: false })}
                 />
               ))}
             </Rows>
           </>
+        ) : isAnother ? (
+          <WhatYouTakeOn />
+        ) : (
+          <WhoThisIsFor canMove={canMove} />
         )}
         {isAnother && (
           <AnotherBucketForm
             panel={panel}
             own={own}
-            heading={heading}
-            onByHand={() => setLines({ at: own?.host === "aws" ? own : undefined })}
-            onCancel={hasNone ? undefined : () => panel.closeForm()}
+            top={top}
+            onByHand={() => setLines({ at: own?.host === "aws" ? own : undefined, fromForm: true })}
+            onCancel={() => {
+              cancelled.current = true;
+              panel.closeForm();
+            }}
           />
         )}
         <Actions>
-          {!isAnother && <Act onClick={() => panel.openForm({ kind: "another" })}>Host guests in another bucket</Act>}
-          {held.size > 0 && (
-            <Act onClick={panel.signOutOfAll} disabled={isBusy}>
-              Forget every sign-in
+          {!isAnother && (
+            <Act ref={opener} onClick={openAnother}>
+              {hasNone ? "Set up content hosting for guests" : "Host guests in another bucket"}
             </Act>
+          )}
+          {held.size > 0 && (
+            <>
+              <Act onClick={panel.signOutOfAll} disabled={isBusy}>
+                Forget every sign-in
+              </Act>
+              <Hint>
+                Leaving this page forgets them too. What a test shows is what the host has now, which can differ from
+                what was remembered.
+              </Hint>
+            </>
           )}
         </Actions>
       </div>
-      <Actions>
-        <Act onClick={onClose} disabled={isBusy}>
-          Close
-        </Act>
-        {held.size > 0 && (
-          <Hint>
-            Closing this forgets every sign-in. What a test shows is what the host has now, which can differ from what
-            was remembered.
-          </Hint>
-        )}
-      </Actions>
-    </Section>
+    </div>
   );
 }
 
-/** Signs in at either host, and then asks which bucket there. Without `onCancel` it cannot be closed. */
+/** For the many who open this and never host a guest. */
+function WhoThisIsFor({ canMove }: { canMove: boolean }) {
+  return (
+    <>
+      <p>
+        This is for when you need to help your friends host their content. Publishing, reading people and being read all
+        work without it, and most people will never need it.
+      </p>
+      <p>
+        If you are comfortable with Amazon Web Services (or Backblaze, which works the same way for this) and are
+        willing to do a little setup and carry a cloud storage subscription, you can use this area to easily create and
+        manage codes with limited function you can hand to people to publish their content.
+      </p>
+      <Hint>
+        {canMove ? (
+          <>
+            Has someone given you a code for a place of theirs? Then you are the guest, and there is nothing to set up
+            here. Under &ldquo;Where you publish&rdquo;, open &ldquo;Move to another place&rdquo; and choose &ldquo;I
+            have a code from someone&rdquo;.
+          </>
+        ) : (
+          <>
+            Has someone given you a code for a place of theirs? Then you are the guest, and there is nothing to set up
+            here. To use the code you move to another place, which you cannot do right now.
+          </>
+        )}
+      </Hint>
+    </>
+  );
+}
+
+/** Signs in at either host, and then asks which bucket there. */
 function AnotherBucketForm(props: {
   panel: GuestPanel;
   own: GuestBucket | undefined;
-  heading: React.RefObject<HTMLHeadingElement | null>;
+  top: React.RefObject<HTMLElement | null>;
   onByHand: () => void;
-  onCancel: (() => void) | undefined;
+  onCancel: () => void;
 }) {
-  const { panel, own, heading, onByHand, onCancel } = props;
+  const { panel, own, top, onByHand, onCancel } = props;
   const another = useAnotherBucket(panel, own?.host ?? "aws");
   const { choices, host, isBusy } = another;
-  useFocusAfter(choices === undefined, () => moveFocus(null, heading.current));
+  useFocusAfter(choices === undefined, () => moveFocus(null, top.current));
   return (
     <div role="group" aria-label="Another bucket">
       <Notice>{choices !== undefined && `You are signed in to ${choices.who}.`}</Notice>
@@ -155,11 +194,9 @@ function AnotherBucketForm(props: {
             Use another sign-in
           </Act>
         )}
-        {onCancel !== undefined && (
-          <Act disabled={isBusy} onClick={onCancel}>
-            Cancel
-          </Act>
-        )}
+        <Act disabled={isBusy} onClick={onCancel}>
+          Cancel
+        </Act>
       </Actions>
     </div>
   );

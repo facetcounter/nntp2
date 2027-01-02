@@ -1029,6 +1029,43 @@ mark {
   flex: 1;
   border-top: 1px solid var(--line);
 }
+/* Tabs inside a page, drawn as those of the pages are: the open one is joined to what is under it. */
+.ui-tabs {
+  display: flex;
+  margin: var(--s2) 0 var(--s3);
+}
+.ui-tabs::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid var(--line);
+}
+.ui-tabs > button {
+  box-sizing: border-box;
+  /* In a narrow window the words wrap inside each tab, so that all of them stay in view. */
+  flex: 0 1 auto;
+  min-height: 2rem;
+  /* As wide as the open one, which has an edge at each side. */
+  padding: 1px calc(var(--s3) + 1px) 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 2px) calc(var(--radius) + 2px) 0 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.ui-tabs > button:hover {
+  text-decoration: underline;
+}
+.ui-tabs > button[aria-selected="true"] {
+  padding: 0 var(--s3) 1px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
 .ui-rows {
   list-style: none;
   margin: 0;

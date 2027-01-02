@@ -2442,7 +2442,7 @@ async function memoryScenario(facet: Page, setUpAgain: () => Promise<Page>): Pro
 /** Scenario 57. Phil has no account at a host, so nothing here asks one. */
 async function guestBucketScenario(phil: Page): Promise<void> {
   await scenario(57, "Phil sees every bucket for guests");
-  const SETS_UP = "Set up content hosting for guests";
+  const GUESTS = "Content hosting for guests";
   const row = (bucket: string) =>
     `[...document.querySelectorAll("[data-testid=guest-bucket]")].find((r) => r.querySelector("strong").innerText === ${js(bucket)})`;
   const commandsFor = async (bucket: string, region: string) => {
@@ -2455,13 +2455,15 @@ async function guestBucketScenario(phil: Page): Promise<void> {
     await phil.press("Back");
     await phil.until(row(bucket), `the bucket ${bucket} in the list`);
   };
-  await phil.openFromGear("Hosting and connecting");
-  await phil.press(SETS_UP);
+  await phil.openFromGear("Publishing and hosting");
+  await phil.press(GUESTS);
+  await phil.sees("This is for when you need to help your friends host their content.");
+  await phil.press("Set up content hosting for guests");
   await commandsFor("phils-guests", "eu-west-1");
   await phil.press("Host guests in another bucket");
   await commandsFor("club-archive", "us-east-1");
-  await phil.reload(`[...document.querySelectorAll("button")].some((b) => b.innerText === ${js(SETS_UP)})`, "the page");
-  await phil.press(SETS_UP);
+  await phil.reload(`[...document.querySelectorAll("button")].some((b) => b.innerText === ${js(GUESTS)})`, "the page");
+  await phil.press(GUESTS);
   await phil.until(row("club-archive"), "the list of buckets");
   check(
     "57 both buckets show, and neither is tested",
@@ -2483,8 +2485,8 @@ async function guestBucketScenario(phil: Page): Promise<void> {
   await phil.click(`${row("club-archive")}.querySelector("button[aria-expanded]")`, "the other bucket");
   await phil.press("Forget this bucket", row("club-archive"));
   await phil.press("Forget the bucket", DIALOG);
-  await phil.sees("You pay for what your guests keep");
-  check("57 with none left the page says what hosting guests means", true);
+  await phil.sees("This is for when you need to help your friends host their content.");
+  check("57 with none left the tab says who hosting guests is for", true);
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

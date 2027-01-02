@@ -56,7 +56,7 @@ test("a move takes both addresses, publishes the profile, and then shows both pl
   await screen.findByText(OLD);
   expect(screen.getByText(NEW)).toBeDefined();
   await waitFor(() => expect(api.publishProfile).toHaveBeenCalledOnce());
-  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Where you publish" }));
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Where you publish" }));
 });
 
 test('"Remind them" writes a private post to those on the list who can be reached, and posts nothing by itself', async () => {

@@ -131,8 +131,8 @@ done, go on to scenario 2.
 The app opens on the profile page, and stays there until these steps are done.
 Only "Settings", the gear at the top of the page, opens before then.
 
-Once someone is set up, the gear opens a menu: "Profile", "Hosting and
-connecting" and "Settings". While one of those pages or the page of connections
+Once someone is set up, the gear opens a menu: "Profile", "Publishing and
+hosting" and "Settings". While one of those pages or the page of connections
 is open, a link that closes it, such as "Close settings", is in the place of the
 tabs. Where a step goes from one of them to a tab, press that link first.
 
@@ -745,7 +745,7 @@ server gives out, and back.
 
 1. Make a folder that a public web server gives out, as "Publishing to a static
    host" in the README says, and note the address it is served at.
-2. **Phil** presses the gear, then "Hosting and connecting", then "Move to another place". Under "Where
+2. **Phil** presses the gear, then "Publishing and hosting", then "Move to another place". Under "Where
    should your posts be kept?" the answers are those of the first step, with
    no "GitHub". Phil chooses "A bucket or a web server", gives the address
    with `files+https://` in front, chooses "A folder on this computer", gives
@@ -1186,21 +1186,22 @@ repository and the key.
 Phil has no account at Amazon here, so this asks no host. What a test that works shows
 needs a bucket of your own.
 
-1. **Phil** opens "Hosting and connecting" under the gear, presses "Set up content
+1. **Phil** opens "Publishing and hosting" under the gear, and the tab "Content hosting for
+   guests", which says that most people will never need it. They press "Set up content
    hosting for guests", and then "Show me the commands instead". They give the bucket
    `phils-guests` and the region `eu-west-1`, choose "List the guests", and press "Show
    the commands", then "Other commands" and "Back".
 2. **Phil** presses "Host guests in another bucket", and does the same for the bucket
    `club-archive` in `us-east-1`.
-3. **Phil** reloads the page, opens the panel again, and opens `phils-guests`.
+3. **Phil** reloads the page, opens the tab again, and opens `phils-guests`.
 4. **Phil** presses "Test" beside `phils-guests`, and then "Test" beside `club-archive`.
 5. **Phil** presses "Cancel", and "Forget this bucket" under `phils-guests`, then "Forget
    the bucket". They open `club-archive`, and forget it in the same way.
 
 **Phil sees** both buckets in the list, each "not tested", before anything is asked. Each
 "Test" opens two boxes for a key, and the first pair closes when the second opens. A
-bucket that Phil forgets goes from the list, and with none left the page says what
-hosting guests means.
+bucket that Phil forgets goes from the list, and with none left the tab says again that
+most people will never need it.
 
 ## From the command line
 
@@ -1248,7 +1249,7 @@ says how to choose.
 | "Discard all" | `repository discard` |
 | "When to publish", on the Settings page | `repository set --publish at-once`, or `on-demand`, which then publishes the private memory as `repository publish --only memory` does |
 | "Largest image in a private post", on the Settings page | `repository set --private-image-bytes <n>` |
-| "Move and publish", in "Hosting and connecting" | `repository move <git-url>`, with `--push <git-url>` if you push to another address, or `<files+https-url>` with the options of `repository init`, or `--name <repository>` for GitHub |
+| "Move and publish", in "Publishing and hosting" | `repository move <git-url>`, with `--push <git-url>` if you push to another address, or `<files+https-url>` with the options of `repository init`, or `--name <repository>` for GitHub |
 | "Stop publishing to the old place" | `repository move --finish` |
 | "Read them there" | `connection move <name>` |
 | "Try there", and "Their address changed" | `connection move <name> <address>` |
@@ -1318,14 +1319,14 @@ Three things are only there:
 | "your repository has commits that this computer does not have" | You published from another computer. Bring this one up to date with git |
 | "could not copy …" when adding a connection | Press "Troubleshoot" under the error |
 | "Saved, and not published yet" | Read why, and put it right. The next thing you do tries again, and so does "Publish" |
-| "Could not publish." at the foot of the left column | Read why, and press "Test where you publish" beside it. It opens "Hosting and connecting" and tests the place, and says what to do |
+| "Could not publish." at the foot of the left column | Read why, and press "Test where you publish" beside it. It opens "Publishing and hosting" and tests the place, and says what to do |
 | "Your profile is saved, and not published yet" | Read why, put it right, and press "Try again" |
 | "… has no repository on GitHub whose name ends in -nntp2" after "Find" | Ask them for the address of their repository, and find that |
 | "this repository has no profile yet" | Ask its owner to publish |
 | A name under "Not in your profile" | Nothing is read from it, and "Fetch" deletes it |
 | A connection with an old "fetched" time and a warning | Their repository could not be reached. You still see the last copy. Press "Troubleshoot" beside it |
 | "!" beside a connection | They moved, could not be reached or have not been fetched. Press it: it leads to their row, which says what to do |
-| "Your old place is behind" over the tabs | You are moving, and the last publish did not reach the old place. Press "Publish" to try again. If that host is gone, press "Stop publishing to the old place" in "Hosting and connecting" |
+| "Your old place is behind" over the tabs | You are moving, and the last publish did not reach the old place. Press "Publish" to try again. If that host is gone, press "Stop publishing to the old place" in "Publishing and hosting" |
 | "No one can add you as a connection" on your profile page | Your repository also holds someone else's profile. Run the commands shown there, then press "Check again" |
 | "no post of yours uses this image", or "this file", in the list of what is not published | Press "Remove" beside it |
 | "no post of yours that can be read uses this image" in the list of what is not published | Remove the post in the list that cannot be read, or update nntp2 if it is in a newer format |

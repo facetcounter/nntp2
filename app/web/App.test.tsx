@@ -115,7 +115,7 @@ describe("once you are", () => {
     await toPage("Profile");
     expect(await screen.findByText(ME)).toBeDefined();
     expect(screen.queryByRole("textbox", { name: "Post" }), "the feed is hidden").toBeNull();
-    expect(screen.queryByRole("heading", { name: "Where you publish" }), "that has a page of its own").toBeNull();
+    expect(screen.queryByRole("group", { name: "Where you publish" }), "that has a page of its own").toBeNull();
 
     await user.click(screen.getByRole("link", { name: "Close profile" }));
     await waitFor(() => expect(screen.queryByText(ME)).toBeNull());
@@ -194,7 +194,7 @@ describe("once you are", () => {
       "nntp2",
       "Tags",
       "Profile",
-      "Hosting and connecting",
+      "Publishing and hosting",
       "Settings",
     ]);
   });
@@ -203,11 +203,13 @@ describe("once you are", () => {
     const { user, toPage } = await open();
     const gear = screen.getByRole("button", { name: GEAR });
     expect(gear.dataset["open"]).toBeUndefined();
-    await toPage("Hosting and connecting");
+    await toPage("Publishing and hosting");
     await waitFor(() => expect(location.hash).toBe(PAGES.hosting));
     expect(screen.queryByRole("link", { name: "Profile" }), "the menu is closed").toBeNull();
-    expect(await screen.findByRole("heading", { name: "Where you publish" })).toBeDefined();
-    expect(screen.getByRole("link", { name: "Open your connections" }).getAttribute("href")).toBe(PAGES.connections);
+    expect(await screen.findByRole("tab", { name: "Where you publish" })).toBeDefined();
+    const bar = screen.getByRole("navigation", { name: "Publishing and hosting" });
+    const under = bar.compareDocumentPosition(screen.getByRole("tablist")) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(under, "the tabs are below the link that closes the page").toBeTruthy();
     expect(gear.dataset["open"], "a line is under the gear").toBe("true");
 
     await user.click(gear);
@@ -216,7 +218,7 @@ describe("once you are", () => {
         .getAllByRole("link")
         .filter((a) => a.getAttribute("aria-current") === "page")
         .map((a) => a.textContent);
-    expect(current()).toEqual(["Hosting and connecting"]);
+    expect(current()).toEqual(["Publishing and hosting"]);
   });
 
   test("your name opens the copy of your connection line, and nothing else", async () => {
@@ -286,7 +288,7 @@ describe("once you are", () => {
 
   test.each([
     ["Profile", "Close profile"],
-    ["Hosting and connecting", "Close hosting and connecting"],
+    ["Publishing and hosting", "Close publishing and hosting"],
     ["Settings", "Close settings"],
   ])("%s has a way back to the page before it in the place of the tabs", async (name, close) => {
     const { user, toPage } = await open();

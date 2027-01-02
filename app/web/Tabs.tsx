@@ -53,7 +53,7 @@ export function Tabs({ page }: { page: Place["page"] }) {
 /** What each of those pages is called, and the words that close it. Whole, so that each can be translated. */
 const CLOSES: Readonly<Record<Aside, readonly [name: string, close: string]>> = {
   profile: ["Profile", "Close profile"],
-  hosting: ["Hosting and connecting", "Close hosting and connecting"],
+  hosting: ["Publishing and hosting", "Close publishing and hosting"],
   connections: ["Connections", "Close connections"],
   preferences: ["Settings", "Close settings"],
 };

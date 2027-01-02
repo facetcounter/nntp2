@@ -227,7 +227,7 @@ host to a bucket or a web server, from one of those back to a git host, or
 between two of one kind, such as to another git host or a repository you
 renamed. Make the new place first, public, and empty or holding only what you
 published there before. Then choose it under "Move to another place" in
-"Hosting and connecting", under the gear, which asks "Where should your posts be kept?" as the first step
+"Publishing and hosting", under the gear, which asks "Where should your posts be kept?" as the first step
 did, or run:
 
 ```
@@ -250,7 +250,7 @@ or uses the one you have by that name.
 2. **What you publish then goes to both places**, so people who still read the
    old one miss nothing, and their nntp2 tells them where you went. If the old
    one cannot be reached, you are told, and the next publish tries again.
-3. **"Hosting and connecting" lists who still reads you there**, of your connections.
+3. **"Publishing and hosting" lists who still reads you there**, of your connections.
    "Remind them" writes a private post to them, and "Tell everyone" a public
    one. Nothing is sent until you post and publish it.
 4. **You end it** with "Stop publishing to the old place", or
@@ -392,7 +392,7 @@ answers to "Where should your posts be kept?" in the first setup step. They ask
 for the same settings, and for the key of a bucket, but never for a password. "Test" under "Where you
 publish" runs `repository test`, which puts a small file,
 `<your public key>/nntp2-test.txt`, there and deletes it. "Move and publish"
-in "Hosting and connecting", under the gear, moves you to a static host, or away from one.
+in "Publishing and hosting", under the gear, moves you to a static host, or away from one.
 
 #### Connecting an account you have
 
@@ -498,9 +498,9 @@ step as it is done.
    or replace your files there. They cannot sign as you. nntp2 never takes the
    code as an argument, and never prints it.
 4. **The place is theirs.** They pay for it, can see who fetches your files, and can
-   remove them. `nntp2 identity show` and "Hosting and connecting" say whose it is.
+   remove them. `nntp2 identity show` and "Publishing and hosting" say whose it is.
    `repository join` also gives the command to follow them, and reads nothing of
-   theirs by itself. In the app, "Where you publish" in "Hosting and connecting" has a
+   theirs by itself. In the app, "Where you publish" in "Publishing and hosting" has a
    button for that.
 5. **When they end the code**, people go on reading what is there, and your next
    publish says that their place no longer takes your code. Ask for a new one and
@@ -540,10 +540,9 @@ The bucket has to be one that people can read, as
 private. They
 [publish with it](#publishing-with-a-code-from-someone).
 
-In the app, press "Set up content hosting for guests" under "Where you publish" in
-"Hosting and connecting", under the gear. It is there wherever you publish yourself, also
-at GitHub. It opens on a list of every bucket where you have hosted guests, at either host
-and in any account, and asks no host yet.
+In the app, open the tab "Content hosting for guests" in "Publishing and hosting", under
+the gear. It is there wherever you publish yourself, also at GitHub. It has a list of every
+bucket where you have hosted guests, at either host and in any account, and asks no host yet.
 
 1. **Open a bucket** to see its guests as they were when its host was last asked: the
    label, the folder and since when.
@@ -557,7 +556,8 @@ and in any account, and asks no host yet.
 4. **Forget this bucket** takes it out of the list. It changes nothing at the host: codes
    go on working and files stay.
 
-"Host guests in another bucket" adds one. With none yet, the page opens on this.
+"Host guests in another bucket" adds one. With none yet, the tab says when you need this and
+that most people never will, and "Set up content hosting for guests" does the same.
 
 1. **Sign in** at Amazon S3 or Backblaze B2. The app lists the buckets of that account.
    When the sign-in may not list them, type the name, and at Amazon the region.
@@ -565,7 +565,7 @@ and in any account, and asks no host yet.
    make one: it has to be there, and people have to be able to read it.
 
 It shows a code once, and holds each sign-in in the page alone, until you press "Forget
-the sign-in", "Forget every sign-in" or "Close", or reload. Your
+the sign-in" or "Forget every sign-in", leave "Publishing and hosting", or reload. Your
 [private memory](#private-memory) keeps the buckets with their guests, and the name of the
 profile that signed in, if one did. At Amazon, "Show me the commands instead" gives the lines to run
 yourself. `--boundary` and a key made in Backblaze's pages are for the commands alone.
@@ -853,7 +853,7 @@ Tried in December 2026 on DreamHost shared hosting, whose host is
 `<server>.dreamhost.com` and whose folder is the domain's name, such as
 `example.com`.
 
-"You publish with" in "Hosting and connecting" then says `sftp`, the user, the folder
+"You publish with" in "Publishing and hosting" then says `sftp`, the user, the folder
 and the host, and that an SSH key signs in.
 
 #### Publishing to Firebase Hosting
@@ -2484,15 +2484,14 @@ the Settings page can be opened before then:
    Its address is always one they can read with no sign-in, whichever you push
    to. If `me/` has only an SSH address that says nothing about that one, the
    page shows the commands that add it.
-   "Hosting and connecting", under the gear, has "Where you publish", which tests nothing until you ask: the
+   "Publishing and hosting", under the gear, has two tabs. "Where you publish" tests nothing until you ask. It has the
    name of the place, the address people read you at, how this computer publishes there, "Change
    the token" or "Change the key" when it signs in with one, or "Give a new code" when
-   someone shares the place, "Set up content hosting for guests", to
-   [let others publish](#hosting-content-for-guests) in buckets that you have, "Test",
-   which runs the same checks as `nntp2 repository test`, and "Move to another place", as
+   someone shares the place, "Test", which runs the same checks as `nntp2 repository test`, and "Move to another place", as
    [Moving to another place](#moving-to-another-place) says. While you move, it
    shows both addresses, who still reads the old one, and "Stop publishing to
-   the old place". Under it is the way to the page of connections.
+   the old place". "Content hosting for guests" is for
+   [letting others publish](#hosting-content-for-guests) in buckets that you have.
    From then on the app opens on the feed. If your content repository also
    has a profile for another public key, no one can connect to it, so the
    page warns you and shows the commands that remove it. When the format has
@@ -2505,7 +2504,7 @@ The page has three parts:
 1. **The top** is one row that stays in view while the page scrolls. It has the
    search box, "Tags" beside it, which opens the list of tags, and at the right
    your name with the start of your public key, and a gear. Your name opens "Copy connection string" and
-   nothing else. The gear opens a menu: "Profile", "Hosting and connecting" and "Settings".
+   nothing else. The gear opens a menu: "Profile", "Publishing and hosting" and "Settings".
 2. **The left column** has "Fetch" at its top, with when you last fetched, and
    under it your connections, with "Add" above them. "!" beside
    someone says that they moved, could not be reached or have not been fetched,
@@ -2524,8 +2523,8 @@ The page has three parts:
    "Settings" has the choice.
 3. **The main column** has publishing at its top, then the tabs, and under them
    the page that is open. In a window with room for two columns, publishing and
-   the tabs stay in view while the page scrolls. While your profile, "Hosting and
-   connecting", the connections or "Settings" is open, a link that closes it, such as "Close settings", is in
+   the tabs stay in view while the page scrolls. While your profile, "Publishing and
+   hosting", the connections or "Settings" is open, a link that closes it, such as "Close settings", is in
    the place of the tabs, and goes back to the page that was open before any of the four.
 
    The first line of the column is about publishing. It has the branch you

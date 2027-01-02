@@ -52,6 +52,7 @@ import { PublicKey } from "./ui/PublicKey.tsx";
 import { Row, Rows } from "./ui/Rows.tsx";
 import { Section } from "./ui/Section.tsx";
 import { Status } from "./ui/Status.tsx";
+import { Tabbed } from "./ui/Tabbed.tsx";
 import { Table } from "./ui/Table.tsx";
 import { Tag } from "./ui/Tag.tsx";
 import { Time } from "./ui/Time.tsx";
@@ -233,7 +234,10 @@ test("hosting guests: the sign-in, the list of buckets, the boxes, a code, the g
   vi.mocked(api.removeGuest).mockResolvedValue({ question: "Go on?" });
   vi.mocked(api.createGuestLines).mockResolvedValue({ folder, commands: ["aws iam create-user"] });
   const { user, container, unmount } = show(<App />);
-  await user.click(await screen.findByRole("button", { name: "Set up content hosting for guests" }));
+  await user.click(await screen.findByRole("tab", { name: "Content hosting for guests" }));
+  await screen.findByText(/^This is for when you need to help your friends/);
+  await expectAccessible(container);
+  await user.click(press("Set up content hosting for guests"));
   await expectAccessible(container);
   await user.click(press("Show me the commands instead"));
   await expectAccessible(container);
@@ -243,6 +247,7 @@ test("hosting guests: the sign-in, the list of buckets, the boxes, a code, the g
   await expectAccessible(container);
   await user.click(press("Other commands"));
   await user.click(press("Back"));
+  await user.click(press("Set up content hosting for guests"));
   const signIn = async () => {
     await user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
     await user.type(screen.getByLabelText("Secret for Amazon S3"), "secret{Enter}");
@@ -266,7 +271,8 @@ test("hosting guests: the sign-in, the list of buckets, the boxes, a code, the g
     memory: { memory: { preferences: { [GUEST_BUCKETS]: bucketsText(buckets) } } },
   });
   const second = show(<App />);
-  await second.user.click(await screen.findByRole("button", { name: "Set up content hosting for guests" }));
+  await second.user.click(await screen.findByRole("tab", { name: "Content hosting for guests" }));
+  await screen.findAllByTestId("guest-bucket");
   await second.user.click(press(/^phils Amazon/));
   await expectAccessible(second.container);
   await second.user.click(press("Forget this bucket: phils at Amazon S3"));
@@ -858,6 +864,7 @@ test("every piece that the pages are built from", async () => {
         </Actions>
       </Section>
       <Fold open={false} onToggle={() => undefined} label="A bucket" under="2 guests" />
+      <Tabbed label="Parts" tabs={[{ id: "a", name: "A part", panel: "What is in it" }]} open="a" onOpen={nothing} />
       <Status kind="waits" action={<Act>Publish</Act>}>
         Not published yet.
       </Status>
@@ -919,8 +926,8 @@ test("the menus of the header, each open, and the page of hosting under the link
   await expectAccessible(container);
   await user.click(screen.getByRole("button", { name: "Profile, hosting and settings" }));
   await expectAccessible(container);
-  await user.click(await screen.findByRole("link", { name: "Hosting and connecting" }));
-  await screen.findByRole("link", { name: "Close hosting and connecting" });
-  await screen.findByRole("heading", { name: "Where you publish" });
+  await user.click(await screen.findByRole("link", { name: "Publishing and hosting" }));
+  await screen.findByRole("link", { name: "Close publishing and hosting" });
+  await screen.findByRole("tab", { name: "Where you publish" });
   await expectAccessible(container);
 });

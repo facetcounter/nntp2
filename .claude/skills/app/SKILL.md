@@ -63,7 +63,7 @@ does is in "The local app" in the [README](../../../README.md).
    it. The sign-in of someone who hosts guests is asked for in `SharePlace.tsx` and `GuestBucketRow.tsx`, and the
    key of a guest in `GuestLines.tsx`. Send both with `useGuestVerbs` or `useGuestLines`, which
    forget the code that comes back too. `useGuests.ts` alone holds the sign-in of each bucket and a new code, in
-   the state of an open panel, so that closing it forgets them. Never put either in the
+   the state of the tab "Content hosting for guests", so that leaving "Publishing and hosting" forgets them. Going to the other tab does not. Never put either in the
    query cache, the browser's storage or the private memory: that sign-in may do anything in
    the user's account. The memory keeps only the buckets, the name of a profile
    of Amazon's tool for each, and the label, the folder and the time of each guest. The verbs of
