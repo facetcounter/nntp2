@@ -257,21 +257,26 @@ function ShareSignIn(props: { another: AnotherBucket; onByHand: () => void }) {
         Sign in to your account at {name}, to make codes and to see your guests. nntp2 uses the sign-in only for what
         you press here, and keeps it nowhere.
       </p>
-      {isAmazon && (
-        <>
-          <Actions>
-            <Act onClick={() => find.mutate()} busy={find.isPending}>
-              Look on this computer
-            </Act>
-            <Hint>For a sign-in of Amazon&rsquo;s command-line tool. It lists their names, and keeps no key.</Hint>
-          </Actions>
-          <Notice>
-            {find.data !== undefined &&
-              (found.length === 0 ? "There is none here." : `Found ${found.length} to choose from.`)}
-          </Notice>
-          <ErrorText error={find.error} />
-        </>
-      )}
+      <Actions>
+        <Act onClick={() => find.mutate()} busy={find.isPending}>
+          Look on this computer
+        </Act>
+        <Hint>
+          {isAmazon ? (
+            <>For a sign-in of Amazon&rsquo;s command-line tool. It lists their names, and keeps no key.</>
+          ) : (
+            <>
+              For a Backblaze key in a profile of Amazon&rsquo;s command-line tool, which the README says how to make.
+              It lists the names of all profiles, and keeps no key. A profile does not say which host its key is for.
+            </>
+          )}
+        </Hint>
+      </Actions>
+      <Notice>
+        {find.data !== undefined &&
+          (found.length === 0 ? "There is none here." : `Found ${found.length} to choose from.`)}
+      </Notice>
+      <ErrorText error={find.error} />
       <form
         ref={form}
         aria-label={`Sign in to ${name}`}

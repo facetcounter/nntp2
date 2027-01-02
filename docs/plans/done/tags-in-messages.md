@@ -69,7 +69,7 @@ built it. A post has its tags in `tag` headers, which its author's tool writes f
 
 1. Tags for messages that were written before this. See "What was decided", 4.
 2. A reader that shows a message although it has a title, a `ref` or a file that it
-   does not know what to do with: [tolerant-messages](../ready/tolerant-messages.md).
+   does not know what to do with: [tolerant-messages](tolerant-messages.md).
 
 ## Steps
 

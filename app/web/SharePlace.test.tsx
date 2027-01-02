@@ -554,12 +554,47 @@ test("a profile that cannot be used for a place can be used here", async () => {
   expect(document.activeElement).toBe(screen.getByRole("group", { name: "Content hosting for guests" }));
 });
 
-test("at Backblaze there is a key to paste, and nothing of Amazon's", async () => {
+test("at Backblaze a profile signs in, and the next time one press does", async () => {
+  vi.mocked(api.findSignIns).mockResolvedValue({
+    found: [
+      { ...PROFILE, name: "work" },
+      { signIn: "aws-profile:b2", name: "b2" },
+    ],
+  });
+  const wrong = "the profile work has a key for Amazon, and not for Backblaze B2";
+  vi.mocked(api.buckets).mockRejectedValueOnce(new Error(wrong));
+  vi.mocked(api.buckets).mockResolvedValue({
+    who: "an account",
+    buckets: [{ bucket: "tapes", region: "us-west-004" }],
+  });
+  const shown = await open(atGitHub(), { memory: { preferences: {} } });
+  const { user } = shown;
+  hostLists(() => ({ ...guestsOf(), bucket: "tapes" }));
+  await user.click(screen.getByRole("radio", { name: "Backblaze B2" }));
+  await user.click(press("Look on this computer"));
+  await user.click(await screen.findByRole("radio", { name: "The profile work" }));
+  await user.click(press("Sign in"));
+  expect((await screen.findByRole("alert")).textContent).toContain(wrong);
+  await user.click(screen.getByRole("radio", { name: "The profile b2" }));
+  await user.click(press("Sign in"));
+  await user.selectOptions(await screen.findByRole("combobox", { name: "Bucket for your guests" }), "tapes");
+  await user.click(press("Use this bucket"));
+  await screen.findByText("There are no guests.");
+  await waitFor(async () => expect(await memoryNow()).toContain("tapes"));
+
+  await openAgain(shown);
+  expect(press(/^tapes Backblaze B2, us-west-004, profile b2/)).toBeDefined();
+  await user.click(press("Test the sign-in for tapes at Backblaze B2"));
+  await screen.findByText("There are no guests.");
+  const tapes = { host: "backblaze", bucket: "tapes", region: "us-west-004" };
+  expect(api.guests).toHaveBeenLastCalledWith({ ...tapes, signIn: "aws-profile:b2", sizes: false });
+});
+
+test("at Backblaze there is a key to paste or a profile, and no commands of Amazon's", async () => {
   await open(phil({ shareable: { host: "backblaze", bucket: "phils", region: "us-west-004" } }), EMPTY);
   expect(screen.getByLabelText("Key id for Backblaze B2")).toBeDefined();
-  for (const name of ["Look on this computer", "Show me the commands instead"]) {
-    expect(screen.queryByRole("button", { name })).toBeNull();
-  }
+  expect(press("Look on this computer")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Show me the commands instead" })).toBeNull();
 });
 
 test("a code is shown once with a button that copies it, its guest is in the list, and the page keeps neither secret", async () => {

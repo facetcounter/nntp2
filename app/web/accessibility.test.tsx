@@ -678,7 +678,17 @@ test("messages: a new one, a group, its dialogs, and one that is not read", asyn
   const { user, container } = await open({
     connections: connections([connection(PHIL, "phil")]),
     groups: [
-      group("1", people, [message(BRIAN, "one"), message(ME, "two", { unpublished: true })], { warnings: ["Gone."] }),
+      group(
+        "1",
+        people,
+        [
+          message(BRIAN, "one"),
+          message(ME, "two", { unpublished: true }),
+          message(BRIAN, "three", { partly: true }),
+          message(ME, "big", { text: "👍🎉" }),
+        ],
+        { warnings: ["Gone."] },
+      ),
       group("2", [person(PHIL, "phil")], [], { reading: false }),
     ],
   });
@@ -687,8 +697,13 @@ test("messages: a new one, a group, its dialogs, and one that is not read", asyn
   await expectAccessible(container);
   location.hash = `#/messages/${"1".repeat(64)}`;
   await screen.findByText("The text of one");
+  expect(screen.getByText("Part of this message needs a newer nntp2.")).toBeDefined();
   await expectAccessible(container);
   const main = screen.getByRole("main");
+  await user.click(press("Add an emoji to your message", main));
+  await waitFor(() => expect(container.querySelector("emoji-picker")).not.toBeNull());
+  await expectAccessible(container);
+  await user.keyboard("{Escape}");
   await user.click(press("Stop reading", main));
   await expectAccessible(container);
   await user.click(press("Cancel"));

@@ -144,13 +144,15 @@ export const ownChanges = (meDir: string, paths: readonly string[]) => changes(m
  * The files in a tree's `files/` that no item uses, so that nothing is lost
  * with them. None while an item cannot be read, because that one could use any
  * of them. No sealed file either while there is a private item that is not
- * open, for the same reason. So give a tree read with the user's encryption
+ * open, or a message that is `partly` shown: it can name files in a way that
+ * this code does not know. So give a tree read with the user's encryption
  * key: without it, every private item in it is closed.
  */
 export function spareFiles(tree: Tree): string[] {
   if (tree.problems.some((p) => ITEM_PATH.test(p.path))) return [];
   const named = new Set(tree.items.flatMap((item) => item.files));
-  return tree.files.filter((name) => !named.has(name) && (tree.sealed.length === 0 || !SEALED_NAME.test(name)));
+  const unsure = tree.sealed.length > 0 || tree.items.some((item) => item.partly === true);
+  return tree.files.filter((name) => !named.has(name) && !(unsure && SEALED_NAME.test(name)));
 }
 
 /** A file that can be signed: the profile, or the item whose key its path gives. */

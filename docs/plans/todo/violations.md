@@ -5,14 +5,14 @@ After: sanitizers
 [sanitizers](sanitizers.md) refuses a file that breaks a rule when it is
 written, and loads nothing of someone whose fetched file breaks one. This work
 is what a person sees of that: the words of a refusal in a command and in a
-box of the app, and the skull and crossbones, "☠", beside the name of whoever
+box of the app, and the skull, "💀", beside the name of whoever
 published such a file. It waits for the gate, which gives each rule its name.
 
 ## Decided
 
 The user said these on 2026-12-26.
 
-1. Someone whose fetched file breaks a rule gets a skull and crossbones
+1. Someone whose fetched file breaks a rule gets a skull
    beside their name.
 2. What a refusal says, when the mark appears and goes, where it shows and
    what a press on it does belong here, and not in the plan for the gate.
@@ -33,7 +33,7 @@ question, and a plain default where nothing was. These are the result.
    people.
 7. A press on it shows each rule that was broken, with how many files, and
    never the text of a file.
-8. The mark is the character "☠" with a name in words for a screen reader,
+8. The mark is the character "💀" with a name in words for a screen reader,
    "published a file that breaks a rule". It is never a colour alone, as the
    `accessibility` skill asks, and what a press shows is reached by keyboard.
 9. When two or more connections are marked at once and the only rule broken
@@ -63,7 +63,7 @@ The user said this on 2026-12-26.
 These are from 2026-12-27, as above.
 
 2. You are told that others see the skull, in the problem itself: "People
-   who read you see ☠ beside your name and none of your posts until this is
+   who read you see 💀 beside your name and none of your posts until this is
    fixed". A stopped publish alone does not say that what is already
    published is hidden.
 3. The skull shows beside your own name in your own app, wherever your name

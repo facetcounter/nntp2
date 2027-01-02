@@ -546,7 +546,7 @@ bucket where you have hosted guests, at either host and in any account, and asks
 
 1. **Open a bucket** to see its guests as they were when its host was last asked: the
    label, the folder and since when.
-2. **Test** signs in there. With a profile of Amazon's tool it takes one press, and
+2. **Test** signs in there. With a profile of Amazon's tool, at either host, it takes one press, and
    otherwise it asks for a key. When the host lists other guests than were remembered, a
    line says what changed.
 3. **Look after your guests** once the test works. "New guest" makes a code, and each
@@ -566,8 +566,8 @@ that most people never will, and "Set up content hosting for guests" does the sa
 
 It shows a code once, and holds each sign-in in the page alone, until you press "Forget
 the sign-in" or "Forget every sign-in", leave "Publishing and hosting", or reload. Your
-[private memory](#private-memory) keeps the buckets with their guests, and at Amazon the
-name of the profile that signed in. At Amazon, "Show me the commands instead" gives the lines to run
+[private memory](#private-memory) keeps the buckets with their guests, and the name of the
+profile that signed in, if one did. At Amazon, "Show me the commands instead" gives the lines to run
 yourself. `--boundary` and a key made in Backblaze's pages are for the commands alone.
 
 `nntp2 bucket list aws` lists the buckets too, with their regions. A command that names no
@@ -617,7 +617,8 @@ keys is a larger right than publishing.
 
 1. **Backblaze B2.** It asks for a key id and a key. Your master key will do, or one
    with `writeKeys`, `deleteKeys`, `listKeys`, `listBuckets`, `listFiles` and
-   `deleteFiles`.
+   `deleteFiles`. Or `--sign-in aws-profile:<profile>` uses a profile of Amazon's
+   command-line tool that holds a Backblaze key, as below.
 2. **Amazon S3.** It asks for a key id and a secret. Or
    `--sign-in aws-profile:<profile>` uses a profile of Amazon's command-line tool, of any
    kind: also one that signs in through the browser, as a role or for a short time,
@@ -626,9 +627,56 @@ keys is a larger right than publishing.
    works, such as the one you look after the account with. For the length of the command
    nntp2 can then do all that it can.
 
+A profile does not say which host its key is for, and nntp2 sends a key only to the host
+that you name. It does not send Backblaze a key whose key id looks like one of Amazon,
+pasted or from a profile, or one for a short time. When a host refuses the key of any other
+profile, the message says that it can be for another host.
+
 Each guest at Amazon is a user called `nntp2-guest-<folder>-<label>`, and at Backblaze
 an application key of that name. It may list, read, write and delete in the one folder,
 and nothing else.
+
+**A Backblaze key in a profile.** Backblaze has no sign-in through the browser that nntp2
+could use. To not paste a key each time, put one in a profile of Amazon's command-line
+tool, under a name you choose, such as `b2`:
+
+```
+aws configure --profile b2
+```
+
+Give the Backblaze key id as the "AWS Access Key ID" and the key as the "AWS Secret Access
+Key", and leave the region and the output format empty. Then use it:
+
+```
+nntp2 bucket list backblaze --sign-in aws-profile:b2
+```
+
+In the app, choose Backblaze B2 and press "Look on this computer".
+
+**This leaves a key that lasts in a plain file**, `~/.aws/credentials`, unlike a sign-in
+through the browser at Amazon, which ends by itself. Whoever can read that file has the
+key. So do not put your master key there. Make a key with only the six rights that hosting
+guests needs. Backblaze's pages offer only "Read and Write", "Read Only" and "Write Only"
+for a new key, so make it with Backblaze's own tool,
+[b2](https://www.backblaze.com/docs/cloud-storage-command-line-tools):
+
+```
+b2 account authorize
+b2 key create nntp2-guests writeKeys,deleteKeys,listKeys,listBuckets,listFiles,deleteFiles
+b2 account clear
+```
+
+The first asks for your master key, and keeps it in a file of its own. The second prints
+the key id and the key, once. The last empties that file, which also ends any other
+sign-in you had there. nntp2 never reads it.
+
+1. **Such a key is still a powerful one.** Backblaze says that `writeKeys` gives full
+   access to the account, because a key with it can make a key with any right. What you
+   gain is that you can delete it on its own, in Backblaze's pages under "Application
+   Keys", and your master key goes on working.
+2. **It cannot be held to one bucket.** Backblaze does not allow `writeKeys` in such a key.
+3. **It can end by itself.** With `--duration <seconds>` after `create`, for less than 1000
+   days, it does.
 
 **Running the commands yourself, at Amazon.** `--commands` makes each of the four print
 the lines for Amazon's own tool in place of doing anything. nntp2 then takes no sign-in
@@ -915,7 +963,7 @@ your repository, `private-memory.txt`. Only you can open it. It holds:
    time before that.
 4. For each tab of the app, the last fetch whose news you have seen there.
 5. Each bucket where you [host guests](#hosting-content-for-guests): the host, its name and
-   its region, the name of the profile at Amazon that signed in, when the host last listed
+   its region, the name of the profile that signed in, when the host last listed
    your guests, and the label and folder of each with when their code was made. No key and
    no code is ever in it.
 
@@ -1085,8 +1133,9 @@ is a chat, and with more it is a group.
 What a private post does not do, a message does not do either. Anyone can see
 that a few people publish something private in turn, and how many can read each
 one. A message has no title of its own, images, replies or reactions. It can have
-[tags](#tags). "Messages" in the
-[format](docs/format.md#messages) has the rules.
+[tags](#tags). When a later version of nntp2 adds something to a message that yours
+cannot show, you still see the words, with "Part of this message needs a newer nntp2."
+under them. "Messages" in the [format](docs/format.md#messages) has the rules.
 
 ### Tags
 
@@ -2218,7 +2267,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     you as one, and says who has to add whom. In every group it refuses, and
     names the person, when it has no encryption key for someone or no address
     that the others could read. `item edit` and `item remove` work on a
-    message. `reply create` and `reaction create` refuse one.
+    message. `item edit` refuses one with a part that needs a newer nntp2, which
+    the edit would lose. `reply create` and `reaction create` refuse one.
 
     `group set` gives a group a title of at most 80 characters, with a message
     to everyone in it. It takes a group that has a message already, and
@@ -2914,7 +2964,10 @@ The page of messages:
    started, the app asks, and says what a message does not protect and what
    everyone in the group learns. Yours have "Edit" and "Remove", and "Not published yet"
    until you publish. What you type in a group stays there while you look at
-   another page. "Return sends", beside "Send", is off at first and kept in this
+   another page. 🙂, before "Send", opens the picker with every emoji that "More emoji"
+   under a post has, and puts the one you choose where the cursor is, or in the place of
+   what is selected. A message of one, two or three emoji and nothing else shows them
+   at three times the size. "Return sends", beside "Send", is off at first and kept in this
    browser. With it on, Return sends the message and then does what "Publish"
    does, with the same question before it, and Shift and Return starts a new
    line. When more than the message waits, it asks every time and shows all of

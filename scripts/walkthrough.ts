@@ -142,6 +142,8 @@ const CLOSE = `[...document.querySelectorAll("nav[aria-label] a")].find((a) => a
 const YOUR_NAME = `document.querySelector("header button[popovertarget]")`;
 const WRITE = field("Message", GROUP);
 const SAID = `[...(${GROUP})?.querySelectorAll("[data-testid=message] .markdown") ?? []].map((m) => m.innerText.replace("★", "").trim())`;
+/** What is in the picker with every emoji. It is an element with a document of its own. */
+const PICKER = `document.querySelector("emoji-picker")?.shadowRoot`;
 
 interface Share {
   readonly line: string;
@@ -281,6 +283,14 @@ class Page {
   async react(emoji: string, scope: string): Promise<void> {
     await this.press("React", scope);
     await this.press(`React with ${emoji}`, scope);
+  }
+
+  /** Puts an emoji in the box of the open group, from the picker under it. `words` is what to search for there. */
+  async pickEmoji(emoji: string, words: string): Promise<void> {
+    await this.press("Add an emoji to your message", GROUP);
+    await this.type(`${PICKER}?.querySelector("input")`, words);
+    await this.click(`${PICKER}?.getElementById(${js(`emo-${emoji}`)})`, `${emoji} in the picker`);
+    await this.until(`${PICKER} === undefined && document.activeElement === ${WRITE}`, "the cursor in the box again");
   }
 
   /**
@@ -2591,6 +2601,10 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
   /** Sends a message in the open group. The app asks before the `first` one that someone writes there. */
   const say = async (page: Page, text: string, first = false) => {
     await page.type(WRITE, text);
+    await send(page, text, first);
+  };
+  /** Sends what is in the box, which is `text`. */
+  const send = async (page: Page, text: string, first: boolean) => {
     await page.press("Send", GROUP);
     if (first) {
       await page.until(`${DIALOG}?.innerText.includes("Everyone in a group learns")`, "what a group tells");
@@ -2626,10 +2640,13 @@ async function messageScenarios(facet: Page, brian: Page, phil: Page): Promise<v
   check("31 a message is not in the feed", !(await brian.feed()).includes("soup on Friday?"));
   await open(brian, "philLapsley");
   await said(brian, ["soup on Friday?"]);
-  await say(brian, "I will bring bread", true);
+  await brian.type(WRITE, "I will bring ");
+  await brian.pickEmoji("🍞", "bread");
+  await send(brian, "I will bring 🍞", true);
+  check("31 an emoji from the picker is in the message", true);
   await brian.publish();
   await phil.fetchAll();
-  await said(phil, ["soup on Friday?", "I will bring bread"]);
+  await said(phil, ["soup on Friday?", "I will bring 🍞"]);
   check("31 Phil and Brian read each other, in the same order", true);
   await facet.fetchAll();
   check("31 facetcounter-test's feed is the same", (await facet.feed()) === unaware);

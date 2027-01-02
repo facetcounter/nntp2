@@ -36,8 +36,8 @@ only that a message answers nothing.
 
 Under "Messages", rule 3 of what makes a message missing goes. In its place, a rule for
 readers: a `title`, a `ref` and a `file` on a message are ignored, and a reader may say
-that part of the message is not shown. Rule 1 for writers stays: a tool writes none of
-them.
+that part of the message is not shown. Nothing says yet that a tool writes none of
+them, so that becomes a rule for tools.
 
 ### In the code
 
@@ -45,7 +45,7 @@ them.
    `item edit` still refuse to write one.
 2. `messageView` in `src/groups.ts` gives `partly: true` for such a message, and
    `Group.tsx` shows the line with `Hint`.
-3. `message list` prints the line too.
+3. `group list` prints the line too.
 
 ## Steps
 
@@ -73,3 +73,45 @@ them.
 
 A message that was signed with a `file` header shows its words in the chat, with the
 line under it. `npm run check` passes.
+
+## Result
+
+Built as planned, with no new version of the format. What it touched:
+
+1. `docs/format.md`, "Messages" and "What a reader must tolerate".
+2. `src/message.ts`: `checkMessage` no longer looks at the three, and
+   `NOT_ON_A_MESSAGE` and `PARTLY_NOTE` are new.
+3. `src/item.ts`: `partly` on an `Item`. `writeItem` refuses each of the three.
+4. `src/groups.ts` and `src/views.ts`: `partly` on a `MessageView`. `src/cli.ts`
+   prints the line.
+5. `src/own/items.ts`: `editOwnItem` refuses a message with such a part, and
+   `removeOwnFile` and `src/own/publish.ts` say why a file is kept.
+6. The app: `Group.tsx` and `style.css`.
+7. README, the content skill, and tests in those of messages, groups, the page of
+   messages and accessibility.
+
+What the plan had wrong about the code, which is put right above:
+
+1. It said "`message list` prints the line too". There is no such command. `group list`
+   prints the messages.
+2. It said "Rule 1 for writers stays: a tool writes none of them". The format had no such
+   rule. Only the one for readers said so. It is now rule 4 for tools.
+
+What the plan did not say:
+
+1. The three are ignored whatever they say: a `ref` of an unknown shape and a second
+   `title`, which make any other item invalid, do not make a message so.
+2. While you have such a message, no sealed file of yours is called unused, whatever the
+   message says: `spareFiles` in `src/tree.ts`. It can name files in a way that this
+   version does not know, and they could otherwise be deleted, which could not happen
+   while the message was refused. One that nothing known uses still stops a publish, as
+   before, and the reason says to update.
+3. An edit of such a message of your own is refused, and the page has no "Edit" on it.
+   The new version would lose the part for everyone.
+4. A change of the title of a group with such a part shows the line too.
+
+What was tried with the released versions: the code of the tags `v1.0.0` and `v1.0.1`
+read messages signed with this one. Both refuse a message with a `title`, a `ref` or a
+`file`, and read one with a `tag` or a header that they do not know.
+
+Left for later: the other kinds of item, in [tolerant-items](../todo/tolerant-items.md).

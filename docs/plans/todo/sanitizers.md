@@ -9,7 +9,7 @@ top, one reply that sits under every thread. Today each is caught where
 someone thought of it, or not at all. This work puts one gate in front of
 everything nntp2 signs, validates and fetches. A file that breaks a rule is
 refused when it is written. When it is fetched, nothing of its author is
-loaded, and they get a skull and crossbones, "☠", beside their name.
+loaded, and they get a skull, "💀", beside their name.
 
 This file is not ready to build. It holds what is decided, the design as far
 as it goes, and what is still open. It waits for
@@ -25,8 +25,8 @@ may hold: the gate checks every field against that.
 3. The feed, the threads, the groups, the votes, search and the page get only
    what passed. None of them has a special case for a far date, a hidden
    character or a file that is too large.
-4. Someone who publishes a file that breaks a rule is shown with a skull and
-   crossbones, and nothing of theirs shows until the file is gone.
+4. Someone who publishes a file that breaks a rule is shown with a skull,
+   and nothing of theirs shows until the file is gone.
 
 ## Decided
 
@@ -40,8 +40,8 @@ planning this.
    single verb and incoming fetches".
 3. A time far in the future or far in the past on an item is on the list. It
    covers `created` on a change of a group's title, where the latest one wins.
-4. A connection whose feed starts to hold such things gets a skull and
-   crossbones, "☠", beside their name.
+4. A connection whose feed starts to hold such things gets a skull,
+   "💀", beside their name.
 5. The work is about more than characters. It has two sets of rules, at one
    gate:
    1. What each field may hold. This is "not a lock on the format but a
@@ -53,7 +53,7 @@ planning this.
       this out (for example, posts with a far future creation date)."
 6. The gate runs in four places: a box in the app while it is edited, a
    command, the validation of a file, and what a fetch brings.
-7. A fetched file that breaks any rule "gets a skull and crossbones and no
+7. A fetched file that breaks any rule "gets a skull and no
    content loaded". Nothing of its author is loaded while their copy holds
    such a file. Every rule blocks. "We can make some rules non-blocking
    later."
@@ -310,7 +310,7 @@ Skills:
 
 1. A post with U+202E in its title, a `created` of tomorrow or 17 `ref`
    headers is refused by its verb, with the rule named.
-2. A connection who publishes one such file shows with "☠", and nothing of
+2. A connection who publishes one such file shows with "💀", and nothing of
    theirs is in the feed. When they remove it and the user fetches, they are
    back.
 3. `npm run check` passes.

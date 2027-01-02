@@ -11,7 +11,7 @@ import { atOnce } from "../atonce.ts";
 import { fetchFile, NotServed } from "../fetchfile.ts";
 import { shellHere } from "../files.ts";
 import { type AwsBucket, awsGuests, createLines, listLines, removeLines, stopLines } from "../guests/aws.ts";
-import { backblazeGuests } from "../guests/backblaze.ts";
+import { backblazeGuests, NotAllowed } from "../guests/backblaze.ts";
 import { type GuestFile, type GuestHost, type GuestPlace, GUESTS, LABEL, under } from "../guests/host.ts";
 import {
   AWS_KEY_ID,
@@ -104,19 +104,19 @@ function requestFrom(input: unknown, ...own: string[]): Request {
     return { ...where, given: { shell } };
   }
   if (field(input, "shell") !== undefined) throw new Refused('"shell" is for the commands to copy alone');
-  return { ...where, given: signInFields(input, where.host) };
+  return { ...where, given: signInFields(input) };
 }
 
-/** The sign-in: a profile of Amazon's tool, or a key. */
-export function signInFields(input: unknown, host: GuestHostName): SignedIn {
+/** The sign-in: a profile of Amazon's tool, which can hold a key for either host, or a key. */
+export function signInFields(input: unknown): SignedIn {
   const signIn = trimmedField(input, "signIn");
   if (signIn === undefined) return { key: keyFields(input) };
   if (field(input, "keyId") !== undefined || field(input, "secret") !== undefined)
     throw new Refused("give a profile or a key, and not both");
   // Not repeated in the message: it can be a secret in the wrong place.
-  if (host !== "aws" || profileOf(signIn) === undefined) {
+  if (profileOf(signIn) === undefined) {
     throw new Refused(
-      '"signIn" must be aws-profile:<profile>, a profile of Amazon\'s command-line tool, and is for aws alone. ' +
+      '"signIn" must be aws-profile:<profile>, a profile of Amazon\'s command-line tool. ' +
         "Or give a key, which is used once and not kept.",
     );
   }
@@ -263,11 +263,67 @@ const awsBucket = (at: { bucket: string; region: string | undefined }, boundary?
   boundary,
 });
 
-/** The key that signs in, for the one call. Refuses the user's own private key. */
-export async function keyFor(paths: Paths, given: SignedIn): Promise<S3Key> {
-  if ("signIn" in given) return keyFromTool(given.signIn);
-  await refuseOwnKey(paths, [given.key.id, given.key.secret], ["The key id", "The secret"]);
-  return given.key;
+/**
+ * Refuses a key that is not one for Backblaze, when that is `host`. It is not sent there to find out. `its` and `use` are
+ * the start of the message and what to do.
+ */
+function refuseForBackblaze(host: GuestHostName, key: S3Key, its: string, use: string): void {
+  if (host !== "backblaze") return;
+  const after = `Nothing was sent to Backblaze. ${use}`;
+  if (AWS_KEY_ID.test(key.id)) throw new Refused(`${its} for Amazon, and not for Backblaze B2. ${after}`);
+  if (key.token !== undefined) {
+    throw new Refused(`${its} for a short time, and Backblaze B2 needs one that lasts. ${after}`);
+  }
+}
+
+/** Refuses a pasted key that is the user's own private key, or one of Amazon at Backblaze. */
+async function refusePasted(paths: Paths, host: GuestHostName, key: S3Key): Promise<void> {
+  await refuseOwnKey(paths, [key.id, key.secret], ["The key id", "The secret"]);
+  refuseForBackblaze(host, key, "that is a key", "Paste the key id and the key that Backblaze gave you.");
+}
+
+/** The key that signs in at `host`, for the one call. Refuses one that should not be sent there. */
+export async function keyFor(paths: Paths, host: GuestHostName, given: SignedIn): Promise<S3Key> {
+  if ("key" in given) {
+    await refusePasted(paths, host, given.key);
+    return given.key;
+  }
+  const key = await keyFromTool(given.signIn, host);
+  refuseForBackblaze(
+    host,
+    key,
+    `the profile ${profileOf(given.signIn)} of Amazon's command-line tool has a key`,
+    'Use a profile that has a Backblaze key id and key, which "aws configure --profile <name>" makes, or paste them.',
+  );
+  return key;
+}
+
+/** Whether the host answered, and would not take the key. */
+const isRefusal = (e: unknown): e is ConnectError =>
+  e instanceof NotAllowed ||
+  (e instanceof ConnectError && e.cause instanceof HostRefusal && e.cause.status !== undefined);
+
+/**
+ * Asks `there`, at `host`, who is signed in. A profile does not say which host its key is for, so when the host refuses
+ * one whose key id is not like those of Amazon, the message says that it can be for another host.
+ */
+export async function whoIs(
+  there: Pick<GuestHost, "who">,
+  host: GuestHostName,
+  given: SignedIn,
+  key: S3Key,
+): Promise<string> {
+  try {
+    return await there.who();
+  } catch (e) {
+    if (!("signIn" in given) || AWS_KEY_ID.test(key.id) || !isRefusal(e)) throw e;
+    const other = GUEST_HOST_NAMES[host === "aws" ? "backblaze" : "aws"];
+    throw new ConnectError(
+      `${e.message} The profile ${profileOf(given.signIn)} of Amazon's command-line tool does not say which host its ` +
+        `key is for. It can be one for another host, such as ${other}, and not for ${GUEST_HOST_NAMES[host]}.`,
+      { cause: e },
+    );
+  }
 }
 
 /** Signs in to the host, and gives it with who that is. Goes no further with a wrong sign-in. */
@@ -278,9 +334,9 @@ async function signedIn(
   at: { bucket: string; region: string | undefined },
   boundary?: string,
 ): Promise<{ there: GuestHost; who: string }> {
-  const key = await keyFor(paths, given);
+  const key = await keyFor(paths, host, given);
   const there = host === "aws" ? awsGuests(key, awsBucket(at, boundary)) : backblazeGuests(key, at.bucket, at.region);
-  return { there, who: await there.who() };
+  return { there, who: await whoIs(there, host, given, key) };
 }
 
 /** Runs `work`, and turns what a host refuses into something that the user can read. */
@@ -609,7 +665,7 @@ async function code(
 ): Promise<GuestCode> {
   const { host, folder, key } = request;
   const at = await bucketOf(paths, request);
-  await refuseOwnKey(paths, [key.id, key.secret], ["The key id", "The secret"]);
+  await refusePasted(paths, host, key);
   const there = host === "aws" ? awsGuests(key, awsBucket(at)) : backblazeGuests(key, at.bucket, at.region);
   const place = await there.place(folder);
   // As the guest will use it.

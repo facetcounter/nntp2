@@ -650,8 +650,10 @@ fetch.", with what to do under it, and the other would be as it is.
 3. **Phil** publishes. The list calls the message "a private item", and does not
    say what is in it or whom it is for.
 4. **Brian** presses "Fetch". The message is not in the feed. Brian presses
-   "Messages", then "philLapsley", writes "I will bring bread" and presses
-   "Send". It is the first message that Brian writes in this group, so the app
+   "Messages", then "philLapsley", and writes "I will bring ". Brian presses 🙂,
+   before "Send", searches for "bread" and chooses 🍞, which goes in the box at
+   the cursor, and presses "Send". It is the first message that Brian writes in
+   this group, so the app
    asks, and says what a message does not protect and what everyone in a group
    learns. Brian presses "Send" in the question, and publishes.
 5. **Phil** and **facetcounter-test** press "Fetch".
