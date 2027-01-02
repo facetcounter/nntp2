@@ -1,8 +1,25 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import { api } from "./api.ts";
 import { App } from "./App.tsx";
 import { TagsPage } from "./TagsPage.tsx";
-import { BRIAN, connection, connections, feed, item, ME, offer, PHIL, photo, serve, show, thread } from "./testing.tsx";
+import {
+  BRIAN,
+  connection,
+  connections,
+  feed,
+  group,
+  item,
+  ME,
+  message,
+  offer,
+  person,
+  PHIL,
+  photo,
+  serve,
+  show,
+  thread,
+} from "./testing.tsx";
 import { PAGES, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
@@ -26,12 +43,42 @@ test("each tag is a row with how much it is used, the one that most people use f
   ]);
 });
 
+test("the messages count too, also for a tag that is only in a chat", async () => {
+  const chat = group(
+    "1",
+    [person(PHIL, "phil")],
+    [message(PHIL, "one", { tags: ["bread", "chat"] }), message(ME, "two", { tags: ["bread"] })],
+  );
+  serve({ feed: feed(bread), groups: [chat] });
+  show(<TagsPage />);
+  await screen.findByText("1 thread, 2 messages, 3 people");
+  const rows = within(screen.getByRole("list", { name: "Tags" })).getAllByRole("listitem");
+  expect(rows.map((row) => row.textContent)).toEqual([
+    "#bread1 thread, 2 messages, 3 people",
+    "#chat1 message, 1 person",
+    "#rye1 thread, 1 person",
+  ]);
+});
+
 test("with no tag it says so, and not before the feed is read", async () => {
   serve({ feed: feed(thread(item(BRIAN, "plain"))) });
   show(<TagsPage />);
   expect(screen.queryByText("Nothing you read has a tag.")).toBeNull();
   await screen.findByText("Nothing you read has a tag.");
   expect(screen.queryByRole("list")).toBeNull();
+});
+
+test("with no tag in the feed it waits for the messages, and says so when they cannot be read", async () => {
+  serve({ feed: feed(thread(item(BRIAN, "plain"))) });
+  let fail: (why: Error) => void = () => undefined;
+  vi.mocked(api.groups).mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  show(<TagsPage />);
+  await waitFor(() => expect(api.feed).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.queryByText("Nothing you read has a tag.")).toBeNull();
+  fail(new Error("the messages are bad"));
+  await screen.findByText("the messages are bad");
+  expect(screen.queryByText("Nothing you read has a tag.")).toBeNull();
 });
 
 test("the header leads to the list, a row to the page of its tag, and that page back, each with the focus", async () => {

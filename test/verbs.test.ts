@@ -1333,7 +1333,7 @@ test("tag list gives each tag with how much it is used, the same by command and 
   await run(replyCreate, paths, { ref: key, text: "Or #rye?" });
   await run(postCreate, paths, { text: "More #bread" });
   await run(offerCreate, paths, { kind: "lend", title: "A tin", text: "For #bread and #cake" });
-  const none = { threads: 0, photos: 0, offers: 0, events: 0, people: 1 };
+  const none = { threads: 0, photos: 0, offers: 0, events: 0, messages: 0, people: 1 };
   assert.deepEqual(await run(tagList, paths), {
     tags: [
       { ...none, tag: "bread", threads: 2, offers: 1 },
@@ -1347,7 +1347,7 @@ test("tag list gives each tag with how much it is used, the same by command and 
   );
   assert.equal(
     nntp2(paths, "feed", "show", "--tag", "cake").out,
-    "No post or reply you read has this tag, but a photo, an offer or an event does.\n",
+    "No post or reply you read has this tag, but a photo, an offer, an event or a message does.\n",
   );
   await withApi(paths, async (call) => {
     assert.equal(`${await (await call("GET", "tag/list")).text()}\n`, nntp2(paths, "tag", "list", "--json").out);

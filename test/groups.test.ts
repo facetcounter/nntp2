@@ -12,6 +12,7 @@ import { test, type TestContext } from "node:test";
 import { handleApi } from "../app/api.ts";
 import { root } from "../src/config.ts";
 import { MOST_READ } from "../src/groups.ts";
+import { readItem } from "../src/item.ts";
 import { groupId } from "../src/message.ts";
 import { writeOwnItem } from "../src/own/items.ts";
 import { personName } from "../src/privacy.ts";
@@ -21,6 +22,7 @@ import { connectionCreate, connectionPull, connectionRemove } from "../src/verbs
 import { feedSearch, feedShow } from "../src/verbs/feed.ts";
 import { circleOf, groupList, groupPull, groupResume, groupSet, groupStop } from "../src/verbs/group.ts";
 import { itemEdit, itemRemove } from "../src/verbs/item.ts";
+import { tagList } from "../src/verbs/tag.ts";
 import { messageCreate } from "../src/verbs/message.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { reactionCreate } from "../src/verbs/reaction.ts";
@@ -241,6 +243,52 @@ test("anyone in a group gives it a title, and removing that brings back the one 
   assert.equal(removed.groups![0]!.title, "Bike trip");
   const none = await run(itemRemove, phil, { ref: contentOf(first.key) });
   assert.deepEqual([none.groups![0]!.title, texts({ groups: none.groups! })], [undefined, ["one"]]);
+});
+
+test("a message has the tags in its text, for the people of its chat alone", async () => {
+  const { phil, brian, tester } = await three();
+  const { key } = await run(messageCreate, brian, { with: ["philLapsley"], text: "more on #bread" });
+  const file = (ref: string) => fs.readFileSync(path.join(brian.paths.meDir, `${ref}.txt`));
+  const inside = async (ref: string) => {
+    const item = await readItem(file(ref), undefined, await encryptionOf(brian.identity));
+    return [item.tags, item.to];
+  };
+  assert.deepEqual(await inside(key), [["bread"], [phil.key]]);
+  assert.equal(file(key).indexOf("bread"), -1, "nothing of it in the clear");
+  await publish(brian);
+  for (const who of [phil, tester]) await fetchAll(who);
+
+  const tagged = async (who: Person, tag: string) => ({
+    list: (await run(tagList, who)).tags,
+    messages: (await run(feedShow, who, { tag })).messages,
+    found: (await run(feedSearch, who, { words: `#${tag}` })).results.map((r) => [r.kind, r.line]),
+    hidden: (await run(feedSearch, who, { words: `#${tag}`, public: true })).found,
+  });
+  const only = { threads: 0, photos: 0, offers: 0, events: 0, messages: 1, people: 1 };
+  for (const who of [brian, phil]) {
+    assert.deepEqual(await tagged(who, "bread"), {
+      list: [{ tag: "bread", ...only }],
+      messages: 1,
+      found: [["message", "more on #bread"]],
+      hidden: 0,
+    });
+  }
+  assert.deepEqual(await tagged(tester, "bread"), { list: [], messages: undefined, found: [], hidden: 0 });
+  assert.equal(JSON.stringify(await run(feedShow, phil, { tag: "oat" })).includes('"messages"'), false);
+
+  // An edit has the tags of its new text, and a change of the title has none.
+  await run(itemEdit, brian, { ref: key, text: "more on #rye" });
+  assert.deepEqual(await inside(key.replace(/1$/, "2")), [["rye"], [phil.key]]);
+  const titled = await run(groupSet, brian, { with: ["philLapsley"], title: "All about #bread" });
+  assert.deepEqual(
+    titled.groups[0]!.messages.map((m) => m.tags),
+    [["rye"], []],
+  );
+  assert.deepEqual((await run(tagList, brian)).tags, [{ tag: "rye", ...only }]);
+
+  // No longer read, so none of its messages is on the page of a tag.
+  await run(groupStop, brian, { with: ["philLapsley"] });
+  assert.deepEqual((await run(tagList, brian)).tags, []);
 });
 
 test("group set refuses a title that a reader would ignore, and a group that is not read", async () => {

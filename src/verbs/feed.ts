@@ -9,6 +9,7 @@ import {
   followerView,
   isInThread,
   linkViews,
+  messagesWithTag,
   repliesUnder,
   type Threads,
   withTag,
@@ -32,7 +33,7 @@ import { type Encryption, encryptionOf } from "../seal.ts";
 import { isTag } from "../tags.ts";
 import { readProfiles, readTreesApart } from "../tree.ts";
 import { markedTexts } from "../trustmark.ts";
-import type { Feed, FollowerView, GhostCheck, SearchResults, StandInView } from "../views.ts";
+import type { Feed, FollowerView, GhostCheck, GroupView, SearchResults, StandInView } from "../views.ts";
 import { field, onlyFields, stringField } from "./input.ts";
 import { defineVerb, type Paths, readyUser, Refused } from "./verb.ts";
 
@@ -187,12 +188,16 @@ export function readersOfUser({ profile, profiles }: Pick<Library, "profile" | "
 }
 
 /** The feed, with the replies that checks and lookups of ghosts found since this process started. No network. */
-export async function feedOf(paths: Paths): Promise<Feed> {
+export const feedOf = async (paths: Paths): Promise<Feed> => (await feedWithLibrary(paths)).feed;
+
+/** The feed, and the library that it was built from, for what needs more of it: no tree is then read twice. */
+async function feedWithLibrary(paths: Paths): Promise<{ feed: Feed; library: Library }> {
   const {
-    library: { profile },
+    library,
     built: { threads, photos, offers, events, ghostContent, newest },
     checks,
   } = await threadsOf(paths);
+  const { profile } = library;
   const authors = new Set(ghostContent.map(({ item }) => item.key.author));
   const added = new Map<string, ReadonlySet<string>>();
   await Promise.all(
@@ -206,7 +211,7 @@ export async function feedOf(paths: Paths): Promise<Feed> {
         if (files !== undefined) added.set(c.publicKey, files);
       }),
   );
-  return {
+  const feed = {
     threads,
     photos,
     offers,
@@ -215,6 +220,13 @@ export async function feedOf(paths: Paths): Promise<Feed> {
     newest,
     ...(Object.keys(checks).length === 0 ? {} : { checks }),
   };
+  return { feed, library };
+}
+
+/** The feed and the groups, from one reading of the trees. No network. */
+export async function feedAndGroups(paths: Paths): Promise<{ feed: Feed; groups: GroupView[] }> {
+  const { feed, library } = await feedWithLibrary(paths);
+  return { feed, groups: groupViews(await circleWith(paths, library)) };
 }
 
 /**
@@ -343,7 +355,7 @@ function checkedTag(tag: string): string {
   return tag;
 }
 
-/** The feed, or with `tag` only the threads that have it. */
+/** The feed, or with `tag` only what has it, and how many messages do. */
 export const feedShow = defineVerb<{ tag?: string }, Feed>({
   thing: "feed",
   action: "show",
@@ -354,8 +366,13 @@ export const feedShow = defineVerb<{ tag?: string }, Feed>({
     return tag === undefined ? {} : { tag: checkedTag(tag) };
   },
   async run(paths, { tag }) {
-    const whole = await feedOf(paths);
-    const feed = tag === undefined ? whole : withTag(whole, tag);
+    const tagged = async (tag: string) => {
+      const { feed, groups } = await feedAndGroups(paths);
+      // The feed has no message, so this is all that it says of them.
+      const messages = messagesWithTag(groups, tag).length;
+      return { ...withTag(feed, tag), ...(messages === 0 ? {} : { messages }) };
+    };
+    const feed = tag === undefined ? await feedOf(paths) : await tagged(tag);
     const { profile } = await readyUser(paths);
     const moved = await movedNames(paths.connectionsDir, profile.connections);
     return { ...feed, ...(moved.length === 0 ? {} : { moved }) };

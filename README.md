@@ -1064,25 +1064,27 @@ is a chat, and with more it is a group.
 
 What a private post does not do, a message does not do either. Anyone can see
 that a few people publish something private in turn, and how many can read each
-one. A message has no title of its own, images, replies or reactions. "Messages" in the
+one. A message has no title of its own, images, replies or reactions. It can have
+[tags](#tags). "Messages" in the
 [format](docs/format.md#messages) has the rules.
 
 ### Tags
 
-A tag is a topic that you put a post or a reply under, by writing `#bread` in
-it. The reader can show everything that you and your connections wrote under
+A tag is a topic that you put a post, a reply or a message under, by writing
+`#bread` in it. The reader can show everything that you read under
 one tag. It gives the feed topics, as newsgroups gave Usenet.
 
 1. **Nobody owns a tag.** There is no list of all of them and nothing to join.
    A tag is the same tag when its characters are the same.
 2. **A tag is on what its author put it on.** A reply does not take the tags
    of the post it answers. The page of a tag shows each thread that has the
-   tag anywhere in it, and leads to each photo, offer and event with it.
+   tag anywhere in it, and leads to each photo, offer, event and message with it.
 3. **You see a tag as far as you read.** The page has what you and your
-   connections wrote, and nothing from anyone else. The list of tags has those
+   connections wrote, and what anyone else wrote only where your reader shows it
+   already, such as a message in a group with you. The list of tags has those
    in it, and no others.
-4. **A tag on a private post is private.** Only the people who can read the
-   post see it.
+4. **A tag on a private post or a message is private.** Only the people who can
+   read it see the tag.
 
 A tag has lowercase letters, digits and hyphens, and capitals that you type
 are made lowercase. "Tags" in the [format](docs/format.md#tags) has the rules.
@@ -1125,7 +1127,7 @@ wrote, by its words. The box is at the top of the app, over every page, and
 2. **Every word has to be there.** A word matches the start of a word, so
    "prov" finds "proving". Capitals and accents do not count.
 3. **A phrase in quotes** matches those words together, in that order.
-   `#bread` matches the tag.
+   `#bread` matches the tag, on a message too.
 4. **The latest comes first.** Nothing is ranked.
 5. **It keeps nothing.** There is no index on your disk, so the words of a
    private post are written nowhere that they were not already.
@@ -1717,7 +1719,7 @@ nntp2 connection troubleshoot <name, public key or address>
 nntp2 feed show [--photos] [--tag <tag>]       show what you and your connections wrote, or their photos, or what is under one tag
 nntp2 feed search <words>... [--kind <kind>] [--by <name or public key>] [--tag <tag>] [--public] [--limit <n>]
                                                find what you and your connections wrote, the latest first
-nntp2 tag list                                 list the tags in what you and your connections wrote
+nntp2 tag list                                 list the tags in what you read, your messages too
 nntp2 ghost list <name or public key>          list whom a connection answers or follows, and you do not
 nntp2 ghost preview <public key>               copy the repository of one of those, and show their posts
 nntp2 ghost check <ref>                        look for their replies to a connection's post
@@ -2738,21 +2740,22 @@ which the post or any reply has that tag, as the feed shows them. It has them
 all, whichever connections you chose. With none it says "Nothing you read has
 this tag." The box for a post says that `#tags` work, and there is no other
 place to write one. `nntp2 feed show --tag <tag>` prints the same threads, and says so when only a
-photo, an offer or an event has the tag.
+photo, an offer, an event or a message has the tag.
 
-Under the threads is one line for each photo, offer and event that has the tag,
+Under the threads is one line for each photo, offer, event and message that has the tag,
 also when only a reply to the offer or the event has it: what it is, who wrote
-it and when, and a link to it.
+it and when, and a link to it. That of a message opens its chat at it.
 
 "Tags" at the top, and "All tags" on the page of a tag, open the list of the
-tags that you and your connections use. A row has the tag, which leads to its
-page, then how many threads, photos, offers and events that page shows, and how
+tags in what you read, also those that someone you do not follow wrote in a
+group with you. A row has the tag, which leads to its
+page, then how many threads, photos, offers, events and messages that page shows, and how
 many people wrote something there with the tag, such as "2 threads, 1 photo, 3
 people". A kind that has none is left out. You are one of the people when you
 wrote one. The tag that the most people use is first, then the one with the most
-threads, photos, offers and events together, then by the characters of the tag.
+threads, photos, offers, events and messages together, then by the characters of the tag.
 It counts all that you read, whichever connections you chose, and a private item
-like any other. If you show the list to someone, they see the tags of what was
+or a message like any other. If you show the list to someone, they see the tags of what was
 sent only to you. With no tag it says "Nothing you read has a tag." `nntp2 tag
 list` prints the same list.
 
@@ -2887,7 +2890,7 @@ The page of messages:
    with a link to the group, and the message goes there. "Send" runs the same
    code as `nntp2 message create`, and opens the group.
 3. A group has its messages with the oldest at the top, and a box for the next
-   one under them. Yours are at the right, and those of the others at the left.
+   one under them. A tag in one, such as `#bread`, is a link to the page of that tag. Yours are at the right, and those of the others at the left.
    Before your first message in a group that someone else
    started, the app asks, and says what a message does not protect and what
    everyone in the group learns. Yours have "Edit" and "Remove", and "Not published yet"

@@ -292,9 +292,14 @@ test("the page of a tag, with a thread and with none", async () => {
     thread(item(PHIL, "other", { name: "phil", tags: ["rye"] })),
   ];
   const loaves = photo(BRIAN, "loaves", { item: item(BRIAN, "loaves", { name: "brian", tags: ["bread"] }) });
-  serve({ connections: connections([connection(BRIAN, "brian")]), feed: { ...feed(...posts), photos: [loaves] } });
+  serve({
+    connections: connections([connection(BRIAN, "brian")]),
+    feed: { ...feed(...posts), photos: [loaves] },
+    groups: [group("1", [person(PHIL, "phil")], [message(PHIL, "more", { text: "more on #bread", tags: ["bread"] })])],
+  });
   const { container } = show(<App />);
   await screen.findByRole("heading", { name: "#bread" });
+  await screen.findByRole("link", { name: "more on #bread" });
   expect((await screen.findAllByRole("link", { name: "#bread" })).length).toBeGreaterThan(0);
   await expectAccessible(container);
   location.hash = tagPage("oat");

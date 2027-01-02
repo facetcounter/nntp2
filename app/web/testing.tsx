@@ -446,6 +446,7 @@ export const message = (author: string, id: string, change: Partial<MessageView>
   created: MONDAY,
   edited: false,
   text: `The text of ${id}`,
+  tags: [],
   ...(author === ME ? { sent: "yes" } : {}),
   ...change,
 });

@@ -22,6 +22,7 @@ const USES = [
   ["photos", "photo", "photos"],
   ["offers", "offer", "offers"],
   ["events", "event", "events"],
+  ["messages", "message", "messages"],
   ["people", "person", "people"],
 ] as const;
 

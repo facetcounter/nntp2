@@ -162,7 +162,7 @@ function Message({ message, name }: { message: MessageView; name: string | undef
         </Meta>
       </div>
       {/* No author: a message has no images, so each shows as what it is said to show. */}
-      <Markdown text={message.text} />
+      <Markdown text={message.text} tags={message.tags} />
     </>
   );
 }

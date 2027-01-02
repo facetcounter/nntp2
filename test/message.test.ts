@@ -136,6 +136,30 @@ test("a message that breaks a rule is missing", async () => {
   await invalid(readItem(open), /is private/);
 });
 
+test("a tag on a message never makes it missing, and is the message's unless it changes a title", async () => {
+  const member = (who: Identity) => ["member", `key=${who.publicKey} location=${locationOf(who)}`] as const;
+  const good = [["type", MESSAGE_TYPE], member(brian), member(phil)] as const;
+  const tags = [
+    ["tag", "bread"],
+    ["tag", "Not one"],
+    ["tag", "rye"],
+  ] as const;
+  const tagged = await readAs(phil, await crafted([...good, ...tags], [phil], text("more on #bread")));
+  assert.deepEqual([str(tagged.body), tagged.tags], ["more on #bread", ["bread", "rye"]]);
+  const titled = await readAs(phil, await crafted([...good, ...tags, ["group-title", "Hi"]], [phil], text("Hi")));
+  assert.deepEqual([titled.groupTitle, titled.tags], ["Hi", []]);
+  // Nothing but the header makes a tag.
+  assert.deepEqual((await readAs(phil, await crafted(good, [phil], text("more on #bread")))).tags, []);
+  // A message has tags as a post does, and nothing else that only a post in Markdown has.
+  const other = [
+    ["feed", "events"],
+    ["offer", "lend"],
+    ["when", "2999-01-09T10:00:00Z"],
+  ] as const;
+  const { feed, offer, when } = await readAs(phil, await crafted([...good, ...other]));
+  assert.deepEqual([feed, offer, when], [undefined, undefined, undefined]);
+});
+
 test("writeItem refuses a message that readers would reject", async () => {
   const good = { body: text("hi"), readers: [await reader(phil)], members: [member(brian), member(phil)] };
   await writeItem(brian, good);
@@ -144,6 +168,7 @@ test("writeItem refuses a message that readers would reject", async () => {
   await assert.rejects(writeItem(brian, { ...good, members: [member(brian)] }), /one "member"/);
   await assert.rejects(writeItem(brian, { body: good.body, members: good.members }), /is private/);
   await assert.rejects(writeItem(brian, { ...good, type: "text/markdown" }), /only a message/);
+  await assert.rejects(writeItem(brian, { ...good, groupTitle: "hi", tags: ["bread"] }), /changes no title, has tags/);
   const spaced = [member(brian), { publicKey: phil.publicKey, location: "/a b" }];
   await assert.rejects(writeItem(brian, { ...good, members: spaced }), /bad "member"/);
 });

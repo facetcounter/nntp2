@@ -202,7 +202,7 @@ export const VERBS: readonly Verb[] = [
     name: "feed show",
     changes: false,
     context: "reading",
-    does: "Builds your feed from your own tree and your connections' copies: threads, the latest activity first, with reactions counted. With a tag, it gives only the threads and the photos that have it. Photos are in a list of their own, the latest first.",
+    does: "Builds your feed from your own tree and your connections' copies: threads, the latest activity first, with reactions counted. With a tag, it gives only the threads, photos, offers and events that have it, and how many messages do. Photos are in a list of their own, the latest first.",
   },
   {
     name: "feed search",
@@ -214,7 +214,7 @@ export const VERBS: readonly Verb[] = [
     name: "tag list",
     changes: false,
     context: "reading",
-    does: "Lists the tags in your feed, each with how many threads, photos, offers and events have it and how many people used it, those that the most people use first.",
+    does: "Lists the tags in your feed, and in your messages, each with how many threads, photos, offers, events and messages have it and how many people used it, those that the most people use first.",
   },
   {
     name: "ghost list",
