@@ -22,6 +22,14 @@ import {
 import { groupPage, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
+// The picker is a custom element that keeps its list in IndexedDB, which the stand-in page has not got.
+vi.mock("./AllEmoji.tsx", () => ({
+  AllEmoji: ({ onPick }: { onPick: (emoji: string) => void }) => (
+    <button data-testid="all-emoji" onClick={() => onPick("🦔")}>
+      Every emoji
+    </button>
+  ),
+}));
 
 const STRANGER = "d".repeat(64);
 const phil = connection(PHIL, "phil", { profile: profileOf(PHIL) });
@@ -119,6 +127,21 @@ describe("a group", () => {
     expect(within(plain!).queryByRole("link")).toBeNull();
   });
 
+  test("one to three emoji with nothing else show big, and not with words, or in a title", async () => {
+    const said = [
+      message(PHIL, "three", { text: "    👍🏽\n\n    🇳🇱\n\n\t👨‍👩‍👧 " }),
+      message(ME, "four", { text: "👍👍👍👍" }),
+      message(PHIL, "words", { text: "yes 👍" }),
+      message(PHIL, "title", { text: "👍", groupTitle: "👍" }),
+    ];
+    await open([group("1", [person(PHIL, "phil")], said)], groupPage(CHAT.id));
+    await waitFor(() => expect(messages()).toHaveLength(4));
+    const big = messages().map((m) => m.querySelector(".only-emoji .markdown") !== null);
+    expect(big).toEqual([true, false, false, false]);
+    expect(messages()[0]!.querySelector("pre"), "spaces before one do not make it code, on any line").toBeNull();
+    expect(messages()[0]!.querySelectorAll(".markdown p"), "each keeps its own line").toHaveLength(3);
+  });
+
   test("says whose name it is for someone you do not follow, and fills in the connection", async () => {
     const { user } = await open([THREE], groupPage(THREE.id));
     await screen.findByRole("heading", { name: THREE_NAME });
@@ -193,6 +216,46 @@ describe("a group", () => {
     await user.click(button("Send"));
     await waitFor(() => expect(texts()).toHaveLength(3));
     expect(api.send).toHaveBeenLastCalledWith([PHIL], "more");
+    expect(textbox("Message").value).toBe("");
+  });
+
+  test("an emoji from the picker goes in the box, stays while another group is open, and is sent", async () => {
+    const { user } = await open([CHAT, THREE], groupPage(CHAT.id));
+    await screen.findByRole("heading", { name: "phil" });
+    await user.type(textbox("Message"), "a hedgehog ");
+    await user.click(button("Add an emoji to your message"));
+    await user.click(screen.getByTestId("all-emoji"));
+    expect(document.activeElement).toBe(textbox("Message"));
+    await user.click(link(/^brianKantor/));
+    await screen.findByRole("heading", { name: THREE_NAME });
+    await user.click(link(/^phil/));
+    await screen.findByRole("heading", { name: "phil" });
+    expect(textbox("Message").value).toBe("a hedgehog 🦔");
+
+    vi.mocked(api.send).mockResolvedValue({ ...groups(CHAT), key: `${ME}/more/1`, group: CHAT.id, started: false });
+    await user.click(button("Send"));
+    await waitFor(() => expect(api.send).toHaveBeenCalledExactlyOnceWith([PHIL], "a hedgehog 🦔"));
+    await waitFor(() => expect(textbox("Message").value).toBe(""));
+  });
+
+  test("no emoji can be added while the message is being saved, or it would be lost", async () => {
+    const { user } = await open([CHAT], groupPage(CHAT.id));
+    await screen.findByRole("heading", { name: "phil" });
+    const emoji = () => button("Add an emoji to your message");
+    let saved = () => {};
+    vi.mocked(api.send).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          saved = () => resolve({ ...groups(CHAT), key: `${ME}/more/1`, group: CHAT.id, started: false });
+        }),
+    );
+    await user.type(textbox("Message"), "more");
+    expect(emoji().disabled).toBe(false);
+    await user.click(button("Send"));
+    await waitFor(() => expect(emoji().disabled).toBe(true));
+    expect(textbox("Message").value, "it is not saved yet").toBe("more");
+    saved();
+    await waitFor(() => expect(emoji().disabled).toBe(false));
     expect(textbox("Message").value).toBe("");
   });
 

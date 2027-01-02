@@ -4,7 +4,7 @@ Someone in a chat adds an emoji to a message, as to a post, and everyone in the 
 sees it under the message, and nobody else learns of it. Today `reaction create`
 refuses a message: "a message cannot be answered". The user asked on 2027-01-01 for
 emoji on messages, and chose the same day to have only the emoji picker at the box for
-now: [emoji-in-the-box](../ready/emoji-in-the-box.md). This is a stub with a design
+now: [emoji-in-the-box](../done/emoji-in-the-box.md). This is a stub with a design
 written out, which waits for the open questions.
 
 ## Open questions

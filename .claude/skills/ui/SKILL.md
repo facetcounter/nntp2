@@ -19,8 +19,9 @@ colours and none of these rules.
    the one main thing on its screen. A post has many controls, and a row of
    filled buttons under each would hide what the post says. It is still a
    `button` when it does something and an `a` when it goes somewhere.
-   An emoji is the exception: give `Act` `bare` for a reaction and for an emoji
-   to react with, which draws no brackets. Write a reaction with no space
+   An emoji is the exception: give `Act` `bare` for a reaction, for an emoji
+   to react with and for the 🙂 of `EmojiToBox`, which draws no brackets.
+   Write a reaction with no space
    before its count, as "👍2 🎉1": with a space, a row of them does not say
    which count goes with which emoji.
 2. Put one filled button at most on a screen, for the thing that writes:
@@ -70,6 +71,7 @@ The scale is on `:root` in `app/web/style.css`.
 | `--meta`                              | The size of what the app says about it  |
 | `--title`                             | The title of a post, an offer, an event or a vote, and who wrote a message |
 | `--byline`                            | Who wrote a thing with a title, and when, and when a message was written |
+| `--emoji`                             | A message of one, two or three emoji and nothing else, three times `--text` |
 | `--radius`                            | A corner, where one is not square       |
 
 1. Take every distance, corner and size of text from the scale. When a rule
@@ -121,6 +123,7 @@ with its test beside it.
 | `Time`               | A moment, shown short, with the whole of it on hover. For less than a day ago it is the time alone |
 | `Dialog`             | A question that must be answered before going on         |
 | `NewMark`            | A dot after the name of a page where a fetch brought something, in the colour of the name. It is a dot and never a count, and only a link to a page has one |
+| `EmojiToBox`         | The 🙂 in the `Actions` under a box to write in, which puts an emoji in the text at the cursor. It is in `app/web/`, and not in `ui/`. Give it the `box`, and a `label` that says what the text is |
 | `PublicKey`          | The start and end of a public key                        |
 
 1. A piece takes no `className`. When a page needs one to look different,
