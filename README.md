@@ -1108,7 +1108,7 @@ read you.
    not to explain again.
 6. **Public to public only, for now.** A private post and a message cannot
    have a link, and a link to a private item shows nothing of it. A
-   [stub](docs/plans/todo/links-in-private-items.md) has what comes after.
+   [plan](docs/plans/ready/links-in-private-items.md) has what comes after.
 
 "Links to items" in the [format](docs/format.md#links-to-items) has the rules.
 
