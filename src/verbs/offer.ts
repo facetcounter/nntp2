@@ -56,7 +56,7 @@ export const offerCreate = defineVerb<NewOffer, Signed>({
   },
   async run(paths, { kind, until, ...post }) {
     const user = await publishedUser(paths);
-    await refuseLinks(paths, user, post.text, false);
+    await refuseLinks(paths, user, post.text, undefined);
     const offer = { kind, ...(until === undefined ? {} : { until }) };
     const key = await refusing(writeOwnPost(paths.meDir, user.identity, { ...post, offer }), ImageError);
     return { key: formatRef(key), feed: await feedOf(paths) };

@@ -31,7 +31,7 @@ export function PostEvent({ onPosted }: { onPosted: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const finder = useLinkFinder({ box, text, setText, offered: !isPrivate });
+  const finder = useLinkFinder({ box, text, setText, isPrivate });
   const hint = useId();
   return (
     <Section label="New event" heading={heading}>
@@ -90,14 +90,14 @@ export function PostEvent({ onPosted }: { onPosted: () => void }) {
         <textarea
           ref={box}
           aria-label="About the event"
-          aria-describedby={isPrivate ? undefined : hint}
+          aria-describedby={hint}
           value={text}
           onChange={finder.typed}
           readOnly={saving}
           rows={2}
           placeholder="Say where it is, and more about it. Markdown works, and #tags."
         />
-        <LinkHint finder={finder} id={hint} />
+        <LinkHint id={hint} />
         {images.map((image) => (
           <Chosen
             key={image.id}

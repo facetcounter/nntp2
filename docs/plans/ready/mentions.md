@@ -1,7 +1,5 @@
 # Mentions
 
-After: links-in-private-items
-
 ## Goal
 
 An author names someone with `@` in a post, a reply, an offer, an event or a message.
@@ -13,7 +11,7 @@ mentions you, a "Mentions" tab shows until you have looked.
 
 A mention works as a [tag](../done/tags.md) does: the author's tool writes a header
 when it signs, and a reader uses only the header. The finder is the one that
-[links-in-private-items](links-in-private-items.md) puts in every box.
+[links-in-private-items](../done/links-in-private-items.md) puts in every box.
 
 ### What was decided
 

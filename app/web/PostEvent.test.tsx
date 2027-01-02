@@ -110,13 +110,12 @@ test("a private event is for the people who are ticked, with the warnings, and i
   const { user, container } = show(<PostEvent onPosted={vi.fn()} />);
   expect(radio("Public").checked).toBe(true);
   expect(screen.queryByText(EVENT_PEOPLE_NOTE)).toBeNull();
-  expect(screen.getByRole("button", { name: "Link to an item" })).toBeDefined();
   await user.type(title(), "Shaping a loaf");
   choose(starts(), "2999-01-09T10:00");
   await user.click(radio("Private"));
   expect(screen.getByText(`${PRIVATE_WARNING} ${PRIVATE_IMAGES_NOTE}`)).toBeDefined();
   expect(screen.getByText(EVENT_PEOPLE_NOTE)).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Link to an item" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Link to an item" })).toBeDefined();
   expect(send().disabled, "nobody is ticked").toBe(true);
   const brian = await person("brian");
   expect(brian.disabled).toBe(true);

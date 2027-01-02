@@ -330,7 +330,6 @@ describe("a private event", () => {
     await screen.findAllByTestId("event");
     await user.click(card("Tasting").getByRole("button", { name: "Edit" }));
     expect(screen.getByText(/^Everyone invited has to get a change/)).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Link to an item" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.edit).toHaveBeenCalledOnce());
     expect(vi.mocked(api.edit).mock.lastCall![0]).not.toHaveProperty("leaveOut");
@@ -393,16 +392,26 @@ describe("in the app", () => {
     expect(titles()).toEqual(["Bake sale"]);
   });
 
-  test('"Message" opens the chat with the title in the box', async () => {
+  test('"Message" opens the chat with a link to the event in the box', async () => {
     const chat = group("d", [person(PHIL, "phil")]);
     serve({ feed: events(sale), connections: connections([philHere]), groups: [chat] });
     at(PAGES.events);
     const { user } = show(<App />);
     await user.click(await screen.findByRole("button", { name: "Message phil" }));
     const box = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
-    await waitFor(() => expect(box.value).toBe("About “Bake sale”: "));
+    await waitFor(() => expect(box.value).toBe(`[Bake sale](nntp2:${PHIL}/${id(1)})\n\n`));
     expect(location.hash).toBe(groupPage(chat.id));
     expect(api.send).not.toHaveBeenCalled();
+  });
+
+  test('"Message" on a private event puts neutral words in the link, and never its title', async () => {
+    const secret = { ...sale, item: { ...sale.item, title: "Surprise party", private: { to: [], leftOut: [] } } };
+    serve({ feed: events(secret), connections: connections([philHere]), groups: [] });
+    at(PAGES.events);
+    const { user } = show(<App />);
+    await user.click(await screen.findByRole("button", { name: "Message phil" }));
+    const box = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "New message" });
+    await waitFor(() => expect(box.value).toBe(`[A private event by phil](nntp2:${PHIL}/${id(1)})\n\n`));
   });
 
   test("a link to an event opens the tab at it, also when it is past or is a reply under one", async () => {

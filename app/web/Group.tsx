@@ -1,5 +1,5 @@
 /** One group: who is in it, its messages, and a box to write the next one in. */
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { setLineField } from "../../src/connectionline.ts";
 import { PARTLY_NOTE } from "../../src/message.ts";
@@ -12,12 +12,14 @@ import { EmojiToBox } from "./EmojiToBox.tsx";
 import { moveFocus, useFocusAfter } from "./focus.ts";
 import { GroupTitle, TitleChange, UnderTitle } from "./GroupTitle.tsx";
 import { everyVersion, sameItem } from "./itemKey.ts";
+import { LinkFinder, LinkHint } from "./LinkFinder.tsx";
 import { Markdown } from "./Markdown.ts";
 import { onlyEmoji } from "./onlyEmoji.ts";
 import { Own } from "./Own.tsx";
 import { PublishQuestion } from "./Publish.tsx";
 import { useAtOnce, useGroupsBusy, useResumeGroup, useSend, useStopGroup } from "./queries.ts";
 import { useGroupTitle } from "./useGroupTitle.ts";
+import { useLinkFinder } from "./useLinkFinder.ts";
 import { useMessageActions } from "./useMessageActions.ts";
 import { useOpened } from "./useOpened.ts";
 import type { OwnActions } from "./useOwn.ts";
@@ -175,7 +177,11 @@ function Message({ message, name }: { message: MessageView; name: string | undef
       {/* No author: a message has no images, so each shows as what it is said to show. */}
       <div className={big ? "only-emoji" : undefined}>
         {/* Four spaces at the start of a line would make it code. */}
-        <Markdown text={big ? message.text.replace(/^[ \t]+/gm, "") : message.text} tags={message.tags} />
+        <Markdown
+          text={big ? message.text.replace(/^[ \t]+/gm, "") : message.text}
+          tags={message.tags}
+          {...(message.links === undefined ? {} : { links: message.links })}
+        />
       </div>
     </>
   );
@@ -247,6 +253,8 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
   const { to, shown, first, start } = props;
   const [text, setText] = useState("");
   const box = useStart(start, shown, ({ words }) => setText((now) => withWords(now, words)));
+  const finder = useLinkFinder({ box, text, setText, isPrivate: true });
+  const hint = useId();
   const send = useSend();
   const starting = useStartPublish();
   const publishSent = usePublishSent(starting.start);
@@ -296,8 +304,9 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
         <textarea
           ref={box}
           aria-label="Message"
+          aria-describedby={hint}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={finder.typed}
           onKeyDown={(e) => {
             // Not while a word is being put together, such as in Japanese, where Return picks it.
             if (!returnSends || e.key !== "Enter" || e.nativeEvent.isComposing) return;
@@ -309,9 +318,11 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
           rows={3}
           placeholder="Write a message. Markdown works."
         />
+        <LinkHint id={hint} />
         <ErrorText error={send.error} />
         <Actions>
           <EmojiToBox box={box} label="Add an emoji to your message" disabled={send.isPending} />
+          <LinkFinder finder={finder} disabled={send.isPending} />
           <Button
             ref={button}
             type="submit"

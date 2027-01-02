@@ -1486,6 +1486,7 @@ async function laterScenarios(
   await dateScenario(facet, brian, phil);
   await titleScenario(brian, phil);
   await privateImageScenario(facet, brian, phil, files.detailed);
+  await privateLinkScenario(facet, brian, phil);
   await privateEventScenario(facet, brian, phil);
   await markScenario(facet, brian);
   await memoryScenario(facet, setUpAgain);
@@ -2008,8 +2009,11 @@ async function offerScenario(facet: Page, brian: Page, phil: Page, philLine: Sha
   await brian.press("Offers");
   await brian.until(offer(TIN), "Phil's offer");
   await brian.press("Message philLapsley", offer(TIN));
-  await brian.until(`${WRITE}?.value === ${js(`About “${TIN}”: `)}`, "the chat with the title in the box");
-  await brian.type(WRITE, `About “${TIN}”: ${ASKED}`);
+  await brian.until(
+    `${WRITE}?.value.startsWith(${js(`[${TIN}](nntp2:`)})`,
+    "the chat with a link to the tin in the box",
+  );
+  await brian.type(WRITE, `${await brian.value(WRITE)}${ASKED}`);
   await brian.press("Send", GROUP);
   await brian.until(`${SAID}.at(-1).includes(${js(ASKED)})`, "the message in the chat");
   await brian.publish();
@@ -2022,6 +2026,12 @@ async function offerScenario(facet: Page, brian: Page, phil: Page, philLine: Sha
   );
   await phil.until(`${SAID}.at(-1)?.includes(${js(ASKED)})`, "Brian's message");
   check("45 Phil reads the message in the chat with Brian", true);
+  check(
+    "45 the tin is a card over it",
+    await phil.eval<boolean>(
+      `[...${GROUP}.querySelectorAll("[data-testid=message]")].at(-1).querySelector("[data-testid=item-card]")?.innerText.includes(${js(TIN)})`,
+    ),
+  );
   await phil.press("Offers");
   await phil.click(option("Available", offer(TIN)), "the switch of the tin");
   await phil.until(says(TIN, "Not available"), "the tin to be not available");
@@ -2257,6 +2267,70 @@ async function privateImageScenario(facet: Page, brian: Page, phil: Page, pictur
   await brian.look();
   await brian.until(drawn(CHANGED), "the picture in the edited post");
   check("49 Brian still sees the picture after an edit", true);
+}
+
+/** Scenario 55. facetcounter-test follows both, Brian and Phil follow each other, and the three have the group of 32. */
+async function privateLinkScenario(facet: Page, brian: Page, phil: Page): Promise<void> {
+  await scenario(55, "Brian links to a post and a private post in a chat");
+  const [OPEN, SECRET, WORDS] = ["Sourdough for beginners", "The key is under the mat", "two things to read"];
+  // The one group of more than two: every other link has one name.
+  const three = `[...document.querySelectorAll("nav[aria-label=Groups] a")].find((a) => a.firstChild.textContent.includes(" and "))`;
+  const openThree = async (page: Page) => {
+    await page.press("Messages");
+    await page.click(three, "the group of three");
+    await page.until(`${GROUP}?.querySelector("h2").innerText.includes(" and ")`, "the group of three");
+  };
+  const FINDER = field("Find an item to link to", GROUP);
+  const last = `[...(${GROUP}?.querySelectorAll("[data-testid=message]") ?? [])].at(-1)`;
+  const card = (n: number) => `${last}?.querySelectorAll("[data-testid=item-card]")[${n}]`;
+  const cardSays = (n: number, ...texts: string[]) => `${js(texts)}.every((t) => ${card(n)}?.innerText.includes(t))`;
+
+  await brian.press("Posts");
+  await brian.type(POST, OPEN);
+  await brian.press("Post", COMPOSE);
+  await brian.feedHas(OPEN);
+  await brian.type(POST, SECRET);
+  await brian.click(option("Private", COMPOSE), "the choice of a private post");
+  await brian.click(option("philLapsley", COMPOSE), "the box for Phil");
+  await brian.press("Post", COMPOSE);
+  await brian.feedHas(SECRET);
+
+  await openThree(brian);
+  await brian.type(WRITE, `${WORDS}:\n`);
+  for (const words of ["sourdough", "under the mat"]) {
+    await brian.keys("[[");
+    await brian.until(`document.activeElement === ${FINDER}`, "the finder to open with the cursor in it");
+    await brian.keys(words);
+    await brian.click(`${GROUP}.querySelector("[role=option]")`, `${js(words)} in the finder`);
+    await brian.type(WRITE, `${await brian.value(WRITE)}\n`);
+  }
+  check(
+    "55 the words of the link to the private post say nothing that is in it",
+    /\n\n\[A private post by brianKantor\]\(nntp2:[0-9a-f]{64}\/[0-9a-f]{32}\)\n$/.test(await brian.value(WRITE)),
+  );
+  await brian.press("Send", GROUP);
+  await brian.until(cardSays(1, "Private", SECRET), "the card of the private post");
+  const told = `document.querySelector("[data-testid=operations]").innerText`;
+  // Only them, and not Phil, who can open both.
+  await brian.until(
+    `/yet\\. facetcounter-test( \\(as philLapsley follows them\\))? cannot open everything that this links to\\./.test(${told})`,
+    "the note that names facetcounter-test",
+  );
+  check("55 Brian is told who cannot open what the message links to", true);
+  await brian.publish();
+
+  for (const page of [phil, facet]) {
+    await page.fetchAll();
+    await openThree(page);
+    await page.until(cardSays(0, "A post by", OPEN), "the card of the post");
+  }
+  await phil.until(cardSays(1, "A post by brianKantor", "Private", SECRET), "the card of the private post");
+  check("55 Phil sees both", true);
+  check("55 facetcounter-test sees whose it is", await facet.eval<boolean>(cardSays(1, "A private item by brian")));
+  check("55 and nothing that is in it", !(await facet.text()).includes(SECRET));
+  await phil.press(SECRET, card(1));
+  await phil.until(`${item(SECRET)}?.contains(document.activeElement)`, "the private post to open");
+  check("55 pressing the card opens the private post", true);
 }
 
 /** Scenario 50. facetcounter-test follows both, Brian and Phil follow each other, and the three have the group of 32. */

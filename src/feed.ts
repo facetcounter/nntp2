@@ -132,7 +132,7 @@ export interface FeedOptions {
   /** The text hash of each version that a trust mark names, as `markedTexts` in `src/trustmark.ts` gives it. Without it, no mark is shown. */
   readonly texts?: ReadonlyMap<string, string>;
   /** What a link to an item names, as `linkViews` gives it. Without it, no item says what its links name. */
-  readonly linkOf?: (ref: Ref) => LinkView;
+  readonly linkOf?: LinkOf;
   /** The public key of each person whose profile, as the user's copy has it, lists the user. Without it, nobody. */
   readonly readers?: ReadonlySet<string>;
   /** The moment to tell by whether an offer has ended or an event is past, as `Date.now` gives it. Without it, now. */
@@ -146,11 +146,19 @@ export interface Fetched {
   readonly problem?: string;
 }
 
+/** Says what a link to `ref` names. `inPrivate` is whether the item that has the link is private. */
+export type LinkOf = (ref: Ref, inPrivate: boolean) => LinkView;
+
+/** What each link to an item in the Markdown `text` names, each item once. */
+export const linksNamed = (text: string, linkOf: LinkOf, inPrivate: boolean): LinkView[] =>
+  [...new Map(linksIn(text).map((link) => [contentKey(link), link])).values()].map((link) => linkOf(link, inPrivate));
+
 /**
  * Gives what a link to an item names, from `items`, which are all that the
  * reader has, and then from what `item find` read. What is private is said to
- * be, whether it opens or not. What is no post, reply or motion is in no
- * thread, so it counts as missing.
+ * be. The item comes with that only for a link in something private, and when
+ * it opens. What is no post, reply, motion or message is in no thread and no
+ * chat, so it counts as missing.
  */
 export function linkViews(
   items: readonly Item[],
@@ -165,9 +173,13 @@ export function linkViews(
     readonly fetched?: ReadonlyMap<string, Fetched>;
     /** Whether anyone says where someone publishes, by their public key. */
     readonly located?: (author: string) => boolean;
+    /** The people of groups and private events whom the user does not follow, by public key. */
+    readonly strangers?: ReadonlyMap<string, PersonView>;
+    /** What those people wrote in private, as `<public key>/<contentid>`. One that is not in `items` is only said to be private. */
+    readonly unseen?: ReadonlySet<string>;
   } = {},
-): (ref: Ref) => LinkView {
-  const { connections = new Set(names.keys()), followed, fetched, located } = from;
+): LinkOf {
+  const { connections = new Set(names.keys()), followed, fetched, located, strangers, unseen } = from;
   /** Made for the first link: most feeds have none. */
   let byContent: Map<string, Item[]> | undefined;
   const isEventHere = (item: Item) => isAnyEvent(item, (to) => latestOf(items, to));
@@ -177,11 +189,25 @@ export function linkViews(
     const pick = (better: (a: number, b: number) => boolean) =>
       versions.reduce((a, b) => (better(b.key.version, a.key.version) ? b : a));
     const latest = pick((a, b) => a > b);
+    const { author } = latest.key;
+    const created = pick((a, b) => a < b).created;
+    if (isMessage(latest)) {
+      // The rule of `groupsOf`: its author can give someone a slot without saying that they are in the group.
+      if (author !== me && !latest.to?.includes(me)) return undefined;
+      const { groupTitle } = latest;
+      // Never the body of a change of title, which can say something else than its header.
+      const start = groupTitle ?? startOfText(new TextDecoder().decode(latest.body), true);
+      return {
+        kind: "message",
+        created,
+        ...(groupTitle === undefined ? {} : { groupTitle: true }),
+        ...(start === "" ? {} : { start }),
+      };
+    }
     if (!canBeMarked(latest) && !isMotion(latest)) return undefined;
     const text = asText(latest);
     const start = text === undefined ? "" : startOfText(text, isMarkdown(latest));
-    const { author } = latest.key;
-    const ghost = author !== me && !connections.has(author);
+    const ghost = author !== me && !connections.has(author) && latest.to === undefined;
     const follower = ghost ? followed?.(author) : undefined;
     return {
       kind: isMotion(latest)
@@ -193,7 +219,7 @@ export function linkViews(
             : isOffer(latest)
               ? "offer"
               : "post",
-      created: pick((a, b) => a < b).created,
+      created,
       ...(latest.title === undefined ? {} : { title: latest.title }),
       ...(start === "" ? {} : { start }),
       ...(ghost ? { ghost } : {}),
@@ -201,15 +227,22 @@ export function linkViews(
       ...(foundOnly ? { foundOnly } : {}),
     };
   };
-  return ({ author, id }) => {
+  return ({ author, id }, inPrivate) => {
     byContent ??= Map.groupBy(items, (item) => contentKey(item.key));
     const ref = contentKey({ author, id });
-    const name = names.get(author);
+    // Something public says nothing of who is in a group with the user.
+    const stranger = inPrivate ? strangers?.get(author) : undefined;
+    const name = names.get(author) ?? (stranger?.followed === undefined ? undefined : personName(stranger));
     const base = { ref, author, ...(name === undefined ? {} : { name }) };
     const versions = byContent.get(ref) ?? [];
     const looked = fetched?.get(ref);
-    if (versions.some((item) => isSealed(item) || item.to !== undefined)) return { ...base, private: true };
-    if (versions.length === 0 && looked?.private) return { ...base, private: true };
+    if (versions.some((item) => isSealed(item) || item.to !== undefined)) {
+      // As in the feed, where a version that does not open is not here.
+      const opened = inPrivate ? versions.filter((item) => !isSealed(item)) : [];
+      const item = linked(opened, false);
+      return { ...base, private: true, ...(item === undefined ? {} : { item }) };
+    }
+    if (versions.length === 0 && (looked?.private || unseen?.has(ref))) return { ...base, private: true };
     const item =
       versions.length > 0 ? linked(versions, false) : linked(looked?.item === undefined ? [] : [looked.item], true);
     if (item !== undefined) return { ...base, item };
@@ -1154,9 +1187,8 @@ function itemView(
   const name = names.get(item.key.author);
   const text = asText(item);
   // A photo's caption is text, so what looks like a link in it is none.
-  const plain = linkOf === undefined || item.to !== undefined || !isMarkdown(item) || isPhoto(item);
-  const links = plain ? [] : linksIn(text ?? "");
-  const named = [...new Map(links.map((link) => [contentKey(link), link])).values()];
+  const plain = linkOf === undefined || !isMarkdown(item) || isPhoto(item);
+  const links = plain ? [] : linksNamed(text ?? "", linkOf, item.to !== undefined);
   return {
     key: formatRef(item.key),
     author: item.key.author,
@@ -1169,7 +1201,7 @@ function itemView(
     ...(text === undefined ? {} : { text }),
     tags: item.tags,
     files: item.files,
-    ...(named.length === 0 ? {} : { links: named.map((link) => linkOf!(link)) }),
+    ...(links.length === 0 ? {} : { links }),
     ...(item.to === undefined
       ? {}
       : { private: privateView({ key: item.key, to: item.to }, me, names, encryptKeys, strangers) }),

@@ -52,8 +52,8 @@ export function EditOwn(props: { item: OwnItem; what: What; own: Owning; childre
   const isTitled = what === "offer" || what === "event";
   const { title, setTitle, text, setText, box } = own;
   // A message is always private, and says so nowhere.
-  const offered = what !== "message" && item.private === undefined;
-  const finder = useLinkFinder({ box, text, setText, offered });
+  const isPrivate = what === "message" || item.private !== undefined;
+  const finder = useLinkFinder({ box, text, setText, isPrivate });
   const hint = useId();
   return (
     <form
@@ -76,7 +76,7 @@ export function EditOwn(props: { item: OwnItem; what: What; own: Owning; childre
       <textarea
         ref={box}
         aria-label="Text"
-        aria-describedby={offered ? hint : undefined}
+        aria-describedby={hint}
         value={text}
         onChange={finder.typed}
         readOnly={own.saving}
@@ -84,7 +84,7 @@ export function EditOwn(props: { item: OwnItem; what: What; own: Owning; childre
         required={!isTitled}
       />
       {children}
-      <LinkHint finder={finder} id={hint} />
+      <LinkHint id={hint} />
       <SameReaders of={item.private} what={what === "event" ? "event" : "edit"} />
       <Actions>
         <Button type="submit" busy={own.saving} waiting="Saving…" disabled={!own.canSave}>

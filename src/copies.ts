@@ -133,6 +133,8 @@ export interface Copy {
   readonly profile?: Profile;
   /** Every version of their items that verifies, and that opens if it is private. */
   readonly items: readonly Item[];
+  /** Every version of their private items that does not open. */
+  readonly sealed: readonly Item[];
   /** Whether something of theirs is in a newer format than this code reads. */
   readonly newer: boolean;
 }
@@ -145,7 +147,7 @@ export async function readCopy(dir: string, publicKey: string, encryption?: Encr
   const copy = copyOf(dir, publicKey);
   if (!isCopy(copy)) return undefined;
   try {
-    const { items, profile, problems } = await readTree(
+    const { items, sealed, profile, problems } = await readTree(
       copy,
       publicKey,
       encryption === undefined ? {} : { encryption },
@@ -155,6 +157,7 @@ export async function readCopy(dir: string, publicKey: string, encryption?: Encr
       ...(location === undefined ? {} : { location }),
       ...(profile === undefined ? {} : { profile }),
       items,
+      sealed,
       newer: problems.some((p) => p.newer),
     };
   } catch {

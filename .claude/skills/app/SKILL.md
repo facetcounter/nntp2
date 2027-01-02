@@ -372,11 +372,20 @@ does is in "The local app" in the [README](../../../README.md).
    also when the address names the item already. A new kind of item, or a new place
    where items live, goes in `placeOf` there. Keep that page open when the item is
    removed, because it says what became of it.
-39. Give a box that writes or edits a post or a reply the finder of an item to link to,
-   with `useLinkFinder`, `LinkFinder` and `LinkHint`, and set `offered` to false
-   while what is written is private. The finder runs `search` from
-   `src/search.ts` with `public`, on the feed that `useFeed(false)` gives. Without
-   the `false` it would ask the server each time a box opens.
+39. Give a box that writes or edits a text that can have links the finder of an item to
+   link to, with `useLinkFinder`, `LinkFinder` and `LinkHint`, and set `isPrivate`
+   while what is written is private, as a message always is. The finder runs `search`
+   from `src/search.ts` on what `useFeed(false)` and `useGroups(false)` give, with
+   `public` unless `isPrivate`. Without the `false` it would ask the server each time
+   a box opens.
+40. Put text in a box for the user only with `typeInto` in `app/web/typeInto.ts`, so
+   that undo takes it out again. The `onChange` of the box has to keep what it says.
+41. Say what a verb that signs a text gives in `notes`, such as who cannot open what it
+   links to, in the words of the change, with `withNotes` in `app/web/queries.ts`. It
+   makes the result a warning that stays in the list. With "at once" a publish and a
+   fetch follow, which would push it off before anyone reads it.
+42. Take the words of a link that the page writes to a private item from `privateWords`
+   in `app/web/useLinkFinder.ts`, and never from its title or its text.
 
 ## Ghosts
 

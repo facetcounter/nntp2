@@ -159,8 +159,8 @@ not supported.
 2. Who can be named, the refusals, and the keys and `member` lines are those of
    `event create --with`: `peopleCalled`, `refuseStrangers` and `envelopeOf`.
    `--with` needs at least one other person.
-3. The text is refused when it has a link to an item. Its images are sealed as
-   those of a private post are.
+3. Its text can have a link to any item, as that of a private event can, and
+   `refuseLinks` gets its readers. Its images are sealed as those of a private post are.
 4. The command prints `PRIVATE_WARNING`, `PRIVATE_IMAGES_NOTE` and a new
    `OFFER_PEOPLE_NOTE` before it signs: "Everyone you choose sees who else can read this offer, who is
    interested, and where each of you publishes. Their computers read the
@@ -207,7 +207,8 @@ not supported.
 3. `reply create` on a private offer, or on a reply under one, takes the keys
    of strangers from their copies too, and so does an edit of such a reply.
 4. "Message" on a private offer opens the chat with its author, as on any
-   offer. The author can read the title that it puts in the box. Who gets a
+   offer, with a link whose words are "A private offer by …" and never the title: the user
+   can choose other people for the message. Who gets a
    thing is settled there, and nobody else on the list learns it.
 5. A trust mark on a private offer is private to the same people, as on any
    private item. Only those of the user and of connections show, as now.
@@ -257,7 +258,7 @@ not supported.
 1. "New offer" has the choice "Public" or "Private", and with "Private" the list
    of people that "New event" has, with the reason beside each who cannot be
    chosen. Under it are `PRIVATE_WARNING`, `PRIVATE_IMAGES_NOTE` and
-   `OFFER_PEOPLE_NOTE`. "Offer" cannot be pressed while nobody is ticked. The link finder is off.
+   `OFFER_PEOPLE_NOTE`. "Offer" cannot be pressed while nobody is ticked. The link finder has `isPrivate`.
 2. The page of a group that is read has "New offer" beside "New event". It opens
    `#/offers/with/<group id>` with "Private" chosen and the people ticked who
    can be, and names the others. The rest is as for "New event": the page takes
@@ -267,8 +268,8 @@ not supported.
    is interested", in place of "You see only the people you read" and "does not
    read you". Someone the app has no key for is named there.
 5. "Add a date" on a private offer says "For the same people as the offer", with
-   the two notes of a private event, and has no choice of people and no link
-   finder.
+   the two notes of a private event, and has no choice of people. Its link finder has
+   `isPrivate`.
 6. The reply box says that the reply is private.
 
 ### What still shows
@@ -288,9 +289,7 @@ Each person adds about 1 KB to every version, and to every answer.
 3. An event for only some of the people of an offer. The author writes a private
    event on its own for that.
 4. Saying in the offer who has the thing.
-5. A link to a private offer, also from "Message":
-   [links-in-private-items](links-in-private-items.md).
-6. A mark on the tab for interest or a reply by a stranger, as for events.
+5. A mark on the tab for interest or a reply by a stranger, as for events.
 
 ## Steps
 

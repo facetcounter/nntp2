@@ -30,6 +30,7 @@ import type {
   MemoryView,
   PublishState,
   SentMessage,
+  Signed,
   Status,
   Troubleshooting,
 } from "../types.ts";
@@ -84,7 +85,7 @@ const MEMORY = ["memory"];
 /** The key of the question whether to replace a memory that does not open, with what it is asked for. */
 const MEMORY_QUESTION = ["memory-question"];
 
-export const useStatus = () => useQuery({ queryKey: STATUS, queryFn: api.status });
+export const useStatus = (enabled = true) => useQuery({ queryKey: STATUS, queryFn: api.status, enabled });
 /** With `enabled` false it asks for nothing, and gives what is there already. */
 export const useFeed = (enabled = true) => useQuery({ queryKey: FEED, queryFn: api.feed, enabled });
 export const useGroups = (enabled = true) => useQuery({ queryKey: GROUPS, queryFn: api.groups, enabled });
@@ -1148,6 +1149,29 @@ const feedFrom =
   async (input: Input) =>
     (await call(input)).feed;
 
+/** What a verb says of who can read what it signed, and of who can open what that links to. */
+type Noted = Pick<Signed, "notes">;
+/**
+ * What to say of a change that signs a text: `said`, and then the notes. One
+ * with a note is a warning, which what runs after it, such as the publish and
+ * the fetch of "at once", does not push off the list.
+ */
+const withNotes = <Result extends Noted>(
+  said: string | ((result: Result) => string),
+): Pick<Words<Result>, "done" | "partly" | "stays"> => ({
+  done: (result) => [typeof said === "string" ? said : said(result), ...(result.notes ?? [])].join(" "),
+  partly: ({ notes = [] }) => notes.length > 0,
+  stays: true,
+});
+
+/** As `feedFrom`, with the notes, for a call that signs a text. */
+const feedAndNotes =
+  <Input>(call: (input: Input) => Promise<Pick<Signed, "feed" | "notes">>) =>
+  async (input: Input): Promise<Feed & Noted> => {
+    const { feed, notes } = await call(input);
+    return notes === undefined ? feed : { ...feed, notes };
+  };
+
 /** The images of a post or an offer, as the API takes them. */
 const imagesOf = (images: NewPost["images"]) =>
   Promise.all(images.map(async (i) => ({ data: await toBase64(i.file), alt: i.alt })));
@@ -1155,14 +1179,14 @@ const imagesOf = (images: NewPost["images"]) =>
 export const usePost = () =>
   useContentChange(
     FEED,
-    feedFrom(async ({ images, to, ...post }: NewPost) =>
+    feedAndNotes(async ({ images, to, ...post }: NewPost) =>
       api.post({
         ...post,
         ...(to === undefined ? {} : { private: true, to }),
         images: await imagesOf(images),
       }),
     ),
-    { doing: "Saving your post…", failed: "Could not save your post.", done: "Saved your post." },
+    { doing: "Saving your post…", failed: "Could not save your post.", ...withNotes("Saved your post.") },
   );
 /** A photo as the page has it: the picture as it was chosen, and what to make of it. */
 interface NewPhoto {
@@ -1213,10 +1237,10 @@ export const useUninterest = () =>
 export const usePostEvent = () =>
   useContentChange(
     FEED,
-    feedFrom(async ({ images, ...event }: Omit<NewEvent, "images"> & Pick<NewPost, "images">) =>
+    feedAndNotes(async ({ images, ...event }: Omit<NewEvent, "images"> & Pick<NewPost, "images">) =>
       api.event({ ...event, images: await imagesOf(images) }),
     ),
-    { doing: "Saving your event…", failed: "Could not save your event.", done: "Saved your event." },
+    { doing: "Saving your event…", failed: "Could not save your event.", ...withNotes("Saved your event.") },
   );
 export const useCancelEvent = () =>
   useContentChange(FEED, feedFrom(api.cancelEvent), {
@@ -1237,10 +1261,10 @@ export const useUnanswer = () =>
     done: "Took back your answer.",
   });
 export const useReply = () =>
-  useContentChange(FEED, feedFrom(api.reply), {
+  useContentChange(FEED, feedAndNotes(api.reply), {
     doing: "Saving your reply…",
     failed: "Could not save your reply.",
-    done: "Saved your reply.",
+    ...withNotes("Saved your reply."),
   });
 export const useReact = () =>
   useContentChange(FEED, feedFrom(api.react), {
@@ -1285,17 +1309,17 @@ export const useUntrust = () =>
     done: "Took back your mark.",
   });
 /** Signs the next version of something, where `key` has it. */
-function useEditOf<Result>(key: QueryKey, call: (input: Edit) => Promise<Result>) {
+function useEditOf<Result extends Noted>(key: QueryKey, call: (input: Edit) => Promise<Result>) {
   const client = useQueryClient();
   return useContentChange(
     key,
     call,
-    { doing: "Saving your edit…", failed: "Could not save your edit.", done: "Saved your edit." },
+    { doing: "Saving your edit…", failed: "Could not save your edit.", ...withNotes("Saved your edit.") },
     // It is refused when there is a newer version than the page has.
     { onError: () => void client.invalidateQueries({ queryKey: key }) },
   );
 }
-export const useEdit = () => useEditOf(FEED, feedFrom(api.edit));
+export const useEdit = () => useEditOf(FEED, feedAndNotes(api.edit));
 /** An item to remove, by someone who saw what the verb would otherwise ask first. */
 interface Confirmed {
   readonly ref: string;
@@ -1454,7 +1478,7 @@ export function useSend() {
   return useContentChange(GROUPS, ({ to, text }: { to: readonly string[]; text: string }) => api.send(to, text), {
     doing: "Saving your message…",
     failed: "Could not save your message.",
-    done: (sent) => sentResult(sent, isAtOnce(client)),
+    ...withNotes((sent: SentMessage) => sentResult(sent, isAtOnce(client))),
   });
 }
 /** Each call has the public key of everyone in the group but you, and the new title. */
@@ -1477,10 +1501,13 @@ function sentResult({ started, group, groups }: SentMessage, atOnce: boolean): s
   return its === undefined ? saved : `${saved} ${startsGroup(its)}`;
 }
 
-/** Makes `call`, which changes a message, give the groups and not the feed, which has no messages. */
+/** Makes `call`, which changes a message, give the groups, with any notes, and not the feed, which has no messages. */
 const groupsFrom =
-  <Input>(call: (input: Input) => Promise<Partial<Groups>>) =>
-  async (input: Input): Promise<Groups> => ({ groups: (await call(input)).groups ?? [] });
+  <Input>(call: (input: Input) => Promise<Partial<Groups> & Noted>) =>
+  async (input: Input): Promise<Groups & Noted> => {
+    const { groups = [], notes } = await call(input);
+    return { groups, ...(notes === undefined ? {} : { notes }) };
+  };
 
 export const useEditMessage = () => useEditOf(GROUPS, groupsFrom(api.edit));
 export const useRemoveMessage = () =>

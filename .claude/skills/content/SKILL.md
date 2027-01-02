@@ -59,10 +59,13 @@ description: Read this when you add a kind of content, change what is stored in 
    and no `thread`, and it moves nothing, as "Links to items" in the
    [format](../../../docs/format.md#links-to-items) says. Find links only with
    `linksIn` in `src/links.ts`, and say what one names only with `linkViews` in
-   `src/feed.ts`. Whatever writes a text calls `refuseLinks` in
-   `src/verbs/readers.ts` first: a link in something private, or to it, would
-   tell people about an item that they cannot read. Of a private item that a link
-   names, show whose it is and nothing else, whether it opens or not. Never fetch
+   `src/feed.ts`, which has to be told whether the item with the link is private.
+   Whatever writes a text calls `refuseLinks` in `src/verbs/readers.ts` before it
+   signs, with the public keys of who can read the text, and gives the notes it
+   returns. It refuses a link from something public to something private, which would
+   tell everyone that the item exists. Show a private item only behind a link in
+   something private, and only when it opens. Otherwise show whose it is and nothing
+   else. Take no words of a private item for the link that the page writes. Never fetch
    an item to show a link: only `item find` does, when the user asks.
 11. A kind of content with a place of its own in the reader, such as a photo,
    is an ordinary post with a `feed` header and rules of its own, as "Photos"

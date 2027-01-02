@@ -20,12 +20,14 @@ import { readTree, spareFiles } from "../src/tree.ts";
 import { writeSigned } from "../src/signed.ts";
 import { writeOwnItem } from "../src/own/items.ts";
 import { personName } from "../src/privacy.ts";
+import { formatRef } from "../src/ref.ts";
 import { writeProfile } from "../src/profile.ts";
 import { encryptionOf } from "../src/seal.ts";
 import { connectionCreate, connectionPull, connectionRemove } from "../src/verbs/connection.ts";
 import { feedSearch, feedShow } from "../src/verbs/feed.ts";
 import { circleOf, groupList, groupPull, groupResume, groupSet, groupStop } from "../src/verbs/group.ts";
-import { itemEdit, itemRemove } from "../src/verbs/item.ts";
+import { eventCreate } from "../src/verbs/event.ts";
+import { itemEdit, itemFind, itemRemove } from "../src/verbs/item.ts";
 import { tagList } from "../src/verbs/tag.ts";
 import { messageCreate } from "../src/verbs/message.ts";
 import { postCreate } from "../src/verbs/post.ts";
@@ -447,10 +449,10 @@ function nntp2({ paths, membersDir }: Person, ...args: string[]) {
   return { status, out: stdout, err: stderr };
 }
 
-/** Writes a message from `from` to `to`, with these `file` headers, which no tool writes yet. Returns its content id. */
-async function writeNewer(from: Person, to: Person, files: readonly string[]): Promise<string> {
+/** Writes a message from `from` to `to`, with these `file` headers, which no tool writes yet. `opener` is who it is really sealed to, whom it then does not name. Returns its content id. */
+async function writeNewer(from: Person, to: Person, files: readonly string[], opener = to): Promise<string> {
   const id = "a".repeat(32);
-  const reader = { publicKey: to.key, encryptKey: (await encryptionOf(to.identity)).encryptKey };
+  const reader = { publicKey: to.key, encryptKey: (await encryptionOf(opener.identity)).encryptKey };
   const member = ({ key, url }: Person) => ({ key: "member", value: formatMember({ publicKey: key, location: url }) });
   const headers = [
     { key: "type", value: MESSAGE_TYPE },
@@ -533,6 +535,184 @@ test("group set gives the warning about what is private first, and says nothing 
   assert.equal(set.status, 0, set.err);
   assert.match(set.out, /^Only the people you chose can open this/);
   assert.doesNotMatch(set.out, /image/);
+});
+
+const contentOf = (key: string) => key.split("/").slice(0, 2).join("/");
+const linkTo = (key: string) => `[this](nntp2:${contentOf(key)})`;
+/** What the links in the message with this key name, for `who`. */
+const linksOf = async (who: Person, key: string) =>
+  (await run(groupList, who)).groups.flatMap((g) => g.messages).find((m) => m.key === key)?.links;
+
+test("a link in a message to a private post shows it to who can open it, and its author is told who cannot", async () => {
+  const { phil, brian, tester } = await three();
+  const everyone = { with: ["brianKantor", "facetcounter-test"] };
+  const open = await run(postCreate, phil, { text: "For everyone" });
+  const secret = await run(postCreate, phil, { title: "Plans", text: "Only for Brian", to: ["brianKantor"] });
+  const told = ["facetcounter-test cannot open what this links to."];
+  const sent = await run(messageCreate, phil, { ...everyone, text: `See ${linkTo(secret.key)}` });
+  assert.deepEqual(sent.notes, told);
+  const both = await run(messageCreate, phil, {
+    ...everyone,
+    text: `${linkTo(open.key)} and ${linkTo(secret.key)}`,
+  });
+  assert.deepEqual(both.notes, ["facetcounter-test cannot open everything that this links to."]);
+  assert.equal((await run(messageCreate, phil, { ...everyone, text: linkTo(open.key) })).notes, undefined);
+  const chat = await run(messageCreate, phil, { with: ["brianKantor"], text: linkTo(secret.key) });
+  assert.equal(chat.notes, undefined, "Brian can open it");
+  const edited = await run(itemEdit, phil, { ref: sent.key, text: `Read ${linkTo(secret.key)}` });
+  assert.deepEqual(edited.notes, told);
+  const event = { title: "Plan it", when: "2999-01-09T10:00:00Z", text: linkTo(secret.key) };
+  assert.deepEqual((await run(eventCreate, phil, { ...event, ...everyone })).notes, told);
+  const shared = await run(postCreate, phil, { text: linkTo(secret.key), to: ["facetcounter-test"] });
+  assert.deepEqual(shared.notes, told);
+  await publish(phil);
+  for (const who of [brian, tester]) await fetchAll(who);
+
+  // An edit, a reply and an edit of each say it too.
+  const again = { text: `Again ${linkTo(secret.key)}` };
+  const party = (await run(eventCreate, phil, { ...event, ...everyone, text: "no link" })).key;
+  assert.deepEqual((await run(itemEdit, phil, { ref: party, ...again })).notes, told);
+  const post = (await run(postCreate, phil, { text: "no link", to: ["facetcounter-test"] })).key;
+  assert.deepEqual((await run(itemEdit, phil, { ref: post, ...again })).notes, told);
+  const reply = await run(replyCreate, phil, { ref: post, ...again });
+  assert.deepEqual(reply.notes, told);
+  assert.deepEqual((await run(itemEdit, phil, { ref: reply.key, text: linkTo(secret.key) })).notes, told);
+
+  const key = edited.key;
+  const placeholder = { ref: contentOf(secret.key), author: phil.key, name: "philLapsley", private: true };
+  const [forBrian] = (await linksOf(brian, key))!;
+  const { item, ...rest } = forBrian!;
+  assert.deepEqual([rest, item!.kind, item!.title, item!.start], [placeholder, "post", "Plans", "Only for Brian"]);
+  assert.deepEqual(await linksOf(tester, key), [placeholder]);
+  assert.ok(!JSON.stringify(await run(groupList, tester)).includes("Plans"), "nothing else is said of it");
+
+  // Only Phil knows who can open the post, so nobody else is told.
+  const passed = await run(messageCreate, brian, { with: ["philLapsley", tester.key], text: linkTo(secret.key) });
+  assert.equal(passed.notes, undefined);
+  const { out } = nntp2(phil, "group", "list");
+  assert.ok(out.replace(/[\s|]/g, "").includes(`Readthis(${contentOf(secret.key)})`), out);
+});
+
+test("someone left out of the latest version, who still opens the one before, is not named", async () => {
+  const { phil, tester } = await three();
+  const to = ["brianKantor", "facetcounter-test"];
+  const post = await run(postCreate, phil, { text: "For both", to });
+  // Without the tester's profile there is no key to seal the next version to.
+  const copy = fs
+    .readdirSync(phil.paths.connectionsDir)
+    .map((name) => path.join(phil.paths.connectionsDir, name, tester.key, "profile.txt"))
+    .find((file) => fs.existsSync(file))!;
+  fs.renameSync(copy, `${copy}.away`);
+  const edited = await run(itemEdit, phil, { ref: post.key, text: "For Brian", leaveOut: true });
+  fs.renameSync(`${copy}.away`, copy);
+  const latest = await readItem(
+    fs.readFileSync(path.join(phil.paths.meDir, `${edited.key}.txt`)),
+    undefined,
+    await encryptionOf(phil.identity),
+  );
+  assert.equal(latest.to?.includes(tester.key), false, "the tester is left out");
+  const sent = await run(messageCreate, phil, { with: ["facetcounter-test"], text: linkTo(post.key) });
+  assert.equal(sent.notes, undefined);
+});
+
+test("a link to what someone in the group wrote, whom the reader does not follow, says that it is private", async () => {
+  const { phil, brian, tester } = await three();
+  const inGroup = { with: ["philLapsley", tester.key] };
+  await run(messageCreate, phil, { with: ["brianKantor", "facetcounter-test"], text: "one" });
+  await publish(phil);
+  await fetchAll(brian);
+  const post = await run(postCreate, brian, { title: "Plans", text: "Only for Phil", to: ["philLapsley"] });
+  const chat = await run(messageCreate, brian, { with: ["philLapsley"], text: "soup on Friday" });
+  const open = await run(postCreate, brian, { text: "For everyone" });
+  // As another tool could send it to someone whom Brian does not follow. It opens for the tester.
+  const { encryptKey } = await encryptionOf(tester.identity);
+  const body = new TextEncoder().encode("For the tester");
+  const readers = [{ publicKey: tester.key, encryptKey }];
+  const toTester = formatRef(await writeOwnItem(brian.paths.meDir, brian.identity, { body, readers }));
+  const text = [post.key, chat.key, toTester, open.key].map(linkTo).join(" ");
+  const sent = await run(messageCreate, brian, { ...inGroup, text });
+  assert.deepEqual(sent.notes, [
+    "facetcounter-test (as philLapsley follows them) and philLapsley cannot open everything that this links to.",
+  ]);
+  await publish(brian);
+  await fetchAll(tester);
+  const base = { author: brian.key, name: "brianKantor (as philLapsley follows them)" };
+  assert.deepEqual(await linksOf(tester, sent.key), [
+    { ref: contentOf(post.key), ...base, private: true },
+    { ref: contentOf(chat.key), ...base, private: true },
+    { ref: contentOf(toTester), ...base, private: true },
+    { ref: contentOf(open.key), ...base, missing: { located: true } },
+  ]);
+  // The command asks nobody: the repository is gone, and the answer is the same.
+  fs.renameSync(brian.url, `${brian.url}-gone`);
+  const found = await run(itemFind, tester, { ref: contentOf(post.key) });
+  assert.deepEqual(found.link, { ref: contentOf(post.key), author: brian.key, private: true });
+  // The same link in something of the tester's own.
+  const own = await run(postCreate, tester, { text: linkTo(post.key), private: true });
+  assert.deepEqual(own.feed.threads[0]!.item!.links, [{ ref: contentOf(post.key), ...base, private: true }]);
+});
+
+test("a link to a message that opens for the reader, and does not name them, shows nothing of it", async () => {
+  const { phil, brian, tester } = await three();
+  const hidden = `${phil.key}/${await writeNewer(phil, brian, [], tester)}/1`;
+  const sent = await run(messageCreate, phil, { with: ["facetcounter-test"], text: linkTo(hidden) });
+  await publish(phil);
+  await fetchAll(tester);
+  const file = fs
+    .readdirSync(tester.paths.connectionsDir)
+    .map((name) => path.join(tester.paths.connectionsDir, name, `${hidden}.txt`))
+    .find((name) => fs.existsSync(name))!;
+  const opened = await readItem(fs.readFileSync(file), undefined, await encryptionOf(tester.identity));
+  assert.equal(new TextDecoder().decode(opened.body), "look at this");
+  assert.deepEqual(await linksOf(tester, sent.key), [
+    { ref: contentOf(hidden), author: phil.key, name: "philLapsley", private: true },
+  ]);
+});
+
+test("a link to a message shows it to everyone in its group, and nothing public has one", async () => {
+  const { phil, brian, tester } = await three();
+  const everyone = { with: ["brianKantor", "facetcounter-test"] };
+  await run(messageCreate, phil, { ...everyone, text: "one" });
+  const soup = await run(messageCreate, phil, { with: ["brianKantor"], text: "**soup** on Friday" });
+  await publish(phil);
+  for (const who of [brian, tester]) await fetchAll(who);
+
+  // By Phil, and linked by Brian: whoever is in a group knows who else is.
+  const inGroup = { with: ["philLapsley", tester.key] };
+  const toSoup = await run(messageCreate, brian, { ...inGroup, text: linkTo(soup.key) });
+  assert.deepEqual(toSoup.notes, ["facetcounter-test (as philLapsley follows them) cannot open what this links to."]);
+  const title = await run(groupSet, brian, { ...inGroup, title: "Bike trip" });
+  await refused(run(postCreate, brian, { text: linkTo(soup.key) }), /^something public cannot have a link/);
+  await publish(brian);
+  for (const who of [phil, tester]) await fetchAll(who);
+  const base = { ref: contentOf(soup.key), author: phil.key, name: "philLapsley", private: true };
+  const [seen] = (await linksOf(phil, toSoup.key))!;
+  const { created } = (await run(groupList, phil)).groups.flatMap((g) => g.messages).find((m) => m.key === soup.key)!;
+  assert.deepEqual(seen, { ...base, item: { kind: "message", created, start: "soup on Friday" } });
+  assert.deepEqual(await linksOf(tester, toSoup.key), [base]);
+
+  // The tester does not follow Brian, and is in a group with them. The feed shows that message behind a link too.
+  const asked = await run(messageCreate, tester, { with: ["philLapsley"], text: linkTo(toSoup.key) });
+  assert.equal(asked.notes, undefined);
+  const named = { author: brian.key, name: "brianKantor (as philLapsley follows them)", private: true };
+  const [brians] = (await linksOf(tester, asked.key))!;
+  assert.deepEqual([brians!.name, brians!.private, brians!.item?.kind], [named.name, true, "message"]);
+  const noted = await run(postCreate, tester, { text: linkTo(title.key), private: true });
+  const [change] = noted.feed.threads[0]!.item!.links!;
+  const { item, ...rest } = change!;
+  assert.deepEqual(rest, { ref: contentOf(title.key), ...named });
+  assert.deepEqual([item!.kind, item!.groupTitle, item!.start], ["message", true, "Bike trip"]);
+
+  // The chat that the link leads to is no longer read.
+  await run(groupStop, phil, { with: ["brianKantor"] });
+  assert.equal((await linksOf(phil, toSoup.key))![0]!.item?.start, "soup on Friday");
+
+  // As another tool could write it.
+  const body = new TextEncoder().encode(linkTo(toSoup.key));
+  await writeOwnItem(tester.paths.meDir, tester.identity, { body });
+  const { threads } = await run(feedShow, tester);
+  const shown = threads.map((t) => t.item!).find((i) => i.private === undefined && i.mine)!;
+  assert.deepEqual(shown.links, [{ ref: contentOf(toSoup.key), author: brian.key, private: true }]);
 });
 
 test("each verb is a command and a route that give the same", async () => {

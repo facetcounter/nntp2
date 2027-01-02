@@ -80,8 +80,9 @@ what another command found.
    4. This reverses an earlier decision. A test in `test/links.test.ts` says "a link
       to an item that is not here is written", and changes.
 2. **Medium: the text of a vote is not checked for links.** `motion create` never calls
-   `refuseLinks`, so it signs a public vote with a link to a private item, and a
-   private vote with any link. Posts refuse both. Call `refuseLinks` there.
+   `refuseLinks`, so it signs a public vote with a link to a private item, which a
+   post refuses, and a private vote with no word on who cannot open what it links to.
+   Call `refuseLinks` there, and give its notes.
 3. **Medium: the page offers to sign the result of a vote that is gone.** When a vote is
    removed after somebody signed its result, and before that is final, the page shows
    "Sign this result", which `result create` then refuses. `canSign` in
@@ -151,8 +152,8 @@ does not count as here.
    that a check, a lookup or `item find` found is signed.
 4. An edit that keeps an old link to something that is gone is signed. One that adds
    such a link is refused.
-5. A public vote with a link to something private is refused, and so is a private vote
-   with any link.
+5. A public vote with a link to something private is refused. A private vote with one is
+   signed, and says which voters cannot open it.
 6. A vote that is gone has no `todo`, and the page has no "Sign this result" and says
    why.
 7. `acknowledgement create` and `trustmark create` on the reply of someone the user

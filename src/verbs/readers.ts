@@ -91,20 +91,45 @@ async function versionsHere(
 }
 
 /**
- * Refuses a text with a link to an item when what it is for is private, and one
- * with a link to an item that is on disk and private. See "Links to items" in docs/format.md.
+ * Checks the links to items in a text that is about to be signed. `readers` are
+ * who can read it, and undefined when it is public. A public one with a link to
+ * an item that is on disk and private is refused. Of a private one the result
+ * says who cannot open what it links to, as far as the user can know: that of an
+ * item of their own, and of a message. See "Links to items" in docs/format.md.
  */
-export async function refuseLinks(paths: Paths, user: User, text: string, isPrivate: boolean): Promise<void> {
-  for (const link of linksIn(text)) {
-    const written = text.slice(link.start, link.end);
-    if (isPrivate) {
-      throw new WrongInput(`something private cannot have a link to an item yet. Take out ${written}`);
-    }
+export async function refuseLinks(
+  paths: Paths,
+  user: User,
+  text: string,
+  readers: readonly Pick<Reader, "publicKey">[] | undefined,
+): Promise<string[]> {
+  const links = linksIn(text);
+  const me = user.profile.publicKey;
+  const leftOut = new Set<string>();
+  for (const link of links) {
     const { read, grouped } = await versionsHere(paths, user, link);
-    if ([...read, ...grouped].some((item) => isSealed(item) || item.to !== undefined)) {
-      throw new WrongInput(`a link cannot be to something private. Take out ${written}`);
+    const versions = [...read, ...grouped];
+    if (readers === undefined) {
+      if (versions.some((item) => isSealed(item) || item.to !== undefined)) {
+        const written = text.slice(link.start, link.end);
+        throw new WrongInput(`something public cannot have a link to something private. Take out ${written}`);
+      }
+      continue;
+    }
+    const opened = versions.filter((item) => item.to !== undefined);
+    const isKnown = opened.some((item) => item.key.author === me || isMessage(item));
+    if (!isKnown) continue;
+    // Someone who was left out of the latest version still opens the one before.
+    const canOpen = new Set(opened.flatMap((item) => [item.key.author, ...item.to!]));
+    for (const { publicKey } of readers) {
+      if (publicKey !== me && !canOpen.has(publicKey)) leftOut.add(publicKey);
     }
   }
+  if (leftOut.size === 0) return [];
+  const circle = await circleWith(paths, await readLibrary(paths));
+  const names = new Intl.ListFormat("en").format(peopleOf(circle, [...leftOut]).map(personName));
+  const what = new Set(links.map(contentKey)).size === 1 ? "what this links to" : "everything that this links to";
+  return [`${names} cannot open ${what}.`];
 }
 
 /** What the user has, with what the copies of the people of private events and of voters hold, and their circle. */
@@ -193,8 +218,12 @@ export async function sameReaders(paths: Paths, user: User, ref: Ref): Promise<R
   };
 }
 
-/** The part of a verb's result that says who can read what it signed. */
-export const notesOf = ({ notes }: Readers): { notes?: readonly string[] } => (notes.length === 0 ? {} : { notes });
+/** The part of a verb's result that has `notes`, if there are any. */
+export const withNotes = (...notes: readonly string[]): { notes?: readonly string[] } =>
+  notes.length === 0 ? {} : { notes };
+
+/** The same, for who can read what was signed. */
+export const notesOf = ({ notes }: Readers): { notes?: readonly string[] } => withNotes(...notes);
 
 /** The part of a new item that says who can read it. */
 export const readersOf = ({ readers }: Readers): { readers?: readonly Reader[] } =>

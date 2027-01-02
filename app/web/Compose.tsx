@@ -48,7 +48,7 @@ export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Dra
   const heading = useRef<HTMLHeadingElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const finder = useLinkFinder({ box, text, setText, offered: !readers.isPrivate });
+  const finder = useLinkFinder({ box, text, setText, isPrivate: readers.isPrivate });
   const hint = useId();
   return (
     <Section label="New post" heading={heading}>
@@ -71,14 +71,14 @@ export function Compose({ onPosted, draft }: { onPosted: () => void; draft?: Dra
         <textarea
           ref={box}
           aria-label="Post"
-          aria-describedby={finder.offered ? hint : undefined}
+          aria-describedby={hint}
           value={text}
           onChange={finder.typed}
           readOnly={post.saving}
           rows={draft === undefined ? 2 : 12}
           placeholder="Write a post. Markdown works, and #tags."
         />
-        <LinkHint finder={finder} id={hint} />
+        <LinkHint id={hint} />
         {images.map((image) => (
           <Chosen
             key={image.id}

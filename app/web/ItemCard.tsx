@@ -1,5 +1,6 @@
 /** A link to an item in the words of another, and the card of the item that a link alone in its paragraph shows. */
 import { createContext, useContext, useLayoutEffect, useRef } from "react";
+import { titleChange } from "../../src/privacy.ts";
 import type { FoundItem, LinkedItem, LinkView } from "../types.ts";
 import { AskFirst } from "./AskFirst.tsx";
 import { Author } from "./Author.tsx";
@@ -72,12 +73,14 @@ const WRITTEN = {
   vote: "A vote by",
   offer: "An offer by",
   event: "An event by",
+  message: "A message by",
 } as const;
 
 function Here({ link, item, children }: { link: LinkView; item: LinkedItem; children: React.ReactNode }) {
   // A card with neither a title nor text, as of an image alone, has the words of the link.
   const { start } = item;
-  const title = item.title === undefined ? (start ?? children) : <strong>{item.title}</strong>;
+  const words = item.groupTitle ? titleChange(start!, link.name ?? shortKey(link.author), false) : start;
+  const title = item.title === undefined ? (words ?? children) : <strong>{item.title}</strong>;
   return (
     <>
       <Meta>
@@ -87,7 +90,13 @@ function Here({ link, item, children }: { link: LinkView; item: LinkedItem; chil
         ) : (
           <Author name={link.name} publicKey={link.author} />
         )}{" "}
-        · <Time at={item.created} />
+        ·{" "}
+        {link.private && (
+          <>
+            <strong>Private</strong> ·{" "}
+          </>
+        )}
+        <Time at={item.created} />
       </Meta>
       {item.foundOnly ? (
         <p>{title}</p>

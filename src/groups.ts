@@ -5,7 +5,7 @@
  * Takes every path as an argument. See "Groups" and "Events" in the connections skill.
  */
 import { copiesIn, type Copy, deleteCopy, fewAtOnce, makeCopy, noteProblem, problemOf, readCopy } from "./copies.ts";
-import { followerView } from "./feed.ts";
+import { followerView, type LinkOf, linksNamed } from "./feed.ts";
 import { isRepository, unpushedFiles } from "./git.ts";
 import type { Item } from "./item.ts";
 import { type Invitation, invitedLocation, invitedStrangers, isStillRead, knownEvents, takenFrom } from "./invited.ts";
@@ -162,8 +162,8 @@ export async function readStrangers(
   }
 }
 
-/** What to show of each group. */
-export function groupViews(circle: Circle): GroupView[] {
+/** What to show of each group. `linkOf` says what a link in a message names, as `linkViews` gives it. */
+export function groupViews(circle: Circle, linkOf: LinkOf): GroupView[] {
   const me = circle.profile.publicKey;
   const unpublished = unpublishedPaths(circle.meDir, me);
   const sent = sentOf(circle.meDir, me);
@@ -175,7 +175,7 @@ export function groupViews(circle: Circle): GroupView[] {
       people,
       ...(group.title === undefined ? {} : { title: group.title }),
       reading,
-      messages: reading ? group.messages.map((m) => messageView(m, me, unpublished, sent)) : [],
+      messages: reading ? group.messages.map((m) => messageView(m, me, unpublished, sent, linkOf)) : [],
       warnings: reading ? people.flatMap((person) => warningsOf(circle, person, IN_GROUP)) : [],
     };
   });
@@ -280,9 +280,13 @@ function messageView(
   me: string,
   unpublished: ReadonlySet<string>,
   sent: ReturnType<typeof sentOf>,
+  linkOf: LinkOf,
 ): MessageView {
   const key = formatRef(latest.key);
   const mine = latest.key.author === me;
+  // Never the body of a change of title, which can say something else than its header.
+  const text = latest.groupTitle ?? new TextDecoder().decode(latest.body);
+  const links = latest.groupTitle === undefined ? linksNamed(text, linkOf, true) : [];
   return {
     key,
     author: latest.key.author,
@@ -290,8 +294,8 @@ function messageView(
     created: earliest.created,
     edited: latest.key.version !== 1,
     ...(latest === earliest ? {} : { updated: latest.created }),
-    // Never the body of a change of title, which can say something else than its header.
-    text: latest.groupTitle ?? new TextDecoder().decode(latest.body),
+    text,
+    ...(links.length === 0 ? {} : { links }),
     tags: latest.tags,
     ...(latest.groupTitle === undefined ? {} : { groupTitle: latest.groupTitle }),
     ...(latest.partly === undefined ? {} : { partly: latest.partly }),

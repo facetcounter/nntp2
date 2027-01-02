@@ -65,6 +65,8 @@ In "Links to items":
    group: the note is given for a message that anyone wrote.
 3. The line under the box that says who can read what is written,
    `ChooseReaders` and `SameReaders` in `app/web/Readers.tsx`, stays as it is.
+4. The app shows the `notes` of a verb after "Saved your message", at the foot of the
+   left column. Before this only the commands showed them.
 
 ### What a link tells
 
@@ -83,7 +85,9 @@ The README says these where it says what a link does:
    `item edit`, `reply create`, `post create` and `event create` call it as they do.
 2. `itemView` in `src/feed.ts` no longer leaves the links out of an item with `to`.
    `messageView` in `src/groups.ts` gives `links` too.
-3. `linksTo` in `src/verbs/feed.ts` is told whether the item with the link is private.
+3. `linksTo` in `src/verbs/feed.ts` is told whether the item with the link is private,
+   and is given the groups and who is in them. A message by someone in a group whom the
+   user does not follow is in the copies of members, and not in the library.
    For a private one it gives `item` for a private item that opens, with `private` set
    as well, so that the card can say so. `LinkView` in `src/views.ts` says that.
    `LinkedItem` gets the kind `message`, for one whose group the user is in: who wrote
@@ -97,7 +101,8 @@ The README says these where it says what a link does:
    "Private" in its `Meta` line. A card for a message opens its chat at that message,
    with `itemPage`, as a search result for one does.
 6. "Message" on an offer or an event, `messageAbout` in `app/web/usePage.ts`, puts a
-   link to it alone in the first paragraph of the box, where it put its title.
+   link to it alone in the first paragraph of the box, where it put its title. The words
+   of a link to a private event are neutral.
 7. `withReferences` in `src/cli.ts` is used for a message and a private item too.
 
 ### Left out
@@ -148,7 +153,7 @@ The README says these where it says what a link does:
 3. The [content skill](../../../.claude/skills/content/SKILL.md) and the
    [app skill](../../../.claude/skills/app/SKILL.md), where they say that a private
    item has no link.
-4. [private-offers](private-offers.md), whose "Left out" names this plan.
+4. [private-offers](../ready/private-offers.md), whose "Left out" names this plan.
 5. `site/roadmap.ts`.
 
 ## Done when
@@ -156,3 +161,44 @@ The README says these where it says what a link does:
 Brian writes a message to Phil with `[[`, picks a post, and Phil sees its card in the
 chat. A link to a private post of Brian's that Phil cannot open shows "A private item by
 brianKantor" to Phil, and Brian was told so when sending. `npm run check` passes.
+
+## Result
+
+All of it is built. The verbs are in `src/verbs/`, with `refuseLinks` in `readers.ts`
+and `linksTo` in `feed.ts`. What a link shows is worked out in `src/feed.ts`,
+`src/groups.ts` and `src/views.ts`. In the app it is `useLinkFinder.ts`,
+`LinkFinder.tsx`, `ItemCard.tsx`, `Group.tsx`, `Messages.tsx` and `queries.ts`, and
+`typeInto.ts` is new. The scenario is number 55.
+
+What the plan had wrong about the code, which is put right above:
+
+1. It said that the author is told who cannot open a link, and the app showed no `notes`
+   of any verb. It does now, for what is written or edited as text. So the other notes
+   show there too, such as the one that names who does not have you as a connection.
+2. It took the messages to be where the other items are. Those by someone in a group whom
+   the user does not follow are not.
+
+What was decided while building:
+
+1. The finder gives a link to something private neutral words, such as "A private post by
+   philLapsley", and not its title. The words are in the text, so they would show the
+   title to a reader who cannot open the item. The author can change them.
+2. "Message" on a private event puts neutral words in the link too, such as "A private event
+   by philLapsley", and not its title. A new message starts with the event's author ticked,
+   and the user can tick others, who were not invited.
+3. When a text has several links and someone cannot open one of them, the note says
+   "cannot open everything that this links to".
+4. The finder is at the box of "New message" too.
+5. A note is a warning in the list at the foot of the left column, and stays there until the
+   next save of a text. With "at once", the publish and the fetch that follow would push it
+   off within seconds.
+6. What is private in the copy of someone in a group whom the user does not follow shows as
+   "A private item by …", with nothing to fetch. `item find` asks nobody for it.
+7. The finder types its link with `document.execCommand("insertText")`, as the emoji
+   button does, so that undo takes the link out. Both use `typeInto`.
+
+What is left as it is:
+
+1. A card for a message in a group that the user stopped reading still shows its first
+   words, and opens a page that says that it is not here.
+2. `item find` says only that a private item is private, also to someone who can open it.

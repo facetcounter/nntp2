@@ -232,10 +232,10 @@ describe("in the app", () => {
   const phil = connection(PHIL, "phil", { profile: profileOf(PHIL) });
   const brian = connection(BRIAN, "brian", { profile: profileOf(BRIAN) });
   const chat = group("d", [person(PHIL, "phil")]);
-  const ABOUT = "About “A bread tin, two pound”: ";
+  const ABOUT = `[A bread tin, two pound](nntp2:${PHIL}/${id(1)})\n\n`;
   const at = (hash: string) => history.replaceState(null, "", `/${hash}`);
 
-  test('"Message" opens the chat that is there, with the title in the box and the cursor after it', async () => {
+  test('"Message" opens the chat that is there, with a link to the offer in the box and the cursor after it', async () => {
     serve({ feed: offers(tin), connections: connections([phil]), groups: [chat] });
     at(PAGES.offers);
     const { user } = show(<App />);

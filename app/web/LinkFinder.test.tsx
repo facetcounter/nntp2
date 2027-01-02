@@ -1,5 +1,5 @@
-import { screen } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { linksIn } from "../../src/links.ts";
 import { tagsIn } from "../../src/tags.ts";
 import type { ItemView, ThreadView } from "../types.ts";
@@ -7,7 +7,8 @@ import { api } from "./api.ts";
 import { Compose } from "./Compose.tsx";
 import { Group } from "./Group.tsx";
 import { Own } from "./Own.tsx";
-import { useFeed } from "./queries.ts";
+import { Messages } from "./Messages.tsx";
+import { useFeed, useGroups } from "./queries.ts";
 import { Respond } from "./Respond.tsx";
 import {
   BRIAN,
@@ -39,13 +40,17 @@ const SECRET = phils(3, {
 });
 const THREADS = [thread(LOAF, [thread(REPLY)]), thread(SECRET)];
 
-/** Reads the feed, as the page around a box does, and says when it is there. */
+const SAID = message(BRIAN, id(9), { text: "We are **proving** it on Friday" });
+const CHAT = group("1", [person(BRIAN, "brian")], [SAID]);
+
+/** Reads the feed and the groups, as the page around a box does, and says when they are there. */
 function Held() {
-  return <p>{useFeed().data === undefined ? "reading" : "read"}</p>;
+  const [feed, groups] = [useFeed().data, useGroups().data];
+  return <p>{feed === undefined || groups === undefined ? "reading" : "read"}</p>;
 }
 
 async function write(ui: React.ReactNode, threads: readonly ThreadView[] = THREADS) {
-  serve({ feed: feed(...threads) });
+  serve({ feed: feed(...threads), groups: [CHAT] });
   const shown = show(
     <>
       <Held />
@@ -63,7 +68,8 @@ const button = () => screen.queryByRole("button", { name: "Link to an item" });
 const options = () => screen.queryAllByRole("option");
 const selected = ({ value, selectionStart, selectionEnd }: HTMLTextAreaElement) =>
   value.slice(selectionStart, selectionEnd);
-const linkTo = ({ key }: ItemView, words: string) => `[${words}](nntp2:${key.slice(0, key.lastIndexOf("/"))})`;
+const linkTo = ({ key }: Pick<ItemView, "key">, words: string) =>
+  `[${words}](nntp2:${key.slice(0, key.lastIndexOf("/"))})`;
 
 test("typing in the finder searches what the page holds, public items only, and asks the server for nothing", async () => {
   const { user } = await post();
@@ -198,22 +204,68 @@ test("the first words are cut between words, and an item with none is called wha
   expect(selected(box())).toBe("A post by phil");
 });
 
-test("the box of a private post has no finder, and [[ there is two brackets", async () => {
+/** What the finder lists for "prov" in the box of something private. */
+const WITH_PRIVATE = [
+  /^A post by phil · .*Proving overnight/,
+  /^A message by brian · Private · .*We are \*\*proving\*\* it on Friday$/,
+  /^A post by phil · Private · .*Proving in secret/,
+  /^A reply by brian · .*I am \*\*proving\*\* it now$/,
+];
+const listsPrivate = () => {
+  const said = options().map((o) => o.textContent);
+  expect(said).toHaveLength(WITH_PRIVATE.length);
+  for (const one of WITH_PRIVATE) expect(said).toContainEqual(expect.stringMatching(one));
+};
+
+test("the box of a private post finds what is private and messages too, and that of a public one does not", async () => {
   const { user } = await post();
   expect(screen.getByText("Type [[ to link to an item.").id).toBe(box().getAttribute("aria-describedby"));
   await user.click(screen.getByRole("radio", { name: "Private" }));
-  const failed = vi.fn((e: ErrorEvent) => e.preventDefault());
-  window.addEventListener("error", failed);
-  expect(button()).toBeNull();
-  expect(screen.queryByText("Type [[ to link to an item.")).toBeNull();
-  await user.type(box(), "[[[[prov");
-  window.removeEventListener("error", failed);
-  expect(failed).not.toHaveBeenCalled();
-  expect(box().value).toBe("[[prov");
-  expect(field()).toBeNull();
+  await user.click(button()!);
+  await user.type(field()!, "prov");
+  listsPrivate();
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("radio", { name: "Public" }));
+  await user.click(button()!);
+  await user.type(field()!, "prov");
+  expect(options()).toHaveLength(2);
+  expect(screen.queryByText("Private", { selector: "strong" })).toBeNull();
 });
 
-test("a reply has the finder, and a reply to something private has not", async () => {
+test("the words of a link to something private say nothing that is in it", async () => {
+  const { user } = await write(<Group group={CHAT} shown />);
+  await user.type(box("Message"), "[[[[secret{Enter}");
+  expect(box("Message").value).toBe(linkTo(SECRET, "A private post by phil"));
+  expect(selected(box("Message"))).toBe("A private post by phil");
+  await user.clear(box("Message"));
+  await user.type(box("Message"), "[[[[friday{Enter}");
+  expect(box("Message").value).toBe(linkTo(SAID, "A message by brian"));
+});
+
+// The stand-in page has no `execCommand`, so the other tests are of a browser without it.
+afterEach(() => void Reflect.deleteProperty(document, "execCommand"));
+
+test("the browser's own command types the link, in the place of the brackets, so that undo takes it out", async () => {
+  const { user } = await post();
+  await user.type(box(), "See [[[[overnight");
+  const replaced: string[] = [];
+  const execCommand = vi.fn((_command: string, _ui: boolean, text: string) => {
+    expect(document.activeElement).toBe(box());
+    replaced.push(selected(box()));
+    box().setRangeText(text, box().selectionStart, box().selectionEnd, "end");
+    box().dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  });
+  Object.assign(document, { execCommand });
+  await user.keyboard("{Enter}");
+  const link = linkTo(LOAF, "Proving overnight");
+  expect(execCommand).toHaveBeenCalledExactlyOnceWith("insertText", false, link);
+  expect(replaced).toEqual(["[["]);
+  expect(box().value).toBe(`See ${link}`);
+  expect(selected(box())).toBe("Proving overnight");
+});
+
+test("a reply has the finder, and one to something private finds what is private too", async () => {
   const reply = (isPrivate: ItemView["private"]) => (
     <Respond reactions={[]} refKey={LOAF.key} isPrivate={isPrivate} actions={feedActions()} />
   );
@@ -225,9 +277,8 @@ test("a reply has the finder, and a reply to something private has not", async (
 
   const { user } = await write(reply(SECRET.private));
   await user.click(screen.getByRole("button", { name: "Reply" }));
-  expect(button()).toBeNull();
-  await user.type(box("Reply"), "[[[[");
-  expect(field()).toBeNull();
+  await user.type(box("Reply"), "[[[[prov");
+  listsPrivate();
 });
 
 test.each(["post", "reply"] as const)("an edit of a public %s has the finder, and the link is saved", async (what) => {
@@ -250,7 +301,7 @@ test.each(["post", "reply"] as const)("an edit of a public %s has the finder, an
 test.each([
   ["a private post", "post", SECRET.private],
   ["a message", "message", undefined],
-] as const)("an edit of %s has no finder", async (_, what, isPrivate) => {
+] as const)("the finder in an edit of %s finds what is private too", async (_, what, isPrivate) => {
   const mine = item(ME, id(8), { text: "a", ...(isPrivate && { private: isPrivate }) });
   const { user } = await write(
     <Own item={mine} what={what} actions={feedActions()}>
@@ -258,17 +309,23 @@ test.each([
     </Own>,
   );
   await user.click(screen.getByRole("button", { name: "Edit" }));
-  await user.type(box("Text"), "[[[[");
-  expect(box("Text").value).toBe("a[[");
-  expect(button()).toBeNull();
-  expect(field()).toBeNull();
+  await user.type(box("Text"), "[[[[prov");
+  listsPrivate();
 });
 
-test("the box of a message has no finder", async () => {
-  const shown = group("1", [person(BRIAN, "brian")], [message(ME, "hello")]);
-  const { user } = await write(<Group group={shown} shown />);
-  await user.type(box("Message"), "[[[[");
-  expect(box("Message").value).toBe("[[");
-  expect(button()).toBeNull();
-  expect(field()).toBeNull();
+test("the boxes for a message in a group and for a new one find what is private too", async () => {
+  const chat = await write(<Group group={CHAT} shown />);
+  expect(screen.getByText("Type [[ to link to an item.").id).toBe(box("Message").getAttribute("aria-describedby"));
+  await chat.user.type(box("Message"), "See [[[[prov");
+  listsPrivate();
+  await chat.user.clear(field()!);
+  await chat.user.type(field()!, "overnight{Enter}");
+  expect(box("Message").value).toBe(`See ${linkTo(LOAF, "Proving overnight")}`);
+  expect(api.send).not.toHaveBeenCalled();
+  chat.unmount();
+
+  const { user } = await write(<Messages open={undefined} shown />);
+  await waitFor(() => expect(box("New message")).toBeDefined());
+  await user.type(box("New message"), "[[[[prov");
+  listsPrivate();
 });

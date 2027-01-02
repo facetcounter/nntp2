@@ -87,7 +87,7 @@ test("an event that names a teach by its own author is a date of it, in the even
     );
     assert.deepEqual([feed.offers[0]!.dates, feed.offers[0]!.replies], [feed.events, []]);
   }
-  const link = linkViews([lesson, saturday], tester.publicKey, names)(refTo(saturday));
+  const link = linkViews([lesson, saturday], tester.publicKey, names)(refTo(saturday), false);
   assert.equal(link.item?.kind, "event");
 });
 

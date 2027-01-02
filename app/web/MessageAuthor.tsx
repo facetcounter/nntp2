@@ -10,7 +10,7 @@ import { Hint } from "./ui/Hint.tsx";
 export const authorOf = (item: ItemView): string => item.name ?? shortKey(item.author);
 
 /**
- * On someone's offer or event: opens the chat with them, with words about it
+ * On someone's offer or event: opens the chat with them, with a link to it
  * in the box. They can be written to only when they read you.
  */
 export function MessageAuthor({ item, readsYou }: { item: ItemView; readsYou: boolean }) {

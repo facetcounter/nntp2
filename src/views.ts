@@ -585,7 +585,7 @@ export interface ItemView {
   readonly tags: readonly string[];
   /** The files it may show, by name. They are in the author's `files/`. */
   readonly files: readonly string[];
-  /** What each link to an item in its text names, each item once. Absent when it has none, and on what is private. */
+  /** What each link to an item in its text names, each item once. Absent when it has none. */
   readonly links?: readonly LinkView[];
   /** Set when only some people can read it. */
   readonly private?: PrivateView;
@@ -599,7 +599,8 @@ export interface ItemView {
 
 /**
  * What a link in an item's text names, as the reader has it now: one of
- * `item`, `private` and `missing`. See "Links to items" in docs/format.md.
+ * `item`, `private` and `missing`, or both of the first two. See "Links to
+ * items" in docs/format.md.
  */
 export interface LinkView {
   /** `<public key>/<contentid>` of what it names. */
@@ -608,19 +609,24 @@ export interface LinkView {
   readonly author: string;
   readonly name?: string;
   readonly item?: LinkedItem;
-  /** Set when it is private, whether you can read it or not. Nothing else is said of it. */
+  /**
+   * Set when it is private. `item` is then there only when you can open it and
+   * the item with the link is private too. Otherwise nothing else is said of it.
+   */
   readonly private?: true;
   readonly missing?: MissingLink;
 }
 
 /** As much of an item as a link to it shows. */
 export interface LinkedItem {
-  readonly kind: "post" | "reply" | "vote" | "offer" | "event";
+  readonly kind: "post" | "reply" | "vote" | "offer" | "event" | "message";
   /** When the earliest version you have was made, as its author claims. */
   readonly created: string;
   readonly title?: string;
   /** The first words of its text, without marks and images. */
   readonly start?: string;
+  /** Set on a message that changes the title of its group: `start` is the new title. */
+  readonly groupTitle?: true;
   /** Set when its author is a ghost, with who of your connections follows them. */
   readonly ghost?: true;
   readonly followed?: FollowerView;
@@ -1082,6 +1088,8 @@ export interface MessageView {
   readonly updated?: string;
   /** Markdown. */
   readonly text: string;
+  /** What each link to an item in it names, each item once. Absent when it has none. */
+  readonly links?: readonly LinkView[];
   /** The topics its author put it under. Always empty on one that changes the title of the group. */
   readonly tags: readonly string[];
   /** Set on a message that changes the title of the group: the new title, which is its `text` too. */
@@ -1164,7 +1172,7 @@ export interface SentMessage extends Groups {
   readonly group: string;
   /** Whether it is the first in its group that the user can see. */
   readonly started: boolean;
-  /** What to know about answers to it, one sentence each. */
+  /** What to know about answers to it, and about who can open what it links to, one sentence each. */
   readonly notes?: readonly string[];
 }
 

@@ -593,6 +593,26 @@ test("the finder of an item to link to, with results and with none", async () =>
   await expectAccessible(container);
 });
 
+test("a chat with a card, a private one and one that does not open, and the finder at its box", async () => {
+  const to = (n: number) => ({ ref: `${BRIAN}/${String(n).repeat(32)}`, author: BRIAN, name: "brian" });
+  const links: LinkView[] = [
+    { ...to(1), item: { kind: "post", created: MONDAY, title: "On bread", start: "Prove it." } },
+    { ...to(2), private: true, item: { kind: "message", created: MONDAY, start: "On Friday." } },
+    { ...to(3), private: true },
+  ];
+  const text = links.map(({ ref }) => `[this](nntp2:${ref})`).join("\n\n");
+  const chat = group("1", [person(PHIL, "phil")], [message(PHIL, "linking", { text, links })]);
+  serve({ groups: [chat] });
+  location.hash = `#/messages/${chat.id}`;
+  const { user, container } = show(<App />);
+  expect(await screen.findAllByTestId("item-card")).toHaveLength(3);
+  await expectAccessible(container);
+  await user.type(screen.getByRole("textbox", { name: "Message" }), "[[[[this");
+  const list = within(screen.getByRole("listbox", { name: "Items" }));
+  expect(list.getAllByRole("option")).toHaveLength(1);
+  await expectAccessible(container);
+});
+
 test("an image that is chosen", async () => {
   const { user, container } = await open();
   const input = container.querySelector<HTMLInputElement>("input[type=file]")!;

@@ -15,8 +15,9 @@ import { parseRef } from "../src/ref.ts";
 import { encryptionOf } from "../src/seal.ts";
 import { connectionCreate } from "../src/verbs/connection.ts";
 import { feedOf } from "../src/verbs/feed.ts";
+import { eventCreate } from "../src/verbs/event.ts";
 import { itemEdit, itemFind } from "../src/verbs/item.ts";
-import { messageCreate } from "../src/verbs/message.ts";
+import { offerCreate } from "../src/verbs/offer.ts";
 import { postCreate } from "../src/verbs/post.ts";
 import { replyCreate } from "../src/verbs/reply.ts";
 import { type Paths, Refused, WrongInput } from "../src/verbs/verb.ts";
@@ -165,7 +166,7 @@ test("the feed says what each link names: an item, one that is private, or one t
   assert.deepEqual([own!.name, own!.author], ["facetcounter-test", me.identity.publicKey]);
 });
 
-test("a link is to the latest version, and is worked out for nothing private and nothing that is not Markdown", async () => {
+test("a link is to the latest version, also in something private, and is worked out for nothing that is not Markdown", async () => {
   const people = await three();
   const { phil, paths, pull } = people;
   const post = await write(phil, "First");
@@ -178,7 +179,7 @@ test("a link is to the latest version, and is worked out for nothing private and
   const feed = await feedOf(paths);
   const { start, created } = linksOf(feed, "Public")![0]!.item!;
   assert.deepEqual([start, created], ["Second", post.created]);
-  assert.equal(linksOf(feed, "Private"), undefined);
+  assert.deepEqual(linksOf(feed, "Private"), linksOf(feed, "Public"));
   assert.equal(linksOf(feed, "Plain"), undefined);
 });
 
@@ -207,7 +208,7 @@ test("a post with a link is in its own thread only, answers nothing, and moves n
   assert.deepEqual([item.refs, item.thread], [[], undefined]);
 });
 
-test("each verb that writes refuses a link in something private and a link to something private, and writes nothing", async () => {
+test("each verb that writes refuses a link from something public to something private, and writes nothing", async () => {
   const people = await three();
   const { me, phil, paths, pull } = people;
   const open = await write(phil, "For everyone");
@@ -221,21 +222,17 @@ test("each verb that writes refuses a link in something private and a link to so
 
   const files = () => fs.readdirSync(path.join(paths.meDir, me.identity.publicKey), { recursive: true }).sort();
   const before = files();
-  const [toOpen, toSecret] = [linkTo(open, "open"), linkTo(secret, "secret")];
-  const inPrivate = /^something private cannot have a link to an item yet\. Take out \[open\]\(nntp2:/;
-  const toPrivate = /^a link cannot be to something private\. Take out \[secret\]\(nntp2:/;
-  const refused = (work: Promise<unknown>, message: RegExp) =>
-    assert.rejects(work, (e: Error) => e instanceof WrongInput && message.test(e.message));
-  await refused(run(postCreate, paths, { text: toOpen, private: true }), inPrivate);
-  await refused(run(replyCreate, paths, { ref: refOf(secret), text: toOpen }), inPrivate);
-  await refused(run(itemEdit, paths, { ref: contentOf(kept.key), text: toOpen }), inPrivate);
-  await refused(run(messageCreate, paths, { with: ["phil"], text: toOpen }), inPrivate);
-  await refused(run(postCreate, paths, { text: toSecret }), toPrivate);
-  await refused(run(replyCreate, paths, { ref: refOf(open), text: toSecret }), toPrivate);
-  await refused(run(itemEdit, paths, { ref: contentOf(mine.key), text: toSecret }), toPrivate);
-  await refused(run(postCreate, paths, { text: linkTo(contentOf(kept.key), "secret") }), toPrivate);
+  const toSecret = linkTo(secret, "secret");
+  const toPrivate = /^something public cannot have a link to something private\. Take out \[secret\]\(nntp2:/;
+  const refused = (work: Promise<unknown>) =>
+    assert.rejects(work, (e: Error) => e instanceof WrongInput && toPrivate.test(e.message));
+  await refused(run(postCreate, paths, { text: toSecret }));
+  await refused(run(replyCreate, paths, { ref: refOf(open), text: toSecret }));
+  await refused(run(itemEdit, paths, { ref: contentOf(mine.key), text: toSecret }));
+  await refused(run(offerCreate, paths, { kind: "lend", title: "A tin", text: toSecret }));
+  await refused(run(eventCreate, paths, { title: "Sale", when: "2999-01-09T10:00:00Z", text: toSecret }));
+  await refused(run(postCreate, paths, { text: linkTo(contentOf(kept.key), "secret") }));
   for (const args of [
-    ["post", "create", "--private", "-m", toOpen],
     ["post", "create", "-m", toSecret],
     ["reply", "create", refOf(open), "-m", toSecret],
     ["item", "edit", contentOf(mine.key), "-m", toSecret],
@@ -245,6 +242,36 @@ test("each verb that writes refuses a link in something private and a link to so
     assert.match(stderr, /Take out \[/);
   }
   assert.deepEqual(files(), before);
+
+  // Something private takes both, and shows both.
+  const text = `Both: ${linkTo(open)} ${linkTo(secret)}`;
+  const shown = (links: readonly LinkView[] | undefined) => links?.map((l) => [l.item?.start, l.private]);
+  const both = [
+    ["For everyone", undefined],
+    ["Only for facet", true],
+  ];
+  const posted = await run(postCreate, paths, { text, private: true });
+  assert.deepEqual(shown(linksOf(posted.feed, "Both")), both);
+  assert.equal(posted.notes, undefined, "nobody else reads it, and the secret is someone else's");
+  const edited = await run(itemEdit, paths, { ref: contentOf(kept.key), text: `Now ${text}` });
+  assert.deepEqual(shown(linksOf(edited.feed, "Now")), both);
+  const replied = await run(replyCreate, paths, { ref: refOf(secret), text: `Re ${text}` });
+  assert.deepEqual(shown(linksOf(replied.feed, "Re")), both);
+});
+
+test("a public link to a private item shows nothing of it, whoever wrote the link and whoever can open the item", async () => {
+  const people = await three();
+  const { phil, paths, pull } = people;
+  const opens = await write(phil, "Only for facet", undefined, { title: "Secret", ...(await toMe(people)) });
+  await publish(phil, `In public: ${linkTo(opens)}`);
+  await publish(phil, `In private: ${linkTo(opens)}`, undefined, await toMe(people));
+  await pull();
+  const feed = await feedOf(paths);
+  const base = { ref: refOf(opens), author: phil.identity.publicKey, name: "phil", private: true };
+  assert.deepEqual(linksOf(feed, "In public"), [base]);
+  assert.deepEqual(linksOf(feed, "In private"), [
+    { ...base, item: { kind: "post", created: opens.created, title: "Secret", start: "Only for facet" } },
+  ]);
 });
 
 function nntp2(paths: Paths, ...args: string[]) {

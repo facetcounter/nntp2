@@ -27,6 +27,21 @@ test("one takes the place of the last of its kind, so fetches push nothing else 
   assert.deepEqual(after(...two), ["2 running", "1 running"], "one that runs stays");
 });
 
+test("a warning that stays is there until the next result of a change like it", () => {
+  const save = (id: number, state: Operation["state"]) => ({ ...op(id, state), stays: true as const });
+  const publishes = (id: number) => [op(id, "running"), op(id, "done")];
+  const rest = [...publishes(2), ...publishes(3), ...publishes(4), ...publishes(5)];
+  for (let n = 0; n <= rest.length; n++) assert.ok(after(save(1, "partly"), ...rest.slice(0, n)).includes("1 partly"));
+  assert.deepEqual(after(save(1, "partly"), ...rest), ["5 done", "4 done", "3 done", "1 partly"]);
+  assert.ok(
+    !after(save(1, "partly"), ...rest, save(6, "done")).includes("1 partly"),
+    "the next save had nothing to say",
+  );
+  assert.ok(!after(save(1, "partly"), ...rest, save(6, "partly")).includes("1 partly"), "the next has its own");
+  assert.ok(after(save(1, "partly"), ...rest, save(6, "failed")).includes("1 partly"), "nothing was saved");
+  assert.ok(!after(save(1, "done"), ...rest).includes("1 done"), "one with nothing to heed goes as any other");
+});
+
 test("three are kept, and one that is running is never dropped", () => {
   const done = [1, 2, 3, 4].map((id) => op(id, "done"));
   assert.deepEqual(after(...done), ["4 done", "3 done", "2 done"]);
