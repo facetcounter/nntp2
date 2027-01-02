@@ -1,6 +1,6 @@
 # Version 1.2: what every reader agrees on
 
-Build the six plans listed here next, one after another, and release them as
+Build what is listed here next, one after another, and release them as
 a set. Each changes what nntp2 signs, what a reader accepts, or what a reader
 says of someone whose files it cannot use. Built apart and in another order,
 readers would disagree for a while about whose content is in order, and a
@@ -31,8 +31,11 @@ Each starts when the one before it is merged.
    new name, and is the first file to use the header.
 4. [format-specification](format-specification.md). What each field may hold.
 5. [sanitizers](sanitizers.md). One gate that checks every file against 4.
-6. [violations](violations.md). What a person is told, the 💀, and fixing
-   your own content.
+6. [violations](violations.md). What a person is told, and the 💀 beside a name.
+7. [repair](repair.md). Tools to recover content that an upgrade did not
+   bring forward rightly, to clean out what is left of lost content, and to
+   prune what is kept for connections that are gone. It adds to 6, which
+   keeps fixing your own content that has the 💀.
 
 1 and 2 change different parts of the code, and may be built side by side.
 3 is built alone: it changes nearly every file that names the private memory.
@@ -43,7 +46,7 @@ Each starts when the one before it is merged.
 2. `1.1.0` has 1 and 2. It goes out as soon as they are built: the header
    tells only readers that have it, so it is worth most when it is out well
    before something needs it.
-3. `1.2.0` has 3 to 6, together. 3 must not be in the release that has 2, as
+3. `1.2.0` has 3 to 7, together. 3 must not be in the release that has 2, as
    [saved-settings](../ready/saved-settings.md) says. 4 to 6 change what
    counts as valid and put a mark beside a name, which every reader should
    start to do at the same time.
@@ -58,12 +61,10 @@ The order and the two releases are as they were proposed to the user, who has
 not said otherwise. These are still to be answered.
 
 1. How long `1.1.0` is out before `1.2.0`.
-2. Whether fixing your own content is a pull request of its own, after the
-   rest of [violations](violations.md). Recommended.
-3. Whether each of these is reviewed before it is merged. Recommended for 2
+2. Whether each of these is reviewed before it is merged. Recommended for 2
    and 3, which change what every reader does.
-4. 4 to 6 are in `todo/`. Each has open questions of its own, which are
+3. 4 to 7 are in `todo/`. Each has open questions of its own, which are
    answered while 1 to 3 are built.
-5. Whether [feed-index](feed-index.md) and
+4. Whether [feed-index](feed-index.md) and
    [thread-in-index](thread-in-index.md) change `index.json` in a way that
    belongs here.
