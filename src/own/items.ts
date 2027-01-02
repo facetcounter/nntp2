@@ -348,7 +348,13 @@ export async function removeOwnFile(meDir: string, identity: Identity, name: str
     await keepOwnBytes(meDir, publicKey);
     const file = path.join(meDir, publicKey, "files", name);
     if (!(await exists(file))) return false;
-    if (!spareFiles(await readTree(meDir, publicKey, { encryption: await encryptionOf(identity) })).includes(name)) {
+    const tree = await readTree(meDir, publicKey, { encryption: await encryptionOf(identity) });
+    if (!spareFiles(tree).includes(name)) {
+      if (SEALED_NAME.test(name) && tree.items.some((item) => item.partly === true)) {
+        throw new Error(
+          "something of yours uses that file, or a message with a part that needs a newer nntp2 could. Update nntp2.",
+        );
+      }
       throw new Error(
         `a post of yours uses that ${SEALED_NAME.test(name) ? "file" : "image"}, or one that cannot be read could use it. ` +
           'Remove the post first, with "nntp2 item remove".',
@@ -411,6 +417,10 @@ export async function editOwnItem(meDir: string, identity: Identity, id: string,
     }
     if (latest.groupTitle !== undefined) {
       throw new Error("a change of a group's title cannot be edited. Change the title again, or remove it.");
+    }
+    // The new version would be without it, for everyone.
+    if (latest.partly === true) {
+      throw new Error("part of this message needs a newer nntp2, and an edit here would lose it. Update nntp2 first.");
     }
     const isEvent = isAnyEvent(latest, (ref) => latestOf(tree.items, ref));
     if ((isMessage(latest) || (isEvent && latest.to !== undefined)) !== (change.members !== undefined)) {

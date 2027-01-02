@@ -207,6 +207,9 @@ function unusedProblem(tree: Tree, name: string, spare: boolean): string {
         "Then delete the file.",
     );
   }
+  if (sealed && tree.items.some((item) => item.partly === true)) {
+    parts.push("part of a message of yours needs a newer nntp2, and could use this file. Update nntp2.");
+  }
   return parts.join(" ");
 }
 

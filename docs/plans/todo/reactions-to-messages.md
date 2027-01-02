@@ -1,7 +1,5 @@
 # Reactions to messages
 
-After: tolerant-messages
-
 Someone in a chat adds an emoji to a message, as to a post, and everyone in the chat
 sees it under the message, and nobody else learns of it. Today `reaction create`
 refuses a message: "a message cannot be answered". The user asked on 2027-01-01 for
@@ -66,7 +64,7 @@ message.
 3. `Group.tsx` shows them under each message and has the row of emoji and the picker,
    the pieces that a post's card uses. In a narrow window they open from the message,
    as [two-arrangements](two-arrangements.md) has it for a post.
-4. `reaction create` and `reaction remove` take a message. `message list` prints the
+4. `reaction create` and `reaction remove` take a message. `group list` prints the
    reactions.
 
 ### Left out

@@ -34,6 +34,7 @@ import {
   isMessage,
   type Member,
   MESSAGE_TYPE,
+  NOT_ON_A_MESSAGE,
 } from "./message.ts";
 import { checkOffer, isOfferWord } from "./offers.ts";
 import { checkPhoto, isFeed } from "./photos.ts";
@@ -127,6 +128,12 @@ export interface Item {
   readonly members?: readonly Member[];
   /** Set on a message that changes the title of its group: the new one. See "The title of a group" in docs/format.md. */
   readonly groupTitle?: string;
+  /**
+   * Set on a message with a title, a `ref` or a file, which this code does not
+   * show. Its `title` and `refs` are then empty. Its `files` has those that this
+   * code can read, which need not be all: see `spareFiles` in src/tree.ts.
+   */
+  readonly partly?: true;
   /** Set on an acknowledgement or a confirmation. See "Acknowledgements" in docs/format.md. */
   readonly acknowledgement?: Acknowledgement;
   /** Set on a motion, a vote and a result: what it says besides what any item says. See "Votes" in docs/format.md. */
@@ -355,12 +362,12 @@ export async function writeItem(identity: Identity, item: NewItem): Promise<{ ra
     checkMessage({
       author: key.author,
       to: item.readers?.map((r) => r.publicKey),
-      title: item.title,
-      refs: item.refs ?? [],
-      files: item.files ?? [],
       members,
       body: item.body,
     });
+    // A reader would show the message without it, which is not what its author asked for.
+    const more = { title: item.title, ref: item.refs?.[0], file: item.files?.[0] };
+    for (const name of NOT_ON_A_MESSAGE) if (more[name] !== undefined) throw new Error(`a message has no ${name}`);
   } else if (item.members !== undefined) {
     if (item.feed !== EVENTS_FEED || to === undefined) throw new Error("only a message or a private event has members");
     // A reader would show it as an ordinary private post.
@@ -612,17 +619,20 @@ function contentOf(
   | "body"
   | "members"
   | "groupTitle"
+  | "partly"
   | "motion"
   | "vote"
   | "result"
 > {
-  const refs = values(content, "ref").map((text) => {
+  const type = one(content, "type");
+  // What a message has of these is for a newer reader, so nothing here depends on it, not even on its shape.
+  const partly = isMessage({ type }) && NOT_ON_A_MESSAGE.some((name) => values(content, name).length > 0);
+  const refs = (partly ? [] : values(content, "ref")).map((text) => {
     const ref = parseRef(text);
     if (ref === undefined) throw new InvalidFile(`bad ref ${JSON.stringify(text)}`);
     return ref;
   });
-  const title = optional(content, "title");
-  const type = one(content, "type");
+  const title = partly ? undefined : optional(content, "title");
   checkReaction({ type, title, refs, body: content.body });
   checkAcknowledgement({ author: key.author, type, title, refs, files: values(content, "file"), body: content.body });
   checkTrustmark({ type, title, refs, files: values(content, "file"), body: content.body });
@@ -631,9 +641,6 @@ function contentOf(
     ? checkMessage({
         author: key.author,
         to,
-        title,
-        refs,
-        files: values(content, "file"),
         members: values(content, "member"),
         body: content.body,
       })
@@ -693,6 +700,7 @@ function contentOf(
     ...(members === undefined ? {} : { members }),
     ...(invited === undefined ? {} : { members: invited }),
     ...(groupTitle === undefined ? {} : { groupTitle }),
+    ...(partly ? { partly } : {}),
     ...(motion === undefined ? {} : { motion }),
     ...(vote === undefined ? {} : { vote }),
     ...(result === undefined ? {} : { result }),

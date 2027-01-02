@@ -1065,8 +1065,9 @@ is a chat, and with more it is a group.
 What a private post does not do, a message does not do either. Anyone can see
 that a few people publish something private in turn, and how many can read each
 one. A message has no title of its own, images, replies or reactions. It can have
-[tags](#tags). "Messages" in the
-[format](docs/format.md#messages) has the rules.
+[tags](#tags). When a later version of nntp2 adds something to a message that yours
+cannot show, you still see the words, with "Part of this message needs a newer nntp2."
+under them. "Messages" in the [format](docs/format.md#messages) has the rules.
 
 ### Tags
 
@@ -2198,7 +2199,8 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
     you as one, and says who has to add whom. In every group it refuses, and
     names the person, when it has no encryption key for someone or no address
     that the others could read. `item edit` and `item remove` work on a
-    message. `reply create` and `reaction create` refuse one.
+    message. `item edit` refuses one with a part that needs a newer nntp2, which
+    the edit would lose. `reply create` and `reaction create` refuse one.
 
     `group set` gives a group a title of at most 80 characters, with a message
     to everyone in it. It takes a group that has a message already, and

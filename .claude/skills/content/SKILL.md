@@ -159,6 +159,8 @@ description: Read this when you add a kind of content, change what is stored in 
    and turn a failure into "missing" there.
 4. Treat a file that fails verification as missing. Do not show any part of
    it, and do not show it with a warning.
+   A header that verifies and that this version cannot use is another matter: see
+   rule 11.
    Refusing is half of it. When you add a check of what is fetched, also give the
    publisher a way to find their own file that fails it, and to put the right one
    back. Otherwise what they wrote stays missing for everyone, and nothing tells
@@ -192,6 +194,19 @@ description: Read this when you add a kind of content, change what is stored in 
    exception: a mark on one is for its title and text, and does not cover its
    kind, whether it can be had, or its last day. The same holds for an event:
    a mark does not cover its times or that it is cancelled.
+11. Show what you can of an item that has more than its kind may have, and say that
+   part of it is not shown, as `partly` of an `Item` does for a message. An item
+   that is dropped tells nobody that something is missing, and nobody can add to
+   that kind later. Drop one only when what is wrong decides who wrote it, who can
+   read it or what it is. Refuse an edit of the user's own that would lose the part,
+   and call no sealed file spare while there is one, as `spareFiles` does: it can
+   name files in a way that this version does not know. The kinds of item that still drop
+   one for a header, such as an answer and a trust mark, are
+   [a later question](../../../docs/plans/todo/tolerant-items.md).
+12. Before you write a header that released versions drop an item for, wait until a
+   release that shows the item has been out for a while. For a `title`, a `ref` or
+   a `file` on a message, 1.0.0 and 1.0.1 are such versions. A header that they
+   only ignore needs no wait.
 
 ## Signed
 
@@ -232,7 +247,7 @@ description: Read this when you add a kind of content, change what is stored in 
    only the sealed post says that it uses it. To decide whether a file of the
    user's is in use, read their tree with their encryption key, and ask
    `spareFiles` in `src/tree.ts`. It calls no sealed file spare while a private item
-   does not open, because that one could use it. Call one that nothing uses a
+   does not open, or a message is shown in part, because that one could use it. Call one that nothing uses a
    "file" and not an "image": nobody can tell what it holds.
 6. "Published is permanent" holds for private content too. Give the warning in
    `PRIVATE_WARNING` before it is signed, and again before it is published. Add

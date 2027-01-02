@@ -564,10 +564,9 @@ rules for a private item:
 
 1. It is inside a private item.
 2. It has at least one `to`.
-3. It has no `title`, `ref` or `file`. A message answers nothing.
-4. There is one `member` for the author and one for each `to`, and for nobody
+3. There is one `member` for the author and one for each `to`, and for nobody
    else. Each is well formed. A reader ignores fields it does not know.
-5. The body is UTF-8.
+4. The body is UTF-8.
 
 Rules for tools:
 
@@ -576,6 +575,7 @@ Rules for tools:
 2. Write `created` with milliseconds. Two messages in one second would
    otherwise change places.
 3. Never write a user name, a password or a token in a `location`.
+4. Write no `title`, `ref` or `file` on a message. A message answers nothing.
 
 Rules for readers:
 
@@ -590,6 +590,10 @@ Rules for readers:
    public key beside it, and verify every file. To find someone the user does
    not have as a connection, use what the user or a connection wrote. Anyone in
    a group can write any address and any time.
+4. Ignore a `title`, a `ref` and a `file` on a message, whatever they say, and
+   show the message without them. A later tool may have written them. Say that
+   part of the message is not shown: a reply would otherwise look as if it
+   answered nothing, and words about a picture as if there were none.
 
 #### The title of a group
 
@@ -1585,6 +1589,9 @@ page or thread from showing:
 11. Someone else's `private-memory.txt` is missing, or is not as "Private
     memory" says. It is not for the reader, so this is the one case with no
     placeholder and no message.
+12. A message has a `title`, a `ref` or a `file`, which this format gives none.
+    What the reader says of the part it does not show, as "Messages" has it, is
+    the placeholder.
 
 In each case the reader shows a placeholder for what is missing and keeps
 everything it does have, including responses to a missing item.

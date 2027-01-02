@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { setLineField } from "../../src/connectionline.ts";
+import { PARTLY_NOTE } from "../../src/message.ts";
 import { GROUP_NOTE, groupLabel, personName, PRIVATE_WARNING, STOP_NOTE } from "../../src/privacy.ts";
 import type { GroupView, MessageView, PersonView } from "../types.ts";
 import { AskFirst } from "./AskFirst.tsx";
@@ -130,21 +131,28 @@ function Entry({ message, children }: { message: MessageView; children: React.Re
   );
 }
 
-/** One message, with what can be done to your own. A change of the title is a line, and has no "Edit". */
+/**
+ * One message, with what can be done to your own. A change of the title is a
+ * line, and has no "Edit". Nor has a message with a part that is not shown,
+ * which an edit would lose.
+ */
 function Sent(props: { message: MessageView; name: string | undefined; actions: OwnActions }) {
   const { message, name = "", actions } = props;
-  const { groupTitle } = message;
+  const { groupTitle, partly, key, mine, sent } = message;
+  const withoutEdit = { key, mine, ...(sent === undefined ? {} : { sent }) };
+  const note = partly && <Hint>{PARTLY_NOTE}</Hint>;
   if (groupTitle !== undefined) {
-    const { key, mine, sent } = message;
     return (
-      <Own item={{ key, mine, ...(sent === undefined ? {} : { sent }) }} what="title" actions={actions}>
+      <Own item={withoutEdit} what="title" actions={actions}>
         <TitleChange message={{ ...message, groupTitle }} name={name} />
+        {note}
       </Own>
     );
   }
   return (
-    <Own item={message} what="message" actions={actions}>
+    <Own item={partly ? withoutEdit : message} what="message" actions={actions}>
       <Message message={message} name={name} />
+      {note}
     </Own>
   );
 }

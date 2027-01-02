@@ -1058,6 +1058,8 @@ export interface MessageView {
   readonly tags: readonly string[];
   /** Set on a message that changes the title of the group: the new title, which is its `text` too. */
   readonly groupTitle?: string;
+  /** Set when it has something that this version of nntp2 does not show. `PARTLY_NOTE` in src/message.ts says so. */
+  readonly partly?: true;
   /** Set on one of yours that you have not published, or whose last edit you have not. */
   readonly unpublished?: true;
   /** Whether any version of it was published. Only on your own. */
