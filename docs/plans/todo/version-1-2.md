@@ -16,6 +16,8 @@ The user said these on 2027-01-01.
 1. This set comes before every other plan that is not already being built.
 2. Its plans are built in the order below, and go out together.
 3. [have-the-thing](../ready/have-the-thing.md) is in it, and early.
+4. Few reviews, and as much side by side as the files allow. No stage waits
+   for a review unless the user asks for one.
 
 ## The order
 
@@ -61,10 +63,8 @@ The order and the two releases are as they were proposed to the user, who has
 not said otherwise. These are still to be answered.
 
 1. How long `1.1.0` is out before `1.2.0`.
-2. Whether each of these is reviewed before it is merged. Recommended for 2
-   and 3, which change what every reader does.
-3. 4 to 7 are in `todo/`. Each has open questions of its own, which are
+2. 4 to 7 are in `todo/`. Each has open questions of its own, which are
    answered while 1 to 3 are built.
-4. Whether [feed-index](feed-index.md) and
+3. Whether [feed-index](feed-index.md) and
    [thread-in-index](thread-in-index.md) change `index.json` in a way that
    belongs here.
