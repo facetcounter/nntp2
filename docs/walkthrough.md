@@ -64,6 +64,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [50. Invite people to a private event](#50-facetcounter-test-invites-brian-and-phil) | facetcounter-test, Brian, Phil | All three |
 | [52. See where something is new](#52-facetcounter-test-sees-where-something-is-new) | Brian, facetcounter-test | facetcounter-test |
 | [54. Set nntp2 up again](#54-facetcounter-test-sets-nntp2-up-again) | facetcounter-test | facetcounter-test |
+| [57. See every bucket for guests](#57-phil-sees-every-bucket-for-guests) | Phil | Phil |
 
 Two actions come up in every scenario:
 
@@ -1177,6 +1178,27 @@ they can open. facetcounter-test needs a group, as 32 leaves them one.
 **facetcounter-test sees** the post, in the theme they chose, and the group under
 "Not reading". Nothing was in this page's browser before: it all came from the
 repository and the key.
+
+## 57. Phil sees every bucket for guests
+
+Phil has no account at Amazon here, so this asks no host. What a test that works shows
+needs a bucket of your own.
+
+1. **Phil** opens "Hosting and connecting" under the gear, presses "Set up content
+   hosting for guests", and then "Show me the commands instead". They give the bucket
+   `phils-guests` and the region `eu-west-1`, choose "List the guests", and press "Show
+   the commands", then "Other commands" and "Back".
+2. **Phil** presses "Host guests in another bucket", and does the same for the bucket
+   `club-archive` in `us-east-1`.
+3. **Phil** reloads the page, opens the panel again, and opens `phils-guests`.
+4. **Phil** presses "Test" beside `phils-guests`, and then "Test" beside `club-archive`.
+5. **Phil** presses "Cancel", and "Forget this bucket" under `phils-guests`, then "Forget
+   the bucket". They open `club-archive`, and forget it in the same way.
+
+**Phil sees** both buckets in the list, each "not tested", before anything is asked. Each
+"Test" opens two boxes for a key, and the first pair closes when the second opens. A
+bucket that Phil forgets goes from the list, and with none left the page says what
+hosting guests means.
 
 ## From the command line
 

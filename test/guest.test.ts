@@ -16,7 +16,8 @@ const { initRepository } = await import("../src/own/repository.ts");
 const { targetFrom } = await import("../src/targets/target.ts");
 const { bucketList } = await import("../src/verbs/bucket.ts");
 const { memorySet, memoryShow } = await import("../src/verbs/memory.ts");
-const { GUEST_BUCKET, rememberedIn, rememberedText } = await import("../src/guests/remembered.ts");
+const { bucketsIn, bucketsText, GUEST_BUCKET, GUEST_BUCKETS, guestChanges } =
+  await import("../src/guests/remembered.ts");
 const { connectionCreate } = await import("../src/verbs/connection.ts");
 const { repositoryConnect } = await import("../src/verbs/connect.ts");
 const { feedShow } = await import("../src/verbs/feed.ts");
@@ -352,8 +353,7 @@ test("the own place is the bucket when none is named, and its owner's line is in
   assert.equal(readPlaceCode(code).by, by);
 
   // What is remembered does not stand in for it.
-  const value = { [GUEST_BUCKET]: rememberedText({ at: { host: "aws", bucket: "other", region: REGION } }) };
-  await run(memorySet, { part: "preferences", value }, phil);
+  await knows(phil, "other", "another");
   assert.equal(((await run(guestList, { host: "aws", ...ADMIN }, phil)) as Guests).bucket, BUCKET);
 
   const brian = await brianWith(code);
@@ -441,43 +441,222 @@ test("the list of buckets takes a host and one sign-in, and never the user's own
   assert.deepEqual(hosts.asked, []);
 });
 
-test("the remembered bucket reads back the same, and holds no key", () => {
+test("the remembered buckets read back the same, without what is not well formed, and hold no key", () => {
   const at = { host: "aws", bucket: BUCKET, region: REGION } as const;
   const signIn = "aws-profile:work";
-  assert.deepEqual(rememberedIn(rememberedText({ at, signIn })), { at, signIn });
+  const asked = "2026-12-30T10:00:00.000Z";
+  const brian = { folder: FOLDER, label: "brian", made: "2026-12-29T10:00:00Z" };
+  const ended = { folder: "f".repeat(16) };
   const b2 = { host: "backblaze", bucket: BUCKET } as const;
-  assert.deepEqual(rememberedIn(rememberedText({ at: b2, signIn })), { at: b2 });
+  const both = [
+    { at, signIn, asked, guests: [brian, ended] },
+    { at: b2, guests: [] },
+  ];
+  assert.deepEqual(bucketsIn(bucketsText(both)), both);
+  // Only Amazon has profiles.
+  assert.deepEqual(bucketsIn(bucketsText([{ at: b2, signIn, guests: [] }])), [{ at: b2, guests: [] }]);
   // Whatever is handed over with it, and a key in the place of a profile.
-  assert.doesNotMatch(rememberedText({ at: { ...at, ...ADMIN }, signIn: ADMIN.secret }), FOUND);
-  for (const wrong of [
-    ...[null, undefined, "", "x", "1", "[]", "null"],
-    JSON.stringify({ ...at, host: "gcore" }),
-    JSON.stringify({ ...at, bucket: "a/b" }),
-    JSON.stringify({ ...at, region: "x.example.com/" }),
-    JSON.stringify({ host: "aws", bucket: BUCKET }),
-  ]) {
-    assert.equal(rememberedIn(wrong), undefined, String(wrong));
-  }
+  const keys = { ...ADMIN, code: "recognise-me-code" };
+  const text = bucketsText([
+    { at: { ...at, ...keys }, signIn: ADMIN.secret, guests: [{ ...brian, ...keys }], ...keys },
+  ]);
+  assert.doesNotMatch(text, FOUND);
+  for (const wrong of [null, undefined, "", "x", "1", "{}", "null"])
+    assert.deepEqual(bucketsIn(wrong), [], String(wrong));
+  const mixed = [
+    ...[null, 1, { ...at, host: "gcore" }, { ...at, bucket: "a/b" }, { ...at, region: "x.example.com/" }],
+    { host: "aws", bucket: BUCKET },
+    { ...at, asked: "yesterday", guests: [null, { folder: "x" }, { ...brian, label: 1 }, { ...brian, made: "x" }, brian, brian] }, // prettier-ignore
+    { ...at, guests: [] },
+    { ...b2, guests: "x" },
+  ];
+  assert.deepEqual(bucketsIn(JSON.stringify(mixed)), [
+    { at, guests: [brian] },
+    { at: b2, guests: [] },
+  ]);
 });
 
-test("with no bucket named, the remembered one is used when the own place is none at that host", async () => {
+test("what changed since the host was asked counts each guest once, and a code with no time yet is no change", () => {
+  const since = "2026-12-30T10:00:00Z";
+  const at = { host: "aws", bucket: BUCKET, region: REGION } as const;
+  const [a, b, c, d] = ["a", "b", "c", "d"].map((one) => one.repeat(16)) as [string, string, string, string];
+  const guests = [
+    { folder: a, label: "a" },
+    { folder: b, label: "b" },
+    { folder: c, label: "c" },
+  ];
+  const made = { made: "2026-12-29T10:00:00Z" };
+  const now = [{ folder: a }, { folder: b, label: "b-2" }, { folder: d, label: "d" }];
+  const all = { since, added: 1, gone: 1, ended: 1, renewed: 1 };
+  assert.deepEqual(guestChanges({ at, asked: since, guests }, now), all);
+  assert.equal(guestChanges({ at, guests }, now), undefined, "nobody knows what there was");
+  assert.equal(guestChanges({ at, asked: since, guests }, guests.map((guest) => ({ ...guest, ...made }))), undefined); // prettier-ignore
+});
+
+/** Puts `buckets` at Amazon in the memory of `phil`, as if guests were hosted there. */
+const knows = (phil: Paths, ...buckets: string[]) => {
+  const all = buckets.map((bucket) => ({ at: { host: "aws", bucket, region: REGION } as const, guests: [] }));
+  return run(memorySet, { part: "preferences", value: { look: "dark", [GUEST_BUCKETS]: bucketsText(all) } }, phil);
+};
+const preferencesOf = async (phil: Paths) =>
+  (await memoryShow.run(phil)).memory["preferences"] as Readonly<Record<string, string>>;
+const known = async (phil: Paths) => bucketsIn((await preferencesOf(phil))[GUEST_BUCKETS]);
+
+test("with no bucket named, the one remembered at that host is used, and several are refused by name", async () => {
   const phil = pathsFor(await setUpUser("philLapsley"));
-  const remember = (bucket: string) => {
-    const value = { [GUEST_BUCKET]: rememberedText({ at: { host: "aws", bucket, region: REGION } }) };
-    return run(memorySet, { part: "preferences", value }, phil);
-  };
-  await remember(BUCKET);
-  const before = await memoryShow.run(phil);
   const given = { host: "aws", ...ADMIN };
+  await knows(phil, BUCKET);
   const { folder, address } = await create({ ...given, label: "brian" }, phil);
   assert.equal(address, `files+https://${BUCKET}.s3.${REGION}.amazonaws.com/guests/${folder}/`);
   assert.equal(((await run(guestStop, { ...given, folder }, phil)) as Guests).bucket, BUCKET);
-  assert.deepEqual(await memoryShow.run(phil), before, "no verb of guest changes the memory");
   await refused(run(guestList, { host: "backblaze", ...ADMIN }, phil), /Name the bucket for your guests/);
+  await knows(phil, "other", BUCKET);
+  await refused(run(guestList, given, phil), /2 buckets at Amazon S3: other in eu-west-1, phils in eu-west-1\. Name/);
   // One that is named wins.
-  await remember("other");
   assert.equal(((await run(guestList, { ...given, bucket: BUCKET, region: REGION }, phil)) as Guests).bucket, BUCKET);
+  await knows(phil, "other");
   await refused(run(guestList, given, phil), /no bucket called other/);
+});
+
+for (const [name, GIVEN] of [
+  ["Amazon", AWS],
+  ["Backblaze", B2],
+] as const) {
+  test(`at ${name} the memory follows what the host lists after each verb, and holds no key and no code`, async () => {
+    const phil = pathsFor(await setUpUser("philLapsley"));
+    await knows(phil, "other");
+    put(BUCKET, `guests/${FOLDER}/${KEY_A}/index.json`);
+    await run(guestList, GIVEN, phil);
+    const [other, here] = await known(phil);
+    assert.equal(other!.at.bucket, "other");
+    assert.deepEqual(here!.guests, [{ folder: FOLDER }]);
+    assert.ok(Date.now() - Date.parse(here!.asked!) < 60_000);
+
+    const { folder, code } = await create({ ...GIVEN, label: "brian" }, phil);
+    const after = (await known(phil))[1]!;
+    assert.deepEqual(
+      after.guests.find((guest) => guest.folder === folder),
+      { folder, label: "brian" },
+    );
+    assert.equal(after.guests.length, 2);
+    assert.equal(after.asked, here!.asked, "the host was not asked for the list");
+    assert.doesNotMatch(JSON.stringify(await memoryShow.run(phil)), FOUND);
+    assert.ok(!JSON.stringify(await memoryShow.run(phil)).includes(code));
+
+    await run(guestStop, { ...GIVEN, folder }, phil);
+    assert.deepEqual((await known(phil))[1]!.guests, [{ folder: FOLDER }]);
+    await run(guestRemove, { ...GIVEN, folder: FOLDER }, phil);
+    assert.equal((await known(phil))[1]!.guests.length, 1, "a question removes nothing");
+    await run(guestRemove, { ...GIVEN, folder: FOLDER, confirm: true }, phil);
+    assert.deepEqual((await known(phil))[1]!.guests, [], "the bucket stays with no guests");
+    assert.equal((await preferencesOf(phil))["look"], "dark");
+  });
+}
+
+const KEY_ID = "AKIAIOSFODNN7EXAMPLE";
+const NO_KEY_ID = /^that looks like a key id of Amazon/;
+/** Refused before anything is asked or remembered, with nothing of what was typed in the message. */
+async function refusedFirst(verb: unknown, given: object, typed: string, message: RegExp, phil: Paths) {
+  const work = (async () => run(verb as Verb<unknown, unknown>, given, phil))();
+  await assert.rejects(work, (e: Error) => {
+    assert.ok(e instanceof Refused, String(e.stack));
+    assert.match(e.message, message);
+    assert.ok(!e.message.includes(typed));
+    return true;
+  });
+  assert.deepEqual(hosts.asked, []);
+  assert.ok(!JSON.stringify(await memoryShow.run(phil)).includes(typed));
+}
+const EVERY_VERB = [
+  [guestCreate, { label: "brian" }],
+  [guestList, {}],
+  [guestStop, { folder: FOLDER }],
+  [guestRemove, { folder: FOLDER }],
+  [guestCode, { folder: FOLDER }],
+] as const;
+
+test("a new bucket at Amazon has no capitals in its name, and one that is remembered or the user's own may", async () => {
+  const phil = pathsFor(await setUpUser("philLapsley"));
+  const NO_CAPITALS = /^the name of a bucket at Amazon has no capitals/;
+  for (const [verb, more] of EVERY_VERB) {
+    await refusedFirst(verb, { ...AWS, bucket: "Phils", ...more }, "Phils", NO_CAPITALS, phil);
+  }
+  // A secret can have neither "/" nor "+", and lines to copy ask no host for the name.
+  await refusedFirst(guestList, { ...LINES, bucket: "aB3".repeat(13) }, "aB3", NO_CAPITALS, phil);
+  hosts.buckets.set("Phils", { isPublic: true, files: new Map() });
+  put("Phils", "his.txt", "his own");
+  assert.equal(((await run(guestList, { ...B2, bucket: "Phils" }, phil)) as Guests).bucket, "Phils");
+  hosts.asked.length = 0;
+  await refusedFirst(guestList, { ...AWS, bucket: "Others" }, "Others", NO_CAPITALS, phil);
+
+  await knows(phil, "Phils");
+  assert.equal(((await run(guestList, { ...AWS, bucket: "Phils" }, phil)) as Guests).bucket, "Phils");
+  const given = { host: "aws", ...ADMIN };
+  assert.equal(((await run(guestList, given, phil)) as Guests).bucket, "Phils", "also with no bucket named");
+
+  const own = pathsFor();
+  process.env["NNTP2_S3_KEY_ID"] = ADMIN.keyId;
+  process.env["NNTP2_S3_SECRET"] = ADMIN.secret;
+  const settings = { endpoint: `https://s3.${REGION}.amazonaws.com`, region: REGION, bucket: "Phils", signIn: "S3" };
+  const location = "files+https://phils.example.com/";
+  await initRepository(own.meDir, own.keyFile, { location }, undefined, targetFrom(settings));
+  assert.equal(((await run(guestList, { ...AWS, bucket: "Phils" }, own)) as Guests).bucket, "Phils");
+});
+
+test("a key id of Amazon is no name for a new bucket at either host, and one that is remembered stays usable", async () => {
+  const phil = pathsFor(await setUpUser("philLapsley"));
+  for (const typed of [KEY_ID, KEY_ID.replace("AKIA", "ASIA")]) {
+    for (const [verb, more] of EVERY_VERB) {
+      for (const given of [AWS, B2])
+        await refusedFirst(verb, { ...given, bucket: typed, ...more }, typed, NO_KEY_ID, phil);
+    }
+    await refusedFirst(guestList, { ...LINES, bucket: typed }, typed, NO_KEY_ID, phil);
+  }
+  await knows(phil, KEY_ID);
+  hosts.buckets.set(KEY_ID, { isPublic: true, files: new Map() });
+  assert.equal(((await run(guestList, { ...AWS, bucket: KEY_ID }, phil)) as Guests).bucket, KEY_ID);
+});
+
+test("a key id of Amazon is no label for a guest, and another word with capitals is", async () => {
+  const phil = pathsFor(await setUpUser("philLapsley"));
+  for (const typed of [KEY_ID, KEY_ID.replace("AKIA", "ASIA")]) {
+    for (const given of [AWS, B2, LINES]) {
+      await refusedFirst(guestCreate, { ...given, label: typed }, typed, NO_KEY_ID, phil);
+    }
+  }
+  for (const label of ["Brian", "AKIA", KEY_ID.slice(0, -1), `${KEY_ID}X`, KEY_ID.toLowerCase()]) {
+    assert.equal(guestCreate.input({ ...AWS, label }).label, label);
+  }
+});
+
+test("a memory with the one bucket of before gives a list of it, and the first write puts the list in its place", async () => {
+  const phil = pathsFor(await setUpUser("philLapsley"));
+  const old = { host: "aws", bucket: BUCKET, region: REGION, signIn: "aws-profile:work" };
+  const { signIn, ...at } = old;
+  assert.deepEqual(bucketsIn(undefined, JSON.stringify(old)), [{ at, signIn, guests: [] }]);
+  await run(memorySet, { part: "preferences", value: { [GUEST_BUCKET]: JSON.stringify(old) } }, phil);
+  const given = { host: "aws", commands: true, shell: "sh" };
+  await run(guestList, given, phil);
+  const preferences = await preferencesOf(phil);
+  assert.deepEqual(Object.keys(preferences), [GUEST_BUCKETS]);
+  assert.deepEqual(await known(phil), [{ at, signIn, guests: [] }], "lines to copy change nothing that is known");
+  assert.deepEqual(hosts.asked, []);
+  await run(guestList, { ...given, bucket: "new", region: REGION }, phil);
+  assert.deepEqual(
+    (await known(phil)).map((one) => one.at.bucket),
+    [BUCKET, "new"],
+  );
+});
+
+test("a memory that cannot be written stops no verb of guest, and the result says so", async () => {
+  const phil = pathsFor(await setUpUser("philLapsley"));
+  const { publicKey } = await identityShow.run(phil);
+  const file = path.join(phil.meDir, publicKey!, "private-memory.txt");
+  fs.writeFileSync(file, "not a memory");
+  const made = await create({ ...AWS, label: "brian" }, phil);
+  assert.match(made.memoryProblem!, /^Your private memory cannot be used/);
+  assert.match(made.code, /^nntp2-place-1\./);
+  assert.equal(fs.readFileSync(file, "utf8"), "not a memory");
 });
 
 /** The words of each line for Amazon's tool, as `sh` gives them to it. */

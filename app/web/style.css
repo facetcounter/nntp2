@@ -1046,6 +1046,43 @@ mark {
 .ui-end {
   flex: none;
 }
+.ui-fold {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ui-fold small {
+  display: block;
+  font-size: var(--meta);
+}
+.ui-fold > :first-child,
+.ui-fold small {
+  color: var(--muted);
+}
+/* How the sign-in of a bucket stands. Who is signed in can be long, and must leave room for the name of the bucket. */
+.guest-state {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0 var(--s3);
+  max-width: min(24rem, 45vw);
+  text-align: right;
+}
+/* What is under one thing of a list, such as a bucket and its guests. */
+.guest-bucket {
+  margin-left: var(--s4);
+}
 .ui-meta {
   margin: 0;
   font-family: var(--mono);

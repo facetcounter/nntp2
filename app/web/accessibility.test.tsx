@@ -2,6 +2,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import type { LinkView } from "../types.ts";
+import { bucketsText, GUEST_BUCKETS } from "../../src/guests/remembered.ts";
 import { writePlaceCode } from "../../src/placecode.ts";
 import { api } from "./api.ts";
 import { App } from "./App.tsx";
@@ -42,6 +43,7 @@ import { Choice, Choices } from "./ui/Choices.tsx";
 import { Dialog } from "./ui/Dialog.tsx";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Field } from "./ui/Field.tsx";
+import { Fold } from "./ui/Fold.tsx";
 import { KeyValue, Pair } from "./ui/KeyValue.tsx";
 import { Meta } from "./ui/Meta.tsx";
 import { NewMark } from "./ui/NewMark.tsx";
@@ -211,7 +213,7 @@ test("a code for a place, when setting up, and a new one with the question befor
   await expectAccessible(container);
 });
 
-test("sharing a place: the sign-in, a new code, the guests, the question before a removal, and the commands", async () => {
+test("hosting guests: the sign-in, the list of buckets, the boxes, a code, the guests, the questions and the commands", async () => {
   history.replaceState(null, "", `/${PAGES.hosting}`);
   const destination = { name: "x", publishesWith: "an upload", signIn: "key", signsInWith: "a key" } as const;
   const at = { host: "aws", bucket: "phils", region: "eu-west-1" } as const;
@@ -230,7 +232,7 @@ test("sharing a place: the sign-in, a new code, the guests, the question before 
   });
   vi.mocked(api.removeGuest).mockResolvedValue({ question: "Go on?" });
   vi.mocked(api.createGuestLines).mockResolvedValue({ folder, commands: ["aws iam create-user"] });
-  const { user, container } = show(<App />);
+  const { user, container, unmount } = show(<App />);
   await user.click(await screen.findByRole("button", { name: "Set up content hosting for guests" }));
   await expectAccessible(container);
   await user.click(press("Show me the commands instead"));
@@ -240,25 +242,53 @@ test("sharing a place: the sign-in, a new code, the guests, the question before 
   await screen.findByText("aws iam create-user");
   await expectAccessible(container);
   await user.click(press("Other commands"));
-  await user.click(press("Sign in instead"));
-  await user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
-  await user.type(screen.getByLabelText("Secret for Amazon S3"), "secret{Enter}");
-  await user.click(await screen.findByRole("button", { name: "Use another bucket" }));
+  await user.click(press("Back"));
+  const signIn = async () => {
+    await user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
+    await user.type(screen.getByLabelText("Secret for Amazon S3"), "secret{Enter}");
+  };
+  await signIn();
   await screen.findByLabelText("Name of the bucket");
   await expectAccessible(container);
-  await user.click(press("Use this bucket"));
-  await user.click(await screen.findByRole("button", { name: "Use another bucket" }));
+  await user.click(press("Use another sign-in"));
+  await signIn();
   await screen.findByRole("combobox", { name: "Bucket for your guests" });
   await expectAccessible(container);
-  await user.click(press("Use this bucket"));
-  await user.type(await screen.findByLabelText("Label for the guest"), "phil");
-  await expectAccessible(container);
-  await user.click(press("Make a code"));
+  unmount();
+
+  const asked = "2026-12-30T12:00:00Z";
+  const buckets = [
+    { at, asked, guests: [{ folder, label: "brian", made: MONDAY }, { folder: "a".repeat(16) }] },
+    { at: { host: "backblaze", bucket: "phils" } as const, guests: [] },
+  ];
+  serve({
+    status: status({ destination: { ...destination, shareable: at } }),
+    memory: { memory: { preferences: { [GUEST_BUCKETS]: bucketsText(buckets) } } },
+  });
+  const second = show(<App />);
+  await second.user.click(await screen.findByRole("button", { name: "Set up content hosting for guests" }));
+  await second.user.click(press(/^phils Amazon/));
+  await expectAccessible(second.container);
+  await second.user.click(press("Forget this bucket: phils at Amazon S3"));
+  await expectAccessible(second.container);
+  await second.user.click(press("Cancel"));
+  vi.mocked(api.guests).mockRejectedValueOnce(new Error("no"));
+  await second.user.click(press("Test the sign-in for phils at Amazon S3"));
+  await expectAccessible(second.container);
+  await signIn();
+  await screen.findByRole("alert");
+  await expectAccessible(second.container);
+  await second.user.click(press("Use another key for phils at Amazon S3"));
+  await signIn();
+  await second.user.click(await screen.findByRole("button", { name: "New guest in phils at Amazon S3" }));
+  await second.user.type(screen.getByLabelText("Label for the guest"), "phil");
+  await expectAccessible(second.container);
+  await second.user.click(press("Make a code"));
   await screen.findByText("nntp2-place-1.x");
-  await expectAccessible(container);
-  await user.click(screen.getAllByRole("button", { name: /^Remove files of/ })[0]!);
+  await expectAccessible(second.container);
+  await second.user.click(screen.getAllByRole("button", { name: /^Remove files of/ })[0]!);
   await screen.findByRole("dialog", { name: "Remove the files?" });
-  await expectAccessible(container);
+  await expectAccessible(second.container);
 });
 
 test("the feed and the connections, with an image, a placeholder and a warning", async () => {
@@ -807,6 +837,7 @@ test("every piece that the pages are built from", async () => {
           </Act>
         </Actions>
       </Section>
+      <Fold open={false} onToggle={() => undefined} label="A bucket" under="2 guests" />
       <Status kind="waits" action={<Act>Publish</Act>}>
         Not published yet.
       </Status>

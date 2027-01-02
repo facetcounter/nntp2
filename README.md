@@ -531,6 +531,10 @@ nntp2 guest create backblaze brian
 key at the host, and at Amazon your guest can find it out, with the number of your
 account. For any other bucket, add `--bucket <bucket> --region <region>`. Backblaze needs
 no region.
+A label is at most 32 letters, digits and hyphens. nntp2 refuses a label or the name of a
+new bucket that looks like a key id of Amazon, and capitals in the name of a new bucket at
+Amazon, which makes none with capitals. Such a name can be a key pasted in the wrong
+place, and your private memory would keep it.
 The bucket has to be one that people can read, as
 [Setting up a bucket](#setting-up-a-bucket) says. Send the code to your guest in
 private. They
@@ -538,24 +542,37 @@ private. They
 
 In the app, press "Set up content hosting for guests" under "Where you publish" in
 "Hosting and connecting", under the gear. It is there wherever you publish yourself, also
-at GitHub.
+at GitHub. It opens on a list of every bucket where you have hosted guests, at either host
+and in any account, and asks no host yet.
+
+1. **Open a bucket** to see its guests as they were when its host was last asked: the
+   label, the folder and since when.
+2. **Test** signs in there. With a profile of Amazon's tool it takes one press, and
+   otherwise it asks for a key. When the host lists other guests than were remembered, a
+   line says what changed.
+3. **Look after your guests** once the test works. "New guest" makes a code, and each
+   guest has "Stop", or "New code" and "Remove files" when their code has ended. Only then
+   does it show the public keys, and the sizes when you ask for them, because only the host knows those. It runs the
+   same code as the commands below. You can be signed in to several buckets at once.
+4. **Forget this bucket** takes it out of the list. It changes nothing at the host: codes
+   go on working and files stay.
+
+"Host guests in another bucket" adds one. With none yet, the page opens on this.
 
 1. **Sign in** at Amazon S3 or Backblaze B2. The app lists the buckets of that account.
    When the sign-in may not list them, type the name, and at Amazon the region.
 2. **Pick the bucket.** The one where you publish yourself comes first. nntp2 does not
    make one: it has to be there, and people have to be able to read it.
-3. **Look after your guests.** It makes codes, lists your guests, and has "Stop", "New
-   code" and "Remove files" for each. It runs the same code as the commands below.
 
-It shows a code once, and holds the sign-in in the page alone, until you press "Close" or
-reload. Your [private memory](#private-memory) keeps which bucket it was, and at Amazon the
-name of the profile that signed in, so the next time one press signs in again. "Use another
-bucket" changes it. At Amazon, "Show me the commands instead" gives the lines to run
+It shows a code once, and holds each sign-in in the page alone, until you press "Forget
+the sign-in", "Forget every sign-in" or "Close", or reload. Your
+[private memory](#private-memory) keeps the buckets with their guests, and at Amazon the
+name of the profile that signed in. At Amazon, "Show me the commands instead" gives the lines to run
 yourself. `--boundary` and a key made in Backblaze's pages are for the commands alone.
 
 `nntp2 bucket list aws` lists the buckets too, with their regions. A command that names no
 bucket takes that of your own place. When your own place is not a bucket at that host, it
-takes the one that you used last in the app.
+takes the one that is remembered there. With several it refuses, and names them.
 
 **What you take on.**
 
@@ -568,7 +585,9 @@ takes the one that you used last in the app.
    of their own, and can delete or replace your guest's files. They cannot sign as
    your guest, and a reader refuses a file that your guest did not sign.
 
-**Looking after guests.** The host is the only record of who they are. nntp2 keeps no list.
+**Looking after guests.** The host is the only record of who may publish.
+nntp2 remembers what it listed last, for the app to show, and asks it again before it
+changes anything.
 
 ```
 nntp2 guest list aws
@@ -895,9 +914,10 @@ your repository, `private-memory.txt`. Only you can open it. It holds:
 3. When each connection was last fetched and something came with it, and the
    time before that.
 4. For each tab of the app, the last fetch whose news you have seen there.
-5. The bucket where you last [hosted guests](#hosting-content-for-guests) from the app: the
-   host, its name and its region, and the name of the profile at Amazon that signed in. No
-   key is ever in it.
+5. Each bucket where you [host guests](#hosting-content-for-guests): the host, its name and
+   its region, the name of the profile at Amazon that signed in, when the host last listed
+   your guests, and the label and folder of each with when their code was made. No key and
+   no code is ever in it.
 
 When you set nntp2 up again from your repository and your key, on this computer
 or another, the app is as you left it. A change is saved at once and goes out
@@ -1689,7 +1709,7 @@ nntp2 guest list <aws | backblaze> [--sizes]   list who may publish in your buck
 nntp2 guest stop <aws | backblaze> <folder>    end a code. The files stay
 nntp2 guest remove <aws | backblaze> <folder> [--key <public key>] [--yes]
                                                delete what a guest left, or the files of one public key
-                                               Each of these four also takes [--bucket <b> --region <r>]
+                                               Each of these four remembers the bucket and its guests, and also takes [--bucket <b> --region <r>]
                                                [--sign-in aws-profile:<profile>] [--commands [--shell <sh | powershell>]]
 nntp2 guest code <aws | backblaze> <folder> [--bucket <b> --region <r>]
                                                make the code from a key that you made for a folder yourself
@@ -2416,7 +2436,7 @@ the Settings page can be opened before then:
    name of the place, the address people read you at, how this computer publishes there, "Change
    the token" or "Change the key" when it signs in with one, or "Give a new code" when
    someone shares the place, "Set up content hosting for guests", to
-   [let others publish](#hosting-content-for-guests) in a bucket that you have, "Test",
+   [let others publish](#hosting-content-for-guests) in buckets that you have, "Test",
    which runs the same checks as `nntp2 repository test`, and "Move to another place", as
    [Moving to another place](#moving-to-another-place) says. While you move, it
    shows both addresses, who still reads the old one, and "Stop publishing to

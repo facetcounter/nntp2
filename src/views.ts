@@ -157,6 +157,8 @@ export interface GuestCommands {
   readonly commands: readonly string[];
   /** The name that `guest create` made for the folder. */
   readonly folder?: string;
+  /** What to tell the user when the bucket and its guests could not be kept in their private memory. */
+  readonly memoryProblem?: string;
 }
 
 /** What `guest create` and `guest code` give. The code is a secret, and is kept nowhere. */
@@ -167,6 +169,8 @@ export interface GuestCode {
   readonly address: string;
   /** What could not be checked. */
   readonly note?: string;
+  /** What to tell the user when the bucket and its guests could not be kept in their private memory. */
+  readonly memoryProblem?: string;
 }
 
 /** A folder that someone publishes in, in a bucket of the user's. */
@@ -187,6 +191,8 @@ export interface Guests {
   readonly who: string;
   readonly bucket: string;
   readonly guests: readonly GuestView[];
+  /** What to tell the user when the bucket and its guests could not be kept in their private memory. */
+  readonly memoryProblem?: string;
 }
 
 /** What `guest remove` asks before it deletes anything. */

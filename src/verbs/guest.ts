@@ -12,9 +12,11 @@ import { fetchFile, NotServed } from "../fetchfile.ts";
 import { shellHere } from "../files.ts";
 import { type AwsBucket, awsGuests, createLines, listLines, removeLines, stopLines } from "../guests/aws.ts";
 import { backblazeGuests } from "../guests/backblaze.ts";
-import { FOLDER, type GuestFile, type GuestHost, type GuestPlace, GUESTS, LABEL, under } from "../guests/host.ts";
+import { type GuestFile, type GuestHost, type GuestPlace, GUESTS, LABEL, under } from "../guests/host.ts";
 import {
+  AWS_KEY_ID,
   BUCKET_NAME,
+  FOLDER,
   GUEST_HOST_NAMES,
   GUEST_HOSTS,
   type GuestBucket,
@@ -22,11 +24,20 @@ import {
   type GuestHostName,
   isGuestHost,
 } from "../guests/hosts.ts";
-import { GUEST_BUCKET, rememberedIn } from "../guests/remembered.ts";
+import {
+  bucketAt,
+  bucketsIn,
+  bucketsText,
+  GUEST_BUCKET,
+  GUEST_BUCKETS,
+  type RememberedBucket,
+  withBucket,
+} from "../guests/remembered.ts";
+import { isRepository } from "../git.ts";
 import { INDEX } from "../indexfile.ts";
 import { type Identity, PUBLIC_KEY } from "../keys.ts";
-import { preferenceIn } from "../memory.ts";
-import { readOwnMemory } from "../own/memory.ts";
+import { type Parts, preferenceIn, withPreferences } from "../memory.ts";
+import { changeOwnMemory, readOwnMemory } from "../own/memory.ts";
 import { targetSettings } from "../own/target.ts";
 import { BadCode, writePlaceCode } from "../placecode.ts";
 import { encryptionOf } from "../seal.ts";
@@ -119,26 +130,116 @@ function folderField(input: unknown): string {
   return folder;
 }
 
-/** The bucket at `host` that the user hosted guests in last from the app, as their private memory has it. */
-async function rememberedAt(paths: Paths, host: GuestHostName): Promise<GuestBucket | undefined> {
-  let identity: Identity;
+/** The user's identity, or undefined while they have none. */
+async function identityIn(paths: Paths): Promise<Identity | undefined> {
   try {
-    identity = await identityOf(paths);
+    return await identityOf(paths);
   } catch (e) {
     if (e instanceof Refused) return undefined;
     throw e;
   }
-  const { parts } = await readOwnMemory(paths.meDir, identity.publicKey, await encryptionOf(identity));
-  const at = rememberedIn(preferenceIn(parts, GUEST_BUCKET))?.at;
-  return at?.host === host ? at : undefined;
 }
 
-/** The bucket that a request is about: the one it names, or that of the user's own place, or else the remembered one. */
-async function bucketOf(paths: Paths, { host, bucket, region }: Omit<Request, "given">) {
-  if (bucket !== undefined) return { bucket, region };
+const bucketsOf = (parts: Parts): readonly RememberedBucket[] =>
+  bucketsIn(preferenceIn(parts, GUEST_BUCKETS), preferenceIn(parts, GUEST_BUCKET));
+
+/** The buckets at `host` in the user's private memory. */
+async function allRememberedAt(paths: Paths, host: GuestHostName): Promise<readonly RememberedBucket[]> {
+  const identity = await identityIn(paths);
+  if (identity === undefined) return [];
+  const { parts } = await readOwnMemory(paths.meDir, identity.publicKey, await encryptionOf(identity));
+  return bucketsOf(parts).filter(({ at }) => at.host === host);
+}
+
+/** The one bucket at `host` in the user's private memory. Refuses when there are several. */
+async function rememberedAt(paths: Paths, host: GuestHostName): Promise<GuestBucket | undefined> {
+  const there = await allRememberedAt(paths, host);
+  if (there.length > 1) {
+    const names = there.map(({ at }) => `${at.bucket}${at.region === undefined ? "" : ` in ${at.region}`}`);
+    throw new Refused(
+      `you host guests in ${there.length} buckets at ${GUEST_HOST_NAMES[host]}: ${names.join(", ")}. Name the one you mean.`,
+    );
+  }
+  return there[0]?.at;
+}
+
+type At = { readonly bucket: string; readonly region: string | undefined };
+/** What to tell the user when something could not be remembered. */
+type Noted = { readonly memoryProblem?: string };
+
+/**
+ * Changes what the private memory has of a bucket to what `change` gives, which
+ * gets what it has. The host has done its part by then, and a code that was made
+ * is shown once, so this is never why a verb fails. Does nothing for someone who
+ * has no memory.
+ */
+async function remember(
+  paths: Paths,
+  host: GuestHostName,
+  { bucket, region }: At,
+  change: (at: GuestBucket, before: RememberedBucket | undefined) => RememberedBucket,
+): Promise<Noted> {
+  const at: GuestBucket = { host, bucket, ...(region === undefined ? {} : { region }) };
+  try {
+    const identity = await identityIn(paths);
+    if (identity === undefined || !isRepository(paths.meDir)) return {};
+    const { problem } = await changeOwnMemory(paths.meDir, identity, (parts) => {
+      const buckets = bucketsOf(parts);
+      const text = bucketsText(withBucket(buckets, change(at, bucketAt(buckets, at))));
+      return withPreferences(parts, { [GUEST_BUCKETS]: text, [GUEST_BUCKET]: null });
+    });
+    return problem === undefined ? {} : { memoryProblem: problem.text };
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    return { memoryProblem: `The bucket and its guests could not be kept in your private memory: ${why}` };
+  }
+}
+
+const profileIn = (given: SignedIn) => ("signIn" in given ? { signIn: given.signIn } : {});
+
+/** Remembers what the host lists now, and gives it with what to tell the user. */
+const rememberList = async (paths: Paths, host: GuestHostName, given: SignedIn, at: At, found: Guests) => ({
+  ...found,
+  ...(await remember(paths, host, at, (its) => ({
+    at: its,
+    ...profileIn(given),
+    asked: new Date().toISOString(),
+    guests: found.guests,
+  }))),
+});
+
+/** Remembers the bucket that lines to copy are for. Nobody was asked who the guests are, so what is known of them stays. */
+const rememberLines = async (paths: Paths, host: GuestHostName, at: At, lines: GuestCommands) => ({
+  ...lines,
+  ...(await remember(paths, host, at, (its, before) => before ?? { at: its, guests: [] })),
+});
+
+/** Why `bucket` is not taken as the name of a new one, or undefined. Does not repeat it: it can be a key in the wrong place. */
+function wrongForNew(host: GuestHostName, bucket: string): string | undefined {
+  if (AWS_KEY_ID.test(bucket)) return "that looks like a key id of Amazon, and not like the name of a bucket";
+  if (host === "aws" && /[A-Z]/.test(bucket)) {
+    return "the name of a bucket at Amazon has no capitals. If that was a key, it is in the wrong place";
+  }
+  return undefined;
+}
+
+/**
+ * The bucket that a request is about: the one it names, or that of the user's own place, or else the one that is
+ * remembered. Asks no host. One that is named and looks wrong is taken only when it is the user's own or remembered.
+ */
+async function bucketOf(paths: Paths, { host, bucket, region }: Omit<Request, "given">): Promise<At> {
+  const wrong = bucket === undefined ? undefined : wrongForNew(host, bucket);
+  if (bucket !== undefined && wrong === undefined) return { bucket, region };
   const { location } = await statusOf(paths);
   const settings = location !== undefined && isStatic(location) ? targetSettings(paths.meDir) : undefined;
   const isThere = settings?.kind === "s3" && guestHostAt(settings.endpoint) === host;
+  if (bucket !== undefined) {
+    const isOwn = isThere && settings.sharedBy === undefined && settings.bucket === bucket;
+    if (!isOwn && !(await allRememberedAt(paths, host)).some(({ at }) => at.bucket === bucket)) {
+      throw new Refused(wrong);
+    }
+    return { bucket, region };
+  }
   if (!isThere || settings.sharedBy !== undefined) {
     const at = await rememberedAt(paths, host);
     if (at !== undefined) return { bucket: at.bucket, region: at.region };
@@ -260,6 +361,9 @@ export const guestCreate = defineVerb<CreateRequest, GuestCode | GuestCommands>(
     if (!LABEL.test(label)) {
       throw new Refused('give a label for the guest: at most 32 letters, digits and "-"');
     }
+    if (AWS_KEY_ID.test(label)) {
+      throw new Refused("that looks like a key id of Amazon, and not like a label. Give a name that you know them by.");
+    }
     const boundary = trimmedField(input, "boundary");
     if (boundary !== undefined) {
       if (request.host !== "aws") throw new Refused('"boundary" is for aws alone');
@@ -279,7 +383,7 @@ async function create(paths: Paths, request: CreateRequest): Promise<GuestCode |
   const folder = request.folder ?? randomBytes(8).toString("hex");
   if ("shell" in given) {
     const commands = createLines(awsBucket(at, boundary), folder, label, request.folder === undefined, given.shell);
-    return { folder, commands };
+    return rememberLines(paths, host, at, { folder, commands });
   }
   const { there } = await signedIn(paths, host, given, at, boundary);
   if (request.folder !== undefined) {
@@ -312,7 +416,16 @@ async function create(paths: Paths, request: CreateRequest): Promise<GuestCode |
     await there.stop(folder);
     throw e;
   }
-  return { folder, code, address: place.address, ...(note === undefined ? {} : { note }) };
+  // The host can take a moment to list a new key, so what is known of the other guests stays.
+  const noted = await remember(paths, host, at, (its, before) => ({
+    ...before,
+    at: its,
+    ...profileIn(given),
+    guests: [...(before?.guests ?? []).filter((guest) => guest.folder !== folder), { folder, label }].sort((a, b) =>
+      a.folder < b.folder ? -1 : 1,
+    ),
+  }));
+  return { folder, code, address: place.address, ...(note === undefined ? {} : { note }), ...noted };
 }
 
 /** What the bucket has of each guest, from the keys and the files at the host. */
@@ -361,8 +474,9 @@ async function guestsAfter(there: GuestHost, who: string, bucket: string, done: 
 export const guestList = defineVerb<Request & { readonly sizes: boolean }, Guests | GuestCommands>({
   thing: "guest",
   action: "list",
-  changes: false,
-  network: true,
+  // What the host lists goes in the private memory.
+  changes: true,
+  publishes: "nothing",
   input: (input) => ({ ...requestFrom(input, "sizes"), sizes: flagField(input, "sizes") }),
   run: (paths, request) => asking(list(paths, request)),
 });
@@ -370,9 +484,10 @@ export const guestList = defineVerb<Request & { readonly sizes: boolean }, Guest
 async function list(paths: Paths, request: Request & { readonly sizes: boolean }): Promise<Guests | GuestCommands> {
   const { host, given, sizes } = request;
   const at = await bucketOf(paths, request);
-  if ("shell" in given) return { commands: listLines(awsBucket(at), sizes, given.shell) };
+  if ("shell" in given)
+    return rememberLines(paths, host, at, { commands: listLines(awsBucket(at), sizes, given.shell) });
   const { there, who } = await signedIn(paths, host, given, at);
-  return { who, bucket: at.bucket, guests: await guestsAt(there, sizes) };
+  return rememberList(paths, host, given, at, { who, bucket: at.bucket, guests: await guestsAt(there, sizes) });
 }
 
 /** Ends a code. The files stay, and people go on reading them. */
@@ -388,7 +503,8 @@ export const guestStop = defineVerb<Request & { readonly folder: string }, Guest
 async function stop(paths: Paths, request: Request & { readonly folder: string }): Promise<Guests | GuestCommands> {
   const { host, given, folder } = request;
   const at = await bucketOf(paths, request);
-  if ("shell" in given) return { commands: stopLines(awsBucket(at), folder, given.shell) };
+  if ("shell" in given)
+    return rememberLines(paths, host, at, { commands: stopLines(awsBucket(at), folder, given.shell) });
   const { there, who } = await signedIn(paths, host, given, at);
   if ((await there.keys(folder)).length === 0) throw new NotFound(`${under(folder)} has no key in ${at.bucket}`);
   await there.stop(folder);
@@ -398,7 +514,7 @@ async function stop(paths: Paths, request: Request & { readonly folder: string }
     if (guest.folder !== folder) return [guest];
     return guest.publicKeys.length === 0 ? [] : [{ folder, publicKeys: guest.publicKeys }];
   });
-  return { ...after, guests };
+  return rememberList(paths, host, given, at, { ...after, guests });
 }
 
 interface RemoveRequest extends Request {
@@ -436,7 +552,10 @@ async function remove(paths: Paths, request: RemoveRequest): Promise<Guests | Gu
     `"nntp2 guest stop ${host} ${folder}". Then make a new one, with "New code" in the app or "nntp2 guest create" ` +
     `and --folder ${folder}.`;
   if ("shell" in given) {
-    if (confirm) return { commands: removeLines(awsBucket(at), folder, start, key === undefined, given.shell) };
+    if (confirm) {
+      const commands = removeLines(awsBucket(at), folder, start, key === undefined, given.shell);
+      return rememberLines(paths, host, at, { commands });
+    }
     const still =
       key === undefined
         ? " If the folder still has a key, they delete nothing and say so."
@@ -467,7 +586,8 @@ async function remove(paths: Paths, request: RemoveRequest): Promise<Guests | Gu
     };
   }
   await there.remove(files);
-  return guestsAfter(there, who, at.bucket, `The files under ${start} are deleted.`);
+  const after = await guestsAfter(there, who, at.bucket, `The files under ${start} are deleted.`);
+  return rememberList(paths, host, given, at, after);
 }
 
 /** Makes the code from a key that the user made at the host themselves. */

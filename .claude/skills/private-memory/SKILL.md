@@ -35,7 +35,8 @@ the file is under "Publishing" in the [commands skill](../commands/SKILL.md).
    the clock is right, and only the saves in between, which nobody sees, a
    millisecond each when the clock is behind.
 7. Change a part through `changeOwnMemory`, which keeps the parts it does not
-   know. No message may repeat a value from it.
+   know. No message may repeat a value from it, but for the names and regions of buckets,
+   when a verb of `guest` cannot tell which one is meant.
 8. Take the memory of another computer only through `keepLaterMemory`, which
    keeps the one with the later `saved`, whole, but for the part `publishing`. A publish seals the memory
    anew, and that must not make it the later one: `beforeSeal` holds the time
@@ -57,7 +58,10 @@ the file is under "Publishing" in the [commands skill](../commands/SKILL.md).
 ## The page
 
 1. A component reads and changes a preference with `useStored`, as "State" in the
-   [front-end skill](../front-end/SKILL.md) says.
+   [front-end skill](../front-end/SKILL.md) says. When one preference holds a list that
+   something else also writes, as `guest-buckets` does, give `useChangePreferences` a
+   function: it gets what the memory has just before the write. A list that the page read
+   earlier would take out what a command added since.
 2. Take only the look from the browser until a memory that can be used is read.
    Anything else that is there may be older than what the user chose last, and
    could turn off the question before a publish.

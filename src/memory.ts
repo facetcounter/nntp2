@@ -157,6 +157,12 @@ export function preferenceIn(parts: Parts, name: string): string | undefined {
   return Object.hasOwn(preferences, name) ? preferences[name] : undefined;
 }
 
+/** `parts` with `changes` to the preferences. Null takes one out. */
+export function withPreferences(parts: Parts, changes: Readonly<Record<string, string | null>>): Parts {
+  const entries = Object.entries({ ...(part(parts, "preferences") ?? {}), ...changes });
+  return withPart(parts, "preferences", Object.fromEntries(entries.filter(([, value]) => value !== null)));
+}
+
 /** `parts` with `value` as the part `name`. */
 export const withPart = (parts: Parts, name: PartName, value: unknown): Parts => new Map([...parts, [name, value]]);
 

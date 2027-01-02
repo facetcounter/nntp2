@@ -1170,16 +1170,24 @@ async function guestInput(
   return { ...given, keyId, secret };
 }
 
-const sayLines = ({ commands }: GuestCommands): void => say(commands.join("\n"));
+function sayLines({ commands, memoryProblem }: GuestCommands): void {
+  say(commands.join("\n"));
+  // Apart from the lines, so that they can be sent to a file.
+  if (memoryProblem !== undefined) console.error(clean(`\nwarning: ${memoryProblem}`));
+}
 
-function sayCode({ folder, code, address, note }: GuestCode): void {
+function sayCode(made: GuestCode): void {
+  const { folder, code, address, note } = made;
   say(`The folder is ${folder}, and people will read it at ${address}`);
   if (note !== undefined) say(note);
+  sayMemoryProblem(made);
   say("This is the code. It is a secret, and is not shown again. Send it to your guest, and to nobody else:\n");
   say(code);
 }
 
-function sayGuests({ who, bucket, guests }: Guests): void {
+function sayGuests(listed: Guests): void {
+  const { who, bucket, guests } = listed;
+  sayMemoryProblem(listed);
   say(`${bucket}, in ${who}:`);
   if (guests.length === 0) say("There are no guests.");
   for (const { folder, label, made, publicKeys, bytes } of guests) {

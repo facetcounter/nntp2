@@ -1479,6 +1479,7 @@ async function laterScenarios(
   await privateEventScenario(facet, brian, phil);
   await markScenario(facet, brian);
   await memoryScenario(facet, setUpAgain);
+  await guestBucketScenario(phil);
 }
 
 /** Scenario 37. Phil and Brian follow each other. facetcounter-test follows only Phil. */
@@ -2426,6 +2427,54 @@ async function memoryScenario(facet: Page, setUpAgain: () => Promise<Page>): Pro
   await again.press("Messages");
   await again.until(`${NOT_READING}?.innerText.includes(${js(name)})`, "the group that is not read");
   check("54 and the group is still not read", true);
+}
+
+/** Scenario 57. Phil has no account at a host, so nothing here asks one. */
+async function guestBucketScenario(phil: Page): Promise<void> {
+  await scenario(57, "Phil sees every bucket for guests");
+  const SETS_UP = "Set up content hosting for guests";
+  const row = (bucket: string) =>
+    `[...document.querySelectorAll("[data-testid=guest-bucket]")].find((r) => r.querySelector("strong").innerText === ${js(bucket)})`;
+  const commandsFor = async (bucket: string, region: string) => {
+    await phil.press("Show me the commands instead");
+    await phil.type(field("Name of the bucket"), bucket);
+    await phil.type(field("Region"), region);
+    await phil.click(option("List the guests"), "the choice to list the guests");
+    await phil.press("Show the commands");
+    await phil.press("Other commands");
+    await phil.press("Back");
+    await phil.until(row(bucket), `the bucket ${bucket} in the list`);
+  };
+  await phil.openFromGear("Hosting and connecting");
+  await phil.press(SETS_UP);
+  await commandsFor("phils-guests", "eu-west-1");
+  await phil.press("Host guests in another bucket");
+  await commandsFor("club-archive", "us-east-1");
+  await phil.reload(`[...document.querySelectorAll("button")].some((b) => b.innerText === ${js(SETS_UP)})`, "the page");
+  await phil.press(SETS_UP);
+  await phil.until(row("club-archive"), "the list of buckets");
+  check(
+    "57 both buckets show, and neither is tested",
+    await phil.eval<boolean>(
+      `["phils-guests", "club-archive"].map((name) => [${row("phils-guests")}, ${row("club-archive")}].find((r) => r.innerText.includes(name))).every((r) => r?.innerText.includes("not tested"))`,
+    ),
+  );
+  await phil.click(`${row("phils-guests")}.querySelector("button[aria-expanded]")`, "the bucket");
+  await phil.sees("nntp2 has not asked the host who your guests are here.");
+  await phil.press("Test", row("phils-guests"));
+  await phil.until(`${row("phils-guests")}.querySelectorAll("input").length === 2`, "the boxes for a key");
+  await phil.press("Test", row("club-archive"));
+  await phil.until(`${row("club-archive")}.querySelectorAll("input").length === 2`, "the boxes of the other");
+  check("57 one pair of boxes is open", await phil.eval<boolean>(`!${row("phils-guests")}.querySelector("input")`));
+  await phil.press("Cancel", row("club-archive"));
+  await phil.press("Forget this bucket", row("phils-guests"));
+  await phil.press("Forget the bucket", DIALOG);
+  await phil.until(`!${row("phils-guests")}`, "the bucket to go");
+  await phil.click(`${row("club-archive")}.querySelector("button[aria-expanded]")`, "the other bucket");
+  await phil.press("Forget this bucket", row("club-archive"));
+  await phil.press("Forget the bucket", DIALOG);
+  await phil.sees("You pay for what your guests keep");
+  check("57 with none left the page says what hosting guests means", true);
 }
 
 /** Scenario 36. facetcounter-test follows only Phil, and Phil follows Brian. */

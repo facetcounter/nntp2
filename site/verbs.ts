@@ -111,8 +111,8 @@ export const VERBS: readonly Verb[] = [
   },
   {
     name: "guest list",
-    changes: false,
-    does: "Lists who may publish in your bucket and the public keys that have files there, and how much each keeps when you ask for sizes. The host is the only record of it.",
+    changes: true,
+    does: "Lists who may publish in your bucket and the public keys that have files there, and how much each keeps when you ask for sizes. The host is the record of it. Your private memory keeps the labels and folders, for the app to show before you sign in.",
   },
   {
     name: "guest stop",

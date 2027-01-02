@@ -1,5 +1,12 @@
 import { useState } from "react";
 import type { GuestBucket, GuestHostName } from "../../src/guests/hosts.ts";
+import {
+  bucketAt,
+  bucketKey,
+  type GuestChanges,
+  guestChanges,
+  type RememberedBucket,
+} from "../../src/guests/remembered.ts";
 import type { Buckets, GuestCode, GuestQuestion, Guests } from "../types.ts";
 import type { GuestSignIn } from "./api.ts";
 import { type LinesRequest, useGuestLines, useGuestVerbs } from "./queries.ts";
@@ -13,7 +20,7 @@ export interface Removal {
 
 const errorOf = (e: unknown): Error => (e instanceof Error ? e : new Error(String(e)));
 
-/** The error of what was tried last. `attempt` gives whether it worked. */
+/** The error of what was tried last, until `clear`. `attempt` gives whether it worked. */
 function useAttempt() {
   const [error, setError] = useState<Error | null>(null);
   const attempt = async (work: () => Promise<void>): Promise<boolean> => {
@@ -26,108 +33,173 @@ function useAttempt() {
       return false;
     }
   };
-  return { error, attempt };
+  return { error, attempt, clear: () => setError(null) };
 }
 
+const without = <T>(all: ReadonlyMap<string, T>, key: string): ReadonlyMap<string, T> =>
+  new Map([...all].filter(([one]) => one !== key));
+
+/** A bucket that someone is signed in to: the sign-in, and what the host listed with it. */
+interface Held {
+  /** Where the list is from. What is remembered can change in another window, and a press must not go there. */
+  readonly at: GuestBucket;
+  readonly signIn: GuestSignIn;
+  readonly found: Guests;
+}
+
+/** The one form that is open, so that one thing at most is filled: for a key, for a guest, or for another bucket. */
+type Form =
+  | { readonly kind: "key"; readonly key: string }
+  | {
+      readonly kind: "guest";
+      readonly key: string;
+      /** One that is there, which gets a new code. */
+      readonly folder?: string;
+    }
+  | { readonly kind: "another" };
+
 /**
- * The guests in a bucket of the user's: the one that is remembered, or one that
- * they pick after the sign-in. Holds the sign-in, the list and a new code for as
- * long as the component that uses it is in the page, and no longer. What is
- * remembered is the bucket and the name of a profile. Each function that asks
- * the host gives whether it worked. `first` is the host to begin with when no
- * bucket is remembered.
+ * The buckets that the user hosts guests in, as they are remembered, and the
+ * sign-in and the list of guests of each that was tested. Both last as long as
+ * the component that uses this is in the page, and no longer. No host is asked
+ * before a test.
  */
-export function useGuests(first: GuestHostName) {
-  const { kept, remember } = useGuestBucket();
-  const [chosenHost, setHost] = useState(first);
-  /** What was picked here, which holds also when it could not be remembered. */
-  const [picked, setPicked] = useState<GuestBucket | "another">();
-  const at = picked === "another" ? undefined : (picked ?? kept?.at);
-  const host = at?.host ?? chosenHost;
-  const { buckets, create, list, stop, remove } = useGuestVerbs(host);
-  const { error, attempt } = useAttempt();
-  const [signedIn, setSignedIn] = useState<GuestSignIn>();
-  /** The sign-in with the bucket that `found` is of. What is remembered can change in another window. */
-  const [held, setHeld] = useState<GuestBucket & GuestSignIn>();
-  const [choices, setChoices] = useState<Buckets>();
-  const [found, setFound] = useState<Guests>();
+export function useGuests() {
+  const { buckets: kept, forget } = useGuestBucket();
+  const [held, setHeld] = useState<ReadonlyMap<string, Held>>(new Map());
+  const [changes, setChanges] = useState<ReadonlyMap<string, GuestChanges>>(new Map());
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [form, setForm] = useState<Form>();
+  const [running, setRunning] = useState(0);
+
+  const drop = (key: string) => setHeld((now) => without(now, key));
+  // One that could not be remembered shows while someone is signed in to it.
+  const others = [...held.values()].filter(({ at }) => bucketAt(kept, at) === undefined);
+  const buckets: readonly RememberedBucket[] = [...kept, ...others.map(({ at }) => ({ at, guests: [] }))];
+  return {
+    buckets,
+    held,
+    /** What a test found different from what was remembered, by bucket. It stays when the sign-in is forgotten. */
+    changes,
+    /** Holds what a test gave, and opens the bucket. */
+    hold: (at: GuestBucket, signIn: GuestSignIn, found: Guests) => {
+      const key = bucketKey(at);
+      const before = bucketAt(kept, at);
+      const different = before && guestChanges(before, found.guests);
+      if (different !== undefined) setChanges((now) => new Map([...now, [key, different]]));
+      setHeld((now) => new Map([...now, [key, { at, signIn, found }]]));
+      setOpened((now) => new Set([...now, key]));
+    },
+    /** Changes the list of a bucket that is still held. */
+    change: (key: string, to: (found: Guests) => Guests) =>
+      setHeld((now) => {
+        const one = now.get(key);
+        return one === undefined ? now : new Map([...now, [key, { ...one, found: to(one.found) }]]);
+      }),
+    /** Forgets the sign-in of one bucket. */
+    signOut: drop,
+    signOutOfAll: () => setHeld(new Map()),
+    /** Takes the bucket out of the private memory, and forgets its sign-in. Nothing is sent to the host. */
+    forget: (at: GuestBucket) => {
+      drop(bucketKey(at));
+      setChanges((now) => without(now, bucketKey(at)));
+      forget(at);
+    },
+    isOpen: (key: string) => opened.has(key),
+    toggle: (key: string) =>
+      setOpened((now) => new Set(now.has(key) ? [...now].filter((one) => one !== key) : [...now, key])),
+    form,
+    openForm: setForm,
+    /** Closes the form of `key`, or without one that for another bucket, and no other that was opened since. */
+    closeForm: (key?: string) =>
+      setForm((now) => (now !== undefined && ("key" in now ? now.key : undefined) === key ? undefined : now)),
+    /** Whether any host is asked. To close the panel then would lose a code that is being made. */
+    isBusy: running > 0,
+    /** Counts `work` as running. */
+    during: async <T>(work: Promise<T>): Promise<T> => {
+      setRunning((now) => now + 1);
+      try {
+        return await work;
+      } finally {
+        setRunning((now) => now - 1);
+      }
+    },
+  };
+}
+export type GuestPanel = ReturnType<typeof useGuests>;
+
+/** What is asked of the host of one bucket, its errors, and a code that was just made. Each function that asks gives whether it worked. */
+export function useBucketGuests(panel: GuestPanel, bucket: RememberedBucket) {
+  const { at, signIn: profile } = bucket;
+  const key = bucketKey(at);
+  const held = panel.held.get(key);
+  const { create, list, stop, remove } = useGuestVerbs(at.host);
+  const tests = useAttempt();
+  const acts = useAttempt();
   const [code, setCode] = useState<GuestCode>();
   const [asking, setAsking] = useState<GuestQuestion & { readonly about: Removal }>();
 
-  /** Opens the bucket, and remembers it once the host has listed it. */
-  const open = async (bucket: GuestBucket, signIn: GuestSignIn) => {
-    const request = { ...bucket, ...signIn };
-    setFound(await list.ask({ ...request, sizes: false }));
-    // Only one that the host takes is held.
-    setHeld(request);
-    setSignedIn(signIn);
-    setChoices(undefined);
-    setPicked(bucket);
-    remember(bucket, "signIn" in signIn ? signIn.signIn : undefined);
-  };
-  const choose = async (signIn: GuestSignIn) => {
-    setChoices(await buckets.ask({ host, ...signIn }));
-    setSignedIn(signIn);
-  };
+  // What failed with one sign-in says nothing of the next, or of none.
+  const [heldWith, setHeldWith] = useState(held?.signIn);
+  if (heldWith !== held?.signIn) {
+    setHeldWith(held?.signIn);
+    tests.clear();
+    acts.clear();
+  }
+
+  const act = (work: () => Promise<void>) => panel.during(acts.attempt(work));
+  const given = () => ({ ...held!.at, ...held!.signIn });
+  const found = (now: Guests) => panel.change(key, () => now);
   const removing = (about: Removal, confirm?: true) =>
-    attempt(async () => {
-      const result = await remove.ask({ ...held!, ...about, ...(confirm && { confirm }) });
+    act(async () => {
+      const result = await remove.ask({ ...given(), ...about, ...(confirm && { confirm }) });
       if ("question" in result) setAsking({ ...result, about });
-      else setFound(result);
+      else found(result);
     });
+  const signIn = async (given: GuestSignIn) => {
+    const works = await panel.during(
+      tests.attempt(async () => panel.hold(at, given, await list.ask({ ...at, ...given, sizes: false }))),
+    );
+    panel.closeForm(key);
+    return works;
+  };
   return {
-    error,
-    host,
-    /** Changes the host, while there is no bucket. What the other one said goes. */
-    setHost: (to: GuestHostName) => void attempt(() => Promise.resolve(setHost(to))),
-    /** The bucket that the next sign-in opens, or that is open. Undefined when it has to be picked. */
-    at,
-    /** The profile that signed in the last time. */
-    profile: host === "aws" ? kept?.signIn : undefined,
-    /** The buckets to pick from, once the host took a sign-in and none is open. */
-    choices,
-    /** Who is signed in, the bucket and the guests. Undefined until the host has listed them. */
-    found,
+    key,
+    /** The sign-in and the list, once a test worked. */
+    held,
+    /** Why the last test failed. */
+    failed: tests.error,
+    /** Why the last thing that was asked after it failed. */
+    error: acts.error,
+    /** What the last test that found a difference found. */
+    changes: panel.changes.get(key),
     /** The code that was just made. */
     code,
     /** What to ask before anything is removed. */
     asking,
-    /** What runs, and about which folder and public key. `looks` is whether it asks for the sizes. */
+    /** What runs, and about which folder and public key. */
+    isTesting: list.pending !== undefined && held === undefined,
+    asksSizes: list.pending?.sizes === true,
     creates: create.pending !== undefined,
-    looks: list.pending?.sizes,
     stops: stop.pending?.folder,
     removes: remove.pending && { folder: remove.pending.folder, key: remove.pending.key },
-    /** Whether it asks for the buckets. */
-    finds: buckets.pending !== undefined,
-    isBusy: [buckets, create, list, stop, remove].some(({ pending }) => pending !== undefined),
-    /** Opens the bucket, or gives the choice of one. */
-    signIn: (signIn: GuestSignIn) => attempt(() => (at === undefined ? choose(signIn) : open(at, signIn))),
-    pick: (bucket: GuestBucket) => attempt(() => open(bucket, signedIn!)),
-    /** Lets the user pick another bucket. Who is signed in stays so. */
-    another: () =>
-      attempt(async () => {
-        if (signedIn !== undefined) await choose(signedIn);
-        setHost(host);
-        setPicked("another");
-        setHeld(undefined);
-        setFound(undefined);
-        setCode(undefined);
-      }),
-    /** Takes a bucket that the lines to copy are for, which nobody signed in to. */
-    take: (bucket: GuestBucket) => {
-      setPicked(bucket);
-      const isSame = kept?.at.host === bucket.host && kept.at.bucket === bucket.bucket;
-      remember(bucket, isSame ? kept.signIn : undefined);
+    isBusy: [create, list, stop, remove].some(({ pending }) => pending !== undefined),
+    /** Signs in with the profile that is remembered, or opens the boxes for a key. */
+    test: () => {
+      if (profile === undefined) panel.openForm({ kind: "key", key });
+      else void signIn({ signIn: profile });
     },
-    lookAgain: (sizes: boolean) => attempt(async () => setFound(await list.ask({ ...held!, sizes }))),
+    signIn,
+    signOut: () => panel.signOut(key),
+    askSizes: () => act(async () => found(await list.ask({ ...given(), sizes: true }))),
     /** With `folder`, a new code for one that is there. */
     create: (label: string, folder?: string) =>
-      attempt(async () => {
-        const made = await create.ask({ ...held!, label, ...(folder === undefined ? {} : { folder }) });
+      act(async () => {
+        const made = await create.ask({ ...given(), label, ...(folder === undefined ? {} : { folder }) });
         setCode(made);
+        panel.closeForm(key);
         // The host can take a moment to list a new key, and this is known already.
-        setFound((now) => {
-          if (now === undefined) return now;
+        panel.change(key, (now) => {
           const before = now.guests.find((one) => one.folder === made.folder);
           const others = now.guests.filter((one) => one !== before);
           const guests = [...others, { publicKeys: [], ...before, folder: made.folder, label }];
@@ -136,8 +208,8 @@ export function useGuests(first: GuestHostName) {
         });
       }),
     stop: (folder: string) =>
-      attempt(async () => {
-        setFound(await stop.ask({ ...held!, folder }));
+      act(async () => {
+        found(await stop.ask({ ...given(), folder }));
         // It works no more, so nobody should send it.
         setCode((now) => (now?.folder === folder ? undefined : now));
       }),
@@ -150,15 +222,40 @@ export function useGuests(first: GuestHostName) {
     },
     no: () => setAsking(undefined),
     forgetCode: () => setCode(undefined),
-    signOut: () => {
-      setSignedIn(undefined);
-      setChoices(undefined);
-      setHeld(undefined);
-      setFound(undefined);
-      setCode(undefined);
-    },
   };
 }
+export type BucketGuests = ReturnType<typeof useBucketGuests>;
+
+/** A sign-in at either host, and then the choice of a bucket there. `first` is the host to begin with. */
+export function useAnotherBucket(panel: GuestPanel, first: GuestHostName) {
+  const [host, setHost] = useState(first);
+  const { buckets, list } = useGuestVerbs(host);
+  const { error, attempt } = useAttempt();
+  const [signedIn, setSignedIn] = useState<{ readonly signIn: GuestSignIn; readonly choices: Buckets }>();
+  const ask = (work: () => Promise<void>) => panel.during(attempt(work));
+  return {
+    error,
+    host,
+    /** Changes the host. What the other one said goes. */
+    setHost: (to: GuestHostName) => void attempt(() => Promise.resolve(setHost(to))),
+    /** Who is signed in and the buckets to pick from, once the host took a sign-in. */
+    choices: signedIn?.choices,
+    /** Whether it asks who the guests of the bucket are. */
+    opens: list.pending !== undefined,
+    isBusy: buckets.pending !== undefined || list.pending !== undefined,
+    signIn: (signIn: GuestSignIn) =>
+      ask(async () => setSignedIn({ signIn, choices: await buckets.ask({ host, ...signIn }) })),
+    /** Opens the bucket in the list, once its host has listed the guests. */
+    pick: (at: GuestBucket) =>
+      ask(async () => {
+        const { signIn } = signedIn!;
+        panel.hold(at, signIn, await list.ask({ ...at, ...signIn, sizes: false }));
+        panel.closeForm();
+      }),
+    signOut: () => setSignedIn(undefined),
+  };
+}
+export type AnotherBucket = ReturnType<typeof useAnotherBucket>;
 
 /** The lines for Amazon's own tool that someone asked for, and the code from the key that those for a new guest make. */
 export function useLines() {
@@ -167,6 +264,7 @@ export function useLines() {
   const [shown, setShown] = useState<{
     readonly commands: readonly string[];
     readonly folder?: string;
+    readonly memoryProblem?: string;
     readonly at: GuestBucket;
   }>();
   const [asking, setAsking] = useState<GuestQuestion & { readonly again: LinesRequest }>();

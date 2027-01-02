@@ -111,6 +111,7 @@ with its test beside it.
 | `Button`             | The filled button. `danger` is for one that cannot be taken back |
 | `Status`             | A sign, a stripe in its colour, a sentence, and the control that settles it |
 | `ErrorText`, `Notice` | A `Status` that is read out when it appears             |
+| `Fold`               | What opens and closes a thing in a list, and is its title, with what is said about it in a line under it |
 | `Field`              | A label, its control, a hint under it and its error      |
 | `Choices`, `Choice`  | A `fieldset` of checkboxes, or of radio buttons with `one`. With `line` it goes in an `Actions`. Give a `Choice` that saves at once `waits` while it does |
 | `Hint`               | A sentence of help. At the end of an `Actions` it says what a press would do |
