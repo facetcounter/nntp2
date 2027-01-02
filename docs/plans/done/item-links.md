@@ -135,7 +135,7 @@ post with a link in it, and a second `ref` on a reply had no use of its own.
    an offer still gives the title.
 2. What links to an item.
 3. A link to one version, to a person, or to a tag.
-   [mentions](../todo/mentions.md) is the one for a person.
+   [mentions](../ready/mentions.md) is the one for a person.
 4. Showing an item once when several people link to it.
 5. Keeping a copy of what "Try to fetch" found.
 6. Images in a card.
