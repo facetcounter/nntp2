@@ -185,10 +185,10 @@ test("a web server with SFTP is described with sftp, the user and the host, and 
 test("a bucket of the user's own can be shared at Amazon and Backblaze alone, and one that is shared with them nowhere", () => {
   const at = (endpoint: string, more: { sharedBy?: string } = {}) => {
     const target = { kind: "s3", endpoint, region: "eu-west-1", bucket: "phils", prefix: "", signIn: "S3", publicRead: false, ...more } as const; // prettier-ignore
-    return destinationOf({ location: "files+https://phils.example.com/" }, new Set(), target).shareableAt;
+    return destinationOf({ location: "files+https://phils.example.com/" }, new Set(), target).shareable;
   };
-  assert.equal(at("https://s3.eu-west-1.amazonaws.com"), "aws");
-  assert.equal(at("https://s3.us-west-004.backblazeb2.com"), "backblaze");
+  assert.deepEqual(at("https://s3.eu-west-1.amazonaws.com"), { host: "aws", bucket: "phils", region: "eu-west-1" });
+  assert.equal(at("https://s3.us-west-004.backblazeb2.com")?.host, "backblaze");
   assert.equal(at("https://s3.eu-west-1.amazonaws.com", { sharedBy: "" }), undefined);
   assert.equal(at("https://x.r2.cloudflarestorage.com"), undefined);
   assert.equal(at("https://amazonaws.com.example.com"), undefined);

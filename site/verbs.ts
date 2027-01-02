@@ -130,6 +130,11 @@ export const VERBS: readonly Verb[] = [
     does: "Makes the code from a key that you made at the host yourself. It first checks that the key can list its folder and no more, and that people can read the bucket.",
   },
   {
+    name: "bucket list",
+    changes: false,
+    does: "Lists the buckets in your account at Amazon S3 or Backblaze B2, where you could host guests, with the region of each. It asks for a key of your account, uses it for this alone and keeps none.",
+  },
+  {
     name: "sign-in set",
     changes: true,
     does: "Keeps the token for a git host, the key for a bucket, or the path of a key file for Firebase Hosting, in a file on your machine, so that you can publish there. It asks for it without showing it, and refuses your private key.",

@@ -9,6 +9,8 @@ import { mock } from "node:test";
 import * as real from "../src/fetchfile.ts";
 
 export const REGION = "eu-west-1";
+/** The region at Amazon that answers for the whole account. */
+const HOME = "us-east-1";
 export const B2_REGION = "us-west-004";
 /** What the one who shares signs in with. */
 export const ADMIN = { keyId: "Recognise-Me-admin", secret: "Recognise-Me/admin+1" };
@@ -43,7 +45,7 @@ interface B2Key {
 
 const newState = () => ({
   /** The versions of each file in a bucket, the newest first. */
-  buckets: new Map<string, { isPublic: boolean; files: Map<string, Version[]> }>(),
+  buckets: new Map<string, { isPublic: boolean; files: Map<string, Version[]>; region?: string }>(),
   users: new Map<string, User>(),
   keys: new Map<string, Key>([
     [ADMIN.keyId, { secret: ADMIN.secret }],
@@ -219,9 +221,28 @@ function s3(asked: Asked, region: string): Response {
   return file === undefined ? no(404, "NoSuchKey") : new Response(new Uint8Array(file.body));
 }
 
+/** The buckets of the account, with the region of each only when the request has a parameter, as Amazon does it. */
+function listBuckets(asked: Asked): Response {
+  const id = signer(asked, HOME, "s3");
+  if (id === undefined) return no(403, "InvalidAccessKeyId");
+  const given = Object.fromEntries(asked.url.searchParams);
+  const refusal = note("s3:ListAllMyBuckets", given);
+  if (refusal !== undefined) return refusal;
+  if (hosts.keys.get(id)!.user !== undefined) return no(403, "AccessDenied");
+  const { page, next } = paged([...hosts.buckets], given["continuation-token"]);
+  const its = page.map(([name, { region = REGION }]) => {
+    const where = Object.keys(given).length === 0 ? "" : `<BucketRegion>${region}</BucketRegion>`;
+    return `<Bucket><Name>${name}</Name>${where}</Bucket>`;
+  });
+  const more = next === undefined ? "" : `<ContinuationToken>${next}</ContinuationToken>`;
+  return new Response(
+    `<ListAllMyBucketsResult xmlns="x"><Owner><ID>1</ID></Owner><Buckets>${its.join("")}</Buckets>${more}</ListAllMyBucketsResult>`,
+  );
+}
+
 /** What `iam` and `sts` answer. */
-function query(asked: Asked, service: "iam" | "sts"): Response {
-  const id = signer(asked, service === "iam" ? "us-east-1" : REGION, service);
+function query(asked: Asked, service: "iam" | "sts", region = HOME): Response {
+  const id = signer(asked, region, service);
   if (id === undefined) return no(403, "InvalidClientTokenId");
   const { Action: action, Version: version, ...given } = Object.fromEntries(new URLSearchParams(new TextDecoder().decode(asked.body))); // prettier-ignore
   if (version !== { iam: "2010-05-08", sts: "2011-06-15" }[service]) return no(400, "NoSuchVersion");
@@ -312,7 +333,11 @@ function b2({ url, headers, body }: Asked): Response {
   const bucket = String((given["bucketId"] as string | undefined) ?? "").slice(3);
   switch (action) {
     case "b2_list_buckets": {
-      const name = String(given["bucketName"]);
+      if (given["bucketName"] === undefined) {
+        const all = [...hosts.buckets.keys()].map((bucketName) => ({ bucketId: `id-${bucketName}`, bucketName }));
+        return Response.json({ buckets: all });
+      }
+      const name = given["bucketName"] as string;
       return Response.json({ buckets: hosts.buckets.has(name) ? [{ bucketId: `id-${name}`, bucketName: name }] : [] });
     }
     case "b2_create_key": {
@@ -374,7 +399,9 @@ mock.method(globalThis, "fetch", async (to: URL | string, init: RequestInit = {}
   if (url.hostname === `s3.${REGION}.amazonaws.com`) return s3(asked, REGION);
   if (url.hostname === `s3.${B2_REGION}.backblazeb2.com`) return s3(asked, B2_REGION);
   if (url.hostname === "iam.amazonaws.com") return query(asked, "iam");
-  if (url.hostname === `sts.${REGION}.amazonaws.com`) return query(asked, "sts");
+  if (url.hostname === `s3.${HOME}.amazonaws.com` && url.pathname === "/") return listBuckets(asked);
+  if (url.hostname === `sts.${REGION}.amazonaws.com`) return query(asked, "sts", REGION);
+  if (url.hostname === `sts.${HOME}.amazonaws.com`) return query(asked, "sts");
   if (/^api(004)?\.backblazeb2\.com$/.test(url.hostname)) return b2(asked);
   throw new Error(`no stand-in for ${url.hostname}`);
 });

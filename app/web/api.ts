@@ -19,6 +19,7 @@ import type {
   GhostProgress,
   Ghosts,
   Groups,
+  Buckets,
   GuestCode,
   GuestCommands,
   GuestQuestion,
@@ -49,7 +50,7 @@ import type {
   Voted,
 } from "../types.ts";
 import type { ConnectHost } from "../../src/connect/hosts.ts";
-import type { GuestHostName } from "../../src/guests/hosts.ts";
+import type { GuestBucket, GuestHostName } from "../../src/guests/hosts.ts";
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/${path}`, {
@@ -103,14 +104,14 @@ export interface ConnectRequest {
   readonly confirm?: true;
 }
 
-/** How the one who shares their place signs in: with a profile that was found, or with a key that they pasted. */
+/** How someone who hosts guests signs in: with a profile that was found, or with a key that they pasted. */
 export type GuestSignIn = { readonly signIn: string } | { readonly keyId: string; readonly secret: string };
 
-/** What every verb of `guest` takes that signs in. The bucket is that of the user's own place. */
-export type AtGuestHost = { readonly host: GuestHostName } & GuestSignIn;
+/** What every verb of `guest` takes that signs in. */
+export type AtGuestHost = GuestBucket & GuestSignIn;
 
 /** What takes no sign-in and gives lines for Amazon's own tool, for the shell of this computer unless it says another. */
-export interface ForLines {
+export interface ForLines extends GuestBucket {
   readonly host: "aws";
   readonly commands: true;
   readonly shell?: "sh";
@@ -202,6 +203,8 @@ export const api = {
   connectAccount: (request: ConnectRequest) => call<ConnectedRepository>("POST", "repository/connect", request),
   /** Publishes in a place that someone shares. Call it through `useJoinPlace`, which forgets the code. */
   joinPlace: (code: string) => call<JoinedRepository>("POST", "repository/join", { code }),
+  /** The buckets in your account at a host. Call it through `useGuestVerbs`, which forgets the sign-in. */
+  buckets: (request: { readonly host: GuestHostName } & GuestSignIn) => call<Buckets>("POST", "bucket/list", request),
   /** Lets someone publish in a folder of your bucket. Call it, and the four after it, through `useGuestVerbs`, which forgets the sign-in and the code. */
   createGuest: (request: AtGuestHost & { readonly label: string; readonly folder?: string }) =>
     call<GuestCode>("POST", "guest/create", request),
@@ -213,12 +216,8 @@ export const api = {
   removeGuest: (request: AtGuestHost & { readonly folder: string; readonly key?: string; readonly confirm?: true }) =>
     call<Guests | GuestQuestion>("POST", "guest/remove", request),
   /** Makes the code from a key that you made at the host yourself. */
-  guestCode: (request: {
-    readonly host: GuestHostName;
-    readonly folder: string;
-    readonly keyId: string;
-    readonly secret: string;
-  }) => call<GuestCode>("POST", "guest/code", request),
+  guestCode: (request: GuestBucket & { readonly folder: string; readonly keyId: string; readonly secret: string }) =>
+    call<GuestCode>("POST", "guest/code", request),
   /** The four after this give the lines for Amazon's own tool that do what the verb would. That signs in nowhere and asks nobody. */
   createGuestLines: (request: ForLines & { readonly label: string; readonly folder?: string }) =>
     call<GuestCommands>("POST", "guest/create", request),

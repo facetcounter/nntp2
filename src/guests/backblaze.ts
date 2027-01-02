@@ -6,7 +6,7 @@
 import { atOnce } from "../atonce.ts";
 import { ConnectError } from "../connect/host.ts";
 import type { S3Key } from "../targets/s3.ts";
-import { type GuestFile, type GuestHost, guestIn, type GuestKey, nameOf, under } from "./host.ts";
+import { type GuestAccount, type GuestFile, type GuestHost, guestIn, type GuestKey, nameOf, under } from "./host.ts";
 
 const GUEST_PREFIX = /^guests\/([0-9a-f]{16})\/$/;
 
@@ -37,8 +37,14 @@ const fields = (value: unknown): Fields => (typeof value === "object" && value !
 const all = (value: unknown): readonly Fields[] => (Array.isArray(value) ? value.map(fields) : []);
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
-/** `region` is refused when the account is in another one. Without it, the account says. */
-export function backblazeGuests(key: S3Key, bucket: string, region?: string): GuestHost {
+/** Backblaze refused the key, or does not let it do that. */
+class NotAllowed extends ConnectError {}
+
+/**
+ * A sign-in with `key`, which is made at the first call. `region` is refused when the account is in another one. Without
+ * it, the account says.
+ */
+function accountOf(key: S3Key, region?: string) {
   /** Sends one request. Gives what the host answers, as JSON. */
   async function send(what: string, url: string, authorization: string, body?: Fields, again = AGAIN): Promise<Fields> {
     /** A host can say what it was sent. */
@@ -74,11 +80,11 @@ export function backblazeGuests(key: S3Key, bucket: string, region?: string): Gu
       }
       const wait = status === undefined || status >= 500 || status === 429 ? again[tries] : undefined;
       if (wait === undefined) {
-        const why =
-          status === 401 || status === 403
-            ? ` Check the key id and the key, and that the key may do this: ${NEEDS.join(", ")}.`
-            : "";
-        throw new ConnectError(`could not ${what}: ${problem}.${why}`);
+        const said = `could not ${what}: ${problem}.`;
+        if (status !== 401 && status !== 403) throw new ConnectError(said);
+        throw new NotAllowed(
+          `${said} Check the key id and the key, and that the key may do this: ${NEEDS.join(", ")}.`,
+        );
       }
       await new Promise((resolve) => setTimeout(resolve, wait));
     }
@@ -118,6 +124,47 @@ export function backblazeGuests(key: S3Key, bucket: string, region?: string): Gu
     const { api, token } = await signedIn();
     return send(what, `${api}/b2api/v4/${name}`, token, body, again);
   }
+
+  async function who(): Promise<string> {
+    const { accountId, may } = await signedIn();
+    const missing = may === undefined ? [] : NEEDS.filter((one) => !may.includes(one));
+    if (missing.length > 0) {
+      throw new ConnectError(
+        `that key at Backblaze may not do all that this needs: ${missing.join(", ")}. The master key may.`,
+      );
+    }
+    return `the Backblaze account ${accountId}`;
+  }
+
+  return { signedIn, call, who };
+}
+
+/** The account that `key` signs in to, before a bucket of it is chosen. */
+export function backblazeAccount(key: S3Key): GuestAccount {
+  const { signedIn, call, who } = accountOf(key);
+  return {
+    who,
+    async buckets() {
+      const { accountId, region, allowed } = await signedIn();
+      const named = (names: readonly string[]) =>
+        names.filter((name) => name !== "").map((bucket) => ({ bucket, region }));
+      // A key that is held to some of them may not ask for all.
+      const held = allowed?.["buckets"];
+      if (Array.isArray(held)) return named(all(held).map((one) => text(one["name"])));
+      try {
+        const given = await call("list your buckets", "b2_list_buckets", { accountId });
+        return named(all(given["buckets"]).map((one) => text(one["bucketName"])));
+      } catch (e) {
+        if (e instanceof NotAllowed) return undefined;
+        throw e;
+      }
+    },
+  };
+}
+
+/** `region` is refused when the account is in another one. Without it, the account says. */
+export function backblazeGuests(key: S3Key, bucket: string, region?: string): GuestHost {
+  const { signedIn, call, who } = accountOf(key, region);
 
   async function findBucket(): Promise<string> {
     const { accountId } = await signedIn();
@@ -160,16 +207,7 @@ export function backblazeGuests(key: S3Key, bucket: string, region?: string): Gu
   }
 
   return {
-    async who() {
-      const { accountId, may } = await signedIn();
-      const missing = may === undefined ? [] : NEEDS.filter((one) => !may.includes(one));
-      if (missing.length > 0) {
-        throw new ConnectError(
-          `that key at Backblaze may not do all that this needs: ${missing.join(", ")}. The master key may.`,
-        );
-      }
-      return `the Backblaze account ${accountId}`;
-    },
+    who,
     async place(folder) {
       const { download, endpoint, region: its } = await signedIn();
       const prefix = under(folder);

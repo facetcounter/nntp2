@@ -414,14 +414,19 @@ function useOnce<Result, Input>(call: (input: Input) => Promise<Result>, words: 
   };
   return { ask, pending: isPending ? variables : undefined };
 }
-/** What someone who shares their place at `host` asks there. */
+/** What someone who hosts guests at `host` asks there. */
 export function useGuestVerbs(host: GuestHostName) {
   const name = GUEST_HOST_NAMES[host];
   return {
+    buckets: useOnce(api.buckets, {
+      doing: `Asking ${name} for your buckets…`,
+      failed: `Could not ask ${name} for your buckets.`,
+      done: "Looked for your buckets.",
+    }),
     create: useOnce(api.createGuest, {
       doing: `Making a code at ${name}…`,
       failed: "Could not make a code.",
-      done: "Made a code for your place.",
+      done: "Made a code for your guest.",
     }),
     list: useOnce(api.guests, {
       doing: `Asking ${name} who your guests are…`,
@@ -470,7 +475,7 @@ export const useGuestLines = () => ({
   code: useOnce(api.guestCode, {
     doing: "Trying the key…",
     failed: "Could not make a code from that key.",
-    done: "Made a code for your place.",
+    done: "Made a code for your guest.",
   }),
 });
 /** How far connecting has got. Asked again and again while it is `running`, and only once it was `started`. */

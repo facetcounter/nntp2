@@ -151,6 +151,12 @@ export function fetchedIn(parts: Parts): ReadonlyMap<string, Fetched> {
   return found;
 }
 
+/** The preference called `name`, or undefined when there is none. */
+export function preferenceIn(parts: Parts, name: string): string | undefined {
+  const preferences = (part(parts, "preferences") ?? {}) as Readonly<Record<string, string>>;
+  return Object.hasOwn(preferences, name) ? preferences[name] : undefined;
+}
+
 /** `parts` with `value` as the part `name`. */
 export const withPart = (parts: Parts, name: PartName, value: unknown): Parts => new Map([...parts, [name, value]]);
 

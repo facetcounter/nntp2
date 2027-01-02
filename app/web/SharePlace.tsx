@@ -1,7 +1,8 @@
-/** Sharing the bucket where the user publishes: what they take on, their sign-in, a code for a guest, and the guests they have. */
+/** Content hosting for guests, in a bucket of the user's: what they take on, their sign-in, a code for a guest, and the guests they have. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { ABOUT_HOST } from "../../src/connect/hosts.ts";
-import { GUEST_HOST_NAMES, type GuestHostName } from "../../src/guests/hosts.ts";
+import { GUEST_HOST_NAMES, GUEST_HOSTS, type GuestBucket } from "../../src/guests/hosts.ts";
+import { profileOf } from "../../src/targets/target.ts";
 import type { Shell } from "../../src/shell.ts";
 import { moveFocus, useFocusAfter, usePanelFocus } from "./focus.ts";
 import { GuestLines } from "./GuestLines.tsx";
@@ -9,6 +10,7 @@ import { GuestList } from "./GuestList.tsx";
 import { useFindSignIns } from "./queries.ts";
 import { LabelBox } from "./LabelBox.tsx";
 import { ShownCode } from "./ShownCode.tsx";
+import { PickBucket } from "./PickBucket.tsx";
 import { PageThatMakes, SecretBox } from "./SignIn.tsx";
 import { Act } from "./ui/Act.tsx";
 import { Actions } from "./ui/Actions.tsx";
@@ -18,12 +20,13 @@ import { ErrorText } from "./ui/ErrorText.tsx";
 import { Hint } from "./ui/Hint.tsx";
 import { Notice } from "./ui/Notice.tsx";
 import { Section } from "./ui/Section.tsx";
+import { useGuestBucket } from "./useGuestBucket.ts";
 import { useGuests } from "./useGuests.ts";
 
 type GuestsHere = ReturnType<typeof useGuests>;
 
-/** Opens when it is pressed. Closing it forgets the sign-in and a code that is shown. */
-export function SharePlace({ host, shell }: { host: GuestHostName; shell: Shell }) {
+/** Opens when it is pressed. `own` is the bucket where the user publishes, if they do. Closing it forgets the sign-in and a code that is shown. */
+export function SharePlace({ own, shell }: { own: GuestBucket | undefined; shell: Shell }) {
   const [open, setOpen] = useState(false);
   const { opener, box } = usePanelFocus<HTMLDivElement>(open);
   if (!open) {
@@ -37,28 +40,52 @@ export function SharePlace({ host, shell }: { host: GuestHostName; shell: Shell 
   }
   return (
     <div ref={box} role="group" aria-label="Content hosting for guests" tabIndex={-1}>
-      <SharePanel host={host} shell={shell} onClose={() => setOpen(false)} />
+      <OnceRead>
+        <SharePanel own={own} shell={shell} onClose={() => setOpen(false)} />
+      </OnceRead>
     </div>
   );
 }
 
-function SharePanel({ host, shell, onClose }: { host: GuestHostName; shell: Shell; onClose: () => void }) {
-  const guests = useGuests(host);
-  const { found, code } = guests;
+/** Waits for the private memory: asking for a bucket that is remembered would be asking twice. */
+function OnceRead({ children }: { children: React.ReactNode }) {
+  return useGuestBucket().isLoading ? null : children;
+}
+
+function SharePanel({ own, shell, onClose }: { own: GuestBucket | undefined; shell: Shell; onClose: () => void }) {
+  const guests = useGuests(own?.host ?? "aws");
+  const { found, choices, code, at, host } = guests;
+  const who = (found ?? choices)?.who;
   const [byHand, setByHand] = useState(false);
   /** A folder that is there and gets a new code. */
   const [renews, setRenews] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
-  const stage = byHand ? "by hand" : found === undefined ? "sign in" : `guests ${code?.folder} ${renews}`;
+  const stage = byHand
+    ? "by hand"
+    : who === undefined
+      ? `sign in ${at === undefined}`
+      : found === undefined
+        ? "pick"
+        : `guests ${code?.folder} ${renews} ${found.bucket}`;
   useFocusAfter(stage, () => moveFocus(null, heading.current));
   return (
     <Section label="Content hosting for guests" level={3} heading={heading}>
       <WhatYouTakeOn />
-      <Notice>{found !== undefined && !byHand && `You are signed in to ${found.who}.`}</Notice>
+      <Notice>{who !== undefined && !byHand && `You are signed in to ${who}.`}</Notice>
       {byHand ? (
-        <GuestLines shell={shell} onBack={() => setByHand(false)} />
+        <GuestLines
+          shell={shell}
+          at={[at, own].find((one) => one?.host === "aws")}
+          onUsed={guests.take}
+          onBack={() => setByHand(false)}
+        />
+      ) : who === undefined ? (
+        <>
+          <WhereGuestsAre guests={guests} />
+          <ShareSignIn key={host} guests={guests} onByHand={() => setByHand(true)} />
+        </>
       ) : found === undefined ? (
-        <ShareSignIn host={host} guests={guests} onByHand={() => setByHand(true)} />
+        <PickBucket guests={guests} list={choices!} own={own} />
       ) : (
         <>
           {code !== undefined ? (
@@ -73,6 +100,18 @@ function SharePanel({ host, shell, onClose }: { host: GuestHostName; shell: Shel
       <Actions>
         {found !== undefined && !byHand && (
           <Act
+            busy={guests.finds}
+            disabled={guests.isBusy && !guests.finds}
+            onClick={() => {
+              setRenews(undefined);
+              void guests.another();
+            }}
+          >
+            Use another bucket
+          </Act>
+        )}
+        {who !== undefined && !byHand && (
+          <Act
             disabled={guests.isBusy}
             onClick={() => {
               setRenews(undefined);
@@ -85,9 +124,38 @@ function SharePanel({ host, shell, onClose }: { host: GuestHostName; shell: Shel
         <Act onClick={onClose} disabled={guests.isBusy}>
           Close
         </Act>
-        {found !== undefined && !byHand && <Hint>Closing this forgets the sign-in.</Hint>}
+        {who !== undefined && !byHand && <Hint>Closing this forgets the sign-in.</Hint>}
       </Actions>
     </Section>
+  );
+}
+
+/** The bucket that is remembered, or the question at which host there is one. */
+function WhereGuestsAre({ guests }: { guests: GuestsHere }) {
+  const { at, host, isBusy } = guests;
+  if (at === undefined) {
+    return (
+      <Choices legend="Where is the bucket for your guests?" one>
+        {GUEST_HOSTS.map((one) => (
+          <Choice key={one} chosen={host === one} onChange={() => guests.setHost(one)} disabled={isBusy}>
+            {GUEST_HOST_NAMES[one]}
+          </Choice>
+        ))}
+      </Choices>
+    );
+  }
+  return (
+    <>
+      <p>
+        Your guests publish in the bucket <strong>{at.bucket}</strong>, at {GUEST_HOST_NAMES[at.host]}
+        {at.region !== undefined && ` in ${at.region}`}.
+      </p>
+      <Actions>
+        <Act onClick={() => void guests.another()} disabled={isBusy}>
+          Use another bucket
+        </Act>
+      </Actions>
+    </>
   );
 }
 
@@ -119,19 +187,23 @@ const EMPTY = { first: "", secret: "" };
 /** The choice of a sign-in that is pasted. No name of one is empty. */
 const PASTE = "";
 
-/** Asks who the user is at the host, which a list of the guests then shows to be right. */
-function ShareSignIn(props: { host: GuestHostName; guests: GuestsHere; onByHand: () => void }) {
-  const { host, guests, onByHand } = props;
+/** Asks who the user is at the host, which the list that comes back then shows to be right. */
+function ShareSignIn(props: { guests: GuestsHere; onByHand: () => void }) {
+  const { guests, onByHand } = props;
+  const { host, profile } = guests;
   const name = GUEST_HOST_NAMES[host];
   const isAmazon = host === "aws";
   const find = useFindSignIns();
-  const [chosen, setChosen] = useState(PASTE);
+  const [chosen, setChosen] = useState(profile ?? PASTE);
   const [typed, setTyped] = useState(EMPTY);
   const form = useRef<HTMLFormElement>(null);
   const box = useRef<HTMLInputElement>(null);
   const isPending = guests.isBusy;
   // Each is of use here, also one that cannot be used for a place: nothing of it is kept.
-  const profiles = find.data?.found ?? [];
+  const found = find.data?.found ?? [];
+  // The one from the last time needs no look at this computer first.
+  const isNew = profile !== undefined && !found.some((one) => one.signIn === profile);
+  const profiles = isNew ? [{ signIn: profile, name: profileOf(profile) }, ...found] : found;
   const pastes = chosen === PASTE;
   const send = async () => {
     const works = await guests.signIn(pastes ? { keyId: typed.first, secret: typed.secret } : { signIn: chosen });
@@ -161,7 +233,7 @@ function ShareSignIn(props: { host: GuestHostName; guests: GuestsHere; onByHand:
           </Actions>
           <Notice>
             {find.data !== undefined &&
-              (profiles.length === 0 ? "There is none here." : `Found ${profiles.length} to choose from.`)}
+              (found.length === 0 ? "There is none here." : `Found ${found.length} to choose from.`)}
           </Notice>
           <ErrorText error={find.error} />
         </>

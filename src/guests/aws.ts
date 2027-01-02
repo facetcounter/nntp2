@@ -10,7 +10,9 @@ import { accountIn } from "../connect/aws.ts";
 import { advised, ConnectError, waitFor } from "../connect/host.ts";
 import { type Shell, shellWord } from "../shell.ts";
 import { blocks, encoded, HostRefusal, inXml, listed, type S3Key, sender } from "../targets/s3.ts";
+import type { BucketView } from "../views.ts";
 import {
+  type GuestAccount,
   type GuestFile,
   type GuestHost,
   guestIn,
@@ -108,10 +110,8 @@ const dropping = (UserName: Value): readonly Query[] => [
   iam("DeleteUser", "Deletes the user", { UserName }),
 ];
 
-export function awsGuests(key: S3Key, at: AwsBucket): GuestHost {
-  const { bucket, region } = at;
-  const endpoint = `https://s3.${region}.amazonaws.com`;
-  const s3 = sender(region, key);
+/** What sends a `Query` with `key`. `sts` is asked in `region`. */
+function asker(key: S3Key, region: string) {
   const ask = {
     // The users of an account are in no region, and their one address signs as the first.
     iam: { url: new URL("https://iam.amazonaws.com/"), region: "us-east-1" },
@@ -119,7 +119,7 @@ export function awsGuests(key: S3Key, at: AwsBucket): GuestHost {
   };
 
   /** Sends `query`. Gives the answer, or undefined when what it names is not there. */
-  async function send({ service, action, given }: Query): Promise<string | undefined> {
+  return async function send({ service, action, given }: Query): Promise<string | undefined> {
     const { url, region: its } = ask[service];
     const form = { Action: action, Version: VERSIONS[service], ...(given as Record<string, string>) };
     const body = new TextEncoder().encode(
@@ -147,7 +147,54 @@ export function awsGuests(key: S3Key, at: AwsBucket): GuestHost {
     );
     const text = await answer.text();
     return answer.status === 404 ? undefined : text;
-  }
+  };
+}
+
+/** Lists the buckets of every region. */
+const HOME = "us-east-1";
+
+/** The account that `key` signs in to, before a bucket of it is chosen. */
+export function awsAccount(key: S3Key): GuestAccount {
+  const send = asker(key, HOME);
+  const s3 = sender(HOME, key);
+  const what = "list your buckets";
+  return {
+    who: async () => accountIn((await send(WHO)) ?? ""),
+    async buckets() {
+      const found: BucketView[] = [];
+      let more: string | undefined;
+      do {
+        // Amazon says the region of each only when the request has a parameter.
+        const query = `${more === undefined ? "" : `continuation-token=${encoded(more)}&`}max-buckets=1000`;
+        const url = new URL(`https://s3.${HOME}.amazonaws.com/?${query}`);
+        let text: string;
+        try {
+          text = await (await s3(what, { method: "GET", url, headers: {} })).text();
+        } catch (e) {
+          if (e instanceof HostRefusal && e.code === "AccessDenied") return undefined;
+          return await advised(() => Promise.reject(e as Error), adviceFor("s3:ListAllMyBuckets"));
+        }
+        if (!/<ListAllMyBucketsResult[\s>]/.test(text)) {
+          throw new ConnectError(`could not ${what}: that is not a list from Amazon.`);
+        }
+        for (const one of blocks(text, "Bucket")) {
+          const [[bucket], [region]] = [inXml(one, "Name"), inXml(one, "BucketRegion")];
+          if (bucket !== undefined) found.push({ bucket, ...(region === undefined ? {} : { region }) });
+        }
+        const next = inXml(text, "ContinuationToken")[0] || undefined;
+        if (next !== undefined && next === more) throw new ConnectError("the list of buckets at Amazon does not end");
+        more = next;
+      } while (more !== undefined);
+      return found;
+    },
+  };
+}
+
+export function awsGuests(key: S3Key, at: AwsBucket): GuestHost {
+  const { bucket, region } = at;
+  const endpoint = `https://s3.${region}.amazonaws.com`;
+  const s3 = sender(region, key);
+  const send = asker(key, region);
 
   /** Sends `query` about a user who was just made, whom Amazon may not know everywhere yet. */
   async function soon(query: Query): Promise<string> {

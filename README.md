@@ -529,7 +529,7 @@ nntp2 guest create backblaze brian
 
 `brian` is a label, by which you know the guest in the list. It is in the name of the
 key at the host, and at Amazon your guest can find it out, with the number of your
-account. For another bucket, add `--bucket <bucket> --region <region>`. Backblaze needs
+account. For any other bucket, add `--bucket <bucket> --region <region>`. Backblaze needs
 no region.
 The bucket has to be one that people can read, as
 [Setting up a bucket](#setting-up-a-bucket) says. Send the code to your guest in
@@ -537,13 +537,25 @@ private. They
 [publish with it](#publishing-with-a-code-from-someone).
 
 In the app, press "Set up content hosting for guests" under "Where you publish" in
-"Hosting and connecting", under the gear. It
-is there when your own place is a bucket at one of the two hosts. Sign in once, and it
-makes codes, lists your guests, and has "Stop", "New code" and "Remove files" for each.
-It runs the same code as the commands below. It shows a code once, and holds the sign-in
-in the page alone, until you press "Close" or reload. At Amazon, "Show me the commands
-instead" gives the lines to run yourself. Another bucket than your own, `--boundary`, and
-a key made in Backblaze's pages are for the commands alone.
+"Hosting and connecting", under the gear. It is there wherever you publish yourself, also
+at GitHub.
+
+1. **Sign in** at Amazon S3 or Backblaze B2. The app lists the buckets of that account.
+   When the sign-in may not list them, type the name, and at Amazon the region.
+2. **Pick the bucket.** The one where you publish yourself comes first. nntp2 does not
+   make one: it has to be there, and people have to be able to read it.
+3. **Look after your guests.** It makes codes, lists your guests, and has "Stop", "New
+   code" and "Remove files" for each. It runs the same code as the commands below.
+
+It shows a code once, and holds the sign-in in the page alone, until you press "Close" or
+reload. Your [private memory](#private-memory) keeps which bucket it was, and at Amazon the
+name of the profile that signed in, so the next time one press signs in again. "Use another
+bucket" changes it. At Amazon, "Show me the commands instead" gives the lines to run
+yourself. `--boundary` and a key made in Backblaze's pages are for the commands alone.
+
+`nntp2 bucket list aws` lists the buckets too, with their regions. A command that names no
+bucket takes that of your own place. When your own place is not a bucket at that host, it
+takes the one that you used last in the app.
 
 **What you take on.**
 
@@ -678,7 +690,9 @@ account in place of `<account>`:
 }
 ```
 
-Give the boundary with each new guest:
+It may not list your buckets, so the app asks for the name of yours. The app can then list
+your guests, stop codes and remove files with it. To make a code, use the command, because
+each new guest needs the boundary:
 
 ```
 nntp2 guest create aws brian --boundary arn:aws:iam::<account>:policy/nntp2-guest-boundary
@@ -881,6 +895,9 @@ your repository, `private-memory.txt`. Only you can open it. It holds:
 3. When each connection was last fetched and something came with it, and the
    time before that.
 4. For each tab of the app, the last fetch whose news you have seen there.
+5. The bucket where you last [hosted guests](#hosting-content-for-guests) from the app: the
+   host, its name and its region, and the name of the profile at Amazon that signed in. No
+   key is ever in it.
 
 When you set nntp2 up again from your repository and your key, on this computer
 or another, the app is as you left it. A change is saved at once and goes out
@@ -1676,6 +1693,8 @@ nntp2 guest remove <aws | backblaze> <folder> [--key <public key>] [--yes]
                                                [--sign-in aws-profile:<profile>] [--commands [--shell <sh | powershell>]]
 nntp2 guest code <aws | backblaze> <folder> [--bucket <b> --region <r>]
                                                make the code from a key that you made for a folder yourself
+nntp2 bucket list <aws | backblaze> [--sign-in aws-profile:<profile>]
+                                               list the buckets in your account, where you could host guests
 nntp2 sign-in set <host>                       keep the token for a git host in .env. It asks for the token
 nntp2 sign-in set --bucket [<name>]            keep the key for a bucket in .env. It asks for the key id and the secret
 nntp2 sign-in set --key-file <path> [<name>]   keep the path of the key file for Firebase Hosting in .env
@@ -2396,8 +2415,8 @@ the Settings page can be opened before then:
    "Hosting and connecting", under the gear, has "Where you publish", which tests nothing until you ask: the
    name of the place, the address people read you at, how this computer publishes there, "Change
    the token" or "Change the key" when it signs in with one, or "Give a new code" when
-   someone shares the place, "Set up content hosting for guests" when it is a bucket that you can
-   [let others publish in](#hosting-content-for-guests), "Test",
+   someone shares the place, "Set up content hosting for guests", to
+   [let others publish](#hosting-content-for-guests) in a bucket that you have, "Test",
    which runs the same checks as `nntp2 repository test`, and "Move to another place", as
    [Moving to another place](#moving-to-another-place) says. While you move, it
    shows both addresses, who still reads the old one, and "Stop publishing to

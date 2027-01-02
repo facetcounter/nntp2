@@ -84,10 +84,8 @@ export function Place({ status }: { status: You }) {
           }
         />
       )}
-      {/* Another place is another bucket, with other guests and maybe another sign-in. */}
-      {destination?.shareableAt !== undefined && (
-        <SharePlace key={location} host={destination.shareableAt} shell={status.shell} />
-      )}
+      {/* In any bucket they have, wherever they publish themselves. */}
+      <SharePlace own={destination?.shareable} shell={status.shell} />
       <TestPlace />
       <UnusedBuckets />
       <Notice>{ended !== undefined && moving === undefined && oldPlaceNote(ended)}</Notice>

@@ -214,7 +214,10 @@ test("a code for a place, when setting up, and a new one with the question befor
 test("sharing a place: the sign-in, a new code, the guests, the question before a removal, and the commands", async () => {
   history.replaceState(null, "", `/${PAGES.hosting}`);
   const destination = { name: "x", publishesWith: "an upload", signIn: "key", signsInWith: "a key" } as const;
-  serve({ status: status({ destination: { ...destination, shareableAt: "aws" } }) });
+  const at = { host: "aws", bucket: "phils", region: "eu-west-1" } as const;
+  serve({ status: status({ destination: { ...destination, shareable: at } }) });
+  vi.mocked(api.buckets).mockResolvedValueOnce({ who: "an account" });
+  vi.mocked(api.buckets).mockResolvedValue({ who: "an account", buckets: [{ bucket: "phils", region: "eu-west-1" }] });
   const folder = "0123456789abcdef";
   const two = { folder, label: "brian", made: MONDAY, publicKeys: [BRIAN, PHIL], bytes: 1000 };
   const guests = [two, { folder: "fedcba9876543210", publicKeys: [] }];
@@ -240,6 +243,14 @@ test("sharing a place: the sign-in, a new code, the guests, the question before 
   await user.click(press("Sign in instead"));
   await user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
   await user.type(screen.getByLabelText("Secret for Amazon S3"), "secret{Enter}");
+  await user.click(await screen.findByRole("button", { name: "Use another bucket" }));
+  await screen.findByLabelText("Name of the bucket");
+  await expectAccessible(container);
+  await user.click(press("Use this bucket"));
+  await user.click(await screen.findByRole("button", { name: "Use another bucket" }));
+  await screen.findByRole("combobox", { name: "Bucket for your guests" });
+  await expectAccessible(container);
+  await user.click(press("Use this bucket"));
   await user.type(await screen.findByLabelText("Label for the guest"), "phil");
   await expectAccessible(container);
   await user.click(press("Make a code"));
