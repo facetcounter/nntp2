@@ -289,7 +289,7 @@ const inText = (text: string): string => text.replace(/[&<>\p{Cc}]/gu, (c) => `&
 /** What to do when Amazon refuses something that takes the permission `needs`. */
 const adviceFor = (needs: string) => (code: string | undefined) => {
   if (code === "AccessDenied") {
-    return `The sign-in may not do that. It needs ${needs}, as the README says under "Sharing your place".`;
+    return `The sign-in may not do that. It needs ${needs}, as the README says under "Hosting content for guests".`;
   }
   if (code === "ExpiredToken") return "The sign-in has ended. Sign in again, and then try again.";
   if (needs === "sts:GetCallerIdentity") return "Check the key id and the secret, and the region.";

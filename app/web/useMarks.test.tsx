@@ -95,7 +95,7 @@ test("a changed profile marks the link to the connections, until their page open
   await user.click(side.getByRole("link", { name: "Connections, new" }));
   await waitFor(() => expect(sets()).toEqual([{ part: "opened", value: { connections: WEDNESDAY } }]));
   expect(side.getByRole("link", { name: "Connections" })).toBeDefined();
-  expect(tabs()).toEqual([...PLAIN, "Connections"]);
+  expect(screen.getByRole("link", { name: "Close connections" }), "in the place of the tabs").toBeDefined();
 });
 
 test("a message marks its tab before the messages were ever opened", async () => {

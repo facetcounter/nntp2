@@ -35,7 +35,8 @@ test.each([
   ["", "feed"],
   [PAGES.feed, "feed"],
   [PAGES.profile, "profile"],
-  [TEST_PLACE, "profile"],
+  [PAGES.hosting, "hosting"],
+  [TEST_PLACE, "hosting"],
   [PAGES.preferences, "preferences"],
   [ghostsPage(PHIL), "ghosts"],
   [ghostsPage(PHIL, BRIAN), "ghosts"],
@@ -178,11 +179,11 @@ test("what was asked is taken out of the address, once", () => {
 });
 
 test("the test of where you publish is asked for by its address, once", () => {
-  history.replaceState(null, "", `/${PAGES.profile}`);
+  history.replaceState(null, "", `/${PAGES.hosting}`);
   expect(run(useAskedToTestPlace).result.current).toBe(false);
   expect(takeTestPlace()).toBe(false);
   history.replaceState(null, "", `/${TEST_PLACE}`);
   expect(run(useAskedToTestPlace).result.current).toBe(true);
   expect(takeTestPlace()).toBe(true);
-  expect(location.hash).toBe(PAGES.profile);
+  expect(location.hash).toBe(PAGES.hosting);
 });

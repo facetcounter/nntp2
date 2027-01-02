@@ -94,24 +94,30 @@ describe("before you are set up", () => {
   });
 });
 
+const GEAR = "Profile, hosting and settings";
+
 describe("once you are", () => {
   async function open(change: Parameters<typeof serve>[0] = {}) {
     serve(change);
     const { user } = show(<App />);
-    const me = await screen.findByRole("link", { name: /^facetcounter-test/ });
-    return { user, me, post: screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Post" }) };
+    const me = await screen.findByRole("button", { name: /^facetcounter-test/ });
+    /** Opens the menu under the gear and presses the link `name` in it. */
+    const toPage = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: GEAR }));
+      await user.click(await screen.findByRole("link", { name }));
+    };
+    return { user, me, toPage, post: screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Post" }) };
   }
 
   test("the feed is the first page, and a post being written outlives a look at the profile", async () => {
-    const { user, me, post } = await open();
-    expect(me.getAttribute("aria-current")).toBeNull();
+    const { user, toPage, post } = await open();
     await user.type(post, "Half a thou");
-    await user.click(me);
+    await toPage("Profile");
     expect(await screen.findByText(ME)).toBeDefined();
-    expect(me.getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("textbox", { name: "Post" }), "the feed is hidden").toBeNull();
+    expect(screen.queryByRole("heading", { name: "Where you publish" }), "that has a page of its own").toBeNull();
 
-    await user.click(screen.getByRole("link", { name: "Posts" }));
+    await user.click(screen.getByRole("link", { name: "Close profile" }));
     await waitFor(() => expect(screen.queryByText(ME)).toBeNull());
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Post" }).value).toBe("Half a thou");
   });
@@ -153,11 +159,11 @@ describe("once you are", () => {
 
   test("choosing a connection shows the feed with their threads, and a new post shows them all", async () => {
     const all = [thread(item(BRIAN, "theirs")), thread(item(PHIL, "other"))];
-    const { user, me, post } = await open({
+    const { user, toPage, post } = await open({
       connections: connections([connection(BRIAN, "brian"), connection(PHIL, "phil")]),
       feed: feed(...all),
     });
-    await user.click(me);
+    await toPage("Profile");
     await screen.findByText(ME);
     await user.click(await screen.findByRole("button", { name: "brian" }));
     await waitFor(() => expect(location.hash).toBe("#/"));
@@ -173,18 +179,62 @@ describe("once you are", () => {
     expect(isShown("The text of other")).toBe(true);
   });
 
-  test("the header has the way home, the search, the tags, you and the settings, and nothing else", async () => {
-    await open();
+  test("the header has the way home, the search, the tags, you and the gear, and nothing else", async () => {
+    const { user, me } = await open();
     const header = within(screen.getByRole("banner"));
-    expect(header.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
-      "#/",
-      PAGES.tags,
-      "#/profile",
-      PAGES.preferences,
-    ]);
+    const links = () => header.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(links()).toEqual(["#/", PAGES.tags]);
     expect(header.getByRole("searchbox", { name: "Search" })).toBeDefined();
     expect(header.queryByRole("navigation")).toBeNull();
-    expect(header.queryByRole("button")).toBeNull();
+    expect(header.getAllByRole("button")).toEqual([me, header.getByRole("button", { name: GEAR })]);
+
+    await user.click(header.getByRole("button", { name: GEAR }));
+    expect(links()).toEqual(["#/", PAGES.tags, PAGES.profile, PAGES.hosting, PAGES.preferences]);
+    expect(header.getAllByRole("link").map((a) => a.textContent)).toEqual([
+      "nntp2",
+      "Tags",
+      "Profile",
+      "Hosting and connecting",
+      "Settings",
+    ]);
+  });
+
+  test("the gear opens a menu, which closes when a page is chosen and marks the one that is open", async () => {
+    const { user, toPage } = await open();
+    const gear = screen.getByRole("button", { name: GEAR });
+    expect(gear.dataset["open"]).toBeUndefined();
+    await toPage("Hosting and connecting");
+    await waitFor(() => expect(location.hash).toBe(PAGES.hosting));
+    expect(screen.queryByRole("link", { name: "Profile" }), "the menu is closed").toBeNull();
+    expect(await screen.findByRole("heading", { name: "Where you publish" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "Open your connections" }).getAttribute("href")).toBe(PAGES.connections);
+    expect(gear.dataset["open"], "a line is under the gear").toBe("true");
+
+    await user.click(gear);
+    const current = () =>
+      screen
+        .getAllByRole("link")
+        .filter((a) => a.getAttribute("aria-current") === "page")
+        .map((a) => a.textContent);
+    expect(current()).toEqual(["Hosting and connecting"]);
+  });
+
+  test("your name opens the copy of your connection line, and nothing else", async () => {
+    const { user, me } = await open();
+    await user.click(me);
+    expect(location.hash, "it opens no page").toBe("");
+    await user.click(await screen.findByRole("button", { name: "Copy connection string" }));
+    expect(await screen.findByText(/^Copied\./)).toBeDefined();
+    expect(await navigator.clipboard.readText()).toMatch(/^connection: /);
+  });
+
+  test("with no public address your name says so, and links to the profile, which says why", async () => {
+    const { user, me } = await open({ status: status({ unreadableOrigin: "git@gitlab.com:a/b.git" }) });
+    await user.click(me);
+    expect(screen.queryByRole("button", { name: "Copy connection string" })).toBeNull();
+    await user.click(await screen.findByRole("link", { name: "Your profile" }));
+    await waitFor(() => expect(location.hash).toBe(PAGES.profile));
+    expect(screen.queryByRole("link", { name: "Your profile" }), "the menu is closed").toBeNull();
   });
 
   test("fetching is over the connections, and publishing over the tabs, which are over the page", async () => {
@@ -222,7 +272,7 @@ describe("once you are", () => {
   });
 
   test("the tabs have a link to each page, and mark the one that is open", async () => {
-    const { user } = await open();
+    const { user, toPage } = await open();
     const nav = within(screen.getByRole("navigation"));
     const links = nav.getAllByRole("link");
     expect(links.map((a) => a.textContent)).toEqual(["Posts", "Votes", "Messages", "Photo feed", "Offers", "Events"]);
@@ -230,18 +280,33 @@ describe("once you are", () => {
     expect(current()).toEqual(["Posts"]);
     await user.click(nav.getByRole("link", { name: "Votes" }));
     await waitFor(() => expect(current()).toEqual(["Votes"]));
-    await user.click(screen.getByRole("link", { name: "Settings" }));
+    await toPage("Settings");
     await waitFor(() => expect(screen.queryByRole("link", { name: "Votes" })).toBeNull());
   });
 
-  test("the settings have a way back to the page before them in the place of the tabs", async () => {
-    const { user } = await open();
+  test.each([
+    ["Profile", "Close profile"],
+    ["Hosting and connecting", "Close hosting and connecting"],
+    ["Settings", "Close settings"],
+  ])("%s has a way back to the page before it in the place of the tabs", async (name, close) => {
+    const { user, toPage } = await open();
     await user.click(screen.getByRole("link", { name: "Votes" }));
-    await user.click(screen.getByRole("link", { name: "Settings" }));
-    await user.click(await screen.findByRole("link", { name: "Close settings" }));
+    await toPage(name);
+    await user.click(await screen.findByRole("link", { name: close }));
     await waitFor(() => expect(location.hash).toBe(PAGES.votes));
     expect((await screen.findByRole("link", { name: "Votes" })).getAttribute("aria-current")).toBe("page");
-    expect(screen.queryByRole("link", { name: "Close settings" })).toBeNull();
+    expect(screen.queryByRole("link", { name: close })).toBeNull();
+  });
+
+  test("the connections have the same way back, also after a look at another of those pages", async () => {
+    const { user, toPage } = await open();
+    await user.click(screen.getByRole("link", { name: "Votes" }));
+    await user.click(screen.getByRole("link", { name: "Connections" }));
+    expect(await screen.findByRole("link", { name: "Close connections" })).toBeDefined();
+    expect(screen.queryByRole("link", { name: "Votes" }), "the tabs are gone").toBeNull();
+    await toPage("Settings");
+    await user.click(await screen.findByRole("link", { name: "Close settings" }));
+    await waitFor(() => expect(location.hash, "not the connections, which are closed with it").toBe(PAGES.votes));
   });
 
   test("the photos are a page of their own, with a tag in its address, and choosing a connection stays on it", async () => {
@@ -278,17 +343,17 @@ describe("once you are", () => {
   test("there is no way to sign in to choose", async () => {
     await open();
     const header = within(screen.getByRole("banner"));
-    expect(header.getByRole("link", { name: "Settings" })).toBeDefined();
+    expect(header.getByRole("button", { name: GEAR })).toBeDefined();
     expect(header.queryByRole("radio")).toBeNull();
   });
 
   test("the first button goes past the header and the connections, to the page that shows", async () => {
-    const { user, me } = await open();
+    const { user, toPage } = await open();
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Skip to the content" }));
     await user.keyboard("{Enter}");
     expect(document.activeElement).toBe(screen.getByRole("main"));
-    await user.click(me);
+    await toPage("Profile");
     await screen.findByText(ME);
     await user.click(screen.getByRole("button", { name: "Skip to the content" }));
     expect(document.activeElement).toBe(screen.getByRole("main"));
@@ -302,12 +367,12 @@ describe("once you are", () => {
   });
 
   test("the version is at the side, and every page says when the code changed under the server", async () => {
-    const { user, me } = await open({ app: outdated(), server: server({ stale: true }) });
+    const { toPage } = await open({ app: outdated(), server: server({ stale: true }) });
     const box = await screen.findByTestId("update");
     expect(await within(box).findByText(/has changed since this app started/)).toBeDefined();
     expect(within(box).queryByText("A new version of nntp2 is available"), "a restart comes first").toBeNull();
     expect(screen.getByRole("main").contains(box)).toBe(false);
-    await user.click(me);
+    await toPage("Profile");
     await screen.findByText(ME);
     expect(screen.getByText(/has changed since this app started/)).toBeDefined();
   });

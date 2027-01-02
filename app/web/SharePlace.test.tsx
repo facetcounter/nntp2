@@ -44,7 +44,7 @@ const press = (name: string | RegExp) => screen.getByRole("button", { name });
 async function open(you = phil()) {
   serve({ status: you });
   const shown = show(<Page />);
-  await shown.user.click(await screen.findByRole("button", { name: "Share your place" }));
+  await shown.user.click(await screen.findByRole("button", { name: "Set up content hosting for guests" }));
   return shown;
 }
 /** Signs in with a key that is pasted, and finds `guests`. */
@@ -70,13 +70,13 @@ test("only a bucket of the user's own at one of the two hosts can be shared", as
   serve({ status: { ...phil(), destination: other } });
   show(<Page />);
   await screen.findByRole("button", { name: "Test" });
-  expect(screen.queryByRole("button", { name: "Share your place" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Set up content hosting for guests" })).toBeNull();
 });
 
 test("it says what the user takes on before it asks for anything, and a wrong sign-in is not held", async () => {
   vi.mocked(api.guests).mockRejectedValue(new Error("could not sign in to Amazon"));
   const { user } = await open();
-  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Share your place" }));
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Content hosting for guests" }));
   expect(screen.getByText(/^You pay for what your guests keep/)).toBeDefined();
   const [id, secret] = [screen.getByLabelText("Key id for Amazon S3"), screen.getByLabelText("Secret for Amazon S3")];
   for (const box of [id, secret]) expect(box.getAttribute("type")).toBe("password");
@@ -102,7 +102,7 @@ test("a profile that cannot be used for a place can be used here", async () => {
   await user.click(press("Sign in"));
   await screen.findByText("There are no guests.");
   expect(api.guests).toHaveBeenCalledWith({ host: "aws", ...PROFILE, sizes: false });
-  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Share your place" }));
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Content hosting for guests" }));
 });
 
 test("at Backblaze there is a key to paste, and nothing of Amazon's", async () => {
@@ -219,8 +219,8 @@ test("closing it forgets the sign-in, and so does asking for another", async () 
   expect(screen.getByLabelText<HTMLInputElement>("Secret for Amazon S3").value).toBe("");
   await user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
   await user.click(press("Close"));
-  expect(document.activeElement).toBe(press("Share your place"));
-  await user.click(press("Share your place"));
+  expect(document.activeElement).toBe(press("Set up content hosting for guests"));
+  await user.click(press("Set up content hosting for guests"));
   expect(screen.getByLabelText<HTMLInputElement>("Key id for Amazon S3").value).toBe("");
   expect(screen.queryByText("brian")).toBeNull();
 });

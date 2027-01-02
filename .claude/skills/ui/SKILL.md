@@ -135,15 +135,17 @@ with its test beside it.
 ## The top of the page
 
 1. Keep the header one row: the wordmark, the search box, which takes the room
-   that is left, "Tags", the user's name and "Settings". What acts on the connections
+   that is left, "Tags", the user's name and the gear. What acts on the connections
    goes at the top of their column, and what acts on what the user wrote goes
    over the tabs. In a narrow window the end of the user's name is cut off.
 2. Mark the open page with `aria-current="page"`. In the header that makes it
    bold and underlined. The links there and the tabs have no brackets: they are
    where you are, and not something to do to a thing on the page.
-   "Settings" is a gear with no words, named by its `aria-label` and `title`.
-   A picture cannot be underlined, so a line is drawn under it when it is the
-   open page.
+   The user's name and the gear are buttons, and each opens a `popover`: the name
+   "Copy connection string" and nothing else, and the gear the links to the
+   profile, the hosting and the settings. `YourMenu` has both. The gear has no
+   words, and is named by its `aria-label` and `title`. A picture cannot be
+   underlined, so a line is drawn under it while one of its pages is open.
 3. Draw the open tab with a line at its top and its sides, in bold `--ink`, and
    leave out the line under it, which joins it to the page. The others have only
    the line under them. A tab has a little more than `--radius` at its top corners. The tab of
@@ -155,8 +157,10 @@ with its test beside it.
    Write the tabs in `--text` and the lines about fetching and publishing in
    `--meta`: the tabs say where you are, and must not look smaller than a
    control beside them.
-   The settings are not one of these pages, so while they are open
-   `CloseSettings` is in the place of the tabs.
+   The profile, the hosting, the connections and the settings are not among these
+   pages: `ASIDE` in `app/web/usePage.ts` lists them. While one is open,
+   `ClosePage` is in the place of the tabs, and goes back to the last page that
+   was none of them. A page that is added there gets its words in `CLOSES`.
 4. Put what sticks under the header at `var(--header)`, and what sticks under
    the tabs as well at `calc(var(--header) + var(--bar))`. `useHeight` in
    `app/web/useHeight.ts` keeps each at the height of what it is named for, which

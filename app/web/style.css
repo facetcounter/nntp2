@@ -127,19 +127,60 @@ header a[aria-current="page"] {
   font-weight: 700;
   text-decoration: underline;
 }
-/* "Settings" is a gear with no words, as wide as it is tall. */
-header .settings {
+/* The user's name and the gear are buttons that look as the links beside them do. */
+header :is(.name, .gear) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: var(--meta);
+}
+header .name:hover {
+  text-decoration: underline;
+}
+/* The gear has no words, and is as wide as it is tall. */
+header .gear {
   justify-content: center;
   min-width: 1.5rem;
 }
-header .settings svg {
+header .gear svg {
   width: 1.125rem;
   height: 1.125rem;
 }
-/* A picture cannot be underlined, so the line is drawn under it. */
-header .settings:hover,
-header .settings[aria-current="page"] {
+/* A picture cannot be underlined, so the line is drawn under it: when one of its pages is open, too. */
+header .gear:is(:hover, [aria-current="page"], [data-open]) {
   box-shadow: 0 2px 0 currentColor;
+}
+/* What the name and the gear open. Under the header, at its end, where anchor positioning is not there to hang it. */
+[popover].your-menu {
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2 * var(--s4)));
+  inset: var(--header) var(--s4) auto auto;
+  margin: 0;
+}
+.your-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.your-menu li > a {
+  display: flex;
+  align-items: center;
+  min-height: 1.5rem;
+  font-family: var(--mono);
+  font-size: var(--meta);
+  text-decoration: none;
+}
+.your-menu li > a:hover {
+  text-decoration: underline;
+}
+.your-menu li > a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 700;
 }
 header h1 {
   line-height: 1;
@@ -296,7 +337,7 @@ header .wordmark {
   font-weight: 700;
 }
 /* In the place of the tabs, and as tall, so that the page under it stays where it is. */
-.close-settings {
+.close-page {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -336,7 +377,7 @@ header .wordmark {
   .yours {
     min-width: 0;
   }
-  .yours > a:not(.settings) {
+  .yours > .name > :first-child {
     display: block;
     min-width: 0;
     line-height: 1.85;
@@ -566,7 +607,7 @@ button.summary:hover {
  * the window, where the browser puts a popover.
  */
 @supports (position-area: block-end span-inline-end) {
-  :is(#unpublished, .picker, .ghost-list) {
+  :is(#unpublished, .picker, .ghost-list, .your-menu) {
     inset: auto;
     margin: var(--s1) 0 0;
     position-area: block-end span-inline-end;

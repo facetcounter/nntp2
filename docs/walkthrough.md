@@ -130,6 +130,11 @@ done, go on to scenario 2.
 The app opens on the profile page, and stays there until these steps are done.
 Only "Settings", the gear at the top of the page, opens before then.
 
+Once someone is set up, the gear opens a menu: "Profile", "Hosting and
+connecting" and "Settings". While one of those pages or the page of connections
+is open, a link that closes it, such as "Close settings", is in the place of the
+tabs. Where a step goes from one of them to a tab, press that link first.
+
 1. Each person types a handle and presses "Make my repository". The app makes
    a public repository on GitHub, named `<handle>-nntp2`, or uses the one that
    is there. "GitHub" is chosen under "Where should your posts be kept?".
@@ -171,8 +176,8 @@ one, so each person keeps a copy somewhere safe.
    Phil's feed, and the line over the tabs says there is a
    change not published.
 2. **Phil** publishes.
-3. **Phil** presses their own name at the top of the page, which opens their
-   profile, then "Copy my connection info", and gives Brian the line it
+3. **Phil** presses their own name at the top of the page, then "Copy
+   connection string" under it, and gives Brian the line it
    copied. It starts with `connection:` and holds Phil's public key,
    location and handle.
 4. **Brian** presses "Add" under "Connections", which opens the form on the
@@ -196,14 +201,14 @@ one, so each person keeps a copy somewhere safe.
 3. **Brian** publishes.
 4. **Phil** presses "Fetch". The reply is not there, because Phil has no
    connection to Brian.
-5. **Brian** gives Phil the line from "Copy my connection info".
+5. **Brian** gives Phil the line from "Copy connection string".
 6. **Phil** adds Brian.
 
 **Phil sees** Brian's reply under the post, and 👍1.
 
 ## 4. facetcounter-test finds the conversation
 
-1. **Brian** gives facetcounter-test the line from "Copy my connection info".
+1. **Brian** gives facetcounter-test the line from "Copy connection string".
 2. **facetcounter-test** presses "Add", opens "More options", pastes it into
    "Connection", types
    "brian" into "Display name", and sees `alias=brian` appear in the line. Then
@@ -216,7 +221,7 @@ one, so each person keeps a copy somewhere safe.
    that opens has "philLapsley", the start of Phil's public key and, under
    "Mutual connections", a box for "brian". facetcounter-test presses "Back
    to the feed".
-4. **Phil** gives facetcounter-test the line from "Copy my connection info".
+4. **Phil** gives facetcounter-test the line from "Copy connection string".
 5. **facetcounter-test** adds Phil, with "phil" as the display name.
 
 **facetcounter-test sees** Phil's post, with
@@ -262,7 +267,7 @@ facetcounter-test's.
 
 ## 8. Brian changes their profile
 
-1. **Brian** presses their own name at the top of the page, which
+1. **Brian** presses the gear at the top of the page and then "Profile", which
    opens their profile, then presses "Edit", changes "Handle" to "brianK" and
    also changes "About you", and presses "Save and publish". The line over the tabs
    has the new handle.
@@ -457,7 +462,7 @@ is public and is read with no sign-in, so there is nothing to sign in to here.
    and presses "Publish now".
 2. **Phil** posts something else and presses "Publish". It is published at
    once, with no question.
-3. **Phil** presses "Settings", the gear at the top of the page, and ticks "Ask before
+3. **Phil** presses the gear at the top of the page and then "Settings", and ticks "Ask before
    publishing something public, and show what will be published." Then Phil presses
    "Posts".
 4. **Phil** posts a third time and presses "Publish". The question is back.
@@ -621,7 +626,7 @@ again.
 
 ## 30. Brian tests the people they read
 
-1. **Brian** presses "Connections", the last tab. A table has a row for
+1. **Brian** presses "Connections", above the connections. A table has a row for
    Phil and one for facetcounter-test, each with its address and when it was
    last fetched.
 2. **Brian** presses "Test all". One row after the other says "Testing…", and
@@ -737,7 +742,7 @@ server gives out, and back.
 
 1. Make a folder that a public web server gives out, as "Publishing to a static
    host" in the README says, and note the address it is served at.
-2. **Phil** presses their name, then "Move to another place". Under "Where
+2. **Phil** presses the gear, then "Hosting and connecting", then "Move to another place". Under "Where
    should your posts be kept?" the answers are those of the first step, with
    no "GitHub". Phil chooses "A bucket or a web server", gives the address
    with `files+https://` in front, chooses "A folder on this computer", gives
@@ -751,7 +756,7 @@ server gives out, and back.
 5. **Brian** presses "!", which opens the page of connections at philLapsley,
    with the new address, and presses "Read them there". The "!" and the line over
    the feed go. The name that Brian gave Phil stays.
-6. **Phil** presses "Fetch". The list on their profile page is empty. Phil presses
+6. **Phil** presses "Fetch". The list under "Where you publish" is empty. Phil presses
    "Stop publishing to the old place", posts "only here now" and publishes.
 7. **Brian** presses "Fetch".
 
@@ -1219,13 +1224,13 @@ says how to choose.
 | "Discard all" | `repository discard` |
 | "When to publish", on the Settings page | `repository set --publish at-once`, or `on-demand`, which then publishes the private memory as `repository publish --only memory` does |
 | "Largest image in a private post", on the Settings page | `repository set --private-image-bytes <n>` |
-| "Move and publish", on your profile page | `repository move <git-url>`, with `--push <git-url>` if you push to another address, or `<files+https-url>` with the options of `repository init`, or `--name <repository>` for GitHub |
+| "Move and publish", in "Hosting and connecting" | `repository move <git-url>`, with `--push <git-url>` if you push to another address, or `<files+https-url>` with the options of `repository init`, or `--name <repository>` for GitHub |
 | "Stop publishing to the old place" | `repository move --finish` |
 | "Read them there" | `connection move <name>` |
 | "Try there", and "Their address changed" | `connection move <name> <address>` |
 | "Upgrade", on the profile page when the format has changed | `repository upgrade` |
 | Your profile page | `identity show` |
-| "Copy my connection info" | `identity show`, which has the public key and the address that someone gives to `connection create` |
+| "Copy connection string" | `identity show`, which has the public key and the address that someone gives to `connection create` |
 | The feed | `feed show` |
 | The page of a tag | `feed show --tag <tag>` |
 | "Tags" | `tag list` |
@@ -1289,14 +1294,14 @@ Three things are only there:
 | "your repository has commits that this computer does not have" | You published from another computer. Bring this one up to date with git |
 | "could not copy …" when adding a connection | Press "Troubleshoot" under the error |
 | "Saved, and not published yet" | Read why, and put it right. The next thing you do tries again, and so does "Publish" |
-| "Could not publish." at the foot of the left column | Read why, and press "Test where you publish" beside it. It opens your profile page and tests the place, and says what to do |
+| "Could not publish." at the foot of the left column | Read why, and press "Test where you publish" beside it. It opens "Hosting and connecting" and tests the place, and says what to do |
 | "Your profile is saved, and not published yet" | Read why, put it right, and press "Try again" |
 | "… has no repository on GitHub whose name ends in -nntp2" after "Find" | Ask them for the address of their repository, and find that |
 | "this repository has no profile yet" | Ask its owner to publish |
 | A name under "Not in your profile" | Nothing is read from it, and "Fetch" deletes it |
 | A connection with an old "fetched" time and a warning | Their repository could not be reached. You still see the last copy. Press "Troubleshoot" beside it |
 | "!" beside a connection | They moved, could not be reached or have not been fetched. Press it: it leads to their row, which says what to do |
-| "Your old place is behind" over the tabs | You are moving, and the last publish did not reach the old place. Press "Publish" to try again. If that host is gone, press "Stop publishing to the old place" on your profile page |
+| "Your old place is behind" over the tabs | You are moving, and the last publish did not reach the old place. Press "Publish" to try again. If that host is gone, press "Stop publishing to the old place" in "Hosting and connecting" |
 | "No one can add you as a connection" on your profile page | Your repository also holds someone else's profile. Run the commands shown there, then press "Check again" |
 | "no post of yours uses this image", or "this file", in the list of what is not published | Press "Remove" beside it |
 | "no post of yours that can be read uses this image" in the list of what is not published | Remove the post in the list that cannot be read, or update nntp2 if it is in a newer format |

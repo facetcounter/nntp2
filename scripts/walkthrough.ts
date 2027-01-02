@@ -134,6 +134,12 @@ const LOCATION = `fetch("/api/identity/show").then((r) => r.json()).then((status
 /** On the page of messages: a new message, the open group, the box there, and what each message says, in order. */
 const NEW = `document.querySelector("[data-testid=new-message]")`;
 const GROUP = `[...document.querySelectorAll("[data-testid=group]")].find((g) => g.checkVisibility())`;
+/** The tabs, which are not there while one of the pages that the gear or the heading of the connections opens is. */
+const TABS = ["Posts", "Votes", "Messages", "Photo feed", "Offers", "Events"];
+/** The link that closes such a page, in the place of the tabs. Each is in a `nav` named after its page. */
+const CLOSE = `[...document.querySelectorAll("nav[aria-label] a")].find((a) => a.innerText.startsWith("Close ") && a.checkVisibility())`;
+/** The user's name at the top of the page: the first button there that opens something. */
+const YOUR_NAME = `document.querySelector("header button[popovertarget]")`;
 const WRITE = field("Message", GROUP);
 const SAID = `[...(${GROUP})?.querySelectorAll("[data-testid=message] .markdown") ?? []].map((m) => m.innerText.replace("★", "").trim())`;
 
@@ -254,8 +260,19 @@ class Page {
   sees = (text: string) => this.until(`document.body.innerText.includes(${js(text)})`, js(text));
   feedHas = (text: string) => this.until(`${FEED}.includes(${js(text)})`, `${js(text)} in the feed`);
 
-  /** Presses the first button or link in `scope` that shows `label` or is called that, with the mouse. A tab can have a mark after its name. */
+  /**
+   * Presses the first button or link in `scope` that shows `label` or is called that, with the mouse. A tab can have a
+   * mark after its name. The tabs are not there while the profile, the hosting, the connections or the settings are
+   * open, so for a tab the link that closes such a page is pressed first.
+   */
   async press(label: string, scope = "document"): Promise<void> {
+    if (scope === "document" && TABS.includes(label)) {
+      const close = await this.eval<string | null>(`${CLOSE}?.innerText ?? null`);
+      if (close !== null) {
+        await this.click(CLOSE, `the link ${js(close)}`);
+        await this.until(`!${CLOSE}`, "the tabs again");
+      }
+    }
     const button = `[...((${scope})?.querySelectorAll("button, a") ?? [])].find((b) => [b.innerText.replace(/\\s*, new$/, "").trim(), b.ariaLabel].includes(${js(label)}) && !b.disabled && b.ariaDisabled !== "true" && b.checkVisibility())`;
     await this.click(button, `the button ${js(label)}`);
   }
@@ -444,17 +461,23 @@ class Page {
     );
   }
 
-  /** Presses your name at the top of the page. */
-  openProfile = () => this.click(`document.querySelector('a[href="#/profile"]')`, "the link to the profile");
+  /** Presses the gear at the top of the page, and then `name` in the menu that it opens. */
+  async openFromGear(name: string): Promise<void> {
+    await this.press("Profile, hosting and settings");
+    await this.press(name);
+  }
 
-  /** The line that "Copy my connection info" copies. */
+  openProfile = () => this.openFromGear("Profile");
+
+  /** The line that "Copy connection string" copies, under your name at the top of the page. */
   async share(): Promise<Share> {
     await this.look();
-    await this.openProfile();
-    await this.press("Copy my connection info");
+    await this.click(YOUR_NAME, "your name");
+    await this.press("Copy connection string");
     await this.sees("Copied.");
     const line = await this.eval<string>("navigator.clipboard.readText()");
-    await this.press("Posts");
+    // Pressing it again closes what it opened.
+    await this.click(YOUR_NAME, "your name");
     const m = /^connection: key=(\S+) type=pull location=(\S+) handle=(\S+)$/.exec(line);
     if (m === null) throw new Error(`${this.name}: not a connection line: ${line}`);
     return { line, key: m[1]!, location: m[2]!, handle: m[3]! };
@@ -700,7 +723,7 @@ async function laterScenarios(
   await brian.profileOut();
   check(
     "8 the top of Brian's page has the new handle",
-    await brian.eval<boolean>(String.raw`/^brianK\s/.test(document.querySelector('a[href="#/profile"]').innerText)`),
+    await brian.eval<boolean>(String.raw`/^brianK\s/.test(${YOUR_NAME}.innerText)`),
   );
   await brian.press("Posts");
   // Each by the name it has in their own list, which Brian cannot change.
@@ -1079,7 +1102,7 @@ async function laterScenarios(
   await phil.press("Publish");
   await phil.sees("Everything is published");
   check("22 nothing is asked after that", await phil.eval<boolean>(`${DIALOG} === null`));
-  await phil.press("Settings");
+  await phil.openFromGear("Settings");
   await phil.click(option(ASK_PUBLIC), "the box that asks again");
   await phil.press("Close settings");
   await phil.press("Posts");
@@ -1099,7 +1122,7 @@ async function laterScenarios(
   const background = "getComputedStyle(document.documentElement).backgroundColor";
   const others = async () => [await phil.eval<string>(background), await facet.eval<string>(background)].join();
   const othersBefore = await others();
-  await brian.press("Settings");
+  await brian.openFromGear("Settings");
   await brian.click(option("Light"), "the light look");
   const light = await brian.eval<string>(background);
   await brian.click(option("Dark"), "the dark look");
@@ -1196,7 +1219,7 @@ async function laterScenarios(
   );
 
   await scenario(25, "Brian writes to both, and keeps a note");
-  await brian.press("Settings");
+  await brian.openFromGear("Settings");
   await brian.click(option(ASK_PUBLIC), "the box that stops the question about public posts");
   await brian.press("Close settings");
   await brian.press("Posts");
@@ -1229,7 +1252,7 @@ async function laterScenarios(
   for (const p of [phil, facet]) {
     check(`25 ${p.name} does not see Brian's note`, !(await p.feed()).includes("a note to myself"));
   }
-  await brian.press("Settings");
+  await brian.openFromGear("Settings");
   await brian.click(option(ASK_PUBLIC), "the box that asks about public posts again");
   await brian.press("Close settings");
   await brian.press("Posts");
@@ -2348,7 +2371,7 @@ async function markScenario(facet: Page, brian: Page): Promise<void> {
     "52 the mark stays away after a reload, and after a fetch that brings nothing",
     (await facet.eval<string>(marked)) === "",
   );
-  await facet.press("Settings");
+  await facet.openFromGear("Settings");
   await facet.until(
     `${option("Alert me when a message, a reply or an invitation arrives while the app is in the background")}?.checked === false`,
     "the choice of alerts, with no tick",
@@ -2362,7 +2385,7 @@ async function memoryScenario(facet: Page, setUpAgain: () => Promise<Page>): Pro
   const background = "getComputedStyle(document.documentElement).backgroundColor";
   const PICKER = `[...document.querySelectorAll("select")].find((s) => s.labels[0].innerText.startsWith("Light theme"))`;
   const NOT_READING = `[...document.querySelectorAll("section")].findLast((s) => s.innerText.startsWith("Not reading"))`;
-  await facet.press("Settings");
+  await facet.openFromGear("Settings");
   await facet.click(option("Light"), "the light look");
   await facet.click(`document.querySelector("main:not([hidden]) details summary")`, "More themes");
   await facet.until(`${PICKER}?.checkVisibility()`, "the light themes");
@@ -2472,7 +2495,7 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
   await brian.fetchAll();
   await brian.feedHas("who has butter?");
 
-  await brian.press("Settings");
+  await brian.openFromGear("Settings");
   await brian.click(option("At once"), "the choice to publish at once");
   await brian.until(`${DIALOG}?.innerText.includes("You will not be asked again.")`, "what it means");
   await brian.press("Publish at once from now on", DIALOG);
@@ -2495,7 +2518,7 @@ async function atOnceScenario(brian: Page, phil: Page): Promise<void> {
   await phil.feedHas("I have butter");
   check("34 Phil sees it", true);
 
-  await brian.press("Settings");
+  await brian.openFromGear("Settings");
   await brian.click(option("When I press Publish"), "the choice to publish on demand");
   await brian.until(`${option("When I press Publish")}?.checked === true`, "on demand to be chosen");
   await brian.until(`document.body.innerText.includes("Published your choice")`, "the choice to be published");

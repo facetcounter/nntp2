@@ -256,7 +256,7 @@ test("the link beside a publish that failed runs the test once, and again when i
   expect(await screen.findByText("Nothing stops a publish now.")).toBeDefined();
   expect(document.activeElement).toBe(screen.getByRole("group", { name: "Test of where you publish" }));
   expect(api.testPlace).toHaveBeenCalledOnce();
-  expect(location.hash).toBe(PAGES.profile);
+  expect(location.hash).toBe(PAGES.hosting);
 
   await user.click(button("Test again"));
   expect(api.testPlace).toHaveBeenCalledTimes(2);
@@ -264,7 +264,7 @@ test("the link beside a publish that failed runs the test once, and again when i
     location.hash = TEST_PLACE;
   });
   await waitFor(() => expect(api.testPlace).toHaveBeenCalledTimes(3));
-  await waitFor(() => expect(location.hash).toBe(PAGES.profile));
+  await waitFor(() => expect(location.hash).toBe(PAGES.hosting));
   await user.click(button("Close"));
   expect(document.activeElement, "it stays closed").toBe(button("Test"));
 });

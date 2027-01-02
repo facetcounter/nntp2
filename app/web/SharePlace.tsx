@@ -30,13 +30,13 @@ export function SharePlace({ host, shell }: { host: GuestHostName; shell: Shell 
     return (
       <Actions>
         <Act ref={opener} onClick={() => setOpen(true)}>
-          Share your place
+          Set up content hosting for guests
         </Act>
       </Actions>
     );
   }
   return (
-    <div ref={box} role="group" aria-label="Share your place" tabIndex={-1}>
+    <div ref={box} role="group" aria-label="Content hosting for guests" tabIndex={-1}>
       <SharePanel host={host} shell={shell} onClose={() => setOpen(false)} />
     </div>
   );
@@ -52,7 +52,7 @@ function SharePanel({ host, shell, onClose }: { host: GuestHostName; shell: Shel
   const stage = byHand ? "by hand" : found === undefined ? "sign in" : `guests ${code?.folder} ${renews}`;
   useFocusAfter(stage, () => moveFocus(null, heading.current));
   return (
-    <Section label="Share your place" level={3} heading={heading}>
+    <Section label="Content hosting for guests" level={3} heading={heading}>
       <WhatYouTakeOn />
       <Notice>{found !== undefined && !byHand && `You are signed in to ${found.who}.`}</Notice>
       {byHand ? (
