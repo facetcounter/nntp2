@@ -23,13 +23,16 @@ import { Branch, PublishBar } from "./Publish.tsx";
 import { PullToFetch } from "./PullToFetch.tsx";
 import { useFeed, useGroups, useStatus } from "./queries.ts";
 import { SearchBox, SearchPage } from "./Search.tsx";
-import { CloseSettings, Tabs } from "./Tabs.tsx";
+import { ClosePage, Tabs } from "./Tabs.tsx";
+import { YourMenu } from "./YourMenu.tsx";
+import { Hosting } from "./Hosting.tsx";
 import { TagPage } from "./TagPage.tsx";
 import { TagsPage } from "./TagsPage.tsx";
 import { Update } from "./Update.tsx";
 import { useAlerts } from "./useAlerts.ts";
 import { useConnectionFilter } from "./useConnectionFilter.ts";
 import {
+  isAside,
   PAGES,
   useEventTag,
   useGhostsPage,
@@ -48,18 +51,7 @@ import { useTheme } from "./useTheme.ts";
 import { useVisited } from "./useVisited.ts";
 import { ErrorText } from "./ui/ErrorText.tsx";
 import { Meta } from "./ui/Meta.tsx";
-import { PublicKey } from "./ui/PublicKey.tsx";
 import { Section } from "./ui/Section.tsx";
-
-/** The gear that opens "Settings". The link names it, so this is hidden from a screen reader. */
-function GearIcon() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-      <circle cx="8" cy="8" r="3.6" />
-      <path d="M8 1v2.4M8 12.6V15M1 8h2.4M12.6 8H15M3.05 3.05l1.7 1.7M11.25 11.25l1.7 1.7M3.05 12.95l1.7-1.7M11.25 4.75l1.7-1.7" />
-    </svg>
-  );
-}
 
 export function App() {
   const { data: status, error } = useStatus();
@@ -109,22 +101,7 @@ export function App() {
               Tags
             </a>
           )}
-          <div className="yours">
-            {ready && (
-              <a href={PAGES.profile} aria-current={page === "profile" ? "page" : undefined}>
-                {status.profile!.handle ?? "(no handle)"} <PublicKey id={status.profile!.publicKey} />
-              </a>
-            )}
-            <a
-              className="settings"
-              href={PAGES.preferences}
-              aria-label="Settings"
-              title="Settings"
-              aria-current={page === "preferences" ? "page" : undefined}
-            >
-              <GearIcon />
-            </a>
-          </div>
+          <YourMenu status={status} page={page} />
         </header>
       </div>
       <MemoryQuestion />
@@ -207,7 +184,7 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
       <div className="column">
         <div className="bar" ref={useHeight("--bar")}>
           <PublishBar />
-          {page === "preferences" ? <CloseSettings /> : <Tabs page={page} />}
+          {isAside(page) ? <ClosePage page={page} /> : <Tabs page={page} />}
         </div>
         {/* Hidden and not taken out, so that a post being written is still there after a look at another page. */}
         <main hidden={page !== "feed"} tabIndex={-1}>
@@ -295,6 +272,12 @@ function Ready({ status, error, place }: { status: Status; error: Error | null; 
           <main tabIndex={-1}>
             <ErrorText error={error} />
             <Profile status={status} />
+          </main>
+        )}
+        {page === "hosting" && (
+          <main tabIndex={-1}>
+            <ErrorText error={error} />
+            <Hosting status={status} />
           </main>
         )}
         {page === "preferences" && (

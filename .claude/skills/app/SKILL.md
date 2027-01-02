@@ -290,7 +290,7 @@ does is in "The local app" in the [README](../../../README.md).
    connection, link to `testConnection` in `app/web/usePage.ts`, which opens
    the page of connections and tests it. For an address that is no connection
    yet, put `Troubleshoot` beside it. For the user's own place, link to
-   `TEST_PLACE`, which opens the profile page and tests it: `help` in the words
+   `TEST_PLACE`, which opens the page of hosting and tests it: `help` in the words
    of a change puts such a link beside its failure in `Operations`. All of them
    show `Checks` from `app/web/Troubleshoot.tsx`.
 25. Keep the page of connections, `app/web/ConnectionsPage.tsx`, about other

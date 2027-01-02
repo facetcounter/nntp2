@@ -457,7 +457,7 @@ describe("your profile", () => {
 
   test("your connection info is copied as a connection line", async () => {
     const { user } = draw();
-    await user.click(screen.getByRole("button", { name: "Copy my connection info" }));
+    await user.click(screen.getByRole("button", { name: "Copy connection string" }));
     expect(await screen.findByText(/^Copied\./)).toBeDefined();
     expect(await navigator.clipboard.readText()).toBe(LINE);
   });
@@ -465,7 +465,7 @@ describe("your profile", () => {
   test("the line is shown when the browser does not allow the copy", async () => {
     const { user } = draw();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("not allowed"));
-    await user.click(screen.getByRole("button", { name: "Copy my connection info" }));
+    await user.click(screen.getByRole("button", { name: "Copy connection string" }));
     expect(await screen.findByText(LINE)).toBeDefined();
     expect(screen.queryByText(/^Copied\./)).toBeNull();
   });
@@ -474,7 +474,7 @@ describe("your profile", () => {
     const { stage, publishes, privateImageBytes, meDir, keyFile, shell, profile } = status();
     serve();
     show(<Profile status={{ stage, publishes, privateImageBytes, meDir, keyFile, shell, profile: profile! }} />);
-    expect(screen.queryByRole("button", { name: "Copy my connection info" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy connection string" })).toBeNull();
     expect(screen.getByText(/so no one can add you as a connection yet/)).toBeDefined();
   });
 
@@ -495,7 +495,7 @@ describe("your profile", () => {
         }}
       />,
     );
-    expect(screen.queryByRole("button", { name: "Copy my connection info" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy connection string" })).toBeNull();
     expect(screen.getByText(/^No one can add you as a connection yet\. People read you over HTTPS/)).toBeDefined();
     expect(container.querySelector("pre")!.textContent).toBe(
       "cd /home/facet/nntp2/me &&\ngit remote set-url --push origin git@gitlab.com:a/b.git &&\n" +

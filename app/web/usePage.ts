@@ -15,6 +15,7 @@ export type Page =
   | "feed"
   | "votes"
   | "profile"
+  | "hosting"
   | "preferences"
   | "messages"
   | "photos"
@@ -32,6 +33,7 @@ export const PAGES: Readonly<Record<Exclude<Page, "ghosts" | "tag" | "search" | 
   feed: "#/",
   votes: "#/votes",
   profile: "#/profile",
+  hosting: "#/hosting",
   preferences: "#/preferences",
   messages: "#/messages",
   photos: "#/photos",
@@ -50,8 +52,8 @@ export const testConnection = (publicKey: string): string => `${PAGES.connection
 /** The address that opens the page of connections at one of them, by its public key, and does nothing else. */
 export const seeConnection = (publicKey: string): string => `${testConnection(publicKey)}/see`;
 
-/** The address that opens the profile page and tests where the user publishes. */
-export const TEST_PLACE = `${PAGES.profile}/test`;
+/** The address that opens the page of hosting and tests where the user publishes. */
+export const TEST_PLACE = `${PAGES.hosting}/test`;
 
 const ASKED = /^#\/connections\/(add|[0-9a-f]{64}(?:\/see)?)$/;
 
@@ -168,16 +170,25 @@ function wordsOf(hash: string): string | undefined {
  */
 const watching = new Set<() => void>();
 window.addEventListener("hashchange", () => {
-  noteBeforeSettings();
+  noteBeforeAside();
   for (const changed of watching) changed();
 });
 
-/** The last address that was not the settings, for the link that closes them. The feed, when they were opened first. */
-let beforeSettings = PAGES.feed;
-function noteBeforeSettings(): void {
-  if (location.hash !== PAGES.preferences) beforeSettings = location.hash || PAGES.feed;
+/**
+ * The pages about the user and the app, which the menu under the gear and the link over the connections open. They
+ * are not among the tabs, so each has a link that closes it in their place.
+ */
+export const ASIDE = ["profile", "hosting", "connections", "preferences"] as const;
+export type Aside = (typeof ASIDE)[number];
+
+/** Whether `page` is one of those. */
+export const isAside = (page: Page): page is Aside => (ASIDE as readonly Page[]).includes(page);
+
+/** The last address that was none of those, for the link that closes them. The feed, when one was opened first. */
+let beforeAside = PAGES.feed;
+function noteBeforeAside(): void {
+  if (!isAside(pageOf(location.hash))) beforeAside = location.hash || PAGES.feed;
 }
-noteBeforeSettings();
 
 function watch(changed: () => void): () => void {
   watching.add(changed);
@@ -186,8 +197,8 @@ function watch(changed: () => void): () => void {
 
 const useHash = (): string => useSyncExternalStore(watch, () => location.hash);
 
-export function usePage(): Page {
-  const hash = useHash();
+/** The page that `hash` is the address of. */
+function pageOf(hash: string): Page {
   if (GHOSTS.test(hash)) return "ghosts";
   if (GROUP.test(hash) || ABOUT.test(hash)) return "messages";
   if (tagOf(hash) !== undefined) return "tag";
@@ -197,13 +208,16 @@ export function usePage(): Page {
   if (wordsOf(hash) !== undefined) return "search";
   if (ITEM.test(hash)) return "item";
   if (ASKED.test(hash)) return "connections";
-  if (hash === TEST_PLACE) return "profile";
+  if (hash === TEST_PLACE) return "hosting";
   // Anything else is the feed.
   return (Object.keys(PAGES) as (keyof typeof PAGES)[]).find((page) => PAGES[page] === hash) ?? "feed";
 }
+noteBeforeAside();
 
-/** The address that was open before the settings, which closing them goes back to. */
-export const useBeforeSettings = (): string => useSyncExternalStore(watch, () => beforeSettings);
+export const usePage = (): Page => pageOf(useHash());
+
+/** The address that was open before the profile, the hosting, the connections or the settings, which closing them goes back to. */
+export const useBeforeAside = (): string => useSyncExternalStore(watch, () => beforeAside);
 
 /** Whose ghosts the page is about, and which one the link was to. Undefined on any other page. */
 export function useGhostsPage(): { readonly connection: string; readonly ghost?: string } | undefined {
@@ -259,12 +273,12 @@ export function takeAsked(asked: string): boolean {
   return true;
 }
 
-/** Whether the link to the profile page asked for a test of where the user publishes. */
+/** Whether the link to the page of hosting asked for a test of where the user publishes. */
 export const useAskedToTestPlace = (): boolean => useHash() === TEST_PLACE;
 
 /** Takes that out of the address, as `takeAsked` does, and returns whether it was still there. */
 export function takeTestPlace(): boolean {
   if (location.hash !== TEST_PLACE) return false;
-  location.replace(PAGES.profile);
+  location.replace(PAGES.hosting);
   return true;
 }

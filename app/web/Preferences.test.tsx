@@ -22,9 +22,13 @@ test("the question that was turned off when publishing is turned on again here",
   expect(screen.getByText(/You can turn this back on under "Settings"/)).toBeDefined();
   await user.click(screen.getByRole("button", { name: "Publish now" }));
 
+  await user.click(screen.getByRole("button", { name: "Profile, hosting and settings" }));
   await user.click(link("Settings"));
   expect((await screen.findByRole("heading", { name: "Publishing" })).tagName).toBe("H3");
-  expect(link("Settings").getAttribute("aria-current")).toBe("page");
+  expect(
+    screen.getByRole("button", { name: "Profile, hosting and settings" }).dataset["open"],
+    "a line is under the gear",
+  ).toBe("true");
   expect(asks().checked).toBe(false);
   await user.click(asks());
   expect(asks().checked).toBe(true);
@@ -83,6 +87,7 @@ test("a post being written is still there after a look at the page, and closing 
   serve();
   const { user } = show(<App />);
   await user.type(await screen.findByRole("textbox", { name: "Post" }), "Half a thou");
+  await user.click(screen.getByRole("button", { name: "Profile, hosting and settings" }));
   await user.click(link("Settings"));
   await screen.findByRole("heading", { name: "Settings" });
   expect(screen.queryByRole("textbox", { name: "Post" })).toBeNull();

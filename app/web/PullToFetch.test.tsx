@@ -88,6 +88,7 @@ test("a no that is kept makes a pull do nothing, and Settings shows it and chang
   expect(question()).toBeNull();
   expect(fetches()).toBe(0);
 
+  await user.click(screen.getByRole("button", { name: "Profile, hosting and settings" }));
   await user.click(screen.getByRole("link", { name: "Settings" }));
   await screen.findByRole("heading", { name: "Questions" });
   expect(choice("Do nothing").checked).toBe(true);

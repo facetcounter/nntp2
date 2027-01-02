@@ -20,7 +20,6 @@ import {
   useSetProfile,
   useStatus,
 } from "./queries.ts";
-import { Place } from "./Place.tsx";
 import { SftpPlace } from "./SftpPlace.tsx";
 import { SitePlace } from "./SitePlace.tsx";
 import { CodePlace } from "./CodePlace.tsx";
@@ -83,7 +82,6 @@ export function Profile({ status }: { status: You }) {
           </>
         )}
       </Section>
-      <Place status={status} />
     </>
   );
 }
@@ -134,32 +132,27 @@ function OtherProfiles({ status }: { status: You }) {
  * A button that copies the `connection` line for you, as it will stand in the
  * profile of someone who adds you.
  */
-function CopyMyInfo({ status }: { status: You }) {
-  const { location, unreadableOrigin } = status;
+/** The `connection` line that lets someone add the user. Empty when nobody can be told where to read them. */
+export function connectionLineOf(status: You): string {
+  const { location } = status;
   const { publicKey, handle } = status.profile!;
-  const line =
-    location === undefined
-      ? ""
-      : formatConnectionLine({
-          publicKey,
-          type: "pull",
-          location,
-          ...(handle === undefined ? {} : { handle }),
-          others: [],
-        });
+  return location === undefined
+    ? ""
+    : formatConnectionLine({
+        publicKey,
+        type: "pull",
+        location,
+        ...(handle === undefined ? {} : { handle }),
+        others: [],
+      });
+}
+
+/** The button that copies that line, and what it says afterwards. */
+export function CopyLine({ line }: { line: string }) {
   const { result, copy } = useCopy(line);
-  if (unreadableOrigin !== undefined)
-    return <NoPublicAddress meDir={status.meDir} origin={unreadableOrigin} shell={status.shell} />;
-  if (location === undefined) {
-    return (
-      <Hint>
-        Your content repository has no <code>origin</code>, so no one can add you as a connection yet.
-      </Hint>
-    );
-  }
   return (
     <Actions>
-      <Act onClick={copy}>Copy my connection info</Act>
+      <Act onClick={copy}>Copy connection string</Act>
       <Notice kind={result === "failed" ? "failed" : "done"}>
         {result === "copied" &&
           'Copied. Send it to someone who wants to read you. They paste it into "Add connection" in their app.'}
@@ -172,6 +165,20 @@ function CopyMyInfo({ status }: { status: You }) {
       </Notice>
     </Actions>
   );
+}
+
+function CopyMyInfo({ status }: { status: You }) {
+  const { location, unreadableOrigin } = status;
+  if (unreadableOrigin !== undefined)
+    return <NoPublicAddress meDir={status.meDir} origin={unreadableOrigin} shell={status.shell} />;
+  if (location === undefined) {
+    return (
+      <Hint>
+        Your content repository has no <code>origin</code>, so no one can add you as a connection yet.
+      </Hint>
+    );
+  }
+  return <CopyLine line={connectionLineOf(status)} />;
 }
 
 /** Stands in for your connection info when nobody can be told where to read you, with the commands that put it right. */

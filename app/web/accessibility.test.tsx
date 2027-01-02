@@ -197,7 +197,7 @@ test("a code for a place, when setting up, and a new one with the question befor
   await expectAccessible(first.container);
   first.unmount();
 
-  history.replaceState(null, "", `/${PAGES.profile}`);
+  history.replaceState(null, "", `/${PAGES.hosting}`);
   const destination = { name: "x", publishesWith: "an upload", signIn: "key", signsInWith: "a key" } as const;
   serve({ status: status({ destination: { ...destination, sharedBy: "" } }) });
   const { user, container } = show(<App />);
@@ -212,7 +212,7 @@ test("a code for a place, when setting up, and a new one with the question befor
 });
 
 test("sharing a place: the sign-in, a new code, the guests, the question before a removal, and the commands", async () => {
-  history.replaceState(null, "", `/${PAGES.profile}`);
+  history.replaceState(null, "", `/${PAGES.hosting}`);
   const destination = { name: "x", publishesWith: "an upload", signIn: "key", signsInWith: "a key" } as const;
   serve({ status: status({ destination: { ...destination, shareableAt: "aws" } }) });
   const folder = "0123456789abcdef";
@@ -228,7 +228,7 @@ test("sharing a place: the sign-in, a new code, the guests, the question before 
   vi.mocked(api.removeGuest).mockResolvedValue({ question: "Go on?" });
   vi.mocked(api.createGuestLines).mockResolvedValue({ folder, commands: ["aws iam create-user"] });
   const { user, container } = show(<App />);
-  await user.click(await screen.findByRole("button", { name: "Share your place" }));
+  await user.click(await screen.findByRole("button", { name: "Set up content hosting for guests" }));
   await expectAccessible(container);
   await user.click(press("Show me the commands instead"));
   await expectAccessible(container);
@@ -535,7 +535,7 @@ test("someone who moved: the line over the feed, their row, their details and th
 
 test("moving your own repository: the form, the move that goes on, and a post about it", async () => {
   const { user, container, unmount } = await open();
-  location.hash = PAGES.profile;
+  location.hash = PAGES.hosting;
   await user.click(await screen.findByText("Move to another place"));
   await expectAccessible(container);
   unmount();
@@ -848,4 +848,17 @@ test("the question before a private memory that does not open is replaced", asyn
   await user.click(screen.getByRole("radio", { name: "Light" }));
   await screen.findByRole("dialog", { name: "Replace your private memory?" });
   await expectAccessible(baseElement);
+});
+
+test("the menus of the header, each open, and the page of hosting under the link that closes it", async () => {
+  const { user, container } = await open();
+  await user.click(screen.getByRole("button", { name: /^facetcounter-test/ }));
+  await screen.findByRole("button", { name: "Copy connection string" });
+  await expectAccessible(container);
+  await user.click(screen.getByRole("button", { name: "Profile, hosting and settings" }));
+  await expectAccessible(container);
+  await user.click(await screen.findByRole("link", { name: "Hosting and connecting" }));
+  await screen.findByRole("link", { name: "Close hosting and connecting" });
+  await screen.findByRole("heading", { name: "Where you publish" });
+  await expectAccessible(container);
 });
