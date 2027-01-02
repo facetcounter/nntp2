@@ -1,13 +1,15 @@
 /** The page of messages: your groups, and beside them the one that is open, or a new message. */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { GROUP_NOTE, groupLabel, PRIVATE_WARNING } from "../../src/privacy.ts";
-import type { GroupView } from "../types.ts";
+import type { GroupView, ItemView } from "../types.ts";
 import { content, moveFocus } from "./focus.ts";
 import { Group } from "./Group.tsx";
 import { People } from "./GroupTitle.tsx";
+import { LinkFinder, LinkHint } from "./LinkFinder.tsx";
 import { useAtOnce, useFeed, useGroups } from "./queries.ts";
 import { ChoosePeople } from "./Readers.tsx";
 import { sameItem } from "./itemKey.ts";
+import { linkTo, privateWords, useLinkFinder } from "./useLinkFinder.ts";
 import { groupOf, useNewMessage } from "./useNewMessage.ts";
 import { groupPage, PAGES, takeAbout, useAskedAbout, useOpenItem } from "./usePage.ts";
 import { type Start, useStart } from "./useStart.ts";
@@ -69,7 +71,7 @@ export function Messages({ open, shown }: { open: string | undefined; shown: boo
 
 /**
  * What "Message" on an offer or an event asked for, which is in the address: the
- * chat with its author, with words about it in the box. Waits for the groups and
+ * chat with its author, with a link to it in the box. Waits for the groups and
  * the feed, takes it out of the address, and opens the chat, or a new
  * message to the author when there is none. It writes nothing.
  */
@@ -87,8 +89,13 @@ function useAsked(): Start | undefined {
     if (ready !== undefined && data !== undefined && feed !== undefined) {
       const [to] = ready.split("/") as [string];
       const group = groupOf(data.groups, [to])?.id;
-      const title = [...feed.offers, ...feed.events].find(({ item }) => sameItem(item.key, ready))?.item.title;
-      const words = title === undefined ? "" : `About “${title}”: `;
+      const isIt = ({ item }: { item: ItemView }) => sameItem(item.key, ready);
+      const event = feed.events.find(isIt)?.item;
+      const item = event ?? feed.offers.find(isIt)?.item;
+      // The user can choose other people for the message, who were not invited and would read a title.
+      const called = item?.private ? privateWords(event === undefined ? "offer" : "event", item) : item?.title;
+      // In a paragraph of its own it shows as a card.
+      const words = called === undefined ? "" : `${linkTo(ready, called)}\n\n`;
       setStart({ to, words, ...(group === undefined ? {} : { group }) });
     }
   }
@@ -145,6 +152,8 @@ function NewMessage({ start, shown }: { start: Start | undefined; shown: boolean
   const atOnce = useAtOnce();
   const { people, toggle, text, setText, known, error, saving, canSend, send, begin, kept } = useNewMessage();
   const box = useStart(start?.group === undefined ? start : undefined, shown, begin);
+  const finder = useLinkFinder({ box, text, setText, isPrivate: true });
+  const hint = useId();
   const button = useRef<HTMLButtonElement>(null);
   // Once it is sent there is nothing to send, so the button that had the focus is disabled.
   useLayoutEffect(() => {
@@ -185,12 +194,14 @@ function NewMessage({ start, shown }: { start: Start | undefined; shown: boolean
         <textarea
           ref={box}
           aria-label="New message"
+          aria-describedby={hint}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={finder.typed}
           readOnly={saving}
           rows={3}
           placeholder="Write a message. Markdown works."
         />
+        <LinkHint id={hint} />
         <Status kind="waits">{PRIVATE_WARNING}</Status>
         <Hint>{GROUP_NOTE}</Hint>
         <ErrorText error={error} />
@@ -198,6 +209,7 @@ function NewMessage({ start, shown }: { start: Start | undefined; shown: boolean
           <Button ref={button} type="submit" busy={saving} waiting="Saving…" disabled={!canSend}>
             Send
           </Button>
+          <LinkFinder finder={finder} disabled={saving} />
           <Hint>
             {atOnce
               ? "Signed, saved and published at once."

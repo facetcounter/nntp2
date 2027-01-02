@@ -9,7 +9,7 @@ import type { Signed } from "../views.ts";
 import { isEventIn } from "./event.ts";
 import { feedOf, inFeed } from "./feed.ts";
 import { refField, textField } from "./input.ts";
-import { notesOf, refuseLinks, responseOf, sameReaders } from "./readers.ts";
+import { refuseLinks, responseOf, sameReaders, withNotes } from "./readers.ts";
 import { defineVerb, type Paths, publishedUser } from "./verb.ts";
 
 /**
@@ -42,7 +42,7 @@ export const replyCreate = defineVerb<{ ref: Ref; text: string }, Signed>({
   async run(paths, { ref, text }) {
     const user = await publishedUser(paths);
     const who = await sameReaders(paths, user, ref);
-    await refuseLinks(paths, user, text, who.readers !== undefined);
+    const unopened = await refuseLinks(paths, user, text, who.readers);
     const body = new TextEncoder().encode(text);
     const thread = who.readers === undefined ? await threadUnder(paths, ref) : undefined;
     const key = await writeOwnItem(paths.meDir, user.identity, {
@@ -52,6 +52,6 @@ export const replyCreate = defineVerb<{ ref: Ref; text: string }, Signed>({
       body,
       ...responseOf(who),
     });
-    return { key: formatRef(key), feed: await feedOf(paths), ...notesOf(who) };
+    return { key: formatRef(key), feed: await feedOf(paths), ...withNotes(...who.notes, ...unopened) };
   },
 });

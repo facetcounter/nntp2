@@ -85,7 +85,9 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     Escape: the focus is in the box, after the two brackets. Type `[[` again on
     another line, and choose one with Enter: the focus is back in the box, with
     the words of the link selected. Do it once more from "Link to an item", in
-    the box for a reply, and in the box that "Edit" opens. Then press the link and the card in what you posted.
+    the box for a reply, in the box for a message, and in the box that "Edit" opens. Then press the link and the
+    card in what you posted. In a chat, link to a private post of yours that the other
+    person cannot open: the foot of the left column says so, and it is read out.
 25. Press "Offers". Choose a kind with the arrow keys and press "Offer" with
     words and no title: the title is said to be missing, beside its box. Write
     a title, choose a last day, and offer it. Find the offer, go to

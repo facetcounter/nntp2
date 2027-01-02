@@ -115,7 +115,7 @@ function ReplyForm({
   ReturnType<typeof useRespond>,
   "box" | "text" | "setText" | "saving" | "canSend" | "send" | "cancel"
 >) {
-  const finder = useLinkFinder({ box, text, setText, offered: isPrivate === undefined });
+  const finder = useLinkFinder({ box, text, setText, isPrivate: isPrivate !== undefined });
   const hint = useId();
   return (
     <form
@@ -129,7 +129,7 @@ function ReplyForm({
       <textarea
         ref={box}
         aria-label="Reply"
-        aria-describedby={finder.offered ? hint : undefined}
+        aria-describedby={hint}
         value={text}
         onChange={finder.typed}
         readOnly={saving}
@@ -137,7 +137,7 @@ function ReplyForm({
         placeholder="Write a reply"
         required
       />
-      <LinkHint finder={finder} id={hint} />
+      <LinkHint id={hint} />
       <SameReaders of={isPrivate} what="reply" />
       <Actions>
         <Button type="submit" busy={saving} waiting="Saving…" disabled={!canSend}>

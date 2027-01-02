@@ -1,5 +1,5 @@
 /** Groups: the people that messages are sent to, and reading what they wrote. See "Messages" in docs/format.md. */
-import { type Circle, groupViews, peopleOf, pullMembers } from "../groups.ts";
+import { type Circle, peopleOf, pullMembers } from "../groups.ts";
 import { PUBLIC_KEY } from "../keys.ts";
 import { groupId, groupTitleProblem, type Group } from "../message.ts";
 import { votersToRead } from "../motions.ts";
@@ -11,7 +11,7 @@ import { formatRef } from "../ref.ts";
 import { MAX_READERS, MemoryFull } from "../seal.ts";
 import type { ChosenGroups, Groups, TitledGroup } from "../views.ts";
 import { envelopeOf } from "./envelope.ts";
-import { circleWith, readLibrary } from "./feed.ts";
+import { circleWith, groupsIn, readLibrary } from "./feed.ts";
 import { field, nothing, onlyFields, stringField } from "./input.ts";
 import { ownKeyNotes } from "./readers.ts";
 import { defineVerb, identityOf, NotFound, type Paths, publishedUser, Refused, refusing } from "./verb.ts";
@@ -21,7 +21,10 @@ export async function circleOf(paths: Paths): Promise<Circle> {
   return circleWith(paths, await readLibrary(paths));
 }
 
-export const groupsNow = async (paths: Paths): Promise<Groups> => ({ groups: groupViews(await circleOf(paths)) });
+export async function groupsNow(paths: Paths): Promise<Groups> {
+  const library = await readLibrary(paths);
+  return { groups: groupsIn(paths, library, await circleWith(paths, library)) };
+}
 
 /** The `with` of a group or a private event: everyone in it but the user, each by a name or a public key. */
 export function withField(given: unknown, what: "group" | "event" = "group"): string[] {

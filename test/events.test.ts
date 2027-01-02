@@ -445,7 +445,7 @@ test("cancelling keeps the images of an event, and an event cannot link to somet
   const link = `[that](nntp2:${contentOf(secret.key)})`;
   await assert.rejects(
     run(eventCreate, paths, { title: "B", when: WHEN, text: link }),
-    wrong(/cannot be to something private/),
+    wrong(/public cannot have a link to something private/),
   );
   assert.deepEqual(tree(user.me), before);
 });

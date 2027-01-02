@@ -544,10 +544,6 @@ test("event create --with is refused for whoever cannot be invited, and works fo
   await refused(create(tester, ["nobody"]), /no connection called nobody/);
   await refused(create(tester, [tester.key]), /leave yourself out/);
   await refused(create(tester, ["brianKantor"], { offer: "a".repeat(32) }), /an event of an offer is public/);
-  await refused(
-    create(tester, ["brianKantor"], { text: `[A loaf](nntp2:${phil.key}/${"a".repeat(32)})` }),
-    /cannot have a link/,
-  );
   assert.deepEqual(fs.readdirSync(path.join(tester.paths.meDir, tester.key)), before, "nothing was signed");
 
   // Brian and Phil are in a group of three that has a stranger for each. The same people cannot be invited.
@@ -737,8 +733,9 @@ test("one fetch reads no more people than the limit: groups first, then events, 
   );
   await pullMembers(crowded, brian.membersDir);
   const left = /A fetch reads at most 100 people/;
+  const NO_LINKS = () => assert.fail("no message here has a link");
   const leftOut = (warnings: readonly string[]) => warnings.filter((w) => left.test(w)).length;
-  assert.equal(leftOut(groupViews(crowded)[0]!.warnings), 0, "the group is read first");
+  assert.equal(leftOut(groupViews(crowded, NO_LINKS)[0]!.warnings), 0, "the group is read first");
   assert.equal(leftOut(eventWarnings(crowded, crowded.events[0]!.id)), 1);
   assert.equal(leftOut(eventWarnings(crowded, crowded.events[1]!.id)), 1, "the later event is read last");
 });

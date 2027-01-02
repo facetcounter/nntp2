@@ -756,11 +756,12 @@ function sayGroup(group: GroupView): void {
   for (const p of group.people) say(`  ${p.publicKey}  ${personName(p)}`);
   for (const w of group.warnings) say(`  warning: ${w}`);
   const names = new Map(group.people.map((p) => [p.publicKey, personName(p)]));
-  for (const { key, author, mine, created, edited, text, groupTitle, partly, unpublished } of group.messages) {
+  for (const { key, author, mine, created, edited, text, links, groupTitle, partly, unpublished } of group.messages) {
     const marks = [edited ? "  (edited)" : "", unpublished === true ? "  (not published yet)" : ""].join("");
     say(`\n  ${mine ? "you" : names.get(author)}  ${created}  ${key}${marks}`);
     if (groupTitle !== undefined) say("  changed the group's title to:");
-    for (const line of clean(text.trimEnd()).split("\n")) {
+    const shown = links === undefined ? text : withReferences(text);
+    for (const line of clean(shown.trimEnd()).split("\n")) {
       for (const part of wrap(line, widthOf() - 4)) say(`  | ${part}`.trimEnd());
     }
     if (partly === true) say(`  ${PARTLY_NOTE}`);

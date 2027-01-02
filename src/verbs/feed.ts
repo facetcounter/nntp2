@@ -8,6 +8,7 @@ import {
   type FeedOptions,
   followerView,
   isInThread,
+  type LinkOf,
   linkViews,
   messagesWithTag,
   repliesUnder,
@@ -21,9 +22,10 @@ import { type Address, checksOf, fetchedOf, locationsOf, type Lookup, lookupsOf,
 import { addedByFetch, isRepository } from "../git.ts";
 import { type Circle, eventWarnings, groupViews, peopleOf, readCircle } from "../groups.ts";
 import { invitedStrangers } from "../invited.ts";
-import type { Item } from "../item.ts";
+import { isMarkdown, type Item } from "../item.ts";
 import { PUBLIC_KEY } from "../keys.ts";
 import { isEvent } from "../events.ts";
+import { linksIn } from "../links.ts";
 import { isMessage } from "../message.ts";
 import { connectionsCalled, dirName, type Profile } from "../profile.ts";
 import { formatRef, type Ref } from "../ref.ts";
@@ -33,7 +35,7 @@ import { type Encryption, encryptionOf } from "../seal.ts";
 import { isTag } from "../tags.ts";
 import { readProfiles, readTreesApart } from "../tree.ts";
 import { markedTexts } from "../trustmark.ts";
-import type { Feed, FollowerView, GhostCheck, GroupView, SearchResults, StandInView } from "../views.ts";
+import type { Feed, FollowerView, GhostCheck, GroupView, PersonView, SearchResults, StandInView } from "../views.ts";
 import { field, onlyFields, stringField } from "./input.ts";
 import { defineVerb, type Paths, readyUser, Refused } from "./verb.ts";
 
@@ -73,14 +75,51 @@ export async function readLibrary(paths: Paths): Promise<Library> {
   return { ...library, options: { ...library.options, linkOf: linksTo(paths, library) } };
 }
 
-/** What a link to an item names, for whoever has `items`, with what `item find` read since this process started. */
-export const linksTo = (paths: Paths, { items, sealed, profile, profiles, names, options: { connections } }: Library) =>
-  linkViews([...items, ...sealed], profile.publicKey, names, {
+/**
+ * What a link to an item names, for whoever has `items`, with what `item find`
+ * read since this process started. Without `circle`, a message by someone whom
+ * the user does not follow counts as not here.
+ */
+export function linksTo(
+  paths: Paths,
+  { items, sealed, profile, profiles, names, options: { connections } }: Library,
+  circle?: Circle,
+): LinkOf {
+  const messages = circle?.groups.flatMap((group) => group.messages.flatMap((m) => [m.earliest, m.latest])) ?? [];
+  const strangers = circle && strangersOfCircle(circle);
+  return linkViews([...items, ...messages, ...sealed], profile.publicKey, names, {
     connections,
     followed: (author) => followerOf(author, profiles.keys(), profiles, names),
     fetched: fetchedOf(paths.meDir),
     located: (author) => addressesOf(author, { profile, profiles }).length > 0,
+    ...(strangers === undefined ? {} : { strangers }),
+    ...(circle === undefined ? {} : { unseen: privateInCopies(circle) }),
   });
+}
+
+/** What is private in the copies of the people of `circle`, as `<public key>/<contentid>`, whether it opens or not. */
+const privateInCopies = ({ copies }: Circle): ReadonlySet<string> =>
+  new Set(
+    [...copies.values()]
+      .flatMap(({ items, sealed }) => [...sealed, ...items.filter((item) => item.to !== undefined)])
+      .map((item) => contentKey(item.key)),
+  );
+
+/** Everyone in a group or a private event of the user's, by public key. */
+const strangersOfCircle = (circle: Circle): ReadonlyMap<string, PersonView> =>
+  new Map(
+    peopleOf(circle, [...new Set([...circle.groups, ...circle.events].flatMap((of) => of.people))]).map((person) => [
+      person.publicKey,
+      person,
+    ]),
+  );
+
+/** What to show of each group of `circle`, which was read with `library`. */
+export const groupsIn = (paths: Paths, library: Library, circle: Circle): GroupView[] =>
+  groupViews(
+    circle,
+    linksTo(paths, { ...library, items: [...wholeLibrary(paths, library).items, ...circle.invitedItems] }, circle),
+  );
 
 /** Where the user says that `author` publishes, and then where each connection does, each address once. */
 export function addressesOf(author: string, { profile, profiles }: Pick<Library, "profile" | "profiles">): Address[] {
@@ -114,20 +153,31 @@ export async function circleWith(
   });
 }
 
+/** Whether something has a link to an item that is not in `items`. It can be a message, which is then in a copy for groups. */
+function linksElsewhere(items: readonly Item[]): boolean {
+  const links = items.flatMap((item) => (isMarkdown(item) ? linksIn(new TextDecoder().decode(item.body)) : []));
+  if (links.length === 0) return false;
+  const here = new Set(items.map((item) => contentKey(item.key)));
+  return links.some((link) => !here.has(contentKey(link)));
+}
+
 /**
  * What the copies of people whom the user does not follow add to the feed: the
  * answers and the replies of those invited to a private event, what to call
- * them, and the encryption key of each. Reads no copy when nothing private
- * needs one. No network.
+ * them, and the encryption key of each. `circle` is for what links name. Reads
+ * no copy when nothing private and no link needs one. No network.
  */
-async function invitedTo(paths: Paths, library: Library) {
+async function invitedTo(
+  paths: Paths,
+  library: Library,
+): Promise<{ items: readonly Item[]; options: FeedOptions; circle?: Circle }> {
   const { profile, items, options } = library;
   const isUnknown = (key: string) => key !== profile.publicKey && !options.encryptKeys?.has(key);
   const isNeeded = items.some(
     (item) =>
       item.to !== undefined && !isMessage(item) && (isEvent(item) || [item.key.author, ...item.to].some(isUnknown)),
   );
-  if (!isNeeded) return { items: [], options: {} };
+  if (!isNeeded && !linksElsewhere(items)) return { items: [], options: {} };
   const circle = await circleWith(paths, library);
   const strangerKeys = new Map<string, string>();
   for (const [key, { profile: theirs }] of circle.copies) {
@@ -135,6 +185,7 @@ async function invitedTo(paths: Paths, library: Library) {
   }
   const people = peopleOf(circle, invitedStrangers(profile, circle.events));
   return {
+    circle,
     items: circle.invitedItems,
     options: {
       strangerKeys,
@@ -174,7 +225,7 @@ export async function threadsOf(
     standIn: standInOf(library, problems),
     motions,
     texts: await markedTexts(items),
-    linkOf: linksTo(paths, { ...library, items }),
+    linkOf: linksTo(paths, { ...library, items }, invited.circle),
     readers: readersOfUser(library),
     ...(sent === undefined ? {} : { sent: ({ author, id }) => sent(`${author}/${id}/`) }),
   });
@@ -226,7 +277,7 @@ async function feedWithLibrary(paths: Paths): Promise<{ feed: Feed; library: Lib
 /** The feed and the groups, from one reading of the trees. No network. */
 export async function feedAndGroups(paths: Paths): Promise<{ feed: Feed; groups: GroupView[] }> {
   const { feed, library } = await feedWithLibrary(paths);
-  return { feed, groups: groupViews(await circleWith(paths, library)) };
+  return { feed, groups: groupsIn(paths, library, await circleWith(paths, library)) };
 }
 
 /**
@@ -407,7 +458,7 @@ export const feedSearch = defineVerb<{ words: string } & SearchOptions, SearchRe
     const { library, built } = await threadsOf(paths);
     const { profile } = library;
     const author = by === undefined ? {} : { by: keyCalled(profile, by) };
-    const groups = groupViews(await circleWith(paths, library));
+    const groups = groupsIn(paths, library, await circleWith(paths, library));
     const { handle } = profile;
     const { threads, photos, offers, events } = built;
     const searched = { threads, photos, offers, events, groups, ...(handle === undefined ? {} : { handle }) };

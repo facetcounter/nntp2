@@ -107,7 +107,7 @@ function AddDate(props: { offer: string; starts: React.Ref<HTMLInputElement>; on
   const date = usePostEvent(onClose, offer);
   const { text, setText, saving } = date;
   const box = useRef<HTMLTextAreaElement>(null);
-  const finder = useLinkFinder({ box, text, setText, offered: true });
+  const finder = useLinkFinder({ box, text, setText, isPrivate: false });
   const hint = useId();
   return (
     <form
@@ -154,7 +154,7 @@ function AddDate(props: { offer: string; starts: React.Ref<HTMLInputElement>; on
         rows={2}
         placeholder="Say where it is, or what to bring."
       />
-      <LinkHint finder={finder} id={hint} />
+      <LinkHint id={hint} />
       <ErrorText error={date.error} />
       <Actions>
         <Button type="submit" busy={saving} waiting="Saving…" disabled={!date.canSend}>

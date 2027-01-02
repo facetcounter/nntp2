@@ -11,14 +11,11 @@ import { Time } from "./ui/Time.tsx";
 type Finder = ReturnType<typeof useLinkFinder>;
 
 /** What to say under the box. `id` is for the box to name it as its description. */
-export function LinkHint({ finder, id }: { finder: Finder; id: string }) {
-  return finder.offered && <Hint id={id}>Type [[ to link to an item.</Hint>;
-}
+export const LinkHint = ({ id }: { id: string }) => <Hint id={id}>Type [[ to link to an item.</Hint>;
 
 export function LinkFinder({ finder, disabled }: { finder: Finder; disabled: boolean }) {
   const id = useId();
-  const { offered, opener, popover, field, toggled, sought, results, found, active } = finder;
-  if (!offered) return null;
+  const { opener, popover, field, toggled, sought, results, found, active } = finder;
   const optionId = (n: number) => `${id}-${n}`;
   return (
     <>
@@ -60,7 +57,13 @@ export function LinkFinder({ finder, disabled }: { finder: Finder; disabled: boo
               onClick={() => finder.choose(r)}
             >
               <Meta>
-                {WRITTEN_BY[r.kind]} <Author name={r.name} publicKey={r.author} /> · <Time at={r.created} />
+                {WRITTEN_BY[r.kind]} <Author name={r.name} publicKey={r.author} /> ·{" "}
+                {r.private && (
+                  <>
+                    <strong>Private</strong> ·{" "}
+                  </>
+                )}
+                <Time at={r.created} />
               </Meta>
               {r.title !== undefined && <div className="title">{r.title}</div>}
               {r.line !== "" && <div>{r.line}</div>}

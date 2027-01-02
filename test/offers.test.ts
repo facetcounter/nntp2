@@ -554,7 +554,7 @@ test("a switch keeps the images of an offer, and an offer cannot link to somethi
   const link = `[that](nntp2:${contentOf(secret.key)})`;
   await assert.rejects(
     run(offerCreate, paths, { kind: "lend", title: "B", text: link }),
-    wrong(/cannot be to something private/),
+    wrong(/public cannot have a link to something private/),
   );
   assert.deepEqual(tree(user.me), before);
 });

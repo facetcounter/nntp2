@@ -1133,7 +1133,7 @@ is a chat, and with more it is a group.
 What a private post does not do, a message does not do either. Anyone can see
 that a few people publish something private in turn, and how many can read each
 one. A message has no title of its own, images, replies or reactions. It can have
-[tags](#tags). When a later version of nntp2 adds something to a message that yours
+[tags](#tags) and [links to items](#links-to-items). When a later version of nntp2 adds something to a message that yours
 cannot show, you still see the words, with "Part of this message needs a newer nntp2."
 under them. "Messages" in the [format](docs/format.md#messages) has the rules.
 
@@ -1161,7 +1161,7 @@ are made lowercase. "Tags" in the [format](docs/format.md#tags) has the rules.
 ### Links to items
 
 You can point at something that someone wrote from the words of your own
-post, reply, offer or event: "Phil explains it better than I can", with a
+post, reply, offer, event or message: "Phil explains it better than I can", with a
 link to what Phil wrote. It is how a post is passed on to the people who
 read you.
 
@@ -1177,9 +1177,20 @@ read you.
    app says whose it is and offers "Try to fetch". The first time, it
    explains what fetching tells the host of that person, and you can tell it
    not to explain again.
-6. **Public to public only, for now.** A private post and a message cannot
-   have a link, and a link to a private item shows nothing of it. A
-   [plan](docs/plans/ready/links-in-private-items.md) has what comes after.
+6. **Something public links only to what is public.** A public link to a private
+   item would tell everyone that it exists. The app refuses to write one, and
+   shows nothing of the item behind one that another tool wrote.
+7. **Something private can link to anything**, also to a private post or a
+   message. Whoever can open what it names sees it, and everyone else sees "A
+   private item by brianKantor". When you wrote that item, or it is a message, the
+   app tells you who cannot open it. Of a private item by someone else it cannot
+   know.
+
+A link in something private is sealed with the words, so only its readers learn of
+it. A link to a private item or to a message tells them that it exists, who wrote
+it, and that you could see it. Someone who writes to you privately may not expect
+that. "Try to fetch" on a link that came to you in private also tells the host that
+someone was sent it.
 
 "Links to items" in the [format](docs/format.md#links-to-items) has the rules.
 
@@ -2145,10 +2156,13 @@ and 1 when it fails. `file get` prints the bytes of the image either way.
 
     A text may have links to items, as "Links to items" in the
     [format](docs/format.md#links-to-items) says. `post create`, `reply create`,
-    `message create` and `item edit` refuse one in anything private, and one to an
-    item on this machine that is private. They say which link, write nothing, and
-    exit with 2. `feed show` prints a link as its words and the reference after
-    them.
+    `offer create`, `event create` and `item edit` refuse one in anything public to
+    an item on this machine that is private. They say which link, write nothing, and
+    exit with 2. In something private, and in a message, a link can be to any item.
+    When you wrote that item, or it is a message, and someone who can read the new
+    one cannot open it, they sign it and say so: "philLapsley cannot open what this
+    links to." `feed show` and `group list` print a link as its words and the
+    reference after them.
 11. `connection remove` takes a connection's line out of your profile and
     deletes its copy. Name it by its public key or the name of its copy. It
     says that the line was public while it was there.
@@ -2510,7 +2524,8 @@ The page has three parts:
    someone says that they moved, could not be reached or have not been fetched,
    and leads to their row on the page of connections. Its foot
    says what the app is doing now and how the last three things
-   you did came out, such as "Fetched. Could not reach brian." A fetch takes the
+   you did came out, such as "Fetched. Could not reach brian." When someone cannot open
+   what you link to, that stays there as a warning until you next save something you write. A fetch takes the
    place of the one before it there. Under that is
    the date of the version of nntp2 that runs and "Check for
    updates", or, when there is a new version, "Update". "Fetch" looks for one
@@ -2719,15 +2734,19 @@ The feed:
    a private post does not protect. Beside the images of a private post it says over
    which size they are made smaller. With nobody ticked, only you can read it.
    "Link to an item" opens a finder under it, and so does typing `[[` in the box.
-   It lists the latest eight public posts and replies that match what you type
-   there, from what the page has already, and asks the server for nothing. The
+   It lists the latest eight public items that match what you type
+   there, from what the page has already, and asks the server for nothing. In the
+   box of something private it lists private items and messages too, each marked
+   "Private". The
    arrow keys and Enter choose one, or a press. That puts a
    [link to it](#links-to-items) where the cursor was, in place of the `[[`, with
-   its title or first words selected so that you can type over them. On an empty line the link
+   its title or first words selected so that you can type over them. The link to a private
+   item has only what it is and who wrote it, such as "A private post by Phil", because
+   someone who cannot open the item still reads the words of the link. On an empty line the link
    gets a paragraph of its own, and so shows as a card. Escape closes the finder
-   and leaves the `[[`. The box for a reply and the one that edits
-   a post or a reply have the finder too. The boxes for anything private, such as a
-   message, do not, because no link can be in those.
+   and leaves the `[[`. Every box for a text that can have a link has the finder:
+   also those for a reply, an offer, an event, a message and an edit. When someone cannot
+   open what you link to, the foot of the left column says so once it is saved.
 2. The feed shows the posts in your tree and in each connection's copy as
    threads, the one with the latest activity first. Activity is a post, a
    reply, a reaction or an edit anywhere in the thread, at the time its
@@ -2792,7 +2811,9 @@ The feed:
    alone in its paragraph shows as a card: what the item is, who wrote it and
    when, its title and its first words as text, with no images. Pressing the card
    opens the item. An item shows at most five cards, and the links after them are
-   links in the words. The card of a private item says only whose it is.
+   links in the words. The card of a private item says "Private" when you can open
+   it, and otherwise only whose it is. In something public it never says more. The
+   card of a message opens its chat at the message.
    The card of an item that is not here says whose it is, and has "Try to fetch"
    when you or a connection says where they publish. The first press opens a
    dialog that says what fetching tells their host, until you tick "Don't show
@@ -2900,8 +2921,8 @@ The page of offers, which the tab "Offers" opens:
    the list, or when a link or a search opens it.
 4. Under each are its replies, with "Reply". An offer has no reactions.
 5. "Message Phil" on Phil's offer opens your chat with Phil, or a new message
-   to Phil, with "About “A bread tin, two pound”: " in the box. You can change
-   that, and nothing is written until you send it. When Phil does not read you
+   to Phil, with a [link to the offer](#links-to-items) in the box, which shows as its
+   card once it is sent. You can change that, and nothing is written until you send it. When Phil does not read you
    it cannot be pressed, and the words beside it say so. A message that you
    were writing there to someone else stays as it is.
 6. "Interested", on an offer to help or to teach, says to everyone who reads
@@ -2941,7 +2962,9 @@ The page of events, which the tab "Events" opens:
    answer. A private event says who it is for, who has not answered, and that
    everyone invited sees your answer. Someone invited who could not be read is a
    warning on it.
-5. "Message Phil" on Phil's event opens your chat with Phil, as on an offer.
+5. "Message Phil" on Phil's event opens your chat with Phil, as on an offer. The words of
+   the link to a private event are only "A private event by Phil", because you can choose to
+   send the message to someone who was not invited.
 6. Your own event has "Edit", which changes its title, its words and, until it
    is past, its end, and "Remove". It has "Cancel event" too, which asks first. The event then
    stays in the list, with "Cancelled" and its title struck through, until its
@@ -2959,14 +2982,15 @@ The page of messages:
    with a link to the group, and the message goes there. "Send" runs the same
    code as `nntp2 message create`, and opens the group.
 3. A group has its messages with the oldest at the top, and a box for the next
-   one under them. A tag in one, such as `#bread`, is a link to the page of that tag. Yours are at the right, and those of the others at the left.
+   one under them. A tag in one, such as `#bread`, is a link to the page of that tag, and a
+   link to an item that stands alone shows as its card. Yours are at the right, and those of the others at the left.
    Before your first message in a group that someone else
    started, the app asks, and says what a message does not protect and what
    everyone in the group learns. Yours have "Edit" and "Remove", and "Not published yet"
    until you publish. What you type in a group stays there while you look at
    another page. 🙂, before "Send", opens the picker with every emoji that "More emoji"
    under a post has, and puts the one you choose where the cursor is, or in the place of
-   what is selected. A message of one, two or three emoji and nothing else shows them
+   what is selected. "Link to an item" opens the finder, as under a post. A message of one, two or three emoji and nothing else shows them
    at three times the size. "Return sends", beside "Send", is off at first and kept in this
    browser. With it on, Return sends the message and then does what "Publish"
    does, with the same question before it, and Shift and Return starts a new

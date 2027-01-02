@@ -36,7 +36,7 @@ import {
   yesField,
 } from "./input.ts";
 import { imagesField } from "./post.ts";
-import { ownKeyNotes, refuseLinks } from "./readers.ts";
+import { ownKeyNotes, refuseLinks, withNotes } from "./readers.ts";
 import { defineVerb, NotFound, type Paths, publishedUser, Refused, refusing, WrongInput } from "./verb.ts";
 
 /**
@@ -141,8 +141,8 @@ export const eventCreate = defineVerb<NewEvent, Signed>({
       return title;
     };
     const title = await titleNow();
-    await refuseLinks(paths, user, post.text, who !== undefined);
-    const envelope = who === undefined ? {} : await invitationTo(paths, who);
+    const envelope = who === undefined ? undefined : await invitationTo(paths, who);
+    const unopened = await refuseLinks(paths, user, post.text, envelope?.readers);
     const event = {
       when,
       ...(ends === undefined ? {} : { ends }),
@@ -152,7 +152,7 @@ export const eventCreate = defineVerb<NewEvent, Signed>({
     const write = writeOwnPost(paths.meDir, user.identity, { ...post, ...envelope, title, event }, titleNow);
     const key = await refusing(write, ImageError);
     const notes = who === undefined ? [] : await ownKeyNotes(user);
-    return { key: formatRef(key), feed: await feedOf(paths), ...(notes.length === 0 ? {} : { notes }) };
+    return { key: formatRef(key), feed: await feedOf(paths), ...withNotes(...notes, ...unopened) };
   },
 });
 

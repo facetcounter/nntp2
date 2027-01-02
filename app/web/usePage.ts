@@ -68,7 +68,7 @@ export const groupPage = (id: string): string => `${PAGES.messages}/${id}`;
 
 const GROUP = /^#\/messages\/([0-9a-f]{64})$/;
 
-/** The address that opens the chat with the author of the offer or the event `ref`, with words about it in the box. */
+/** The address that opens the chat with the author of the offer or the event `ref`, with a link to it in the box. */
 export const messageAbout = (ref: string): string => `${PAGES.messages}/about/${ref}`;
 
 const ABOUT = /^#\/messages\/about\/([0-9a-f]{64}\/[0-9a-f]{32})$/;

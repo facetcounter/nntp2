@@ -271,10 +271,12 @@ in no thread because of it, and has no `ref` for it.
 
 Rules for writers:
 
-1. A link is in the body of a public item whose type is `text/markdown`. A
-   private item has none, and so a message has none.
-2. It names a public item, by anyone. It never names a version: a link is to
-   the content as it is now.
+1. A link is in the body of an item whose type is `text/markdown` or
+   `application/x-nntp2-message`, public or private. The caption of a photo has
+   none.
+2. A link in a public item names a public item, by anyone. A link in a private
+   item names any item, also a private one or a message. It never names a
+   version: a link is to the content as it is now.
 3. A link that stands alone in a paragraph asks to be shown as the item
    itself. One inside a sentence is a link in the words.
 
@@ -282,19 +284,25 @@ Rules for readers:
 
 1. An address that is `nntp2:` and anything but a public key, `/` and a
    content id is not a link. The reader shows its words as text. The same
-   goes for every `nntp2:` link in a private item, and in a body that is
-   shown as text and not as Markdown.
+   goes for every `nntp2:` link in a body that is shown as text and not as
+   Markdown.
 2. A link is to the latest version that the reader has.
 3. A reader may show a link that stands alone in a paragraph as a short form
    of the item: who wrote it, its title and its first words. It shows no
    link inside that short form as an item, so nothing is shown inside itself.
-4. When the reader does not have the item, or has it and it is private, it
-   shows a placeholder, as "What a reader must tolerate" says. It says whose
-   the item is when it knows a name for the key.
+4. The reader shows a placeholder, as "What a reader must tolerate" says, when
+   it does not have the item, when it cannot open it, and when the link is in a
+   public item and names a private one, which it may be able to open. The
+   placeholder says whose the item is when the reader knows a name for the key.
 5. Showing a link never fetches anything. A reader may fetch the item when
    its user asks, from where the user or a connection says its author
    publishes, as rule 3 for readers under "Messages" has it.
 6. A link moves nothing: not the item that has it, and not the item it names.
+
+Rule for tools: when the author wrote what a link in a private item names, or it
+is a message, tell them which readers of the item with the link cannot open it.
+Everyone in a group knows who is in it. Of any other private item only its author
+knows who can read it, so say nothing of one by someone else.
 
 ### Reactions
 

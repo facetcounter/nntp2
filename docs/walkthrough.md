@@ -61,6 +61,7 @@ The [README](../README.md) explains the ideas and the exact rules.
 | [47. Attach events to an offer to teach](#47-phil-attaches-two-events-to-the-lesson) | Phil, Brian, facetcounter-test | All three |
 | [48. Give a group a title](#48-brian-gives-a-group-a-title) | Brian, Phil | Phil, Brian |
 | [49. Put a picture in a private post](#49-phil-sends-brian-a-picture) | Phil, Brian, facetcounter-test | Brian, not facetcounter-test |
+| [55. Link to something in a chat](#55-brian-links-to-a-post-and-a-private-post-in-a-chat) | Brian | Phil, and facetcounter-test only the first |
 | [50. Invite people to a private event](#50-facetcounter-test-invites-brian-and-phil) | facetcounter-test, Brian, Phil | All three |
 | [52. See where something is new](#52-facetcounter-test-sees-where-something-is-new) | Brian, facetcounter-test | facetcounter-test |
 | [54. Set nntp2 up again](#54-facetcounter-test-sets-nntp2-up-again) | facetcounter-test | facetcounter-test |
@@ -997,11 +998,10 @@ add Phil again first. `npm run walkthrough` runs this one straight after 44.
    two pound" as the title, and presses "Offer". The offer is under the box,
    with "Available". It is not under "Posts". Phil publishes.
 3. **Brian** presses "Fetch", then "Offers", and sees the tin. Brian presses
-   "Message philLapsley". Their chat opens, with "About “A bread tin, two
-   pound”: " in the box. Brian adds "may I have it on Sunday?", presses "Send",
-   and publishes.
+   "Message philLapsley". Their chat opens, with a link to the tin in the box.
+   Brian adds "may I have it on Sunday?" under it, presses "Send", and publishes.
 4. **Phil** presses "Fetch", then "Messages", and reads it in the chat with
-   Brian. Phil presses "Offers", turns "Available" off under the tin, and
+   Brian, under a card of the tin. Phil presses "Offers", turns "Available" off under the tin, and
    publishes.
 5. **facetcounter-test** presses "Fetch", then "Offers", and sees the tin with
    "Not available", and nothing of the message.
@@ -1100,6 +1100,27 @@ picture is at most 500 KB, and is smaller than the one that Phil chose.
 **facetcounter-test sees** no post and no picture. The encrypted file is in their
 copy of Phil's repository, and the app does not open it for them, even when they
 know its name and the post it is in.
+
+## 55. Brian links to a post and a private post in a chat
+
+Brian and Phil follow each other, facetcounter-test follows both, and the three have
+a group, as 32 leaves them. `npm run walkthrough` runs this one straight after 49.
+
+1. **Brian** presses "Posts", and posts "Sourdough for beginners". Then they post "The key
+   is under the mat", with "Private" chosen and "philLapsley" ticked.
+2. **Brian** presses "Messages", opens the group of the three, writes "two things to
+   read:" and starts a new line. They type `[[` and then "sourdough" in the finder, and
+   press their post. On a new line they do the same with "under the mat". The finder lists
+   that one with "Private", and the words of the link are "A private post by brianKantor".
+3. **Brian** presses "Send". Both links show as cards, the second with "Private". The
+   foot of the left column says that facetcounter-test cannot open everything that
+   this links to. Brian publishes.
+4. **Phil** and **facetcounter-test** press "Fetch", then "Messages", and open the group.
+
+**Phil sees** both cards. Pressing the second opens the private post.
+
+**facetcounter-test sees** the card of the first post, and "A private item by brian" in the
+place of the second, with nothing that is in it.
 
 ## 50. facetcounter-test invites Brian and Phil
 
@@ -1306,7 +1327,9 @@ Three things are only there:
 | A ghost beside a connection's name | They answer people you do not follow. Press it for the first four, and a link to all of them |
 | "A reply by someone you do not follow" in a thread | A connection answered it. Press "Look for it" to read it from its author's repository |
 | "An item by someone you do not read" in a post | The post links to something that is not here. Press "Try to fetch" to read it from its author's repository |
-| "(not here)" or "(private)" after the words of a link | What it leads to is not on this computer, or not everyone can read it. Nothing opens |
+| "(not here)" or "(private)" after the words of a link | What it leads to is not on this computer, or is private. Nothing opens |
+| "A private item by …" in a message or a post | It links to something that you cannot open, or a public post links to something private. Ask whoever wrote it |
+| "… cannot open what this links to" after you save | You linked to something of yours, or to a message, that they are not among the readers of. Edit what you wrote, or send them the words |
 | No "Reply" under "Something by … that is not here" | nntp2 cannot tell who may read an answer to what is not here. Press "Fetch", or follow its author |
 | "None of your connections says where they publish" under such a reply | Nobody you follow has a connection line for its author, so it cannot be read |
 | "[image: …]" in place of a picture | The file is missing or was changed, or it is on another site. The app loads nothing from other sites |

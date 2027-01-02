@@ -2,13 +2,8 @@
 import { useId, useRef, useState } from "react";
 import { AllEmoji } from "./AllEmoji.tsx";
 import { moveFocus } from "./focus.ts";
+import { typeInto } from "./typeInto.ts";
 import { Act } from "./ui/Act.tsx";
-
-/** Types `text` where the cursor is. False when the browser did not. */
-function typed(text: string): boolean {
-  const { execCommand } = document as { execCommand?: Document["execCommand"] };
-  return execCommand?.call(document, "insertText", false, text) ?? false;
-}
 
 /**
  * `box` gets the emoji where its cursor is, as if it were typed there, so its
@@ -32,12 +27,7 @@ export function EmojiToBox(props: {
     if (area === null || disabled) return;
     // This gives the focus to the button, so the box gets it after.
     popover.current?.hidePopover();
-    area.focus();
-    // It types in what has the focus, and is the one way that undo knows of. It is deprecated, so a browser can lack it.
-    if (typed(emoji)) return;
-    area.setRangeText(emoji, area.selectionStart, area.selectionEnd, "end");
-    // Setting the text says nothing to React, which would put back what it had.
-    area.dispatchEvent(new Event("input", { bubbles: true }));
+    typeInto(area, emoji);
   };
 
   return (

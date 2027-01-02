@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { FoundItem, LinkView } from "../types.ts";
 import { api } from "./api.ts";
-import { ItemCard, LinkedItems } from "./ItemCard.tsx";
+import { ItemCard, ItemLink, LinkedItems } from "./ItemCard.tsx";
 import { BRIAN, feed, ghosts, item, MONDAY, PHIL, prefer, remembered, saved, serve, show } from "./testing.tsx";
 import { QUESTIONS } from "./useAskFirst.ts";
 
@@ -44,7 +44,45 @@ test("without a title the first words open it, and without words those of the li
   expect(within(card()).getByRole("link", { name: "the words" })).toBeDefined();
 });
 
-test("the card of a private item says whose it is and nothing else", () => {
+test("the card of a private item that opens says that it is private, and opens it", () => {
+  const first = open({
+    ...LINK,
+    name: "brian",
+    private: true,
+    item: { kind: "post", created: MONDAY, title: "Plans" },
+  });
+  expect(card().textContent).toMatch(/^A post by brian · Private · .*Plans$/);
+  expect(within(card()).getByRole("link", { name: "Plans" }).getAttribute("href")).toBe(`#/item/${REF}`);
+  first.unmount();
+  const second = open({
+    ...LINK,
+    name: "brian",
+    private: true,
+    item: { kind: "message", created: MONDAY, start: "hi" },
+  });
+  expect(card().textContent).toMatch(/^A message by brian · Private · .*hi$/);
+  second.unmount();
+  const changed = { kind: "message", created: MONDAY, start: "Bike trip", groupTitle: true } as const;
+  open({ ...LINK, name: "brian", private: true, item: changed });
+  expect(within(card()).getByRole("link").textContent).toBe("brian changed the group's title to: Bike trip");
+});
+
+test("in a sentence, a link to a private item leads to it only when it opens", () => {
+  const draw = (link: LinkView) =>
+    show(
+      <LinkedItems value={new Map([[REF, link]])}>
+        <ItemLink to={REF}>this</ItemLink>
+      </LinkedItems>,
+    );
+  const first = draw({ ...LINK, private: true, item: { kind: "post", created: MONDAY } });
+  expect(screen.getByRole("link", { name: "this" }).getAttribute("href")).toBe(`#/item/${REF}`);
+  first.unmount();
+  draw({ ...LINK, private: true });
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.getByText("this (private)")).toBeDefined();
+});
+
+test("the card of a private item that does not open says whose it is and nothing else", () => {
   open({ ...LINK, name: "brian", private: true });
   expect(card().textContent).toBe("A private item by brian");
   expect(button()).toBeNull();

@@ -7,7 +7,8 @@ import { moveFocus } from "./focus.ts";
 import { everyVersion } from "./itemKey.ts";
 import { itemsIn } from "./itemsIn.ts";
 import { shortKey } from "./names.ts";
-import { useFeed } from "./queries.ts";
+import { useFeed, useGroups, useStatus } from "./queries.ts";
+import { typeInto } from "./typeInto.ts";
 
 /** The most items that the finder lists. */
 export const MAX_FOUND = 8;
@@ -25,21 +26,34 @@ export const WRITTEN_BY: Readonly<Record<SearchResult["kind"], string>> = {
   message: "A message by",
 };
 
+/** The same for a private item, as the words of a link to it. */
+const PRIVATE_BY: Readonly<Record<SearchResult["kind"], string>> = {
+  post: "A private post by",
+  reply: "A private reply by",
+  offer: "A private offer by",
+  event: "A private event by",
+  photo: "A private photo by",
+  message: "A message by",
+};
+
+const NONE: readonly never[] = [];
+
 /**
  * Finding an item to link to from the text box `box`, which shows `text`. The
- * link goes where the cursor is. `offered` is false in the box of something
- * private, which cannot have a link.
+ * link goes where the cursor is. The box has `typed` as its `onChange`. With
+ * `isPrivate`, for the box of something private, it finds private items and
+ * messages too: a link to one can be in nothing else.
  */
 export function useLinkFinder({
   box,
   text,
   setText,
-  offered,
+  isPrivate,
 }: {
   box: React.RefObject<HTMLTextAreaElement | null>;
   text: string;
   setText: (text: string) => void;
-  offered: boolean;
+  isPrivate: boolean;
 }) {
   const opener = useRef<HTMLButtonElement>(null);
   const popover = useRef<HTMLDivElement>(null);
@@ -50,35 +64,41 @@ export function useLinkFinder({
   const [active, setActive] = useState(0);
   // Only what the page has already: a box that opens asks the server for nothing.
   const feed = useFeed(false).data;
-  // No groups: `public` would leave out every message in them.
+  const groups = useGroups(false).data?.groups ?? NONE;
+  const handle = useStatus(false).data?.profile?.handle;
   const { results, found } = useMemo<SearchResults>(
     () =>
       search(
-        { threads: feed?.threads ?? [], offers: feed?.offers ?? [], events: feed?.events ?? [], groups: [] },
+        {
+          threads: feed?.threads ?? [],
+          offers: feed?.offers ?? [],
+          events: feed?.events ?? [],
+          groups,
+          ...(handle === undefined ? {} : { handle }),
+        },
         sought,
-        { public: true, limit: MAX_FOUND },
+        { public: !isPrivate, limit: MAX_FOUND },
       ),
-    [feed, sought],
+    [feed, groups, handle, sought, isPrivate],
   );
   // The feed can be read again meanwhile, and there can be fewer.
   const at = Math.min(active, results.length - 1);
 
   const choose = (result: SearchResult) => {
-    const area = box.current!;
+    const area = box.current;
+    // What is being saved would go without it.
+    if (area === null || area.readOnly) return;
     // Beside words that are selected, and not in place of them.
     const end = area.selectionEnd;
     const start = brackets.current ? end - 2 : end;
     const link = linkFor(area.value, start, end, wordsFor(result, feed), everyVersion(result));
-    // Before the text is set: React leaves a box alone that has the text already, and so the cursor too.
-    area.setRangeText(link.put, start, end);
+    // This gives the focus to what had it before, so the box gets it after.
     popover.current!.hidePopover();
-    area.focus();
+    typeInto(area, link.put, start, end);
     area.setSelectionRange(start + link.from, start + link.to);
-    setText(area.value);
   };
 
   return {
-    offered,
     opener,
     popover,
     field,
@@ -97,7 +117,7 @@ export function useLinkFinder({
     typed: () => {
       const area = box.current!;
       setText(area.value);
-      if (!offered || !opensFinder(text, area.value, area.selectionStart)) return;
+      if (!opensFinder(text, area.value, area.selectionStart)) return;
       brackets.current = true;
       popover.current!.showPopover({ source: opener.current! });
       // At once, so that what is typed next goes in the field.
@@ -168,8 +188,23 @@ export function linkFor(
   return { put: `${lead}[${words}](nntp2:${ref})${tail}`, from, to: from + words.length };
 }
 
-/** The words of a link to what was found: its title, or its first words, or what it is. */
-function wordsFor({ kind, key, author, name, title }: SearchResult, feed: Feed | undefined): string {
+/**
+ * What to call a private item in the words of a link to it: only what it is and
+ * whose. Whoever reads the link reads its words, also when they cannot open the item.
+ */
+export const privateWords = (kind: SearchResult["kind"], of: Pick<SearchResult, "name" | "author">): string =>
+  `${PRIVATE_BY[kind]} ${of.name ?? shortKey(of.author)}`;
+
+/** A link to `ref`, as Markdown that shows `words` as they are. */
+export const linkTo = (ref: string, words: string): string => `[${asTyped(words)}](nntp2:${ref})`;
+
+/**
+ * The words of a link to what was found: its title, or its first words, or what
+ * it is. Of a private item only what it is.
+ */
+function wordsFor(result: SearchResult, feed: Feed | undefined): string {
+  const { kind, key, author, name, title } = result;
+  if (result.private) return asTyped(privateWords(kind, result));
   const words = title ?? firstWords(itemIn(feed, key));
   return asTyped(words.trim() === "" ? `${WRITTEN_BY[kind]} ${name ?? shortKey(author)}` : words);
 }

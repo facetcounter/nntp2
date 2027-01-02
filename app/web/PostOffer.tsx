@@ -29,7 +29,7 @@ export function PostOffer({ onPosted }: { onPosted: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const finder = useLinkFinder({ box, text, setText, offered: true });
+  const finder = useLinkFinder({ box, text, setText, isPrivate: false });
   const hint = useId();
   return (
     <Section label="New offer" heading={heading}>
@@ -69,7 +69,7 @@ export function PostOffer({ onPosted }: { onPosted: () => void }) {
           rows={2}
           placeholder="Say more about it. Markdown works, and #tags."
         />
-        <LinkHint finder={finder} id={hint} />
+        <LinkHint id={hint} />
         {images.map((image) => (
           <Chosen
             key={image.id}

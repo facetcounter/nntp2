@@ -10,13 +10,13 @@ import { isOffer } from "../offers.ts";
 import { MOTION_REMOVED } from "../privacy.ts";
 import type { Profile } from "../profile.ts";
 import { formatRef, type Ref } from "../ref.ts";
-import { editOwnItem, type ItemChange, removeOwnItem, removeOwnVersion } from "../own/items.ts";
+import { editOwnItem, removeOwnItem, removeOwnVersion } from "../own/items.ts";
 import { sentOf } from "../own/host.ts";
 import { encryptionOf } from "../seal.ts";
 import { readVersions } from "../tree.ts";
 import type { Feed, FoundItem, RemovedItem, Signed } from "../views.ts";
 import { eventEnvelope, isOwnEvent, isPrivateEvent } from "./event.ts";
-import { addressesOf, feedOf, linksTo, readLibrary, wholeLibrary } from "./feed.ts";
+import { addressesOf, circleWith, feedOf, linksTo, readLibrary, wholeLibrary } from "./feed.ts";
 import { envelopeOf } from "./envelope.ts";
 import { circleOf, groupsNow, groupWith, refuseStopped } from "./group.ts";
 import {
@@ -31,7 +31,7 @@ import {
   timeOf,
   titleField,
 } from "./input.ts";
-import { notesOf, ownKeyNotes, readersOf, refuseLinks, sameReaders } from "./readers.ts";
+import { ownKeyNotes, readersOf, refuseLinks, sameReaders, withNotes } from "./readers.ts";
 import { defineVerb, type Paths, publishedUser, Refused, refusing, WrongInput } from "./verb.ts";
 
 /** The user. Refuses a `ref` to someone else's content. */
@@ -62,16 +62,19 @@ const castName = (item: Item | undefined) =>
 /** Signs the next version of a message, for the whole group or not at all, with where each person in it is now. */
 async function editMessage(
   paths: Paths,
-  identity: Identity,
+  user: { readonly identity: Identity; readonly profile: Profile },
   message: Item,
-  change: Pick<ItemChange, "from" | "body">,
+  { from, text }: { readonly from: number | undefined; readonly text: string },
 ): Promise<Signed> {
+  const { identity } = user;
   const people = [identity.publicKey, ...(message.to ?? [])];
   const circle = await circleOf(paths);
   refuseStopped(circle, await groupWith(circle, people));
   const envelope = await envelopeOf(paths, circle, people);
-  const key = await refusing(editOwnItem(paths.meDir, identity, message.key.id, { ...envelope, ...change }));
-  return { key: formatRef(key), feed: await feedOf(paths), ...(await groupsNow(paths)) };
+  const unopened = await refuseLinks(paths, user, text, envelope.readers);
+  const change = { ...envelope, from, body: new TextEncoder().encode(text) };
+  const key = await refusing(editOwnItem(paths.meDir, identity, message.key.id, change));
+  return { key: formatRef(key), feed: await feedOf(paths), ...(await groupsNow(paths)), ...withNotes(...unopened) };
 }
 
 interface EditedItem {
@@ -147,28 +150,28 @@ export const itemEdit = defineVerb<EditedItem, Signed>({
         );
       }
       if (title !== undefined) throw new Refused("a message has no title");
-      await refuseLinks(paths, user, text, true);
-      return editMessage(paths, user.identity, message, { from: ref.version, body: new TextEncoder().encode(text) });
+      return editMessage(paths, user, message, { from: ref.version, text });
     }
     if (isEvent && isPrivateEvent(latest)) {
       if (leaveOut) {
         throw new Refused("nobody can be left out of a private event. Cancel it, and write another for the others.");
       }
-      await refuseLinks(paths, user, text, true);
+      const envelope = await eventEnvelope(paths, latest);
+      const unopened = await refuseLinks(paths, user, text, envelope.readers);
       const change = {
         from: ref.version,
         ...(title === undefined ? {} : { title: title === "" ? null : title }),
         body: new TextEncoder().encode(text),
         ...(ends === undefined ? {} : { ends }),
-        ...(await eventEnvelope(paths, latest)),
+        ...envelope,
       };
       const key = await refusing(editOwnItem(paths.meDir, user.identity, ref.id, change));
       const notes = await ownKeyNotes(user);
-      return { key: formatRef(key), feed: await feedOf(paths), ...(notes.length === 0 ? {} : { notes }) };
+      return { key: formatRef(key), feed: await feedOf(paths), ...withNotes(...notes, ...unopened) };
     }
     if (latest === undefined) throw new Refused(`you have no content ${ref.id}`);
     const who = await sameReaders(paths, user, { author: user.identity.publicKey, id: ref.id });
-    await refuseLinks(paths, user, text, who.readers !== undefined);
+    const unopened = await refuseLinks(paths, user, text, who.readers);
     if (who.leftOut.length > 0 && !leaveOut) {
       throw new Refused(
         `you do not have the encryption key of everyone who could read this, so they could not read the new version: ` +
@@ -183,7 +186,7 @@ export const itemEdit = defineVerb<EditedItem, Signed>({
       ...readersOf(who),
     };
     const key = await refusing(editOwnItem(paths.meDir, user.identity, ref.id, change));
-    return { key: formatRef(key), feed: await feedOf(paths), ...notesOf(who) };
+    return { key: formatRef(key), feed: await feedOf(paths), ...withNotes(...who.notes, ...unopened) };
   },
 });
 
@@ -207,13 +210,15 @@ export const itemFind = defineVerb<{ ref: Ref }, FoundItem>({
   async run(paths, { ref }) {
     const library = wholeLibrary(paths, await readLibrary(paths));
     const { profile, items, names, options } = library;
-    if (linksTo(paths, library)(ref).missing !== undefined) {
+    // What is private in the copy of someone in a group is here, and asking their host for it would only tell on the user.
+    const circle = await circleWith(paths, library);
+    if (linksTo(paths, library, circle)(ref, false).missing !== undefined) {
       const addresses = addressesOf(ref.author, library);
       if (addresses.length === 0) throw new Refused(NO_ADDRESS);
       keepFetched(paths.meDir, ref, await fetchItem(ref, addresses, paths.branch));
     }
-    const linkOf = linksTo(paths, library);
-    const link = linkOf(ref);
+    const linkOf = linksTo(paths, library, circle);
+    const link = linkOf(ref, false);
     const id = contentKey(ref);
     const fetched = fetchedOf(paths.meDir).get(id)?.item;
     const versions = items.filter((item) => contentKey(item.key) === id);

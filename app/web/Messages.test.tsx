@@ -16,10 +16,11 @@ import {
   profileOf,
   serve,
   show,
+  status as statusOf,
   TUESDAY,
   newest,
 } from "./testing.tsx";
-import { groupPage, tagPage } from "./usePage.ts";
+import { groupPage, itemPage, tagPage } from "./usePage.ts";
 
 vi.mock("./api.ts");
 // The picker is a custom element that keeps its list in IndexedDB, which the stand-in page has not got.
@@ -125,6 +126,58 @@ describe("a group", () => {
     expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["#bread", tagPage("bread")]]);
     expect(tagged!.querySelector("code")?.textContent).toBe("#bread");
     expect(within(plain!).queryByRole("link")).toBeNull();
+  });
+
+  test("a link alone in a message is a card that opens the item, and one that does not open is a placeholder", async () => {
+    const ref = (n: number) => `${BRIAN}/${String(n).repeat(32)}`;
+    const to = (n: number) => ({ ref: ref(n), author: BRIAN, name: "brian" });
+    const links = [
+      { ...to(1), private: true, item: { kind: "post", created: TUESDAY, title: "Plans" } },
+      { ...to(2), private: true },
+    ] as const;
+    const text = `[one](nntp2:${ref(1)})\n\n[two](nntp2:${ref(2)})`;
+    await open([group("1", [person(PHIL, "phil")], [message(PHIL, "linking", { text, links })])], groupPage(CHAT.id));
+    const [plans, hidden] = await screen.findAllByTestId("item-card");
+    expect(within(plans!).getByRole("link", { name: "Plans" }).getAttribute("href")).toBe(itemPage(ref(1)));
+    expect(hidden!.textContent).toBe("A private item by brian");
+  });
+
+  test("who cannot open what a message links to is said once it is saved", async () => {
+    const { user } = await open([CHAT], groupPage(CHAT.id));
+    await screen.findByRole("heading", { name: "phil" });
+    const notes = ["phil cannot open what this links to."];
+    const sent = { ...groups(CHAT), key: `${ME}/more/1`, group: CHAT.id, started: false, notes };
+    vi.mocked(api.send).mockResolvedValue(sent);
+    await user.type(textbox("Message"), "see this");
+    await user.click(button("Send"));
+    const said = await screen.findByText(/phil cannot open what this links to\.$/);
+    expect(said.textContent).toBe("Saved your message. It is not published yet. phil cannot open what this links to.");
+    expect(said.closest('[role="status"]')).not.toBeNull();
+  });
+
+  test("with at once, who cannot open it is still said after the publish and the fetch, as a warning", async () => {
+    const connectionsNow = connections([phil]);
+    serve({ connections: connectionsNow, groups: [CHAT], status: statusOf({ publishes: "at-once" }) });
+    location.hash = groupPage(CHAT.id);
+    const { user } = show(<App />);
+    await screen.findByRole("heading", { name: "phil" });
+    const notes = ["phil cannot open what this links to."];
+    const sent = { ...groups(CHAT), key: `${ME}/more/1`, group: CHAT.id, started: false };
+    vi.mocked(api.send)
+      .mockResolvedValueOnce({ ...sent, notes })
+      .mockResolvedValueOnce(sent);
+    vi.mocked(api.refresh).mockResolvedValue(connectionsNow);
+    await user.type(textbox("Message"), "see this");
+    await user.click(button("Send"));
+    await waitFor(() => expect(api.pullGroups).toHaveBeenCalled());
+    const list = within(screen.getByTestId("operations"));
+    await waitFor(() => expect(list.queryByText(/…$/)).toBeNull());
+    const said = list.getByText("Saved your message. phil cannot open what this links to.");
+    expect(said.closest(".ui-status")!.classList).toContain("ui-waits");
+
+    await user.type(textbox("Message"), "and this");
+    await user.click(button("Send"));
+    await waitFor(() => expect(list.queryByText(/phil cannot open/)).toBeNull());
   });
 
   test("one to three emoji with nothing else show big, and not with words, or in a title", async () => {
