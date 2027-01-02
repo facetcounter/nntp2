@@ -1,24 +1,36 @@
 /** What the page says of a bucket where the user hosts guests, in words. */
-import { GUEST_HOST_NAMES, type GuestBucket } from "../../src/guests/hosts.ts";
+import { GUEST_HOST_NAMES, type GuestBucket, OWN_BUCKET } from "../../src/guests/hosts.ts";
 import type { GuestChanges, RememberedBucket } from "../../src/guests/remembered.ts";
 import { profileOf } from "../../src/targets/target.ts";
 import { day } from "./common.tsx";
 
-/** The host, the region, which sign-in it takes, and how many guests it has: `count`, or undefined when no host was asked. */
+/**
+ * The host, the region, which sign-in it takes, and how many guests it has: `count`, or undefined when no host was asked.
+ * `isSetUp` is whether nntp2 has a key of its own for the bucket, which it can have at Backblaze alone.
+ */
 export function aboutBucket(
   { at, signIn }: Pick<RememberedBucket, "at" | "signIn">,
   count: number | undefined,
+  isSetUp = false,
 ): string {
-  const profile = signIn === undefined ? undefined : profileOf(signIn);
   return [
     GUEST_HOST_NAMES[at.host],
     at.region,
-    profile === undefined ? "a pasted key" : `profile ${profile}`,
+    at.host === "aws" ? signInText(signIn) : setUpText(at.bucket, isSetUp),
     count === undefined ? "guests not known yet" : count === 1 ? "1 guest" : `${count} guests`,
   ]
     .filter((one) => one !== undefined)
     .join(", ");
 }
+
+function signInText(signIn: string | undefined): string {
+  const profile = signIn === undefined ? undefined : profileOf(signIn);
+  return profile === undefined ? "a pasted key" : `profile ${profile}`;
+}
+
+/** Nothing for a bucket that the user made themselves, which nntp2 is never set up with. */
+const setUpText = (bucket: string, isSetUp: boolean): string | undefined =>
+  isSetUp ? "set up on this computer" : OWN_BUCKET.test(bucket) ? "not set up on this computer" : undefined;
 
 /** Names a bucket apart from one of the same name at the other host. */
 export const placeOf = ({ host, bucket }: GuestBucket): string => `${bucket} at ${GUEST_HOST_NAMES[host]}`;

@@ -518,59 +518,88 @@ bucket yet.
 
 #### Hosting content for guests
 
-With a bucket at Amazon S3 or Backblaze B2 you can let people you know publish in
-it. Each gets a folder and a code, and needs no account. For your own bucket, where
-you publish already, one of these gives a code:
+You can let people you know publish in a bucket of yours, at Backblaze B2 or Amazon S3.
+Each gets a folder and a code, and needs no account.
+
+**At Backblaze it takes three steps.** nntp2 does the rest:
+
+1. **Make a [Backblaze account](https://www.backblaze.com/sign-up/cloud-storage) for this
+   alone.** Backblaze asks you to verify your email address, and to pay a small fee by card
+   before it allows a public bucket. It credits the fee to your account.
+2. **Press "Generate New Master Application Key"** under
+   "[Application Keys](https://secure.backblaze.com/app_keys.htm)" there, and copy the two
+   values. Backblaze shows the key only this once.
+3. **Paste them in nntp2**, under "Host guests at Backblaze" in the app or with the command
+   below. nntp2 makes the bucket, and a key of its own that it keeps on this computer. It
+   does not keep this one.
+
+This key can do anything in this Backblaze account. Use an account made only for this, and
+if anything goes wrong, delete the account.
+
+```
+nntp2 hosting create backblaze
+nntp2 guest create backblaze brian
+```
+
+**You pay for what your guests store**, and a guest can fill the bucket. Set a daily cap in
+Backblaze's pages under "Caps & Alerts": by its documents, without one there is no limit to
+what you can be charged.
+
+**At Amazon you use a bucket that you have.** For your own, where you publish already, this
+gives a code:
 
 ```
 nntp2 guest create aws brian
-nntp2 guest create backblaze brian
 ```
 
 `brian` is a label, by which you know the guest in the list. It is in the name of the
 key at the host, and at Amazon your guest can find it out, with the number of your
-account. For any other bucket, add `--bucket <bucket> --region <region>`. Backblaze needs
-no region.
+account. For any other bucket at Amazon, add `--bucket <bucket> --region <region>`.
 A label is at most 32 letters, digits and hyphens. nntp2 refuses a label or the name of a
 new bucket that looks like a key id of Amazon, and capitals in the name of a new bucket at
 Amazon, which makes none with capitals. Such a name can be a key pasted in the wrong
 place, and your private memory would keep it.
-The bucket has to be one that people can read, as
+A bucket at Amazon has to be one that people can read, as
 [Setting up a bucket](#setting-up-a-bucket) says. Send the code to your guest in
 private. They
 [publish with it](#publishing-with-a-code-from-someone).
 
 In the app, open the tab "Content hosting for guests" in "Publishing and hosting", under
 the gear. It is there wherever you publish yourself, also at GitHub. It has a list of every
-bucket where you have hosted guests, at either host and in any account, and asks no host yet.
+bucket where you have hosted guests. Once Backblaze is set up, the tab asks it who your
+guests are when you open it. It asks Amazon nothing before you press "Test".
 
 1. **Open a bucket** to see its guests as they were when its host was last asked: the
    label, the folder and since when.
-2. **Test** signs in there. With a profile of Amazon's tool, at either host, it takes one press, and
+2. **Test**, at Amazon, signs in there. With a profile of Amazon's tool it takes one press, and
    otherwise it asks for a key. When the host lists other guests than were remembered, a
    line says what changed.
-3. **Look after your guests** once the test works. "New guest" makes a code, and each
+3. **Look after your guests** once the host has answered. "New guest" makes a code, and each
    guest has "Stop", or "New code" and "Remove files" when their code has ended. Only then
    does it show the public keys, and the sizes when you ask for them, because only the host knows those. It runs the
-   same code as the commands below. You can be signed in to several buckets at once.
+   same code as the commands below. At Backblaze "Remove files" is one press and asks nothing,
+   because the account is for this alone. The row stays with "Removed" until you ask for the
+   sizes or come back to the page. You can be signed in to several buckets at once.
 4. **Forget this bucket** takes it out of the list. It changes nothing at the host: codes
-   go on working and files stay.
+   go on working and files stay. The bucket that is set up at Backblaze has "Take the
+   sign-in away" in its place.
 
-"Host guests in another bucket" adds one. With none yet, the tab says when you need this and
-that most people never will, and "Set up content hosting for guests" does the same.
+With no bucket yet, the tab says when you need this and that most people never will.
+"Host guests at Backblaze" opens the three steps above. "Host guests at Amazon S3" adds a
+bucket there:
 
-1. **Sign in** at Amazon S3 or Backblaze B2. The app lists the buckets of that account.
-   When the sign-in may not list them, type the name, and at Amazon the region.
+1. **Sign in.** The app lists the buckets of that account.
+   When the sign-in may not list them, type the name and the region.
 2. **Pick the bucket.** The one where you publish yourself comes first. nntp2 does not
    make one: it has to be there, and people have to be able to read it.
 
-It shows a code once, and holds each sign-in in the page alone, until you press "Forget
+It shows a code once, and holds each sign-in at Amazon in the page alone, until you press "Forget
 the sign-in" or "Forget every sign-in", leave "Publishing and hosting", or reload. Your
 [private memory](#private-memory) keeps the buckets with their guests, and the name of the
 profile that signed in, if one did. At Amazon, "Show me the commands instead" gives the lines to run
 yourself. `--boundary` and a key made in Backblaze's pages are for the commands alone.
 
-`nntp2 bucket list aws` lists the buckets too, with their regions. A command that names no
+`nntp2 bucket list aws` lists the buckets too, with their regions. At Amazon a command that names no
 bucket takes that of your own place. When your own place is not a bucket at that host, it
 takes the one that is remembered there. With several it refuses, and names them.
 
@@ -595,14 +624,16 @@ nntp2 guest stop aws <folder>
 nntp2 guest remove aws <folder>
 ```
 
+At Backblaze, write `backblaze` in place of `aws`.
+
 1. **`guest list`** shows each folder, its label, and the public keys that have files
    there. More than one public key means that the code was passed on.
 2. **`guest stop`** ends the code. The files stay, and people go on reading them. Tell
    your guest first: to take their readers along they have to
    [move](#moving-to-another-place) while the code still works. Stop it after they have moved.
 3. **`guest remove`** deletes the files of a folder whose code has ended, when you
-   choose. It asks first, and nothing brings them back. At Backblaze it deletes the
-   older versions too. At Amazon, a bucket with versioning on keeps them, and an upload
+   choose. The command asks first, and nothing brings them back. At Backblaze it deletes the
+   older versions too, and has Backblaze delete those of every other file after a day. At Amazon, a bucket with versioning on keeps them, and an upload
    that was started and never ended stays too. You pay for both, and neither is in
    `--sizes`. A lifecycle rule on the bucket deletes them: in the pages of Amazon S3,
    under "Management", make one that deletes incomplete multipart uploads after a day,
@@ -612,71 +643,52 @@ nntp2 guest remove aws <folder>
 5. **When a code leaked or has ended**, stop it, then make another for the same folder:
    `nntp2 guest create aws brian --folder <folder>`.
 
-**The sign-in.** Each command signs in to your account once, and keeps nothing: making
-keys is a larger right than publishing.
+**The sign-in at Amazon** is used for one command and kept nowhere: making keys is a larger
+right than publishing. Each command asks for a key id and a secret. Or
+`--sign-in aws-profile:<profile>` uses a profile of Amazon's command-line tool, of any
+kind: also one that signs in through the browser, as a role or for a short time,
+which `sign-in find` lists as no use for your own place. nntp2 runs
+`aws configure export-credentials` to get its key. Any sign-in that may make users
+works, such as the one you look after the account with. For the length of the command
+nntp2 can then do all that it can. A profile does not say which host its key is for. When
+Amazon refuses the key of one, the message says that it can be for another host.
 
-1. **Backblaze B2.** It asks for a key id and a key. Your master key will do, or one
-   with `writeKeys`, `deleteKeys`, `listKeys`, `listBuckets`, `listFiles` and
-   `deleteFiles`. Or `--sign-in aws-profile:<profile>` uses a profile of Amazon's
-   command-line tool that holds a Backblaze key, as below.
-2. **Amazon S3.** It asks for a key id and a secret. Or
-   `--sign-in aws-profile:<profile>` uses a profile of Amazon's command-line tool, of any
-   kind: also one that signs in through the browser, as a role or for a short time,
-   which `sign-in find` lists as no use for your own place. nntp2 runs
-   `aws configure export-credentials` to get its key. Any sign-in that may make users
-   works, such as the one you look after the account with. For the length of the command
-   nntp2 can then do all that it can.
+**The sign-in at Backblaze** is a key of nntp2's own, which has no end, so that you paste a
+key only once.
 
-A profile does not say which host its key is for, and nntp2 sends a key only to the host
-that you name. It does not send Backblaze a key whose key id looks like one of Amazon,
-pasted or from a profile, or one for a short time. When a host refuses the key of any other
-profile, the message says that it can be for another host.
+1. **It is in `~/.nntp2/backblaze.json`**, which only you can read, for every checkout of
+   nntp2 that you use. `nntp2 hosting show backblaze` says which bucket it is for. Nothing of
+   it is in your repository or your private memory.
+2. **It is as strong as the account.** Whoever has the file, and any program that runs as
+   you, can do anything in that Backblaze account. That is why the account is for this
+   alone. Anyone else with an account on this computer cannot read the file, but while the
+   app runs they can ask it what the page asks it: to list your guests, make a code, end
+   one or remove files. Do not host guests from a computer that you share with people you do
+   not trust.
+3. **The bucket** is public, and is called `nntp2-guests-` and 12 random characters. Setting up
+   again, here or on another computer, finds it and your guests, and makes it public if it
+   is not, with all that is in it. nntp2 leaves every other bucket in the account alone.
+   It names any other key of its own that it finds there. Delete one in Backblaze's pages
+   when no computer of yours uses it, such as after a set-up that was stopped.
+4. **To take the sign-in away**, press "Take the sign-in away", or run
+   `nntp2 hosting remove backblaze`. That deletes the key at Backblaze and the file. The
+   bucket, what your guests published and their keys stay: their codes should go on
+   working, people go on reading, and you go on paying. To end all of it, delete the account
+   in Backblaze's pages.
+5. **When someone may have copied the file**, take the sign-in away at once. Then look under
+   "Application Keys" in Backblaze's pages for keys that you do not know, or delete the
+   account.
+
+nntp2 sends Backblaze no key whose key id looks like one of Amazon.
+
+**A bucket at Backblaze that you made yourself**, for guests of an earlier nntp2, stays in the
+list with "Forget this bucket" alone. Its codes go on working. To end one, delete its key in
+Backblaze's pages. If you made a key for nntp2 with the `b2` tool and put it in a profile, delete
+that key there, and take the profile out of `~/.aws/credentials`: nntp2 no longer uses it.
 
 Each guest at Amazon is a user called `nntp2-guest-<folder>-<label>`, and at Backblaze
 an application key of that name. It may list, read, write and delete in the one folder,
 and nothing else.
-
-**A Backblaze key in a profile.** Backblaze has no sign-in through the browser that nntp2
-could use. To not paste a key each time, put one in a profile of Amazon's command-line
-tool, under a name you choose, such as `b2`:
-
-```
-aws configure --profile b2
-```
-
-Give the Backblaze key id as the "AWS Access Key ID" and the key as the "AWS Secret Access
-Key", and leave the region and the output format empty. Then use it:
-
-```
-nntp2 bucket list backblaze --sign-in aws-profile:b2
-```
-
-In the app, choose Backblaze B2 and press "Look on this computer".
-
-**This leaves a key that lasts in a plain file**, `~/.aws/credentials`, unlike a sign-in
-through the browser at Amazon, which ends by itself. Whoever can read that file has the
-key. So do not put your master key there. Make a key with only the six rights that hosting
-guests needs. Backblaze's pages offer only "Read and Write", "Read Only" and "Write Only"
-for a new key, so make it with Backblaze's own tool,
-[b2](https://www.backblaze.com/docs/cloud-storage-command-line-tools):
-
-```
-b2 account authorize
-b2 key create nntp2-guests writeKeys,deleteKeys,listKeys,listBuckets,listFiles,deleteFiles
-b2 account clear
-```
-
-The first asks for your master key, and keeps it in a file of its own. The second prints
-the key id and the key, once. The last empties that file, which also ends any other
-sign-in you had there. nntp2 never reads it.
-
-1. **Such a key is still a powerful one.** Backblaze says that `writeKeys` gives full
-   access to the account, because a key with it can make a key with any right. What you
-   gain is that you can delete it on its own, in Backblaze's pages under "Application
-   Keys", and your master key goes on working.
-2. **It cannot be held to one bucket.** Backblaze does not allow `writeKeys` in such a key.
-3. **It can end by itself.** With `--duration <seconds>` after `create`, for less than 1000
-   days, it does.
 
 **Running the commands yourself, at Amazon.** `--commands` makes each of the four print
 the lines for Amazon's own tool in place of doing anything. nntp2 then takes no sign-in
@@ -694,9 +706,6 @@ the folder, and cannot tell everything that a key you made may do.
 The lines for `guest remove` delete nothing while the folder still has a key, unless
 they are for one public key.
 CloudShell takes the lines of `--shell sh`, which Windows needs to be told.
-`guest code backblaze` does the same for a key made in Backblaze's pages for the one
-bucket, with the file name prefix `guests/<folder>/`, where you make up the folder: 16
-characters from `0` to `9` and `a` to `f`.
 
 **A sign-in held to guests, at Amazon.** If you would not give nntp2 a sign-in that can do
 anything, make one that can only look after guests. First make a policy called
@@ -770,6 +779,28 @@ right in your account.
 
 This was built from what the hosts document, and has not been tried with a real
 account yet.
+
+##### By hand
+
+In a Backblaze account that you use for other things, do not give nntp2 a key to it. Make
+the key of each guest yourself. First make a public bucket in Backblaze's pages. Then ask
+nntp2 what to fill in:
+
+```
+nntp2 guest create backblaze brian --commands --bucket <bucket>
+```
+
+It asks nobody and keeps nothing. It makes up the folder, and prints each field of "Add a
+New Application Key", in Backblaze's pages under "Application Keys". Fill them in, and give
+the key that you get to the command that it prints last:
+
+```
+nntp2 guest code backblaze <folder> --bucket <bucket>
+```
+
+It makes the code. nntp2 does not look after such a guest: the bucket is not in the app, and
+to end a code you delete its key in Backblaze's pages. For a new code to the same folder,
+add `--folder <folder>` to the first command.
 
 #### Setting up a bucket
 
@@ -963,7 +994,7 @@ your repository, `private-memory.txt`. Only you can open it. It holds:
    time before that.
 4. For each tab of the app, the last fetch whose news you have seen there.
 5. Each bucket where you [host guests](#hosting-content-for-guests): the host, its name and
-   its region, the name of the profile that signed in, when the host last listed
+   its region, the name of the profile that signed in at Amazon, when the host last listed
    your guests, and the label and folder of each with when their code was made. No key and
    no code is ever in it.
 
@@ -1618,12 +1649,14 @@ src/fetchfile.ts fetching one file over HTTPS from an address that someone else 
 src/staticcopy.ts filling the copy of someone who publishes on a static host (Node only)
 src/signins.ts   the key that a bucket is signed in to with, from .env or from Amazon's command-line tool (Node only)
 src/connect/     making a bucket in an account you have, a file for each host (Node only, but for hosts.ts)
-src/guests/      the people who publish in a bucket of yours: their keys and files at each host, and the same as lines for Amazon's tool (Node only, but for hosts.ts)
+src/guests/      the people who publish in a bucket of yours: their keys and files at each host, and the same as lines for Amazon's tool (Node only, but for hosts.ts and remembered.ts)
+src/guests/kept.ts the key that nntp2 made for itself at Backblaze, in ~/.nntp2/backblaze.json (Node only)
 src/targets/     where the files of someone who publishes to a static host are put: a folder, a bucket, or a web server with SFTP (Node only)
 src/deploys/     the host that takes a whole site at once, Firebase Hosting, and signing in with a key file from Google (Node only)
 src/atonce.ts    doing a few things at once, until one fails
 src/config.ts    configuration, and the secrets in .env (command-line tool only)
 src/dotenv.ts    changing .env, which nothing else writes (Node only)
+src/privately.ts putting a file that holds a secret in place whole, readable by you alone (Node only)
 src/hosts/       the git hosts that can make your content repository, and what only GitHub can do (Node only)
 src/git.ts       git: is the key file ignored, commit, push, clone, fetch (Node only)
 src/files.ts     whether a file is there, moving a folder, and names Windows refuses (Node only)
@@ -1754,18 +1787,23 @@ nntp2 repository connect <aws | gcore | digitalocean> --region <r>
                       [--make-public] [--yes]
                                                make a bucket in your account, and publish there. It asks for the key or the token
 nntp2 repository join [--yes]                  publish in a place that someone shares. It asks for the code they gave you
+nntp2 hosting create backblaze                 set up hosting for guests: makes a bucket and a key that nntp2 keeps. It asks for your master application key
+nntp2 hosting show backblaze                   say what is set up, from what is on this computer
+nntp2 hosting remove backblaze [--yes]         delete the key that nntp2 keeps, there and here. The bucket and the guests stay
 nntp2 guest create <aws | backblaze> <label> [--folder <folder>] [--boundary <arn>]
                                                let someone publish in a folder of your bucket, and get the code to send them
 nntp2 guest list <aws | backblaze> [--sizes]   list who may publish in your bucket, and who has files there
 nntp2 guest stop <aws | backblaze> <folder>    end a code. The files stay
 nntp2 guest remove <aws | backblaze> <folder> [--key <public key>] [--yes]
                                                delete what a guest left, or the files of one public key
-                                               Each of these four remembers the bucket and its guests, and also takes [--bucket <b> --region <r>]
+                                               Each of these four remembers the bucket and its guests, and at aws also takes [--bucket <b> --region <r>]
                                                [--sign-in aws-profile:<profile>] [--commands [--shell <sh | powershell>]]
+nntp2 guest create backblaze <label> --commands --bucket <b> [--folder <folder>]
+                                               say what to fill in to make the key of a guest by hand
 nntp2 guest code <aws | backblaze> <folder> [--bucket <b> --region <r>]
                                                make the code from a key that you made for a folder yourself
-nntp2 bucket list <aws | backblaze> [--sign-in aws-profile:<profile>]
-                                               list the buckets in your account, where you could host guests
+nntp2 bucket list aws [--sign-in aws-profile:<profile>]
+                                               list the buckets in your account at Amazon, where you could host guests
 nntp2 sign-in set <host>                       keep the token for a git host in .env. It asks for the token
 nntp2 sign-in set --bucket [<name>]            keep the key for a bucket in .env. It asks for the key id and the secret
 nntp2 sign-in set --key-file <path> [<name>]   keep the path of the key file for Firebase Hosting in .env
@@ -3059,7 +3097,7 @@ Rules for the app:
    server opens private posts, and keeps what it opened in memory only.
 3. The server acts as one user, chosen the same way as for the command-line
    tool. To run the app as a simulated user, set `NNTP2_ME_DIR`,
-   `NNTP2_CONNECTIONS_DIR`, `NNTP2_GHOSTS_DIR`, `NNTP2_MEMBERS_DIR` and
+   `NNTP2_CONNECTIONS_DIR`, `NNTP2_GHOSTS_DIR`, `NNTP2_MEMBERS_DIR`, `NNTP2_HOSTING_DIR` and
    `NNTP2_KEY_FILE`, as "Simulating several users" says, and set `PORT` so several users can run side by side.
 4. The front end imports the format code (`src/keys.ts`, `src/profile.ts`
    and the rest) only for display and checks. Anything that touches files or
@@ -3189,6 +3227,7 @@ NNTP2_ME_DIR=../nntp2-sim/brianKantor/me \
 NNTP2_CONNECTIONS_DIR=../nntp2-sim/brianKantor/connections \
 NNTP2_GHOSTS_DIR=../nntp2-sim/brianKantor/ghosts \
 NNTP2_MEMBERS_DIR=../nntp2-sim/brianKantor/members \
+NNTP2_HOSTING_DIR=../nntp2-sim/brianKantor/hosting \
 NNTP2_KEY_FILE=identity.key \
   node src/cli.ts identity show
 ```
@@ -3300,6 +3339,7 @@ finds the same ones. A leading `~` means your home directory.
 | `connections.dir`  | `connections`  | `NNTP2_CONNECTIONS_DIR` |
 | `ghosts.dir`       | `ghosts`       | `NNTP2_GHOSTS_DIR`   |
 | `members.dir`      | `members`      | `NNTP2_MEMBERS_DIR`  |
+| `hosting.dir`      | `~/.nntp2`, or a folder beside `me.dir` | `NNTP2_HOSTING_DIR`  |
 | `identity.keyFile` | `identity.key` | `NNTP2_KEY_FILE`     |
 | `branch`           | none: each repository's default branch | `NNTP2_BRANCH` |
 | `port`             | `11119`        | `PORT`               |
@@ -3321,6 +3361,17 @@ repository except the default, `connections`. An empty value means the root
 of this repository, so it is refused too. The same holds for `ghosts.dir`,
 whose default is `ghosts`, and for `members.dir`, whose default is `members`.
 None of the three can be or hold another.
+
+`hosting.dir` holds the key that nntp2 made for
+[hosting guests at Backblaze](#hosting-content-for-guests). It is in your home directory,
+so every checkout finds the same one. When `me.dir` is not the default, as in a checkout that
+runs as a simulated user, it is the folder `hosting` beside `me.dir` instead, so that they never
+work with your sign-in. If you moved your own `me.dir`, and want the one in your home
+directory, set `hosting.dir` to `~/.nntp2`.
+It cannot be in or hold `me.dir`, hold this repository, or be your home directory itself:
+nntp2 makes the folder readable by you alone, and has git ignore everything in it. For the
+same reason it refuses a folder that holds something else. A bad value stops only the
+commands for hosting guests.
 
 To change a setting on your machine, create `config/local.json` with just the
 values that differ. Git ignores it.

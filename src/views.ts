@@ -152,6 +152,28 @@ export interface Buckets {
   readonly buckets?: readonly BucketView[];
 }
 
+/** What is set up at a host to host guests, on this computer. It has no part of a key. */
+export interface Hosting {
+  /** Absent when nothing is set up. */
+  readonly setUp?: {
+    readonly host: "backblaze";
+    readonly bucket: string;
+    /** The address that people read the bucket at. */
+    readonly address: string;
+    /** What the key that nntp2 keeps is called at the host. */
+    readonly keyName: string;
+    /** The file that the key is in. */
+    readonly file: string;
+  };
+  /** What was done that the user may not expect, or what is left for them to do. */
+  readonly note?: string;
+}
+
+/** What `hosting remove` asks when the key could not be deleted at the host. Nothing was changed. */
+export interface HostingQuestion {
+  readonly question: string;
+}
+
 /** Lines for Amazon's own tool, in place of doing what they do. Nobody was asked anything. */
 export interface GuestCommands {
   readonly commands: readonly string[];

@@ -31,18 +31,18 @@ test("where you publish, its test and the move are in the first tab, and the gue
   const place = screen.getByRole("tabpanel", { name: PLACE });
   expect(place.contains(screen.getByRole("button", { name: "Test" }))).toBe(true);
   expect(place.contains(screen.getByText("Move to another place"))).toBe(true);
-  expect(screen.queryByRole("button", { name: "Set up content hosting for guests" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Host guests at Amazon S3" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Open your connections" })).toBeNull();
 
   await user.click(await tab(GUESTS));
-  expect(await screen.findByRole("button", { name: "Set up content hosting for guests" })).toBeDefined();
+  expect(await screen.findByRole("button", { name: "Host guests at Amazon S3" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
 });
 
 test("what was typed in one tab is there after a look at the other", async () => {
   const { user } = show(<Page />);
   await user.click(await tab(GUESTS));
-  await user.click(await screen.findByRole("button", { name: "Set up content hosting for guests" }));
+  await user.click(await screen.findByRole("button", { name: "Host guests at Amazon S3" }));
   await user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
   await user.click(await tab(PLACE));
   await user.click(await tab(GUESTS));

@@ -3,6 +3,7 @@
   "connections": { "dir": "connections" },
   "ghosts": { "dir": "ghosts" },
   "members": { "dir": "members" },
+  "hosting": { "dir": "" },
   "identity": { "keyFile": "identity.key" },
   "branch": "",
   "port": 11119,

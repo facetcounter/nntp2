@@ -403,3 +403,59 @@ A fault here costs the one who hosts their Backblaze account, and their guests w
    code backblaze` gives a code that works.
 
 What differs from this plan is put right then.
+
+## Result
+
+Built on 2027-01-01, all ten steps, against the stand-in for Backblaze in `test/guesthosts.ts`. Nobody has
+tried it with a real account, so 2 to 8 under "Done when" are open. `npm run check` was not run as a whole: the
+tests of the changed files, lint and types were.
+
+1. `src/guests/kept.ts` has the file, `src/privately.ts` what `src/dotenv.ts` shares with it, and
+   `src/guests/backblaze.ts` the bucket and the key. The verbs are in `src/verbs/hosting.ts`, and
+   `src/verbs/guest.ts` and `src/verbs/bucket.ts` have the change.
+2. The page is in `app/web/BackblazeForm.tsx` and `app/web/BackblazeRow.tsx`, with the state in
+   `app/web/useGuests.ts`. `SharePlace.tsx`, `GuestBucketRow.tsx` and `PickBucket.tsx` are for Amazon alone.
+3. The tests are in `test/hosting.test.ts`, `test/guest.test.ts`, `test/config.test.ts` and
+   `app/web/SharePlace.test.tsx`.
+
+What differs from the plan:
+
+1. The file also holds `address`. `hosting show` asks no host and has to give it, and only Backblaze knows the
+   number in its name.
+2. "New code" comes after "Remove files" and not before it. The buttons are at the right edge of the row, so the
+   last one is where "Stop" was, which is what the plan wanted. It is so at Amazon too, where they are the same
+   buttons.
+3. A `hosting.dir` that holds the content repository or the code, or is the home directory, is refused too: nntp2
+   closes the folder to others and has git ignore all of it. A bad one stops only the verbs that use it.
+4. The row at Backblaze has "Ask again" and "Set up again" when Backblaze could not be asked. Without them
+   nobody could follow the message that says to set up again.
+5. The two buttons for the hosts are there from the start, and take the place of "Set up content hosting for
+   guests" as well.
+6. An answer to `b2_create_key` that was lost, with no such key in the list, gives a message with the name too:
+   Backblaze can take minutes to list one.
+7. For `email_not_verified` and `no_payment_history` the message says to set up again "with the same key", and
+   not to press "Set up", because the command gives it too.
+
+After a review the same day, which had eleven findings, all were put right:
+
+1. Without a `hosting.dir`, whoever runs with another `me.dir` than the default has the folder `hosting` beside
+   it. A worktree that runs as a simulated user would have worked with the real sign-in.
+2. nntp2 says that a key is deleted only when Backblaze did it, or when the key is over 15 minutes old and no
+   longer in the list. A newer one can be there without being listed or taken.
+3. The older key is deleted before the wait for the new one, and not after it. The `note` names every other key called
+   `nntp2-hosting-`, and deletes none: another computer can be using one. That one is named each time, too.
+4. While a new key is not taken yet, the verbs of `guest` say to wait, and not to set up again.
+5. At Backblaze a guest or a public key that went keeps its row with "Removed" until the list is asked for
+   again. The next "Remove files" moved up under the pointer before.
+6. The README and the app skill say that any account on the computer can use the kept key through the app while it
+   runs. Nothing was built against it.
+7. An error after a private bucket was made public says that it is public, and the form and the command say
+   beforehand that it will be.
+8. The encoded form of the master key is taken out of what Backblaze says, and not only the whole header.
+9. A cap that is reached is named as one, in place of advice about a key.
+10. A folder that holds something else is refused. One that has the file already is not, so that the key can always be
+    taken away.
+11. "Set up again" opens the form without the error of an earlier try.
+
+The form and the command also say that a guest can fill the bucket, and where to set a daily cap. What the user
+takes on shows above the form also for someone with a bucket at Amazon.

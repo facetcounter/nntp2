@@ -25,6 +25,8 @@ import type {
   Groups,
   GuestCommands,
   GuestQuestion,
+  Hosting,
+  HostingQuestion,
   MemoryView,
   PublishState,
   SentMessage,
@@ -71,6 +73,7 @@ const PUBLISH_MEMORY = [...PUBLISH, "memory"];
 const APP = ["app"];
 const SIGN_INS = ["sign-ins"];
 const SERVER = ["server"];
+const HOSTING = ["hosting"];
 const GHOSTS = ["ghosts"];
 /** The key of the test of where the user publishes. */
 const TEST = ["place", "test"];
@@ -426,6 +429,38 @@ function useOnce<Result, Input>(call: (input: Input) => Promise<Result>, words: 
   };
   return { ask, pending: isPending ? variables : undefined };
 }
+/** What is set up at Backblaze to host guests. It asks no host. */
+export const useHosting = () => useQuery({ queryKey: HOSTING, queryFn: api.hosting });
+
+/** Sets up hosting at Backblaze, and takes it away. Each puts what is set up then in the place of what was known. */
+export function useHostingVerbs() {
+  const client = useQueryClient();
+  const create = useOnce(api.setUpHosting, {
+    doing: "Setting up hosting at Backblaze…",
+    failed: "Could not set up hosting at Backblaze.",
+    done: "Hosting at Backblaze is set up.",
+  });
+  const remove = useOnce(api.endHosting, {
+    doing: "Taking the sign-in away…",
+    failed: "Could not take the sign-in away.",
+    done: (result) => ("question" in result ? "Nothing was changed yet." : "The sign-in is gone."),
+  });
+  /** The note is about what was done, so it is not kept. */
+  const keep = async <Result extends Hosting | HostingQuestion>(result: Result): Promise<Result> => {
+    if ("question" in result) return result;
+    const { setUp } = result;
+    await replace(client, HOSTING, setUp === undefined ? {} : { setUp });
+    return result;
+  };
+  return {
+    create: async (key: { readonly keyId: string; readonly secret: string }) =>
+      keep(await create.ask({ host: "backblaze", ...key })),
+    remove: async (confirm?: true) => keep(await remove.ask({ host: "backblaze", ...(confirm && { confirm }) })),
+    isCreating: create.pending !== undefined,
+    isRemoving: remove.pending !== undefined,
+  };
+}
+
 /** What someone who hosts guests at `host` asks there. */
 export function useGuestVerbs(host: GuestHostName) {
   const name = GUEST_HOST_NAMES[host];

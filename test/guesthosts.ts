@@ -16,7 +16,21 @@ export const B2_REGION = "us-west-004";
 export const ADMIN = { keyId: "Recognise-Me-admin", secret: "Recognise-Me/admin+1" };
 /** One for a short time, as Amazon's tool gives it. */
 export const SHORT = { keyId: "Recognise-Me-short", secret: "Recognise-Me/short", token: "Recognise-Me/token=" };
-/** Says that something is one of the three above. The keys of guests have another name: a code has one. */
+/** The key that nntp2 keeps for Backblaze, for a test that does not set it up itself. */
+export const KEPT = { keyId: "Recognise-Me-kept", secret: "Recognise-Me/kept" };
+/** What a file with it holds, for the bucket `bucket`. */
+export const keptText = (bucket: string): string =>
+  JSON.stringify({
+    accountId: "acc1",
+    keyId: KEPT.keyId,
+    key: KEPT.secret,
+    name: "nntp2-hosting-00000000",
+    bucket,
+    bucketId: `id-${bucket}`,
+    address: `https://f004.backblazeb2.com/file/${bucket}/`,
+    made: "2026-12-31T10:00:00.000Z",
+  });
+/** Says that something is one of the four above, or a key that Backblaze made for nntp2. The keys of guests have another name: a code has one. */
 export const FOUND = /recognise-me/i;
 
 interface Version {
@@ -35,6 +49,8 @@ interface Key {
   /** The user at Amazon. Absent for one that may do anything. */
   readonly user?: string;
 }
+/** What a key of nntp2's own may do. */
+export const SIX = ["writeKeys", "deleteKeys", "listKeys", "listBuckets", "listFiles", "deleteFiles"];
 interface B2Key {
   readonly applicationKeyId: string;
   readonly keyName: string;
@@ -44,14 +60,32 @@ interface B2Key {
 }
 
 const newState = () => ({
-  /** The versions of each file in a bucket, the newest first. */
-  buckets: new Map<string, { isPublic: boolean; files: Map<string, Version[]>; region?: string }>(),
+  /** The versions of each file in a bucket, the newest first. `rules` is what Backblaze cleans up by itself. */
+  buckets: new Map<string, { isPublic: boolean; files: Map<string, Version[]>; region?: string; rules?: unknown }>(),
   users: new Map<string, User>(),
   keys: new Map<string, Key>([
     [ADMIN.keyId, { secret: ADMIN.secret }],
     [SHORT.keyId, { secret: SHORT.secret, token: SHORT.token }],
+    [KEPT.keyId, { secret: KEPT.secret }],
   ]),
+  /** The keys of guests at Backblaze. */
   b2Keys: [] as B2Key[],
+  /** The keys there that are held to no bucket, which nntp2 makes for itself. */
+  hostingKeys: [
+    { applicationKeyId: KEPT.keyId, keyName: "nntp2-hosting-00000000", capabilities: SIX, bucketIds: null, namePrefix: null }, // prettier-ignore
+  ] as B2Key[],
+  /** How many more names of a bucket somebody else has. */
+  taken: 0,
+  /** How many more times Backblaze does not take a key that it made for nntp2. */
+  notYet: 0,
+  /** Whether the list of keys at Backblaze lacks those that it just made for nntp2. */
+  listsLate: false,
+  /** Whether Backblaze cannot be reached. */
+  isAway: false,
+  /** Is told of the key id at each sign-in at Backblaze. */
+  signsIn: undefined as ((id: string) => void) | undefined,
+  /** What is done in place of the answer to an action at Backblaze, such as losing it. */
+  after: new Map<string, () => void>(),
   /** Each request but those of a guest: what it asks for, and with what. */
   asked: [] as { what: string; given: Record<string, unknown> }[],
   /** Actions that are refused, such as `iam:CreateUser`, with what the host says. */
@@ -292,21 +326,45 @@ function query(asked: Asked, service: "iam" | "sts", region = HOME): Response {
   return no(400, "InvalidAction");
 }
 
+/** What each action at Backblaze needs the key to be allowed. */
+const B2_NEEDS: Readonly<Record<string, string>> = {
+  b2_list_buckets: "listBuckets",
+  b2_create_bucket: "writeBuckets",
+  b2_update_bucket: "writeBuckets",
+  b2_create_key: "writeKeys",
+  b2_list_keys: "listKeys",
+  b2_delete_key: "deleteKeys",
+  b2_list_file_versions: "listFiles",
+  b2_delete_file_version: "deleteFiles",
+};
+
 /** Backblaze's own API. */
 function b2({ url, headers, body }: Asked): Response {
-  const refused = (status: number, code: string) => Response.json({ status, code, message: "No." }, { status });
+  if (hosts.isAway) throw new Error(`no way to Backblaze with ${headers["authorization"]}`);
+  // As a host that repeats what it was sent.
+  const refused = (status: number, code: string) =>
+    Response.json(
+      { status, code, message: `No, ${headers["authorization"]}, or ${headers["authorization"]!.split(" ").at(-1)}.` },
+      { status },
+    );
   const action = url.pathname.replace("/b2api/v4/", "");
   const given = (body.length === 0 ? {} : JSON.parse(new TextDecoder().decode(body))) as Record<string, unknown>;
   const note = () => hosts.asked.push({ what: action, given });
+  const keyWith = (id: string) =>
+    [...hosts.b2Keys, ...hosts.hostingKeys].find((one) => one.applicationKeyId === id) ??
+    (id === ADMIN.keyId ? { capabilities: [...SIX, "writeBuckets"], bucketIds: null, namePrefix: null } : undefined);
+  const refusal = hosts.refuses.get(action);
   if (action === "b2_authorize_account") {
     const [id = "", secret] = Buffer.from(headers["authorization"]!.slice(6), "base64").toString().split(":");
-    // As a host that repeats what it was sent.
-    if (hosts.keys.get(id)?.secret !== secret) {
-      return Response.json({ code: "unauthorized", message: `${id} ${secret}` }, { status: 401 });
+    hosts.signsIn?.(id);
+    const isLate = id.startsWith("Recognise-Me-made") && hosts.notYet-- > 0;
+    if (hosts.keys.get(id)?.secret !== secret || isLate) {
+      const sent = headers["authorization"]!.slice(6);
+      return Response.json({ code: "unauthorized", message: `${id} ${secret} ${sent}` }, { status: 401 });
     }
-    const key = hosts.b2Keys.find((one) => one.applicationKeyId === id);
-    const capabilities = key?.capabilities ?? ["writeKeys", "deleteKeys", "listKeys", "listBuckets", "listFiles", "deleteFiles"]; // prettier-ignore
+    const key = keyWith(id);
     note();
+    if (refusal !== undefined) return refused(refusal.status, refusal.code);
     return Response.json({
       accountId: "acc1",
       authorizationToken: `token-of-${id}`,
@@ -316,7 +374,7 @@ function b2({ url, headers, body }: Asked): Response {
           downloadUrl: "https://f004.backblazeb2.com",
           s3ApiUrl: `https://s3.${B2_REGION}.backblazeb2.com`,
           allowed: {
-            capabilities,
+            capabilities: key?.capabilities ?? SIX,
             buckets: key?.bucketIds?.map((id) => ({ id, name: id.slice(3) })) ?? null,
             namePrefix: key?.namePrefix ?? null,
           },
@@ -326,35 +384,59 @@ function b2({ url, headers, body }: Asked): Response {
     });
   }
   note();
-  if (headers["authorization"] !== `token-of-${ADMIN.keyId}` || given["accountId"] === "other")
-    return refused(401, "bad");
-  const refusal = hosts.refuses.get(action);
+  const signer = keyWith(headers["authorization"]!.replace("token-of-", ""));
+  if (signer?.capabilities.includes(B2_NEEDS[action]!) !== true) return refused(401, "unauthorized");
   if (refusal !== undefined) return refused(refusal.status, refusal.code);
+  const answer = b2Does(action, given, refused);
+  hosts.after.get(action)?.();
+  return hosts.lost.has(action) ? refused(500, "internal_error") : answer;
+}
+
+function b2Does(
+  action: string,
+  given: Readonly<Record<string, unknown>>,
+  refused: (status: number, code: string) => Response,
+): Response {
   const bucket = String((given["bucketId"] as string | undefined) ?? "").slice(3);
+  const bucketView = (name: string) => ({
+    bucketId: `id-${name}`,
+    bucketName: name,
+    bucketType: hosts.buckets.get(name)!.isPublic ? "allPublic" : "allPrivate",
+  });
   switch (action) {
     case "b2_list_buckets": {
-      if (given["bucketName"] === undefined) {
-        const all = [...hosts.buckets.keys()].map((bucketName) => ({ bucketId: `id-${bucketName}`, bucketName }));
-        return Response.json({ buckets: all });
-      }
-      const name = given["bucketName"] as string;
-      return Response.json({ buckets: hosts.buckets.has(name) ? [{ bucketId: `id-${name}`, bucketName: name }] : [] });
+      const name = given["bucketName"];
+      const names = [...hosts.buckets.keys()].filter((one) => name === undefined || one === name);
+      return Response.json({ buckets: names.map(bucketView) });
     }
+    case "b2_create_bucket": {
+      const name = given["bucketName"] as string;
+      if (hosts.taken-- > 0 || hosts.buckets.has(name)) return refused(400, "duplicate_bucket_name");
+      const isPublic = given["bucketType"] === "allPublic";
+      hosts.buckets.set(name, { isPublic, files: new Map(), rules: given["lifecycleRules"] });
+      return Response.json(bucketView(name));
+    }
+    case "b2_update_bucket":
+      hosts.buckets.get(bucket)!.isPublic = given["bucketType"] === "allPublic";
+      return Response.json(bucketView(bucket));
     case "b2_create_key": {
-      const applicationKeyId = `GUEST${++hosts.made}`;
-      const secret = hosts.secret ?? `guest/secret+${hosts.made}`;
+      const isGuest = given["namePrefix"] !== undefined;
+      const applicationKeyId = `${isGuest ? "GUEST" : "Recognise-Me-made"}${++hosts.made}`;
+      const secret = isGuest ? (hosts.secret ?? `guest/secret+${hosts.made}`) : `Recognise-Me/made+${hosts.made}`;
       hosts.keys.set(applicationKeyId, { secret });
-      const key = { ...given, applicationKeyId } as unknown as B2Key;
-      hosts.b2Keys.push(key);
-      if (hosts.lost.has(action)) return refused(500, "internal_error");
+      const key = { bucketIds: null, namePrefix: null, ...given, applicationKeyId } as unknown as B2Key;
+      (isGuest ? hosts.b2Keys : hosts.hostingKeys).push(key);
       return Response.json({ ...key, applicationKey: secret });
     }
     case "b2_list_keys": {
-      const { page, next } = paged(hosts.b2Keys, given["startApplicationKeyId"] as string | undefined);
+      const isListed = ({ applicationKeyId: id }: B2Key) => !(hosts.listsLate && id.startsWith("Recognise-Me-made"));
+      const all = [...hosts.hostingKeys, ...hosts.b2Keys].filter(isListed);
+      const { page, next } = paged(all, given["startApplicationKeyId"] as string | undefined);
       return Response.json({ keys: page, nextApplicationKeyId: next ?? null });
     }
     case "b2_delete_key":
-      hosts.keys.delete(String(given["applicationKeyId"]));
+      if (!hosts.keys.delete(String(given["applicationKeyId"]))) return refused(400, "bad_request");
+      hosts.hostingKeys = hosts.hostingKeys.filter((key) => key.applicationKeyId !== given["applicationKeyId"]);
       hosts.b2Keys = hosts.b2Keys.filter((key) => key.applicationKeyId !== given["applicationKeyId"]);
       return Response.json({});
     case "b2_list_file_versions": {
@@ -379,8 +461,11 @@ function b2({ url, headers, body }: Asked): Response {
       return Response.json({ files: page, nextFileName: next ?? null, nextFileId: null });
     }
     case "b2_delete_file_version": {
-      const held = hosts.buckets.get("phils")!.files;
       const name = String(given["fileName"]);
+      const holds = ({ files }: { files: Map<string, Version[]> }) =>
+        files.get(name)?.some(({ id }) => id === given["fileId"]) === true;
+      const held = [...hosts.buckets.values()].find(holds)?.files;
+      if (held === undefined) return refused(400, "file_not_present");
       const left = (held.get(name) ?? []).filter(({ id }) => id !== given["fileId"]);
       if (left.length === 0) held.delete(name);
       else held.set(name, left);

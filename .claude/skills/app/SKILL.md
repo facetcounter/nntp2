@@ -46,29 +46,34 @@ does is in "The local app" in the [README](../../../README.md).
    in a request. A user with an existing key copies the file into place,
    and the app tells them how. `test/server.test.ts` checks every status
    response for the secret. A token for a git host or a key for a bucket is
-   another thing, a sign-in. Outside `guest` and `bucket list`, only `POST /api/sign-in/set` and
+   another thing, a sign-in. Outside `guest`, `bucket list` and `hosting create`, only `POST /api/sign-in/set` and
    `POST /api/repository/connect` take one, or the first the path of a key file,
    and `POST /api/repository/join` one in a code for a place,
    by the same rules, and all refuse the user's own secret, before it is sent
    to any host. No route gives any part of one back, also not
    in an error: take it out of whatever a host says, because a host can repeat
    what it was sent. The five routes of `guest` and `POST /api/bucket/list` take a sign-in by these rules too,
-   and keep none. Two of them, `guest/create` and `guest/code`, give a code, which
+   and keep none. `POST /api/hosting/create` takes one, and keeps another that it makes, in a file. At
+   Backblaze the routes of `guest` take none but `guest/code`, so whatever reaches the server needs no key there: a page that gets past
+   rule 2, and any program of any account on the computer, because a request with no `Origin`
+   passes. Say so where you describe the sign-in. Two of them, `guest/create` and `guest/code`, give a code, which
    has the key of a guest in it and never the sign-in of the one who shares.
-   `test/guest.test.ts` checks them. `test/signin.test.ts`, `test/connect.test.ts` and
+   `test/guest.test.ts` and `test/hosting.test.ts` check them. `test/signin.test.ts`, `test/connect.test.ts` and
    `test/join.test.ts` check the other routes for it.
    Ask for one only with `SignIn` in `app/web/SignIn.tsx` or with
    `ConnectPlace` in `app/web/ConnectPlace.tsx`, or for a code `CodePlace.tsx`, and send it only with
    `useKeepSignIn`, `useConnectAccount` or `useJoinPlace`, which have the query library forget
-   it. The sign-in of someone who hosts guests is asked for in `SharePlace.tsx` and `GuestBucketRow.tsx`, and the
-   key of a guest in `GuestLines.tsx`. Send both with `useGuestVerbs` or `useGuestLines`, which
+   it. The sign-in of someone who hosts guests is asked for in `SharePlace.tsx`, `GuestBucketRow.tsx` and `BackblazeForm.tsx`, and the
+   key of a guest in `GuestLines.tsx`. Send them with `useGuestVerbs`, `useHostingVerbs` or `useGuestLines`, which
    forget the code that comes back too. `useGuests.ts` alone holds the sign-in of each bucket and a new code, in
    the state of the tab "Content hosting for guests", so that leaving "Publishing and hosting" forgets them. Going to the other tab does not. Never put either in the
    query cache, the browser's storage or the private memory: that sign-in may do anything in
    the user's account. The memory keeps only the buckets, the name of a profile
    of Amazon's tool for each, and the label, the folder and the time of each guest. The verbs of
    `guest` write them there through `bucketsText` in `src/guests/remembered.ts`, which writes
-   nothing else. No host is asked before the user presses "Test".
+   nothing else. Amazon is not asked before the user presses "Test", and Backblaze only once the tab is open.
+   Empty the boxes of a sign-in when a try fails. `BackblazeForm.tsx` alone keeps them, because Backblaze
+   shows the key once and can send the user away to verify an address or to pay.
 4. Vite serves only the directories in `server.fs.allow` in
    `app/server.ts`. Never add the repository's root: `me/`, with the key
    file, is under it. Vite's own list of refused names covers `*.key`, but

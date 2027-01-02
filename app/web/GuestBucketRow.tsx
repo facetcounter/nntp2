@@ -1,8 +1,8 @@
-/** One bucket where the user hosts guests: what is remembered of it, its test, and what can be done there once that works. */
+/** One bucket at Amazon where the user hosts guests: what is remembered of it, its test, and what can be done there once that works. */
 import { useLayoutEffect, useRef, useState } from "react";
 import { ABOUT_HOST } from "../../src/connect/hosts.ts";
-import { GUEST_HOST_NAMES, type GuestBucket, type GuestHostName } from "../../src/guests/hosts.ts";
-import type { RememberedBucket } from "../../src/guests/remembered.ts";
+import { GUEST_HOST_NAMES, type GuestBucket } from "../../src/guests/hosts.ts";
+import { bucketKey, type RememberedBucket } from "../../src/guests/remembered.ts";
 import { day } from "./common.tsx";
 import { moveFocus, useFocusAfter } from "./focus.ts";
 import { GuestList, RememberedGuests } from "./GuestList.tsx";
@@ -36,7 +36,6 @@ export function GuestBucketRow(props: {
   const list = held?.found.guests;
   const form = panel.form !== undefined && "key" in panel.form && panel.form.key === key ? panel.form : undefined;
   const isOpen = panel.isOpen(key);
-  const [asksToForget, setAsksToForget] = useState(false);
   const name = placeOf(at);
   const fold = useRef<HTMLButtonElement>(null);
   // What was pressed goes with each of these: "Stop" with the code, and "Remove files" with what it removed.
@@ -46,7 +45,8 @@ export function GuestBucketRow(props: {
   );
   const count = list?.length ?? (asked === undefined && bucket.guests.length === 0 ? undefined : bucket.guests.length);
   // The sign-in that is held can be another than the one that was remembered.
-  const signIn = held === undefined ? bucket : { ...("signIn" in held.signIn ? held.signIn : {}) };
+  const signIn =
+    held === undefined ? bucket : { ...(held.signIn !== undefined && "signIn" in held.signIn ? held.signIn : {}) };
   const problem = held?.found.memoryProblem ?? code?.memoryProblem;
   return (
     <Row
@@ -113,7 +113,7 @@ export function GuestBucketRow(props: {
       <Notice>{changes !== undefined && changesText(changes)}</Notice>
       <div className="guest-bucket">
         {problem !== undefined && <Status kind="waits">{problem}</Status>}
-        {form?.kind === "key" && <KeyForm guests={guests} host={at.host} onCancel={() => panel.closeForm(key)} />}
+        {form?.kind === "key" && <KeyForm guests={guests} onCancel={() => panel.closeForm(key)} />}
         {held !== undefined && (
           <Actions>
             <Act
@@ -131,11 +131,9 @@ export function GuestBucketRow(props: {
             >
               Ask for sizes
             </Act>
-            {at.host === "aws" && (
-              <Act aria-label={`Show me the commands instead for ${name}`} onClick={() => onLines(at)}>
-                Show me the commands instead
-              </Act>
-            )}
+            <Act aria-label={`Show me the commands instead for ${name}`} onClick={() => onLines(at)}>
+              Show me the commands instead
+            </Act>
             <Hint>Sizes take a request to the host for each thousand files.</Hint>
           </Actions>
         )}
@@ -167,71 +165,71 @@ export function GuestBucketRow(props: {
                 )}
               </>
             )}
-            <Actions>
-              <Act
-                aria-label={`Forget this bucket: ${name}`}
-                disabled={isBusy || code !== undefined}
-                onClick={() => setAsksToForget(true)}
-              >
-                Forget this bucket
-              </Act>
-            </Actions>
+            <ForgetBucket panel={panel} at={at} disabled={isBusy || code !== undefined} />
           </>
-        )}
-        {asksToForget && (
-          <Dialog title="Forget this bucket?" onClose={() => setAsksToForget(false)}>
-            <p>
-              nntp2 will no longer remember {name} and its guests, on any of your computers. Nothing changes at the
-              host: the codes go on working, and the files stay.
-            </p>
-            <Actions>
-              <Act onClick={() => setAsksToForget(false)} ref={(button) => button?.setAttribute("autofocus", "")}>
-                Cancel
-              </Act>
-              <Button
-                onClick={() => {
-                  setAsksToForget(false);
-                  panel.closeForm(key);
-                  panel.forget(at);
-                }}
-              >
-                Forget the bucket
-              </Button>
-            </Actions>
-          </Dialog>
         )}
       </div>
     </Row>
   );
 }
 
+/** The button that takes a bucket out of the private memory, and its question. */
+export function ForgetBucket(props: { panel: GuestPanel; at: GuestBucket; disabled: boolean }) {
+  const { panel, at, disabled } = props;
+  const [asksToForget, setAsksToForget] = useState(false);
+  return (
+    <>
+      <Actions>
+        <Act
+          aria-label={`Forget this bucket: ${placeOf(at)}`}
+          disabled={disabled}
+          onClick={() => setAsksToForget(true)}
+        >
+          Forget this bucket
+        </Act>
+      </Actions>
+      {asksToForget && (
+        <Dialog title="Forget this bucket?" onClose={() => setAsksToForget(false)}>
+          <p>
+            nntp2 will no longer remember {placeOf(at)} and its guests, on any of your computers. Nothing changes at the
+            host: the codes go on working, and the files stay.
+          </p>
+          <Actions>
+            <Act onClick={() => setAsksToForget(false)} ref={(button) => button?.setAttribute("autofocus", "")}>
+              Cancel
+            </Act>
+            <Button
+              onClick={() => {
+                setAsksToForget(false);
+                panel.closeForm(bucketKey(at));
+                panel.forget(at);
+              }}
+            >
+              Forget the bucket
+            </Button>
+          </Actions>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 const EMPTY = { keyId: "", secret: "" };
 
-/** The two boxes for a key at `host`, and what a key needs there. */
+/** The two boxes for a key at Amazon, and what a key needs there. */
 export function KeyBoxes(props: {
-  host: GuestHostName;
   typed: typeof EMPTY;
   onChange: (typed: typeof EMPTY) => void;
   readOnly: boolean;
   box: React.Ref<HTMLInputElement>;
 }) {
-  const { host, typed, onChange, readOnly, box } = props;
-  const name = GUEST_HOST_NAMES[host];
+  const { typed, onChange, readOnly, box } = props;
+  const name = GUEST_HOST_NAMES.aws;
   return (
     <>
       <Hint>
-        {host === "aws" ? (
-          <>
-            Any sign-in that may make users works, such as the one you look after the account with. You can make a key
-            for it on <PageThatMakes href={ABOUT_HOST.aws.page} />
-          </>
-        ) : (
-          <>
-            Your master key will do, which is made on <PageThatMakes href="https://secure.backblaze.com/app_keys.htm" />
-            . So will a key with writeKeys, deleteKeys, listKeys, listBuckets, listFiles and deleteFiles, which the
-            README says how to make.
-          </>
-        )}
+        Any sign-in that may make users works, such as the one you look after the account with. You can make a key for
+        it on <PageThatMakes href={ABOUT_HOST.aws.page} />
       </Hint>
       <SecretBox
         label={`Key id for ${name}`}
@@ -251,22 +249,22 @@ export function KeyBoxes(props: {
 }
 
 /** Asks for a key and tests it. It goes when the test ends, whatever that says. */
-function KeyForm(props: { guests: BucketGuests; host: GuestHostName; onCancel: () => void }) {
-  const { guests, host, onCancel } = props;
+function KeyForm(props: { guests: BucketGuests; onCancel: () => void }) {
+  const { guests, onCancel } = props;
   const [typed, setTyped] = useState(EMPTY);
   const box = useRef<HTMLInputElement>(null);
   // The button that opened it goes.
   useLayoutEffect(() => box.current?.focus(), []);
   return (
     <form
-      aria-label={`Sign in to ${GUEST_HOST_NAMES[host]}`}
+      aria-label={`Sign in to ${GUEST_HOST_NAMES.aws}`}
       onSubmit={(e) => {
         e.preventDefault();
         void guests.signIn(typed);
       }}
     >
       <p>The key is used only for what you press here, and is kept nowhere.</p>
-      <KeyBoxes host={host} typed={typed} onChange={setTyped} readOnly={guests.isTesting} box={box} />
+      <KeyBoxes typed={typed} onChange={setTyped} readOnly={guests.isTesting} box={box} />
       <Actions>
         <Button
           type="submit"
@@ -285,7 +283,7 @@ function KeyForm(props: { guests: BucketGuests; host: GuestHostName; onCancel: (
 }
 
 /** The form for a new guest, or with `folder` for a new code for one that is there. It goes once the code is made. */
-function NewGuest(props: { guests: BucketGuests; folder: string | undefined; onEnd: () => void }) {
+export function NewGuest(props: { guests: BucketGuests; folder: string | undefined; onEnd: () => void }) {
   const { guests, folder, onEnd } = props;
   const { creates, isBusy } = guests;
   const [label, setLabel] = useState("");

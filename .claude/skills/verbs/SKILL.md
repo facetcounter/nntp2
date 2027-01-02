@@ -185,16 +185,23 @@ the local app's API are two ways to call them, and a script is a third.
    a log, but for `by`, the `connection` line of the one who shares.
    With a code for an address that the user has already, it changes only the
    sign-in and gives `renewed`: nothing was signed, so publish nothing after it.
-8. The verbs of `guest` and `bucket list` take a sign-in that may do anything in the user's account at
-   a host. Use it for the one call. Put it in no file, result or message, and start
+8. At Amazon the verbs of `guest` and `bucket list` take a sign-in that may do anything in the user's
+   account. Use it for the one call. Put it in no file, result or message, and start
    nothing with it in the environment. Ask for it as for any secret, or take
    `aws-profile:<profile>` and ask Amazon's tool, with `keyFromTool` in
    `src/signins.ts`. A place still goes through `keyOf`, because it needs a key that
-   lasts. Such a profile can hold a key for either host and does not say which. Get the key with `keyFor` and ask
-   who is signed in with `whoIs`, both in `src/verbs/guest.ts`: the first sends Backblaze no key of Amazon, pasted or not, and the
-   second says that a key which was refused can be for the other host.
+   lasts. Get the key with `keyFor` and ask
+   who is signed in with `whoIs`, both in `src/verbs/guest.ts`: the second
+   says that a refused key of a profile can be for another host.
+   At Backblaze take no sign-in, no profile and no bucket: `hosting create` makes a bucket and a
+   key of nntp2's own, and `src/guests/kept.ts` alone reads and writes the one file that it is in. The
+   key is as strong as the account, so treat it like the master key that `hosting create`
+   takes once: in no result, message, log or environment. The results of `hosting` have its name and the path
+   of the file, and no key id. Never make a key there without deleting it again, or saying its name,
+   when a later step fails. Say that one is gone only when Backblaze deleted it or it is old enough to be in the list of
+   keys: a new one is neither listed nor taken for some minutes, which `isNew` in `kept.ts` tells. `refusePasted` keeps a key of Amazon, and the user's own, from being sent there.
    Only `guest create` and `guest code` give a code, once.
-   Without a `bucket`, a verb of `guest` takes that of the user's own place, and only when there
+   Without a `bucket` at Amazon, a verb of `guest` takes that of the user's own place, and only when there
    is none at that host the one that is remembered there. With several it refuses and names them. Have the page name the bucket each time.
    Refuse what looks like a key in the place of a name, before a host is asked and before anything is
    remembered, and do not repeat it: a label or a new bucket like `AWS_KEY_ID`, and capitals in a new

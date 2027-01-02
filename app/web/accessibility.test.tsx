@@ -237,7 +237,7 @@ test("hosting guests: the sign-in, the list of buckets, the boxes, a code, the g
   await user.click(await screen.findByRole("tab", { name: "Content hosting for guests" }));
   await screen.findByText(/^This is for when you need to help your friends/);
   await expectAccessible(container);
-  await user.click(press("Set up content hosting for guests"));
+  await user.click(press("Host guests at Amazon S3"));
   await expectAccessible(container);
   await user.click(press("Show me the commands instead"));
   await expectAccessible(container);
@@ -247,7 +247,7 @@ test("hosting guests: the sign-in, the list of buckets, the boxes, a code, the g
   await expectAccessible(container);
   await user.click(press("Other commands"));
   await user.click(press("Back"));
-  await user.click(press("Set up content hosting for guests"));
+  await user.click(press("Host guests at Amazon S3"));
   const signIn = async () => {
     await user.type(screen.getByLabelText("Key id for Amazon S3"), "id");
     await user.type(screen.getByLabelText("Secret for Amazon S3"), "secret{Enter}");
@@ -295,6 +295,42 @@ test("hosting guests: the sign-in, the list of buckets, the boxes, a code, the g
   await second.user.click(screen.getAllByRole("button", { name: /^Remove files of/ })[0]!);
   await screen.findByRole("dialog", { name: "Remove the files?" });
   await expectAccessible(second.container);
+});
+
+test("hosting guests at Backblaze: the steps, an error, the guests, the questions and a bucket from before", async () => {
+  history.replaceState(null, "", `/${PAGES.hosting}`);
+  const setUp = {
+    host: "backblaze",
+    bucket: "nntp2-guests-0123456789ab",
+    address: "https://f004.backblazeb2.com/file/nntp2-guests-0123456789ab/",
+    keyName: "nntp2-hosting-01234567",
+    file: "/home/phil/.nntp2/backblaze.json",
+  } as const;
+  const before = { at: { host: "backblaze", bucket: "phils" } as const, guests: [] };
+  serve({ status: status(), memory: { memory: { preferences: { [GUEST_BUCKETS]: bucketsText([before]) } } } });
+  vi.mocked(api.setUpHosting).mockRejectedValueOnce(new Error("no"));
+  vi.mocked(api.setUpHosting).mockResolvedValueOnce({ setUp, note: "x" });
+  vi.mocked(api.guests).mockRejectedValueOnce(new Error("no"));
+  const guests = [{ folder: "0123456789abcdef", label: "brian", publicKeys: [BRIAN, PHIL] }];
+  vi.mocked(api.guests).mockResolvedValue({ who: "an account", bucket: setUp.bucket, guests });
+  vi.mocked(api.endHosting).mockResolvedValue({ question: "Here alone?" });
+  const { user, container } = show(<App />);
+  await user.click(await screen.findByRole("tab", { name: "Content hosting for guests" }));
+  await user.click(await screen.findByRole("button", { name: "Host guests at Backblaze" }));
+  await expectAccessible(container);
+  await user.type(screen.getByLabelText("keyID"), "id");
+  await user.type(screen.getByLabelText("applicationKey"), "secret{Enter}");
+  await screen.findByRole("alert");
+  await expectAccessible(container);
+  await user.click(press("Set up"));
+  await user.click(await screen.findByRole("button", { name: /^Ask again/ }));
+  await screen.findByText("works as an account");
+  await expectAccessible(container);
+  await user.click(press(/^Take the sign-in away/));
+  await expectAccessible(container);
+  await user.click(press("Take it away"));
+  await screen.findByText("Here alone?");
+  await expectAccessible(container);
 });
 
 test("the feed and the connections, with an image, a placeholder and a warning", async () => {

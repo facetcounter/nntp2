@@ -24,6 +24,8 @@ import type {
   GuestCommands,
   GuestQuestion,
   Guests,
+  Hosting,
+  HostingQuestion,
   JoinedRepository,
   Marked,
   MemoryView,
@@ -50,7 +52,7 @@ import type {
   Voted,
 } from "../types.ts";
 import type { ConnectHost } from "../../src/connect/hosts.ts";
-import type { GuestBucket, GuestHostName } from "../../src/guests/hosts.ts";
+import type { GuestBucket } from "../../src/guests/hosts.ts";
 
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/${path}`, {
@@ -104,11 +106,11 @@ export interface ConnectRequest {
   readonly confirm?: true;
 }
 
-/** How someone who hosts guests signs in: with a profile that was found, or with a key that they pasted. */
+/** How someone who hosts guests signs in at Amazon: with a profile that was found, or with a key that they pasted. */
 export type GuestSignIn = { readonly signIn: string } | { readonly keyId: string; readonly secret: string };
 
-/** What every verb of `guest` takes that signs in. */
-export type AtGuestHost = GuestBucket & GuestSignIn;
+/** What every verb of `guest` takes that signs in. At Backblaze nntp2 has a key and a bucket of its own. */
+export type AtGuestHost = (GuestBucket & { readonly host: "aws" } & GuestSignIn) | { readonly host: "backblaze" };
 
 /** What takes no sign-in and gives lines for Amazon's own tool, for the shell of this computer unless it says another. */
 export interface ForLines extends GuestBucket {
@@ -203,8 +205,16 @@ export const api = {
   connectAccount: (request: ConnectRequest) => call<ConnectedRepository>("POST", "repository/connect", request),
   /** Publishes in a place that someone shares. Call it through `useJoinPlace`, which forgets the code. */
   joinPlace: (code: string) => call<JoinedRepository>("POST", "repository/join", { code }),
-  /** The buckets in your account at a host. Call it through `useGuestVerbs`, which forgets the sign-in. */
-  buckets: (request: { readonly host: GuestHostName } & GuestSignIn) => call<Buckets>("POST", "bucket/list", request),
+  /** What is set up at Backblaze to host guests, from this computer alone. */
+  hosting: () => call<Hosting>("GET", "hosting/show?host=backblaze"),
+  /** Makes a bucket there and a key that nntp2 keeps. Call it through `useHostingVerbs`, which forgets what was pasted. */
+  setUpHosting: (request: { readonly host: "backblaze"; readonly keyId: string; readonly secret: string }) =>
+    call<Hosting>("POST", "hosting/create", request),
+  /** Deletes that key. A result with a `question` changed nothing, and `confirm` is a yes to it. */
+  endHosting: (request: { readonly host: "backblaze"; readonly confirm?: true }) =>
+    call<Hosting | HostingQuestion>("POST", "hosting/remove", request),
+  /** The buckets in your account at Amazon. Call it through `useGuestVerbs`, which forgets the sign-in. */
+  buckets: (request: { readonly host: "aws" } & GuestSignIn) => call<Buckets>("POST", "bucket/list", request),
   /** Lets someone publish in a folder of your bucket. Call it, and the four after it, through `useGuestVerbs`, which forgets the sign-in and the code. */
   createGuest: (request: AtGuestHost & { readonly label: string; readonly folder?: string }) =>
     call<GuestCode>("POST", "guest/create", request),

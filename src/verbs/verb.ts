@@ -26,6 +26,8 @@ export interface Paths {
   readonly ghostsDir?: string;
   /** Holds the copies of people in groups who are not connections. Without it, none is read, and `group pull` needs it. */
   readonly membersDir?: string;
+  /** Holds the key that nntp2 made at Backblaze. Only the verbs of `hosting` and `guest` use it, and they need it. */
+  readonly hostingDir?: string;
   /** The branch to publish to and read from. Absent: the default branch. */
   readonly branch?: string;
   /** The checkout of the code that runs. Only the verbs of `app` and `sign-in` use it, and they need it. */

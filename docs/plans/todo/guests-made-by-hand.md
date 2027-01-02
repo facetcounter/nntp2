@@ -2,7 +2,7 @@
 
 Someone who hosts guests in a Backblaze bucket of an account that they use for other things
 makes each guest's key in Backblaze's pages, as
-[backblaze-own-sign-in](../ready/backblaze-own-sign-in.md) says under "By hand". nntp2 makes
+[backblaze-own-sign-in](../done/backblaze-own-sign-in.md) says under "By hand". nntp2 makes
 the code and can do nothing after that. When they publish in that bucket themselves, the key they
 publish with could list the folders, show how much each keeps, and remove files.
 

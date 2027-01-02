@@ -78,6 +78,7 @@ import { PARTLY_NOTE } from "./message.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./verbs/ghost.ts";
 import { groupList, groupPull, groupResume, groupSet, groupStop } from "./verbs/group.ts";
 import { bucketList } from "./verbs/bucket.ts";
+import { hostingCreate, hostingRemove, hostingShow } from "./verbs/hosting.ts";
 import { guestCode, guestCreate, guestList, guestRemove, guestStop } from "./verbs/guest.ts";
 import { identityCreate, identitySet, identityShow } from "./verbs/identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./verbs/item.ts";
@@ -132,6 +133,7 @@ import type {
   GuestCode,
   GuestCommands,
   Guests,
+  Hosting,
   MemoryView,
   ItemView,
   Motions,
@@ -1150,10 +1152,14 @@ const GUEST_OPTIONS = {
   shell: { type: "string" },
 } as const;
 const GUEST_HOST = `<${GUEST_HOSTS.join(" | ")}>`;
+/** Nothing of these at backblaze, where nntp2 has a key and a bucket of its own. */
 const GUEST_USAGE =
   "[--bucket <b> --region <r>] [--sign-in aws-profile:<profile>] [--commands [--shell <sh | powershell>]]";
 
-/** The input of such a verb. Checks the rest first, and then asks for the key, unless there is a profile or nobody signs in. */
+/**
+ * The input of such a verb. Checks the rest first, and then asks for the key, unless there is a profile or nobody signs in.
+ * At Backblaze only `guest code` asks for one: that of the guest.
+ */
 async function guestInput(
   verb: Verb,
   {
@@ -1162,11 +1168,16 @@ async function guestInput(
   }: { readonly host: string; readonly "sign-in"?: string; readonly commands?: boolean; readonly confirm?: boolean },
   json: boolean,
 ): Promise<object> {
-  if (signIn !== undefined || given.commands === true) return { ...given, ...(signIn === undefined ? {} : { signIn }) };
+  const hasKept = given.host === "backblaze" && verb !== guestCode && verb !== bucketList;
+  if (signIn !== undefined || given.commands === true || hasKept) {
+    return { ...given, ...(signIn === undefined ? {} : { signIn }) };
+  }
   check(verb, { ...given, keyId: "-", secret: "-" });
   if (process.stdin.isTTY)
     say(
-      `Give a key of your account${verb === bucketList ? "" : " that may make and delete keys"}. It is used once, and not kept.`,
+      verb === guestCode
+        ? "Give the key that you made for your guest. It goes in the code, and nntp2 does not keep it."
+        : `Give a key of your account${verb === bucketList ? "" : " that may make and delete keys"}. It is used once, and not kept.`,
     );
   const [keyId, secret] = await secretLines(["Key id", "Secret"], json);
   return { ...given, keyId, secret };
@@ -1185,6 +1196,33 @@ function sayCode(made: GuestCode): void {
   sayMemoryProblem(made);
   say("This is the code. It is a secret, and is not shown again. Send it to your guest, and to nobody else:\n");
   say(code);
+}
+
+/** The three steps of `hosting create`, as the page has them. */
+const HOSTING_STEPS = `1. Make a Backblaze account for this alone: https://www.backblaze.com/sign-up/cloud-storage
+   Backblaze asks you to verify your email address, and to pay a small fee by card before it
+   allows a public bucket. It credits the fee to your account.
+2. Press "Generate New Master Application Key" under "Application Keys" there, and copy the two
+   values: https://secure.backblaze.com/app_keys.htm
+   Backblaze shows the key only this once.
+3. Paste them here. nntp2 makes the bucket, and a key of its own that it keeps on this computer.
+   It does not keep this one. A bucket that nntp2 made there before is used again, and is made
+   public again if it is private.
+
+This key can do anything in this Backblaze account. Use an account made only for this, and if
+anything goes wrong, delete the account.
+
+You pay for what your guests store and for what others fetch of it, and a guest can fill the
+bucket. Set a daily cap in Backblaze's pages, under "Caps & Alerts": without one there is no
+limit to what you can be charged.
+`;
+
+function sayHosting({ setUp, note }: Hosting): void {
+  if (setUp !== undefined) {
+    say(`Guests are hosted in the bucket ${setUp.bucket}, which people read at ${setUp.address}`);
+    say(`nntp2 signs in to Backblaze with its key ${setUp.keyName}, which is in ${setUp.file}`);
+  }
+  if (note !== undefined) say(note);
 }
 
 function sayGuests(listed: Guests): void {
@@ -1499,17 +1537,20 @@ const COMMANDS: readonly Command[] = [
     },
   }),
   command(guestCreate, {
-    does: "let someone publish in a folder of your bucket, and get the code to send them. It asks for a key of your account, and keeps none",
+    does: "let someone publish in a folder of your bucket, and get the code to send them. At aws it asks for a key of your account, and keeps none",
     args: ["host", "label"],
     options: { ...GUEST_OPTIONS, folder: { type: "string" }, boundary: { type: "string" } },
     usage: `${GUEST_HOST} <label> ${GUEST_USAGE} [--folder <folder>] [--boundary <arn>]`,
     read: (given, json) => guestInput(guestCreate, given, json),
-    print(result, { bucket, region }) {
+    print(result, { host, bucket, region }) {
       if ("code" in result) return sayCode(result);
       sayLines(result);
-      const place = bucket === undefined ? "" : ` --bucket ${bucket} --region ${region}`;
+      const place = `${bucket === undefined ? "" : ` --bucket ${bucket}`}${region === undefined ? "" : ` --region ${region}`}`;
       // Apart from the lines, so that they can be sent to a file.
-      console.error(clean(`\nThen make the code: nntp2 guest code aws ${result.folder}${place}`));
+      if (host === "backblaze") {
+        console.error('\nThese are for "Add a New Application Key", at https://secure.backblaze.com/app_keys.htm');
+      }
+      console.error(clean(`\nThen make the code: nntp2 guest code ${host} ${result.folder}${place}`));
     },
   }),
   command(guestList, {
@@ -1563,10 +1604,10 @@ const COMMANDS: readonly Command[] = [
     print: sayCode,
   }),
   command(bucketList, {
-    does: "list the buckets in your account, where you could host guests. It asks for a key of your account, and keeps none",
+    does: "list the buckets in your account at Amazon, where you could host guests. It asks for a key of your account, and keeps none",
     args: ["host"],
     options: { "sign-in": { type: "string" } },
-    usage: `${GUEST_HOST} [--sign-in aws-profile:<profile>]`,
+    usage: "aws [--sign-in aws-profile:<profile>]",
     read: (given, json) => guestInput(bucketList, given, json),
     print({ who, buckets }) {
       say(`In ${who}:`);
@@ -1574,6 +1615,47 @@ const COMMANDS: readonly Command[] = [
       else if (buckets.length === 0) say("There are no buckets.");
       for (const { bucket, region } of buckets ?? []) say(`${bucket}${region === undefined ? "" : `  ${region}`}`);
     },
+  }),
+  command(hostingCreate, {
+    does: "set up hosting for guests at Backblaze: makes the bucket, and a key that nntp2 keeps. It asks for your master application key, and does not keep that",
+    args: ["host"],
+    usage: "backblaze",
+    async read(given, json) {
+      check(hostingCreate, { ...given, keyId: "-", secret: "-" });
+      if (process.stdin.isTTY) say(HOSTING_STEPS);
+      const [keyId, secret] = await secretLines(["keyID", "applicationKey"], json);
+      return { ...given, keyId, secret };
+    },
+    print(result) {
+      say("Hosting at Backblaze is set up.");
+      sayHosting(result);
+      say("Now make a code for a guest: nntp2 guest create backblaze <label>");
+    },
+  }),
+  command(hostingShow, {
+    does: "say what is set up at Backblaze to host guests, from what is on this computer",
+    args: ["host"],
+    usage: "backblaze",
+    print(result) {
+      if (result.setUp === undefined) say("Hosting at Backblaze is not set up on this computer.");
+      sayHosting(result);
+    },
+  }),
+  command(hostingRemove, {
+    does: "delete the key that nntp2 keeps for Backblaze, there and here. Your bucket and your guests stay",
+    args: ["host"],
+    options: { yes: { type: "boolean" } },
+    usage: "backblaze [--yes]",
+    read: ({ yes, ...given }) => Promise.resolve({ ...given, confirm: yes === true }),
+    async asks(result, _, input) {
+      // With no terminal, `failed` gives the question.
+      if (!("question" in result) || !process.stdin.isTTY) return undefined;
+      if (await agrees(result.question, "take it away here")) return { ...input, confirm: true };
+      say("Nothing was changed.");
+      return false;
+    },
+    print: (result) => ("question" in result ? undefined : sayHosting(result)),
+    failed: (result) => ("question" in result ? `${result.question} Pass --yes to do that.` : undefined),
   }),
   command(repositoryDiscard, {
     does: "put your content back to what you last published",

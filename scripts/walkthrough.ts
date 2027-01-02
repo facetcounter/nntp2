@@ -2458,9 +2458,9 @@ async function guestBucketScenario(phil: Page): Promise<void> {
   await phil.openFromGear("Publishing and hosting");
   await phil.press(GUESTS);
   await phil.sees("This is for when you need to help your friends host their content.");
-  await phil.press("Set up content hosting for guests");
+  await phil.press("Host guests at Amazon S3");
   await commandsFor("phils-guests", "eu-west-1");
-  await phil.press("Host guests in another bucket");
+  await phil.press("Host guests at Amazon S3");
   await commandsFor("club-archive", "us-east-1");
   await phil.reload(`[...document.querySelectorAll("button")].some((b) => b.innerText === ${js(GUESTS)})`, "the page");
   await phil.press(GUESTS);
@@ -2881,6 +2881,7 @@ async function setUpAgain(): Promise<Page> {
     NNTP2_CONNECTIONS_DIR: path.join(dir, "connections"),
     NNTP2_GHOSTS_DIR: path.join(dir, "ghosts"),
     NNTP2_MEMBERS_DIR: path.join(dir, "members"),
+    NNTP2_HOSTING_DIR: path.join(dir, "hosting"),
   };
   const url = `http://localhost:${port}`;
   apps.push(

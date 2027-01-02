@@ -191,6 +191,7 @@ async function start(branch: string, names: readonly string[], startEmpty: boole
         connections: { dir: path.join(dir, "connections") },
         ghosts: { dir: path.join(dir, "ghosts") },
         members: { dir: path.join(dir, "members") },
+        hosting: { dir: path.join(dir, "hosting") },
         identity: { keyFile: user.keyFile },
         branch,
       };

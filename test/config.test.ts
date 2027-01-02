@@ -55,23 +55,44 @@ test("defaults are found when run from another directory", () => {
     connectionsDir: path.join(root, "connections"),
     ghostsDir: path.join(root, "ghosts"),
     membersDir: path.join(root, "members"),
+    // For every checkout of whoever uses the computer.
+    hostingDir: path.join(os.homedir(), ".nntp2"),
     keyFile: path.join(root, "me", "identity.key"),
   });
 });
 
 test("the repository's config directory is used by default", () => {
   const config = load({}, os.tmpdir());
-  for (const key of ["meDir", "connectionsDir", "ghostsDir", "membersDir", "keyFile"]) {
+  for (const key of ["meDir", "connectionsDir", "ghostsDir", "membersDir", "hostingDir", "keyFile"]) {
     assert.ok(path.isAbsolute(config[key] ?? ""), key);
   }
 });
 
+test("whoever acts as another user has the sign-in for hosting beside their own me/, and not in the home directory", () => {
+  const dir = committed();
+  const me = path.join(tempDir("sim"), "philLapsley", "me");
+  // As `npm run worktree` and the experiments of before write it.
+  fs.writeFileSync(path.join(dir, "local.json"), JSON.stringify({ me: { dir: me } }));
+  const beside = path.join(path.dirname(me), "hosting");
+  assert.equal(load({ NODE_CONFIG_DIR: dir }, os.tmpdir())["hostingDir"], beside);
+  assert.equal(load({ NODE_CONFIG_DIR: committed(), NNTP2_ME_DIR: me }, os.tmpdir())["hostingDir"], beside);
+  // One that is set wins, also the one in the home directory.
+  const set = load({ NODE_CONFIG_DIR: dir, NNTP2_HOSTING_DIR: "~/.nntp2" }, os.tmpdir());
+  assert.equal(set["hostingDir"], path.join(os.homedir(), ".nntp2"));
+});
+
 test("environment variables override the files", () => {
   const config = load(
-    { NODE_CONFIG_DIR: committed(), NNTP2_ME_DIR: "/tmp/elsewhere", NNTP2_KEY_FILE: "~/id.key" },
+    {
+      NODE_CONFIG_DIR: committed(),
+      NNTP2_ME_DIR: "/tmp/elsewhere",
+      NNTP2_KEY_FILE: "~/id.key",
+      NNTP2_HOSTING_DIR: "/tmp/hosting",
+    },
     os.tmpdir(),
   );
   assert.equal(config["meDir"], path.resolve("/tmp/elsewhere"));
+  assert.equal(config["hostingDir"], path.resolve("/tmp/hosting"));
   assert.equal(config["keyFile"], path.join(os.homedir(), "id.key"));
   assert.equal(config["connectionsDir"], path.join(root, "connections"));
 });
