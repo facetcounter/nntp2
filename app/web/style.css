@@ -37,6 +37,8 @@
   /* The title of a post, and who wrote it and when, at the end of the same line. */
   --title: 1.125rem;
   --byline: 0.75rem;
+  /* A message of one, two or three emoji and nothing else. */
+  --emoji: calc(3 * var(--text));
   --radius: 2px;
 
   color: var(--ink);
@@ -924,6 +926,9 @@ mark {
 /* A message: the text of yours at the right, and that of the others at the left. When it was written is always at the right end. */
 .said .markdown {
   max-width: 80%;
+}
+.said .only-emoji .markdown {
+  font-size: var(--emoji);
 }
 .said.by-me > div {
   box-sizing: border-box;

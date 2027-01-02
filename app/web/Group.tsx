@@ -8,10 +8,12 @@ import type { GroupView, MessageView, PersonView } from "../types.ts";
 import { AskFirst } from "./AskFirst.tsx";
 import { useAskFirst } from "./useAskFirst.ts";
 import { AddConnection } from "./Connections.tsx";
+import { EmojiToBox } from "./EmojiToBox.tsx";
 import { moveFocus, useFocusAfter } from "./focus.ts";
 import { GroupTitle, TitleChange, UnderTitle } from "./GroupTitle.tsx";
 import { everyVersion, sameItem } from "./itemKey.ts";
 import { Markdown } from "./Markdown.ts";
+import { onlyEmoji } from "./onlyEmoji.ts";
 import { Own } from "./Own.tsx";
 import { PublishQuestion } from "./Publish.tsx";
 import { useAtOnce, useGroupsBusy, useResumeGroup, useSend, useStopGroup } from "./queries.ts";
@@ -158,6 +160,7 @@ function Sent(props: { message: MessageView; name: string | undefined; actions: 
 }
 
 function Message({ message, name }: { message: MessageView; name: string | undefined }) {
+  const big = onlyEmoji(message.text);
   return (
     <>
       <div className="title-line">
@@ -170,7 +173,10 @@ function Message({ message, name }: { message: MessageView; name: string | undef
         </Meta>
       </div>
       {/* No author: a message has no images, so each shows as what it is said to show. */}
-      <Markdown text={message.text} tags={message.tags} />
+      <div className={big ? "only-emoji" : undefined}>
+        {/* Four spaces at the start of a line would make it code. */}
+        <Markdown text={big ? message.text.replace(/^[ \t]+/gm, "") : message.text} tags={message.tags} />
+      </div>
     </>
   );
 }
@@ -305,6 +311,7 @@ function Write(props: { to: readonly string[]; shown: boolean; first: boolean; s
         />
         <ErrorText error={send.error} />
         <Actions>
+          <EmojiToBox box={box} label="Add an emoji to your message" disabled={send.isPending} />
           <Button
             ref={button}
             type="submit"

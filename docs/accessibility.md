@@ -42,7 +42,9 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     "Hide ghosts".
 14. Open "Connections", press "Test all", and open and close the checks of one.
 15. Send a message to two people, answer in the group, edit and remove a message,
-    and stop reading the group. Press "Fetch" while you are typing a message: the
+    and stop reading the group. Put an emoji in a message with "Add an emoji to your
+    message": the focus is back in the box, after the emoji, and Escape in the picker takes
+    it back to the button. Press "Fetch" while you are typing a message: the
     focus stays, and how many messages came is read out. Turn on "Return sends", which
     says what it does, and send one with Return: the focus is on "Cancel" in the
     question, and after "Publish now" it is back in the box.

@@ -330,7 +330,8 @@ does is in "The local app" in the [README](../../../README.md).
 32. The page asks nothing of any server but this computer's. A package that
    would fetch something, as the emoji picker would fetch its list, is given a
    file among the packages instead: `app/web/AllEmoji.tsx` imports the list
-   with `?url`. Draw such a picker only while it shows, as `Respond` does.
+   with `?url`. Draw such a picker only while it shows, as `Respond` and
+   `EmojiToBox` do.
    There can be one under every item, and each reads the list.
 33. Make a link of a `#word` in a text only when the item has that tag, and
    only through `app/web/remarkTags.ts`, which finds it in the parsed words and

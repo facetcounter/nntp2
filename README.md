@@ -2917,7 +2917,10 @@ The page of messages:
    started, the app asks, and says what a message does not protect and what
    everyone in the group learns. Yours have "Edit" and "Remove", and "Not published yet"
    until you publish. What you type in a group stays there while you look at
-   another page. "Return sends", beside "Send", is off at first and kept in this
+   another page. 🙂, before "Send", opens the picker with every emoji that "More emoji"
+   under a post has, and puts the one you choose where the cursor is, or in the place of
+   what is selected. A message of one, two or three emoji and nothing else shows them
+   at three times the size. "Return sends", beside "Send", is off at first and kept in this
    browser. With it on, Return sends the message and then does what "Publish"
    does, with the same question before it, and Shift and Return starts a new
    line. When more than the message waits, it asks every time and shows all of
