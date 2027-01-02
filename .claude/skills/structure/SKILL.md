@@ -115,11 +115,19 @@ nntp2 is in alpha.
 4. The user's secret stays in the key file, as the
    [keys-and-encryption skill](../keys-and-encryption/SKILL.md) says, and
    nowhere else.
-5. Any other secret, such as a GitHub token, goes in `.env` at the root of
+5. Any other secret that the user gives, such as a GitHub token, goes in `.env` at the root of
    the code repository, which git ignores. Make sure that `SECRETS` in
    `src/config.ts` matches its name, and add it to `.env.example` with a
    short comment and no value. `loadSecrets` puts it in `process.env`. Do not add it to `Config`, which
    gets printed and passed around.
+   A key that nntp2 makes for itself goes in no `.env`: the one for hosting guests at Backblaze is in
+   `backblaze.json` in `hosting.dir`, in the home directory, because it belongs to the user of the
+   computer and not to a checkout. Only `src/guests/kept.ts` reads and writes it. Never fall back to the home
+   directory when `hostingDir` is missing, and give each test a folder of its own, or
+   it reaches the user's real account.
+   A setting whose default is in the home directory takes a folder beside `me.dir` instead when `me.dir` is not
+   the default, as `hostingDirFor` in `src/config.ts` does. A worktree's `config/local.json` names a
+   simulated user by `me.dir` and little else, and one written before the setting came cannot name it.
 6. Only `src/dotenv.ts` writes `.env`, for `sign-in set` in
    `src/verbs/signin.ts` and `keepKey` in `src/verbs/connect.ts`. Decide what
    goes in it from the values that `changeEnvFile` hands over, and not from

@@ -107,7 +107,7 @@ export const VERBS: readonly Verb[] = [
   {
     name: "guest create",
     changes: true,
-    does: "Lets someone you know publish in a folder of your bucket at Amazon S3 or Backblaze B2, and shows the code to send them, once. It asks for a key of your account, uses it for this alone and keeps none. For Amazon it can give you the commands to run yourself instead.",
+    does: "Lets someone you know publish in a folder of your bucket at Amazon S3 or Backblaze B2, and shows the code to send them, once. At Backblaze it works in the bucket that hosting create made, and asks for nothing. At Amazon it asks for a key of your account, uses it for this alone and keeps none, or gives you the commands to run yourself instead. For a Backblaze account that you use for other things, it gives you the values to make a key there by hand.",
   },
   {
     name: "guest list",
@@ -132,7 +132,22 @@ export const VERBS: readonly Verb[] = [
   {
     name: "bucket list",
     changes: false,
-    does: "Lists the buckets in your account at Amazon S3 or Backblaze B2, where you could host guests, with the region of each. It asks for a key of your account, uses it for this alone and keeps none.",
+    does: "Lists the buckets in your account at Amazon S3, where you could host guests, with the region of each. It asks for a key of your account, uses it for this alone and keeps none.",
+  },
+  {
+    name: "hosting create",
+    changes: true,
+    does: "Sets up hosting for guests at Backblaze B2: makes a public bucket, and a key that nntp2 keeps in a file in your home directory. It asks for the master application key of an account made for this alone, and does not keep that one.",
+  },
+  {
+    name: "hosting show",
+    changes: false,
+    does: "Says which bucket guests are hosted in at Backblaze, and which key nntp2 keeps on this computer. It shows no part of the key, and asks no host.",
+  },
+  {
+    name: "hosting remove",
+    changes: true,
+    does: "Deletes the key that nntp2 keeps for Backblaze, there and on this computer. The bucket, what your guests published and their codes stay.",
   },
   {
     name: "sign-in set",

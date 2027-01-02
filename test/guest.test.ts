@@ -6,7 +6,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, mock, test } from "node:test";
 // First: it stands in for the network.
-import { ADMIN, B2_REGION, FOUND, hosts, namesIn, put, REGION, reset, SHORT } from "./guesthosts.ts";
+import { ADMIN, B2_REGION, FOUND, hosts, KEPT, keptText, namesIn, put, REGION, reset, SHORT } from "./guesthosts.ts";
 
 const { patience } = await import("../src/connect/host.ts");
 const { policyFor } = await import("../src/guests/aws.ts");
@@ -21,6 +21,7 @@ const { bucketsIn, bucketsText, GUEST_BUCKET, GUEST_BUCKETS, guestChanges } =
 const { connectionCreate } = await import("../src/verbs/connection.ts");
 const { repositoryConnect } = await import("../src/verbs/connect.ts");
 const { feedShow } = await import("../src/verbs/feed.ts");
+const { hostingCreate } = await import("../src/verbs/hosting.ts");
 const { guestCode, guestCreate, guestList, guestRemove, guestStop } = await import("../src/verbs/guest.ts");
 const { identityCreate, identitySet, identityShow } = await import("../src/verbs/identity.ts");
 const { repositoryJoin } = await import("../src/verbs/join.ts");
@@ -38,7 +39,8 @@ const KEY_B = "b".repeat(64);
 const FOLDER = "0123456789abcdef";
 const BUCKET = "phils";
 const AWS = { host: "aws", bucket: BUCKET, region: REGION, ...ADMIN };
-const B2 = { host: "backblaze", bucket: BUCKET, ...ADMIN };
+/** Nothing else is given there: the sign-in and the bucket are in the file that `hosting create` writes. */
+const B2 = { host: "backblaze" };
 const LINES = { host: "aws", bucket: BUCKET, region: REGION, commands: true, shell: "sh" };
 
 const clear = () => {
@@ -57,9 +59,13 @@ afterEach(() => {
   process.env["PATH"] = PATH;
 });
 
+/** Someone who set up hosting at Backblaze in the bucket "phils". */
 function pathsFor(me?: { me: string; keyFile: string }): Paths {
   const meDir = me?.me ?? path.join(tempDir("ws"), "me");
+  const hostingDir = tempDir("hosting");
+  fs.writeFileSync(path.join(hostingDir, "backblaze.json"), keptText(BUCKET));
   return {
+    hostingDir,
     meDir,
     keyFile: me?.keyFile ?? path.join(meDir, "identity.key"),
     connectionsDir: tempDir("connections"),
@@ -146,15 +152,24 @@ for (const [name, GIVEN] of [
   });
 
   test(`at ${name}, no key is made with a wrong sign-in, or for a bucket that is not there or that people cannot read`, async () => {
-    await refused(create({ ...GIVEN, label: "brian", secret: "Recognise-Me/wrong" }), /could not sign in to/);
-    assert.deepEqual(asked(), []);
-    await refused(create({ ...GIVEN, label: "brian", bucket: "nope" }), /there is no bucket called nope/);
+    if (name === "Amazon") {
+      await refused(create({ ...GIVEN, label: "brian", secret: "Recognise-Me/wrong" }), /could not sign in to/);
+      assert.deepEqual(asked(), []);
+      await refused(create({ ...GIVEN, label: "brian", bucket: "nope" }), /there is no bucket called nope/);
+    }
     hosts.buckets.get(BUCKET)!.isPublic = false;
-    await refused(create({ ...GIVEN, label: "brian" }), /nobody could read .*his\.txt.*There is no code/);
+    await refused(create({ ...GIVEN, label: "brian" }), /nobody could read .*There is no code/);
     await refused(create({ ...GIVEN, label: "brian", folder: FOLDER }), /there is nothing in/);
     assert.deepEqual([hosts.users.size, hosts.b2Keys.length], [0, 0]);
     hosts.buckets.get(BUCKET)!.files.clear();
-    assert.match((await create({ ...GIVEN, label: "brian" })).note!, /could not check that people can read/);
+    if (name === "Amazon") {
+      assert.match((await create({ ...GIVEN, label: "brian" })).note!, /could not check that people can read/);
+      return;
+    }
+    // Backblaze says whether a bucket is public, so an empty one needs no file to find out.
+    await refused(create({ ...GIVEN, label: "brian" }), /is not public.*hosting create/);
+    hosts.buckets.get(BUCKET)!.isPublic = true;
+    assert.equal((await create({ ...GIVEN, label: "brian" })).note, undefined);
   });
 
   test(`at ${name}, the list shows each folder in a few pages, and one public key of two is removed while the code works`, async () => {
@@ -248,7 +263,6 @@ test("at Backblaze a guest gets a key for one folder of one bucket, and every ve
     bucketIds: ["id-phils"],
     namePrefix: `guests/${folder}/`,
   });
-  await refused(create({ ...B2, label: "brian", region: "eu-central-003" }), /is in the region us-west-004/);
 
   const file = `guests/${FOLDER}/${KEY_A}/index.json`;
   put(BUCKET, file, "older");
@@ -342,58 +356,18 @@ const prints = (keyId: string, secret: string, token?: string) =>
   `echo '${JSON.stringify({ Version: 1, AccessKeyId: keyId, SecretAccessKey: secret, SessionToken: token })}'`;
 
 test(
-  "a profile with a Backblaze key signs in at Backblaze in every verb, and only its name is remembered",
+  "a profile with a key for another host is refused at Amazon with the reason",
   notOnWindows("the stand-in for the tool is a shell script"),
   async () => {
-    const phil = pathsFor(await setUpUser("philLapsley"));
-    const signIn = "aws-profile:b2";
-    const given = { host: "backblaze", bucket: BUCKET, signIn };
-    const log = tool(prints(ADMIN.keyId, ADMIN.secret));
-    const found = await run(bucketList, { host: "backblaze", signIn }, phil);
-    assert.deepEqual(found.buckets, [{ bucket: BUCKET, region: B2_REGION }]);
-    const { folder } = await create({ ...given, label: "brian" }, phil);
-    const listed = (await run(guestList, given, phil)) as Guests;
-    assert.deepEqual(listed.guests, [{ folder, label: "brian", publicKeys: [] }]);
-    put(BUCKET, `guests/${folder}/${KEY_A}/index.txt`);
-    await run(guestStop, { ...given, folder }, phil);
-    await run(guestRemove, { ...given, folder, confirm: true }, phil);
-    assert.deepEqual(namesIn(BUCKET), ["his.txt"]);
-    assert.equal(log().match(/\[b2\]/g)?.length, 5);
-    assert.equal((await known(phil))[0]?.signIn, signIn);
-    assert.doesNotMatch(JSON.stringify(await preferencesOf(phil)), FOUND);
-  },
-);
-
-test(
-  "a profile with a key for the other host is refused with the reason, and Backblaze is not sent one of Amazon",
-  notOnWindows("the stand-in for the tool is a shell script"),
-  async () => {
-    const signIn = "aws-profile:work";
-    const b2 = { host: "backblaze", signIn };
-    const aws = { host: "aws", signIn };
+    const aws = { host: "aws", signIn: "aws-profile:work" };
     const fetched = mock.method(globalThis, "fetch");
     const hosted = () => fetched.mock.calls.map(({ arguments: [to] }) => new URL(to as URL).hostname);
-    for (const [script, message] of [
-      [prints("AKIAIOSFODNN7EXAMPLE", ADMIN.secret), /profile work .* for Amazon, and not for Backblaze B2\. Nothing/],
-      [prints("ASIAIOSFODNN7EXAMPLE", ADMIN.secret, SHORT.token), /for Amazon, and not for Backblaze B2\. Nothing/],
-      [prints(SHORT.keyId, SHORT.secret, SHORT.token), /for a short time, and Backblaze B2 needs one that lasts/],
-      ["exit 255", /gave no key for the profile work\. Put .* with "aws configure --profile work"/],
-    ] as const) {
-      tool(script);
-      await refused(run(bucketList, b2), message);
-      await refused(create({ ...b2, bucket: BUCKET, label: "brian" }), message);
-    }
-    assert.deepEqual(hosted(), []);
-
     const hint = /could not sign in to .* does not say which host its key is for/;
     // As Backblaze gives one.
     tool(prints("0012345678901230000000001", "Recognise-Me"));
     await refused(run(bucketList, aws), /It can be one for another host, such as Backblaze B2, and not for Amazon S3/);
     await refused(run(guestList, { ...aws, bucket: BUCKET, region: REGION }), hint);
     assert.ok(hosted().every((name) => name.endsWith(".amazonaws.com")));
-    fetched.mock.resetCalls();
-    await refused(run(bucketList, b2), /It can be one for another host, such as Amazon S3, and not for Backblaze B2/);
-    assert.ok(hosted().every((name) => name.endsWith(".backblazeb2.com")));
 
     // One that is surely of Amazon, or was pasted, or a host that is not there, has no such hint.
     const bare = (e: Error) => e instanceof Refused && !hint.test(e.message) && !FOUND.test(e.message);
@@ -403,7 +377,7 @@ test(
     tool(prints("0012345678901230000000001", "Recognise-Me"));
     fetched.mock.mockImplementation(() => Promise.reject(new Error("no network")));
     mock.timers.enable({ apis: ["setTimeout"] });
-    const waiting = Promise.all([aws, b2].map((given) => assert.rejects(run(bucketList, given), bare)));
+    const waiting = assert.rejects(run(bucketList, aws), bare);
     const ticks = setInterval(() => mock.timers.tick(60_000), 5);
     await waiting.finally(() => {
       clearInterval(ticks);
@@ -435,10 +409,6 @@ test("the own place is the bucket when none is named, and its owner's line is in
   const brian = await brianWith(code);
   assert.equal(brian.joined.by, by);
   await refused(create({ host: "aws", ...ADMIN, label: "x" }, brian.paths), /someone else shares/);
-  await refused(
-    create({ ...B2, bucket: undefined, label: "x" }, phil),
-    /you do not publish in a bucket at Backblaze B2/,
-  );
   await refused(create({ host: "aws", ...ADMIN, label: "x" }, pathsFor(await setUpUser("x"))), /Name the bucket/);
 
   // The own private key is sent nowhere.
@@ -465,13 +435,6 @@ test("the buckets of an account are listed with their regions, and nothing of th
   });
   assert.deepEqual(asked(), ["sts:GetCallerIdentity", ...Array<string>(3).fill("s3:ListAllMyBuckets")]);
   hosts.page = 1000;
-  const found = await run(bucketList, { host: "backblaze", ...ADMIN });
-  const names = [BUCKET, "far", "third"];
-  assert.deepEqual(
-    found.buckets,
-    names.map((bucket) => ({ bucket, region: B2_REGION })),
-  );
-  assert.doesNotMatch(JSON.stringify(found), FOUND);
 });
 
 test("a sign-in that may not list buckets gives none, and one that is wrong or broken is refused", async () => {
@@ -480,20 +443,7 @@ test("a sign-in that may not list buckets gives none, and one that is wrong or b
   assert.deepEqual(await run(bucketList, at), { who: "the Amazon account 123456789012, as user/phil" });
   hosts.refuses.set("s3:ListAllMyBuckets", { status: 400, code: "ExpiredToken" });
   await refused(run(bucketList, at), /Sign in again/);
-  for (const host of ["aws", "backblaze"]) {
-    await refused(run(bucketList, { host, ...ADMIN, secret: "Recognise-Me/wrong" }), /could not sign in/);
-  }
-  // A key that is held to one bucket is not asked for the others.
-  hosts.asked.length = 0;
-  const capabilities = ["writeKeys", "deleteKeys", "listKeys", "listBuckets", "listFiles", "deleteFiles"];
-  hosts.says = { allowed: { capabilities, buckets: [{ id: "id-phils", name: BUCKET }], namePrefix: null } };
-  const held = await run(bucketList, { host: "backblaze", ...ADMIN });
-  assert.deepEqual(held.buckets, [{ bucket: BUCKET, region: B2_REGION }]);
-  assert.deepEqual(asked(), ["b2_authorize_account"]);
-  // One whose rights the host does not say.
-  hosts.says = { allowed: null };
-  hosts.refuses.set("b2_list_buckets", { status: 401, code: "unauthorized" });
-  assert.deepEqual(await run(bucketList, { host: "backblaze", ...ADMIN }), { who: "the Backblaze account acc1" });
+  await refused(run(bucketList, { ...at, secret: "Recognise-Me/wrong" }), /could not sign in/);
 });
 
 test("the list of buckets takes a host and one sign-in, and never the user's own private key", async () => {
@@ -502,8 +452,9 @@ test("the list of buckets takes a host and one sign-in, and never the user's own
     { host: "aws" },
     { host: "aws", ...ADMIN, bucket: BUCKET },
     { host: "aws", ...ADMIN, signIn: "aws-profile:x" },
-    { host: "backblaze", ...ADMIN, signIn: "aws-profile:x" },
-    { host: "backblaze", signIn: "Recognise-Me" },
+    // At Backblaze nntp2 makes the bucket.
+    { host: "backblaze", ...ADMIN },
+    { host: "backblaze" },
     { host: "aws", signIn: "Recognise-Me" },
   ]) {
     assert.throws(
@@ -530,9 +481,10 @@ test("the remembered buckets read back the same, without what is not well formed
     { at: b2, guests: [] },
   ];
   assert.deepEqual(bucketsIn(bucketsText(both)), both);
-  // A profile can hold a key for Backblaze too.
-  assert.deepEqual(bucketsIn(bucketsText([{ at: b2, signIn, guests: [] }])), [{ at: b2, signIn, guests: [] }]);
-  assert.deepEqual(bucketsIn(bucketsText([{ at: b2, signIn: ADMIN.secret, guests: [] }])), [{ at: b2, guests: [] }]);
+  // No profile signs in at Backblaze. One that is there already is passed over, and the next write leaves it out.
+  const older = JSON.stringify([{ ...b2, signIn, guests: [] }]);
+  assert.deepEqual(bucketsIn(older), [{ at: b2, guests: [] }]);
+  assert.doesNotMatch(bucketsText([{ at: b2, signIn, guests: [] }]), /aws-profile/);
   // Whatever is handed over with it, and a key in the place of a profile.
   const keys = { ...ADMIN, code: "recognise-me-code" };
   const text = bucketsText([
@@ -587,7 +539,6 @@ test("with no bucket named, the one remembered at that host is used, and several
   const { folder, address } = await create({ ...given, label: "brian" }, phil);
   assert.equal(address, `files+https://${BUCKET}.s3.${REGION}.amazonaws.com/guests/${folder}/`);
   assert.equal(((await run(guestStop, { ...given, folder }, phil)) as Guests).bucket, BUCKET);
-  await refused(run(guestList, { host: "backblaze", ...ADMIN }, phil), /Name the bucket for your guests/);
   await knows(phil, "other", BUCKET);
   await refused(run(guestList, given, phil), /2 buckets at Amazon S3: other in eu-west-1, phils in eu-west-1\. Name/);
   // One that is named wins.
@@ -662,9 +613,6 @@ test("a new bucket at Amazon has no capitals in its name, and one that is rememb
   // A secret can have neither "/" nor "+", and lines to copy ask no host for the name.
   await refusedFirst(guestList, { ...LINES, bucket: "aB3".repeat(13) }, "aB3", NO_CAPITALS, phil);
   hosts.buckets.set("Phils", { isPublic: true, files: new Map() });
-  put("Phils", "his.txt", "his own");
-  assert.equal(((await run(guestList, { ...B2, bucket: "Phils" }, phil)) as Guests).bucket, "Phils");
-  hosts.asked.length = 0;
   await refusedFirst(guestList, { ...AWS, bucket: "Others" }, "Others", NO_CAPITALS, phil);
 
   await knows(phil, "Phils");
@@ -681,13 +629,14 @@ test("a new bucket at Amazon has no capitals in its name, and one that is rememb
   assert.equal(((await run(guestList, { ...AWS, bucket: "Phils" }, own)) as Guests).bucket, "Phils");
 });
 
-test("a key id of Amazon is no name for a new bucket at either host, and one that is remembered stays usable", async () => {
+test("a key id of Amazon is no name for a new bucket, and one that is remembered stays usable", async () => {
   const phil = pathsFor(await setUpUser("philLapsley"));
   for (const typed of [KEY_ID, KEY_ID.replace("AKIA", "ASIA")]) {
     for (const [verb, more] of EVERY_VERB) {
-      for (const given of [AWS, B2])
-        await refusedFirst(verb, { ...given, bucket: typed, ...more }, typed, NO_KEY_ID, phil);
+      await refusedFirst(verb, { ...AWS, bucket: typed, ...more }, typed, NO_KEY_ID, phil);
     }
+    const byHand = { ...B2, label: "brian", commands: true, bucket: typed };
+    await refusedFirst(guestCreate, byHand, typed, NO_KEY_ID, phil);
     await refusedFirst(guestList, { ...LINES, bucket: typed }, typed, NO_KEY_ID, phil);
   }
   await knows(phil, KEY_ID);
@@ -707,22 +656,13 @@ test("a key id of Amazon is no label for a guest, and another word with capitals
   }
 });
 
-test("a pasted key of Amazon is refused at Backblaze in every verb, and nothing is sent", async () => {
+test("a pasted key of Amazon is refused at Backblaze, and nothing is sent", async () => {
   const fetched = mock.method(globalThis, "fetch");
   const message = /^that is a key for Amazon, and not for Backblaze B2\. Nothing was sent to Backblaze\. Paste/;
-  const verbs = [
-    [bucketList, {}],
-    [guestCreate, { bucket: BUCKET, label: "brian" }],
-    [guestList, { bucket: BUCKET }],
-    [guestStop, { bucket: BUCKET, folder: FOLDER }],
-    [guestRemove, { bucket: BUCKET, folder: FOLDER, confirm: true }],
-    [guestCode, { bucket: BUCKET, folder: FOLDER }],
-  ] as unknown as [Verb<unknown, unknown>, object][];
   try {
     for (const keyId of [KEY_ID, KEY_ID.replace("AKIA", "ASIA")]) {
-      for (const [verb, more] of verbs) {
-        await refused(run(verb, { host: "backblaze", ...ADMIN, keyId, ...more }), message);
-      }
+      await refused(run(hostingCreate, { ...B2, ...ADMIN, keyId }), message);
+      await refused(run(guestCode, { ...B2, ...ADMIN, keyId, bucket: BUCKET, folder: FOLDER }), message);
     }
     assert.equal(fetched.mock.callCount(), 0);
     // At Amazon it is tried.
@@ -731,6 +671,74 @@ test("a pasted key of Amazon is refused at Backblaze in every verb, and nothing 
   } finally {
     fetched.mock.restore();
   }
+});
+
+test("at Backblaze no verb of the one who shares takes a sign-in or a bucket, and none repeats what was given", async () => {
+  for (const [verb, more] of EVERY_VERB.slice(0, -1)) {
+    for (const [name, value] of [
+      ["keyId", "Recognise-Me"],
+      ["secret", "Recognise-Me"],
+      ["signIn", "aws-profile:recognise-me"],
+      ["bucket", "recognise-me"],
+      ["region", "recognise-me"],
+      ["shell", "recognise-me"],
+    ] as const) {
+      const given = { ...B2, ...more, [name]: value };
+      await refused(run(verb as Verb<unknown, unknown>, given), new RegExp(`^"${name}" is not for backblaze`));
+    }
+    if (verb === guestCreate) continue;
+    await refused(run(verb as Verb<unknown, unknown>, { ...B2, ...more, commands: true }), /at aws alone/);
+  }
+  await refused(run(bucketList, { ...B2, ...ADMIN }), /hosting create backblaze" makes one/);
+  assert.deepEqual(hosts.asked, []);
+});
+
+test("what to fill in for a key made by hand asks no host, and the code made from it works", async () => {
+  const phil = pathsFor(await setUpUser("philLapsley"));
+  const given = { ...B2, label: "brian", commands: true };
+  await refused(run(guestCreate, given, phil), /name the bucket that you made/);
+  await refused(run(guestCreate, { ...given, bucket: BUCKET, ...ADMIN }, phil), /^"keyId" is not for backblaze/);
+  const made = (await run(guestCreate, { ...given, bucket: BUCKET }, phil)) as GuestCommands;
+  const folder = made.folder!;
+  assert.deepEqual(made.commands, [
+    `Name of Key: nntp2-guest-${folder}-brian`,
+    "Allow access to Bucket(s): phils",
+    "Type of Access: Read and Write",
+    `File name prefix: guests/${folder}/`,
+    "Duration (seconds): leave this empty",
+  ]);
+  assert.deepEqual(hosts.asked, []);
+  assert.doesNotMatch(JSON.stringify(await memoryShow.run(phil)), /phils/);
+  // As Backblaze makes one from those.
+  hosts.keys.set("HAND", { secret: "hand" });
+  hosts.b2Keys.push({ applicationKeyId: "HAND", keyName: "mine", capabilities: ["listFiles", "readFiles", "writeFiles", "deleteFiles"], bucketIds: ["id-phils"], namePrefix: `guests/${folder}/` }); // prettier-ignore
+  const { code } = await run(guestCode, { ...B2, bucket: BUCKET, folder, keyId: "HAND", secret: "hand" }, phil);
+  await brianWith(code);
+});
+
+test("the verbs of guest at Backblaze need the file, and say what to do when its key ended or a cap is reached", async () => {
+  const phil = pathsFor();
+  const file = path.join(phil.hostingDir!, "backblaze.json");
+  fs.rmSync(file);
+  for (const [verb, more] of EVERY_VERB.slice(0, -1)) {
+    await refused(run(verb as Verb<unknown, unknown>, { ...B2, ...more }, phil), /is not set up to host guests at/);
+  }
+  assert.deepEqual(hosts.asked, []);
+  fs.writeFileSync(file, keptText(BUCKET));
+  // A cap is no reason to set up again.
+  hosts.refuses.set("b2_authorize_account", { status: 403, code: "transaction_cap_exceeded" });
+  await assert.rejects(run(guestList, B2, phil), (e: Error) => {
+    assert.match(e.message, /transaction_cap_exceeded/);
+    assert.doesNotMatch(e.message, /no longer takes/);
+    return true;
+  });
+  hosts.refuses.clear();
+  hosts.keys.delete(KEPT.keyId);
+  await refused(
+    run(guestList, B2, phil),
+    /^Backblaze no longer takes the key that nntp2 made\..*master application key/,
+  );
+  assert.equal(fs.readFileSync(file, "utf8"), keptText(BUCKET));
 });
 
 test("a memory with the one bucket of before gives a list of it, and the first write puts the list in its place", async () => {
@@ -893,7 +901,10 @@ test("guest code makes a code that works from a key made by hand, and none from 
       run(guestCode, { ...given, folder: FOLDER }),
       /could not list guests\/0123456789abcdef\/.*There is no code/,
     );
-    await refused(run(guestCode, { ...given, ...ADMIN }), /may do more than publish/);
+    await refused(
+      run(guestCode, { ...given, ...(GIVEN === AWS ? ADMIN : KEPT) }),
+      /may do more than publish|not held to/,
+    );
     await brianWith(made.code);
     assert.equal((await run(guestCode, given)).note, undefined);
     hosts.buckets.get(BUCKET)!.isPublic = false;
@@ -935,10 +946,6 @@ test("what is wrong in the input is refused before anyone is asked, and is not r
     assert.throws(() => guestCreate.input({ ...AWS, label }), Refused, label);
   }
   assert.throws(() => guestCreate.input({ ...AWS, label: "x", boundary: "x" }), Refused);
-  assert.throws(
-    () => guestCreate.input({ host: "backblaze", bucket: "phils", commands: true, label: "x" }),
-    /for aws alone/,
-  );
   assert.equal(guestStop.input({ ...AWS, folder: `guests/${FOLDER}/` }).folder, FOLDER);
   assert.ok(new NotFound("x") instanceof Refused);
 });
@@ -1008,16 +1015,16 @@ test("a key that reaches the other guests is refused, also when it was made for 
     [{ capabilities: ["listFiles", "writeKeys"] }, /may also do this: writeKeys/],
   ] as const) {
     hosts.b2Keys = [{ ...key, ...change }];
-    await refused(run(guestCode, { ...B2, ...wide }), message);
+    await refused(run(guestCode, { ...B2, bucket: BUCKET, ...wide }), message);
   }
   // When Backblaze does not say, what the key can list does.
   hosts.says = { allowed: undefined };
   hosts.b2Keys = [{ ...key, namePrefix: "guests/" }];
-  await refused(run(guestCode, { ...B2, ...wide }), /list the folders of every guest/);
+  await refused(run(guestCode, { ...B2, bucket: BUCKET, ...wide }), /list the folders of every guest/);
   hosts.says = {};
   hosts.b2Keys = [{ ...key, capabilities: ["writeFiles", "writeBucketEncryption"] }];
   assert.match(
-    (await run(guestCode, { ...B2, ...wide })).note!,
+    (await run(guestCode, { ...B2, bucket: BUCKET, ...wide })).note!,
     /may also change settings of the bucket: writeBucketEnc/,
   );
 });
@@ -1104,17 +1111,16 @@ test("an answer that is no list is a refusal, and no route gives a sign-in back"
     assert.doesNotMatch(text, FOUND, action);
     return { status, text, value: JSON.parse(text) as Record<string, string> };
   };
+  const listed = await call("bucket/list", { host: "aws", ...ADMIN });
+  assert.equal(listed.status, 200, listed.text);
+  assert.match(listed.text, /"bucket":"phils"/);
+  assert.equal((await call("bucket/list", { host: "aws", ...ADMIN, secret: "Recognise-Me/wrong" })).status, 400);
   for (const GIVEN of [AWS, B2]) {
-    const { host, keyId: id, secret: its } = GIVEN;
-    const listed = await call("bucket/list", { host, keyId: id, secret: its });
-    assert.equal(listed.status, 200, listed.text);
-    assert.match(listed.text, /"bucket":"phils"/);
-    assert.equal((await call("bucket/list", { host, keyId: id, secret: "Recognise-Me/wrong" })).status, 400);
     const made = await call("create", { ...GIVEN, label: "brian" });
     assert.equal(made.status, 200, made.text);
     const { folder, code } = made.value as { folder: string; code: string };
     const { keyId, secret } = readPlaceCode(code);
-    assert.equal((await call("code", { ...GIVEN, folder, keyId, secret })).status, 200);
+    assert.equal((await call("code", { ...GIVEN, bucket: BUCKET, folder, keyId, secret })).status, 200);
     for (const action of ["list", "stop"]) {
       const { status, text } = await call(action, action === "list" ? GIVEN : { ...GIVEN, folder });
       assert.equal(status, 200, text);

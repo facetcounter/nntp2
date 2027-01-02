@@ -5,15 +5,21 @@ vi.mock("./api.ts");
 
 const AWS = { host: "aws", bucket: "phils", region: "eu-west-1" } as const;
 const B2 = { host: "backblaze", bucket: "phils" } as const;
+const OWN = { host: "backblaze", bucket: "nntp2-guests-0123456789ab" } as const;
 
 test.each([
   [{ at: AWS, signIn: "aws-profile:work" }, 2, "Amazon S3, eu-west-1, profile work, 2 guests"],
   [{ at: AWS }, 1, "Amazon S3, eu-west-1, a pasted key, 1 guest"],
-  [{ at: B2, signIn: "aws-profile:b2" }, 2, "Backblaze B2, profile b2, 2 guests"],
-  [{ at: B2 }, 0, "Backblaze B2, a pasted key, 0 guests"],
-  [{ at: B2 }, undefined, "Backblaze B2, a pasted key, guests not known yet"],
+  // nntp2 has no sign-in for one that the user made themselves, and a profile of before is none.
+  [{ at: B2, signIn: "aws-profile:b2" }, 2, "Backblaze B2, 2 guests"],
+  [{ at: B2 }, undefined, "Backblaze B2, guests not known yet"],
+  [{ at: OWN }, 0, "Backblaze B2, not set up on this computer, 0 guests"],
 ])("a bucket says its host, its region, its sign-in and its guests", (bucket, count, text) => {
   expect(aboutBucket(bucket, count)).toBe(text);
+});
+
+test("the bucket that nntp2 has a key for says so", () => {
+  expect(aboutBucket({ at: OWN }, 1, true)).toBe("Backblaze B2, set up on this computer, 1 guest");
 });
 
 test("two buckets of one name are told apart by the host", () => {

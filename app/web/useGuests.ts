@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { GuestBucket, GuestHostName } from "../../src/guests/hosts.ts";
+import type { GuestBucket } from "../../src/guests/hosts.ts";
 import {
   bucketAt,
   bucketKey,
@@ -7,9 +7,9 @@ import {
   guestChanges,
   type RememberedBucket,
 } from "../../src/guests/remembered.ts";
-import type { Buckets, GuestCode, GuestQuestion, Guests } from "../types.ts";
-import type { GuestSignIn } from "./api.ts";
-import { type LinesRequest, useGuestLines, useGuestVerbs } from "./queries.ts";
+import type { Buckets, GuestCode, GuestQuestion, Guests, GuestView } from "../types.ts";
+import type { AtGuestHost, GuestSignIn } from "./api.ts";
+import { type LinesRequest, useGuestLines, useGuestVerbs, useHosting, useHostingVerbs } from "./queries.ts";
 import { useGuestBucket } from "./useGuestBucket.ts";
 
 /** What to remove: all that is in a folder, or what one public key has there. */
@@ -43,11 +43,27 @@ const without = <T>(all: ReadonlyMap<string, T>, key: string): ReadonlyMap<strin
 interface Held {
   /** Where the list is from. What is remembered can change in another window, and a press must not go there. */
   readonly at: GuestBucket;
-  readonly signIn: GuestSignIn;
+  /** Not there at Backblaze, where nntp2 signs in by itself. */
+  readonly signIn?: GuestSignIn;
   readonly found: Guests;
+  /** The rows to show in place of `found`, once something was stopped or removed at Backblaze. */
+  readonly shown?: readonly GuestView[];
 }
 
-/** The one form that is open, so that one thing at most is filled: for a key, for a guest, or for another bucket. */
+/**
+ * The rows that showed before, with what is `now`. What went keeps its row and its line, or the next guest would move up
+ * under the pointer, and a press there at Backblaze removes files with no question.
+ */
+function keepingRows(before: readonly GuestView[], now: readonly GuestView[]): readonly GuestView[] {
+  const kept = before.map(({ folder, publicKeys }) => {
+    const one = now.find((guest) => guest.folder === folder);
+    return { ...one, folder, publicKeys: [...new Set([...publicKeys, ...(one?.publicKeys ?? [])])] };
+  });
+  const added = now.filter(({ folder }) => !before.some((guest) => guest.folder === folder));
+  return [...kept, ...added].sort((a, b) => (a.folder < b.folder ? -1 : 1));
+}
+
+/** The one form that is open, so that one thing at most is filled: for a key, for a guest, for another bucket at Amazon, or to set up hosting at Backblaze. */
 type Form =
   | { readonly kind: "key"; readonly key: string }
   | {
@@ -56,12 +72,13 @@ type Form =
       /** One that is there, which gets a new code. */
       readonly folder?: string;
     }
-  | { readonly kind: "another" };
+  | { readonly kind: "another" }
+  | { readonly kind: "backblaze" };
 
 /**
  * The buckets that the user hosts guests in, as they are remembered, and the
  * sign-in and the list of guests of each that was tested. Both last as long as
- * the component that uses this is in the page, and no longer. No host is asked
+ * the component that uses this is in the page, and no longer. Amazon is not asked
  * before a test. A code that was just made is here too, and goes only when the
  * user says so: it is shown once, and its bucket may be remembered nowhere.
  */
@@ -87,19 +104,31 @@ export function useGuests() {
     /** What a test found different from what was remembered, by bucket. It stays when the sign-in is forgotten. */
     changes,
     /** Holds what a test gave, and opens the bucket. */
-    hold: (at: GuestBucket, signIn: GuestSignIn, found: Guests) => {
+    hold: (at: GuestBucket, signIn: GuestSignIn | undefined, found: Guests) => {
       const key = bucketKey(at);
       const before = bucketAt(kept, at);
       const different = before && guestChanges(before, found.guests);
       if (different !== undefined) setChanges((now) => new Map([...now, [key, different]]));
-      setHeld((now) => new Map([...now, [key, { at, signIn, found }]]));
+      setHeld((now) => new Map([...now, [key, { at, found, ...(signIn && { signIn }) }]]));
       setOpened((now) => new Set([...now, key]));
     },
     /** Changes the list of a bucket that is still held. */
     change: (key: string, to: (found: Guests) => Guests) =>
       setHeld((now) => {
         const one = now.get(key);
-        return one === undefined ? now : new Map([...now, [key, { ...one, found: to(one.found) }]]);
+        if (one === undefined) return now;
+        const found = to(one.found);
+        const shown = one.at.host === "backblaze" && keepingRows(one.shown ?? one.found.guests, found.guests);
+        return new Map([...now, [key, { ...one, found, ...(shown && { shown }) }]]);
+      }),
+    /** Puts a new list in the place of the one that is held, without the rows of those who went. */
+    renew: (key: string, found: Guests) =>
+      setHeld((now) => {
+        const one = now.get(key);
+        if (one === undefined) return now;
+        const { shown, ...rest } = one;
+        void shown;
+        return new Map([...now, [key, { ...rest, found }]]);
       }),
     /** The code that was just made for each bucket. */
     codes,
@@ -109,7 +138,8 @@ export function useGuests() {
       setCodes((now) => (folder === undefined || now.get(key)?.code.folder === folder ? without(now, key) : now)),
     /** Forgets the sign-in of one bucket. A code that shows stays. */
     signOut: drop,
-    signOutOfAll: () => setHeld(new Map()),
+    /** At Backblaze there is none to forget: nntp2 keeps its own. */
+    signOutOfAll: () => setHeld((now) => new Map([...now].filter(([, { at }]) => at.host === "backblaze"))),
     /** Takes the bucket out of the private memory, and forgets its sign-in. Nothing is sent to the host. */
     forget: (at: GuestBucket) => {
       drop(bucketKey(at));
@@ -121,7 +151,7 @@ export function useGuests() {
       setOpened((now) => new Set(now.has(key) ? [...now].filter((one) => one !== key) : [...now, key])),
     form,
     openForm: setForm,
-    /** Closes the form of `key`, or without one that for another bucket, and no other that was opened since. */
+    /** Closes the form of `key`, or without one that for no bucket of the list, and no other that was opened since. */
     closeForm: (key?: string) =>
       setForm((now) => (now !== undefined && ("key" in now ? now.key : undefined) === key ? undefined : now)),
     /** Whether any host is asked. Forgetting a sign-in waits for it, and leaving the page then loses a code that is being made. */
@@ -159,7 +189,8 @@ export function useBucketGuests(panel: GuestPanel, bucket: RememberedBucket) {
   }
 
   const act = (work: () => Promise<void>) => panel.during(acts.attempt(work));
-  const given = () => ({ ...held!.at, ...held!.signIn });
+  const given = (): AtGuestHost =>
+    at.host === "backblaze" ? { host: "backblaze" } : { ...held!.at, host: "aws", ...held!.signIn! };
   const found = (now: Guests) => panel.change(key, () => now);
   const removing = (about: Removal, confirm?: true) =>
     act(async () => {
@@ -169,11 +200,15 @@ export function useBucketGuests(panel: GuestPanel, bucket: RememberedBucket) {
     });
   const signIn = async (given: GuestSignIn) => {
     const works = await panel.during(
-      tests.attempt(async () => panel.hold(at, given, await list.ask({ ...at, ...given, sizes: false }))),
+      tests.attempt(async () => panel.hold(at, given, await list.ask({ ...at, host: "aws", ...given, sizes: false }))),
     );
     panel.closeForm(key);
     return works;
   };
+  const look = () =>
+    panel.during(
+      tests.attempt(async () => panel.hold(at, undefined, await list.ask({ host: "backblaze", sizes: false }))),
+    );
   return {
     key,
     /** The sign-in and the list, once a test worked. */
@@ -182,6 +217,11 @@ export function useBucketGuests(panel: GuestPanel, bucket: RememberedBucket) {
     failed: tests.error,
     /** Why the last thing that was asked after it failed. */
     error: acts.error,
+    /** Whether the host still has the folder, or the public key in it. A row stays for a while after. */
+    isThere: (folder: string, publicKey?: string) => {
+      const one = held?.found.guests.find((guest) => guest.folder === folder);
+      return one !== undefined && (publicKey === undefined || one.publicKeys.includes(publicKey));
+    },
     /** What the last test that found a difference found. */
     changes: panel.changes.get(key),
     /** The code that was just made. */
@@ -201,8 +241,10 @@ export function useBucketGuests(panel: GuestPanel, bucket: RememberedBucket) {
       else void signIn({ signIn: profile });
     },
     signIn,
+    /** At Backblaze, asks who the guests are with the key that nntp2 keeps. */
+    look,
     signOut: () => panel.signOut(key),
-    askSizes: () => act(async () => found(await list.ask({ ...given(), sizes: true }))),
+    askSizes: () => act(async () => panel.renew(key, await list.ask({ ...given(), sizes: true }))),
     /** With `folder`, a new code for one that is there. */
     create: (label: string, folder?: string) =>
       act(async () => {
@@ -224,8 +266,8 @@ export function useBucketGuests(panel: GuestPanel, bucket: RememberedBucket) {
         // It works no more, so nobody should send it.
         panel.dropCode(key, folder);
       }),
-    /** Asks first. */
-    remove: (about: Removal) => removing(about),
+    /** Asks first at Amazon. At Backblaze the account is for this alone, and one press removes. */
+    remove: (about: Removal) => removing(about, at.host === "backblaze" ? true : undefined),
     yes: () => {
       const about = asking!.about;
       setAsking(undefined);
@@ -237,30 +279,82 @@ export function useBucketGuests(panel: GuestPanel, bucket: RememberedBucket) {
 }
 export type BucketGuests = ReturnType<typeof useBucketGuests>;
 
-/** A sign-in at either host, and then the choice of a bucket there. `first` is the host to begin with. */
-export function useAnotherBucket(panel: GuestPanel, first: GuestHostName) {
-  const [host, setHost] = useState(first);
-  const { buckets, list } = useGuestVerbs(host);
+/** Hosting at Backblaze: what is set up, and the way in and out of it. */
+export function useBackblaze(panel: GuestPanel) {
+  const { data, error, isLoading } = useHosting();
+  const { create, remove, isCreating, isRemoving } = useHostingVerbs();
+  const setting = useAttempt();
+  const ending = useAttempt();
+  const [note, setNote] = useState<string>();
+  const [question, setQuestion] = useState<string>();
+  const setUp = data?.setUp;
+  return {
+    /** Whether nobody knows yet. */
+    isLoading,
+    setUp,
+    /** Why nobody can tell what is set up, such as a file that is broken. */
+    error,
+    /** What was done that the user may not expect. It stays until the next thing is tried. */
+    note,
+    isSettingUp: isCreating,
+    /** Why the last try to set it up failed. */
+    failed: setting.error,
+    /** Gives whether it worked, and closes the form then. */
+    setUpWith: (key: { readonly keyId: string; readonly secret: string }) => {
+      setNote(undefined);
+      return panel.during(
+        setting.attempt(async () => {
+          setNote((await create(key)).note);
+          panel.closeForm();
+        }),
+      );
+    },
+    clear: setting.clear,
+    isEnding: isRemoving,
+    /** Why it could not be taken away. */
+    notEnded: ending.error,
+    /** What to ask before it is taken away on this computer alone. */
+    question,
+    no: () => setQuestion(undefined),
+    end: (confirm?: true) => {
+      setNote(undefined);
+      setQuestion(undefined);
+      return panel.during(
+        ending.attempt(async () => {
+          const result = await remove(confirm);
+          if ("question" in result) return setQuestion(result.question);
+          setNote(result.note);
+          if (setUp === undefined) return;
+          const key = bucketKey({ host: "backblaze", bucket: setUp.bucket });
+          panel.signOut(key);
+          panel.closeForm(key);
+        }),
+      );
+    },
+  };
+}
+export type BackblazeHosting = ReturnType<typeof useBackblaze>;
+
+/** A sign-in at Amazon, and then the choice of a bucket there. */
+export function useAnotherBucket(panel: GuestPanel) {
+  const { buckets, list } = useGuestVerbs("aws");
   const { error, attempt } = useAttempt();
   const [signedIn, setSignedIn] = useState<{ readonly signIn: GuestSignIn; readonly choices: Buckets }>();
   const ask = (work: () => Promise<void>) => panel.during(attempt(work));
   return {
     error,
-    host,
-    /** Changes the host. What the other one said goes. */
-    setHost: (to: GuestHostName) => void attempt(() => Promise.resolve(setHost(to))),
     /** Who is signed in and the buckets to pick from, once the host took a sign-in. */
     choices: signedIn?.choices,
     /** Whether it asks who the guests of the bucket are. */
     opens: list.pending !== undefined,
     isBusy: buckets.pending !== undefined || list.pending !== undefined,
     signIn: (signIn: GuestSignIn) =>
-      ask(async () => setSignedIn({ signIn, choices: await buckets.ask({ host, ...signIn }) })),
+      ask(async () => setSignedIn({ signIn, choices: await buckets.ask({ host: "aws", ...signIn }) })),
     /** Opens the bucket in the list, once its host has listed the guests. */
     pick: (at: GuestBucket) =>
       ask(async () => {
         const { signIn } = signedIn!;
-        panel.hold(at, signIn, await list.ask({ ...at, ...signIn, sizes: false }));
+        panel.hold(at, signIn, await list.ask({ ...at, host: "aws", ...signIn, sizes: false }));
         panel.closeForm();
       }),
     signOut: () => setSignedIn(undefined),

@@ -96,6 +96,11 @@ export interface Config {
   readonly ghostsDir: string;
   /** Holds a copy of the repository of each person in a group of the user's who is not a connection. */
   readonly membersDir: string;
+  /**
+   * Holds the key that nntp2 made at Backblaze, for hosting guests. It belongs to the user of the computer, so every
+   * checkout finds the same one, but for a checkout that acts as somebody else. What it may not be is checked by what uses it, so that a bad one stops nothing else.
+   */
+  readonly hostingDir: string;
   /** Your private signing key. Kept in `meDir`, and ignored by git there. */
   readonly keyFile: string;
   /**
@@ -168,12 +173,22 @@ checkCopiesDir(
   ],
 );
 
+/**
+ * In the home directory, unless this runs as another user than the one of this checkout: a simulated user must not reach
+ * the real sign-in of whoever is at the computer. They have theirs beside their `me/`.
+ */
+function hostingDirFor(text: string): string {
+  if (text !== "") return resolvePath(root, text);
+  return meDir === path.join(root, "me") ? resolvePath(root, "~/.nntp2") : path.join(path.dirname(meDir), "hosting");
+}
+
 export const config: Config = {
   ...(branch === undefined ? {} : { branch }),
   meDir,
   connectionsDir,
   ghostsDir,
   membersDir,
+  hostingDir: hostingDirFor(raw.get<string>("hosting.dir")),
   keyFile,
 };
 

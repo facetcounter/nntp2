@@ -105,7 +105,9 @@ function GuestRow(props: { guest: GuestView; guests: BucketGuests; onRenew: (fol
       start={<Label guest={guest} />}
       end={
         <Actions>
-          {label !== undefined ? (
+          {!guests.isThere(folder) ? (
+            <Meta>Removed</Meta>
+          ) : label !== undefined ? (
             <Act
               key="stop"
               aria-label={`Stop the code of ${label}`}
@@ -117,6 +119,8 @@ function GuestRow(props: { guest: GuestView; guests: BucketGuests; onRenew: (fol
             </Act>
           ) : (
             <>
+              {removeButton()}
+              {/* Last, at the right edge, where "Stop" was: a second press there must not remove the files. */}
               <Act
                 aria-label={`New code for the folder ${folder}`}
                 disabled={isBusy || code !== undefined}
@@ -124,7 +128,6 @@ function GuestRow(props: { guest: GuestView; guests: BucketGuests; onRenew: (fol
               >
                 New code
               </Act>
-              {removeButton()}
             </>
           )}
         </Actions>
@@ -140,7 +143,10 @@ function GuestRow(props: { guest: GuestView; guests: BucketGuests; onRenew: (fol
         <ul aria-label="Public keys with files there">
           {publicKeys.map((key) => (
             <li key={key}>
-              <PublicKey id={key} /> {publicKeys.length > 1 && removeButton(key)}
+              <PublicKey id={key} />{" "}
+              {publicKeys.length > 1 &&
+                guests.isThere(folder) &&
+                (guests.isThere(folder, key) ? removeButton(key) : "Removed")}
             </li>
           ))}
         </ul>

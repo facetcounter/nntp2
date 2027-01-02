@@ -24,6 +24,7 @@ import type {
   Groups,
   GroupView,
   ItemView,
+  Hosting as HostingView,
   MemoryView,
   MessageView,
   MotionView,
@@ -567,6 +568,7 @@ export function serve(
     Disk &
       Code & {
         readonly memory: MemoryView;
+        readonly hosting: HostingView;
         readonly ghosts: Ghosts;
         readonly known: Partial<ConnectionDetails>;
       } & Groups
@@ -581,6 +583,7 @@ export function serve(
     memory = { memory: { ...memory.memory, [part]: value } };
     return Promise.resolve(memory);
   });
+  vi.mocked(api.hosting).mockResolvedValue(disk.hosting ?? {});
   vi.mocked(api.signIns).mockResolvedValue(disk.signIns ?? { signIns: [] });
   vi.mocked(api.connections).mockResolvedValue(disk.connections ?? connections());
   // What is known about each connection: by default, nothing but its line.

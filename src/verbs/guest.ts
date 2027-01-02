@@ -1,7 +1,8 @@
 /**
  * The guests of someone who has a bucket: the people who publish in a folder
- * of it with a code. The host is the only record of them. The sign-in that
- * these take is used for the one call, and kept nowhere.
+ * of it with a code. The host is the only record of them. At Amazon the sign-in
+ * that these take is used for the one call, and kept nowhere. At Backblaze they
+ * take none, and use the key that `hosting create` made.
  */
 import { randomBytes } from "node:crypto";
 import { formatConnectionLine } from "../connectionline.ts";
@@ -11,8 +12,8 @@ import { atOnce } from "../atonce.ts";
 import { fetchFile, NotServed } from "../fetchfile.ts";
 import { shellHere } from "../files.ts";
 import { type AwsBucket, awsGuests, createLines, listLines, removeLines, stopLines } from "../guests/aws.ts";
-import { backblazeGuests, NotAllowed } from "../guests/backblaze.ts";
-import { type GuestFile, type GuestHost, type GuestPlace, GUESTS, LABEL, under } from "../guests/host.ts";
+import { backblazeGuests, KeyRefused } from "../guests/backblaze.ts";
+import { type GuestFile, type GuestHost, type GuestPlace, GUESTS, LABEL, nameOf, under } from "../guests/host.ts";
 import {
   AWS_KEY_ID,
   BUCKET_NAME,
@@ -33,6 +34,7 @@ import {
   type RememberedBucket,
   withBucket,
 } from "../guests/remembered.ts";
+import { CannotKeep, checkFolder, isNew, type Kept, readKept } from "../guests/kept.ts";
 import { isRepository } from "../git.ts";
 import { INDEX } from "../indexfile.ts";
 import { type Identity, PUBLIC_KEY } from "../keys.ts";
@@ -52,8 +54,14 @@ import { field, flagField, onlyFields, trimmedField } from "./input.ts";
 import { refuseOwnKey, valueField } from "./signin.ts";
 import { defineVerb, identityOf, NotFound, type Paths, Refused, refusing, statusOf } from "./verb.ts";
 
-/** How the one who shares signs in: with a profile of Amazon's tool or what they pasted. Or not at all, for lines to copy. */
-type Given = SignedIn | { readonly shell: Shell };
+/**
+ * How the one who shares signs in. At Amazon with a profile of its tool or what they pasted, or not at all, for lines to
+ * copy. At Backblaze with what `hosting create` kept.
+ */
+type Given = SignedIn | { readonly shell: Shell } | typeof KEPT;
+const KEPT = { kept: true } as const;
+/** For a new guest at Backblaze whose key the user makes there by hand. nntp2 signs in nowhere. */
+const BY_HAND = { byHand: true } as const;
 export type SignedIn = { readonly signIn: string } | { readonly key: S3Key };
 
 interface Request {
@@ -86,17 +94,50 @@ function bucketFields(input: unknown): Pick<Request, "host" | "bucket" | "region
   return { host, bucket, region };
 }
 
-const keyFields = (input: unknown): S3Key => ({
+export const keyFields = (input: unknown): S3Key => ({
   id: valueField(input, "keyId", "The key id"),
   secret: valueField(input, "secret", "The secret"),
 });
 
+const isGiven = (input: unknown, name: string): boolean => field(input, name) !== undefined;
+
+/** Refuses a sign-in and a bucket at Backblaze. Neither is repeated: it can be a secret in the wrong place. */
+function refuseAtBackblaze(input: unknown, ...names: readonly string[]): void {
+  const given = names.find((name) => isGiven(input, name));
+  if (given === undefined) return;
+  throw new Refused(
+    `"${given}" is not for backblaze: nntp2 signs in there with the key that "nntp2 hosting create backblaze" made, and ` +
+      "works in the bucket that it made. Nothing was sent.",
+  );
+}
+
+/** As `requestFrom`, at Backblaze, where there is neither a sign-in nor a bucket to give. */
+function backblazeRequest(input: unknown): Request {
+  if (flagField(input, "commands")) {
+    throw new Refused("there are commands to copy for this at aws alone, and not at backblaze");
+  }
+  refuseAtBackblaze(input, "signIn", "keyId", "secret", "bucket", "region", "shell");
+  return { host: "backblaze", bucket: undefined, region: undefined, given: KEPT };
+}
+
+/** What `guest create` takes at Backblaze with `commands`: the bucket where the user makes the key of the guest by hand. */
+function byHandRequest(input: unknown): Omit<Request, "given"> & { readonly given: typeof BY_HAND } {
+  refuseAtBackblaze(input, "signIn", "keyId", "secret", "region", "shell");
+  const where = bucketFields(input);
+  if (where.bucket === undefined) {
+    throw new Refused("name the bucket that you made at Backblaze, where your guest will publish");
+  }
+  return { ...where, given: BY_HAND };
+}
+
+const FIELDS = ["host", "bucket", "region", "signIn", "keyId", "secret", "commands", "shell"];
+
 /** All that a verb of the one who shares takes, which is `own` and what each of them takes. */
 function requestFrom(input: unknown, ...own: string[]): Request {
-  onlyFields(input, "host", "bucket", "region", "signIn", "keyId", "secret", "commands", "shell", ...own);
+  onlyFields(input, ...FIELDS, ...own);
+  if (hostField(input) === "backblaze") return backblazeRequest(input);
   const where = bucketFields(input);
   if (flagField(input, "commands")) {
-    if (where.host !== "aws") throw new Refused(`there are commands to copy for aws alone, and not for ${where.host}`);
     if (["signIn", "keyId", "secret"].some((name) => field(input, name) !== undefined))
       throw new Refused("the commands to copy take no sign-in. Give none.");
     const shell = trimmedField(input, "shell") ?? shellHere();
@@ -107,7 +148,7 @@ function requestFrom(input: unknown, ...own: string[]): Request {
   return { ...where, given: signInFields(input) };
 }
 
-/** The sign-in: a profile of Amazon's tool, which can hold a key for either host, or a key. */
+/** The sign-in at Amazon: a profile of its tool, or a key. */
 export function signInFields(input: unknown): SignedIn {
   const signIn = trimmedField(input, "signIn");
   if (signIn === undefined) return { key: keyFields(input) };
@@ -195,10 +236,10 @@ async function remember(
   }
 }
 
-const profileIn = (given: SignedIn) => ("signIn" in given ? { signIn: given.signIn } : {});
+const profileIn = (given: Given) => ("signIn" in given ? { signIn: given.signIn } : {});
 
 /** Remembers what the host lists now, and gives it with what to tell the user. */
-const rememberList = async (paths: Paths, host: GuestHostName, given: SignedIn, at: At, found: Guests) => ({
+const rememberList = async (paths: Paths, host: GuestHostName, given: Given, at: At, found: Guests) => ({
   ...found,
   ...(await remember(paths, host, at, (its) => ({
     at: its,
@@ -264,63 +305,91 @@ const awsBucket = (at: { bucket: string; region: string | undefined }, boundary?
 });
 
 /**
- * Refuses a key that is not one for Backblaze, when that is `host`. It is not sent there to find out. `its` and `use` are
- * the start of the message and what to do.
+ * Refuses a pasted key that is the user's own private key, or at Backblaze one of Amazon. It is not sent there to find
+ * out.
  */
-function refuseForBackblaze(host: GuestHostName, key: S3Key, its: string, use: string): void {
-  if (host !== "backblaze") return;
-  const after = `Nothing was sent to Backblaze. ${use}`;
-  if (AWS_KEY_ID.test(key.id)) throw new Refused(`${its} for Amazon, and not for Backblaze B2. ${after}`);
-  if (key.token !== undefined) {
-    throw new Refused(`${its} for a short time, and Backblaze B2 needs one that lasts. ${after}`);
-  }
-}
-
-/** Refuses a pasted key that is the user's own private key, or one of Amazon at Backblaze. */
-async function refusePasted(paths: Paths, host: GuestHostName, key: S3Key): Promise<void> {
+export async function refusePasted(paths: Paths, host: GuestHostName, key: S3Key): Promise<void> {
   await refuseOwnKey(paths, [key.id, key.secret], ["The key id", "The secret"]);
-  refuseForBackblaze(host, key, "that is a key", "Paste the key id and the key that Backblaze gave you.");
+  if (host === "backblaze" && AWS_KEY_ID.test(key.id)) {
+    throw new Refused(
+      "that is a key for Amazon, and not for Backblaze B2. Nothing was sent to Backblaze. Paste the key id and the key " +
+        "that Backblaze gave you.",
+    );
+  }
 }
 
-/** The key that signs in at `host`, for the one call. Refuses one that should not be sent there. */
-export async function keyFor(paths: Paths, host: GuestHostName, given: SignedIn): Promise<S3Key> {
-  if ("key" in given) {
-    await refusePasted(paths, host, given.key);
-    return given.key;
-  }
-  const key = await keyFromTool(given.signIn, host);
-  refuseForBackblaze(
-    host,
-    key,
-    `the profile ${profileOf(given.signIn)} of Amazon's command-line tool has a key`,
-    'Use a profile that has a Backblaze key id and key, which "aws configure --profile <name>" makes, or paste them.',
-  );
-  return key;
+/** The key that signs in at Amazon, for the one call. */
+export async function keyFor(paths: Paths, given: SignedIn): Promise<S3Key> {
+  if ("signIn" in given) return keyFromTool(given.signIn);
+  await refusePasted(paths, "aws", given.key);
+  return given.key;
 }
 
 /** Whether the host answered, and would not take the key. */
 const isRefusal = (e: unknown): e is ConnectError =>
-  e instanceof NotAllowed ||
-  (e instanceof ConnectError && e.cause instanceof HostRefusal && e.cause.status !== undefined);
+  e instanceof ConnectError && e.cause instanceof HostRefusal && e.cause.status !== undefined;
 
 /**
- * Asks `there`, at `host`, who is signed in. A profile does not say which host its key is for, so when the host refuses
- * one whose key id is not like those of Amazon, the message says that it can be for another host.
+ * Asks `there`, at Amazon, who is signed in. A profile does not say which host its key is for, so when Amazon refuses one
+ * whose key id is not like its own, the message says that it can be for another host.
  */
-export async function whoIs(
-  there: Pick<GuestHost, "who">,
-  host: GuestHostName,
-  given: SignedIn,
-  key: S3Key,
-): Promise<string> {
+export async function whoIs(there: Pick<GuestHost, "who">, given: SignedIn, key: S3Key): Promise<string> {
   try {
     return await there.who();
   } catch (e) {
     if (!("signIn" in given) || AWS_KEY_ID.test(key.id) || !isRefusal(e)) throw e;
-    const other = GUEST_HOST_NAMES[host === "aws" ? "backblaze" : "aws"];
     throw new ConnectError(
       `${e.message} The profile ${profileOf(given.signIn)} of Amazon's command-line tool does not say which host its ` +
-        `key is for. It can be one for another host, such as ${other}, and not for ${GUEST_HOST_NAMES[host]}.`,
+        `key is for. It can be one for another host, such as ${GUEST_HOST_NAMES.backblaze}, and not for ${GUEST_HOST_NAMES.aws}.`,
+      { cause: e },
+    );
+  }
+}
+
+/** The folder of the key that nntp2 keeps for Backblaze. Refuses one that it must not be in. */
+export function hostingDirOf({ hostingDir, meDir, root }: Paths): string {
+  if (hostingDir === undefined) throw new Error("hosting guests at Backblaze needs the folder for the key");
+  try {
+    checkFolder(hostingDir, { meDir, ...(root === undefined ? {} : { root }) });
+  } catch (e) {
+    throw e instanceof CannotKeep ? new Refused(e.message, { cause: e }) : e;
+  }
+  return hostingDir;
+}
+
+export const keyOfKept = ({ keyId, key }: Kept): S3Key => ({ id: keyId, secret: key });
+
+/** A host that someone is signed in to, and the bucket there. */
+interface Signed {
+  readonly there: GuestHost;
+  readonly who: string;
+  readonly at: At;
+}
+
+/** Signs in at Backblaze with the key that is kept, which is read each time. */
+async function signedInWithKept(paths: Paths): Promise<Signed> {
+  const kept = await readKept(hostingDirOf(paths));
+  if (kept === undefined) {
+    throw new Refused(
+      'nntp2 is not set up to host guests at Backblaze on this computer. Run "nntp2 hosting create backblaze", or press ' +
+        '"Host guests at Backblaze" in the app.',
+    );
+  }
+  const there = backblazeGuests(keyOfKept(kept), kept.bucket);
+  try {
+    return { there, who: await there.who(), at: { bucket: kept.bucket, region: undefined } };
+  } catch (e) {
+    if (!(e instanceof KeyRefused)) throw e;
+    if (isNew(kept)) {
+      throw new Refused(
+        "Backblaze does not take the key yet that nntp2 made a moment ago. Wait a few minutes, and ask again. Do not set " +
+          "up hosting again: that makes another new key.",
+        { cause: e },
+      );
+    }
+    throw new Refused(
+      "Backblaze no longer takes the key that nntp2 made. It may have been deleted in Backblaze's pages. Set up hosting " +
+        "again with a master application key: your bucket and your guests are found again.",
       { cause: e },
     );
   }
@@ -329,19 +398,29 @@ export async function whoIs(
 /** Signs in to the host, and gives it with who that is. Goes no further with a wrong sign-in. */
 async function signedIn(
   paths: Paths,
-  host: GuestHostName,
-  given: SignedIn,
-  at: { bucket: string; region: string | undefined },
+  request: Request & { readonly given: SignedIn | typeof KEPT },
   boundary?: string,
-): Promise<{ there: GuestHost; who: string }> {
-  const key = await keyFor(paths, host, given);
-  const there = host === "aws" ? awsGuests(key, awsBucket(at, boundary)) : backblazeGuests(key, at.bucket, at.region);
-  return { there, who: await whoIs(there, host, given, key) };
+): Promise<Signed> {
+  const { given } = request;
+  if ("kept" in given) return signedInWithKept(paths);
+  const at = await bucketOf(paths, request);
+  const key = await keyFor(paths, given);
+  const there = awsGuests(key, awsBucket(at, boundary));
+  return { there, who: await whoIs(there, given, key), at };
 }
+
+/** What to fill in at Backblaze to make the key of a guest by hand, one on each line, as its pages name them. */
+const byHand = (bucket: string, folder: string, label: string): readonly string[] => [
+  `Name of Key: ${nameOf(folder, label)}`,
+  `Allow access to Bucket(s): ${bucket}`,
+  "Type of Access: Read and Write",
+  `File name prefix: ${under(folder)}`,
+  "Duration (seconds): leave this empty",
+];
 
 /** Runs `work`, and turns what a host refuses into something that the user can read. */
 export const asking = <T>(work: Promise<T>): Promise<T> =>
-  refusing(work, ConnectError, HostRefusal, BadTarget, BadCode);
+  refusing(work, ConnectError, HostRefusal, BadTarget, BadCode, CannotKeep);
 
 /** The user's own `connection` line, for whoever gets a code. Undefined until they have a published profile. */
 async function ownLine(paths: Paths): Promise<string | undefined> {
@@ -398,11 +477,32 @@ function readable(page: readonly GuestFile[]): string[] {
 const firstPage = async (pages: AsyncGenerator<readonly GuestFile[], void>): Promise<readonly GuestFile[]> =>
   (await pages.next()).value ?? [];
 
-interface CreateRequest extends Request {
+interface CreateRequest extends Omit<Request, "given"> {
+  readonly given: Given | typeof BY_HAND;
   readonly label: string;
   /** One that is there, which gets a new key. */
   readonly folder: string | undefined;
   readonly boundary: string | undefined;
+}
+
+/** Refuses a bucket that people cannot read. Gives a note when nobody could find out. */
+async function refusePrivate(paths: Paths, there: GuestHost, place: GuestPlace): Promise<string | undefined> {
+  if (there.isPublic !== undefined) {
+    // A new bucket has no file that could be read to find out.
+    if (await there.isPublic()) return undefined;
+    throw new Refused(
+      `the bucket ${place.bucket} is not public, so nobody could read what a guest publishes there. Run "nntp2 hosting ` +
+        'create backblaze" again, which makes it public. There is no code.',
+    );
+  }
+  const page = await firstPage(there.files(""));
+  const isGuests = ({ name }: GuestFile) => name.startsWith(GUESTS);
+  // The user's own come first: what a guest put there says nothing of the bucket.
+  return refuseUnread(place, [
+    ...(await ownFile(paths, place)),
+    ...readable(page.filter((file) => !isGuests(file))),
+    ...readable(page.filter(isGuests)),
+  ]);
 }
 
 /** Makes a key for a folder of the bucket, and gives the code for it, once. */
@@ -412,7 +512,10 @@ export const guestCreate = defineVerb<CreateRequest, GuestCode | GuestCommands>(
   changes: true,
   publishes: "nothing",
   input(input) {
-    const request = requestFrom(input, "label", "folder", "boundary");
+    const own = ["label", "folder", "boundary"];
+    onlyFields(input, ...FIELDS, ...own);
+    const isByHand = hostField(input) === "backblaze" && flagField(input, "commands");
+    const request = isByHand ? byHandRequest(input) : requestFrom(input, ...own);
     const label = trimmedField(input, "label") ?? "";
     if (!LABEL.test(label)) {
       throw new Refused('give a label for the guest: at most 32 letters, digits and "-"');
@@ -435,13 +538,18 @@ export const guestCreate = defineVerb<CreateRequest, GuestCode | GuestCommands>(
 
 async function create(paths: Paths, request: CreateRequest): Promise<GuestCode | GuestCommands> {
   const { host, given, label, boundary } = request;
-  const at = await bucketOf(paths, request);
   const folder = request.folder ?? randomBytes(8).toString("hex");
+  if ("byHand" in given) {
+    // Not remembered: nntp2 has no key to look after it with.
+    const { bucket } = await bucketOf(paths, request);
+    return { folder, commands: byHand(bucket, folder, label) };
+  }
   if ("shell" in given) {
+    const at = await bucketOf(paths, request);
     const commands = createLines(awsBucket(at, boundary), folder, label, request.folder === undefined, given.shell);
     return rememberLines(paths, host, at, { folder, commands });
   }
-  const { there } = await signedIn(paths, host, given, at, boundary);
+  const { there, at } = await signedIn(paths, { ...request, given }, boundary);
   if (request.folder !== undefined) {
     if ((await there.keys(folder)).length > 0) {
       throw new Refused(`${under(folder)} still has a key. End it first, with "nntp2 guest stop ${host} ${folder}".`);
@@ -451,14 +559,7 @@ async function create(paths: Paths, request: CreateRequest): Promise<GuestCode |
     }
   }
   const place = await there.place(folder);
-  const page = await firstPage(there.files(""));
-  const isGuests = ({ name }: GuestFile) => name.startsWith(GUESTS);
-  // The user's own come first: what a guest put there says nothing of the bucket.
-  const note = await refuseUnread(place, [
-    ...(await ownFile(paths, place)),
-    ...readable(page.filter((file) => !isGuests(file))),
-    ...readable(page.filter(isGuests)),
-  ]);
+  const note = await refusePrivate(paths, there, place);
   const by = await ownLine(paths);
   const codeWith = ({ id: keyId, secret }: S3Key) =>
     writePlaceCode({ ...place, keyId, secret, ...(by === undefined ? {} : { by }) });
@@ -539,10 +640,11 @@ export const guestList = defineVerb<Request & { readonly sizes: boolean }, Guest
 
 async function list(paths: Paths, request: Request & { readonly sizes: boolean }): Promise<Guests | GuestCommands> {
   const { host, given, sizes } = request;
-  const at = await bucketOf(paths, request);
-  if ("shell" in given)
+  if ("shell" in given) {
+    const at = await bucketOf(paths, request);
     return rememberLines(paths, host, at, { commands: listLines(awsBucket(at), sizes, given.shell) });
-  const { there, who } = await signedIn(paths, host, given, at);
+  }
+  const { there, who, at } = await signedIn(paths, { ...request, given });
   return rememberList(paths, host, given, at, { who, bucket: at.bucket, guests: await guestsAt(there, sizes) });
 }
 
@@ -558,10 +660,11 @@ export const guestStop = defineVerb<Request & { readonly folder: string }, Guest
 
 async function stop(paths: Paths, request: Request & { readonly folder: string }): Promise<Guests | GuestCommands> {
   const { host, given, folder } = request;
-  const at = await bucketOf(paths, request);
-  if ("shell" in given)
+  if ("shell" in given) {
+    const at = await bucketOf(paths, request);
     return rememberLines(paths, host, at, { commands: stopLines(awsBucket(at), folder, given.shell) });
-  const { there, who } = await signedIn(paths, host, given, at);
+  }
+  const { there, who, at } = await signedIn(paths, { ...request, given });
   if ((await there.keys(folder)).length === 0) throw new NotFound(`${under(folder)} has no key in ${at.bucket}`);
   await there.stop(folder);
   const after = await guestsAfter(there, who, at.bucket, `The code for ${under(folder)} has ended.`);
@@ -600,7 +703,6 @@ export const guestRemove = defineVerb<RemoveRequest, Guests | GuestCommands | Gu
 
 async function remove(paths: Paths, request: RemoveRequest): Promise<Guests | GuestCommands | GuestQuestion> {
   const { host, given, folder, key, confirm } = request;
-  const at = await bucketOf(paths, request);
   const start = `${under(folder)}${key === undefined ? "" : `${key}/`}`;
   const gone = "People can no longer read them there, and nothing brings them back.";
   const again =
@@ -608,6 +710,7 @@ async function remove(paths: Paths, request: RemoveRequest): Promise<Guests | Gu
     `"nntp2 guest stop ${host} ${folder}". Then make a new one, with "New code" in the app or "nntp2 guest create" ` +
     `and --folder ${folder}.`;
   if ("shell" in given) {
+    const at = await bucketOf(paths, request);
     if (confirm) {
       const commands = removeLines(awsBucket(at), folder, start, key === undefined, given.shell);
       return rememberLines(paths, host, at, { commands });
@@ -618,7 +721,7 @@ async function remove(paths: Paths, request: RemoveRequest): Promise<Guests | Gu
         : ` If the folder still has a key: ${again}`;
     return { question: `The commands delete every file under ${start} in ${at.bucket}. ${gone}${still} Go on?` };
   }
-  const { there, who } = await signedIn(paths, host, given, at);
+  const { there, who, at } = await signedIn(paths, { ...request, given });
   const hasKey = (await there.keys(folder)).length > 0;
   if (hasKey && key === undefined) {
     throw new Refused(`${under(folder)} still has a key. End it first, with "nntp2 guest stop ${host} ${folder}".`);

@@ -26,6 +26,18 @@ export const FOLDER = /^[0-9a-f]{16}$/;
 /** What the name of a bucket can be, at both hosts. */
 export const BUCKET_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
+/**
+ * What nntp2 calls the bucket that it makes at Backblaze. Everyone who reads a guest sees the name, so it says nothing of
+ * who hosts.
+ */
+export const OWN_BUCKET = /^nntp2-guests-[0-9a-f]{12}$/;
+
+/** What goes on at Backblaze when nntp2 no longer has a key there. */
+export const LEFT_AT_BACKBLAZE =
+  "The bucket, what your guests published and the keys of your guests stay at Backblaze. Their codes should go on " +
+  "working, people go on reading what is there, and you go on paying for it. To end all of it, delete the account in " +
+  "Backblaze's pages.";
+
 /** What a key id of Amazon looks like. One that is typed in the box for a name would be remembered, and shown. */
 export const AWS_KEY_ID = /^A[KS]IA[A-Z0-9]{16}$/;
 

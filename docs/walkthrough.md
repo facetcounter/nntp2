@@ -1170,7 +1170,7 @@ they can open. facetcounter-test needs a group, as 32 leaves them one.
    AGAIN=$(mktemp -d)
    NNTP2_BRANCH=try-1 NNTP2_KEY_FILE=<key file> NNTP2_ME_DIR=$AGAIN/me \
      NNTP2_CONNECTIONS_DIR=$AGAIN/connections NNTP2_GHOSTS_DIR=$AGAIN/ghosts \
-     NNTP2_MEMBERS_DIR=$AGAIN/members PORT=4020 npm start
+     NNTP2_MEMBERS_DIR=$AGAIN/members NNTP2_HOSTING_DIR=$AGAIN/hosting PORT=4020 npm start
    ```
 
 5. **facetcounter-test** opens http://localhost:4020, chooses "A git repository
@@ -1187,11 +1187,11 @@ Phil has no account at Amazon here, so this asks no host. What a test that works
 needs a bucket of your own.
 
 1. **Phil** opens "Publishing and hosting" under the gear, and the tab "Content hosting for
-   guests", which says that most people will never need it. They press "Set up content
-   hosting for guests", and then "Show me the commands instead". They give the bucket
+   guests", which says that most people will never need it. They press "Host guests
+   at Amazon S3", and then "Show me the commands instead". They give the bucket
    `phils-guests` and the region `eu-west-1`, choose "List the guests", and press "Show
    the commands", then "Other commands" and "Back".
-2. **Phil** presses "Host guests in another bucket", and does the same for the bucket
+2. **Phil** presses "Host guests at Amazon S3" again, and does the same for the bucket
    `club-archive` in `us-east-1`.
 3. **Phil** reloads the page, opens the tab again, and opens `phils-guests`.
 4. **Phil** presses "Test" beside `phils-guests`, and then "Test" beside `club-archive`.

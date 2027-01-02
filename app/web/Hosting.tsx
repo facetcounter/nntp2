@@ -22,7 +22,14 @@ export function Hosting({ status }: { status: Status }) {
           id: "guests",
           name: "Content hosting for guests",
           // In any bucket they have, wherever they publish themselves.
-          panel: <SharePlace own={status.destination?.shareable} shell={status.shell} canMove={canMove(status)} />,
+          panel: (
+            <SharePlace
+              own={status.destination?.shareable}
+              shell={status.shell}
+              canMove={canMove(status)}
+              isOpen={open === "guests"}
+            />
+          ),
         },
       ]}
     />

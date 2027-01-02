@@ -1,4 +1,4 @@
-/** Which bucket of the account guests publish in. */
+/** Which bucket of the account at Amazon guests publish in. */
 import { useState } from "react";
 import { GUEST_HOST_NAMES, type GuestBucket } from "../../src/guests/hosts.ts";
 import type { Buckets } from "../types.ts";
@@ -12,22 +12,21 @@ import type { AnotherBucket } from "./useGuests.ts";
 
 /**
  * Lists what `list` has, with `own`, the bucket where the user publishes, first. Has a box for the name when the sign-in
- * may not list them, and at Amazon one for the region when the host did not say it.
+ * may not list them, and one for the region when the host did not say it.
  */
 export function PickBucket(props: { guests: AnotherBucket; list: Buckets; own: GuestBucket | undefined }) {
   const { guests, list, own: anywhere } = props;
-  const { host, isBusy } = guests;
-  const own = anywhere?.host === host ? anywhere : undefined;
+  const { isBusy } = guests;
+  const own = anywhere?.host === "aws" ? anywhere : undefined;
   const isOwn = ({ bucket }: { bucket: string }) => bucket === own?.bucket;
   const found = list.buckets && [...list.buckets].sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)));
   const offersOwn = own !== undefined && (found === undefined || found.some(isOwn));
   const [bucket, setBucket] = useState(offersOwn ? own.bucket : "");
   const [typed, setTyped] = useState(offersOwn ? (own.region ?? "") : "");
   const its = found?.find((one) => one.bucket === bucket)?.region;
-  // Backblaze says it at each sign-in.
-  const asksRegion = host === "aws" && its === undefined && (found === undefined || bucket !== "");
+  const asksRegion = its === undefined && (found === undefined || bucket !== "");
   const region = its ?? (asksRegion ? typed.trim() : undefined);
-  const name = GUEST_HOST_NAMES[host];
+  const name = GUEST_HOST_NAMES.aws;
   if (found?.length === 0) {
     return (
       <>
@@ -44,7 +43,7 @@ export function PickBucket(props: { guests: AnotherBucket; list: Buckets; own: G
       aria-label="Bucket for your guests"
       onSubmit={(e) => {
         e.preventDefault();
-        void guests.pick({ host, bucket: bucket.trim(), ...(region === undefined ? {} : { region }) });
+        void guests.pick({ host: "aws", bucket: bucket.trim(), ...(region === undefined ? {} : { region }) });
       }}
     >
       {found === undefined ? (

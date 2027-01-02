@@ -2,7 +2,7 @@
  * The buckets where the user hosts guests, with the guests that each had when
  * its host was asked last, as their private memory has them: one preference,
  * whose value is JSON. It never holds a key id, a secret or a code, and of a
- * sign-in only the name of a profile of Amazon's tool. Runs in a browser.
+ * sign-in only the name of a profile of Amazon's tool, at Amazon. Runs in a browser.
  */
 import { REGION } from "../connect/hosts.ts";
 import { profileOf } from "../targets/target.ts";
@@ -19,7 +19,7 @@ export type RememberedGuest = Pick<GuestView, "folder" | "label" | "made">;
 
 export interface RememberedBucket {
   readonly at: GuestBucket;
-  /** The profile that signed in last, as `aws-profile:<profile>`. */
+  /** The profile that signed in last, as `aws-profile:<profile>`. At Amazon alone. */
   readonly signIn?: string;
   /** When the host last listed the guests, as an ISO time. Absent when it never did. */
   readonly asked?: string;
@@ -29,7 +29,9 @@ export interface RememberedBucket {
 /** What tells one bucket from another. */
 export const bucketKey = ({ host, bucket }: GuestBucket): string => `${host}/${bucket}`;
 
-const isProfile = (signIn: unknown): signIn is string => typeof signIn === "string" && profileOf(signIn) !== undefined;
+/** At Backblaze no profile signs in, so one that is there is passed over, and the next write leaves it out. */
+const isProfile = (host: string, signIn: unknown): signIn is string =>
+  host === "aws" && typeof signIn === "string" && profileOf(signIn) !== undefined;
 const isTime = (given: unknown): given is string =>
   typeof given === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(given) && !Number.isNaN(Date.parse(given));
 const isObject = (given: unknown): given is Record<string, unknown> => typeof given === "object" && given !== null;
@@ -41,7 +43,7 @@ export function bucketsText(buckets: readonly RememberedBucket[]): string {
       host,
       bucket,
       region,
-      ...(isProfile(signIn) ? { signIn } : {}),
+      ...(isProfile(host, signIn) ? { signIn } : {}),
       asked,
       guests: guests.map(({ folder, label, made }) => ({ folder, label, made })),
     })),
@@ -67,7 +69,7 @@ function bucketFrom(given: unknown): RememberedBucket | undefined {
   if (!hasRegion && (host === "aws" || region !== undefined)) return undefined;
   return {
     at: { host, bucket, ...(hasRegion ? { region } : {}) },
-    ...(isProfile(signIn) ? { signIn } : {}),
+    ...(isProfile(host, signIn) ? { signIn } : {}),
     ...(isTime(asked) ? { asked } : {}),
     guests: firstOfEach(wellFormed(guests, guestFrom), ({ folder }) => folder),
   };

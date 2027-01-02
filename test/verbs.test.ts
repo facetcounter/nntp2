@@ -62,6 +62,7 @@ import { methodOf, NotFound, type Paths, Refused, type Verb } from "../src/verbs
 import { repositoryConnect } from "../src/verbs/connect.ts";
 import { bucketList } from "../src/verbs/bucket.ts";
 import { guestCode, guestCreate, guestList, guestRemove, guestStop } from "../src/verbs/guest.ts";
+import { hostingCreate, hostingRemove, hostingShow } from "../src/verbs/hosting.ts";
 import { repositoryJoin } from "../src/verbs/join.ts";
 import { signInFind, signInList, signInSet } from "../src/verbs/signin.ts";
 import { tagList } from "../src/verbs/tag.ts";
@@ -647,6 +648,7 @@ function nntp2(paths: Paths, ...args: string[]) {
       NNTP2_ME_DIR: paths.meDir,
       NNTP2_KEY_FILE: paths.keyFile,
       NNTP2_CONNECTIONS_DIR: paths.connectionsDir,
+      NNTP2_HOSTING_DIR: process.env["NNTP2_HOSTING_DIR"],
     },
     input: "",
   });
@@ -941,6 +943,7 @@ test("a command with --json prints what its route sends", async () => {
     repositoryJoin,
     // They need an account with a bucket. test/guest.test.ts has a stand-in for each host.
     ...[guestCreate, guestList, guestStop, guestRemove, guestCode, bucketList],
+    ...[hostingCreate, hostingShow, hostingRemove],
     appShow,
     appCheck,
     appUpdate,

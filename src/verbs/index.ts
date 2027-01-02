@@ -19,6 +19,7 @@ import { feedSearch, feedShow } from "./feed.ts";
 import { fileGet, fileRemove } from "./file.ts";
 import { ghostCheck, ghostFind, ghostList, ghostPreview } from "./ghost.ts";
 import { groupList, groupPull, groupResume, groupSet, groupStop } from "./group.ts";
+import { hostingCreate, hostingRemove, hostingShow } from "./hosting.ts";
 import { guestCode, guestCreate, guestList, guestRemove, guestStop } from "./guest.ts";
 import { identityCreate, identitySet, identityShow } from "./identity.ts";
 import { itemEdit, itemFind, itemRemove } from "./item.ts";
@@ -73,6 +74,9 @@ export const VERBS: readonly Verb[] = [
   guestRemove,
   guestCode,
   bucketList,
+  hostingCreate,
+  hostingShow,
+  hostingRemove,
   signInSet,
   signInList,
   signInFind,

@@ -3,6 +3,7 @@
   "connections": { "dir": "NNTP2_CONNECTIONS_DIR" },
   "ghosts": { "dir": "NNTP2_GHOSTS_DIR" },
   "members": { "dir": "NNTP2_MEMBERS_DIR" },
+  "hosting": { "dir": "NNTP2_HOSTING_DIR" },
   "identity": { "keyFile": "NNTP2_KEY_FILE" },
   "branch": "NNTP2_BRANCH",
   "port": "PORT",

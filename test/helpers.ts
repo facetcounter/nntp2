@@ -26,6 +26,10 @@ export function tempDir(prefix: string): string {
   return dir;
 }
 
+// The default is in the home directory, where the real sign-in of whoever runs the tests can be. Every command that a test
+// starts with this environment gets a folder of its own.
+process.env["NNTP2_HOSTING_DIR"] = tempDir("hosting");
+
 // At the exit, and not after a test: tests share folders, and it runs whether they pass or fail.
 process.on("exit", () => {
   const temporary = os.tmpdir();

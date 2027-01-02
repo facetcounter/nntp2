@@ -10,7 +10,6 @@ import os from "node:os";
 import path from "node:path";
 import { howToSignIn, linesFor } from "./destination.ts";
 import { isMissing } from "./files.ts";
-import type { GuestHostName } from "./guests/hosts.ts";
 import type { S3Key } from "./targets/s3.ts";
 import { AWS_PROFILE, BadTarget, profileOf } from "./targets/target.ts";
 import type { FoundSignIn } from "./views.ts";
@@ -110,11 +109,10 @@ async function keyOfProfile(profile: string): Promise<S3Key> {
 
 /**
  * The key that Amazon's tool signs in with for the profile that `signIn` names, of any kind, with its token when it
- * lasts a short time. For the verbs of `guest` alone, which use it once: a place needs a key that lasts. `host` is where
- * the key is for, and decides only what to do when there is none. Nothing that the tool prints is in a message. Throws
- * `BadTarget`.
+ * lasts a short time. For the verbs of `guest` and `bucket list` at Amazon alone, which use it once: a place needs a key
+ * that lasts. Nothing that the tool prints is in a message. Throws `BadTarget`.
  */
-export async function keyFromTool(signIn: string, host: GuestHostName): Promise<S3Key> {
+export async function keyFromTool(signIn: string): Promise<S3Key> {
   const profile = profileOf(signIn);
   // The tool would take one that starts with "-" for an option.
   if (profile === undefined || profile.startsWith("-")) {
@@ -134,13 +132,10 @@ export async function keyFromTool(signIn: string, host: GuestHostName): Promise<
   }
   const key = typeof printed === "string" ? keyIn(printed) : undefined;
   if (key !== undefined) return key;
-  const first =
-    host === "aws"
-      ? `Sign in with that tool first, such as with "aws login --profile ${profile}" or "aws sso login --profile ${profile}"`
-      : `Put the key id and the key in it first, with "aws configure --profile ${profile}"`;
   // Without a cause, which would have what the tool printed.
   throw new BadTarget(
-    `Amazon's command-line tool gave no key for the profile ${profile}. ${first}, or paste a key id and a secret. ` +
+    `Amazon's command-line tool gave no key for the profile ${profile}. Sign in with that tool first, such as with ` +
+      `"aws login --profile ${profile}" or "aws sso login --profile ${profile}", or paste a key id and a secret. ` +
       "An older version of the tool cannot give one: update it.",
   );
 }

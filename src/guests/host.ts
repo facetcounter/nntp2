@@ -59,6 +59,8 @@ export interface GuestHost {
    * else the user should know. Nothing at a host that does not say.
    */
   reach(folder: string): Promise<{ readonly problem?: string; readonly note?: string }>;
+  /** Whether the host says that anyone can read the bucket. Not there at a host where a file has to be read to find out. */
+  isPublic?(): Promise<boolean>;
   /** The guests of this bucket who have a key, or the one of `folder`. */
   keys(folder?: string): Promise<GuestKey[]>;
   /** Makes a key that may list, read, write and delete in `folder`, and nothing else. Leaves none when it fails. */
