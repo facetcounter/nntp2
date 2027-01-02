@@ -112,6 +112,7 @@ with its test beside it.
 | `Status`             | A sign, a stripe in its colour, a sentence, and the control that settles it |
 | `ErrorText`, `Notice` | A `Status` that is read out when it appears             |
 | `Fold`               | What opens and closes a thing in a list, and is its title, with what is said about it in a line under it |
+| `Tabbed`             | Parts of a page under a row of tabs, one shown at a time, as in "Publishing and hosting". The pages themselves are links, in `Tabs` |
 | `Field`              | A label, its control, a hint under it and its error      |
 | `Choices`, `Choice`  | A `fieldset` of checkboxes, or of radio buttons with `one`. With `line` it goes in an `Actions`. Give a `Choice` that saves at once `waits` while it does |
 | `Hint`               | A sentence of help. At the end of an `Actions` it says what a press would do |
@@ -162,6 +163,8 @@ with its test beside it.
    pages: `ASIDE` in `app/web/usePage.ts` lists them. While one is open,
    `ClosePage` is in the place of the tabs, and goes back to the last page that
    was none of them. A page that is added there gets its words in `CLOSES`.
+   Inside a page, `Tabbed` draws its tabs in the same way, below `ClosePage`. Give a part
+   under one no heading with the same words: the tab has them.
 4. Put what sticks under the header at `var(--header)`, and what sticks under
    the tabs as well at `calc(var(--header) + var(--bar))`. `useHeight` in
    `app/web/useHeight.ts` keeps each at the height of what it is named for, which

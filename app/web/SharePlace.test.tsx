@@ -7,7 +7,7 @@ import { bucketsIn, bucketsText, type RememberedBucket, withBucket } from "../..
 import { BUCKET_PATTERN } from "./BucketFields.tsx";
 import { LABEL_PATTERN } from "./LabelBox.tsx";
 import { mutationCache } from "./operations.ts";
-import { Place } from "./Place.tsx";
+import { SharePlace } from "./SharePlace.tsx";
 import { useStatus } from "./queries.ts";
 import { BRIAN, MONDAY, PHIL, serve, show, status } from "./testing.tsx";
 
@@ -39,10 +39,14 @@ const brian: GuestView = { folder: FOLDER, label: "brian", made: MONDAY, publicK
 const ended: GuestView = { folder: OLD, publicKeys: [PHIL] };
 const made = (more: Partial<GuestCode> = {}): GuestCode => ({ folder: FOLDER, code: CODE, address: ADDRESS, ...more });
 
-/** "Where you publish", as the profile page shows it. */
+/** The tab "Content hosting for guests". */
 function Page() {
   const { data } = useStatus();
-  return <main tabIndex={-1}>{data !== undefined && <Place status={data} />}</main>;
+  return (
+    <main tabIndex={-1}>
+      {data !== undefined && <SharePlace own={data.destination?.shareable} shell={data.shell} canMove />}
+    </main>
+  );
 }
 const press = (name: string | RegExp) => screen.getByRole("button", { name });
 const button = (name: string | RegExp) => press(name) as HTMLButtonElement;
@@ -52,11 +56,20 @@ const remembers = (...buckets: RememberedBucket[]): MemoryView => ({
 });
 /** The bucket `phils`, which takes a pasted key. */
 const PHILS: RememberedBucket = { at: AT, asked: DECEMBER, guests: [] };
-/** Opens the panel, by default with one bucket that is remembered. */
+/** By default with one bucket that is remembered. With none, opens the form. */
 async function open(you = phil(), memory = remembers(PHILS)) {
   serve({ status: you, memory });
   const shown = show(<Page />);
-  await shown.user.click(await screen.findByRole("button", { name: "Set up content hosting for guests" }));
+  await screen.findByRole("group", { name: "Content hosting for guests" });
+  const setsUp = screen.queryByRole("button", { name: "Set up content hosting for guests" });
+  if (setsUp !== null) await shown.user.click(setsUp);
+  return shown;
+}
+/** Leaves the page, and opens it again. What the browser remembers stays. */
+async function openAgain({ unmount }: Awaited<ReturnType<typeof open>>) {
+  unmount();
+  const shown = show(<Page />);
+  await screen.findAllByTestId("guest-bucket");
   return shown;
 }
 type User = Awaited<ReturnType<typeof open>>["user"];
@@ -233,7 +246,8 @@ test("a test that fails says why, can be tried again or with another key, and gi
 
 test("what the host lists in place of what was remembered is said in one line, and is then what is remembered", async () => {
   hostLists(() => ({ ...guestsOf(brian, { folder: "a".repeat(16), label: "new", publicKeys: [] }), bucket: "club" }));
-  const { user } = await open(atGitHub(), remembers(WORK, HOME));
+  const shown = await open(atGitHub(), remembers(WORK, HOME));
+  const { user } = shown;
   await user.click(press("Test the sign-in for club at Amazon S3"));
   await row("club").findByText("1 guest is new since December 30, 2026, and 1 is gone.");
   await waitFor(async () => {
@@ -242,7 +256,7 @@ test("what the host lists in place of what was remembered is said in one line, a
     expect(club!.guests.map(({ label }) => label)).toEqual(["brian", "new"]);
     expect(phils).toEqual(HOME);
   });
-  expect(row("club").getByText(/and 1 is gone/), "it stays until the panel closes").toBeDefined();
+  expect(row("club").getByText(/and 1 is gone/), "it stays while the page is open").toBeDefined();
   await user.click(press("Forget the sign-in for club at Amazon S3"));
   expect(await row("club").findByText("new"), "the page read the memory again").toBeDefined();
   expect(row("club").queryByText("The code has ended")).toBeNull();
@@ -253,8 +267,7 @@ test("what the host lists in place of what was remembered is said in one line, a
   expect(row("club").getByText(line), "a test that finds no difference leaves it").toBeDefined();
   await user.click(press("Forget every sign-in"));
   expect(row("club").getByText(line)).toBeDefined();
-  await user.click(press("Close"));
-  await user.click(press("Set up content hosting for guests"));
+  await openAgain(shown);
   expect(row("club").queryByText(line)).toBeNull();
 });
 
@@ -294,16 +307,16 @@ test("while a code is made, and while it shows, nothing that would lose it can b
   const making = Promise.withResolvers<GuestCode>();
   vi.mocked(api.createGuest).mockReturnValue(making.promise);
   const { user } = await addsGuest();
-  const [close, signOut, forget] = ["Close", "Forget every sign-in", "Forget this bucket: phils at Amazon S3"];
-  const disabled = () => [close, signOut, forget].map((name) => button(name).disabled);
-  expect(disabled()).toEqual([false, false, false]);
+  const [signOut, forget] = ["Forget every sign-in", "Forget this bucket: phils at Amazon S3"];
+  const disabled = () => [signOut, forget].map((name) => button(name).disabled);
+  expect(disabled()).toEqual([false, false]);
   await user.type(screen.getByLabelText("Label for the guest"), "brian{Enter}");
-  expect(disabled()).toEqual([true, true, true]);
+  expect(disabled()).toEqual([true, true]);
   making.resolve(made());
   await screen.findByText(CODE);
-  expect(disabled(), "the user can still close what they read").toEqual([false, false, true]);
+  expect(disabled(), "the sign-in is not needed to read it").toEqual([false, true]);
   await user.click(press("I have the code"));
-  expect(disabled()).toEqual([false, false, false]);
+  expect(disabled()).toEqual([false, false]);
 });
 
 test("a test that ends leaves the form that was opened since for another bucket", async () => {
@@ -369,7 +382,7 @@ test("forgetting a bucket asks first, asks no host, and takes it out of the memo
   await waitFor(() => expect(screen.getAllByTestId("guest-bucket")).toHaveLength(1));
   await waitFor(async () => expect(await memoryNow()).not.toContain("club"));
   expect(await memoryNow()).toContain("phils");
-  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Content hosting for guests" }));
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Content hosting for guests" }));
   nobodyAsked();
 });
 
@@ -398,13 +411,17 @@ test("the one bucket that was remembered before shows, and forgetting it takes t
   await user.click(press("Forget this bucket: phils at Amazon S3"));
   await user.click(press("Forget the bucket"));
   await waitFor(async () => expect(await memoryNow()).not.toContain("phils"));
-  expect(screen.getByText(/^You pay for what your guests keep/), "as with nothing remembered").toBeDefined();
+  expect(
+    screen.getByText(/^This is for when you need to help your friends/),
+    "as with nothing remembered",
+  ).toBeDefined();
 });
 
 test("someone at GitHub signs in, picks a bucket, and the next time it is in the list", async () => {
   vi.mocked(api.findSignIns).mockResolvedValue({ found: [{ ...PROFILE, name: "work" }] });
   vi.mocked(api.buckets).mockResolvedValue(LIST);
-  const { user } = await open(atGitHub(), { memory: { preferences: {} } });
+  const shown = await open(atGitHub(), { memory: { preferences: {} } });
+  const { user } = shown;
   hostLists(() => ({ ...guestsOf(), bucket: "other" }));
   const where = within(screen.getByRole("group", { name: "Where is the bucket for your guests?" }));
   expect(where.getByRole<HTMLInputElement>("radio", { name: "Amazon S3" }).checked).toBe(true);
@@ -420,9 +437,9 @@ test("someone at GitHub signs in, picks a bucket, and the next time it is in the
   await screen.findByText("There are no guests.");
   const other = { host: "aws", bucket: "other", region: "sa-east-1" };
   expect(api.guests).toHaveBeenCalledWith({ ...other, ...PROFILE, sizes: false });
-  await user.click(press("Close"));
+  await waitFor(async () => expect(await memoryNow()).toContain("other"));
 
-  await user.click(press("Set up content hosting for guests"));
+  await openAgain(shown);
   expect(row("other").getByText("not tested")).toBeDefined();
   // One press, with no look at this computer.
   await user.click(press("Test the sign-in for other at Amazon S3"));
@@ -456,7 +473,7 @@ test("the bucket where the user publishes comes first, and is chosen", async () 
   const list = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Bucket for your guests" });
   expect(list.value).toBe("phils");
   expect([...list.options].map(({ text }) => text)).toEqual(["phils, where you publish", "other, in sa-east-1"]);
-  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Content hosting for guests" }));
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Content hosting for guests" }));
 });
 
 test("a sign-in that may not list buckets gets a box for the name, and at Amazon one for the region", async () => {
@@ -534,7 +551,7 @@ test("a profile that cannot be used for a place can be used here", async () => {
   await user.click(press("Sign in"));
   await screen.findByRole("combobox", { name: "Bucket for your guests" });
   expect(api.buckets).toHaveBeenCalledWith({ host: "aws", ...PROFILE });
-  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Content hosting for guests" }));
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Content hosting for guests" }));
 });
 
 test("at Backblaze there is a key to paste, and nothing of Amazon's", async () => {
@@ -645,14 +662,78 @@ test("sizes are asked for only by a press, and an error leaves the list and the 
   expect(press("Stop the code of brian")).toBeDefined();
 });
 
-test("closing it forgets every sign-in", async () => {
-  const { user } = await signedIn(brian);
-  await user.click(press("Close"));
-  expect(document.activeElement).toBe(press("Set up content hosting for guests"));
-  await user.click(press("Set up content hosting for guests"));
+test("leaving the page forgets every sign-in", async () => {
+  await openAgain(await signedIn(brian));
   expect(screen.getByText("not tested")).toBeDefined();
   expect(screen.queryByText("brian")).toBeNull();
 });
+
+test("someone who never hosted a guest reads that they need not, and the form opens and closes again", async () => {
+  serve({ status: atGitHub(), memory: EMPTY });
+  const { user } = show(<Page />);
+  const intro = () => screen.queryByText(/^This is for when you need to help your friends/);
+  await screen.findByText(/^This is for when you need to help your friends/);
+  expect(screen.queryByText(/^You pay for what your guests keep/)).toBeNull();
+  expect(screen.queryByRole("form")).toBeNull();
+  await user.click(press("Set up content hosting for guests"));
+  expect(intro()).toBeNull();
+  expect(screen.getByText(/^You pay for what your guests keep/)).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Content hosting for guests" }));
+  await user.click(press("Cancel"));
+  expect(intro()).not.toBeNull();
+  expect(document.activeElement).toBe(press("Set up content hosting for guests"));
+  nobodyAsked();
+});
+
+test("with a bucket that is remembered the text for those who never hosted a guest does not show", async () => {
+  await open();
+  expect(screen.queryByText(/^This is for when you need to help your friends/)).toBeNull();
+});
+
+test("the bucket of the commands is in the list after them, with no form open under it", async () => {
+  vi.mocked(api.guestLines).mockResolvedValue({ commands: ["aws iam list-users"] });
+  const { user } = await open(atGitHub(), EMPTY);
+  await user.click(press("Show me the commands instead"));
+  await user.click(press("Back"));
+  expect(screen.getByRole("form", { name: "Sign in to Amazon S3" }), "nothing was added").toBeDefined();
+  await user.click(press("Show me the commands instead"));
+  // The memory is read again only after "Back".
+  const again = Promise.withResolvers<MemoryView>();
+  vi.mocked(api.memory).mockReturnValue(again.promise);
+  await user.type(screen.getByLabelText("Name of the bucket"), "phils");
+  await user.type(screen.getByRole("combobox", { name: "Region" }), "eu-west-1");
+  await user.click(screen.getByRole("radio", { name: "List the guests" }));
+  await user.click(press("Show the commands"));
+  await screen.findByText("aws iam list-users");
+  await user.click(press("Other commands"));
+  await user.click(press("Back"));
+  again.resolve(remembers(PHILS));
+  await screen.findByTestId("guest-bucket");
+  expect(screen.queryByRole("form", { name: "Sign in to Amazon S3" })).toBeNull();
+  expect(press("Host guests in another bucket")).toBeDefined();
+});
+
+test.each(["Forget every sign-in", "Forget the sign-in for phils at Amazon S3"])(
+  "a code that shows stays after %s, also in a bucket that could not be remembered",
+  async (forgets) => {
+    vi.mocked(api.buckets).mockResolvedValue(LIST);
+    vi.mocked(api.guests).mockResolvedValue({ ...guestsOf(), memoryProblem: "Your private memory cannot be used." });
+    vi.mocked(api.createGuest).mockResolvedValue(made());
+    const { user } = await open(phil(), EMPTY);
+    await pasteKey(user);
+    await user.click(await screen.findByRole("button", { name: "Use this bucket" }));
+    await user.click(await screen.findByRole("button", { name: "New guest in phils at Amazon S3" }));
+    await user.type(screen.getByLabelText("Label for the guest"), "brian{Enter}");
+    await screen.findByText(CODE);
+    await user.click(press(forgets));
+    expect(screen.getByText(CODE)).toBeDefined();
+    expect(row("phils").getByText("not tested"), "the sign-in is gone").toBeDefined();
+    await user.click(press("I have the code"));
+    expect(screen.queryByText(CODE)).toBeNull();
+    expect(screen.queryByTestId("guest-bucket"), "nothing holds it any more").toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("group", { name: "Content hosting for guests" }));
+  },
+);
 
 test("what could not be remembered is said beside the bucket, which shows while someone is signed in", async () => {
   vi.mocked(api.buckets).mockResolvedValue(LIST);
@@ -675,7 +756,7 @@ test("the commands for a new guest take no sign-in, and the key that they print 
   vi.mocked(api.guests).mockClear();
   const write = vi.spyOn(navigator.clipboard, "writeText");
   await user.click(press("Show me the commands instead for phils at Amazon S3"));
-  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Content hosting for guests" }));
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Content hosting for guests" }));
   expect(screen.queryByRole("group", { name: "Where will you run them?" })).toBeNull();
   await user.type(screen.getByLabelText("Label for the guest"), "brian");
   await user.click(press("Show the commands"));
@@ -734,7 +815,7 @@ test("the commands that remove files show after a yes, and CloudShell can be cho
   expect(screen.queryByLabelText("AccessKeyId"), "only a new guest has a key").toBeNull();
   await user.click(press("Other commands"));
   await user.click(press("Back"));
-  expect(screen.getByLabelText("Key id for Amazon S3")).toBeDefined();
+  expect(press("Set up content hosting for guests"), "the form they were opened from is done").toBeDefined();
 });
 
 test("the label takes what the verb takes, in the spelling of a browser", () => {

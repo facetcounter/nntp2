@@ -25,7 +25,6 @@ import { CodePlace, NewCode } from "./CodePlace.tsx";
 import { FollowSharer } from "./FollowSharer.tsx";
 import { connectHost, ConnectPlace, UnusedBuckets } from "./ConnectPlace.tsx";
 import { NO_SFTP, SftpFields, sftpRequest } from "./SftpPlace.tsx";
-import { SharePlace } from "./SharePlace.tsx";
 import { SignIn } from "./SignIn.tsx";
 import { SITE_KEY, SiteHint } from "./SitePlace.tsx";
 import { BUCKET_KEY, NO_STATIC, StaticFields, staticRequest } from "./StaticFields.tsx";
@@ -33,21 +32,25 @@ import { Choice, Choices } from "./ui/Choices.tsx";
 import { Section } from "./ui/Section.tsx";
 import { Status } from "./ui/Status.tsx";
 
-/** Nothing when the content repository has no `origin`. With one that does not say where people read you, the page says elsewhere what to do. */
+/** Whether the user can move to another place now: not while a move goes on, on a branch, or with no address people can read. */
+export const canMove = ({ location, moving, branch }: You): boolean =>
+  location !== undefined && moving === undefined && branch === undefined;
+
+/** With an address that people cannot read the user at, the profile page says what to do. It has no heading: the tab that it is in has the words. */
 export function Place({ status }: { status: You }) {
-  const { location, moving, branch, destination } = status;
-  const heading = useRef<HTMLHeadingElement>(null);
+  const { location, moving, destination } = status;
+  const top = useRef<HTMLDivElement>(null);
   const [ended, setEnded] = useState<MovedRepository["left"]>();
   const isMoving = moving !== undefined;
   const was = useRef(isMoving);
   // The button that started or ended a move goes with it.
   useLayoutEffect(() => {
-    if (was.current !== isMoving) moveFocus(null, heading.current);
+    if (was.current !== isMoving) moveFocus(null, top.current);
     was.current = isMoving;
   }, [isMoving]);
-  if (location === undefined && destination === undefined) return null;
+  if (location === undefined && destination === undefined) return <Nowhere meDir={status.meDir} />;
   return (
-    <Section label="Where you publish" heading={heading} data-testid="place">
+    <div ref={top} role="group" aria-label="Where you publish" tabIndex={-1} data-testid="place">
       {destination !== undefined && (
         <p>
           <strong>{destination.name}</strong>
@@ -67,7 +70,7 @@ export function Place({ status }: { status: You }) {
       {destination?.sharedBy !== undefined && (
         <>
           <p>{sharedPlaceNote(destination.sharedBy)}</p>
-          <FollowSharer by={destination.sharedBy} heading={heading} />
+          <FollowSharer by={destination.sharedBy} top={top} />
           <NewCode status={status} />
         </>
       )}
@@ -84,19 +87,33 @@ export function Place({ status }: { status: You }) {
           }
         />
       )}
-      {/* In any bucket they have, wherever they publish themselves. */}
-      <SharePlace own={destination?.shareable} shell={status.shell} />
-      <TestPlace />
       <UnusedBuckets />
+      <TestPlace />
       <Notice>{ended !== undefined && moving === undefined && oldPlaceNote(ended)}</Notice>
       {location === undefined ? null : moving !== undefined ? (
         <Moving status={status} moving={moving} to={location} onEnded={setEnded} />
-      ) : branch === undefined ? (
+      ) : canMove(status) ? (
         <MoveForm status={status} />
       ) : (
         <Hint>You can move only from the default branch.</Hint>
       )}
-    </Section>
+    </div>
+  );
+}
+
+/** The content repository has no `origin`. */
+function Nowhere({ meDir }: { meDir: string }) {
+  const asked = useAskedToTestPlace();
+  // There is nothing to test, and while the address asks for it the other tab would not open.
+  useEffect(() => {
+    if (asked) takeTestPlace();
+  }, [asked]);
+  return (
+    <p>
+      You publish nowhere: your content repository has no <code>origin</code>. To give it one, run{" "}
+      <code>git remote add origin &lt;address&gt;</code> in <code>{meDir}</code>, with the HTTPS address of a repository
+      that anyone can read.
+    </p>
   );
 }
 
@@ -323,7 +340,7 @@ function Moving(props: { status: You; moving: MovingView; to: string; onEnded: (
           tries again.
         </Status>
       )}
-      <Section label="Still reading you at the old place" level={3}>
+      <Section label="Still reading you at the old place">
         {stillThere.length === 0 ? (
           <p>None of your connections, as of your last fetch.</p>
         ) : (

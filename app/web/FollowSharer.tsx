@@ -12,17 +12,17 @@ import { Dialog } from "./ui/Dialog.tsx";
 /**
  * Nothing when it is not known who shares it, or when they are a connection
  * already. `by` is their `connection` line. Nothing is read at the address in it
- * until the user presses a button in the form. `heading` gets the focus when the
+ * until the user presses a button in the form. `top` gets the focus when the
  * button that opened the form goes.
  */
-export function FollowSharer({ by, heading }: { by: string; heading: React.RefObject<HTMLHeadingElement | null> }) {
+export function FollowSharer({ by, top }: { by: string; top: React.RefObject<HTMLElement | null> }) {
   const { data: list } = useConnections();
   const [adding, setAdding] = useState(false);
   const key = lineField(by, "key");
   const offers = key !== "" && list?.connections.every((c) => c.connection.publicKey !== key) === true;
   const close = () => setAdding(false);
   // The button goes once they are a connection, before or after the dialog has closed.
-  useFocusAfter(`${offers} ${adding}`, () => moveFocus(null, heading.current));
+  useFocusAfter(`${offers} ${adding}`, () => moveFocus(null, top.current));
   return (
     <>
       {offers && (

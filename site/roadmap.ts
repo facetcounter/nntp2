@@ -57,6 +57,7 @@ export const THEMES: Readonly<Record<string, string>> = {
   "links-in-private-items": "Writing and reading",
   "tags-in-messages": "Writing and reading",
   "reader-wide-search": "The app",
+  "hosting-tabs": "The app",
   mentions: "Writing and reading",
   "reactions-to-messages": "Writing and reading",
   "emoji-in-the-box": "The app",

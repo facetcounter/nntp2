@@ -62,20 +62,25 @@ type Form =
  * The buckets that the user hosts guests in, as they are remembered, and the
  * sign-in and the list of guests of each that was tested. Both last as long as
  * the component that uses this is in the page, and no longer. No host is asked
- * before a test.
+ * before a test. A code that was just made is here too, and goes only when the
+ * user says so: it is shown once, and its bucket may be remembered nowhere.
  */
 export function useGuests() {
   const { buckets: kept, forget } = useGuestBucket();
   const [held, setHeld] = useState<ReadonlyMap<string, Held>>(new Map());
+  const [codes, setCodes] = useState<ReadonlyMap<string, { readonly at: GuestBucket; readonly code: GuestCode }>>(
+    new Map(),
+  );
   const [changes, setChanges] = useState<ReadonlyMap<string, GuestChanges>>(new Map());
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [form, setForm] = useState<Form>();
   const [running, setRunning] = useState(0);
 
   const drop = (key: string) => setHeld((now) => without(now, key));
-  // One that could not be remembered shows while someone is signed in to it.
-  const others = [...held.values()].filter(({ at }) => bucketAt(kept, at) === undefined);
-  const buckets: readonly RememberedBucket[] = [...kept, ...others.map(({ at }) => ({ at, guests: [] }))];
+  // One that could not be remembered shows while someone is signed in to it, or while its new code shows.
+  const shown = new Map([...codes, ...held].map(([key, { at }]) => [key, at]));
+  const others = [...shown.values()].filter((at) => bucketAt(kept, at) === undefined);
+  const buckets: readonly RememberedBucket[] = [...kept, ...others.map((at) => ({ at, guests: [] }))];
   return {
     buckets,
     held,
@@ -96,7 +101,13 @@ export function useGuests() {
         const one = now.get(key);
         return one === undefined ? now : new Map([...now, [key, { ...one, found: to(one.found) }]]);
       }),
-    /** Forgets the sign-in of one bucket. */
+    /** The code that was just made for each bucket. */
+    codes,
+    showCode: (at: GuestBucket, code: GuestCode) => setCodes((now) => new Map([...now, [bucketKey(at), { at, code }]])),
+    /** With `folder`, only when the code is for that one. */
+    dropCode: (key: string, folder?: string) =>
+      setCodes((now) => (folder === undefined || now.get(key)?.code.folder === folder ? without(now, key) : now)),
+    /** Forgets the sign-in of one bucket. A code that shows stays. */
     signOut: drop,
     signOutOfAll: () => setHeld(new Map()),
     /** Takes the bucket out of the private memory, and forgets its sign-in. Nothing is sent to the host. */
@@ -113,7 +124,7 @@ export function useGuests() {
     /** Closes the form of `key`, or without one that for another bucket, and no other that was opened since. */
     closeForm: (key?: string) =>
       setForm((now) => (now !== undefined && ("key" in now ? now.key : undefined) === key ? undefined : now)),
-    /** Whether any host is asked. To close the panel then would lose a code that is being made. */
+    /** Whether any host is asked. Forgetting a sign-in waits for it, and leaving the page then loses a code that is being made. */
     isBusy: running > 0,
     /** Counts `work` as running. */
     during: async <T>(work: Promise<T>): Promise<T> => {
@@ -136,7 +147,7 @@ export function useBucketGuests(panel: GuestPanel, bucket: RememberedBucket) {
   const { create, list, stop, remove } = useGuestVerbs(at.host);
   const tests = useAttempt();
   const acts = useAttempt();
-  const [code, setCode] = useState<GuestCode>();
+  const code = panel.codes.get(key)?.code;
   const [asking, setAsking] = useState<GuestQuestion & { readonly about: Removal }>();
 
   // What failed with one sign-in says nothing of the next, or of none.
@@ -196,7 +207,7 @@ export function useBucketGuests(panel: GuestPanel, bucket: RememberedBucket) {
     create: (label: string, folder?: string) =>
       act(async () => {
         const made = await create.ask({ ...given(), label, ...(folder === undefined ? {} : { folder }) });
-        setCode(made);
+        panel.showCode(at, made);
         panel.closeForm(key);
         // The host can take a moment to list a new key, and this is known already.
         panel.change(key, (now) => {
@@ -211,7 +222,7 @@ export function useBucketGuests(panel: GuestPanel, bucket: RememberedBucket) {
       act(async () => {
         found(await stop.ask({ ...given(), folder }));
         // It works no more, so nobody should send it.
-        setCode((now) => (now?.folder === folder ? undefined : now));
+        panel.dropCode(key, folder);
       }),
     /** Asks first. */
     remove: (about: Removal) => removing(about),
@@ -221,7 +232,7 @@ export function useBucketGuests(panel: GuestPanel, bucket: RememberedBucket) {
       return removing(about, true);
     },
     no: () => setAsking(undefined),
-    forgetCode: () => setCode(undefined),
+    forgetCode: () => panel.dropCode(key),
   };
 }
 export type BucketGuests = ReturnType<typeof useBucketGuests>;
@@ -267,6 +278,7 @@ export function useLines() {
     readonly memoryProblem?: string;
     readonly at: GuestBucket;
   }>();
+  const [wrote, setWrote] = useState(false);
   const [asking, setAsking] = useState<GuestQuestion & { readonly again: LinesRequest }>();
   const [code, setCode] = useState<GuestCode>();
 
@@ -275,8 +287,10 @@ export function useLines() {
       const { bucket, region } = request.given;
       const at: GuestBucket = { host: "aws", bucket, ...(region === undefined ? {} : { region }) };
       const result = await lines.ask(request);
-      if ("commands" in result) setShown({ ...result, at });
-      else if (request.action === "remove") {
+      if ("commands" in result) {
+        setShown({ ...result, at });
+        setWrote(true);
+      } else if (request.action === "remove") {
         setAsking({ ...result, again: { action: "remove", given: { ...request.given, confirm: true } } });
       }
     });
@@ -284,6 +298,8 @@ export function useLines() {
     error,
     /** The lines, with the folder when they are for a guest. */
     shown,
+    /** Whether any were shown, which has the bucket remembered. */
+    wrote,
     asking,
     code,
     isWriting: lines.pending !== undefined,

@@ -205,7 +205,7 @@ test("whoever shares the place can be followed, and nothing is read before the u
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(vi.mocked(api.connect).mock.lastCall![0]).toMatchObject({ key: PHIL });
   expect(screen.queryByRole("button", { name: "Follow philLapsley" })).toBeNull();
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Where you publish" })));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("group", { name: "Where you publish" })));
 });
 
 test.each([

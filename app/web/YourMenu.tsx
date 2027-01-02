@@ -18,7 +18,7 @@ function GearIcon() {
 /** The pages that the gear opens, in the order of the menu. */
 const MENU = [
   ["profile", "Profile"],
-  ["hosting", "Hosting and connecting"],
+  ["hosting", "Publishing and hosting"],
   ["preferences", "Settings"],
 ] as const;
 

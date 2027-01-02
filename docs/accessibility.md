@@ -46,8 +46,9 @@ VoiceOver in Safari, which Command-F5 turns on and off.
     focus stays, and how many messages came is read out. Turn on "Return sends", which
     says what it does, and send one with Return: the focus is on "Cancel" in the
     question, and after "Publish now" it is back in the box.
-16. Press "!" beside a connection that could not be reached. In "Hosting and connecting", under the gear,
-    open "Move to another place" and close it again.
+16. Press "!" beside a connection that could not be reached. In "Publishing and hosting", under the gear,
+    open "Move to another place" and close it again. Go to the other tab with the arrow keys: its name and
+    that it is chosen are read out.
 17. Press "Votes", and start a vote among two connections, with an option added and one removed.
     Vote on it from another user: the warning is read before "Vote". Follow
     the line over the feed to the vote, sign the result, and cancel once first.
